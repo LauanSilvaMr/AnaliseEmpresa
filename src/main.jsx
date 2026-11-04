@@ -988,8 +988,8 @@ function App() {
                         <i
                           style={{
                             background: [
-                              "#5b8def",
-                              "#8b7ce5",
+                              "#246660",
+                              "#69a4a0",
                               "#e4b66c",
                               "#45bba7",
                             ][i],
@@ -1301,16 +1301,16 @@ function App() {
             </span>
             <Badge tone="neutral">Dados fictícios</Badge>
           </div>
-          <footer>
-            <span>
-              © 2026 ADTIS <span className="footer-dot">·</span> Inovação em
-              saúde, com evidências.
-            </span>
-            <button onClick={() => setModal({ type: "privacy" })}>
-              Privacidade e segurança <ArrowUpRight size={12} />
-            </button>
-          </footer>
         </main>
+        <footer className="site-footer">
+          <span>
+            © 2026 ADTIS <span className="footer-dot">·</span> Inovação em
+            saúde, com evidências.
+          </span>
+          <button onClick={() => setModal({ type: "privacy" })}>
+            Privacidade e segurança <ArrowUpRight size={12} />
+          </button>
+        </footer>
       </div>
       {toast && (
         <div className="toast" role="status">

@@ -4,4 +4,4 @@ Os gráficos usam `GET /api/metrics?months=6` (ou `12`), com resultados calculad
 
 A prévia estática não se conecta ao PostgreSQL e não possui avaliações calculadas: seus gráficos ficam vazios. Para avaliar e visualizar resultados reais, utilize a API local conectada ao banco. Esta alteração não exige uma nova migração SQL.
 
-A marca oficial é preservada em `public/brand/adtis-logo.png`, com origem documentada no mesmo diretório. O rodapé possui uma faixa de 3px com as cores fornecidas.
+A marca oficial é preservada em `public/brand/adtis-logo.png`, com origem documentada no mesmo diretório. A identidade usa `#0b2329` e `#69a4a0`, cartões brancos e degradês em verde-petróleo. A logo foi reduzida, o rodapé fica na base do conteúdo e uma faixa de 16px percorre a base da tela, com espaço reservado para não cobrir os controles.

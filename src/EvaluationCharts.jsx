@@ -1,6 +1,6 @@
 import React from "react";
 import { BarChart3, CalendarDays, Layers3 } from "lucide-react";
-const colors = ["#2563eb", "#8b7ce5", "#45bba7", "#e4b66c"];
+const colors = ["#0b2329", "#367c77", "#69a4a0", "#c3ddd8"];
 function NoData() {
   return (
     <div className="evaluation-chart-empty">
@@ -49,7 +49,7 @@ export default function EvaluationCharts({
   });
   const background = data.count
     ? `conic-gradient(${segments.join(",")})`
-    : "#e7edf5";
+    : "#e5eeec";
   return (
     <div className="charts-grid">
       <section className="card evolution-card">
