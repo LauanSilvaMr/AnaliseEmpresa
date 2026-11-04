@@ -14,7 +14,7 @@
     "db:seed": "node scripts/seed.mjs",
     "dev:web": "vite --host 0.0.0.0",
     "test:domain": "node tests/domain.test.mjs",
-    "test:integration": "node tests/integration.test.mjs",
+    "test:integration": "node tests/integration.test.mjs && node tests/admin-archive.test.mjs",
     "test:browser": "node scripts/test-browser.mjs",
     "format": "prettier --write src server scripts tests vite.config.js package.json README.md",
     "build:preview": "node scripts/build-preview.mjs",

@@ -23,6 +23,19 @@ try {
         "utf8",
       ),
     );
+  if (
+    !(
+      await client.query(
+        "SELECT 1 FROM adtis.schema_migration WHERE version='003_admin_archive'",
+      )
+    ).rowCount
+  )
+    await client.query(
+      readFileSync(
+        new URL("../db/003_admin_archive.sql", import.meta.url),
+        "utf8",
+      ),
+    );
   const exists = await client.query(
     "SELECT 1 FROM pg_roles WHERE rolname='app_api'",
   );
@@ -40,7 +53,7 @@ try {
   );
   await client.query("COMMIT");
   console.log(
-    "Migrações 001 e 002 aplicadas/verificadas. Papel app_api sem privilégios de superusuário.",
+    "Migrações 001 a 003 aplicadas/verificadas. Papel app_api sem privilégios de superusuário.",
   );
 } catch (e) {
   await client.query("ROLLBACK");

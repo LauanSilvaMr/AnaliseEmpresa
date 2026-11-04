@@ -9,7 +9,7 @@ try {
   await c.query("BEGIN");
   await c.query("SET search_path=adtis,pg_catalog");
   await c.query(
-    "INSERT INTO app_user(id,name,role) VALUES ('marina','Marina Costa','ADMIN'),('rafael','Rafael Almeida','ANALISTA'),('beatriz','Beatriz Santos','ANALISTA'),('lucas','Lucas Ferreira','USUARIO') ON CONFLICT DO NOTHING",
+    "INSERT INTO app_user(id,name,role,active) VALUES ('marina','Marina Costa','ADMIN',true),('rafael','Rafael Almeida','ANALISTA',false),('beatriz','Beatriz Santos','ANALISTA',false),('lucas','Lucas Ferreira','USUARIO',false) ON CONFLICT DO NOTHING",
   );
   for (const s of initialStartups) {
     const id = randomUUID();
@@ -19,9 +19,9 @@ try {
     );
     if (!ins.rowCount || s.state === "PUBLICADA") continue;
     const aid = randomUUID();
-    await c.query("SELECT set_config('adtis.actor_id','rafael',true)");
+    await c.query("SELECT set_config('adtis.actor_id','marina',true)");
     await c.query(
-      "INSERT INTO analysis(id,startup_id,assigned_to) VALUES($1,$2,'rafael')",
+      "INSERT INTO analysis(id,startup_id,assigned_to) VALUES($1,$2,'marina')",
       [aid, id],
     );
     if (s.state !== "EM_TRIAGEM") {

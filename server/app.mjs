@@ -66,7 +66,7 @@ async function bodyOf(req) {
     throw new DomainError(400, "INVALID_JSON", "JSON inválido.");
   }
 }
-function identity(req) {
+async function identity(req) {
   const token = (req.headers.cookie || "")
     .split(";")
     .map((x) => x.trim())
@@ -81,7 +81,15 @@ function identity(req) {
       "Selecione um perfil de demonstração.",
     );
   }
-  return s.actor;
+  const current = await pool.query(
+    "SELECT id,name,role FROM app_user WHERE id=$1 AND active",
+    [s.actor.id],
+  );
+  if (!current.rowCount) {
+    sessions.delete(token);
+    throw new DomainError(401, "SESSION_REVOKED", "A conta foi desativada.");
+  }
+  return current.rows[0];
 }
 function internal(actor) {
   insist(
@@ -100,7 +108,9 @@ function uuid(value) {
   );
   return value;
 }
-export function createApp() {
+export function createApp({ allowTestProfiles = false } = {}) {
+  if (allowTestProfiles && process.env.NODE_ENV !== "test")
+    throw Error("Test profiles require NODE_ENV=test");
   insist(
     process.env.DEMO_MODE === "true" && process.env.NODE_ENV !== "production",
     503,
@@ -117,7 +127,7 @@ export function createApp() {
       const modifying = !["GET", "HEAD"].includes(req.method);
       if (path !== "/api/demo/session" && path !== "/api/health") {
         try {
-          actor = identity(req);
+          actor = await identity(req);
         } catch {}
       }
       const ip = req.socket.remoteAddress;
@@ -153,10 +163,16 @@ export function createApp() {
       if (path === "/api/demo/session" && req.method === "POST") {
         const b = await bodyOf(req);
         shape(b, ["profile"]);
+        insist(
+          b.profile === "ADMIN" || allowTestProfiles,
+          403,
+          "ADMIN_ONLY",
+          "Somente o perfil Administrador está disponível nesta etapa.",
+        );
         const id = actors[b.profile];
         insist(id, 422, "INVALID_PROFILE", "Perfil inválido.");
         const u = await pool.query(
-          "SELECT id,name,role FROM app_user WHERE id=$1",
+          "SELECT id,name,role FROM app_user WHERE id=$1 AND active",
           [id],
         );
         insist(
@@ -198,7 +214,28 @@ export function createApp() {
           },
         );
       }
-      actor = identity(req);
+      actor = await identity(req);
+      insist(
+        actor.role === "ADMIN" || allowTestProfiles,
+        403,
+        "ADMIN_ONLY",
+        "Somente Administrador está habilitado.",
+      );
+      if (path === "/api/startups/archived" && req.method === "GET") {
+        insist(
+          actor.role === "ADMIN",
+          403,
+          "FORBIDDEN",
+          "Somente administradores acessam arquivadas.",
+        );
+        return reply(
+          res,
+          200,
+          await transaction(actor, async (c) => ({
+            items: await startups(c, true),
+          })),
+        );
+      }
       if (path === "/api/session" && req.method === "GET")
         return reply(res, 200, { actor, mode: "DEMONSTRACAO" });
       if (path === "/api/startups" && req.method === "GET")
@@ -215,7 +252,7 @@ export function createApp() {
           await transaction(actor, async (c) => ({
             items: (
               await c.query(
-                "SELECT a.*,s.name,s.sector,u.name assigned_name FROM analysis a JOIN startup s ON s.id=a.startup_id JOIN app_user u ON u.id=a.assigned_to ORDER BY a.updated_at DESC",
+                "SELECT a.*,s.name,s.sector,u.name assigned_name FROM analysis a JOIN startup s ON s.id=a.startup_id JOIN app_user u ON u.id=a.assigned_to WHERE s.archived_at IS NULL ORDER BY a.updated_at DESC",
               )
             ).rows,
           })),
@@ -302,6 +339,75 @@ export function createApp() {
           body,
           requestId,
           async (c) => {
+            const archiveMatch = path.match(
+              /^\/api\/startups\/([^/]+)\/(archive|restore)$/,
+            );
+            if (archiveMatch && req.method === "POST") {
+              insist(
+                actor.role === "ADMIN",
+                403,
+                "FORBIDDEN",
+                "Somente administradores removem ou restauram startups.",
+              );
+              shape(body, ["confirmation", "reason", "revision"]);
+              const id = uuid(archiveMatch[1]);
+              await c.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
+                "startup:" + id,
+              ]);
+              const found = await c.query(
+                "SELECT id,name,archived_at,archive_revision FROM startup WHERE id=$1 FOR UPDATE",
+                [id],
+              );
+              insist(
+                found.rowCount,
+                404,
+                "NOT_FOUND",
+                "Startup não encontrada.",
+              );
+              const row = found.rows[0];
+              insist(
+                body.confirmation === row.name,
+                422,
+                "CONFIRMATION_REQUIRED",
+                "Digite o nome exato da startup para confirmar.",
+              );
+              const reason = text(body.reason, "Justificativa", 500, 8);
+              insist(
+                Number.isInteger(body.revision) &&
+                  body.revision === row.archive_revision,
+                409,
+                "STALE_REVISION",
+                "O registro mudou. Atualize a lista antes de continuar.",
+              );
+              const archived = archiveMatch[2] === "archive";
+              insist(
+                archived ? !row.archived_at : !!row.archived_at,
+                409,
+                "ARCHIVE_STATE",
+                "O registro já está neste estado.",
+              );
+              await c.query(
+                "UPDATE startup SET archived_at=CASE WHEN $2 THEN now() ELSE NULL END,archived_by=CASE WHEN $2 THEN $3 ELSE NULL END,archive_reason=$4,archive_revision=archive_revision+1 WHERE id=$1",
+                [id, archived, actor.id, reason],
+              );
+              await event(
+                c,
+                actor,
+                archived ? "STARTUP_ARCHIVED" : "STARTUP_RESTORED",
+                id,
+                requestId,
+                { archived: !!row.archived_at },
+                { archived, reason },
+              );
+              return {
+                status: 200,
+                data: {
+                  id,
+                  archived,
+                  archiveRevision: row.archive_revision + 1,
+                },
+              };
+            }
             if (path === "/api/startups" && req.method === "POST") {
               shape(body, ["name", "sector", "city"]);
               const name = text(body.name, "Nome", 80),
@@ -356,6 +462,12 @@ export function createApp() {
               ["transition", "scores", "flags", "comments"].includes(match[2])
             ) {
               const a = await getAnalysis(c, uuid(match[1]), true);
+              insist(
+                !a.archived_at,
+                409,
+                "STARTUP_ARCHIVED",
+                "Esta startup foi arquivada. Restaure antes de editar a análise.",
+              );
               const target = a.id;
               if (match[2] === "comments") {
                 insist(

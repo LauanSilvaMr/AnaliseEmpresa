@@ -1,0 +1,219 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import pg from "pg";
+import { randomUUID } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { connection } from "../server/config.mjs";
+await test("admin exclusivo: arquivamento, restauração, concorrência, auditoria e revogação", async () => {
+  const root = new pg.Client(connection(true));
+  await root.connect();
+  const dbName = "adtis_admin_" + randomUUID().replaceAll("-", "");
+  let server, pool, db;
+  try {
+    await root.query(`CREATE DATABASE "${dbName}"`);
+    process.env.DB_NAME = dbName;
+    for (const file of ["scripts/migrate.mjs", "scripts/seed.mjs"])
+      execFileSync(process.execPath, [file], {
+        env: process.env,
+        stdio: "pipe",
+      });
+    db = new pg.Client(connection(true));
+    await db.connect();
+    const { createApp } = await import("../server/app.mjs");
+    ({ pool } = await import("../server/repository.mjs"));
+    server = createApp();
+    await new Promise((r) => server.listen(0, "127.0.0.1", r));
+    const base = `http://127.0.0.1:${server.address().port}/api`;
+    let cookie = "";
+    async function request(path, method = "GET", body, key = randomUUID()) {
+      const response = await fetch(base + path, {
+        method,
+        headers: {
+          Origin: process.env.APP_ORIGIN,
+          Cookie: cookie,
+          "Content-Type": "application/json",
+          "Idempotency-Key": key,
+        },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      });
+      if (response.headers.get("set-cookie"))
+        cookie = response.headers.get("set-cookie").split(";")[0];
+      return { status: response.status, data: await response.json() };
+    }
+    assert.equal((await request("/startups/archived")).status, 401);
+    for (const profile of ["ANALISTA", "REVISOR", "USUÁRIO"])
+      assert.equal(
+        (await request("/demo/session", "POST", { profile })).status,
+        403,
+      );
+    assert.equal(
+      (
+        await db.query(
+          "SELECT count(*)::int n FROM adtis.app_user WHERE active AND role<>'ADMIN'",
+        )
+      ).rows[0].n,
+      0,
+    );
+    assert.equal(
+      (await request("/demo/session", "POST", { profile: "ADMIN" })).status,
+      200,
+    );
+    const created = await request("/startups", "POST", {
+      name: "Remoção fictícia",
+      city: "Fortaleza, CE",
+      sector: "Medtech",
+    });
+    assert.equal(created.status, 201);
+    const id = created.data.id,
+      aid = created.data.analysisId;
+    let body = {
+      confirmation: "Remoção fictícia",
+      reason: "Arquivamento solicitado para teste.",
+      revision: 0,
+    };
+    assert.equal(
+      (
+        await request(`/startups/${id}/archive`, "POST", {
+          ...body,
+          confirmation: "outro nome",
+        })
+      ).status,
+      422,
+    );
+    assert.equal(
+      (
+        await request(`/startups/${id}/archive`, "POST", {
+          ...body,
+          revision: 99,
+        })
+      ).status,
+      409,
+    );
+    const key = randomUUID();
+    assert.equal(
+      (await request(`/startups/${id}/archive`, "POST", body, key)).status,
+      200,
+    );
+    assert.equal(
+      (await request(`/startups/${id}/archive`, "POST", body, key)).status,
+      200,
+    );
+    assert.ok(
+      !(await request("/startups")).data.items.some((s) => s.id === id),
+    );
+    const archived = (await request("/startups/archived")).data.items.find(
+      (s) => s.id === id,
+    );
+    assert.equal(archived.archiveRevision, 1);
+    assert.ok(
+      !(await request("/analyses")).data.items.some((a) => a.id === aid),
+    );
+    assert.equal(
+      (
+        await request(`/analyses/${aid}/comments`, "POST", {
+          body: "Não pode editar arquivada.",
+        })
+      ).status,
+      409,
+    );
+    assert.equal(
+      (
+        await db.query(
+          "SELECT count(*)::int n FROM adtis.analysis WHERE id=$1",
+          [aid],
+        )
+      ).rows[0].n,
+      1,
+    );
+    const asApp = async (actor, sql, params = []) => {
+      const c = await pool.connect();
+      try {
+        await c.query("BEGIN");
+        await c.query("SELECT set_config('adtis.actor_id',$1,true)", [actor]);
+        const r = await c.query(sql, params);
+        await c.query("ROLLBACK");
+        return r;
+      } catch (e) {
+        await c.query("ROLLBACK");
+        throw e;
+      } finally {
+        c.release();
+      }
+    };
+    await assert.rejects(() =>
+      asApp("marina", "UPDATE analysis SET revision=revision+1 WHERE id=$1", [
+        aid,
+      ]),
+    );
+    await assert.rejects(() =>
+      asApp("marina", "DELETE FROM startup WHERE id=$1", [id]),
+    );
+    await assert.rejects(() => asApp("marina", "DELETE FROM audit_event"));
+    await db.query("UPDATE adtis.app_user SET active=true WHERE id='rafael'");
+    assert.equal(
+      (await asApp("rafael", "SELECT * FROM startup WHERE id=$1", [id]))
+        .rowCount,
+      0,
+    );
+    assert.equal(
+      (
+        await asApp(
+          "rafael",
+          "UPDATE startup SET archived_at=NULL WHERE id=$1",
+          [id],
+        )
+      ).rowCount,
+      0,
+    );
+    await db.query("UPDATE adtis.app_user SET active=false WHERE id='rafael'");
+    assert.equal(
+      (await request(`/startups/${id}/restore`, "POST", body)).status,
+      409,
+    );
+    assert.equal(
+      (
+        await request(`/startups/${id}/restore`, "POST", {
+          ...body,
+          revision: 1,
+        })
+      ).status,
+      200,
+    );
+    assert.ok((await request("/startups")).data.items.some((s) => s.id === id));
+    const events = (await request("/audit-events")).data.items;
+    assert.equal(
+      events.filter((e) => e.action === "STARTUP_ARCHIVED" && e.target === id)
+        .length,
+      1,
+    );
+    assert.equal(
+      events.filter((e) => e.action === "STARTUP_RESTORED" && e.target === id)
+        .length,
+      1,
+    );
+    // Published examples can leave the current view without deleting their payload/history.
+    const published = (await request("/startups")).data.items.find(
+      (s) => s.state === "PUBLICADA",
+    );
+    const initial = (await request("/metrics")).data.published;
+    assert.equal(
+      (
+        await request(`/startups/${published.id}/archive`, "POST", {
+          confirmation: published.name,
+          reason: "Retirada fictícia do acompanhamento.",
+          revision: 0,
+        })
+      ).status,
+      200,
+    );
+    assert.equal((await request("/metrics")).data.published, initial - 1);
+    await db.query("UPDATE adtis.app_user SET active=false WHERE id='marina'");
+    assert.equal((await request("/startups")).status, 401);
+  } finally {
+    if (server) await new Promise((r) => server.close(r));
+    if (pool) await pool.end();
+    if (db) await db.end();
+    await root.query(`DROP DATABASE IF EXISTS "${dbName}" WITH (FORCE)`);
+    await root.end();
+  }
+});

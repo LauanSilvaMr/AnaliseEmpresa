@@ -11,22 +11,63 @@ const { api, startSession } = await import(
 const fixture = JSON.parse(
   readFileSync(new URL("../dist/demo-data.json", import.meta.url)),
 );
+const saved = new Map();
+globalThis.localStorage = {
+  getItem: (k) => saved.get(k) || null,
+  setItem: (k, v) => saved.set(k, v),
+};
 globalThis.fetch = async () => ({ ok: true, json: async () => fixture });
-test("prévia usa somente fixtures e bloqueia todas as escritas", async () => {
+test("prévia admin: remove/restaura exemplos localmente sem recalcular notas e bloqueia demais escritas", async () => {
   await startSession("ADMIN");
+  for (const role of ["USUÁRIO", "ANALISTA", "REVISOR"])
+    await assert.rejects(startSession(role), (e) => e.code === "ADMIN_ONLY");
   assert.equal((await api("/startups")).items.length, 8);
   assert.equal((await api("/metrics")).published, 5);
+  const body = {
+    confirmation: "Vitta Health",
+    reason: "Remoção de exemplo para teste.",
+    revision: 0,
+  };
   await assert.rejects(
-    api("/startups", { method: "POST", body: { name: "Nunca persistir" } }),
+    api("/startups/s1/archive", {
+      method: "POST",
+      body: { ...body, confirmation: "errado" },
+    }),
+    (e) => e.code === "CONFIRMATION_REQUIRED",
+  );
+  await api("/startups/s1/archive", { method: "POST", body });
+  assert.equal((await api("/startups")).items.length, 7);
+  assert.equal((await api("/metrics")).published, 4);
+  assert.equal((await api("/startups/archived")).items[0].id, "s1");
+  assert.ok(saved.get("adtis-archive-demo-v1"));
+  assert.ok(!saved.get("adtis-archive-demo-v1").includes(body.reason));
+  await assert.rejects(
+    api("/startups/s1/restore", { method: "POST", body }),
+    (e) => e.code === "STALE_REVISION",
+  );
+  await api("/startups/s1/restore", {
+    method: "POST",
+    body: { ...body, revision: 1 },
+  });
+  assert.equal((await api("/startups")).items.length, 8);
+  assert.equal((await api("/metrics")).average, 62);
+  await assert.rejects(
+    api("/startups", { method: "POST", body: { name: "Não gravar" } }),
     (e) => e.code === "READ_ONLY_PREVIEW",
   );
-  await startSession("USUÁRIO");
-  assert.ok(
-    (await api("/startups")).items.every((s) => s.state === "PUBLICADA"),
-  );
-  assert.equal((await api("/startups")).items.length, 5);
-  await assert.rejects(
-    api("/analyses/internal"),
-    (e) => e.code === "LOCAL_ONLY",
-  );
+  for (const s of fixture.internal.items) {
+    const current = (await api("/startups")).items.find((x) => x.id === s.id);
+    await api(`/startups/${s.id}/archive`, {
+      method: "POST",
+      body: {
+        confirmation: s.name,
+        reason: "Teste de conjunto vazio.",
+        revision: current.archiveRevision,
+      },
+    });
+  }
+  assert.equal((await api("/startups")).items.length, 0);
+  assert.equal((await api("/metrics")).average, 0);
+  assert.equal((await api("/metrics")).published, 0);
+  assert.equal((await api("/audit-events")).items.length, 10);
 });

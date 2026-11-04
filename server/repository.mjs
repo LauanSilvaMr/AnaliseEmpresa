@@ -97,9 +97,10 @@ export async function event(
     [randomUUID(), action, target, { requestId }],
   );
 }
-export async function startups(c) {
+export async function startups(c, archived = false) {
   const r = await c.query(
-    `SELECT s.*,a.id analysis_id,a.state analysis_state,a.revision,a.assigned_to FROM startup s LEFT JOIN analysis a ON a.startup_id=s.id AND a.state<>'SUBSTITUIDA' ORDER BY (s.payload->>'state'='PUBLICADA') DESC,(s.payload->>'index')::integer DESC NULLS LAST,s.created_at,s.id`,
+    `SELECT s.*,a.id analysis_id,a.state analysis_state,a.revision,a.assigned_to FROM startup s LEFT JOIN analysis a ON a.startup_id=s.id AND a.state<>'SUBSTITUIDA' WHERE (s.archived_at IS NOT NULL)=$1 ORDER BY (s.payload->>'state'='PUBLICADA') DESC,(s.payload->>'index')::integer DESC NULLS LAST,s.created_at,s.id`,
+    [archived],
   );
   return r.rows.map((row) => ({
     ...row.payload,
@@ -111,11 +112,22 @@ export async function startups(c) {
     analysisId: row.analysis_id,
     revision: row.revision,
     assignedTo: row.assigned_to,
+    archivedAt: row.archived_at,
+    archiveRevision: row.archive_revision,
   }));
 }
 export async function getAnalysis(c, id, lock = false) {
+  if (lock) {
+    const owner = await c.query("SELECT startup_id FROM analysis WHERE id=$1", [
+      id,
+    ]);
+    if (owner.rowCount)
+      await c.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
+        "startup:" + owner.rows[0].startup_id,
+      ]);
+  }
   const r = await c.query(
-    `SELECT a.*,s.name,s.sector,s.city,u.name assigned_name FROM analysis a JOIN startup s ON s.id=a.startup_id JOIN app_user u ON u.id=a.assigned_to WHERE a.id=$1${lock ? " FOR UPDATE OF a" : ""}`,
+    `SELECT a.*,s.name,s.sector,s.city,s.archived_at,u.name assigned_name FROM analysis a JOIN startup s ON s.id=a.startup_id JOIN app_user u ON u.id=a.assigned_to WHERE a.id=$1${lock ? " FOR UPDATE OF a" : ""}`,
     [id],
   );
   insist(r.rowCount, 404, "NOT_FOUND", "Análise não encontrada.");

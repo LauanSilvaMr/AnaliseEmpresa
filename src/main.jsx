@@ -2,6 +2,8 @@ import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Activity,
+  Archive,
+  Trash2,
   Star,
   ArrowDown,
   ArrowDownToLine,
@@ -51,6 +53,7 @@ import {
 import "./styles.css";
 import Assessment from "./Assessment";
 import { api, startSession, staticPreview } from "./api";
+import AdminData, { RemovalConfirm, ClearConfirm } from "./AdminData";
 import { csvCell } from "./csv";
 import {
   RankingTools,
@@ -77,6 +80,7 @@ const icons = {
   team: Users,
   audit: ShieldCheck,
   settings: Settings2,
+  data: Archive,
 };
 const names = {
   overview: "Visão geral",
@@ -87,9 +91,10 @@ const names = {
   documents: "Documentos",
   reports: "Relatórios",
   criteria: "Critérios e versões",
-  team: "Equipe e acessos",
+  team: "Administrador",
   audit: "Auditoria",
   settings: "Configurações",
+  data: "Gerenciar dados",
 };
 const sectors = [
   "Todos os setores",
@@ -172,6 +177,7 @@ function App() {
     setRange("Todas as faixas");
     setAdvanced({ ...defaultFilters });
   }
+  const [archived, setArchived] = useState([]);
   const [analysisDirty, setAnalysisDirty] = useState(false);
   const [startups, setStartups] = useState([]),
     [actor, setActor] = useState(null),
@@ -189,14 +195,16 @@ function App() {
       bands: [],
     });
   async function loadWorkspace(user = actor) {
-    const [list, stats, events] = await Promise.all([
+    const [list, stats, events, removed] = await Promise.all([
       api("/startups"),
       api("/metrics"),
       user?.role === "ADMIN"
         ? api("/audit-events")
         : Promise.resolve({ items: [] }),
+      api("/startups/archived"),
     ]);
     setStartups(list.items);
+    setArchived(removed.items);
     setMetrics(stats);
     setAuditRows(events.items);
   }
@@ -253,10 +261,30 @@ function App() {
     setActiveAnalysis(null);
     return true;
   }
-  async function changeProfile(p) {
-    if (!go("overview") && analysisDirty) return;
-    setNotifications(false);
-    await connect(p);
+  async function archiveStartup(startup, restore, body) {
+    await api(`/startups/${startup.id}/${restore ? "restore" : "archive"}`, {
+      method: "POST",
+      body,
+    });
+    await loadWorkspace();
+    setSelected((current) => current.filter((id) => id !== startup.id));
+    setActiveAnalysis(null);
+    setModal(null);
+    notify(
+      restore
+        ? "Startup restaurada."
+        : staticPreview
+          ? "Exemplo removido neste navegador. Você pode restaurá-lo em Gerenciar dados."
+          : "Startup arquivada e registrada na auditoria.",
+    );
+  }
+  function clearLocalData(kind) {
+    if (kind === "favorites") setFavorites([]);
+    if (kind === "views") setViews([]);
+    if (kind === "preferences")
+      setPreferences({ density: "comfortable", contrast: false });
+    setModal(null);
+    notify("Dados locais removidos.");
   }
   function exportCSV(items) {
     const cols = ["Startup", "Setor", "Índice", "Faixa", "Publicação"];
@@ -326,7 +354,7 @@ function App() {
       ],
     ],
     ...(profile === "ADMIN"
-      ? [["GESTÃO", ["criteria", "team", "audit", "settings"]]]
+      ? [["GESTÃO", ["data", "criteria", "team", "audit", "settings"]]]
       : []),
   ];
   return (
@@ -512,20 +540,10 @@ function App() {
                 <Settings2 size={16} />
                 <span>Visualização</span>
               </button>
-              <label className="profile-select">
-                <Users size={15} />
-                <select
-                  aria-label="Visualizar perfil demonstrativo"
-                  value={profile}
-                  disabled={connectionState === "loading"}
-                  onChange={(e) => changeProfile(e.target.value)}
-                >
-                  <option value="ADMIN">Administrador</option>
-                  <option value="ANALISTA">Analista</option>
-                  <option value="REVISOR">Analista · Beatriz</option>
-                  <option value="USUÁRIO">Usuário</option>
-                </select>
-              </label>
+              <span className="admin-only-badge">
+                <ShieldCheck size={16} />
+                Administrador
+              </span>
               {canEdit && ["overview", "startups"].includes(page) && (
                 <button
                   className="button primary"
@@ -565,7 +583,7 @@ function App() {
             <div className="connection-banner">
               <span className="live-dot" />{" "}
               {staticPreview
-                ? "Prévia somente leitura · Dados fictícios · Cadastro e avaliação disponíveis no projeto local"
+                ? "Demonstração do Administrador · Arquivamento local neste navegador"
                 : "PostgreSQL conectado"}{" "}
               <span>·</span> Perfil demonstrativo: {actor?.name}
             </div>
@@ -585,6 +603,19 @@ function App() {
                 Ver publicação <ArrowUpRight size={14} />
               </button>
             </div>
+          )}
+          {page === "data" && (
+            <AdminData
+              items={startups}
+              archived={archived}
+              onArchive={(startup) => setModal({ type: "archive", startup })}
+              onRestore={(startup) => setModal({ type: "restore", startup })}
+              onClear={(kind, label) =>
+                setModal({ type: "clear-data", kind, label })
+              }
+              favoritesCount={favorites.length}
+              viewsCount={views.length}
+            />
           )}
           {page === "pending" && canEdit && (
             <PendingPanel items={startups} onOpen={openStartup} />
@@ -898,6 +929,9 @@ function App() {
                   positions={Object.fromEntries(
                     ranked.map((s, i) => [s.id, i + 1]),
                   )}
+                  onArchive={(startup) =>
+                    setModal({ type: "archive", startup })
+                  }
                   items={filtered}
                   onDetail={(s) => setModal({ type: "detail", startup: s })}
                   selected={selected}
@@ -912,31 +946,43 @@ function App() {
               ) : (
                 <div className="startup-grid">
                   {filtered.map((s) => (
-                    <button
-                      className="startup-card"
-                      key={s.id}
-                      onClick={() => openStartup(s)}
-                    >
-                      <div className="startup-card-top">
-                        <CompanyAvatar s={s} />
-                        <ArrowUpRight size={18} />
-                      </div>
-                      <h3>{s.name}</h3>
-                      <p>
-                        {s.sector} <span>·</span> {s.city}
-                      </p>
-                      <div className="startup-card-bottom">
-                        <Badge
-                          tone={s.state === "PUBLICADA" ? "green" : "blue"}
-                        >
-                          {stateNames[s.state] ||
-                            { CONCLUIDA: "Concluída" }[s.state]}
-                        </Badge>
-                        <strong>
-                          {s.index !== null ? `${s.index} pts` : "Em avaliação"}
-                        </strong>
-                      </div>
-                    </button>
+                    <div className="startup-card-wrap" key={s.id}>
+                      <button
+                        className="startup-card"
+                        onClick={() => openStartup(s)}
+                      >
+                        <div className="startup-card-top">
+                          <CompanyAvatar s={s} />
+                          <ArrowUpRight size={18} />
+                        </div>
+                        <h3>{s.name}</h3>
+                        <p>
+                          {s.sector} <span>·</span> {s.city}
+                        </p>
+                        <div className="startup-card-bottom">
+                          <Badge
+                            tone={s.state === "PUBLICADA" ? "green" : "blue"}
+                          >
+                            {stateNames[s.state] ||
+                              { CONCLUIDA: "Concluída" }[s.state]}
+                          </Badge>
+                          <strong>
+                            {s.index !== null
+                              ? `${s.index} pts`
+                              : "Em avaliação"}
+                          </strong>
+                        </div>
+                      </button>
+                      <button
+                        className="startup-remove button secondary danger"
+                        onClick={() =>
+                          setModal({ type: "archive", startup: s })
+                        }
+                      >
+                        <Archive size={15} />
+                        Remover startup
+                      </button>
+                    </div>
                   ))}
                 </div>
               )}
@@ -1223,28 +1269,31 @@ function App() {
             <section className="card">
               <div className="card-heading">
                 <div>
-                  <h2>Equipe do workspace</h2>
+                  <h2>Administrador do workspace</h2>
                   <p>
-                    Perfis fictícios. A troca de perfil nesta demonstração não é
-                    autenticação.
+                    Somente o administrador está habilitado. Criação de usuários
+                    e outros perfis ficará para uma próxima etapa.
                   </p>
                 </div>
               </div>
-              {[
-                ["Marina Costa", "Administradora", "MC"],
-                ["Rafael Almeida", "Analista", "RA"],
-                ["Beatriz Santos", "Analista", "BS"],
-                ["Lucas Ferreira", "Usuário", "LF"],
-              ].map(([n, r, i]) => (
-                <div className="team-row" key={n}>
-                  <span className="avatar">{i}</span>
-                  <div>
-                    <strong>{n}</strong>
-                    <span>{r}</span>
-                  </div>
-                  <Badge tone="blue">Perfil demonstrativo</Badge>
+              <div className="team-row">
+                <span className="avatar">MC</span>
+                <div>
+                  <strong>{actor?.name || "Marina Costa"}</strong>
+                  <span>Administrador</span>
                 </div>
-              ))}
+                <Badge tone="green">Único perfil ativo</Badge>
+              </div>
+              <div className="section-note">
+                <ShieldCheck size={20} />
+                <div>
+                  <strong>Conta protegida</strong>
+                  <span>
+                    A remoção do administrador está indisponível para evitar
+                    perder o acesso ao workspace.
+                  </span>
+                </div>
+              </div>
             </section>
           )}
           {page === "audit" && (
@@ -1253,8 +1302,9 @@ function App() {
                 <div>
                   <h2>Trilha de auditoria</h2>
                   <p>
-                    Eventos reais deste ambiente de demonstração. Aplicação sem
-                    permissão para alterar ou apagar eventos.
+                    {staticPreview
+                      ? "Ações locais desta aba. Não representam auditoria de produção."
+                      : "Eventos persistidos no banco. Aplicação sem permissão para alterar ou apagar eventos."}
                   </p>
                 </div>
                 <ShieldCheck size={22} className="blue-text" />
@@ -1265,6 +1315,9 @@ function App() {
                     new Date(row.created_at).toLocaleString("pt-BR"),
                     {
                       STARTUP_CREATED: "Startup cadastrada",
+                      STARTUP_ARCHIVED:
+                        "Startup removida das listas (arquivada)",
+                      STARTUP_RESTORED: "Startup restaurada",
                       SCORES_SAVED: "Avaliação salva",
                       ANALYSIS_TRANSITIONED: "Estado da análise alterado",
                       FLAG_CREATED: "Alerta registrado",
@@ -1386,31 +1439,52 @@ function App() {
       {modal && (
         <Modal
           title={
-            modal.type === "preferences"
-              ? "Preferências de leitura"
-              : modal.type === "detail"
-                ? modal.startup.name
-                : modal.type === "new"
-                  ? "Adicionar startup"
-                  : modal.type === "compare"
-                    ? "Comparar maturidade"
-                    : modal.type === "version"
-                      ? "Publicação do ranking"
-                      : modal.type === "report"
-                        ? modal.title
-                        : modal.type === "reset"
-                          ? "Reiniciar visualização"
-                          : modal.type === "governance"
-                            ? "Governança dos critérios"
-                            : modal.type === "privacy"
-                              ? "Privacidade e segurança"
-                              : modal.type === "document-help"
-                                ? "Documentos protegidos"
-                                : "Conheça a plataforma ADTIS"
+            modal.type === "archive"
+              ? "Remover startup"
+              : modal.type === "restore"
+                ? "Restaurar startup"
+                : modal.type === "clear-data"
+                  ? "Limpar " + modal.label
+                  : modal.type === "preferences"
+                    ? "Preferências de leitura"
+                    : modal.type === "detail"
+                      ? modal.startup.name
+                      : modal.type === "new"
+                        ? "Adicionar startup"
+                        : modal.type === "compare"
+                          ? "Comparar maturidade"
+                          : modal.type === "version"
+                            ? "Publicação do ranking"
+                            : modal.type === "report"
+                              ? modal.title
+                              : modal.type === "reset"
+                                ? "Reiniciar visualização"
+                                : modal.type === "governance"
+                                  ? "Governança dos critérios"
+                                  : modal.type === "privacy"
+                                    ? "Privacidade e segurança"
+                                    : modal.type === "document-help"
+                                      ? "Documentos protegidos"
+                                      : "Conheça a plataforma ADTIS"
           }
           onClose={() => setModal(null)}
         >
-          {modal.type === "preferences" ? (
+          {["archive", "restore"].includes(modal.type) ? (
+            <RemovalConfirm
+              startup={modal.startup}
+              restore={modal.type === "restore"}
+              onCancel={() => setModal(null)}
+              onConfirm={(body) =>
+                archiveStartup(modal.startup, modal.type === "restore", body)
+              }
+            />
+          ) : modal.type === "clear-data" ? (
+            <ClearConfirm
+              label={modal.label}
+              onCancel={() => setModal(null)}
+              onConfirm={() => clearLocalData(modal.kind)}
+            />
+          ) : modal.type === "preferences" ? (
             <ViewPreferences
               preferences={preferences}
               setPreferences={setPreferences}
@@ -1511,14 +1585,11 @@ function App() {
                 <button
                   className="button primary"
                   onClick={() => {
-                    try {
-                      localStorage.removeItem("adtis-demo-startups");
-                      setStartups(initialStartups);
-                      setModal(null);
-                      notify("Dados de demonstração restaurados.");
-                    } catch {
-                      notify("Não foi possível acessar o armazenamento.");
-                    }
+                    go("overview");
+                    setModal(null);
+                    notify(
+                      "Visualização reiniciada. Startups e avaliações preservadas.",
+                    );
                   }}
                 >
                   Reiniciar visualização
@@ -1555,9 +1626,10 @@ function App() {
             <div className="info-content">
               <Badge>Relatório demonstrativo · v12</Badge>
               <p>
-                5 startups publicadas, índice médio de 62 pontos e 6 pontos de
-                atenção. Os valores são fixtures recebidas pela interface, sem
-                cálculo de recomendação de investimento.
+                {metrics.published} startups publicadas, índice médio de{" "}
+                {metrics.average} pontos e {metrics.flags} pontos de atenção no
+                acompanhamento atual. As dimensões abaixo são ilustrativas da
+                versão original, sem cálculo de recomendação de investimento.
               </p>
               {dimensionNames.map((n, i) => (
                 <div className="dimension-row" key={n}>
@@ -1708,6 +1780,7 @@ function RankingTable({
   compact = false,
   selected = [],
   onSelect,
+  onArchive,
   favorites = [],
   onFavorite,
   positions = {},
@@ -1736,6 +1809,11 @@ function RankingTable({
             <th>Maturidade</th>
             {!compact && <th>Publicação</th>}
             <th />
+            {onArchive && (
+              <th>
+                <span className="sr-only">Remover startup</span>
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -1826,6 +1904,17 @@ function RankingTable({
                   <ChevronRight size={16} />
                 </button>
               </td>
+              {onArchive && (
+                <td>
+                  <button
+                    className="icon-button danger"
+                    aria-label={"Remover " + s.name}
+                    onClick={() => onArchive(s)}
+                  >
+                    <Archive size={17} />
+                  </button>
+                </td>
+              )}
             </tr>
           ))}
         </tbody>
@@ -2080,7 +2169,7 @@ function InfoContent({ type }) {
   const map = {
     privacy: [
       "Privacidade desde o início",
-      "Esta demonstração utiliza somente dados fictícios. Na aplicação local, cadastros e avaliações fictícios são persistidos no PostgreSQL. A prévia hospedada é somente leitura. A seleção de perfis é demonstrativa e não substitui o login OIDC de produção.",
+      "Esta demonstração utiliza somente dados fictícios e apenas o Administrador está disponível. Na aplicação local, cadastros, avaliações e arquivamento são persistidos no PostgreSQL. No site hospedado, remover e restaurar exemplos afeta somente este navegador. O login OIDC de produção ainda não foi integrado.",
       "A versão de produção requer autenticação OIDC, autorização no servidor, RLS, auditoria, criptografia e políticas de retenção. Não envie dados pessoais ou de pacientes.",
     ],
     governance: [
@@ -2101,7 +2190,7 @@ function InfoContent({ type }) {
     help: [
       "Inovação em saúde, com evidências",
       "A ADTIS conecta a análise de startups a uma visão clara de maturidade técnica, operacional, comercial e financeira. Explore o ranking, compare startups e consulte os relatórios.",
-      "Você está em uma versão demonstrativa navegável. A troca de perfil permite conhecer cada experiência e não representa autenticação ou uma barreira de segurança.",
+      "Você está no modo exclusivo do Administrador. Outros perfis e criação de usuários estão desativados nesta etapa. Acesse Gerenciar dados para remover ou restaurar startups e limpar preferências locais.",
     ],
   };
   const [title, a, b] = map[type] || map.help;

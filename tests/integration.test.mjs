@@ -21,10 +21,15 @@ await test("API + PostgreSQL 16: permissões, RLS, revisão, idempotência e tri
       stdio: "pipe",
       env: process.env,
     });
+    const testDb = new pg.Client(connection(true));
+    await testDb.connect();
+    await testDb.query("UPDATE adtis.app_user SET active=true");
+    await testDb.end();
+    process.env.NODE_ENV = "test";
     const { createApp } = await import("../server/app.mjs");
     const { pool } = await import("../server/repository.mjs");
     appPool = pool;
-    server = createApp();
+    server = createApp({ allowTestProfiles: true });
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
     const base = `http://127.0.0.1:${server.address().port}`;
     const origin = process.env.APP_ORIGIN;

@@ -6,34 +6,140 @@ export class ApiError extends Error {
   }
 }
 export const staticPreview = import.meta.env.VITE_STATIC_DEMO === "true";
-let previewProfile = "ADMIN";
+let previewArchive;
+let localEvents = [];
+function archiveState() {
+  if (previewArchive) return previewArchive;
+  try {
+    const value = JSON.parse(
+      globalThis.localStorage?.getItem("adtis-archive-demo-v1") || "{}",
+    );
+    previewArchive = Object.fromEntries(
+      Object.entries(value || {})
+        .filter(
+          ([id, x]) =>
+            /^s[0-9]+$/.test(id) &&
+            x &&
+            typeof x.archived === "boolean" &&
+            Number.isInteger(x.revision) &&
+            x.revision >= 0 &&
+            x.revision < 100000 &&
+            typeof x.time === "string",
+        )
+        .slice(0, 100),
+    );
+  } catch {
+    previewArchive = {};
+  }
+  return previewArchive;
+}
+function storeArchive(value) {
+  previewArchive = value;
+  try {
+    globalThis.localStorage?.setItem(
+      "adtis-archive-demo-v1",
+      JSON.stringify(value),
+    );
+  } catch {
+    /* Current tab still works when storage is blocked. */
+  }
+}
 export async function api(path, options = {}) {
   if (staticPreview) {
     if (path === "/demo/session") {
-      previewProfile = options.body.profile;
-      const actors = {
-        ADMIN: ["marina", "Marina Costa", "ADMIN"],
-        ANALISTA: ["rafael", "Rafael Almeida", "ANALISTA"],
-        REVISOR: ["beatriz", "Beatriz Santos", "ANALISTA"],
-        USUÁRIO: ["lucas", "Lucas Oliveira", "USUÁRIO"],
+      if (options.body?.profile !== "ADMIN")
+        throw new ApiError(
+          "Somente Administrador está disponível nesta etapa.",
+          "ADMIN_ONLY",
+          403,
+        );
+      return {
+        actor: { id: "marina", name: "Marina Costa", role: "ADMIN" },
+        mode: "PREVIA_LOCAL_ADMIN",
       };
-      const [id, name, role] = actors[previewProfile];
-      return { actor: { id, name, role }, mode: "PREVIA_SOMENTE_LEITURA" };
     }
-    if (options.method && options.method !== "GET")
-      throw new ApiError(
-        "Esta prévia é somente leitura. Execute o projeto com PostgreSQL para cadastrar e avaliar.",
-        "READ_ONLY_PREVIEW",
-        403,
-      );
     const response = await fetch("/demo-data.json");
     if (!response.ok)
       throw new ApiError("Prévia indisponível.", "PREVIEW_ERROR", 503);
     const data = await response.json();
-    const scope = previewProfile === "USUÁRIO" ? data.viewer : data.internal;
-    if (path === "/startups") return { items: scope.items };
-    if (path === "/metrics") return scope.metrics;
-    if (path === "/audit-events") return { items: [] };
+    const states = archiveState();
+    const all = data.internal.items.map((s) => ({
+      ...s,
+      archiveRevision: states[s.id]?.revision || 0,
+      archivedAt: states[s.id]?.archived ? states[s.id].time : null,
+    }));
+    const match = path.match(/^\/startups\/([^/]+)\/(archive|restore)$/);
+    if (match && options.method === "POST") {
+      const s = all.find((x) => x.id === match[1]);
+      if (!s) throw new ApiError("Startup não encontrada.", "NOT_FOUND", 404);
+      const body = options.body || {};
+      if (body.confirmation !== s.name)
+        throw new ApiError(
+          "Digite o nome exato da startup.",
+          "CONFIRMATION_REQUIRED",
+          422,
+        );
+      if (
+        typeof body.reason !== "string" ||
+        body.reason.trim().length < 8 ||
+        body.reason.length > 500
+      )
+        throw new ApiError(
+          "Informe uma justificativa de 8 a 500 caracteres.",
+          "INVALID_INPUT",
+          422,
+        );
+      if (body.revision !== s.archiveRevision)
+        throw new ApiError(
+          "O registro mudou. Atualize a lista.",
+          "STALE_REVISION",
+          409,
+        );
+      const archived = match[2] === "archive";
+      if (archived === !!s.archivedAt)
+        throw new ApiError(
+          "O registro já está neste estado.",
+          "ARCHIVE_STATE",
+          409,
+        );
+      const time = new Date().toISOString();
+      storeArchive({
+        ...states,
+        [s.id]: { archived, revision: s.archiveRevision + 1, time },
+      });
+      localEvents.unshift({
+        id: crypto.randomUUID(),
+        actor_id: "marina",
+        actor_name: "Marina Costa",
+        action: archived ? "STARTUP_ARCHIVED" : "STARTUP_RESTORED",
+        target: s.id,
+        created_at: time,
+      });
+      return {
+        id: s.id,
+        archived,
+        archiveRevision: s.archiveRevision + 1,
+        localOnly: true,
+      };
+    }
+    if (options.method && options.method !== "GET")
+      throw new ApiError(
+        "Esta ação exige a aplicação local com PostgreSQL.",
+        "READ_ONLY_PREVIEW",
+        403,
+      );
+    const items = all.filter((s) => !s.archivedAt);
+    if (path === "/startups") return { items };
+    if (path === "/startups/archived")
+      return { items: all.filter((s) => s.archivedAt) };
+    if (path === "/metrics")
+      return data.metricScopes[
+        items
+          .map((s) => s.id)
+          .sort()
+          .join(",")
+      ];
+    if (path === "/audit-events") return { items: localEvents };
     throw new ApiError(
       "Recurso disponível na aplicação local com PostgreSQL.",
       "LOCAL_ONLY",

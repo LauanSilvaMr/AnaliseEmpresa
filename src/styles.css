@@ -4831,3 +4831,187 @@ h2 {
     background: white;
   }
 }
+
+/* Admin-only data controls. */
+.admin-only-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 11px 13px;
+  background: #edf3ff;
+  border: 1px solid #cfdef7;
+  color: #264f87;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.admin-data {
+  display: grid;
+  gap: 22px;
+}
+.admin-data-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  padding: 0 24px 20px;
+}
+.admin-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: #edf2f9;
+  border-radius: 9px;
+}
+.admin-tabs button {
+  min-height: 40px;
+  padding: 9px 16px;
+  font-size: 13px;
+  border-radius: 7px;
+  color: #405b80;
+}
+.admin-tabs button.active {
+  background: white;
+  color: #245fda;
+  box-shadow: 0 1px 5px #24466618;
+  font-weight: 600;
+}
+.admin-data-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 20px 24px;
+  border-top: 1px solid var(--line);
+}
+.admin-data-row > div {
+  flex: 1;
+  min-width: 0;
+}
+.admin-data-row strong {
+  display: block;
+  font-size: 14px;
+  color: #243f60;
+}
+.admin-data-row div > span {
+  display: block;
+  font-size: 12px;
+  color: #5c708a;
+  margin-top: 4px;
+}
+.danger-button {
+  background: #b42333;
+  color: white;
+  border: 1px solid #b42333;
+}
+.danger-button:hover {
+  background: #921e2a;
+}
+.button.danger,
+.icon-button.danger {
+  color: #b42333;
+}
+.button.danger:hover,
+.icon-button.danger:hover {
+  background: #fff1f2;
+  border-color: #e7acb4;
+}
+.startup-card-wrap {
+  border: 1px solid #dce5f1;
+  border-radius: 13px;
+  background: white;
+  overflow: hidden;
+}
+.startup-card-wrap .startup-card {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  width: 100%;
+}
+.startup-card-wrap .startup-remove {
+  border-width: 1px 0 0;
+  border-radius: 0;
+  width: 100%;
+  background: #fffafb;
+}
+.removal-confirm {
+  display: grid;
+  gap: 20px;
+}
+.removal-confirm > label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  color: #365172;
+}
+.removal-confirm input,
+.removal-confirm textarea {
+  width: 100%;
+  border: 1px solid #bccce0;
+  border-radius: 8px;
+  padding: 11px 12px;
+  background: white;
+  color: #243a56;
+  font: inherit;
+}
+.removal-confirm input {
+  min-height: 44px;
+}
+.removal-confirm textarea {
+  resize: vertical;
+}
+.removal-confirm p {
+  font-size: 13px;
+  line-height: 1.7;
+}
+.removal-notice {
+  display: flex;
+  gap: 12px;
+  padding: 16px;
+  background: #fff5e6;
+  border: 1px solid #f0d7b2;
+  border-radius: 10px;
+  color: #7c4d12;
+}
+.local-data-note {
+  padding: 12px 14px;
+  background: #edf4ff;
+  color: #355d8f;
+  border-radius: 8px;
+}
+.form-error {
+  color: #a21c2b;
+  background: #fff0f2;
+  padding: 12px;
+  border-radius: 7px;
+}
+@media (max-width: 650px) {
+  .admin-data-toolbar {
+    padding: 0 16px 16px;
+  }
+  .admin-data-toolbar .search-input {
+    width: 100%;
+  }
+  .admin-data-row {
+    padding: 17px 16px;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .admin-data-row .button {
+    font-size: 12px;
+    padding: 9px 10px;
+  }
+  .admin-data-row .company-avatar {
+    display: none;
+  }
+  .admin-tabs {
+    width: 100%;
+  }
+  .admin-tabs button {
+    flex: 1;
+  }
+  .removal-confirm .modal-actions {
+    flex-wrap: wrap;
+  }
+}
