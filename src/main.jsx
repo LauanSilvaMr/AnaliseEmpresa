@@ -384,69 +384,66 @@ function App() {
           onClick={() => setMenu(false)}
         />
       )}
-      <aside className={"sidebar " + (menu ? "open" : "")}>
-        <Logo />
-        <nav>
-          {navGroups.map(([label, items]) => (
-            <div className="nav-group" key={label}>
-              <p>{label}</p>
-              {items.map((p) => {
-                const Icon = icons[p];
-                return (
-                  <button
-                    key={p}
-                    className={"nav-item " + (page === p ? "active" : "")}
-                    onClick={() => go(p)}
-                  >
-                    <Icon size={18} />
-                    <span>{p === "ranking" ? "Ranking" : names[p]}</span>
-                    {p === "analyses" && <b>{metrics.inProgress}</b>}
-                    {p === "overview" && page === p && (
-                      <span className="active-dot" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          ))}
-        </nav>
-        <div className="sidebar-bottom">
-          <button
-            className="help-link"
-            onClick={() => setModal({ type: "help" })}
-          >
-            <HelpCircle size={17} /> Central de ajuda <ArrowUpRight size={14} />
-          </button>
-          <div className="sidebar-user">
-            <span className="avatar">
-              {actor?.name
-                .split(" ")
-                .map((n) => n[0])
-                .slice(0, 2)
-                .join("") || "…"}
-            </span>
-            <div>
-              <strong>{actor?.name || "Carregando…"}</strong>
-              <span>
-                {profile === "ADMIN"
-                  ? "Administradora"
-                  : profile === "REVISOR"
-                    ? "Analista revisora"
-                    : profile === "ANALISTA"
-                      ? "Analista"
-                      : "Usuário"}
+      <div className="sidebar-column">
+        <aside className={"sidebar " + (menu ? "open" : "")}>
+          <Logo />
+          <nav>
+            {navGroups.map(([label, items]) => (
+              <div className="nav-group" key={label}>
+                <p>{label}</p>
+                {items.map((p) => {
+                  const Icon = icons[p];
+                  return (
+                    <button
+                      key={p}
+                      className={"nav-item " + (page === p ? "active" : "")}
+                      onClick={() => go(p)}
+                    >
+                      <Icon size={18} />
+                      <span>{p === "ranking" ? "Ranking" : names[p]}</span>
+                      {p === "analyses" && <b>{metrics.inProgress}</b>}
+                      {p === "overview" && page === p && (
+                        <span className="active-dot" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </nav>
+          <div className="sidebar-bottom">
+            <button
+              className="help-link"
+              onClick={() => setModal({ type: "help" })}
+            >
+              <HelpCircle size={17} /> Central de ajuda{" "}
+              <ArrowUpRight size={14} />
+            </button>
+            <div className="sidebar-user">
+              <span className="avatar">
+                {actor?.name
+                  .split(" ")
+                  .map((n) => n[0])
+                  .slice(0, 2)
+                  .join("") || "…"}
               </span>
+              <div>
+                <strong>{actor?.name || "Carregando…"}</strong>
+                <span>
+                  {profile === "ADMIN"
+                    ? "Administradora"
+                    : profile === "REVISOR"
+                      ? "Analista revisora"
+                      : profile === "ANALISTA"
+                        ? "Analista"
+                        : "Usuário"}
+                </span>
+              </div>
+              <span className="online-dot" />
             </div>
-            <span className="online-dot" />
           </div>
-        </div>
-        <footer className="sidebar-footer" aria-label="Rodapé da navegação">
-          <strong>© 2026 ADTIS</strong>
-          <button onClick={() => setPurposeDismissed(false)}>
-            <Sparkles size={14} /> Sobre a plataforma
-          </button>
-        </footer>
-      </aside>
+        </aside>
+      </div>
       <div className="main-shell">
         <header className="topbar">
           <div className="breadcrumb">
@@ -1295,16 +1292,21 @@ function App() {
             <Badge tone="neutral">Dados fictícios</Badge>
           </div>
         </main>
-        <footer className="site-footer">
-          <span>
-            © 2026 ADTIS <span className="footer-dot">·</span> Inovação em
-            saúde, com evidências.
-          </span>
+      </div>
+      <footer className="site-footer unified-footer">
+        <div className="footer-brand">
+          <strong>© 2026 ADTIS</strong>
+          <span>Inovação em saúde, com evidências.</span>
+        </div>
+        <div className="footer-links">
+          <button onClick={() => setPurposeDismissed(false)}>
+            <Sparkles size={14} /> Sobre a plataforma
+          </button>
           <button onClick={() => setModal({ type: "privacy" })}>
             Privacidade e segurança <ArrowUpRight size={12} />
           </button>
-        </footer>
-      </div>
+        </div>
+      </footer>
       {!purposeDismissed && (
         <aside className="purpose-popup" aria-labelledby="purpose-title">
           <button
