@@ -7,7 +7,7 @@
     "dev": "node scripts/dev.mjs",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "test": "node tests/data.test.js && node tests/domain.test.mjs && node tests/workspace.test.mjs && node tests/database-status.test.mjs && node tests/legal-identity.test.mjs",
+    "test": "node tests/data.test.js && node tests/domain.test.mjs && node tests/workspace.test.mjs && node tests/database-status.test.mjs && node tests/legal-identity.test.mjs && node tests/evaluation-metrics.test.mjs",
     "api": "node server/index.mjs",
     "db:up": "node scripts/dev-db.mjs",
     "db:migrate": "node scripts/migrate.mjs",

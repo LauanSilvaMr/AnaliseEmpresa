@@ -1,4 +1,5 @@
 // Build-time fixtures only; never exports the development database.
+import { summarizeEvaluations } from "../server/evaluation-metrics.mjs";
 import { initialStartups } from "../src/data.js";
 import { mkdirSync, writeFileSync, existsSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -7,6 +8,7 @@ function scope(items) {
   return {
     items,
     metrics: {
+      evaluation: summarizeEvaluations([]),
       startups: items.length,
       published: pub.length,
       inProgress: items.filter((s) =>

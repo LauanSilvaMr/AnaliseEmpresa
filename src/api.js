@@ -142,7 +142,7 @@ export async function api(path, options = {}) {
     if (path === "/startups") return { items };
     if (path === "/startups/archived")
       return { items: all.filter((s) => s.archivedAt) };
-    if (path === "/metrics")
+    if (path === "/metrics" || path.startsWith("/metrics?"))
       return data.metricScopes[
         items
           .map((s) => s.id)

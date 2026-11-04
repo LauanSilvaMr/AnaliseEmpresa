@@ -786,12 +786,7 @@ h1 {
   height: 155px;
   width: 155px;
   border-radius: 50%;
-  background: conic-gradient(
-    #3972e9 0% 20%,
-    #8b7ce5 20% 60%,
-    #45bba7 60% 80%,
-    #e4b66c 80% 100%
-  );
+  background: #e7edf5;
   position: relative;
   display: grid;
   place-items: center;
@@ -5292,5 +5287,169 @@ h2 {
   }
   .legal-document-fields {
     padding: 14px;
+  }
+}
+
+/* Original ADTIS artwork, displayed as the stacked lockup supplied in the reference. */
+.brand.brand-official {
+  --brand-scale: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(8px * var(--brand-scale));
+  width: 100%;
+  flex-shrink: 0;
+}
+.brand-official > span {
+  display: block;
+  margin: 0;
+  padding: 0;
+  background-image: url("/brand/adtis-logo.png");
+  background-repeat: no-repeat;
+  flex-shrink: 0;
+}
+.brand-official .brand-logo-symbol {
+  width: calc(105px * var(--brand-scale));
+  height: calc(90px * var(--brand-scale));
+  background-size: calc(372px * var(--brand-scale))
+    calc(133px * var(--brand-scale));
+  background-position: calc(-12px * var(--brand-scale))
+    calc(-18px * var(--brand-scale));
+}
+.brand-official .brand-logo-wordmark {
+  width: calc(167.3px * var(--brand-scale));
+  height: calc(42.7px * var(--brand-scale));
+  background-size: calc(260.4px * var(--brand-scale))
+    calc(93.1px * var(--brand-scale));
+  background-position: calc(-82.6px * var(--brand-scale))
+    calc(-33.6px * var(--brand-scale));
+}
+footer {
+  position: relative;
+  border-top: 1px solid #dce5e8;
+  padding-bottom: 27px;
+}
+footer::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(
+    90deg,
+    #020606 0%,
+    #102c32 24%,
+    #2a636c 48%,
+    #70aaa2 78%,
+    #a8d44b 91%,
+    #ff9b39 100%
+  );
+}
+.evaluation-chart-empty {
+  min-height: 210px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  padding: 25px;
+  color: #60728b;
+  gap: 12px;
+}
+.evaluation-chart-empty strong {
+  font-size: 15px;
+  color: #38516e;
+}
+.evaluation-chart-empty p {
+  font-size: 12px;
+  line-height: 1.7;
+  max-width: 360px;
+}
+.evaluation-bars {
+  display: grid;
+  gap: 17px;
+  padding: 8px 24px 22px;
+  max-height: 310px;
+  overflow: auto;
+}
+.evaluation-bar-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) minmax(75px, 1.4fr) 52px;
+  align-items: center;
+  gap: 15px;
+}
+.evaluation-bar-row strong {
+  font-size: 13px;
+  color: #294466;
+}
+.evaluation-bar-row small {
+  display: block;
+  font-size: 10px;
+  color: #60728b;
+  margin-top: 4px;
+  line-height: 1.5;
+}
+.evaluation-bar-row > b {
+  font-size: 18px;
+  color: #245fda;
+  text-align: right;
+}
+.evaluation-bar-row > b small {
+  display: inline;
+  margin-left: 2px;
+}
+.evaluation-bar-track {
+  height: 12px;
+  border-radius: 6px;
+  background: #eaf0fa;
+  overflow: hidden;
+}
+.evaluation-bar-track i {
+  display: block;
+  height: 100%;
+  background: #2863e7;
+  border-radius: 6px;
+}
+.evaluation-dimensions {
+  padding: 12px 0;
+}
+.evaluation-dimensions .dimension-row > span {
+  min-width: 115px;
+}
+.evaluation-dimensions .dimension-row small {
+  display: block;
+  font-size: 10px;
+  color: #60728b;
+}
+@media (max-height: 900px) {
+  .brand.brand-official {
+    --brand-scale: 0.82;
+  }
+  .workspace {
+    margin-top: 22px;
+    margin-bottom: 20px;
+  }
+}
+@media (max-width: 650px) {
+  .brand.brand-official {
+    --brand-scale: 0.8;
+  }
+  .evaluation-bars {
+    padding: 8px 16px 20px;
+  }
+  .evaluation-bar-row {
+    grid-template-columns: minmax(100px, 1fr) minmax(55px, 1fr) 48px;
+    gap: 9px;
+  }
+  .evaluation-bar-row strong {
+    font-size: 12px;
+  }
+  .evaluation-bar-row small {
+    font-size: 10px;
+  }
+  footer {
+    padding-bottom: 24px;
   }
 }

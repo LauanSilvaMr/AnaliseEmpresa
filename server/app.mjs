@@ -22,6 +22,7 @@ import {
 } from "./domain.mjs";
 import { databaseStatus } from "./database-status.mjs";
 import { validateLegalIdentity } from "./legal-identity.mjs";
+import { evaluationMetrics } from "./evaluation-metrics.mjs";
 const actors = {
   ADMIN: "marina",
   ANALISTA: "rafael",
@@ -289,13 +290,22 @@ export function createApp({ allowTestProfiles = false } = {}) {
         );
       }
       if (path === "/api/metrics" && req.method === "GET") {
+        const months = Number(url.searchParams.get("months") || 6);
+        insist(
+          [6, 12].includes(months),
+          422,
+          "INVALID_PERIOD",
+          "Escolha 6 ou 12 meses.",
+        );
         return reply(
           res,
           200,
           await transaction(actor, async (c) => {
             const list = await startups(c),
               pub = list.filter((s) => s.state === "PUBLICADA");
+            const evaluation = await evaluationMetrics(c, months);
             return {
+              evaluation,
               startups: list.length,
               published: pub.length,
               inProgress: list.filter((s) =>

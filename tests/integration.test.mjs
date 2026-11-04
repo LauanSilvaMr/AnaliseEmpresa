@@ -133,6 +133,15 @@ await test("API + PostgreSQL 16: permissões, RLS, revisão, idempotência e tri
     assert.equal(a.scores[0].value, 0);
     assert.equal(a.result.warnings.length, 1);
     assert.equal(a.result.index, 78);
+    const chart = (await request("/metrics?months=6")).data.evaluation;
+    assert.equal(
+      chart.points.find((p) => p.analysisId === aid).index,
+      a.result.index,
+    );
+    assert.equal(chart.source, "saved-analysis-results");
+    assert.equal((await request("/metrics?months=12")).status, 200);
+    assert.equal((await request("/metrics?months=1")).status, 422);
+
     assert.equal(
       (
         await request(`/analyses/${aid}/scores`, "POST", {
@@ -163,6 +172,13 @@ await test("API + PostgreSQL 16: permissões, RLS, revisão, idempotência e tri
       })
     ).data;
     assert.equal(a.result.criticalOpen, true);
+    const flaggedChart = (await request("/metrics?months=6")).data.evaluation;
+    assert.ok(flaggedChart.openFlags > 0);
+    assert.equal(
+      flaggedChart.points.find((p) => p.analysisId === aid).index,
+      a.result.index,
+    );
+
     const flag = a.flags[0];
     a = (
       await request(`/analyses/${aid}/flags`, "POST", {

@@ -1,0 +1,172 @@
+import React from "react";
+import { BarChart3, CalendarDays, Layers3 } from "lucide-react";
+const colors = ["#2563eb", "#8b7ce5", "#45bba7", "#e4b66c"];
+function NoData() {
+  return (
+    <div className="evaluation-chart-empty">
+      <BarChart3 size={28} />
+      <strong>Sem avaliações calculadas neste período</strong>
+      <p>
+        Preencha e salve os 33 critérios de uma análise. Os gráficos usarão os
+        resultados gravados no banco.
+      </p>
+    </div>
+  );
+}
+export function DimensionSummary({ evaluation }) {
+  if (!evaluation?.count) return <NoData />;
+  return (
+    <div className="evaluation-dimensions">
+      {evaluation.dimensions.map((d) => (
+        <div className="dimension-row" key={d.name}>
+          <span>
+            {d.name}
+            <small>{d.count} avaliação(ões)</small>
+          </span>
+          <div>
+            <i style={{ width: (d.index ?? 0) + "%" }} />
+          </div>
+          <b>
+            {d.index ?? "—"}
+            {d.index !== null && <small>/100</small>}
+          </b>
+        </div>
+      ))}
+    </div>
+  );
+}
+export default function EvaluationCharts({
+  evaluation,
+  period,
+  onPeriodChange,
+}) {
+  const data = evaluation || { count: 0, points: [], bands: [], average: null };
+  let stop = 0;
+  const segments = data.bands.map((b, i) => {
+    const from = stop;
+    stop += data.count ? (b.count / data.count) * 100 : 0;
+    return `${colors[i]} ${from}% ${stop}%`;
+  });
+  const background = data.count
+    ? `conic-gradient(${segments.join(",")})`
+    : "#e7edf5";
+  return (
+    <div className="charts-grid">
+      <section className="card evolution-card">
+        <div className="card-heading">
+          <div>
+            <h2>Resultados das avaliações</h2>
+            <p>Última avaliação calculada de cada startup no período.</p>
+          </div>
+          <label className="select-button">
+            <CalendarDays size={14} />
+            <select
+              aria-label="Período do gráfico"
+              value={period}
+              onChange={(e) => onPeriodChange(e.target.value)}
+            >
+              <option>Últimos 6 meses</option>
+              <option>Últimos 12 meses</option>
+            </select>
+          </label>
+        </div>
+        {data.count ? (
+          <>
+            <div className="chart-summary">
+              <strong>
+                {data.average}
+                <span>/100</span>
+              </strong>
+              <span>{data.count} avaliação(ões) com 33 critérios salvos</span>
+            </div>
+            <div
+              className="evaluation-bars"
+              role="list"
+              aria-label="Índices recebidos das avaliações"
+            >
+              {data.points.map((p) => (
+                <div
+                  className="evaluation-bar-row"
+                  key={p.analysisId}
+                  role="listitem"
+                >
+                  <div>
+                    <strong>{p.name}</strong>
+                    <small>
+                      {new Date(p.updatedAt).toLocaleDateString("pt-BR", {
+                        timeZone: "America/Fortaleza",
+                      })}{" "}
+                      ·{" "}
+                      {p.state === "PUBLICADA"
+                        ? "Publicada"
+                        : p.state === "CONCLUIDA"
+                          ? "Concluída"
+                          : "Em avaliação — provisória"}
+                    </small>
+                  </div>
+                  <div className="evaluation-bar-track">
+                    <i style={{ width: p.index + "%" }} />
+                  </div>
+                  <b>
+                    {p.index}
+                    <small>/100</small>
+                  </b>
+                </div>
+              ))}
+            </div>
+            <div className="chart-footer">
+              <span>Resultados salvos no banco</span>
+              <span>Resultados provisórios identificados</span>
+            </div>
+          </>
+        ) : (
+          <NoData />
+        )}
+      </section>
+      <section className="card maturity-card">
+        <div className="card-heading">
+          <div>
+            <h2>Maturidade das avaliações</h2>
+            <p>Distribuição da mesma base de análises calculadas.</p>
+          </div>
+          <Layers3 size={18} />
+        </div>
+        {data.count ? (
+          <>
+            <div className="donut-area">
+              <div
+                className="donut"
+                style={{ background }}
+                role="img"
+                aria-label={data.bands
+                  .map((b) => `${b.name}: ${b.count}`)
+                  .join("; ")}
+              >
+                <div>
+                  <strong>{data.count}</strong>
+                  <span>avaliações</span>
+                </div>
+              </div>
+            </div>
+            <div className="donut-legend">
+              {data.bands.map((b, i) => (
+                <div key={b.name}>
+                  <span>
+                    <i style={{ background: colors[i] }} />
+                    {b.name}
+                  </span>
+                  <b>
+                    {b.count}
+                    <small>{b.percent}%</small>
+                  </b>
+                </div>
+              ))}
+            </div>
+          </>
+        ) : (
+          <NoData />
+        )}
+      </section>
+    </div>
+  );
+}

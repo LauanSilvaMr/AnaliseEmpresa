@@ -53,6 +53,7 @@ import {
 import "./styles.css";
 import Assessment from "./Assessment";
 import { api, startSession, staticPreview } from "./api";
+import EvaluationCharts, { DimensionSummary } from "./EvaluationCharts";
 import LegalDocumentFields from "./LegalDocumentFields";
 import EnvironmentSettings from "./EnvironmentSettings";
 import AdminData, { RemovalConfirm, ClearConfirm } from "./AdminData";
@@ -110,16 +111,13 @@ function Badge({ children, tone = "blue" }) {
 }
 function Logo() {
   return (
-    <div className="brand">
-      <div className="brand-icon">
-        <Layers3 size={25} />
-      </div>
-      <div>
-        adtis<span>INTELIGÊNCIA PARA INOVAR</span>
-      </div>
+    <div className="brand brand-official" role="img" aria-label="ADTIS">
+      <span className="brand-logo-symbol" aria-hidden="true" />
+      <span className="brand-logo-wordmark" aria-hidden="true" />
     </div>
   );
 }
+
 function App() {
   const [page, setPage] = useState("overview"),
     [profile, setProfile] = useState("ADMIN"),
@@ -196,15 +194,18 @@ function App() {
       flagged: 0,
       bands: [],
     });
+  const workspaceLoad = React.useRef(0);
   async function loadWorkspace(user = actor) {
+    const loadId = ++workspaceLoad.current;
     const [list, stats, events, removed] = await Promise.all([
       api("/startups"),
-      api("/metrics"),
+      api("/metrics?months=" + (period === "Últimos 12 meses" ? 12 : 6)),
       user?.role === "ADMIN"
         ? api("/audit-events")
         : Promise.resolve({ items: [] }),
       api("/startups/archived"),
     ]);
+    if (loadId !== workspaceLoad.current) return;
     setStartups(list.items);
     setArchived(removed.items);
     setMetrics(stats);
@@ -228,6 +229,9 @@ function App() {
     connect("ADMIN");
   }, []);
 
+  useEffect(() => {
+    if (actor) loadWorkspace().catch((e) => notify(e.message));
+  }, [period]);
   const ranked = published(startups),
     basicFiltered = filterStartups(
       page === "ranking" || profile === "USUÁRIO" ? ranked : startups,
@@ -661,99 +665,29 @@ function App() {
                 <Stat
                   icon={TrendingUp}
                   label="Índice médio de maturidade"
-                  value={String(metrics.average)}
+                  value={metrics.evaluation?.average ?? "—"}
                   suffix="/ 100"
-                  foot={`Entre as ${metrics.published} startups publicadas`}
-                  change="+8 pts no período"
+                  foot={`${metrics.evaluation?.count || 0} avaliações calculadas no período`}
+                  change="Resultados salvos — inclui análises provisórias"
                   tone="teal"
                 />
                 <Stat
                   icon={Flag}
                   label="Pontos de atenção"
-                  value={String(metrics.flags).padStart(2, "0")}
-                  foot={`Em ${metrics.flagged} startups publicadas`}
+                  value={String(metrics.evaluation?.openFlags || 0).padStart(
+                    2,
+                    "0",
+                  )}
+                  foot={`Em ${metrics.evaluation?.flagged || 0} avaliações calculadas`}
                   change="Revisão contínua"
                   tone="orange"
                 />
               </div>
-              <div className="charts-grid">
-                <section className="card evolution-card">
-                  <div className="card-heading">
-                    <div>
-                      <h2>Evolução da maturidade</h2>
-                      <p>Um ecossistema que avança, mês a mês.</p>
-                    </div>
-                    <label className="select-button">
-                      <CalendarDays size={14} />
-                      <select
-                        aria-label="Período do gráfico"
-                        value={period}
-                        onChange={(e) => setPeriod(e.target.value)}
-                      >
-                        <option>Últimos 6 meses</option>
-                        <option>Últimos 12 meses</option>
-                      </select>
-                    </label>
-                  </div>
-                  <div className="chart-summary">
-                    <strong>
-                      62<span>pontos</span>
-                    </strong>
-                    <span className="trend">
-                      <TrendingUp size={14} /> 14,8%
-                    </span>
-                    <span>em relação ao início do período</span>
-                  </div>
-                  <AreaChart period={period} />
-                  <div className="chart-footer">
-                    <span>
-                      <i className="legend-dot blue-dot" />
-                      Índice médio do ecossistema
-                    </span>
-                    <span>Histórico ilustrativo</span>
-                  </div>
-                </section>
-                <section className="card maturity-card">
-                  <div className="card-heading">
-                    <div>
-                      <h2>Estágios de maturidade</h2>
-                      <p>Distribuição das startups publicadas</p>
-                    </div>
-                    <Layers3 size={18} className="muted" />
-                  </div>
-                  <div className="donut-area">
-                    <div className="donut">
-                      <div>
-                        <strong>
-                          {String(metrics.published).padStart(2, "0")}
-                        </strong>
-                        <span>startups</span>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="donut-legend">
-                    {metrics.bands
-                      .map((band, i) => [
-                        band.name,
-                        band.count,
-                        ["#2563eb", "#8b7ce5", "#45bba7", "#e4b66c"][i],
-                        band.percent,
-                      ])
-                      .map(([n, v, c, percent]) => (
-                        <div key={n}>
-                          <span>
-                            <i style={{ background: c }} />
-                            {n}
-                          </span>
-                          <b>
-                            {v.toString().padStart(2, "0")}
-                            <small>{percent}%</small>
-                          </b>
-                        </div>
-                      ))}
-                  </div>
-                </section>
-              </div>
+              <EvaluationCharts
+                evaluation={metrics.evaluation}
+                period={period}
+                onPeriodChange={setPeriod}
+              />
               <div className="lower-grid">
                 <section className="card ranking-card">
                   <div className="card-heading">
@@ -1198,10 +1132,19 @@ function App() {
                     <div className="report-icon">
                       <I size={24} />
                     </div>
-                    <Badge tone="green">Publicado · v12</Badge>
+                    <Badge tone="blue">
+                      {n === "Ranking de maturidade"
+                        ? "Ranking publicado"
+                        : "Avaliações salvas"}
+                    </Badge>
                     <h2>{n}</h2>
                     <p>{d}</p>
-                    <span>28 de outubro de 2026</span>
+                    <span>
+                      {metrics.evaluation?.updatedAt
+                        ? "Última avaliação: " +
+                          dateBR(metrics.evaluation.updatedAt)
+                        : "Sem avaliação calculada"}
+                    </span>
                     <button
                       className="button secondary"
                       onClick={() =>
@@ -1222,8 +1165,9 @@ function App() {
                     Informação com contexto. Decisão com responsabilidade.
                   </h2>
                   <p>
-                    Os relatórios apresentam dados fictícios e não constituem
-                    recomendação de investimento.
+                    Os gráficos refletem os resultados gravados das avaliações.
+                    Valores de análises em andamento são provisórios e não
+                    constituem recomendação de investimento.
                   </p>
                 </div>
               </section>
@@ -1566,22 +1510,15 @@ function App() {
             </div>
           ) : modal.type === "report" ? (
             <div className="info-content">
-              <Badge>Relatório demonstrativo · v12</Badge>
+              <Badge>Relatório das avaliações salvas</Badge>
               <p>
-                {metrics.published} startups publicadas, índice médio de{" "}
-                {metrics.average} pontos e {metrics.flags} pontos de atenção no
-                acompanhamento atual. As dimensões abaixo são ilustrativas da
-                versão original, sem cálculo de recomendação de investimento.
+                {metrics.evaluation?.count || 0} avaliações calculadas no
+                período. Índice médio:{" "}
+                {metrics.evaluation?.average ?? "sem dados"}. As dimensões são
+                agregadas dos resultados salvos; análises em andamento são
+                provisórias.
               </p>
-              {dimensionNames.map((n, i) => (
-                <div className="dimension-row" key={n}>
-                  <span>{n}</span>
-                  <div>
-                    <i style={{ width: [72, 58, 59, 58][i] + "%" }} />
-                  </div>
-                  <b>{[72, 58, 59, 58][i]}</b>
-                </div>
-              ))}
+              <DimensionSummary evaluation={metrics.evaluation} />
               <button
                 className="button primary"
                 onClick={() => exportCSV(ranked)}
@@ -1623,97 +1560,6 @@ function Stat({ icon: Icon, label, value, suffix, foot, change, tone }) {
       </div>
       <p>{foot}</p>
     </section>
-  );
-}
-function AreaChart({ period }) {
-  const year = period === "Últimos 12 meses";
-  const points = year
-    ? "52,99 100,105 150,96 200,99 250,90 300,98 350,81 400,85 450,77 500,89 550,78 610,86"
-    : "52,99 164,94 276,97 388,81 500,89 610,86";
-  return (
-    <div className="area-chart">
-      <svg
-        viewBox="0 0 650 217"
-        role="img"
-        aria-label={
-          "Evolução ilustrativa do índice médio, terminando em 62 pontos, nos " +
-          period.toLowerCase()
-        }
-      >
-        <defs>
-          <linearGradient id="areaFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#467af4" stopOpacity=".2" />
-            <stop offset="100%" stopColor="#467af4" stopOpacity=".015" />
-          </linearGradient>
-        </defs>
-        {[25, 65, 105, 145, 185].map((y, i) => (
-          <g key={y}>
-            <line
-              x1="42"
-              y1={y}
-              x2="630"
-              y2={y}
-              stroke="#e9edf4"
-              strokeDasharray="4 5"
-            />
-            <text x="4" y={y + 4} fill="#929bad" fontSize="10">
-              {100 - i * 25}
-            </text>
-          </g>
-        ))}
-        <polygon
-          points={"52,185 " + points + " 610,185"}
-          fill="url(#areaFill)"
-        />
-        <polyline
-          points={points}
-          fill="none"
-          stroke="#3d73ec"
-          strokeWidth="2.5"
-          strokeLinejoin="round"
-        />
-        {points.split(" ").map((p, i) => {
-          const [x, y] = p.split(",");
-          return (
-            <circle
-              key={i}
-              cx={x}
-              cy={y}
-              r="4"
-              fill="white"
-              stroke="#3d73ec"
-              strokeWidth="2"
-            />
-          );
-        })}
-        <rect x="589" y="51" width="42" height="24" rx="6" fill="#2563eb" />
-        <text
-          x="610"
-          y="67"
-          textAnchor="middle"
-          fill="white"
-          fontSize="11"
-          fontWeight="600"
-        >
-          62 pts
-        </text>
-        {(year
-          ? ["Dez", "Fev", "Abr", "Jun", "Ago", "Out"]
-          : ["Mai", "Jun", "Jul", "Ago", "Set", "Out"]
-        ).map((n, i) => (
-          <text
-            key={n}
-            x={52 + i * 111.6}
-            y="210"
-            textAnchor="middle"
-            fill="#929bad"
-            fontSize="10"
-          >
-            {n}
-          </text>
-        ))}
-      </svg>
-    </div>
   );
 }
 function RankingTable({

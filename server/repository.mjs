@@ -100,7 +100,7 @@ export async function event(
 }
 export async function startups(c, archived = false) {
   const r = await c.query(
-    `SELECT s.*,a.id analysis_id,a.state analysis_state,a.revision,a.assigned_to FROM startup s LEFT JOIN analysis a ON a.startup_id=s.id AND a.state<>'SUBSTITUIDA' WHERE (s.archived_at IS NOT NULL)=$1 ORDER BY (s.payload->>'state'='PUBLICADA') DESC,(s.payload->>'index')::integer DESC NULLS LAST,s.created_at,s.id`,
+    `SELECT s.*,a.id analysis_id,a.state analysis_state,a.revision,a.assigned_to,a.result,a.updated_at AS analysis_updated_at,(SELECT count(*)::int FROM red_flag f WHERE f.analysis_id=a.id AND NOT f.resolved) AS analysis_flags FROM startup s LEFT JOIN analysis a ON a.startup_id=s.id AND a.state<>'SUBSTITUIDA' WHERE (s.archived_at IS NOT NULL)=$1 ORDER BY (s.payload->>'state'='PUBLICADA') DESC,(s.payload->>'index')::integer DESC NULLS LAST,s.created_at,s.id`,
     [archived],
   );
   return r.rows.map((row) => ({
@@ -110,6 +110,11 @@ export async function startups(c, archived = false) {
     sector: row.sector,
     city: row.city,
     state: row.analysis_state || row.payload.state || "EM_TRIAGEM",
+    index: row.result?.index ?? row.payload.index,
+    maturity: row.result?.maturity ?? row.payload.maturity,
+    dimensions:
+      row.result?.dimensions?.map((d) => d.index) ?? row.payload.dimensions,
+    flags: row.analysis_id ? row.analysis_flags : row.payload.flags,
     analysisId: row.analysis_id,
     revision: row.revision,
     assignedTo: row.assigned_to,
