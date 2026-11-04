@@ -602,8 +602,8 @@ h1 {
   color: #79b3af;
 }
 .purple {
-  background: #f2effe;
-  color: #9180d7;
+  background: #eaf2ef;
+  color: #54877b;
 }
 .teal {
   background: #eaf7f4;
@@ -1458,8 +1458,8 @@ input[type="checkbox"] {
   font-size: 12px;
 }
 .dim-1 {
-  background: #f0edff;
-  color: #a08dcc;
+  background: #eaf2ef;
+  color: #54877b;
 }
 .dim-2 {
   background: #eaf8f4;
@@ -5470,16 +5470,16 @@ body {
   background: #0b2329;
 }
 .app-shell {
+  position: relative;
   padding-bottom: 16px;
   background:
-    radial-gradient(ellipse at 100% 0%, #69a4a050, transparent 45%),
-    radial-gradient(ellipse at 70% 38%, #087c7540, transparent 54%),
-    linear-gradient(125deg, #030a0c 0%, #0b2329 56%, #183e42 100%);
+    radial-gradient(ellipse at 100% 0%, #69a4a018, transparent 55%),
+    linear-gradient(125deg, #f8faf9, #eef3f1);
   background-attachment: fixed;
 }
 .app-shell::after {
   content: "";
-  position: fixed;
+  position: absolute;
   inset: auto 0 0;
   height: 16px;
   z-index: 65;
@@ -5507,7 +5507,8 @@ body {
   padding-bottom: 30px;
 }
 .sidebar {
-  bottom: 16px;
+  bottom: 0;
+  padding-bottom: 16px;
   background: #fbfdfc;
   border-right-color: #ffffff24;
   padding-top: 23px;
@@ -5547,9 +5548,9 @@ body {
   background: #ffffff26;
 }
 .topbar {
-  background: #0b2329a8;
-  color: #e8f3f0;
-  border-bottom: 1px solid #ffffff1f;
+  background: #ffffffed;
+  color: #244b48;
+  border-bottom: 1px solid #dce7e4;
   backdrop-filter: blur(18px);
 }
 .topbar .breadcrumb,
@@ -5557,25 +5558,25 @@ body {
 .topbar .breadcrumb span,
 .topbar .icon-button,
 .topbar .environment-label {
-  color: #e8f3f0;
+  color: #244b48;
 }
 .page-heading h1 {
-  color: #fff;
+  color: #0b2329;
   font-weight: 750;
 }
 .page-heading p {
-  color: #c4dad6;
+  color: #58716e;
 }
 .page-heading .eyebrow {
-  color: #a2d0c7;
+  color: #447b73;
 }
 .page-heading .secondary {
-  background: #ffffff0d;
-  border-color: #ffffff48;
-  color: #f4fbf9;
+  background: #fff;
+  border-color: #cbded7;
+  color: #244b48;
 }
 .page-heading .secondary:hover {
-  background: #ffffff1f;
+  background: #eaf2ef;
 }
 .primary {
   background: #246660;
@@ -5617,13 +5618,13 @@ h3 {
   color: #246660;
 }
 .publication-bar {
-  color: #deeeea;
-  background: #ffffff0a;
-  border-color: #ffffff2b;
+  color: #365c56;
+  background: #e9f2ee;
+  border-color: #d1e2da;
 }
 .publication-bar button,
 .publication-bar .publication-date {
-  color: #c5ddd6;
+  color: #426c63;
 }
 .connection-banner {
   background: #e9f3ef;
@@ -5683,7 +5684,7 @@ h3 {
   background: linear-gradient(90deg, #246660, #69a4a0);
 }
 .responsibility-note {
-  color: #c4dad6;
+  color: #58716e;
 }
 .site-footer {
   margin-top: auto;
@@ -5736,14 +5737,19 @@ h3 {
 }
 /* Maintain legible utility labels on the dark top bar. */
 .topbar .demo-indicator {
-  color: #c4dad6;
+  color: #58716e;
 }
 .topbar .top-divider {
-  background: #ffffff2b;
+  background: #dce7e4;
 }
 .topbar .icon-button:hover {
-  background: #ffffff16;
+  background: #eaf2ef;
 }
 .contrast-strong .site-footer {
   color: #fff;
+}
+
+.contrast-strong .page-heading p,
+.contrast-strong .responsibility-note {
+  color: #183b3d;
 }
