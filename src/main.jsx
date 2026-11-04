@@ -132,6 +132,11 @@ function App() {
     [menu, setMenu] = useState(false),
     [read, setRead] = useState(false);
   const [advanced, setAdvanced] = useState({ ...defaultFilters });
+  const [purposeDismissed, setPurposeDismissed] = usePreference(
+    "adtis-purpose-dismissed-v1",
+    false,
+    (v) => v === true,
+  );
   const [favorites, setFavorites] = usePreference(
     "adtis-favorites-v2",
     [],
@@ -381,14 +386,6 @@ function App() {
       )}
       <aside className={"sidebar " + (menu ? "open" : "")}>
         <Logo />
-        <div className="workspace">
-          <div className="workspace-avatar">A</div>
-          <div>
-            <strong>Workspace ADTIS</strong>
-            <span>Ecossistema de inovação</span>
-          </div>
-          <ChevronDown size={14} />
-        </div>
         <nav>
           {navGroups.map(([label, items]) => (
             <div className="nav-group" key={label}>
@@ -414,16 +411,6 @@ function App() {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <div className="support-card">
-            <span className="support-icon">
-              <Sparkles size={19} />
-            </span>
-            <strong>Inovação com propósito.</strong>
-            <p>Dados que conectam potencial a novas possibilidades.</p>
-            <button onClick={() => setModal({ type: "help" })}>
-              Conheça a plataforma <ArrowUpRight size={14} />
-            </button>
-          </div>
           <button
             className="help-link"
             onClick={() => setModal({ type: "help" })}
@@ -453,6 +440,12 @@ function App() {
             <span className="online-dot" />
           </div>
         </div>
+        <footer className="sidebar-footer" aria-label="Rodapé da navegação">
+          <strong>© 2026 ADTIS</strong>
+          <button onClick={() => setPurposeDismissed(false)}>
+            <Sparkles size={14} /> Sobre a plataforma
+          </button>
+        </footer>
       </aside>
       <div className="main-shell">
         <header className="topbar">
@@ -1312,6 +1305,31 @@ function App() {
           </button>
         </footer>
       </div>
+      {!purposeDismissed && (
+        <aside className="purpose-popup" aria-labelledby="purpose-title">
+          <button
+            className="icon-button purpose-close"
+            aria-label="Fechar mensagem de inovação"
+            onClick={() => setPurposeDismissed(true)}
+          >
+            <X size={18} />
+          </button>
+          <span className="purpose-symbol">
+            <Sparkles size={22} />
+          </span>
+          <h2 id="purpose-title">Inovação com propósito.</h2>
+          <p>Dados que conectam potencial a novas possibilidades.</p>
+          <button
+            className="text-button"
+            onClick={() => {
+              setPurposeDismissed(true);
+              setModal({ type: "help" });
+            }}
+          >
+            Conheça a plataforma <ArrowUpRight size={14} />
+          </button>
+        </aside>
+      )}
       {toast && (
         <div className="toast" role="status">
           <Check size={18} />
