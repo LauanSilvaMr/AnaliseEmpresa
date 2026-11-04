@@ -142,3 +142,7 @@ Para gerar o pacote ZIP (Node.js e Python 3 no computador de preparação) ou te
 npm run db:package
 npm run test:postgres-installer
 ```
+
+## Ponto de controle da integração local
+
+O usuário confirmou a aplicação local conectada ao PostgreSQL próprio no Debian. O estado verificado e os limites antes de produção estão registrados em [ESTADO-ATUAL.md](docs/ESTADO-ATUAL.md). As credenciais locais continuam fora do Git.
