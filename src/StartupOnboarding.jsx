@@ -1,0 +1,386 @@
+import React, { useState, useEffect } from "react";
+import {
+  ArrowRight,
+  Search,
+  Loader2,
+  CheckCircle2,
+  AlertTriangle,
+} from "lucide-react";
+import LegalDocumentFields from "./LegalDocumentFields";
+import { api, staticPreview } from "./api";
+import { checkLegalDocument } from "../shared/legal-document.mjs";
+const sectors = [
+  "Saúde digital",
+  "Medtech",
+  "Biotecnologia",
+  "Inteligência artificial",
+];
+export default function StartupOnboarding({ onSaved, onCancel }) {
+  const [doc, setDoc] = useState({ type: "CNPJ", value: "" }),
+    [fields, setFields] = useState({}),
+    [lookup, setLookup] = useState(null),
+    [auto, setAuto] = useState(true),
+    [querying, setQuerying] = useState(false),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [lookupError, setLookupError] = useState(""),
+    [retry, setRetry] = useState(0);
+  const cnpj = doc.type === "CNPJ" && checkLegalDocument("CNPJ", doc.value);
+  useEffect(() => {
+    let active = true;
+    setLookup(null);
+    setLookupError("");
+    setQuerying(false);
+    if (!cnpj || !auto || staticPreview) return;
+    const timer = setTimeout(async () => {
+      setQuerying(true);
+      try {
+        const data = await api("/registry/cnpj", {
+          method: "POST",
+          body: { document: cnpj },
+        });
+        if (!active) return;
+        setLookup(data);
+        const r = data.registry;
+        setFields((p) => ({
+          ...p,
+          name: p.name || r.tradeName || r.legalName.slice(0, 80),
+          legalName: r.legalName,
+          city: r.city + (r.state ? ", " + r.state : ""),
+          state: r.state,
+          foundationDate: r.foundationDate,
+        }));
+      } catch (e) {
+        if (active) setLookupError(e.message);
+      } finally {
+        if (active) setQuerying(false);
+      }
+    }, 650);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [cnpj, auto, retry]);
+  function input(name) {
+    return {
+      value: fields[name] || "",
+      onChange: (e) => setFields({ ...fields, [name]: e.target.value }),
+    };
+  }
+  async function submit(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await api("/startups", {
+        method: "POST",
+        body: {
+          name: fields.name,
+          city: fields.city,
+          sector: fields.sector || sectors[0],
+          documentType: doc.type,
+          document: doc.value,
+          lookupToken: lookup?.lookupToken,
+          profile: Object.fromEntries(
+            [
+              "legalName",
+              "contactName",
+              "email",
+              "phone",
+              "website",
+              "summary",
+              "stage",
+              "state",
+              "foundationDate",
+            ].map((k) => [k, fields[k] || ""]),
+          ),
+        },
+      });
+      await onSaved();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form onSubmit={submit} className="startup-form onboarding-form">
+      <p>
+        Informe o documento e complete os dados da startup. A pré-triagem
+        identifica pendências; a decisão continua com o responsável pela
+        avaliação.
+      </p>
+      {staticPreview && (
+        <div className="form-note">
+          Prévia demonstrativa: consulta externa e cadastro exigem a API
+          conectada ao seu PostgreSQL.
+        </div>
+      )}
+      {error && (
+        <div className="workflow-alert error" role="alert">
+          {error}
+        </div>
+      )}
+      <LegalDocumentFields disabled={busy} onDocumentChange={setDoc} />
+      {doc.type === "CNPJ" && (
+        <label className="onboarding-auto">
+          <input
+            type="checkbox"
+            checked={auto}
+            onChange={(e) => setAuto(e.target.checked)}
+            disabled={busy}
+          />
+          Consultar CNPJ automaticamente na BrasilAPI
+        </label>
+      )}
+      {querying && (
+        <p role="status">
+          <Loader2 size={16} /> Consultando dados cadastrais…
+        </p>
+      )}
+      {lookupError && (
+        <div className="workflow-alert error" role="status">
+          <span>{lookupError} O cadastro manual continua disponível.</span>
+          <button
+            type="button"
+            className="button secondary"
+            onClick={() => {
+              setAuto(true);
+              setRetry(retry + 1);
+            }}
+          >
+            <Search size={14} />
+            Tentar novamente
+          </button>
+        </div>
+      )}
+      {lookup && (
+        <div className="onboarding-registry">
+          <CheckCircle2 size={18} />
+          <div>
+            <strong>{lookup.registry.legalName}</strong>
+            <p>
+              {lookup.registry.status} · CNAE{" "}
+              {lookup.registry.cnae || "não informado"}
+            </p>
+            <small>
+              {lookup.registry.source} · consulte os dados antes de salvar.
+            </small>
+          </div>
+        </div>
+      )}
+      {cnpj && !staticPreview && (
+        <button
+          type="button"
+          className="button secondary"
+          disabled={busy || querying}
+          onClick={() => {
+            setAuto(true);
+            setRetry(retry + 1);
+          }}
+        >
+          <Search size={14} />
+          Consultar novamente
+        </button>
+      )}
+      <fieldset disabled={busy}>
+        <legend>Empresa e solução</legend>
+        <label>
+          Nome da startup
+          <input
+            required
+            maxLength={80}
+            {...input("name")}
+            placeholder="Nome pelo qual a startup é conhecida"
+          />
+        </label>
+        <label>
+          Razão social ou nome do responsável legal
+          <input maxLength={160} {...input("legalName")} />
+        </label>
+        <div className="onboarding-grid">
+          <label>
+            Setor
+            <select {...input("sector")} required>
+              <option value="">Selecione</option>
+              {sectors.map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Estágio do negócio
+            <select required {...input("stage")}>
+              <option value="">Selecione</option>
+              {["Ideação", "Validação", "Operação", "Tração", "Escala"].map(
+                (s) => (
+                  <option key={s}>{s}</option>
+                ),
+              )}
+            </select>
+          </label>
+        </div>
+        <div className="onboarding-grid">
+          <label>
+            Cidade
+            <input required maxLength={80} {...input("city")} />
+          </label>
+          <label>
+            UF
+            <input
+              maxLength={2}
+              pattern="[A-Z]{2}"
+              {...input("state")}
+              placeholder="CE"
+            />
+          </label>
+        </div>
+        <label>
+          Data de abertura
+          <input
+            type="date"
+            max={new Date().toISOString().slice(0, 10)}
+            {...input("foundationDate")}
+          />
+        </label>
+        <label>
+          Qual problema a solução resolve?
+          <textarea
+            required
+            minLength={30}
+            maxLength={2000}
+            rows={3}
+            {...input("summary")}
+            placeholder="Descreva a solução, quem ela atende e o problema resolvido (mínimo de 30 caracteres)."
+          />
+        </label>
+        <label>
+          Site ou página institucional
+          <input
+            type="url"
+            maxLength={250}
+            {...input("website")}
+            placeholder="https://"
+          />
+        </label>
+      </fieldset>
+      <fieldset disabled={busy}>
+        <legend>Contato responsável</legend>
+        <label>
+          Nome
+          <input
+            required
+            maxLength={100}
+            {...input("contactName")}
+            autoComplete="name"
+          />
+        </label>
+        <div className="onboarding-grid">
+          <label>
+            E-mail
+            <input
+              required
+              type="email"
+              maxLength={160}
+              {...input("email")}
+              autoComplete="email"
+            />
+          </label>
+          <label>
+            Telefone
+            <input
+              type="tel"
+              maxLength={30}
+              {...input("phone")}
+              autoComplete="tel"
+            />
+          </label>
+        </div>
+      </fieldset>
+      <div className="form-note">
+        <AlertTriangle size={16} />
+        Dados de contato ficam restritos à equipe interna. Este ambiente ainda
+        utiliza autenticação demonstrativa; use dados de teste.
+      </div>
+      <div className="modal-actions">
+        <button
+          type="button"
+          className="button secondary"
+          onClick={onCancel}
+          disabled={busy}
+        >
+          Cancelar
+        </button>
+        <button
+          type="submit"
+          className="button primary"
+          disabled={
+            busy || querying || !checkLegalDocument(doc.type, doc.value)
+          }
+        >
+          {busy ? "Salvando…" : "Cadastrar e gerar pré-triagem"}
+          <ArrowRight size={16} />
+        </button>
+      </div>
+    </form>
+  );
+}
+export function OnboardingSummary({ onboarding }) {
+  if (!onboarding?.preTriage) return null;
+  const p = onboarding;
+  return (
+    <section className="card onboarding-summary">
+      <div className="card-heading">
+        <div>
+          <h2>Pré-triagem automática</h2>
+          <p>
+            {p.preTriage.status === "IMPEDIMENTO_CADASTRAL"
+              ? "Impedimento cadastral: revise antes de prosseguir."
+              : p.preTriage.status === "PRONTA_PARA_REVISAO"
+                ? "Dados preparados para revisão humana."
+                : "Pendências para completar a triagem."}
+          </p>
+        </div>
+      </div>
+      <div className="onboarding-checks">
+        {p.preTriage.checks.map((c) => (
+          <div key={c.code} className={c.ok ? "complete" : "pending"}>
+            {c.ok ? <CheckCircle2 size={16} /> : <AlertTriangle size={16} />}
+            <span>{c.label}</span>
+            <b>
+              {c.ok ? "Conferido" : c.blocking ? "Impedimento" : "Pendente"}
+            </b>
+          </div>
+        ))}
+      </div>
+      <details>
+        <summary>Dados do cadastro e da consulta</summary>
+        <dl>
+          {[
+            ["Solução", p.summary],
+            ["Estágio", p.stage],
+            ["Responsável", p.contactName],
+            ["E-mail", p.email],
+            ["Telefone", p.phone],
+            ["Site", p.website],
+            ["Razão social", p.registry?.legalName || p.legalName],
+            ["Fonte", p.registry?.source],
+            ["Consulta em", p.registry?.queriedAt],
+            ["Endereço cadastral", p.registry?.address],
+          ].map(([k, v]) =>
+            v ? (
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd>{v}</dd>
+              </div>
+            ) : null,
+          )}
+        </dl>
+      </details>
+      <p className="form-note">
+        Verificações cadastrais não substituem análise de documentos,
+        enquadramento do CNAE e avaliação dos critérios.
+      </p>
+    </section>
+  );
+}

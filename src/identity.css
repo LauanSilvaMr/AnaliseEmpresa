@@ -1033,3 +1033,102 @@ textarea::placeholder {
 .contrast-strong .sidebar .help-link {
   color: #d5e8dc;
 }
+/* Startup onboarding uses the existing visual system. */
+.onboarding-form fieldset {
+  border: 1px solid #dce6df;
+  border-radius: 10px;
+  padding: 16px;
+  margin: 18px 0;
+  min-width: 0;
+}
+.onboarding-form legend {
+  padding: 0 6px;
+  font-size: 13px;
+  color: #315a50;
+  font-weight: 600;
+}
+.onboarding-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+}
+.onboarding-form textarea {
+  width: 100%;
+  border: 1px solid #cbded7;
+  border-radius: 8px;
+  padding: 12px;
+  font: inherit;
+  color: #24483e;
+}
+.onboarding-form .onboarding-auto {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 12px;
+}
+.onboarding-auto input {
+  width: 16px;
+  min-height: 16px;
+}
+.onboarding-registry {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  background: #edf5ef;
+  border-radius: 9px;
+  color: #315f4d;
+  font-size: 12px;
+}
+.onboarding-registry p {
+  margin: 6px 0;
+}
+.onboarding-checks {
+  padding: 0 22px 18px;
+}
+.onboarding-checks > div {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid #e5ece4;
+  font-size: 12px;
+}
+.onboarding-checks span {
+  flex: 1;
+}
+.onboarding-checks b {
+  font-size: 10px;
+}
+.onboarding-checks .complete {
+  color: #3d755e;
+}
+.onboarding-checks .pending {
+  color: #816330;
+}
+.onboarding-summary details {
+  padding: 0 22px 20px;
+  font-size: 12px;
+}
+.onboarding-summary summary {
+  cursor: pointer;
+  color: #3e6c59;
+}
+.onboarding-summary dl > div {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 14px;
+  padding: 8px 0;
+}
+.onboarding-summary dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.onboarding-summary > .form-note {
+  margin: 0 22px 20px;
+}
+@media (max-width: 560px) {
+  .onboarding-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

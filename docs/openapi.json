@@ -49,7 +49,7 @@
       },
       "post": {
         "summary": "POST /startups",
-        "description": "Contrato inicial; ver API.md para payloads, atribuição e estados permitidos.",
+        "description": "Cadastro cria análise e pré-triagem. Aceita profile privado (legalName, contactName, email, phone, website, summary, stage, state, foundationDate) e lookupToken opcional de consulta do mesmo CNPJ/autor. Perfil enriquecido exige contato, e-mail, estágio e descrição >=30 caracteres. Ver API.md.",
         "x-roles": [
           "ADMIN",
           "ANALISTA"
@@ -909,6 +909,60 @@
           },
           "422": {
             "description": "Critérios ou justificativa inválidos"
+          }
+        }
+      }
+    },
+    "/registry/cnpj": {
+      "post": {
+        "summary": "Consulta cadastral de CNPJ numérico pela API",
+        "description": "Fonte BrasilAPI, timeout 6s, dez consultas por minuto/ator. Não consulta CPF nem grava no banco. Token retornado válido por 20 minutos e vinculado ao autor/documento.",
+        "security": [
+          {
+            "demoCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "document"
+                ],
+                "properties": {
+                  "document": {
+                    "type": "string",
+                    "maxLength": 18
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "registry e lookupToken"
+          },
+          "401": {
+            "description": "Sessão necessária"
+          },
+          "403": {
+            "description": "Perfil sem acesso"
+          },
+          "404": {
+            "description": "Não localizado"
+          },
+          "422": {
+            "description": "Documento inválido ou incompatível"
+          },
+          "429": {
+            "description": "Limite de consultas"
+          },
+          "503": {
+            "description": "Provedor indisponível ou resposta inválida"
           }
         }
       }

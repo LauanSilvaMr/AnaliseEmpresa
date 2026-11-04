@@ -43,6 +43,12 @@ SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='006_criteria_c
   \ir ../006_criteria_catalog.sql
 \endif
 
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='007_startup_onboarding') AS v7_aplicada \gset
+\if :v7_aplicada
+\else
+  \ir ../007_startup_onboarding.sql
+\endif
+
 REVOKE ALL ON SCHEMA adtis FROM PUBLIC;
 REVOKE ALL ON ALL TABLES IN SCHEMA adtis FROM PUBLIC;
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA adtis FROM PUBLIC;

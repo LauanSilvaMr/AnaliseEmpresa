@@ -1,3 +1,9 @@
+import {
+  cleanProfile,
+  preTriage,
+  lookupCompany,
+  resolveLookup,
+} from "./startup-onboarding.mjs";
 import { validateCriteria } from "../shared/criteria.mjs";
 import { createServer } from "node:http";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -359,6 +365,12 @@ export function createApp({ allowTestProfiles = false } = {}) {
           })),
         );
       }
+      if (path === "/api/registry/cnpj" && req.method === "POST") {
+        internal(actor);
+        const data = await bodyOf(req);
+        shape(data, ["document"]);
+        return reply(res, 200, await lookupCompany(data.document, actor.id));
+      }
       const match = path.match(
         /^\/api\/analyses\/([^/]+)(?:\/(scores|transition|flags|comments))?$/,
       );
@@ -557,11 +569,34 @@ export function createApp({ allowTestProfiles = false } = {}) {
                 "city",
                 "documentType",
                 "document",
+                "profile",
+                "lookupToken",
               ]);
               const identity = validateLegalIdentity(
                 body.documentType,
                 body.document,
               );
+              const profile = cleanProfile(body.profile);
+              if (body.profile)
+                insist(
+                  profile.contactName &&
+                    profile.email &&
+                    profile.stage &&
+                    profile.summary.length >= 30,
+                  422,
+                  "PROFILE_INCOMPLETE",
+                  "Informe responsável, e-mail, estágio e descrição da solução com ao menos 30 caracteres.",
+                );
+              const registry = resolveLookup(
+                body.lookupToken,
+                identity,
+                actor.id,
+              );
+              const onboarding = {
+                ...profile,
+                registry,
+                preTriage: preTriage(identity.type, profile, registry),
+              };
               const name = text(body.name, "Nome", 80),
                 city = text(body.city, "Cidade", 80),
                 sector = text(body.sector, "Setor", 80);
@@ -615,8 +650,8 @@ export function createApp({ allowTestProfiles = false } = {}) {
                 [aid, id, actor.id],
               );
               await c.query(
-                "INSERT INTO startup_legal_identity(startup_id,document_type,document_value) VALUES($1,$2,$3)",
-                [id, identity.type, identity.document],
+                "INSERT INTO startup_legal_identity(startup_id,document_type,document_value,profile) VALUES($1,$2,$3,$4)",
+                [id, identity.type, identity.document, onboarding],
               );
               await event(c, actor, "STARTUP_CREATED", id, requestId, null, {
                 name,

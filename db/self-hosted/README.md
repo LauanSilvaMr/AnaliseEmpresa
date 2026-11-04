@@ -96,4 +96,4 @@ Conecte somente o backend ao PostgreSQL usando `app_api`, senha guardada como se
 
 O site publicado ainda é uma demonstração e não passa a usar seu servidor só por instalar este banco. Será necessário configurar a API de produção e a autenticação real do administrador; a API demonstrativa atual bloqueia `NODE_ENV=production`. Também será preciso preparar backups e testar uma restauração antes de guardar dados reais. Nenhum desses serviços é criado automaticamente por este pacote.
 
-As migrações `db/001_core.sql` a `db/006_criteria_catalog.sql` são as mesmas versões utilizadas pelo projeto AnaliseEmpresa. Novas migrações devem ser acrescentadas, sem editar versões já aplicadas.
+As migrações `db/001_core.sql` a `db/007_startup_onboarding.sql` são as mesmas versões utilizadas pelo projeto AnaliseEmpresa. Novas migrações devem ser acrescentadas, sem editar versões já aplicadas.

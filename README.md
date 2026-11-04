@@ -154,3 +154,5 @@ O cadastro de startups agora exige **CNPJ da empresa ou CPF do responsável lega
 A atualização usa a migração **005_legal_identity** e preserva os registros anteriores. Veja [como atualizar o Debian e como funciona a pré-triagem](docs/TRIAGEM-IDENTIDADE.md).
 
 Gestão de critérios: acesse **Gestão → Critérios e versões**. Adição, edição, mudança de dimensão, remoção e restauração como rascunho são explicadas em [docs/CRITERIOS.md](docs/CRITERIOS.md).
+
+Cadastro enriquecido e consulta automática de CNPJ: [docs/CADASTRO-E-AUTOMACAO.md](docs/CADASTRO-E-AUTOMACAO.md). Requer migração 007 no PostgreSQL e acesso da API à BrasilAPI. A pré-triagem gera pendências, preservando a decisão humana.

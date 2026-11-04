@@ -1,3 +1,4 @@
+import { OnboardingSummary } from "./StartupOnboarding";
 import React, { useEffect, useState } from "react";
 import {
   ArrowLeft,
@@ -223,6 +224,7 @@ export default function Assessment({
           <div>{message}</div>
         </div>
       )}
+      <OnboardingSummary onboarding={analysis.onboarding} />
       <LegalIdentityPanel
         analysis={analysis}
         canRegister={canTriage}
@@ -803,21 +805,37 @@ function ActionDialog({
           {action.type === "triage" && (
             <>
               <p>
-                Validação manual demonstrativa. Nenhuma consulta real de CNPJ
-                será feita.
+                Revise os dados disponíveis e confirme a decisão de triagem. A
+                consulta cadastral, quando realizada no cadastro, aparece na
+                pré-triagem.
               </p>
               <label>
                 Razão social
                 <input
                   name="legalName"
-                  defaultValue={analysis.name}
+                  defaultValue={
+                    analysis.onboarding?.registry?.legalName ||
+                    analysis.onboarding?.legalName ||
+                    analysis.name
+                  }
                   required
                   maxLength={150}
                 />
               </label>
               <label>
                 Situação cadastral
-                <select name="companyStatus">
+                <select
+                  name="companyStatus"
+                  required
+                  defaultValue={
+                    ["ATIVA", "INAPTA", "BAIXADA", "SUSPENSA"].includes(
+                      analysis.onboarding?.registry?.status,
+                    )
+                      ? analysis.onboarding.registry.status
+                      : ""
+                  }
+                >
+                  <option value="">Selecione após verificar</option>
                   <option>ATIVA</option>
                   <option>INAPTA</option>
                   <option>BAIXADA</option>
@@ -828,6 +846,7 @@ function ActionDialog({
                 CNAE de referência
                 <input
                   name="cnae"
+                  defaultValue={analysis.onboarding?.registry?.cnae || ""}
                   placeholder="Código e atividade fictícios"
                   required
                   maxLength={100}

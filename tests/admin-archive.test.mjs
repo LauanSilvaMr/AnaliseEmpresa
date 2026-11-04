@@ -100,14 +100,56 @@ await test("admin exclusivo: arquivamento, restauração, concorrência, auditor
       ).status,
       422,
     );
+    assert.equal(
+      (await request("/registry/cnpj", "POST", { document: "00000000000000" }))
+        .status,
+      422,
+    );
+    const { lookupCompany } = await import("../server/startup-onboarding.mjs");
+    const consulted = await lookupCompany(
+      "11222333000181",
+      "marina",
+      async () => ({
+        ok: true,
+        text: async () =>
+          JSON.stringify({
+            cnpj: "11222333000181",
+            razao_social: "Empresa teste",
+            situacao_cadastral: 2,
+            cnae_fiscal: 123,
+            municipio: "Fortaleza",
+            uf: "CE",
+          }),
+      }),
+    );
     const created = await request("/startups", "POST", {
       name: "Remoção fictícia",
+      lookupToken: consulted.lookupToken,
       documentType: "CNPJ",
       document: "11.222.333/0001-81",
+      profile: {
+        contactName: "Contato privado de teste",
+        email: "interno@example.com",
+        summary: "Solução fictícia para validar o cadastro e a triagem.",
+        stage: "Validação",
+      },
       city: "Fortaleza, CE",
       sector: "Medtech",
     });
     assert.equal(created.status, 201);
+    const onboarding = (await request("/analyses/" + created.data.analysisId))
+      .data.onboarding;
+    assert.equal(onboarding.email, "interno@example.com");
+    assert.equal(onboarding.registry.status, "ATIVA");
+    assert.equal(onboarding.preTriage.requiresHumanReview, true);
+    for (const path of ["/startups", "/audit-events", "/analyses"])
+      assert.equal(
+        JSON.stringify((await request(path)).data).includes(
+          "interno@example.com",
+        ),
+        false,
+      );
+
     const duplicate = await request("/startups", "POST", {
       name: "Duplicada",
       city: "Fictícia",

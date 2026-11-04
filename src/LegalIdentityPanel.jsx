@@ -47,8 +47,10 @@ export default function LegalIdentityPanel({ analysis, canRegister, onSaved }) {
           </strong>
           <span className="badge green">Formato conferido</span>
           <p>
-            <Clock3 size={16} /> Situação cadastral e vínculo legal: ainda não
-            consultados.
+            <Clock3 size={16} />{" "}
+            {analysis.onboarding?.registry
+              ? `Consulta cadastral registrada: ${analysis.onboarding.registry.status}. Vínculo e documentos exigem revisão.`
+              : "Situação cadastral e vínculo legal ainda não consultados."}
           </p>
           {identity.type === "CPF" && (
             <p>

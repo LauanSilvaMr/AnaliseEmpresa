@@ -1,7 +1,10 @@
 import React, { useState } from "react";
 import { CheckCircle2, AlertTriangle, ShieldCheck } from "lucide-react";
 import { checkLegalDocument } from "../shared/legal-document.mjs";
-export default function LegalDocumentFields({ disabled = false }) {
+export default function LegalDocumentFields({
+  disabled = false,
+  onDocumentChange,
+}) {
   const [type, setType] = useState("CNPJ"),
     [value, setValue] = useState(""),
     [touched, setTouched] = useState(false);
@@ -15,6 +18,7 @@ export default function LegalDocumentFields({ disabled = false }) {
           name="documentType"
           value={type}
           onChange={(e) => {
+            onDocumentChange?.({ type: e.target.value, value: "" });
             setType(e.target.value);
             setValue("");
             setTouched(false);
@@ -42,7 +46,10 @@ export default function LegalDocumentFields({ disabled = false }) {
           }
           value={value}
           onBlur={() => setTouched(true)}
-          onChange={(e) => setValue(e.target.value.toUpperCase())}
+          onChange={(e) => {
+            setValue(e.target.value.toUpperCase());
+            onDocumentChange?.({ type, value: e.target.value.toUpperCase() });
+          }}
           aria-invalid={touched && !!value && !valid}
           aria-describedby="legal-document-help"
         />

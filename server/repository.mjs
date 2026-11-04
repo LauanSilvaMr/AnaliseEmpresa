@@ -145,7 +145,7 @@ export async function getAnalysis(c, id, lock = false) {
   ).rows[0].items;
   const identity = (
     await c.query(
-      "SELECT document_type,document_value FROM startup_legal_identity WHERE startup_id=$1",
+      "SELECT document_type,document_value,profile FROM startup_legal_identity WHERE startup_id=$1",
       [a.startup_id],
     )
   ).rows[0];
@@ -164,6 +164,7 @@ export async function getAnalysis(c, id, lock = false) {
   return {
     ...a,
     legalIdentity: legalIdentitySummary(identity),
+    onboarding: identity?.profile || {},
     catalog,
     scores: catalog.map(
       (item) =>

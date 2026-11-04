@@ -31,7 +31,7 @@ export function legalIdentitySummary(row) {
       (row.document_type === "CPF" ? "***.***.***-" : "**.***.***/****-") +
       row.document_value.slice(-2),
     formatStatus: "VALIDADO",
-    registryStatus: "NAO_CONSULTADO",
+    registryStatus: row.profile?.registry?.status || "NAO_CONSULTADO",
     validatorVersion: "br-doc-1",
   };
 }

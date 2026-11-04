@@ -1,3 +1,4 @@
+import StartupOnboarding from "./StartupOnboarding";
 import CriteriaManager from "./CriteriaManager";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -55,7 +56,6 @@ import "./identity.css";
 import Assessment from "./Assessment";
 import { api, startSession, staticPreview } from "./api";
 import EvaluationCharts, { DimensionSummary } from "./EvaluationCharts";
-import LegalDocumentFields from "./LegalDocumentFields";
 import EnvironmentSettings from "./EnvironmentSettings";
 import AdminData, { RemovalConfirm, ClearConfirm } from "./AdminData";
 import { csvCell } from "./csv";
@@ -330,31 +330,6 @@ function App() {
     a.click();
     URL.revokeObjectURL(url);
     notify("Ranking demonstrativo exportado em CSV.");
-  }
-  async function saveStartup(e) {
-    e.preventDefault();
-    const form = new FormData(e.currentTarget);
-    const button = e.currentTarget.querySelector('button[type="submit"]');
-    button.disabled = true;
-    try {
-      await api("/startups", {
-        method: "POST",
-        body: {
-          name: form.get("name").trim(),
-          documentType: form.get("documentType"),
-          document: form.get("document"),
-          sector: form.get("sector"),
-          city: form.get("city").trim(),
-        },
-      });
-      await loadWorkspace();
-      setModal(null);
-      go("startups");
-      notify("Startup cadastrada no PostgreSQL e alocada a você.");
-    } catch (e) {
-      notify(e.message);
-      button.disabled = false;
-    }
   }
   function openStartup(s) {
     if (s.analysisId && canEdit) {
@@ -1367,57 +1342,17 @@ function App() {
               setPreferences={setPreferences}
             />
           ) : modal.type === "new" ? (
-            <form onSubmit={saveStartup} className="startup-form">
-              <p>
-                Cadastre uma startup fictícia para explorar a jornada. Os dados
-                serão salvos no PostgreSQL e a análise será alocada ao seu
-                perfil demonstrativo.
-              </p>
-              <label>
-                Nome da startup
-                <input
-                  name="name"
-                  required
-                  maxLength={80}
-                  placeholder="Ex.: Nova Health"
-                  autoFocus
-                />
-              </label>
-              <LegalDocumentFields />
-              <label>
-                Setor
-                <select name="sector">
-                  {sectors.slice(1).map((s) => (
-                    <option key={s}>{s}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Cidade e estado
-                <input
-                  name="city"
-                  required
-                  maxLength={80}
-                  placeholder="Ex.: São Paulo, SP"
-                />
-              </label>
-              <div className="form-note">
-                <ShieldCheck size={16} /> Não insira dados pessoais ou
-                informações reais.
-              </div>
-              <div className="modal-actions">
-                <button
-                  type="button"
-                  className="button secondary"
-                  onClick={() => setModal(null)}
-                >
-                  Cancelar
-                </button>
-                <button className="button primary" type="submit">
-                  Cadastrar startup <ArrowRight size={16} />
-                </button>
-              </div>
-            </form>
+            <StartupOnboarding
+              onCancel={() => setModal(null)}
+              onSaved={async () => {
+                await loadWorkspace();
+                setModal(null);
+                go("startups");
+                notify(
+                  "Startup cadastrada e pré-triagem gerada. Abra a análise para revisar.",
+                );
+              }}
+            />
           ) : modal.type === "detail" ? (
             <Detail s={modal.startup} profile={profile} />
           ) : modal.type === "compare" ? (

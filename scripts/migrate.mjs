@@ -120,6 +120,19 @@ try {
         "utf8",
       ),
     );
+  if (
+    !(
+      await client.query(
+        "SELECT 1 FROM adtis.schema_migration WHERE version='007_startup_onboarding'",
+      )
+    ).rowCount
+  )
+    await client.query(
+      readFileSync(
+        new URL("../db/007_startup_onboarding.sql", import.meta.url),
+        "utf8",
+      ),
+    );
   await client.query("RESET ROLE");
   await client.query(
     `REVOKE CREATE ON DATABASE ${client.escapeIdentifier(database)} FROM app_migrator`,
@@ -130,7 +143,7 @@ try {
   );
   await client.query("COMMIT");
   console.log(
-    "Migrações 001 a 006 verificadas. DDL executado como app_migrator; API isolada como app_api.",
+    "Migrações 001 a 007 verificadas. DDL executado como app_migrator; API isolada como app_api.",
   );
 } catch (e) {
   await client.query("ROLLBACK");
