@@ -97,7 +97,7 @@ try {
   }
   assert.ok(ready, "PostgreSQL temporário não iniciou");
   install();
-  assert.equal(sql("SELECT count(*) FROM adtis.schema_migration"), "4");
+  assert.equal(sql("SELECT count(*) FROM adtis.schema_migration"), "5");
   assert.equal(sql("SELECT count(*) FROM adtis.app_user"), "0");
   assert.equal(sql("SELECT count(*) FROM adtis.startup"), "0");
   assert.equal(
@@ -173,7 +173,7 @@ try {
     ),
   );
   console.log(
-    "OK · instalação limpa, 4 migrações, banco vazio, senha manual, repetição sem perda de dados, RLS e permissões negativas.",
+    "OK · instalação limpa, 5 migrações, banco vazio, senha manual, repetição sem perda de dados, RLS e permissões negativas.",
   );
 } catch (error) {
   console.error("Falha no teste do instalador.");

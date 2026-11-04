@@ -8,6 +8,7 @@ const protectedTables = [
   "audit_event",
   "idempotency_record",
   "outbox_event",
+  "startup_legal_identity",
 ];
 export async function databaseStatus(pool) {
   const started = Date.now(),
@@ -122,6 +123,8 @@ export async function databaseStatus(pool) {
         "score_guard",
         "flag_guard",
         "archived_comment_guard",
+        "startup_identity_required",
+        "identity_before_audit",
       ].every((name) => triggers.some((t) => t.name === name && t.enabled)),
       "Regras também verificadas pelo PostgreSQL",
     );

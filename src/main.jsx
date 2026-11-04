@@ -53,6 +53,7 @@ import {
 import "./styles.css";
 import Assessment from "./Assessment";
 import { api, startSession, staticPreview } from "./api";
+import LegalDocumentFields from "./LegalDocumentFields";
 import EnvironmentSettings from "./EnvironmentSettings";
 import AdminData, { RemovalConfirm, ClearConfirm } from "./AdminData";
 import { csvCell } from "./csv";
@@ -324,6 +325,8 @@ function App() {
         method: "POST",
         body: {
           name: form.get("name").trim(),
+          documentType: form.get("documentType"),
+          document: form.get("document"),
           sector: form.get("sector"),
           city: form.get("city").trim(),
         },
@@ -1444,6 +1447,7 @@ function App() {
                   autoFocus
                 />
               </label>
+              <LegalDocumentFields />
               <label>
                 Setor
                 <select name="sector">

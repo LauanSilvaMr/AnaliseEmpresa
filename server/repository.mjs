@@ -2,6 +2,7 @@ import pg from "pg";
 import { randomUUID, createHash } from "node:crypto";
 import { connection } from "./config.mjs";
 import { DomainError, insist, calculate, assertTransition } from "./domain.mjs";
+import { legalIdentitySummary } from "./legal-identity.mjs";
 export const pool = new pg.Pool(connection());
 // Idle connection errors must not crash the API or serialize a pg Client (credentials).
 pool.on("error", (error) =>
@@ -132,6 +133,12 @@ export async function getAnalysis(c, id, lock = false) {
   );
   insist(r.rowCount, 404, "NOT_FOUND", "Análise não encontrada.");
   const a = r.rows[0];
+  const identity = (
+    await c.query(
+      "SELECT document_type,document_value FROM startup_legal_identity WHERE startup_id=$1",
+      [a.startup_id],
+    )
+  ).rows[0];
   const scores = await c.query(
     "SELECT criterion,value,evidence,origin FROM score WHERE analysis_id=$1 ORDER BY criterion",
     [id],
@@ -146,6 +153,7 @@ export async function getAnalysis(c, id, lock = false) {
   );
   return {
     ...a,
+    legalIdentity: legalIdentitySummary(identity),
     scores: Array.from(
       { length: 33 },
       (_, i) =>

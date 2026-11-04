@@ -1,0 +1,37 @@
+import { insist } from "./domain.mjs";
+import { checkLegalDocument } from "../shared/legal-document.mjs";
+export function validateLegalIdentity(type, input) {
+  insist(
+    ["CPF", "CNPJ"].includes(type),
+    422,
+    "DOCUMENT_TYPE_REQUIRED",
+    "Escolha CPF do responsável legal ou CNPJ.",
+  );
+  const document = checkLegalDocument(type, input);
+  insist(
+    document,
+    422,
+    "INVALID_DOCUMENT",
+    `${type} com formato ou dígitos verificadores inválidos.`,
+  );
+  return { type, document };
+}
+
+export function legalIdentitySummary(row) {
+  if (!row)
+    return {
+      registered: false,
+      formatStatus: "PENDENTE_CADASTRO",
+      registryStatus: "NAO_CONSULTADO",
+    };
+  return {
+    registered: true,
+    type: row.document_type,
+    masked:
+      (row.document_type === "CPF" ? "***.***.***-" : "**.***.***/****-") +
+      row.document_value.slice(-2),
+    formatStatus: "VALIDADO",
+    registryStatus: "NAO_CONSULTADO",
+    validatorVersion: "br-doc-1",
+  };
+}

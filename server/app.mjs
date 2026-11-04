@@ -21,6 +21,7 @@ import {
   DEMO_RULES,
 } from "./domain.mjs";
 import { databaseStatus } from "./database-status.mjs";
+import { validateLegalIdentity } from "./legal-identity.mjs";
 const actors = {
   ADMIN: "marina",
   ANALISTA: "rafael",
@@ -349,6 +350,61 @@ export function createApp({ allowTestProfiles = false } = {}) {
           body,
           requestId,
           async (c) => {
+            const identityMatch = path.match(
+              /^\/api\/startups\/([^/]+)\/identity$/,
+            );
+            if (identityMatch && req.method === "POST") {
+              shape(body, ["documentType", "document"]);
+              const identity = validateLegalIdentity(
+                body.documentType,
+                body.document,
+              );
+              const id = uuid(identityMatch[1]);
+              await c.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
+                "identity:" + identity.type + ":" + identity.document,
+              ]);
+              await c.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
+                "startup:" + id,
+              ]);
+              const a = (
+                await c.query(
+                  "SELECT a.* FROM analysis a JOIN startup s ON s.id=a.startup_id WHERE s.id=$1 AND s.archived_at IS NULL AND a.state='EM_TRIAGEM' FOR UPDATE OF a",
+                  [id],
+                )
+              ).rows[0];
+              insist(
+                a,
+                409,
+                "IDENTITY_NOT_EDITABLE",
+                "O documento só pode ser completado em uma startup ativa em triagem.",
+              );
+              editable(a, actor);
+              insist(
+                !(
+                  await c.query(
+                    "SELECT 1 FROM startup_legal_identity WHERE startup_id=$1 OR (document_type=$2 AND document_value=$3)",
+                    [id, identity.type, identity.document],
+                  )
+                ).rowCount,
+                409,
+                "DOCUMENT_ALREADY_REGISTERED",
+                "A startup ou o documento já possui cadastro de identidade.",
+              );
+              await c.query(
+                "INSERT INTO startup_legal_identity(startup_id,document_type,document_value) VALUES($1,$2,$3)",
+                [id, identity.type, identity.document],
+              );
+              await event(
+                c,
+                actor,
+                "LEGAL_IDENTITY_REGISTERED",
+                id,
+                requestId,
+                null,
+                { documentType: identity.type, formatValidated: true },
+              );
+              return { status: 201, data: await getAnalysis(c, a.id) };
+            }
             const archiveMatch = path.match(
               /^\/api\/startups\/([^/]+)\/(archive|restore)$/,
             );
@@ -419,7 +475,17 @@ export function createApp({ allowTestProfiles = false } = {}) {
               };
             }
             if (path === "/api/startups" && req.method === "POST") {
-              shape(body, ["name", "sector", "city"]);
+              shape(body, [
+                "name",
+                "sector",
+                "city",
+                "documentType",
+                "document",
+              ]);
+              const identity = validateLegalIdentity(
+                body.documentType,
+                body.document,
+              );
               const name = text(body.name, "Nome", 80),
                 city = text(body.city, "Cidade", 80),
                 sector = text(body.sector, "Setor", 80);
@@ -433,6 +499,20 @@ export function createApp({ allowTestProfiles = false } = {}) {
                 422,
                 "INVALID_SECTOR",
                 "Setor não permitido.",
+              );
+              await c.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
+                "identity:" + identity.type + ":" + identity.document,
+              ]);
+              insist(
+                !(
+                  await c.query(
+                    "SELECT 1 FROM startup_legal_identity WHERE document_type=$1 AND document_value=$2",
+                    [identity.type, identity.document],
+                  )
+                ).rowCount,
+                409,
+                "DOCUMENT_ALREADY_REGISTERED",
+                "Este documento já está associado a uma startup, inclusive arquivada.",
               );
               const id = randomUUID(),
                 aid = randomUUID();
@@ -458,11 +538,17 @@ export function createApp({ allowTestProfiles = false } = {}) {
                 "INSERT INTO analysis(id,startup_id,assigned_to) VALUES($1,$2,$3)",
                 [aid, id, actor.id],
               );
+              await c.query(
+                "INSERT INTO startup_legal_identity(startup_id,document_type,document_value) VALUES($1,$2,$3)",
+                [id, identity.type, identity.document],
+              );
               await event(c, actor, "STARTUP_CREATED", id, requestId, null, {
                 name,
                 sector,
                 city,
                 analysisId: aid,
+                documentType: identity.type,
+                formatValidated: true,
               });
               return { status: 201, data: { id, analysisId: aid } };
             }
@@ -663,6 +749,13 @@ export function createApp({ allowTestProfiles = false } = {}) {
                   reviewedBy = actor.id;
                 } else editable(a, actor);
                 if (a.state === "EM_TRIAGEM") {
+                  if (body.state === "EM_AUDITORIA")
+                    insist(
+                      a.legalIdentity.registered,
+                      422,
+                      "LEGAL_IDENTITY_REQUIRED",
+                      "Cadastre CPF ou CNPJ válido antes de aprovar a triagem.",
+                    );
                   shape(body.triage, ["companyStatus", "legalName", "cnae"]);
                   const companyStatus = text(
                       body.triage.companyStatus,

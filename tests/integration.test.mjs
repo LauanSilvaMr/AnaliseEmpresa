@@ -77,6 +77,8 @@ await test("API + PostgreSQL 16: permissões, RLS, revisão, idempotência e tri
     const key = randomUUID(),
       input = {
         name: "Integração fictícia",
+        documentType: "CNPJ",
+        document: "11.222.333/0001-81",
         sector: "Medtech",
         city: "Fortaleza, CE",
       };

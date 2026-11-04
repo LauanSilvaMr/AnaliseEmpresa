@@ -19,6 +19,7 @@ await test("admin exclusivo: arquivamento, restauração, concorrência, auditor
       });
     db = new pg.Client(connection(true));
     await db.connect();
+    await db.query("SET search_path=adtis,pg_catalog");
     const { createApp } = await import("../server/app.mjs");
     ({ pool } = await import("../server/repository.mjs"));
     server = createApp();
@@ -61,7 +62,7 @@ await test("admin exclusivo: arquivamento, restauração, concorrência, auditor
     const diagnostic = await request("/environment/database");
     assert.equal(diagnostic.status, 200);
     assert.equal(diagnostic.data.status, "healthy");
-    assert.equal(diagnostic.data.tables.length, 8);
+    assert.equal(diagnostic.data.tables.length, 9);
     assert.ok(
       diagnostic.data.tables.every(
         (t) => t.enabled && t.forced && t.owner === "app_migrator",
@@ -77,12 +78,125 @@ await test("admin exclusivo: arquivamento, restauração, concorrência, auditor
     );
     await assert.rejects(() => requireIsolatedDatabase(pool), /rls/);
     await db.query("ALTER TABLE adtis.score ENABLE ROW LEVEL SECURITY");
+    assert.equal(
+      (
+        await request("/startups", "POST", {
+          name: "Sem documento",
+          city: "Fictícia",
+          sector: "Medtech",
+        })
+      ).status,
+      422,
+    );
+    assert.equal(
+      (
+        await request("/startups", "POST", {
+          name: "CPF inválido",
+          city: "Fictícia",
+          sector: "Medtech",
+          documentType: "CPF",
+          document: "11111111111",
+        })
+      ).status,
+      422,
+    );
     const created = await request("/startups", "POST", {
       name: "Remoção fictícia",
+      documentType: "CNPJ",
+      document: "11.222.333/0001-81",
       city: "Fortaleza, CE",
       sector: "Medtech",
     });
     assert.equal(created.status, 201);
+    const duplicate = await request("/startups", "POST", {
+      name: "Duplicada",
+      city: "Fictícia",
+      sector: "Medtech",
+      documentType: "CNPJ",
+      document: "11222333000181",
+    });
+    assert.equal(duplicate.status, 409);
+    const cpf = await request("/startups", "POST", {
+      name: "CPF para teste de privacidade",
+      city: "Fictícia",
+      sector: "Medtech",
+      documentType: "CPF",
+      document: "529.982.247-25",
+    });
+    assert.equal(cpf.status, 201);
+    const cpfAnalysis = (await request("/analyses/" + cpf.data.analysisId))
+      .data;
+    assert.equal(cpfAnalysis.legalIdentity.masked, "***.***.***-25");
+    assert.equal(cpfAnalysis.legalIdentity.registryStatus, "NAO_CONSULTADO");
+    for (const path of [
+      "/startups",
+      "/analyses",
+      "/audit-events",
+      "/analyses/" + cpf.data.analysisId,
+    ])
+      assert.ok(
+        !JSON.stringify((await request(path)).data).includes("52998224725") &&
+          !JSON.stringify((await request(path)).data).includes(
+            "529.982.247-25",
+          ),
+      );
+    const legacy = (await request("/startups")).data.items.find(
+      (s) =>
+        s.state === "EM_TRIAGEM" &&
+        s.id !== created.data.id &&
+        s.id !== cpf.data.id,
+    );
+    const transition = {
+      revision: legacy.revision,
+      state: "EM_AUDITORIA",
+      justification: "Triagem fictícia justificada.",
+      triage: {
+        companyStatus: "ATIVA",
+        legalName: "Empresa fictícia",
+        cnae: "Código fictício",
+      },
+    };
+    assert.equal(
+      (
+        await request(
+          "/analyses/" + legacy.analysisId + "/transition",
+          "POST",
+          transition,
+        )
+      ).data.code,
+      "LEGAL_IDENTITY_REQUIRED",
+    );
+    assert.equal(
+      (
+        await request("/startups/" + legacy.id + "/identity", "POST", {
+          documentType: "CNPJ",
+          document: "12.ABC.345/01DE-35",
+        })
+      ).status,
+      201,
+    );
+    assert.equal(
+      (
+        await request(
+          "/analyses/" + legacy.analysisId + "/transition",
+          "POST",
+          transition,
+        )
+      ).status,
+      200,
+    );
+    const parallelInput = {
+      name: "Concorrência documental",
+      city: "Fictícia",
+      sector: "Medtech",
+      documentType: "CPF",
+      document: "11144477735",
+    };
+    const parallel = await Promise.all([
+      request("/startups", "POST", parallelInput),
+      request("/startups", "POST", parallelInput),
+    ]);
+    assert.deepEqual(parallel.map((r) => r.status).sort(), [201, 409]);
     const id = created.data.id,
       aid = created.data.analysisId;
     let body = {
@@ -159,6 +273,43 @@ await test("admin exclusivo: arquivamento, restauração, concorrência, auditor
         c.release();
       }
     };
+    const unauthorizedStartup = randomUUID();
+    await db.query(
+      "INSERT INTO adtis.startup(id,name,sector,city) VALUES($1,'Outra alocação','Medtech','Fictícia')",
+      [unauthorizedStartup],
+    );
+    await db.query(
+      "INSERT INTO adtis.analysis(id,startup_id,assigned_to) VALUES($1,$2,'rafael')",
+      [randomUUID(), unauthorizedStartup],
+    );
+    await assert.rejects(
+      () =>
+        asApp(
+          "marina",
+          "INSERT INTO startup_legal_identity(startup_id,document_type,document_value) VALUES($1,'CNPJ','04252011000110')",
+          [unauthorizedStartup],
+        ),
+      (e) => e.code === "42501",
+    );
+    await assert.rejects(
+      () =>
+        db.query(
+          "INSERT INTO adtis.startup_legal_identity(startup_id,document_type,document_value,created_by) VALUES($1,'CPF','00000000000','marina')",
+          [created.data.id],
+        ),
+      (e) => e.code === "23514",
+    );
+    await assert.rejects(() =>
+      asApp("marina", "DELETE FROM startup_legal_identity"),
+    );
+    await assert.rejects(
+      () =>
+        asApp(
+          "marina",
+          "INSERT INTO startup(id,name,sector,city) VALUES('99999999-9999-4999-8999-999999999999','Sem identidade','Medtech','Fictícia'); SET CONSTRAINTS ALL IMMEDIATE;",
+        ),
+      (e) => e.code === "23514",
+    );
     await assert.rejects(() =>
       asApp("marina", "ALTER TABLE adtis.startup DISABLE ROW LEVEL SECURITY"),
     );

@@ -15,6 +15,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
+import LegalIdentityPanel from "./LegalIdentityPanel";
 import { api } from "./api";
 import { criteria, stateNames } from "./data";
 const states = {
@@ -218,6 +219,14 @@ export default function Assessment({
           <div>{message}</div>
         </div>
       )}
+      <LegalIdentityPanel
+        analysis={analysis}
+        canRegister={canTriage}
+        onSaved={async () => {
+          await load();
+          await onUpdated();
+        }}
+      />
       <div className="assessment-layout">
         <section className="card assessment-main">
           <div className="assessment-tabs">
@@ -815,8 +824,18 @@ function ActionDialog({
               </label>
               <label>
                 Decisão da triagem
-                <select name="decision">
-                  <option value="EM_AUDITORIA">
+                <select
+                  name="decision"
+                  defaultValue={
+                    analysis.legalIdentity?.registered
+                      ? "EM_AUDITORIA"
+                      : "REPROVADA_TRIAGEM"
+                  }
+                >
+                  <option
+                    value="EM_AUDITORIA"
+                    disabled={!analysis.legalIdentity?.registered}
+                  >
                     Aprovar e iniciar auditoria
                   </option>
                   <option value="REPROVADA_TRIAGEM">Reprovar na triagem</option>

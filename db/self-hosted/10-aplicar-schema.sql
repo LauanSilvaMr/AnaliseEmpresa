@@ -31,6 +31,12 @@ SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='004_database_i
   \ir ../004_database_isolation.sql
 \endif
 
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='005_legal_identity') AS v5_aplicada \gset
+\if :v5_aplicada
+\else
+  \ir ../005_legal_identity.sql
+\endif
+
 REVOKE ALL ON SCHEMA adtis FROM PUBLIC;
 REVOKE ALL ON ALL TABLES IN SCHEMA adtis FROM PUBLIC;
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA adtis FROM PUBLIC;
