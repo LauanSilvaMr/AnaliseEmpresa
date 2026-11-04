@@ -6,7 +6,7 @@ Aplicação web responsiva em React com API Node.js e PostgreSQL 16. A interface
 
 - Cadastro persistente de startups, com análise alocada ao perfil que a criou.
 - Triagem manual demonstrativa: situação cadastral, razão social, CNAE e justificativa.
-- Avaliação dos 33 critérios em quatro dimensões, com notas e referências textuais de evidências.
+- Catálogo administrável e versionado de critérios em quatro dimensões (33 iniciais), com notas e referências textuais de evidências.
 - Cálculo de média, índice e faixa **no servidor**. Notas positivas sem evidência são zeradas e geram aviso.
 - Alertas com severidade, resolução justificada e comentários.
 - Envio à revisão, devolução para correção e conclusão por outro analista.
@@ -55,7 +55,7 @@ Na aplicação local com PostgreSQL, remoção/restauração ficam persistidas e
 
 Na prévia hospedada, arquivamento/restauração são simulações persistidas apenas neste navegador, sem gravação em servidor; a justificativa não é guardada no navegador. Os eventos exibidos são locais à aba. As demais operações de cadastro/avaliação continuam exigindo o backend local.
 
-Para avaliar no backend local: cadastre uma startup fictícia, realize a triagem, informe notas e referências textuais para os 33 critérios e salve com justificativa. As notas são manuais e os cálculos/verificações são automáticos. Não há análise por IA de documentos. A revisão independente continua obrigatória; a própria avaliação não pode ser aprovada pelo autor, e novas publicações permanecem bloqueadas. Não é criada uma conta extra para contornar essa exigência.
+Para avaliar no backend local: cadastre uma startup fictícia, realize a triagem, informe notas e referências textuais para todos os critérios da versão da análise e salve com justificativa. As notas são manuais e os cálculos/verificações são automáticos. Não há análise por IA de documentos. A revisão independente continua obrigatória; a própria avaliação não pode ser aprovada pelo autor, e novas publicações permanecem bloqueadas. Não é criada uma conta extra para contornar essa exigência.
 
 ## Validação
 
@@ -152,3 +152,5 @@ O usuário confirmou a aplicação local conectada ao PostgreSQL próprio no Deb
 O cadastro de startups agora exige **CNPJ da empresa ou CPF do responsável legal**. Formato e dígitos verificadores são conferidos pela interface, API e banco. O documento é único por cadastro e o CPF não aparece completo nas respostas, ranking ou auditoria. A consulta cadastral externa ainda não foi integrada; validade de formato não equivale a aprovação legal.
 
 A atualização usa a migração **005_legal_identity** e preserva os registros anteriores. Veja [como atualizar o Debian e como funciona a pré-triagem](docs/TRIAGEM-IDENTIDADE.md).
+
+Gestão de critérios: acesse **Gestão → Critérios e versões**. Adição, edição, mudança de dimensão, remoção e restauração como rascunho são explicadas em [docs/CRITERIOS.md](docs/CRITERIOS.md).

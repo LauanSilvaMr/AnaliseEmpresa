@@ -15,7 +15,11 @@
       "get": {
         "summary": "GET /startups",
         "description": "Contrato inicial; ver API.md para payloads, atribuição e estados permitidos.",
-        "x-roles": ["ADMIN", "ANALISTA", "USUÁRIO"],
+        "x-roles": [
+          "ADMIN",
+          "ANALISTA",
+          "USUÁRIO"
+        ],
         "security": [
           {
             "demoCookie": []
@@ -46,7 +50,10 @@
       "post": {
         "summary": "POST /startups",
         "description": "Contrato inicial; ver API.md para payloads, atribuição e estados permitidos.",
-        "x-roles": ["ADMIN", "ANALISTA"],
+        "x-roles": [
+          "ADMIN",
+          "ANALISTA"
+        ],
         "security": [
           {
             "demoCookie": []
@@ -111,7 +118,10 @@
                   },
                   "documentType": {
                     "type": "string",
-                    "enum": ["CPF", "CNPJ"]
+                    "enum": [
+                      "CPF",
+                      "CNPJ"
+                    ]
                   },
                   "document": {
                     "type": "string",
@@ -130,7 +140,11 @@
       "get": {
         "summary": "GET /metrics",
         "description": "Contrato inicial; ver API.md para payloads, atribuição e estados permitidos.",
-        "x-roles": ["ADMIN", "ANALISTA", "USUÁRIO"],
+        "x-roles": [
+          "ADMIN",
+          "ANALISTA",
+          "USUÁRIO"
+        ],
         "security": [
           {
             "demoCookie": []
@@ -163,7 +177,10 @@
       "get": {
         "summary": "GET /analyses",
         "description": "Contrato inicial; ver API.md para payloads, atribuição e estados permitidos.",
-        "x-roles": ["ADMIN", "ANALISTA"],
+        "x-roles": [
+          "ADMIN",
+          "ANALISTA"
+        ],
         "security": [
           {
             "demoCookie": []
@@ -196,7 +213,10 @@
       "get": {
         "summary": "GET /analyses/{id}",
         "description": "Contrato inicial; ver API.md para payloads, atribuição e estados permitidos.",
-        "x-roles": ["ADMIN", "ANALISTA"],
+        "x-roles": [
+          "ADMIN",
+          "ANALISTA"
+        ],
         "security": [
           {
             "demoCookie": []
@@ -239,7 +259,10 @@
       "post": {
         "summary": "POST /analyses/{id}/scores",
         "description": "Contrato inicial; ver API.md para payloads, atribuição e estados permitidos.",
-        "x-roles": ["ADMIN", "ANALISTA"],
+        "x-roles": [
+          "ADMIN",
+          "ANALISTA"
+        ],
         "security": [
           {
             "demoCookie": []
@@ -291,7 +314,10 @@
       "post": {
         "summary": "POST /analyses/{id}/transition",
         "description": "Contrato inicial; ver API.md para payloads, atribuição e estados permitidos.",
-        "x-roles": ["ADMIN", "ANALISTA"],
+        "x-roles": [
+          "ADMIN",
+          "ANALISTA"
+        ],
         "security": [
           {
             "demoCookie": []
@@ -343,7 +369,10 @@
       "post": {
         "summary": "POST /analyses/{id}/flags",
         "description": "Contrato inicial; ver API.md para payloads, atribuição e estados permitidos.",
-        "x-roles": ["ADMIN", "ANALISTA"],
+        "x-roles": [
+          "ADMIN",
+          "ANALISTA"
+        ],
         "security": [
           {
             "demoCookie": []
@@ -395,7 +424,10 @@
       "post": {
         "summary": "POST /analyses/{id}/comments",
         "description": "Contrato inicial; ver API.md para payloads, atribuição e estados permitidos.",
-        "x-roles": ["ADMIN", "ANALISTA"],
+        "x-roles": [
+          "ADMIN",
+          "ANALISTA"
+        ],
         "security": [
           {
             "demoCookie": []
@@ -447,7 +479,9 @@
       "get": {
         "summary": "GET /audit-events",
         "description": "Contrato inicial; ver API.md para payloads, atribuição e estados permitidos.",
-        "x-roles": ["ADMIN"],
+        "x-roles": [
+          "ADMIN"
+        ],
         "security": [
           {
             "demoCookie": []
@@ -479,7 +513,9 @@
     "/startups/{id}/archive": {
       "post": {
         "summary": "Arquivar startup",
-        "x-roles": ["ADMIN"],
+        "x-roles": [
+          "ADMIN"
+        ],
         "security": [
           {
             "demoCookie": []
@@ -512,7 +548,11 @@
               "schema": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["confirmation", "reason", "revision"],
+                "required": [
+                  "confirmation",
+                  "reason",
+                  "revision"
+                ],
                 "properties": {
                   "confirmation": {
                     "type": "string",
@@ -557,7 +597,9 @@
     "/startups/{id}/restore": {
       "post": {
         "summary": "Restaurar startup",
-        "x-roles": ["ADMIN"],
+        "x-roles": [
+          "ADMIN"
+        ],
         "security": [
           {
             "demoCookie": []
@@ -590,7 +632,11 @@
               "schema": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["confirmation", "reason", "revision"],
+                "required": [
+                  "confirmation",
+                  "reason",
+                  "revision"
+                ],
                 "properties": {
                   "confirmation": {
                     "type": "string",
@@ -635,7 +681,9 @@
     "/startups/archived": {
       "get": {
         "summary": "Listar startups arquivadas",
-        "x-roles": ["ADMIN"],
+        "x-roles": [
+          "ADMIN"
+        ],
         "security": [
           {
             "demoCookie": []
@@ -654,7 +702,9 @@
     "/environment/database": {
       "get": {
         "summary": "Diagnóstico administrativo da conexão e do isolamento",
-        "x-roles": ["ADMIN"],
+        "x-roles": [
+          "ADMIN"
+        ],
         "security": [
           {
             "demoCookie": []
@@ -676,7 +726,9 @@
     "/startups/{id}/identity": {
       "post": {
         "summary": "Completar CPF/CNPJ de startup em triagem",
-        "x-roles": ["ADMIN"],
+        "x-roles": [
+          "ADMIN"
+        ],
         "security": [
           {
             "demoCookie": []
@@ -709,11 +761,17 @@
               "schema": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["documentType", "document"],
+                "required": [
+                  "documentType",
+                  "document"
+                ],
                 "properties": {
                   "documentType": {
                     "type": "string",
-                    "enum": ["CPF", "CNPJ"]
+                    "enum": [
+                      "CPF",
+                      "CNPJ"
+                    ]
                   },
                   "document": {
                     "type": "string",
@@ -738,6 +796,119 @@
           },
           "422": {
             "description": "Documento inválido"
+          }
+        }
+      }
+    },
+    "/criteria": {
+      "get": {
+        "summary": "Consultar versões do catálogo (ADMIN)",
+        "security": [
+          {
+            "demoCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Versões, com a ativa primeiro"
+          },
+          "403": {
+            "description": "Administrador obrigatório"
+          }
+        }
+      },
+      "post": {
+        "summary": "Criar e ativar nova versão imutável (ADMIN)",
+        "security": [
+          {
+            "demoCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "baseVersion",
+                  "items",
+                  "reason"
+                ],
+                "properties": {
+                  "baseVersion": {
+                    "type": "string"
+                  },
+                  "items": {
+                    "type": "array",
+                    "minItems": 4,
+                    "maxItems": 200,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "criterion",
+                        "dimension",
+                        "name",
+                        "description"
+                      ],
+                      "properties": {
+                        "criterion": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 1000
+                        },
+                        "dimension": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 3
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 3,
+                          "maxLength": 120
+                        },
+                        "description": {
+                          "type": "string",
+                          "maxLength": 1000
+                        }
+                      }
+                    }
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 1000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Nova versão salva; análises existentes preservadas"
+          },
+          "403": {
+            "description": "Administrador obrigatório"
+          },
+          "409": {
+            "description": "Versão do catálogo desatualizada ou conflito de idempotência"
+          },
+          "422": {
+            "description": "Critérios ou justificativa inválidos"
           }
         }
       }

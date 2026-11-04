@@ -8,7 +8,8 @@ const bands = ["Madura", "Estruturada", "Em desenvolvimento", "Inicial"];
 export function summarizeEvaluations(rows, months = 6) {
   const valid = rows.filter(
     (r) =>
-      Number(r.score_count) === 33 &&
+      Number(r.score_count) ===
+        (r.expected_count ?? r.result?.denominator ?? 33) &&
       r.result &&
       Number.isInteger(r.result.index) &&
       r.result.index >= 0 &&
@@ -38,6 +39,9 @@ export function summarizeEvaluations(rows, months = 6) {
         name: r.name,
         index: r.result.index,
         state: r.state,
+        criteriaVersion:
+          r.criteria_version ?? r.result.rules?.criteriaVersion ?? "demo-1.0",
+        criteriaCount: r.expected_count ?? r.result.denominator ?? 33,
         updatedAt: new Date(r.updated_at).toISOString(),
       }))
       .sort(
@@ -65,10 +69,10 @@ export async function evaluationMetrics(client, months) {
   // Latest saved result per active analysis; never synthesize a historical score series.
   const rows = (
     await client.query(
-      `SELECT a.id,a.startup_id,s.name,a.state,a.result,a.updated_at,
+      `SELECT jsonb_array_length(cc.items) AS expected_count,a.criteria_version,a.id,a.startup_id,s.name,a.state,a.result,a.updated_at,
  (SELECT count(*)::int FROM score x WHERE x.analysis_id=a.id) AS score_count,
  (SELECT count(*)::int FROM red_flag f WHERE f.analysis_id=a.id AND NOT f.resolved) AS open_flags
- FROM analysis a JOIN startup s ON s.id=a.startup_id
+ FROM analysis a JOIN startup s ON s.id=a.startup_id JOIN criteria_catalog cc ON cc.version=a.criteria_version
  WHERE s.archived_at IS NULL AND a.state IN ('EM_AUDITORIA','EM_REVISAO','CONCLUIDA','PUBLICADA')
  AND a.result IS NOT NULL AND a.updated_at>=date_trunc('month',now())-make_interval(months=>($1::int-1))`,
       [months],

@@ -1,3 +1,4 @@
+import { defaultCriteria, validateCriteria } from "../shared/criteria.mjs";
 export class ApiError extends Error {
   constructor(message, code, status) {
     super(message);
@@ -46,6 +47,89 @@ function storeArchive(value) {
 }
 export async function api(path, options = {}) {
   if (staticPreview) {
+    if (path === "/criteria") {
+      let versions;
+      try {
+        const stored = JSON.parse(
+          globalThis.localStorage?.getItem("adtis-criteria-demo-v1") || "null",
+        );
+        if (
+          stored &&
+          Array.isArray(stored) &&
+          stored.length <= 50 &&
+          stored.every(
+            (v) =>
+              typeof v.version === "string" &&
+              Number.isInteger(v.revision) &&
+              validateCriteria(v.items),
+          )
+        )
+          versions = stored;
+      } catch {}
+      versions ||= [
+        {
+          version: "demo-1.0",
+          revision: 1,
+          items: defaultCriteria,
+          reason: "Catálogo inicial demonstrativo.",
+          created_at: "2026-10-28T12:00:00Z",
+        },
+      ];
+      if (!options.method || options.method === "GET")
+        return { versions: structuredClone(versions) };
+      if (options.method !== "POST")
+        throw new ApiError("Método não permitido.", "METHOD_NOT_ALLOWED", 405);
+      const body = options.body || {};
+      if (body.baseVersion !== versions[0].version)
+        throw new ApiError(
+          "O catálogo mudou. Recarregue antes de salvar.",
+          "STALE_CATALOG",
+          409,
+        );
+      if (
+        typeof body.reason !== "string" ||
+        body.reason.trim().length < 10 ||
+        body.reason.length > 1000
+      )
+        throw new ApiError(
+          "Informe uma justificativa de 10 a 1000 caracteres.",
+          "INVALID_FIELD",
+          422,
+        );
+      let items;
+      try {
+        items = validateCriteria(body.items);
+      } catch (e) {
+        throw new ApiError(e.message, "INVALID_CRITERIA", 422);
+      }
+      if (versions.length >= 50)
+        throw new ApiError(
+          "Limite da demonstração: 50 versões locais.",
+          "DEMO_LIMIT",
+          422,
+        );
+      const revision = versions[0].revision + 1;
+      const version = {
+        version: "catalog-" + revision,
+        revision,
+        items,
+        reason: body.reason.trim(),
+        created_at: new Date().toISOString(),
+      };
+      try {
+        globalThis.localStorage.setItem(
+          "adtis-criteria-demo-v1",
+          JSON.stringify([version, ...versions]),
+        );
+      } catch {
+        throw new ApiError(
+          "O navegador não permitiu salvar. Habilite o armazenamento local.",
+          "STORAGE_UNAVAILABLE",
+          503,
+        );
+      }
+      return structuredClone(version);
+    }
     if (path === "/environment/database") {
       const response = await fetch("/database-status.json");
       if (!response.ok)

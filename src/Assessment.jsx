@@ -17,7 +17,8 @@ import {
 } from "lucide-react";
 import LegalIdentityPanel from "./LegalIdentityPanel";
 import { api } from "./api";
-import { criteria, stateNames } from "./data";
+import { stateNames } from "./data";
+import { dimensionNames } from "../shared/criteria.mjs";
 const states = {
   ...stateNames,
   CONCLUIDA: "Concluída",
@@ -146,8 +147,8 @@ export default function Assessment({
         )}
       </section>
     );
-  const group = criteria[dimension],
-    offset = [0, 8, 16, 25][dimension],
+  const catalog = analysis.catalog;
+  const group = catalog.filter((c) => c.dimension === dimension),
     filled = scores.filter((s) => s.value > 0 && s.evidence.trim()).length;
   return (
     <div className="assessment-workspace">
@@ -155,7 +156,10 @@ export default function Assessment({
         <button className="text-button" onClick={back}>
           <ArrowLeft size={16} /> Voltar às análises
         </button>
-        <span>Critérios demo-1.0 · Motor rules-1.0.0</span>
+        <span>
+          Critérios {analysis.criteria_version} · Motor{" "}
+          {analysis.engine_version}
+        </span>
       </div>
       <section className="card assessment-header">
         <div className="assessment-title">
@@ -234,7 +238,7 @@ export default function Assessment({
               className={tab === "criteria" ? "active" : ""}
               onClick={() => setTab("criteria")}
             >
-              Critérios e evidências <span>33</span>
+              Critérios e evidências <span>{catalog.length}</span>
             </button>
             <button
               className={tab === "flags" ? "active" : ""}
@@ -253,36 +257,38 @@ export default function Assessment({
           {tab === "criteria" && (
             <>
               <div className="dimension-picker">
-                {criteria.map((g, i) => (
+                {dimensionNames.map((g, i) => (
                   <button
                     className={dimension === i ? "active" : ""}
-                    key={g[0]}
+                    key={g}
                     onClick={() => setDimension(i)}
                   >
                     <span>{i + 1}</span>
-                    {g[0]}
+                    {g}
                   </button>
                 ))}
               </div>
               <div className="assessment-section-heading">
                 <div>
-                  <h3>{group[0]}</h3>
+                  <h3>{dimensionNames[dimension]}</h3>
                   <p>
                     Notas de 0 a 5. Uma nota positiva exige referência de
                     evidência.
                   </p>
                 </div>
-                <span>{group.length - 1} critérios</span>
+                <span>{group.length} critérios</span>
               </div>
               <div className="assessment-criteria">
-                {group.slice(1).map((name, i) => {
-                  const index = offset + i,
+                {group.map((criterion) => {
+                  const index = scores.findIndex(
+                      (s) => s.criterion === criterion.criterion,
+                    ),
                     s = scores[index];
                   return (
                     <div className="assessment-criterion" key={s.criterion}>
                       <div className="criterion-heading">
                         <span>C{s.criterion}</span>
-                        <h4>{name}</h4>
+                        <h4>{criterion.name}</h4>
                         <label>
                           Nota
                           <select
@@ -305,6 +311,11 @@ export default function Assessment({
                           </select>
                         </label>
                       </div>
+                      {criterion.description && (
+                        <p className="criterion-guidance">
+                          {criterion.description}
+                        </p>
+                      )}
                       <label
                         className="evidence-label"
                         htmlFor={"evidence-" + s.criterion}
@@ -366,7 +377,7 @@ export default function Assessment({
                       {dirty
                         ? "Alterações ainda não salvas"
                         : "Avaliação sincronizada"}{" "}
-                      · {filled}/33 critérios com nota e evidência
+                      · {filled}/{catalog.length} critérios com nota e evidência
                     </span>
                     <button
                       className="button primary"
@@ -527,7 +538,7 @@ export default function Assessment({
                 <div className="result-dimensions">
                   {analysis.result.dimensions.map((d, i) => (
                     <div key={i}>
-                      <span>{criteria[i][0]}</span>
+                      <span>{dimensionNames[i]}</span>
                       <div>
                         <i style={{ width: d.index + "%" }} />
                       </div>
@@ -589,8 +600,8 @@ export default function Assessment({
             ) : canEdit ? (
               <>
                 <p>
-                  Após salvar os 33 critérios, envie para revisão de outro
-                  analista.
+                  Após salvar todos os critérios desta versão, envie para
+                  revisão de outro analista.
                 </p>
                 <button
                   className="button primary"

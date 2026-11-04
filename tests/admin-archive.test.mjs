@@ -62,7 +62,7 @@ await test("admin exclusivo: arquivamento, restauração, concorrência, auditor
     const diagnostic = await request("/environment/database");
     assert.equal(diagnostic.status, 200);
     assert.equal(diagnostic.data.status, "healthy");
-    assert.equal(diagnostic.data.tables.length, 9);
+    assert.equal(diagnostic.data.tables.length, 10);
     assert.ok(
       diagnostic.data.tables.every(
         (t) => t.enabled && t.forced && t.owner === "app_migrator",

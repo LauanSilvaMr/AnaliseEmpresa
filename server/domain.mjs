@@ -1,3 +1,4 @@
+import { defaultCriteria } from "../shared/criteria.mjs";
 export const transitions = {
   EM_TRIAGEM: ["REPROVADA_TRIAGEM", "EM_AUDITORIA"],
   EM_AUDITORIA: ["EM_REVISAO"],
@@ -25,19 +26,19 @@ export const DEMO_RULES = {
   weights: "UNIFORM_CRITERIA",
   approved: false,
 };
-export function calculate(scores, flags = []) {
+export function calculate(
+  scores,
+  flags = [],
+  catalog = defaultCriteria,
+  criteriaVersion = "demo-1.0",
+) {
   insist(
-    scores.length === 33 &&
-      new Set(scores.map((s) => s.criterion)).size === 33 &&
-      scores.every(
-        (s) =>
-          Number.isInteger(s.criterion) &&
-          s.criterion >= 1 &&
-          s.criterion <= 33,
-      ),
+    scores.length === catalog.length &&
+      new Set(scores.map((s) => s.criterion)).size === catalog.length &&
+      scores.every((s) => catalog.some((c) => c.criterion === s.criterion)),
     422,
     "INCOMPLETE_CRITERIA",
-    "A avaliação precisa conter os 33 critérios, sem duplicação.",
+    `A avaliação precisa conter os ${catalog.length} critérios desta versão, sem duplicação.`,
   );
   const warnings = [];
   const normalized = scores
@@ -57,8 +58,9 @@ export function calculate(scores, flags = []) {
       return { ...s, value: s.value > 0 && !valid ? 0 : s.value };
     })
     .sort((a, b) => a.criterion - b.criterion);
+  const count = catalog.length;
   const total = normalized.reduce((n, s) => n + s.value, 0);
-  const index = Math.floor((total * 40 + 33) / (2 * 33));
+  const index = Math.floor((total * 40 + count) / (2 * count));
   const band =
     index >= 80
       ? "Madura"
@@ -67,15 +69,11 @@ export function calculate(scores, flags = []) {
         : index >= 40
           ? "Em desenvolvimento"
           : "Inicial";
-  const dimensions = [
-    [1, 8],
-    [9, 16],
-    [17, 25],
-    [26, 33],
-  ].map(([from, to]) => {
-    const values = normalized.filter(
-      (s) => s.criterion >= from && s.criterion <= to,
-    );
+  const dimensions = [0, 1, 2, 3].map((dimension) => {
+    const ids = catalog
+      .filter((c) => c.dimension === dimension)
+      .map((c) => c.criterion);
+    const values = normalized.filter((s) => ids.includes(s.criterion));
     const sum = values.reduce((n, s) => n + s.value, 0);
     return {
       mean: sum / values.length,
@@ -86,9 +84,9 @@ export function calculate(scores, flags = []) {
   });
   return {
     index,
-    mean: total / 33,
+    mean: total / count,
     total,
-    denominator: 33,
+    denominator: count,
     maturity: band,
     dimensions,
     warnings,
@@ -96,7 +94,7 @@ export function calculate(scores, flags = []) {
     criticalOpen: flags.some((f) => f.severity === "CRITICO" && !f.resolved),
     recommendation: null,
     recommendationStatus: "REGRA_PENDENTE_DE_APROVACAO",
-    rules: DEMO_RULES,
+    rules: { ...DEMO_RULES, criteriaVersion },
   };
 }
 export function assertTransition(from, to) {

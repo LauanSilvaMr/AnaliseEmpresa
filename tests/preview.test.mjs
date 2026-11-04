@@ -1,10 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-const source = readFileSync(
-  new URL("../src/api.js", import.meta.url),
-  "utf8",
-).replace("import.meta.env.VITE_STATIC_DEMO", '"true"');
+const source = readFileSync(new URL("../src/api.js", import.meta.url), "utf8")
+  .replace("import.meta.env.VITE_STATIC_DEMO", '"true"')
+  .replace(
+    "../shared/criteria.mjs",
+    new URL("../shared/criteria.mjs", import.meta.url).href,
+  );
 const { api, startSession } = await import(
   "data:text/javascript;base64," + Buffer.from(source).toString("base64")
 );
@@ -86,4 +88,33 @@ test("prévia admin: remove/restaura exemplos localmente sem recalcular notas e 
   assert.equal((await api("/metrics")).average, 0);
   assert.equal((await api("/metrics")).published, 0);
   assert.equal((await api("/audit-events")).items.length, 10);
+});
+
+test("prévia: catálogo permite novas versões locais e preserva a anterior", async () => {
+  const initial = (await api("/criteria")).versions[0];
+  const items = [
+    ...initial.items,
+    { criterion: 34, dimension: 0, name: "Critério de teste", description: "" },
+  ];
+  const updated = await api("/criteria", {
+    method: "POST",
+    body: {
+      baseVersion: initial.version,
+      items,
+      reason: "Inclusão demonstrativa de critério.",
+    },
+  });
+  assert.equal(updated.items.length, 34);
+  assert.equal((await api("/criteria")).versions[1].items.length, 33);
+  await assert.rejects(
+    api("/criteria", {
+      method: "POST",
+      body: {
+        baseVersion: initial.version,
+        items,
+        reason: "Versão antiga não deve sobrescrever.",
+      },
+    }),
+    (e) => e.code === "STALE_CATALOG",
+  );
 });

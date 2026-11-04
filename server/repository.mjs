@@ -138,6 +138,11 @@ export async function getAnalysis(c, id, lock = false) {
   );
   insist(r.rowCount, 404, "NOT_FOUND", "Análise não encontrada.");
   const a = r.rows[0];
+  const catalog = (
+    await c.query("SELECT items FROM criteria_catalog WHERE version=$1", [
+      a.criteria_version,
+    ])
+  ).rows[0].items;
   const identity = (
     await c.query(
       "SELECT document_type,document_value FROM startup_legal_identity WHERE startup_id=$1",
@@ -159,11 +164,11 @@ export async function getAnalysis(c, id, lock = false) {
   return {
     ...a,
     legalIdentity: legalIdentitySummary(identity),
-    scores: Array.from(
-      { length: 33 },
-      (_, i) =>
-        scores.rows.find((s) => s.criterion === i + 1) || {
-          criterion: i + 1,
+    catalog,
+    scores: catalog.map(
+      (item) =>
+        scores.rows.find((s) => s.criterion === item.criterion) || {
+          criterion: item.criterion,
           value: 0,
           evidence: "",
           origin: "HUMANO",

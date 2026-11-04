@@ -1,3 +1,4 @@
+import { validateCriteria } from "../shared/criteria.mjs";
 import { createServer } from "node:http";
 import { randomBytes, randomUUID } from "node:crypto";
 import {
@@ -339,6 +340,25 @@ export function createApp({ allowTestProfiles = false } = {}) {
           }),
         );
       }
+      if (path === "/api/criteria" && req.method === "GET") {
+        insist(
+          actor.role === "ADMIN",
+          403,
+          "ADMIN_ONLY",
+          "Somente o administrador pode gerenciar critérios.",
+        );
+        return reply(
+          res,
+          200,
+          await transaction(actor, async (c) => ({
+            versions: (
+              await c.query(
+                "SELECT * FROM criteria_catalog ORDER BY revision DESC",
+              )
+            ).rows,
+          })),
+        );
+      }
       const match = path.match(
         /^\/api\/analyses\/([^/]+)(?:\/(scores|transition|flags|comments))?$/,
       );
@@ -360,6 +380,52 @@ export function createApp({ allowTestProfiles = false } = {}) {
           body,
           requestId,
           async (c) => {
+            if (path === "/api/criteria" && req.method === "POST") {
+              insist(
+                actor.role === "ADMIN",
+                403,
+                "ADMIN_ONLY",
+                "Somente o administrador pode gerenciar critérios.",
+              );
+              shape(body, ["baseVersion", "items", "reason"]);
+              const reason = text(body.reason, "Justificativa", 1000, 10);
+              let items;
+              try {
+                items = validateCriteria(body.items);
+              } catch (e) {
+                throw new DomainError(422, "INVALID_CRITERIA", e.message);
+              }
+              await c.query(
+                "SELECT pg_advisory_xact_lock(hashtext('adtis:criteria'))",
+              );
+              const current = (
+                await c.query(
+                  "SELECT * FROM criteria_catalog ORDER BY revision DESC LIMIT 1",
+                )
+              ).rows[0];
+              insist(
+                body.baseVersion === current.version,
+                409,
+                "STALE_CATALOG",
+                "O catálogo mudou. Recarregue antes de salvar.",
+              );
+              const revision = current.revision + 1,
+                version = "catalog-" + revision;
+              await c.query(
+                "INSERT INTO criteria_catalog(version,revision,items,reason,created_by) VALUES($1,$2,$3,$4,$5)",
+                [version, revision, JSON.stringify(items), reason, actor.id],
+              );
+              await event(
+                c,
+                actor,
+                "CRITERIA_VERSION_CREATED",
+                version,
+                requestId,
+                { version: current.version, items: current.items },
+                { version, items, reason },
+              );
+              return { status: 201, data: { version, revision, items } };
+            }
             const identityMatch = path.match(
               /^\/api\/startups\/([^/]+)\/identity$/,
             );
@@ -545,7 +611,7 @@ export function createApp({ allowTestProfiles = false } = {}) {
                 [id, name, sector, city, payload],
               );
               await c.query(
-                "INSERT INTO analysis(id,startup_id,assigned_to) VALUES($1,$2,$3)",
+                "INSERT INTO analysis(id,startup_id,assigned_to,criteria_version) VALUES($1,$2,$3,(SELECT version FROM criteria_catalog ORDER BY revision DESC LIMIT 1))",
                 [aid, id, actor.id],
               );
               await c.query(
@@ -638,7 +704,12 @@ export function createApp({ allowTestProfiles = false } = {}) {
                     "A referência de evidência deve ter até 2000 caracteres.",
                   );
                 }
-                const result = calculate(body.scores, a.flags);
+                const result = calculate(
+                  body.scores,
+                  a.flags,
+                  a.catalog,
+                  a.criteria_version,
+                );
                 for (const s of result.normalized)
                   await c.query(
                     "INSERT INTO score(analysis_id,criterion,value,evidence,origin) VALUES($1,$2,$3,$4,'HUMANO') ON CONFLICT(analysis_id,criterion) DO UPDATE SET value=EXCLUDED.value,evidence=EXCLUDED.evidence,origin='HUMANO'",
@@ -723,7 +794,17 @@ export function createApp({ allowTestProfiles = false } = {}) {
                 ).rows;
                 await c.query(
                   "UPDATE analysis SET revision=revision+1,updated_at=now(),result=$2 WHERE id=$1",
-                  [a.id, a.result ? calculate(a.scores, flags) : null],
+                  [
+                    a.id,
+                    a.result
+                      ? calculate(
+                          a.scores,
+                          flags,
+                          a.catalog,
+                          a.criteria_version,
+                        )
+                      : null,
+                  ],
                 );
                 await event(c, actor, action, target, requestId, null, {
                   severity: body.severity,
@@ -799,7 +880,7 @@ export function createApp({ allowTestProfiles = false } = {}) {
                     a.result,
                     422,
                     "ASSESSMENT_REQUIRED",
-                    "Salve a avaliação dos 33 critérios antes de enviar à revisão.",
+                    "Salve todos os critérios desta versão antes de enviar à revisão.",
                   );
                 await c.query(
                   "UPDATE analysis SET state=$2,triage=$3,reviewed_by=$4,review_note=$5,revision=revision+1,updated_at=now() WHERE id=$1",

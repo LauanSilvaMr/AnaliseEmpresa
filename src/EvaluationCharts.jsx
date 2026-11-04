@@ -7,8 +7,8 @@ function NoData() {
       <BarChart3 size={28} />
       <strong>Sem avaliações calculadas neste período</strong>
       <p>
-        Preencha e salve os 33 critérios de uma análise. Os gráficos usarão os
-        resultados gravados no banco.
+        Preencha e salve todos os critérios de uma análise. Os gráficos usarão
+        os resultados gravados no banco.
       </p>
     </div>
   );
@@ -77,7 +77,9 @@ export default function EvaluationCharts({
                 {data.average}
                 <span>/100</span>
               </strong>
-              <span>{data.count} avaliação(ões) com 33 critérios salvos</span>
+              <span>
+                {data.count} avaliação(ões) com todos os critérios salvos
+              </span>
             </div>
             <div
               className="evaluation-bars"
@@ -102,6 +104,8 @@ export default function EvaluationCharts({
                         : p.state === "CONCLUIDA"
                           ? "Concluída"
                           : "Em avaliação — provisória"}
+                      {" · "}
+                      {p.criteriaVersion} · {p.criteriaCount} critérios
                     </small>
                   </div>
                   <div className="evaluation-bar-track">

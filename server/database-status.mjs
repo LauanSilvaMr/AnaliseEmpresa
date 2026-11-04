@@ -9,6 +9,7 @@ const protectedTables = [
   "idempotency_record",
   "outbox_event",
   "startup_legal_identity",
+  "criteria_catalog",
 ];
 export async function databaseStatus(pool) {
   const started = Date.now(),

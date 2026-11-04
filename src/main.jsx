@@ -1,3 +1,4 @@
+import CriteriaManager from "./CriteriaManager";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -48,7 +49,6 @@ import {
   published,
   filterStartups,
   dateBR,
-  criteria,
 } from "./data";
 import "./styles.css";
 import Assessment from "./Assessment";
@@ -1163,46 +1163,7 @@ function App() {
               </section>
             </>
           )}
-          {page === "criteria" && (
-            <section className="card">
-              <div className="card-heading">
-                <div>
-                  <h2>
-                    Catálogo de critérios <Badge>v1.0 · Exemplo</Badge>
-                  </h2>
-                  <p>
-                    33 critérios em 4 dimensões. Nomes ilustrativos, sujeitos à
-                    aprovação da ADTIS.
-                  </p>
-                </div>
-                <button
-                  className="button secondary"
-                  onClick={() => setModal({ type: "governance" })}
-                >
-                  <ShieldCheck size={16} /> Governança
-                </button>
-              </div>
-              <div className="criteria-grid">
-                {criteria.map((group, i) => (
-                  <div className="criteria-group" key={group[0]}>
-                    <h3>
-                      <span className={"dimension-number dim-" + i}>
-                        {i + 1}
-                      </span>
-                      {group[0]}
-                    </h3>
-                    {group.slice(1).map((name, j) => (
-                      <div key={name}>
-                        <code>C{[0, 8, 16, 25][i] + j + 1}</code>
-                        <span>{name}</span>
-                        <small>0–5</small>
-                      </div>
-                    ))}
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
+          {page === "criteria" && <CriteriaManager />}
           {page === "team" && (
             <section className="card">
               <div className="card-heading">
@@ -1512,7 +1473,7 @@ function App() {
               <dl>
                 <div>
                   <dt>Critérios</dt>
-                  <dd>v1.0 · 33 itens</dd>
+                  <dd>Catálogo versionado</dd>
                 </div>
                 <div>
                   <dt>Motor de auditoria</dt>
@@ -1982,7 +1943,7 @@ function InfoContent({ type }) {
     ],
     governance: [
       "Critérios versionados, decisões rastreáveis",
-      "O catálogo apresentado contém 33 nomes ilustrativos em quatro dimensões. Notas variam de 0 a 5, e notas positivas exigem evidências válidas.",
+      "O catálogo inicial contém 33 critérios em quatro dimensões. O administrador pode criar novas versões. Cada análise mantém o catálogo usado na sua criação. Notas variam de 0 a 5, e notas positivas exigem evidências válidas.",
       "Alterações em critérios, pesos e faixas devem ter um proponente e dois ADMIN aprovadores distintos. Essa aprovação será aplicada no backend; não está simulada como controle real.",
     ],
     "document-help": [

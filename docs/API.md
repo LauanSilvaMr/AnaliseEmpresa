@@ -20,7 +20,7 @@ Toda mutação exige `Origin` exatamente igual a `APP_ORIGIN` (padrão local `ht
 | GET `/metrics`                   | Todos                                          | Agregados do escopo autorizado             |
 | GET `/analyses`                  | ADMIN/ANALISTA                                 | Lista interna                              |
 | GET `/analyses/{id}`             | ADMIN/ANALISTA                                 | Notas, alertas e comentários               |
-| POST `/analyses/{id}/scores`     | Autor alocado, EM_AUDITORIA                    | Salvar 33 notas e calcular resultado       |
+| POST `/analyses/{id}/scores`     | Autor alocado, EM_AUDITORIA                    | Salvar todas as notas da versão e calcular resultado       |
 | POST `/analyses/{id}/transition` | Autor ou revisor independente, conforme estado | Transição validada pela API e banco        |
 | POST `/analyses/{id}/flags`      | Autor alocado, EM_AUDITORIA                    | Criar ou resolver alerta                   |
 | POST `/analyses/{id}/comments`   | Equipe da avaliação / ADMIN                    | Comentar                                   |
@@ -123,3 +123,12 @@ POST `/startups` agora exige `documentType` (`CPF` ou `CNPJ`) e `document`, alé
 POST `/startups/{id}/identity` completa documento de um cadastro anterior, somente se estiver ativo, em triagem, sem identificação e alocado ao autor. Exige documentType/document e retorna a análise com resumo mascarado. Não permite substituir documentos já registrados. Avançar uma análise sem identificação para EM_AUDITORIA retorna 422 LEGAL_IDENTITY_REQUIRED; o banco também rejeita a transição.
 
 GET `/analyses/{id}` inclui `legalIdentity`, sem o número completo: registered, type/masked quando cadastrado, formatStatus, registryStatus (`NAO_CONSULTADO`) e validatorVersion. Não há verificação externa de situação cadastral ou titularidade nesta versão.
+
+
+## Catálogo de critérios
+
+`GET /criteria` (ADMIN) retorna `{versions:[{version,revision,items,reason,created_by,created_at}]}` com a versão ativa primeiro. `POST /criteria` (ADMIN) recebe `{baseVersion,items,reason}` e cria uma versão imutável, ativa para novas análises. Requer Idempotency-Key e justificativa de 10 a 1000 caracteres. Concorrência retorna 409 STALE_CATALOG.
+
+Cada item contém `{criterion,dimension,name,description}`: código único de 1 a 1000, dimensão 0 a 3, nome único de 3 a 120 caracteres e descrição de até 1000. São permitidos de 4 a 200 critérios, com ao menos um em cada dimensão. Não há exclusão de versões antigas. Remover um item ou restaurar uma versão é salvar um novo catálogo. As análises já criadas mantêm seu `criteria_version`, catálogo, notas e evidências.
+
+`GET /analyses/{id}` inclui `catalog`. Os payloads de notas devem conter todos e somente os códigos dessa versão, sem depender de uma quantidade fixa de 33. O índice usa arredondamento HALF_UP de `soma × 20 / quantidade`; os pesos por critério continuam uniformes. O resultado inclui `denominator` e `rules.criteriaVersion`. Os gráficos indicam a versão e a quantidade de critérios em cada resultado. Índices de versões diferentes podem ter bases metodológicas diferentes.
