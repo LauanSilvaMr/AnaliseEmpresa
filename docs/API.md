@@ -1,0 +1,89 @@
+# API de desenvolvimento — ADTIS
+
+Base: `/api`. Requisições da interface passam pelo proxy Vite. A API escuta em loopback e não habilita CORS. O modo demonstrativo não é adequado para publicação externa.
+
+## Sessão e identidade
+
+`POST /demo/session`, com `{ "profile": "ADMIN" }`, cria sessão aleatória em cookie HttpOnly, SameSite=Strict, Path=/api, com expiração de 15 minutos. Perfis disponíveis: `ADMIN`, `ANALISTA`, `REVISOR` e `USUÁRIO`. Não se aceitam papéis ou identidade em cabeçalhos de mutações. A seleção de perfil é aberta nesta demonstração e deverá ser substituída por OIDC/MFA.
+
+Toda mutação exige `Origin` exatamente igual a `APP_ORIGIN` (padrão local `http://localhost:5173`). Exceto a criação de sessão, mutações exigem `Idempotency-Key` UUID e `Content-Type: application/json`. Mesma chave e conteúdo retornam a resposta original; outro conteúdo com a mesma chave retorna 409. Os registros de idempotência são conservados nesta versão, sem rotina de expiração.
+
+## Rotas
+
+| Método e rota                    | Permissão                                      | Efeito                                     |
+| -------------------------------- | ---------------------------------------------- | ------------------------------------------ |
+| GET `/health`                    | Sem sessão, somente loopback                   | Saúde do banco                             |
+| POST `/demo/session`             | Modo demonstrativo                             | Selecionar identidade fictícia             |
+| GET `/session`                   | Sessão válida                                  | Identidade ativa                           |
+| GET `/startups`                  | Todos                                          | Usuário recebe apenas publicadas           |
+| POST `/startups`                 | ADMIN/ANALISTA                                 | Cadastrar e criar análise alocada ao autor |
+| GET `/metrics`                   | Todos                                          | Agregados do escopo autorizado             |
+| GET `/analyses`                  | ADMIN/ANALISTA                                 | Lista interna                              |
+| GET `/analyses/{id}`             | ADMIN/ANALISTA                                 | Notas, alertas e comentários               |
+| POST `/analyses/{id}/scores`     | Autor alocado, EM_AUDITORIA                    | Salvar 33 notas e calcular resultado       |
+| POST `/analyses/{id}/transition` | Autor ou revisor independente, conforme estado | Transição validada pela API e banco        |
+| POST `/analyses/{id}/flags`      | Autor alocado, EM_AUDITORIA                    | Criar ou resolver alerta                   |
+| POST `/analyses/{id}/comments`   | Equipe da avaliação / ADMIN                    | Comentar                                   |
+| GET `/audit-events`              | ADMIN                                          | Últimos 100 eventos                        |
+
+## Exemplos de corpos
+
+```json
+{
+  "name": "Startup fictícia",
+  "sector": "Medtech",
+  "city": "Fortaleza, CE"
+}
+```
+
+Salvar notas exige exatamente 33 entradas únicas C1–C33. O exemplo abaixo mostra somente o formato de uma entrada; uma lista parcial é rejeitada.
+
+```json
+{
+  "revision": 2,
+  "justification": "Avaliação fictícia de todos os critérios.",
+  "scores": [
+    { "criterion": 1, "value": 4, "evidence": "Relatório fictício, página 1." }
+  ]
+}
+```
+
+```json
+{
+  "revision": 2,
+  "state": "EM_AUDITORIA",
+  "justification": "Validação cadastral fictícia concluída.",
+  "triage": {
+    "companyStatus": "ATIVA",
+    "legalName": "Empresa fictícia",
+    "cnae": "Código de referência fictício"
+  }
+}
+```
+
+Na revisão, `state` pode ser `CONCLUIDA` ou `EM_AUDITORIA`, sempre com justificativa. O autor não pode executar essa revisão. Publicação permanece bloqueada até haver regras aprovadas e pipeline de snapshot.
+
+```json
+{
+  "revision": 3,
+  "title": "Pendência regulatória fictícia",
+  "severity": "CRITICO"
+}
+```
+
+Resolver alerta usa `revision`, `id` do alerta e `resolution` justificada.
+
+## Erros e limites
+
+Erros usam `application/problem+json`, com `status`, `code`, `detail` e `requestId`. Respostas nunca expõem SQL, stack trace ou credenciais.
+
+- 400: JSON inválido ou chave de idempotência ausente.
+- 401: sessão ausente/expirada; selecione o perfil novamente.
+- 403: origem, papel ou atribuição proibidos.
+- 404: recurso não encontrado.
+- 409: versão concorrente, transição inválida, publicação bloqueada ou conflito de idempotência.
+- 413/415/422: tamanho, tipo ou regras de entrada inválidos.
+- 429: limitação de requisições por origem de rede.
+- 500: erro interno sanitizado, com correlação.
+
+O limite atual é 128 KiB por corpo e 240 requisições por minuto por IP na API de desenvolvimento. Em produção, aplicar limites distribuídos por IP/usuário na borda e controles de sessão persistentes.

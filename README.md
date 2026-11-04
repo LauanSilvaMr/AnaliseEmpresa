@@ -1,0 +1,92 @@
+# ADTIS — Maturidade de startups
+
+Aplicação web responsiva em React com API Node.js e PostgreSQL 16. A interface segue a referência visual fornecida: navegação lateral, indicadores, gráficos, ranking e painéis por perfil.
+
+## O que já funciona
+
+- Cadastro persistente de startups, com análise alocada ao perfil que a criou.
+- Triagem manual demonstrativa: situação cadastral, razão social, CNAE e justificativa.
+- Avaliação dos 33 critérios em quatro dimensões, com notas e referências textuais de evidências.
+- Cálculo de média, índice e faixa **no servidor**. Notas positivas sem evidência são zeradas e geram aviso.
+- Alertas com severidade, resolução justificada e comentários.
+- Envio à revisão, devolução para correção e conclusão por outro analista.
+- Proteção contra sobrescrita concorrente por revisão e idempotência nas mutações.
+- Estados protegidos por trigger PostgreSQL, RLS e papel de aplicação sem superusuário.
+- Auditoria append-only das alterações e negações; eventos outbox gravados na mesma transação.
+- Ranking de exemplo com filtros, comparação e exportação CSV; indicadores obtidos pela API.
+
+## Preparação local
+
+Requisitos: Node.js 22 ou superior, npm, Docker e OpenSSL. No ambiente gerenciado, o Docker já está disponível; em outra máquina, inicie o Docker antes dos comandos.
+
+```sh
+npm ci
+npm run db:up
+npm run db:migrate
+npm run db:seed
+npm run dev
+```
+
+O comando `dev` inicia a API na porta **3001** (loopback) e o frontend na porta **5173**. Abra o frontend pelo endereço `http://localhost:5173` na máquina que executa os comandos, ou por uma prévia de porta disponibilizada pelo seu ambiente. Isso não cria um endereço público.
+
+`db:up` cria o contêiner `adtis-postgres`, o volume persistente `adtis_pgdata`, certificado de desenvolvimento e credenciais aleatórias. A conexão com o banco verifica certificado e hostname. O PostgreSQL escuta somente em loopback, na porta **55432**.
+
+`.env.local` e `.local/` não são versionados. Não compartilhe esses arquivos. O bootstrap tem privilégios administrativos apenas para preparação local; a API usa `app_api`, com RLS e sem superusuário. As migrações e o seed podem ser repetidos sem apagar avaliações existentes.
+
+Para iniciar serviços separadamente:
+
+```sh
+npm run api
+npm run dev:web
+```
+
+Se o servidor for reiniciado, recarregue a página ou use **Reconectar**, pois as sessões de demonstração ficam em memória. Alterações no backend exigem reiniciar a API.
+
+## Experimentar a avaliação
+
+1. Selecione **Analista** (Rafael Almeida).
+2. Cadastre uma startup fictícia e abra sua análise em **Análises** ou **Startups**.
+3. Registre a triagem, com situação ATIVA para iniciar a auditoria.
+4. Edite notas e evidências, informe a justificativa e salve.
+5. Adicione alertas ou comentários e envie para revisão.
+6. Selecione **Analista · Beatriz** para devolver ou concluir a revisão independente.
+7. No perfil **Administrador**, consulte **Auditoria** para ver os eventos persistidos.
+
+O autor não aprova a própria revisão. Avaliações concluídas ficam congeladas. O perfil Usuário recebe somente startups publicadas pela API e não acessa análises, evidências ou auditoria.
+
+## Validação
+
+```sh
+npm test
+npm run test:integration
+npm run test:browser
+npm run build
+```
+
+- `test`: 5 testes de dados da interface e segurança de CSV e 6 testes do motor no servidor. Os índices 46, 67 e 32 são reproduzidos por **fixtures sintéticas**, pois as análises originais não foram fornecidas.
+- `test:integration`: cria um banco descartável, aplica migrações, verifica API, RLS, transições inválidas, idempotência, concorrência, revisão independente, origem e auditoria; remove o banco ao final.
+- `test:browser`: cria outro banco descartável e servidores em portas temporárias. Exercita notas, alertas, comentários, revisão, persistência após reload, triagem e layout mobile; não modifica o banco da demonstração.
+- Capturas do teste de navegador ficam em `test-results/`, ignorado pelo Git.
+
+Os testes de navegador usam `/usr/bin/chromium` neste ambiente. Em outra máquina, defina `CHROMIUM_PATH` para um Chromium compatível.
+
+```sh
+npm run format
+```
+
+## Limites desta versão
+
+**Somente desenvolvimento com dados fictícios.** A seleção de perfis é um login demonstrativo aberto, não autenticação corporativa. A API recusa iniciar com `NODE_ENV=production` ou sem `DEMO_MODE=true`; não publique esta configuração como sistema de produção.
+
+- CNPJ não é consultado externamente; a triagem é manual e identificada como demonstrativa.
+- Não há upload, antimalware, documentos reais, IA, Redis, worker de outbox, notificações reais, backups ou cópia WORM.
+- Referências textuais são declarações humanas de demonstração, não validação de documentos.
+- Os nomes dos critérios e as faixas são ilustrativos. A fórmula inicial usa pesos iguais por critério.
+- Nenhuma recomendação de avanço é gerada enquanto os limiares não forem aprovados. A publicação de novas análises é bloqueada tanto na API quanto no banco.
+- As cinco startups publicadas são exemplos pré-carregados, não análises auditadas reais. Seu histórico gráfico também é ilustrativo.
+- A auditoria é append-only para a aplicação, mas ainda não tem particionamento, retenção, pgaudit ou preservação externa.
+- Cadastros locais da primeira versão permanecem no navegador; não são importados ou apagados automaticamente.
+
+Antes de produção: integrar OIDC/MFA, completar RBAC/RLS e funções de escrita, aprovar regras e governança, implementar snapshots de publicação e processamento documental, backups/restauração, observabilidade e controles LGPD. Não inserir dados reais nem dados de pacientes.
+
+A fonte externa é opcional: sem Google Fonts, a interface usa fontes do sistema. O restante é servido pela própria aplicação.

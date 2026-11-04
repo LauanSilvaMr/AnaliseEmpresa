@@ -1,0 +1,128 @@
+import { execFileSync } from "node:child_process";
+import {
+  existsSync,
+  readFileSync,
+  mkdirSync,
+  writeFileSync,
+  chmodSync,
+} from "node:fs";
+import { randomBytes } from "node:crypto";
+import { resolve } from "node:path";
+const root = resolve(import.meta.dirname, "..");
+process.chdir(root);
+const envPath = resolve(".env.local"),
+  dir = resolve(".local/certs");
+mkdirSync(dir, { recursive: true });
+if (!existsSync(envPath))
+  writeFileSync(
+    envPath,
+    `DB_HOST=localhost\nDB_PORT=55432\nDB_NAME=adtis\nDB_ADMIN_USER=adtis_bootstrap\nDB_ADMIN_PASSWORD=${randomBytes(32).toString("hex")}\nDB_APP_PASSWORD=${randomBytes(32).toString("hex")}\nDB_CA_PATH=.local/certs/server.crt\nDEMO_MODE=true\nAPI_PORT=3001\nAPP_ORIGIN=http://localhost:5173\n`,
+    { mode: 0o600 },
+  );
+process.loadEnvFile(envPath);
+chmodSync(envPath, 0o600);
+if (!existsSync(`${dir}/server.crt`))
+  execFileSync(
+    "openssl",
+    [
+      "req",
+      "-x509",
+      "-newkey",
+      "rsa:2048",
+      "-nodes",
+      "-keyout",
+      `${dir}/server.key`,
+      "-out",
+      `${dir}/server.crt`,
+      "-days",
+      "365",
+      "-subj",
+      "/CN=localhost",
+      "-addext",
+      "subjectAltName=DNS:localhost,IP:127.0.0.1",
+    ],
+    { stdio: "ignore" },
+  );
+chmodSync(`${dir}/server.key`, 0o600);
+const dockerEnv = {
+  ...process.env,
+  POSTGRES_PASSWORD: process.env.DB_ADMIN_PASSWORD,
+};
+for (const k of [
+  "DOCKER_HOST",
+  "DOCKER_CONTEXT",
+  "DOCKER_TLS",
+  "DOCKER_TLS_VERIFY",
+  "DOCKER_CERT_PATH",
+])
+  delete dockerEnv[k];
+const docker = (args) =>
+  execFileSync("docker", ["--host=unix:///var/run/docker.sock", ...args], {
+    env: dockerEnv,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+let exists = false;
+try {
+  exists =
+    docker([
+      "container",
+      "inspect",
+      "adtis-postgres",
+      "--format",
+      "{{.Name}}",
+    ]).trim() === "/adtis-postgres";
+} catch {}
+if (exists) {
+  docker(["start", "adtis-postgres"]);
+} else {
+  docker([
+    "run",
+    "-d",
+    "--name",
+    "adtis-postgres",
+    "--restart",
+    "unless-stopped",
+    "-p",
+    "127.0.0.1:55432:5432",
+    "--mount",
+    `type=bind,src=${dir},dst=/run/dev-certs,readonly`,
+    "-v",
+    "adtis_pgdata:/var/lib/postgresql/data",
+    "-e",
+    "POSTGRES_USER=adtis_bootstrap",
+    "-e",
+    "POSTGRES_DB=adtis",
+    "-e",
+    "POSTGRES_PASSWORD",
+    "postgres:16-bookworm",
+    "bash",
+    "-c",
+    "cp /run/dev-certs/server.crt /tmp/server.crt && cp /run/dev-certs/server.key /tmp/server.key && chown postgres:postgres /tmp/server.key /tmp/server.crt && chmod 600 /tmp/server.key && exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/tmp/server.crt -c ssl_key_file=/tmp/server.key",
+  ]);
+}
+let ready = false;
+for (let i = 0; i < 30; i++) {
+  try {
+    docker([
+      "exec",
+      "adtis-postgres",
+      "pg_isready",
+      "-U",
+      "adtis_bootstrap",
+      "-d",
+      "adtis",
+    ]);
+    ready = true;
+    break;
+  } catch {
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+}
+if (!ready)
+  throw Error(
+    "PostgreSQL não ficou pronto. Inspecione o contêiner adtis-postgres.",
+  );
+console.log(
+  "PostgreSQL 16 disponível em localhost:55432, com TLS. Credenciais locais geradas em .env.local (não versionadas).",
+);

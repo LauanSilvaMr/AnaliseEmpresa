@@ -1,0 +1,32 @@
+{
+  "name": "adtis-maturidade",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "test": "node tests/data.test.js && node tests/domain.test.mjs",
+    "api": "node server/index.mjs",
+    "db:up": "node scripts/dev-db.mjs",
+    "db:migrate": "node scripts/migrate.mjs",
+    "db:seed": "node scripts/seed.mjs",
+    "dev:web": "vite --host 0.0.0.0",
+    "test:domain": "node tests/domain.test.mjs",
+    "test:integration": "node tests/integration.test.mjs",
+    "test:browser": "node scripts/test-browser.mjs",
+    "format": "prettier --write src server scripts tests vite.config.js package.json README.md"
+  },
+  "dependencies": {
+    "lucide-react": "^0.468.0",
+    "pg": "^8.23.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.64.1",
+    "prettier": "^3.9.10",
+    "vite": "^6.1.0"
+  }
+}

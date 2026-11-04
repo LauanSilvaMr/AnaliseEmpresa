@@ -1,0 +1,195 @@
+import pg from "pg";
+import { randomUUID, createHash } from "node:crypto";
+import { connection } from "./config.mjs";
+import { DomainError, insist, calculate, assertTransition } from "./domain.mjs";
+export const pool = new pg.Pool(connection());
+// Idle connection errors must not crash the API or serialize a pg Client (credentials).
+pool.on("error", (error) =>
+  console.error(
+    JSON.stringify({
+      level: "error",
+      event: "DATABASE_POOL_ERROR",
+      code: error.code || "UNKNOWN",
+    }),
+  ),
+);
+export async function transaction(actor, fn) {
+  const c = await pool.connect();
+  try {
+    await c.query("BEGIN");
+    await c.query("SELECT set_config('adtis.actor_id',$1,true)", [actor.id]);
+    const result = await fn(c);
+    await c.query("COMMIT");
+    return result;
+  } catch (e) {
+    await c.query("ROLLBACK");
+    throw e;
+  } finally {
+    c.release();
+  }
+}
+export async function audit(
+  c,
+  actor,
+  action,
+  target,
+  requestId,
+  before = null,
+  after = null,
+) {
+  await c.query(
+    "INSERT INTO audit_event(actor_id,role,action,target,before_data,after_data,request_id) VALUES($1,$2,$3,$4,$5,$6,$7)",
+    [actor.id, actor.role, action, target, before, after, requestId],
+  );
+}
+export async function mutation(actor, route, key, body, requestId, fn) {
+  insist(
+    typeof key === "string" &&
+      /^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(
+        key,
+      ),
+    400,
+    "IDEMPOTENCY_REQUIRED",
+    "Envie uma chave Idempotency-Key UUID válida.",
+  );
+  const hash = createHash("sha256").update(JSON.stringify(body)).digest("hex");
+  return transaction(actor, async (c) => {
+    await c.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
+      `${actor.id}:${route}:${key}`,
+    ]);
+    const cached = await c.query(
+      "SELECT * FROM idempotency_record WHERE actor_id=$1 AND route=$2 AND key=$3",
+      [actor.id, route, key],
+    );
+    if (cached.rowCount) {
+      insist(
+        cached.rows[0].request_hash === hash,
+        409,
+        "IDEMPOTENCY_CONFLICT",
+        "A chave já foi usada para outro conteúdo.",
+      );
+      return {
+        status: cached.rows[0].status,
+        data: cached.rows[0].response,
+        replayed: true,
+      };
+    }
+    const response = await fn(c);
+    await c.query(
+      "INSERT INTO idempotency_record(actor_id,route,key,request_hash,response,status) VALUES($1,$2,$3,$4,$5,$6)",
+      [actor.id, route, key, hash, response.data, response.status],
+    );
+    return response;
+  });
+}
+export async function event(
+  c,
+  actor,
+  action,
+  target,
+  requestId,
+  before,
+  after,
+) {
+  await audit(c, actor, action, target, requestId, before, after);
+  await c.query(
+    "INSERT INTO outbox_event(id,event_type,target,payload) VALUES($1,$2,$3,$4)",
+    [randomUUID(), action, target, { requestId }],
+  );
+}
+export async function startups(c) {
+  const r = await c.query(
+    `SELECT s.*,a.id analysis_id,a.state analysis_state,a.revision,a.assigned_to FROM startup s LEFT JOIN analysis a ON a.startup_id=s.id AND a.state<>'SUBSTITUIDA' ORDER BY (s.payload->>'state'='PUBLICADA') DESC,(s.payload->>'index')::integer DESC NULLS LAST,s.created_at,s.id`,
+  );
+  return r.rows.map((row) => ({
+    ...row.payload,
+    id: row.id,
+    name: row.name,
+    sector: row.sector,
+    city: row.city,
+    state: row.analysis_state || row.payload.state || "EM_TRIAGEM",
+    analysisId: row.analysis_id,
+    revision: row.revision,
+    assignedTo: row.assigned_to,
+  }));
+}
+export async function getAnalysis(c, id, lock = false) {
+  const r = await c.query(
+    `SELECT a.*,s.name,s.sector,s.city,u.name assigned_name FROM analysis a JOIN startup s ON s.id=a.startup_id JOIN app_user u ON u.id=a.assigned_to WHERE a.id=$1${lock ? " FOR UPDATE OF a" : ""}`,
+    [id],
+  );
+  insist(r.rowCount, 404, "NOT_FOUND", "Análise não encontrada.");
+  const a = r.rows[0];
+  const scores = await c.query(
+    "SELECT criterion,value,evidence,origin FROM score WHERE analysis_id=$1 ORDER BY criterion",
+    [id],
+  );
+  const flags = await c.query(
+    "SELECT * FROM red_flag WHERE analysis_id=$1 ORDER BY id",
+    [id],
+  );
+  const comments = await c.query(
+    "SELECT ac.id,ac.body,ac.created_at,u.name actor_name FROM analysis_comment ac JOIN app_user u ON u.id=ac.actor_id WHERE ac.analysis_id=$1 ORDER BY ac.created_at",
+    [id],
+  );
+  return {
+    ...a,
+    scores: Array.from(
+      { length: 33 },
+      (_, i) =>
+        scores.rows.find((s) => s.criterion === i + 1) || {
+          criterion: i + 1,
+          value: 0,
+          evidence: "",
+          origin: "HUMANO",
+        },
+    ),
+    flags: flags.rows,
+    comments: comments.rows,
+  };
+}
+export function editable(a, actor) {
+  insist(
+    a.assigned_to === actor.id &&
+      ["EM_TRIAGEM", "EM_AUDITORIA"].includes(a.state),
+    403,
+    "NOT_ASSIGNED",
+    "A análise não está alocada a você ou não está editável.",
+  );
+}
+export function version(a, revision) {
+  insist(
+    Number.isInteger(revision),
+    422,
+    "REVISION_REQUIRED",
+    "Informe a versão da análise.",
+  );
+  insist(
+    a.revision === revision,
+    409,
+    "STALE_REVISION",
+    "A análise foi alterada. Recarregue antes de continuar.",
+  );
+}
+export function shape(value, keys) {
+  insist(
+    value &&
+      typeof value === "object" &&
+      !Array.isArray(value) &&
+      Object.keys(value).every((k) => keys.includes(k)),
+    422,
+    "INVALID_BODY",
+    "Conteúdo inválido ou campos não permitidos.",
+  );
+}
+export function text(value, name, max = 2000, min = 1) {
+  insist(
+    typeof value === "string" &&
+      value.trim().length >= min &&
+      value.trim().length <= max,
+    422,
+    "INVALID_FIELD",
+    `${name}: informe entre ${min} e ${max} caracteres.`,
+  );
+  return value.trim();
+}

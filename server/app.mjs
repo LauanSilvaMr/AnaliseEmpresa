@@ -1,0 +1,663 @@
+import { createServer } from "node:http";
+import { randomBytes, randomUUID } from "node:crypto";
+import {
+  pool,
+  transaction,
+  audit,
+  mutation,
+  event,
+  startups,
+  getAnalysis,
+  editable,
+  version,
+  shape,
+  text,
+} from "./repository.mjs";
+import {
+  DomainError,
+  insist,
+  calculate,
+  assertTransition,
+  DEMO_RULES,
+} from "./domain.mjs";
+const actors = {
+  ADMIN: "marina",
+  ANALISTA: "rafael",
+  REVISOR: "beatriz",
+  USUÁRIO: "lucas",
+};
+const sessions = new Map();
+const limits = new Map();
+function reply(res, status, data, headers = {}) {
+  res.writeHead(status, {
+    "Content-Type":
+      status >= 400
+        ? "application/problem+json; charset=utf-8"
+        : "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    ...headers,
+  });
+  res.end(JSON.stringify(data));
+}
+async function bodyOf(req) {
+  insist(
+    (req.headers["content-type"] || "").split(";")[0] === "application/json",
+    415,
+    "JSON_REQUIRED",
+    "Envie conteúdo JSON.",
+  );
+  let size = 0,
+    chunks = [];
+  for await (const chunk of req) {
+    size += chunk.length;
+    insist(
+      size <= 128 * 1024,
+      413,
+      "BODY_TOO_LARGE",
+      "Conteúdo acima do limite.",
+    );
+    chunks.push(chunk);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  } catch {
+    throw new DomainError(400, "INVALID_JSON", "JSON inválido.");
+  }
+}
+function identity(req) {
+  const token = (req.headers.cookie || "")
+    .split(";")
+    .map((x) => x.trim())
+    .find((x) => x.startsWith("adtis_demo="))
+    ?.slice(11);
+  const s = token && sessions.get(token);
+  if (!s || s.expires < Date.now()) {
+    if (token) sessions.delete(token);
+    throw new DomainError(
+      401,
+      "SESSION_REQUIRED",
+      "Selecione um perfil de demonstração.",
+    );
+  }
+  return s.actor;
+}
+function internal(actor) {
+  insist(
+    ["ADMIN", "ANALISTA"].includes(actor.role),
+    403,
+    "FORBIDDEN",
+    "Seu perfil não permite esta ação.",
+  );
+}
+function uuid(value) {
+  insist(
+    /^[0-9a-f-]{36}$/i.test(value),
+    404,
+    "NOT_FOUND",
+    "Recurso não encontrado.",
+  );
+  return value;
+}
+export function createApp() {
+  insist(
+    process.env.DEMO_MODE === "true" && process.env.NODE_ENV !== "production",
+    503,
+    "DEMO_ONLY",
+    "O backend demonstrativo não pode iniciar em produção. Configure OIDC antes do deploy.",
+  );
+  return createServer(async (req, res) => {
+    const requestId = randomUUID();
+    res.setHeader("X-Request-Id", requestId);
+    let actor;
+    try {
+      const url = new URL(req.url, "http://localhost");
+      const path = url.pathname;
+      const modifying = !["GET", "HEAD"].includes(req.method);
+      if (path !== "/api/demo/session" && path !== "/api/health") {
+        try {
+          actor = identity(req);
+        } catch {}
+      }
+      const ip = req.socket.remoteAddress;
+      const window = Math.floor(Date.now() / 60000);
+      if (limits.size > 2000) limits.clear();
+      const rate = limits.get(ip);
+      const count = rate?.window === window ? rate.count + 1 : 1;
+      limits.set(ip, { window, count });
+      insist(
+        count <= 240,
+        429,
+        "RATE_LIMIT",
+        "Muitas requisições. Tente novamente em um minuto.",
+      );
+      if (modifying) {
+        insist(
+          req.headers.origin === process.env.APP_ORIGIN,
+          403,
+          "ORIGIN_FORBIDDEN",
+          "Origem da requisição não permitida.",
+        );
+      }
+      if (path === "/api/health" && req.method === "GET") {
+        const db = await pool.query("SELECT version() AS version");
+        return reply(res, 200, {
+          status: "ok",
+          mode: "DEMONSTRACAO",
+          database: "PostgreSQL 16",
+          tlsVerified: true,
+          rules: DEMO_RULES,
+        });
+      }
+      if (path === "/api/demo/session" && req.method === "POST") {
+        const b = await bodyOf(req);
+        shape(b, ["profile"]);
+        const id = actors[b.profile];
+        insist(id, 422, "INVALID_PROFILE", "Perfil inválido.");
+        const u = await pool.query(
+          "SELECT id,name,role FROM app_user WHERE id=$1",
+          [id],
+        );
+        insist(
+          u.rowCount,
+          503,
+          "SEED_REQUIRED",
+          "Execute a preparação do banco.",
+        );
+        const old = (req.headers.cookie || "")
+          .split(";")
+          .map((s) => s.trim())
+          .find((s) => s.startsWith("adtis_demo="))
+          ?.slice(11);
+        if (old) sessions.delete(old);
+        const token = randomBytes(32).toString("hex");
+        if (sessions.size > 1000) {
+          for (const [key, s] of sessions)
+            if (s.expires < Date.now()) sessions.delete(key);
+          insist(
+            sessions.size < 1000,
+            429,
+            "SESSION_LIMIT",
+            "Limite de sessões demonstrativas.",
+          );
+        }
+        sessions.set(token, {
+          actor: u.rows[0],
+          expires: Date.now() + 15 * 60 * 1000,
+        });
+        await transaction(u.rows[0], (c) =>
+          audit(c, u.rows[0], "DEMO_SESSION_STARTED", id, requestId),
+        );
+        return reply(
+          res,
+          200,
+          { actor: u.rows[0], mode: "DEMONSTRACAO" },
+          {
+            "Set-Cookie": `adtis_demo=${token}; HttpOnly; SameSite=Strict; Path=/api; Max-Age=900`,
+          },
+        );
+      }
+      actor = identity(req);
+      if (path === "/api/session" && req.method === "GET")
+        return reply(res, 200, { actor, mode: "DEMONSTRACAO" });
+      if (path === "/api/startups" && req.method === "GET")
+        return reply(
+          res,
+          200,
+          await transaction(actor, async (c) => ({ items: await startups(c) })),
+        );
+      if (path === "/api/analyses" && req.method === "GET") {
+        internal(actor);
+        return reply(
+          res,
+          200,
+          await transaction(actor, async (c) => ({
+            items: (
+              await c.query(
+                "SELECT a.*,s.name,s.sector,u.name assigned_name FROM analysis a JOIN startup s ON s.id=a.startup_id JOIN app_user u ON u.id=a.assigned_to ORDER BY a.updated_at DESC",
+              )
+            ).rows,
+          })),
+        );
+      }
+      if (path === "/api/audit-events" && req.method === "GET") {
+        insist(
+          actor.role === "ADMIN",
+          403,
+          "FORBIDDEN",
+          "Somente administradores consultam auditoria.",
+        );
+        return reply(
+          res,
+          200,
+          await transaction(actor, async (c) => ({
+            items: (
+              await c.query(
+                "SELECT a.*,u.name actor_name FROM audit_event a LEFT JOIN app_user u ON u.id=a.actor_id ORDER BY a.id DESC LIMIT 100",
+              )
+            ).rows,
+          })),
+        );
+      }
+      if (path === "/api/metrics" && req.method === "GET") {
+        return reply(
+          res,
+          200,
+          await transaction(actor, async (c) => {
+            const list = await startups(c),
+              pub = list.filter((s) => s.state === "PUBLICADA");
+            return {
+              startups: list.length,
+              published: pub.length,
+              inProgress: list.filter((s) =>
+                ["EM_TRIAGEM", "EM_AUDITORIA", "EM_REVISAO"].includes(s.state),
+              ).length,
+              inReview: list.filter((s) => s.state === "EM_REVISAO").length,
+              average: pub.length
+                ? Math.floor(
+                    pub.reduce((n, s) => n + s.index, 0) / pub.length + 0.5,
+                  )
+                : 0,
+              flags: pub.reduce((n, s) => n + (s.flags || 0), 0),
+              flagged: pub.filter((s) => s.flags > 0).length,
+              bands: [
+                "Madura",
+                "Estruturada",
+                "Em desenvolvimento",
+                "Inicial",
+              ].map((name) => ({
+                name,
+                count: pub.filter((s) => s.maturity === name).length,
+                percent: pub.length
+                  ? Math.round(
+                      (pub.filter((s) => s.maturity === name).length /
+                        pub.length) *
+                        100,
+                    )
+                  : 0,
+              })),
+            };
+          }),
+        );
+      }
+      const match = path.match(
+        /^\/api\/analyses\/([^/]+)(?:\/(scores|transition|flags|comments))?$/,
+      );
+      if (match && req.method === "GET" && !match[2]) {
+        internal(actor);
+        return reply(
+          res,
+          200,
+          await transaction(actor, (c) => getAnalysis(c, uuid(match[1]))),
+        );
+      }
+      if (modifying) {
+        internal(actor);
+        const body = await bodyOf(req);
+        const response = await mutation(
+          actor,
+          `${req.method} ${path}`,
+          req.headers["idempotency-key"],
+          body,
+          requestId,
+          async (c) => {
+            if (path === "/api/startups" && req.method === "POST") {
+              shape(body, ["name", "sector", "city"]);
+              const name = text(body.name, "Nome", 80),
+                city = text(body.city, "Cidade", 80),
+                sector = text(body.sector, "Setor", 80);
+              insist(
+                [
+                  "Saúde digital",
+                  "Medtech",
+                  "Biotecnologia",
+                  "Inteligência artificial",
+                ].includes(sector),
+                422,
+                "INVALID_SECTOR",
+                "Setor não permitido.",
+              );
+              const id = randomUUID(),
+                aid = randomUUID();
+              const payload = {
+                initials: name
+                  .split(/\s+/)
+                  .map((w) => w[0])
+                  .join("")
+                  .slice(0, 2)
+                  .toUpperCase(),
+                color: "blue",
+                state: "EM_TRIAGEM",
+                index: null,
+                dimensions: [],
+                flags: 0,
+                date: new Date().toISOString().slice(0, 10),
+              };
+              await c.query(
+                "INSERT INTO startup(id,name,sector,city,payload) VALUES($1,$2,$3,$4,$5)",
+                [id, name, sector, city, payload],
+              );
+              await c.query(
+                "INSERT INTO analysis(id,startup_id,assigned_to) VALUES($1,$2,$3)",
+                [aid, id, actor.id],
+              );
+              await event(c, actor, "STARTUP_CREATED", id, requestId, null, {
+                name,
+                sector,
+                city,
+                analysisId: aid,
+              });
+              return { status: 201, data: { id, analysisId: aid } };
+            }
+            if (
+              match &&
+              req.method === "POST" &&
+              ["transition", "scores", "flags", "comments"].includes(match[2])
+            ) {
+              const a = await getAnalysis(c, uuid(match[1]), true);
+              const target = a.id;
+              if (match[2] === "comments") {
+                insist(
+                  a.assigned_to === actor.id ||
+                    a.state === "EM_REVISAO" ||
+                    actor.role === "ADMIN",
+                  403,
+                  "NOT_ASSIGNED",
+                  "Comentários são restritos à equipe da avaliação.",
+                );
+                shape(body, ["body"]);
+                const message = text(body.body, "Comentário", 2000);
+                insist(
+                  a.state !== "SUBSTITUIDA",
+                  409,
+                  "FROZEN",
+                  "Análise substituída.",
+                );
+                await c.query(
+                  "INSERT INTO analysis_comment(id,analysis_id,actor_id,body) VALUES($1,$2,$3,$4)",
+                  [randomUUID(), a.id, actor.id, message],
+                );
+                await event(
+                  c,
+                  actor,
+                  "COMMENT_CREATED",
+                  target,
+                  requestId,
+                  null,
+                  { length: message.length },
+                );
+                return { status: 201, data: await getAnalysis(c, a.id) };
+              }
+              version(a, body.revision);
+              if (match[2] === "scores") {
+                editable(a, actor);
+                insist(
+                  a.state === "EM_AUDITORIA",
+                  409,
+                  "INVALID_STATE",
+                  "Inicie a auditoria após a triagem.",
+                );
+                shape(body, ["revision", "scores", "justification"]);
+                const justification = text(
+                  body.justification,
+                  "Justificativa",
+                  2000,
+                  10,
+                );
+                insist(
+                  Array.isArray(body.scores),
+                  422,
+                  "INVALID_SCORES",
+                  "Informe as notas.",
+                );
+                for (const s of body.scores) {
+                  shape(s, ["criterion", "value", "evidence"]);
+                  insist(
+                    typeof s.evidence === "string" && s.evidence.length <= 2000,
+                    422,
+                    "INVALID_EVIDENCE",
+                    "A referência de evidência deve ter até 2000 caracteres.",
+                  );
+                }
+                const result = calculate(body.scores, a.flags);
+                for (const s of result.normalized)
+                  await c.query(
+                    "INSERT INTO score(analysis_id,criterion,value,evidence,origin) VALUES($1,$2,$3,$4,'HUMANO') ON CONFLICT(analysis_id,criterion) DO UPDATE SET value=EXCLUDED.value,evidence=EXCLUDED.evidence,origin='HUMANO'",
+                    [a.id, s.criterion, s.value, s.evidence.trim()],
+                  );
+                await c.query(
+                  "UPDATE analysis SET result=$2,revision=revision+1,updated_at=now() WHERE id=$1",
+                  [a.id, result],
+                );
+                await event(
+                  c,
+                  actor,
+                  "SCORES_SAVED",
+                  target,
+                  requestId,
+                  { scores: a.scores },
+                  {
+                    scores: result.normalized,
+                    justification,
+                    result: { index: result.index, rules: result.rules },
+                  },
+                );
+                return { status: 200, data: await getAnalysis(c, a.id) };
+              }
+              if (match[2] === "flags") {
+                editable(a, actor);
+                insist(
+                  a.state === "EM_AUDITORIA",
+                  409,
+                  "INVALID_STATE",
+                  "Alertas são editados durante a auditoria.",
+                );
+                shape(body, [
+                  "revision",
+                  "title",
+                  "severity",
+                  "id",
+                  "resolution",
+                ]);
+                let action;
+                if (body.id) {
+                  const flag = a.flags.find((f) => f.id === body.id);
+                  insist(
+                    flag && !flag.resolved,
+                    404,
+                    "NOT_FOUND",
+                    "Alerta aberto não encontrado.",
+                  );
+                  const resolution = text(
+                    body.resolution,
+                    "Justificativa de resolução",
+                    2000,
+                    10,
+                  );
+                  await c.query(
+                    "UPDATE red_flag SET resolved=true,resolution=$2 WHERE id=$1",
+                    [flag.id, resolution],
+                  );
+                  action = "FLAG_RESOLVED";
+                } else {
+                  insist(
+                    ["CRITICO", "ALTO", "MEDIO"].includes(body.severity),
+                    422,
+                    "INVALID_SEVERITY",
+                    "Severidade inválida.",
+                  );
+                  await c.query(
+                    "INSERT INTO red_flag(id,analysis_id,title,severity) VALUES($1,$2,$3,$4)",
+                    [
+                      randomUUID(),
+                      a.id,
+                      text(body.title, "Título", 200),
+                      body.severity,
+                    ],
+                  );
+                  action = "FLAG_CREATED";
+                }
+                const flags = (
+                  await c.query("SELECT * FROM red_flag WHERE analysis_id=$1", [
+                    a.id,
+                  ])
+                ).rows;
+                await c.query(
+                  "UPDATE analysis SET revision=revision+1,updated_at=now(),result=$2 WHERE id=$1",
+                  [a.id, a.result ? calculate(a.scores, flags) : null],
+                );
+                await event(c, actor, action, target, requestId, null, {
+                  severity: body.severity,
+                  title: body.title,
+                  resolution: body.resolution,
+                });
+                return { status: 200, data: await getAnalysis(c, a.id) };
+              }
+              if (match[2] === "transition") {
+                shape(body, ["revision", "state", "justification", "triage"]);
+                assertTransition(a.state, body.state);
+                if (body.state === "PUBLICADA")
+                  throw new DomainError(
+                    409,
+                    "RULES_PENDING",
+                    "Publicação bloqueada: critérios, faixas e recomendação ainda não aprovados.",
+                  );
+                const reason = text(
+                  body.justification,
+                  "Justificativa",
+                  2000,
+                  10,
+                );
+                let triage = a.triage,
+                  reviewedBy = a.reviewed_by;
+                if (a.state === "EM_REVISAO") {
+                  insist(
+                    actor.id !== a.assigned_to,
+                    403,
+                    "INDEPENDENT_REVIEW_REQUIRED",
+                    "O autor não pode revisar a própria análise.",
+                  );
+                  reviewedBy = actor.id;
+                } else editable(a, actor);
+                if (a.state === "EM_TRIAGEM") {
+                  shape(body.triage, ["companyStatus", "legalName", "cnae"]);
+                  const companyStatus = text(
+                      body.triage.companyStatus,
+                      "Situação do CNPJ",
+                      80,
+                    ),
+                    legalName = text(
+                      body.triage.legalName,
+                      "Razão social",
+                      150,
+                    ),
+                    cnae = text(body.triage.cnae, "CNAE", 100);
+                  if (body.state === "EM_AUDITORIA")
+                    insist(
+                      companyStatus === "ATIVA",
+                      422,
+                      "TRIAGE_REJECTED",
+                      "A situação cadastral deve estar ATIVA.",
+                    );
+                  triage = {
+                    companyStatus,
+                    legalName,
+                    cnae,
+                    approved: body.state === "EM_AUDITORIA",
+                    justification: reason,
+                    source: "VALIDACAO_MANUAL_DEMONSTRATIVA",
+                  };
+                }
+                if (body.state === "EM_REVISAO")
+                  insist(
+                    a.result,
+                    422,
+                    "ASSESSMENT_REQUIRED",
+                    "Salve a avaliação dos 33 critérios antes de enviar à revisão.",
+                  );
+                await c.query(
+                  "UPDATE analysis SET state=$2,triage=$3,reviewed_by=$4,review_note=$5,revision=revision+1,updated_at=now() WHERE id=$1",
+                  [a.id, body.state, triage, reviewedBy, reason],
+                );
+                await event(
+                  c,
+                  actor,
+                  "ANALYSIS_TRANSITIONED",
+                  target,
+                  requestId,
+                  { state: a.state },
+                  { state: body.state, justification: reason },
+                );
+                return { status: 200, data: await getAnalysis(c, a.id) };
+              }
+            }
+            throw new DomainError(404, "NOT_FOUND", "Operação não encontrada.");
+          },
+        );
+        return reply(
+          res,
+          response.status,
+          response.data,
+          response.replayed ? { "Idempotency-Replayed": "true" } : {},
+        );
+      }
+      throw new DomainError(404, "NOT_FOUND", "Recurso não encontrado.");
+    } catch (error) {
+      const status =
+        error instanceof DomainError
+          ? error.status
+          : error.code === "42501"
+            ? 403
+            : error.code === "23514"
+              ? 409
+              : error.code === "22P02"
+                ? 422
+                : 500;
+      const code =
+        error instanceof DomainError
+          ? error.code
+          : status === 500
+            ? "INTERNAL_ERROR"
+            : status === 403
+              ? "FORBIDDEN"
+              : "CONSTRAINT_REJECTED";
+      if (actor && [403, 409, 422].includes(status)) {
+        try {
+          await transaction(actor, (c) =>
+            audit(
+              c,
+              actor,
+              "REQUEST_DENIED",
+              req.url.split("?")[0],
+              requestId,
+              null,
+              { code },
+            ),
+          );
+        } catch {}
+      }
+      if (status === 500)
+        console.error(
+          JSON.stringify({
+            level: "error",
+            requestId,
+            code: "INTERNAL_ERROR",
+            databaseCode: error.code || null,
+          }),
+        );
+      reply(res, status, {
+        type: `urn:adtis:error:${code}`,
+        status,
+        code,
+        detail:
+          error instanceof DomainError
+            ? error.message
+            : status === 500
+              ? "Não foi possível concluir. Tente novamente."
+              : "Operação rejeitada pelos controles do banco.",
+        requestId,
+      });
+    }
+  });
+}
