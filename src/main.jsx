@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Activity,
+  Star,
   ArrowDown,
   ArrowDownToLine,
   ArrowRight,
@@ -51,8 +52,22 @@ import "./styles.css";
 import Assessment from "./Assessment";
 import { api, startSession, staticPreview } from "./api";
 import { csvCell } from "./csv";
+import {
+  RankingTools,
+  FollowUp,
+  PendingPanel,
+  ViewPreferences,
+  usePreference,
+} from "./WorkspaceTools";
+import {
+  defaultFilters,
+  validFilters,
+  validFavorites,
+  refineRanking,
+} from "./workspace";
 const icons = {
   overview: LayoutDashboard,
+  pending: Clock3,
   ranking: Trophy,
   startups: Building2,
   analyses: ClipboardCheck,
@@ -65,6 +80,7 @@ const icons = {
 };
 const names = {
   overview: "Visão geral",
+  pending: "Pendências",
   ranking: "Ranking de maturidade",
   startups: "Startups",
   analyses: "Análises",
@@ -110,6 +126,52 @@ function App() {
     [notifications, setNotifications] = useState(false),
     [menu, setMenu] = useState(false),
     [read, setRead] = useState(false);
+  const [advanced, setAdvanced] = useState({ ...defaultFilters });
+  const [favorites, setFavorites] = usePreference(
+    "adtis-favorites-v2",
+    [],
+    validFavorites,
+  );
+  const [views, setViews] = usePreference("adtis-views-v2", [], (v) =>
+    Array.isArray(v)
+      ? v
+          .filter(
+            (x) =>
+              x &&
+              typeof x.name === "string" &&
+              typeof x.query === "string" &&
+              typeof x.sector === "string" &&
+              typeof x.range === "string",
+          )
+          .slice(0, 5)
+          .map((x) => ({
+            ...x,
+            name: x.name.slice(0, 40),
+            filters: validFilters(x.filters),
+          }))
+      : [],
+  );
+  const [preferences, setPreferences] = usePreference(
+    "adtis-display-v2",
+    { density: "comfortable", contrast: false },
+    (v) => ({
+      density: v?.density === "compact" ? "compact" : "comfortable",
+      contrast: v?.contrast === true,
+    }),
+  );
+  function toggleFavorite(id) {
+    setFavorites(
+      favorites.includes(id)
+        ? favorites.filter((x) => x !== id)
+        : [...favorites, id].slice(-100),
+    );
+  }
+  function resetFilters() {
+    setQuery("");
+    setSector(sectors[0]);
+    setRange("Todas as faixas");
+    setAdvanced({ ...defaultFilters });
+  }
   const [analysisDirty, setAnalysisDirty] = useState(false);
   const [startups, setStartups] = useState([]),
     [actor, setActor] = useState(null),
@@ -157,12 +219,16 @@ function App() {
   }, []);
 
   const ranked = published(startups),
-    filtered = filterStartups(
+    basicFiltered = filterStartups(
       page === "ranking" || profile === "USUÁRIO" ? ranked : startups,
       query,
       sector,
       range,
     ),
+    filtered =
+      page === "ranking"
+        ? refineRanking(basicFiltered, advanced, favorites)
+        : basicFiltered,
     canEdit = profile !== "USUÁRIO";
   const notify = (s) => {
     setToast(s);
@@ -181,6 +247,7 @@ function App() {
     setQuery("");
     setSector(sectors[0]);
     setRange("Todas as faixas");
+    setAdvanced({ ...defaultFilters });
     setMenu(false);
     setSelected([]);
     setActiveAnalysis(null);
@@ -254,7 +321,7 @@ function App() {
         "overview",
         "ranking",
         "startups",
-        ...(canEdit ? ["analyses", "documents"] : []),
+        ...(canEdit ? ["pending", "analyses", "documents"] : []),
         "reports",
       ],
     ],
@@ -263,7 +330,12 @@ function App() {
       : []),
   ];
   return (
-    <div className="app-shell">
+    <div
+      className={`app-shell density-${preferences.density} ${preferences.contrast ? "contrast-strong" : ""}`}
+    >
+      <a className="skip-link" href="#workspace-content">
+        Ir para o conteúdo
+      </a>
       {menu && (
         <button
           className="sidebar-overlay"
@@ -409,7 +481,7 @@ function App() {
           </div>
         </header>
         <main>
-          <div className="page-heading">
+          <div className="page-heading" id="workspace-content" tabIndex={-1}>
             <div>
               <div className="eyebrow">INTELIGÊNCIA DO ECOSSISTEMA</div>
               <h1>
@@ -432,6 +504,14 @@ function App() {
               </p>
             </div>
             <div className="heading-actions">
+              <button
+                className="button secondary display-button"
+                aria-label="Preferências de leitura"
+                onClick={() => setModal({ type: "preferences" })}
+              >
+                <Settings2 size={16} />
+                <span>Visualização</span>
+              </button>
               <label className="profile-select">
                 <Users size={15} />
                 <select
@@ -506,8 +586,26 @@ function App() {
               </button>
             </div>
           )}
+          {page === "pending" && canEdit && (
+            <PendingPanel items={startups} onOpen={openStartup} />
+          )}
           {page === "overview" && (
             <>
+              <FollowUp
+                items={startups}
+                canEdit={canEdit}
+                favorites={
+                  ranked.filter((s) => favorites.includes(s.id)).length
+                }
+                onPending={() => go("pending")}
+                onRanking={(favoriteOnly = false) => {
+                  go("ranking");
+                  setAdvanced({
+                    ...defaultFilters,
+                    favoritesOnly: favoriteOnly === true,
+                  });
+                }}
+              />
               <div className="stats-grid">
                 <Stat
                   icon={Building2}
@@ -739,17 +837,76 @@ function App() {
                 {...{ query, setQuery, sector, setSector, range, setRange }}
                 showRange={page === "ranking"}
               />
+              {page === "ranking" && (
+                <RankingTools
+                  filters={advanced}
+                  setFilters={setAdvanced}
+                  favorites={favorites.filter((id) =>
+                    ranked.some((s) => s.id === id),
+                  )}
+                  views={views}
+                  setViews={setViews}
+                  query={query}
+                  sector={sector}
+                  range={range}
+                  onRestore={(v) => {
+                    setQuery(v.query);
+                    setSector(v.sector);
+                    setRange(v.range);
+                    setAdvanced(validFilters(v.filters));
+                  }}
+                  onReset={resetFilters}
+                />
+              )}
+              {page === "ranking" && selected.length > 0 && (
+                <div className="comparison-tray">
+                  <span>{selected.length}/3 para comparar</span>
+                  {ranked
+                    .filter((s) => selected.includes(s.id))
+                    .map((s) => (
+                      <button
+                        key={s.id}
+                        onClick={() =>
+                          setSelected(selected.filter((id) => id !== s.id))
+                        }
+                      >
+                        {s.name}
+                        <X size={13} />
+                        <span className="sr-only">Remover da comparação</span>
+                      </button>
+                    ))}
+                  <button
+                    className="button primary"
+                    disabled={selected.length < 2}
+                    onClick={() => setModal({ type: "compare" })}
+                  >
+                    Comparar agora
+                    <ArrowRight size={15} />
+                  </button>
+                  <button
+                    className="text-action"
+                    onClick={() => setSelected([])}
+                  >
+                    Limpar
+                  </button>
+                </div>
+              )}
               {page === "ranking" ? (
                 <RankingTable
+                  favorites={favorites}
+                  onFavorite={toggleFavorite}
+                  positions={Object.fromEntries(
+                    ranked.map((s, i) => [s.id, i + 1]),
+                  )}
                   items={filtered}
                   onDetail={(s) => setModal({ type: "detail", startup: s })}
                   selected={selected}
                   onSelect={(id) => {
                     if (selected.includes(id))
                       setSelected(selected.filter((i) => i !== id));
-                    else if (selected.length < 4)
+                    else if (selected.length < 3)
                       setSelected([...selected, id]);
-                    else notify("Compare no máximo 4 startups por vez.");
+                    else notify("Compare no máximo 3 startups por vez.");
                   }}
                 />
               ) : (
@@ -786,9 +943,7 @@ function App() {
               {filtered.length === 0 && (
                 <Empty
                   onClear={() => {
-                    setQuery("");
-                    setSector(sectors[0]);
-                    setRange("Todas as faixas");
+                    resetFilters();
                   }}
                 />
               )}
@@ -1178,12 +1333,14 @@ function App() {
                   <Badge
                     tone={
                       n === "Banco e isolamento" &&
+                      !staticPreview &&
                       connectionState === "connected"
                         ? "green"
                         : "orange"
                     }
                   >
                     {n === "Banco e isolamento" &&
+                    !staticPreview &&
                     connectionState === "connected"
                       ? "Conectado"
                       : "Pendente"}
@@ -1229,29 +1386,36 @@ function App() {
       {modal && (
         <Modal
           title={
-            modal.type === "detail"
-              ? modal.startup.name
-              : modal.type === "new"
-                ? "Adicionar startup"
-                : modal.type === "compare"
-                  ? "Comparar maturidade"
-                  : modal.type === "version"
-                    ? "Publicação do ranking"
-                    : modal.type === "report"
-                      ? modal.title
-                      : modal.type === "reset"
-                        ? "Reiniciar visualização"
-                        : modal.type === "governance"
-                          ? "Governança dos critérios"
-                          : modal.type === "privacy"
-                            ? "Privacidade e segurança"
-                            : modal.type === "document-help"
-                              ? "Documentos protegidos"
-                              : "Conheça a plataforma ADTIS"
+            modal.type === "preferences"
+              ? "Preferências de leitura"
+              : modal.type === "detail"
+                ? modal.startup.name
+                : modal.type === "new"
+                  ? "Adicionar startup"
+                  : modal.type === "compare"
+                    ? "Comparar maturidade"
+                    : modal.type === "version"
+                      ? "Publicação do ranking"
+                      : modal.type === "report"
+                        ? modal.title
+                        : modal.type === "reset"
+                          ? "Reiniciar visualização"
+                          : modal.type === "governance"
+                            ? "Governança dos critérios"
+                            : modal.type === "privacy"
+                              ? "Privacidade e segurança"
+                              : modal.type === "document-help"
+                                ? "Documentos protegidos"
+                                : "Conheça a plataforma ADTIS"
           }
           onClose={() => setModal(null)}
         >
-          {modal.type === "new" ? (
+          {modal.type === "preferences" ? (
+            <ViewPreferences
+              preferences={preferences}
+              setPreferences={setPreferences}
+            />
+          ) : modal.type === "new" ? (
             <form onSubmit={saveStartup} className="startup-form">
               <p>
                 Cadastre uma startup fictícia para explorar a jornada. Os dados
@@ -1544,6 +1708,9 @@ function RankingTable({
   compact = false,
   selected = [],
   onSelect,
+  favorites = [],
+  onFavorite,
+  positions = {},
 }) {
   return (
     <div className="table-scroll">
@@ -1553,6 +1720,11 @@ function RankingTable({
             {!compact && (
               <th className="check-cell">
                 <span className="sr-only">Selecionar</span>
+              </th>
+            )}
+            {onFavorite && (
+              <th>
+                <span className="sr-only">Favorito</span>
               </th>
             )}
             <th className="rank-col">#</th>
@@ -1579,9 +1751,36 @@ function RankingTable({
                   />
                 </td>
               )}
+              {onFavorite && (
+                <td>
+                  <button
+                    className={
+                      "favorite-button " +
+                      (favorites.includes(s.id) ? "is-favorite" : "")
+                    }
+                    aria-label={
+                      (favorites.includes(s.id)
+                        ? "Remover dos favoritos: "
+                        : "Favoritar: ") + s.name
+                    }
+                    aria-pressed={favorites.includes(s.id)}
+                    onClick={() => onFavorite(s.id)}
+                  >
+                    <Star
+                      size={18}
+                      fill={favorites.includes(s.id) ? "currentColor" : "none"}
+                    />
+                  </button>
+                </td>
+              )}
               <td className="rank-col">
-                <span className={"position " + (i === 0 ? "first" : "")}>
-                  {String(i + 1).padStart(2, "0")}
+                <span
+                  className={
+                    "position " +
+                    ((positions[s.id] || i + 1) === 1 ? "first" : "")
+                  }
+                >
+                  {String(positions[s.id] || i + 1).padStart(2, "0")}
                 </span>
               </td>
               <td>
