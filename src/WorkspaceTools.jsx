@@ -207,54 +207,50 @@ export function RankingTools({
 }
 export function FollowUp({ items, canEdit, onRanking, onPending, favorites }) {
   const pending = pendingStartups(items);
+  const reviews = pending.filter((s) => s.state === "EM_REVISAO").length;
   return (
-    <section className="followup" aria-label="Acompanhamento do ecossistema">
-      <div className="adtis-orbit" aria-hidden="true">
-        <i />
-        <i />
-        <i />
-      </div>
-      <div>
-        <span className="section-kicker">
-          <span className="hero-live-dot" aria-hidden="true" /> SEU ESPAÇO DE
-          ACOMPANHAMENTO
-        </span>
-        <h2>Do potencial à próxima decisão.</h2>
+    <section className="followup focus-strip" aria-label="Próximos passos">
+      <div className="focus-copy">
+        <span className="section-kicker">PRÓXIMOS PASSOS</span>
+        <h2>O que merece sua atenção.</h2>
         <p>
           {canEdit
-            ? `${pending.length} startups em avaliação. Priorize as revisões e acompanhe o ecossistema.`
-            : "Explore o ranking e salve as startups que você quer acompanhar."}
+            ? `${pending.length} startups em avaliação no seu ecossistema.`
+            : "Seu ponto de partida para acompanhar a inovação."}
         </p>
-        <button className="button primary" onClick={onRanking}>
-          Explorar ranking
-          <ArrowRight size={16} />
-        </button>
       </div>
       <div className="followup-actions">
         {canEdit && (
           <button onClick={onPending}>
             <span className="action-symbol">
-              <ClipboardCheck size={22} />
+              <ClipboardCheck size={19} />
             </span>
             <div>
               <b>
-                {pending.filter((s) => s.state === "EM_REVISAO").length}{" "}
-                aguardando revisão
+                {reviews}{" "}
+                {reviews === 1 ? "revisão pendente" : "revisões pendentes"}
               </b>
-              <span>Abrir central de pendências</span>
+              <span>Abrir pendências</span>
             </div>
-            <ArrowRight size={17} />
+            <ArrowRight size={16} />
           </button>
         )}
         <button onClick={() => onRanking(true)}>
           <span className="action-symbol gold">
-            <Star size={22} />
+            <Star size={19} />
           </span>
           <div>
-            <b>{favorites} startups favoritas</b>
-            <span>Sua lista de acompanhamento</span>
+            <b>
+              {favorites}{" "}
+              {favorites === 1 ? "startup favorita" : "startups favoritas"}
+            </b>
+            <span>Ver acompanhamento</span>
           </div>
-          <ArrowRight size={17} />
+          <ArrowRight size={16} />
+        </button>
+        <button className="focus-ranking" onClick={() => onRanking(false)}>
+          <span>Explorar ranking</span>
+          <ArrowRight size={16} />
         </button>
       </div>
     </section>
