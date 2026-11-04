@@ -53,6 +53,7 @@ import {
 import "./styles.css";
 import Assessment from "./Assessment";
 import { api, startSession, staticPreview } from "./api";
+import EnvironmentSettings from "./EnvironmentSettings";
 import AdminData, { RemovalConfirm, ClearConfirm } from "./AdminData";
 import { csvCell } from "./csv";
 import {
@@ -1344,70 +1345,7 @@ function App() {
               </div>
             </section>
           )}
-          {page === "settings" && (
-            <section className="card settings-card">
-              <div className="card-heading">
-                <div>
-                  <h2>Configurações do ambiente</h2>
-                  <p>
-                    Esta versão é uma demonstração de interface com dados
-                    fictícios.
-                  </p>
-                </div>
-              </div>
-              {[
-                [
-                  "Autenticação e MFA",
-                  "Integração OIDC necessária em produção",
-                ],
-                [
-                  "Banco e isolamento",
-                  "PostgreSQL 16 com TLS verificado, RLS e cálculo de maturidade no servidor",
-                ],
-                [
-                  "Backup e continuidade",
-                  "RPO 5 min e RTO 1 h são metas propostas, não verificadas",
-                ],
-                [
-                  "Inspeção de documentos",
-                  "Antimalware, armazenamento privado e expurgo a implementar",
-                ],
-                [
-                  "Privacidade e LGPD",
-                  "Não inserir dados pessoais ou documentos reais nesta demonstração",
-                ],
-              ].map(([n, d]) => (
-                <div className="setting-row" key={n}>
-                  <ShieldCheck size={20} />
-                  <div>
-                    <strong>{n}</strong>
-                    <p>{d}</p>
-                  </div>
-                  <Badge
-                    tone={
-                      n === "Banco e isolamento" &&
-                      !staticPreview &&
-                      connectionState === "connected"
-                        ? "green"
-                        : "orange"
-                    }
-                  >
-                    {n === "Banco e isolamento" &&
-                    !staticPreview &&
-                    connectionState === "connected"
-                      ? "Conectado"
-                      : "Pendente"}
-                  </Badge>
-                </div>
-              ))}
-              <button
-                className="button secondary danger"
-                onClick={() => setModal({ type: "reset" })}
-              >
-                Reiniciar visualização
-              </button>
-            </section>
-          )}
+          {page === "settings" && <EnvironmentSettings />}
           <div className="responsibility-note">
             <ShieldCheck size={16} />
             <span>

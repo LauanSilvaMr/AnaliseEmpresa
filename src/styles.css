@@ -5015,3 +5015,185 @@ h2 {
     flex-wrap: wrap;
   }
 }
+
+.environment-settings {
+  display: grid;
+  gap: 24px;
+}
+.environment-settings h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.database-overview {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin: 0 24px 20px;
+  padding: 24px;
+  background: #fff7ea;
+  border: 1px solid #efd9af;
+  border-radius: 12px;
+}
+.database-overview.healthy {
+  background: #edf8f2;
+  border-color: #bce1cc;
+}
+.database-symbol {
+  display: flex;
+  width: 58px;
+  height: 58px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  background: white;
+  color: #8e651c;
+  flex-shrink: 0;
+}
+.healthy .database-symbol {
+  color: #23704c;
+}
+.database-overview > div {
+  flex: 1;
+}
+.database-overview small {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: #6d7180;
+}
+.database-overview h3 {
+  font-size: 20px;
+  color: #263e60;
+  margin: 5px 0;
+}
+.database-overview p {
+  font-size: 13px;
+  line-height: 1.65;
+  color: #5b6d84;
+}
+.database-check {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 24px;
+  border-top: 1px solid var(--line);
+}
+.database-check > span {
+  color: #986f28;
+}
+.database-check.passed > span {
+  color: #23835a;
+}
+.database-check.failed > span {
+  color: #b42333;
+}
+.database-check > div {
+  flex: 1;
+  min-width: 0;
+}
+.database-check strong {
+  font-size: 14px;
+  color: #2b4565;
+}
+.database-check p {
+  font-size: 12px;
+  color: #60728b;
+  margin-top: 4px;
+  line-height: 1.6;
+}
+.database-check > b {
+  font-size: 11px;
+  color: #766340;
+  white-space: nowrap;
+}
+.database-check.passed > b {
+  color: #23704c;
+}
+.database-check.failed > b {
+  color: #b42333;
+}
+.database-report-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-top: 1px solid var(--line);
+  padding: 18px 24px;
+  color: #60728b;
+  font-size: 12px;
+  flex-wrap: wrap;
+}
+.production-steps {
+  margin: 0;
+  padding: 0 24px 20px 46px;
+  display: grid;
+  gap: 20px;
+  color: #245fda;
+}
+.production-steps li {
+  padding-left: 6px;
+}
+.production-steps strong {
+  font-size: 14px;
+  display: block;
+  color: #2c4769;
+}
+.production-steps span {
+  display: block;
+  color: #60728b;
+  font-size: 13px;
+  margin-top: 4px;
+  line-height: 1.7;
+}
+.database-constraint {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #f2f6fc;
+  border-top: 1px solid var(--line);
+  padding: 18px 24px;
+  color: #496482;
+}
+.database-constraint p {
+  font-size: 12px;
+  line-height: 1.7;
+}
+@media (max-width: 650px) {
+  .database-overview {
+    margin: 0 16px 16px;
+    padding: 18px;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .database-overview h3 {
+    font-size: 18px;
+  }
+  .database-overview .badge {
+    margin-left: 70px;
+  }
+  .database-check {
+    padding: 16px;
+    gap: 10px;
+  }
+  .database-check strong {
+    font-size: 13px;
+  }
+  .database-check p {
+    font-size: 11px;
+  }
+  .database-check > b {
+    font-size: 10px;
+  }
+  .database-report-footer {
+    padding: 16px;
+  }
+  .database-symbol {
+    width: 48px;
+    height: 48px;
+  }
+  .production-steps {
+    padding-right: 16px;
+    padding-left: 36px;
+  }
+}

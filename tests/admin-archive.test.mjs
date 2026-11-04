@@ -58,6 +58,25 @@ await test("admin exclusivo: arquivamento, restauração, concorrência, auditor
       (await request("/demo/session", "POST", { profile: "ADMIN" })).status,
       200,
     );
+    const diagnostic = await request("/environment/database");
+    assert.equal(diagnostic.status, 200);
+    assert.equal(diagnostic.data.status, "healthy");
+    assert.equal(diagnostic.data.tables.length, 8);
+    assert.ok(
+      diagnostic.data.tables.every(
+        (t) => t.enabled && t.forced && t.owner === "app_migrator",
+      ),
+    );
+    const { requireIsolatedDatabase } =
+      await import("../server/database-status.mjs");
+    await requireIsolatedDatabase(pool);
+    await db.query("ALTER TABLE adtis.score DISABLE ROW LEVEL SECURITY");
+    assert.equal(
+      (await request("/environment/database")).data.status,
+      "attention",
+    );
+    await assert.rejects(() => requireIsolatedDatabase(pool), /rls/);
+    await db.query("ALTER TABLE adtis.score ENABLE ROW LEVEL SECURITY");
     const created = await request("/startups", "POST", {
       name: "Remoção fictícia",
       city: "Fortaleza, CE",
@@ -140,6 +159,10 @@ await test("admin exclusivo: arquivamento, restauração, concorrência, auditor
         c.release();
       }
     };
+    await assert.rejects(() =>
+      asApp("marina", "ALTER TABLE adtis.startup DISABLE ROW LEVEL SECURITY"),
+    );
+    await assert.rejects(() => asApp("marina", "SET ROLE app_migrator"));
     await assert.rejects(() =>
       asApp("marina", "UPDATE analysis SET revision=revision+1 WHERE id=$1", [
         aid,

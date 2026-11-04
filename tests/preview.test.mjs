@@ -16,9 +16,25 @@ globalThis.localStorage = {
   getItem: (k) => saved.get(k) || null,
   setItem: (k, v) => saved.set(k, v),
 };
-globalThis.fetch = async () => ({ ok: true, json: async () => fixture });
+globalThis.fetch = async (url) => ({
+  ok: true,
+  json: async () =>
+    url === "/database-status.json"
+      ? JSON.parse(
+          readFileSync(
+            new URL("../dist/database-status.json", import.meta.url),
+          ),
+        )
+      : fixture,
+});
 test("prévia admin: remove/restaura exemplos localmente sem recalcular notas e bloqueia demais escritas", async () => {
   await startSession("ADMIN");
+  const database = await api("/environment/database");
+  assert.equal(database.source, "static-demo");
+  assert.equal(database.production.configured, false);
+  assert.equal(database.status, "not_connected");
+  assert.ok(database.checks.every((c) => c.status === "pending"));
+
   for (const role of ["USUÁRIO", "ANALISTA", "REVISOR"])
     await assert.rejects(startSession(role), (e) => e.code === "ADMIN_ONLY");
   assert.equal((await api("/startups")).items.length, 8);

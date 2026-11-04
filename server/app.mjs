@@ -20,6 +20,7 @@ import {
   assertTransition,
   DEMO_RULES,
 } from "./domain.mjs";
+import { databaseStatus } from "./database-status.mjs";
 const actors = {
   ADMIN: "marina",
   ANALISTA: "rafael",
@@ -221,6 +222,15 @@ export function createApp({ allowTestProfiles = false } = {}) {
         "ADMIN_ONLY",
         "Somente Administrador está habilitado.",
       );
+      if (path === "/api/environment/database" && req.method === "GET") {
+        insist(
+          actor.role === "ADMIN",
+          403,
+          "FORBIDDEN",
+          "Somente o administrador consulta o diagnóstico do ambiente.",
+        );
+        return reply(res, 200, await databaseStatus(pool));
+      }
       if (path === "/api/startups/archived" && req.method === "GET") {
         insist(
           actor.role === "ADMIN",

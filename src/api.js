@@ -46,6 +46,16 @@ function storeArchive(value) {
 }
 export async function api(path, options = {}) {
   if (staticPreview) {
+    if (path === "/environment/database") {
+      const response = await fetch("/database-status.json");
+      if (!response.ok)
+        throw new ApiError(
+          "Não foi possível carregar a configuração.",
+          "PREVIEW_ERROR",
+          503,
+        );
+      return response.json();
+    }
     if (path === "/demo/session") {
       if (options.body?.profile !== "ADMIN")
         throw new ApiError(

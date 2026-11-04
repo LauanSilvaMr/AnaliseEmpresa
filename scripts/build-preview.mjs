@@ -1,6 +1,6 @@
 // Build-time fixtures only; never exports the development database.
 import { initialStartups } from "../src/data.js";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync, existsSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 function scope(items) {
   const pub = items.filter((s) => s.state === "PUBLICADA");
@@ -59,5 +59,59 @@ writeFileSync(
     metricScopes,
     internal: scope(initialStartups),
     viewer: scope(initialStartups.filter((s) => s.state === "PUBLICADA")),
+  }),
+);
+
+// This is a development evidence snapshot, never a claim of a live production connection.
+let developmentEvidence = null;
+if (existsSync(".local/database-verification.json")) {
+  const report = JSON.parse(
+    readFileSync(".local/database-verification.json", "utf8"),
+  );
+  developmentEvidence = {
+    checkedAt: report.checkedAt,
+    checks: report.checks.map(({ id, label, status, detail }) => ({
+      id,
+      label,
+      status,
+      detail,
+    })),
+  };
+}
+writeFileSync(
+  "dist/database-status.json",
+  JSON.stringify({
+    source: "static-demo",
+    environment: "production",
+    status: "not_connected",
+    production: { configured: false },
+    checks: [
+      {
+        id: "provider",
+        label: "Provedor de banco",
+        status: "pending",
+        detail:
+          "Supabase ainda precisa ser adicionado e conectado nesta conversa.",
+      },
+      {
+        id: "connection",
+        label: "Conexão do site ao PostgreSQL",
+        status: "pending",
+        detail: "Nenhuma conexão de produção foi estabelecida ou validada.",
+      },
+      {
+        id: "runtime-isolation",
+        label: "Isolamento em produção",
+        status: "pending",
+        detail: "A validar no projeto de produção após aplicar as migrações.",
+      },
+      {
+        id: "admin-auth",
+        label: "Autenticação real do administrador",
+        status: "pending",
+        detail: "O login demonstrativo não deve liberar gravações de produção.",
+      },
+    ],
+    developmentEvidence,
   }),
 );

@@ -6,6 +6,51 @@ await client.connect();
 try {
   await client.query("BEGIN");
   await client.query("SELECT pg_advisory_xact_lock(hashtext('adtis:migrate'))");
+  const exists = await client.query(
+    "SELECT 1 FROM pg_roles WHERE rolname='app_api'",
+  );
+  // A generated hexadecimal password is quoted defensively; never logged.
+  const password = process.env.DB_APP_PASSWORD;
+  if (!/^[a-f0-9]{64}$/.test(password || ""))
+    throw Error("Expected generated local application password.");
+  if (!exists.rowCount)
+    await client.query(
+      `CREATE ROLE app_api LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS PASSWORD '${password}'`,
+    );
+  else await client.query(`ALTER ROLE app_api PASSWORD '${password}'`);
+
+  await client.query(
+    "ALTER ROLE app_api NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT",
+  );
+  for (const role of ["app_migrator", "app_worker", "app_leitor"]) {
+    if (
+      !(await client.query("SELECT 1 FROM pg_roles WHERE rolname=$1", [role]))
+        .rowCount
+    )
+      await client.query(
+        `CREATE ROLE ${role} NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT`,
+      );
+  }
+  await client.query(
+    "ALTER ROLE app_leitor SET default_transaction_read_only=on",
+  );
+  await client.query(
+    "CREATE SCHEMA IF NOT EXISTS adtis AUTHORIZATION app_migrator",
+  );
+  await client.query("ALTER SCHEMA adtis OWNER TO app_migrator");
+  // Transfer only objects in this application schema; never REASSIGN OWNED cluster-wide.
+  await client.query(`DO $$ DECLARE x record; BEGIN
+    FOR x IN SELECT c.relname,c.relkind FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='adtis' AND c.relkind IN ('r','p','S') ORDER BY CASE WHEN c.relkind='S' THEN 1 ELSE 0 END LOOP
+      IF x.relkind='S' THEN EXECUTE format('ALTER SEQUENCE adtis.%I OWNER TO app_migrator',x.relname); ELSE EXECUTE format('ALTER TABLE adtis.%I OWNER TO app_migrator',x.relname); END IF;
+    END LOOP;
+    FOR x IN SELECT p.oid::regprocedure signature FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='adtis' LOOP EXECUTE format('ALTER FUNCTION %s OWNER TO app_migrator',x.signature); END LOOP;
+  END $$`);
+  const database = (await client.query("SELECT current_database() AS name"))
+    .rows[0].name;
+  await client.query(
+    `GRANT CREATE ON DATABASE ${client.escapeIdentifier(database)} TO app_migrator`,
+  );
+  await client.query("SET LOCAL ROLE app_migrator");
   const found = await client.query(
     "SELECT to_regclass('adtis.schema_migration') AS name",
   );
@@ -36,24 +81,30 @@ try {
         "utf8",
       ),
     );
-  const exists = await client.query(
-    "SELECT 1 FROM pg_roles WHERE rolname='app_api'",
-  );
-  // A generated hexadecimal password is quoted defensively; never logged.
-  const password = process.env.DB_APP_PASSWORD;
-  if (!/^[a-f0-9]{64}$/.test(password || ""))
-    throw Error("Expected generated local application password.");
-  if (!exists.rowCount)
+  if (
+    !(
+      await client.query(
+        "SELECT 1 FROM adtis.schema_migration WHERE version='004_database_isolation'",
+      )
+    ).rowCount
+  )
     await client.query(
-      `CREATE ROLE app_api LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS PASSWORD '${password}'`,
+      readFileSync(
+        new URL("../db/004_database_isolation.sql", import.meta.url),
+        "utf8",
+      ),
     );
-  else await client.query(`ALTER ROLE app_api PASSWORD '${password}'`);
+  await client.query("RESET ROLE");
   await client.query(
-    `GRANT USAGE ON SCHEMA adtis TO app_api; GRANT SELECT ON adtis.app_user TO app_api; GRANT SELECT,INSERT ON adtis.startup TO app_api; GRANT SELECT,INSERT,UPDATE ON adtis.analysis,adtis.score,adtis.red_flag TO app_api; GRANT SELECT,INSERT ON adtis.analysis_comment,adtis.audit_event TO app_api; GRANT INSERT ON adtis.outbox_event TO app_api; GRANT SELECT,INSERT ON adtis.idempotency_record TO app_api; GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA adtis TO app_api; GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA adtis TO app_api; ALTER ROLE app_api SET search_path=adtis,pg_catalog; ALTER ROLE app_api SET statement_timeout='5s'; ALTER ROLE app_api SET idle_in_transaction_session_timeout='10s'; ALTER ROLE app_api CONNECTION LIMIT 20;`,
+    `REVOKE CREATE ON DATABASE ${client.escapeIdentifier(database)} FROM app_migrator`,
+  );
+  await client.query("REVOKE CREATE ON SCHEMA public FROM PUBLIC");
+  await client.query(
+    `GRANT USAGE ON SCHEMA adtis TO app_api; GRANT SELECT ON adtis.app_user,adtis.schema_migration TO app_api; GRANT SELECT,INSERT ON adtis.startup TO app_api; GRANT SELECT,INSERT,UPDATE ON adtis.analysis,adtis.score,adtis.red_flag TO app_api; GRANT SELECT,INSERT ON adtis.analysis_comment,adtis.audit_event TO app_api; GRANT INSERT ON adtis.outbox_event TO app_api; GRANT SELECT,INSERT ON adtis.idempotency_record TO app_api; GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA adtis TO app_api; GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA adtis TO app_api; ALTER ROLE app_api SET search_path=adtis,pg_catalog; ALTER ROLE app_api SET statement_timeout='5s'; ALTER ROLE app_api SET idle_in_transaction_session_timeout='10s'; ALTER ROLE app_api CONNECTION LIMIT 20;`,
   );
   await client.query("COMMIT");
   console.log(
-    "Migrações 001 a 003 aplicadas/verificadas. Papel app_api sem privilégios de superusuário.",
+    "Migrações 001 a 004 verificadas. DDL executado como app_migrator; API isolada como app_api.",
   );
 } catch (e) {
   await client.query("ROLLBACK");

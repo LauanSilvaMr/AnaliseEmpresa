@@ -1,0 +1,22 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { pool } from "../server/repository.mjs";
+import { databaseStatus } from "../server/database-status.mjs";
+try {
+  const report = await databaseStatus(pool);
+  mkdirSync(".local", { recursive: true });
+  writeFileSync(
+    ".local/database-verification.json",
+    JSON.stringify(report, null, 2) + "\n",
+    { mode: 0o600 },
+  );
+  for (const c of report.checks)
+    console.log(
+      `${c.status === "passed" ? "OK" : "FALHA"} · ${c.label} · ${c.detail}`,
+    );
+  console.log(
+    "Diagnóstico sanitizado salvo em .local/database-verification.json",
+  );
+  if (report.status !== "healthy") process.exitCode = 1;
+} finally {
+  await pool.end();
+}
