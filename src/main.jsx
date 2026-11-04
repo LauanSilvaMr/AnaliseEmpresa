@@ -51,6 +51,7 @@ import {
   dateBR,
 } from "./data";
 import "./styles.css";
+import "./identity.css";
 import Assessment from "./Assessment";
 import { api, startSession, staticPreview } from "./api";
 import EvaluationCharts, { DimensionSummary } from "./EvaluationCharts";
@@ -114,6 +115,7 @@ function Logo() {
     <div className="brand brand-official" role="img" aria-label="ADTIS">
       <span className="brand-logo-symbol" aria-hidden="true" />
       <span className="brand-logo-wordmark" aria-hidden="true" />
+      <small className="brand-caption">INTELIGÊNCIA PARA INOVAR</small>
     </div>
   );
 }
@@ -388,14 +390,20 @@ function App() {
         <aside className={"sidebar " + (menu ? "open" : "")}>
           <Logo />
           <nav>
-            {navGroups.map(([label, items]) => (
+            {navGroups.map(([label, items], groupIndex) => (
               <div className="nav-group" key={label}>
-                <p>{label}</p>
+                <p>
+                  <span className="nav-section-number" aria-hidden="true">
+                    0{groupIndex + 1}
+                  </span>
+                  {label}
+                </p>
                 {items.map((p) => {
                   const Icon = icons[p];
                   return (
                     <button
                       key={p}
+                      aria-current={page === p ? "page" : undefined}
                       className={"nav-item " + (page === p ? "active" : "")}
                       onClick={() => go(p)}
                     >
@@ -454,7 +462,7 @@ function App() {
             >
               <Menu size={20} />
             </button>
-            <span>Workspace</span>
+            <span>Plataforma ADTIS</span>
             <ChevronRight size={14} />
             <strong>{names[page]}</strong>
           </div>

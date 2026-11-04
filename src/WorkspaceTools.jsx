@@ -208,9 +208,17 @@ export function RankingTools({
 export function FollowUp({ items, canEdit, onRanking, onPending, favorites }) {
   const pending = pendingStartups(items);
   return (
-    <section className="followup">
+    <section className="followup" aria-label="Acompanhamento do ecossistema">
+      <div className="adtis-orbit" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+      </div>
       <div>
-        <span className="section-kicker">SEU ESPAÇO DE ACOMPANHAMENTO</span>
+        <span className="section-kicker">
+          <span className="hero-live-dot" aria-hidden="true" /> SEU ESPAÇO DE
+          ACOMPANHAMENTO
+        </span>
         <h2>Do potencial à próxima decisão.</h2>
         <p>
           {canEdit
