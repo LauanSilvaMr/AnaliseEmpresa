@@ -106,3 +106,9 @@ O build normal (`npm run build`) mantém integração com API para desenvolvimen
 - [API implementada e exemplos](docs/API.md)
 
 Publicação privada: https://adtis-analise-empresa.lauansilvamoreira.chatgpt.site
+
+## Novidades da versão 2
+
+Favoritos, filtros avançados, visualizações salvas, central de pendências, comparação com seleção visível e preferências de leitura. Consulte [como usar e limites da v2](docs/ATUALIZACAO-V2.md).
+
+[Proposta visual editável no Figma](https://www.figma.com/design/y7cahpNqp0XK0PRGyMFmUc?node-id=4-130).

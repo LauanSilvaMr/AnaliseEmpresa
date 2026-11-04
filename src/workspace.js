@@ -69,7 +69,7 @@ export const validFavorites = (v) =>
 export function pendingStartups(items) {
   const priority = { EM_REVISAO: 0, EM_AUDITORIA: 1, EM_TRIAGEM: 2 };
   return items
-    .filter((s) => s.state in priority)
+    .filter((s) => Object.hasOwn(priority, s.state))
     .sort(
       (a, b) =>
         priority[a.state] - priority[b.state] || a.date.localeCompare(b.date),
