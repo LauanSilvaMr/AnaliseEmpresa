@@ -5,7 +5,41 @@ export class ApiError extends Error {
     this.status = status;
   }
 }
+export const staticPreview = import.meta.env.VITE_STATIC_DEMO === "true";
+let previewProfile = "ADMIN";
 export async function api(path, options = {}) {
+  if (staticPreview) {
+    if (path === "/demo/session") {
+      previewProfile = options.body.profile;
+      const actors = {
+        ADMIN: ["marina", "Marina Costa", "ADMIN"],
+        ANALISTA: ["rafael", "Rafael Almeida", "ANALISTA"],
+        REVISOR: ["beatriz", "Beatriz Santos", "ANALISTA"],
+        USUÁRIO: ["lucas", "Lucas Oliveira", "USUÁRIO"],
+      };
+      const [id, name, role] = actors[previewProfile];
+      return { actor: { id, name, role }, mode: "PREVIA_SOMENTE_LEITURA" };
+    }
+    if (options.method && options.method !== "GET")
+      throw new ApiError(
+        "Esta prévia é somente leitura. Execute o projeto com PostgreSQL para cadastrar e avaliar.",
+        "READ_ONLY_PREVIEW",
+        403,
+      );
+    const response = await fetch("/demo-data.json");
+    if (!response.ok)
+      throw new ApiError("Prévia indisponível.", "PREVIEW_ERROR", 503);
+    const data = await response.json();
+    const scope = previewProfile === "USUÁRIO" ? data.viewer : data.internal;
+    if (path === "/startups") return { items: scope.items };
+    if (path === "/metrics") return scope.metrics;
+    if (path === "/audit-events") return { items: [] };
+    throw new ApiError(
+      "Recurso disponível na aplicação local com PostgreSQL.",
+      "LOCAL_ONLY",
+      404,
+    );
+  }
   const method = options.method || "GET";
   let response;
   try {

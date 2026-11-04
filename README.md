@@ -90,3 +90,19 @@ npm run format
 Antes de produção: integrar OIDC/MFA, completar RBAC/RLS e funções de escrita, aprovar regras e governança, implementar snapshots de publicação e processamento documental, backups/restauração, observabilidade e controles LGPD. Não inserir dados reais nem dados de pacientes.
 
 A fonte externa é opcional: sem Google Fonts, a interface usa fontes do sistema. O restante é servido pela própria aplicação.
+
+## Prévia hospedada e arquitetura
+
+A prévia Sites é **somente leitura** e utiliza exclusivamente fixtures fictícias compiladas, nunca uma exportação do banco local. Busca, filtros, comparação, relatórios e navegação funcionam. Cadastro/avaliação exigem a aplicação local com PostgreSQL; tentativas na prévia informam essa restrição. Perfis são simulações visuais, sem autenticação e sem dados confidenciais.
+
+```sh
+npm run build:preview
+```
+
+O build normal (`npm run build`) mantém integração com API para desenvolvimento. Não use o build de prévia como interface de produção com dados reais.
+
+- [Arquitetura em 11 entregáveis, ADRs e pendências](docs/ARQUITETURA.md)
+- [Contrato OpenAPI inicial (parcial)](docs/openapi.json)
+- [API implementada e exemplos](docs/API.md)
+
+Publicação privada: https://adtis-analise-empresa.lauansilvamoreira.chatgpt.site

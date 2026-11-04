@@ -49,7 +49,7 @@ import {
 } from "./data";
 import "./styles.css";
 import Assessment from "./Assessment";
-import { api, startSession } from "./api";
+import { api, startSession, staticPreview } from "./api";
 import { csvCell } from "./csv";
 const icons = {
   overview: LayoutDashboard,
@@ -483,9 +483,11 @@ function App() {
           )}
           {connectionState === "connected" && (
             <div className="connection-banner">
-              <span className="live-dot" /> PostgreSQL conectado <span>·</span>{" "}
-              Sessão demonstrativa: {actor?.name} <span>·</span> Sem
-              autenticação de produção
+              <span className="live-dot" />{" "}
+              {staticPreview
+                ? "Prévia somente leitura · Dados fictícios · Cadastro e avaliação disponíveis no projeto local"
+                : "PostgreSQL conectado"}{" "}
+              <span>·</span> Perfil demonstrativo: {actor?.name}
             </div>
           )}
           {["overview", "ranking", "reports"].includes(page) && (
@@ -1879,7 +1881,7 @@ function InfoContent({ type }) {
   const map = {
     privacy: [
       "Privacidade desde o início",
-      "Esta demonstração utiliza somente dados fictícios. Cadastros e avaliações fictícios são persistidos no PostgreSQL do ambiente. A seleção de perfis é demonstrativa e não substitui o login OIDC de produção.",
+      "Esta demonstração utiliza somente dados fictícios. Na aplicação local, cadastros e avaliações fictícios são persistidos no PostgreSQL. A prévia hospedada é somente leitura. A seleção de perfis é demonstrativa e não substitui o login OIDC de produção.",
       "A versão de produção requer autenticação OIDC, autorização no servidor, RLS, auditoria, criptografia e políticas de retenção. Não envie dados pessoais ou de pacientes.",
     ],
     governance: [

@@ -1,0 +1,448 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "ADTIS API de desenvolvimento",
+    "version": "0.1.0",
+    "description": "Contrato parcial de rotas. Login demo não deve ser publicado em produção. Payloads documentados em API.md; schemas detalhados pendentes."
+  },
+  "servers": [
+    {
+      "url": "/api"
+    }
+  ],
+  "paths": {
+    "/startups": {
+      "get": {
+        "summary": "GET /startups",
+        "description": "Contrato inicial; ver API.md para payloads, atribuição e estados permitidos.",
+        "x-roles": ["ADMIN", "ANALISTA", "USUÁRIO"],
+        "security": [
+          {
+            "demoCookie": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Sucesso"
+          },
+          "401": {
+            "description": "Erro application/problem+json"
+          },
+          "403": {
+            "description": "Erro application/problem+json"
+          },
+          "409": {
+            "description": "Erro application/problem+json"
+          },
+          "422": {
+            "description": "Erro application/problem+json"
+          },
+          "429": {
+            "description": "Erro application/problem+json"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /startups",
+        "description": "Contrato inicial; ver API.md para payloads, atribuição e estados permitidos.",
+        "x-roles": ["ADMIN", "ANALISTA"],
+        "security": [
+          {
+            "demoCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Sucesso"
+          },
+          "401": {
+            "description": "Erro application/problem+json"
+          },
+          "403": {
+            "description": "Erro application/problem+json"
+          },
+          "409": {
+            "description": "Erro application/problem+json"
+          },
+          "422": {
+            "description": "Erro application/problem+json"
+          },
+          "429": {
+            "description": "Erro application/problem+json"
+          }
+        }
+      }
+    },
+    "/metrics": {
+      "get": {
+        "summary": "GET /metrics",
+        "description": "Contrato inicial; ver API.md para payloads, atribuição e estados permitidos.",
+        "x-roles": ["ADMIN", "ANALISTA", "USUÁRIO"],
+        "security": [
+          {
+            "demoCookie": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Sucesso"
+          },
+          "401": {
+            "description": "Erro application/problem+json"
+          },
+          "403": {
+            "description": "Erro application/problem+json"
+          },
+          "409": {
+            "description": "Erro application/problem+json"
+          },
+          "422": {
+            "description": "Erro application/problem+json"
+          },
+          "429": {
+            "description": "Erro application/problem+json"
+          }
+        }
+      }
+    },
+    "/analyses": {
+      "get": {
+        "summary": "GET /analyses",
+        "description": "Contrato inicial; ver API.md para payloads, atribuição e estados permitidos.",
+        "x-roles": ["ADMIN", "ANALISTA"],
+        "security": [
+          {
+            "demoCookie": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Sucesso"
+          },
+          "401": {
+            "description": "Erro application/problem+json"
+          },
+          "403": {
+            "description": "Erro application/problem+json"
+          },
+          "409": {
+            "description": "Erro application/problem+json"
+          },
+          "422": {
+            "description": "Erro application/problem+json"
+          },
+          "429": {
+            "description": "Erro application/problem+json"
+          }
+        }
+      }
+    },
+    "/analyses/{id}": {
+      "get": {
+        "summary": "GET /analyses/{id}",
+        "description": "Contrato inicial; ver API.md para payloads, atribuição e estados permitidos.",
+        "x-roles": ["ADMIN", "ANALISTA"],
+        "security": [
+          {
+            "demoCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso"
+          },
+          "401": {
+            "description": "Erro application/problem+json"
+          },
+          "403": {
+            "description": "Erro application/problem+json"
+          },
+          "409": {
+            "description": "Erro application/problem+json"
+          },
+          "422": {
+            "description": "Erro application/problem+json"
+          },
+          "429": {
+            "description": "Erro application/problem+json"
+          }
+        }
+      }
+    },
+    "/analyses/{id}/scores": {
+      "post": {
+        "summary": "POST /analyses/{id}/scores",
+        "description": "Contrato inicial; ver API.md para payloads, atribuição e estados permitidos.",
+        "x-roles": ["ADMIN", "ANALISTA"],
+        "security": [
+          {
+            "demoCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso"
+          },
+          "401": {
+            "description": "Erro application/problem+json"
+          },
+          "403": {
+            "description": "Erro application/problem+json"
+          },
+          "409": {
+            "description": "Erro application/problem+json"
+          },
+          "422": {
+            "description": "Erro application/problem+json"
+          },
+          "429": {
+            "description": "Erro application/problem+json"
+          }
+        }
+      }
+    },
+    "/analyses/{id}/transition": {
+      "post": {
+        "summary": "POST /analyses/{id}/transition",
+        "description": "Contrato inicial; ver API.md para payloads, atribuição e estados permitidos.",
+        "x-roles": ["ADMIN", "ANALISTA"],
+        "security": [
+          {
+            "demoCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso"
+          },
+          "401": {
+            "description": "Erro application/problem+json"
+          },
+          "403": {
+            "description": "Erro application/problem+json"
+          },
+          "409": {
+            "description": "Erro application/problem+json"
+          },
+          "422": {
+            "description": "Erro application/problem+json"
+          },
+          "429": {
+            "description": "Erro application/problem+json"
+          }
+        }
+      }
+    },
+    "/analyses/{id}/flags": {
+      "post": {
+        "summary": "POST /analyses/{id}/flags",
+        "description": "Contrato inicial; ver API.md para payloads, atribuição e estados permitidos.",
+        "x-roles": ["ADMIN", "ANALISTA"],
+        "security": [
+          {
+            "demoCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso"
+          },
+          "401": {
+            "description": "Erro application/problem+json"
+          },
+          "403": {
+            "description": "Erro application/problem+json"
+          },
+          "409": {
+            "description": "Erro application/problem+json"
+          },
+          "422": {
+            "description": "Erro application/problem+json"
+          },
+          "429": {
+            "description": "Erro application/problem+json"
+          }
+        }
+      }
+    },
+    "/analyses/{id}/comments": {
+      "post": {
+        "summary": "POST /analyses/{id}/comments",
+        "description": "Contrato inicial; ver API.md para payloads, atribuição e estados permitidos.",
+        "x-roles": ["ADMIN", "ANALISTA"],
+        "security": [
+          {
+            "demoCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso"
+          },
+          "401": {
+            "description": "Erro application/problem+json"
+          },
+          "403": {
+            "description": "Erro application/problem+json"
+          },
+          "409": {
+            "description": "Erro application/problem+json"
+          },
+          "422": {
+            "description": "Erro application/problem+json"
+          },
+          "429": {
+            "description": "Erro application/problem+json"
+          }
+        }
+      }
+    },
+    "/audit-events": {
+      "get": {
+        "summary": "GET /audit-events",
+        "description": "Contrato inicial; ver API.md para payloads, atribuição e estados permitidos.",
+        "x-roles": ["ADMIN"],
+        "security": [
+          {
+            "demoCookie": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Sucesso"
+          },
+          "401": {
+            "description": "Erro application/problem+json"
+          },
+          "403": {
+            "description": "Erro application/problem+json"
+          },
+          "409": {
+            "description": "Erro application/problem+json"
+          },
+          "422": {
+            "description": "Erro application/problem+json"
+          },
+          "429": {
+            "description": "Erro application/problem+json"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "demoCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "adtis_demo"
+      }
+    }
+  }
+}
