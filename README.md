@@ -125,3 +125,20 @@ npm run db:check
 ```
 
 O site distingue conexão de produção de evidência histórica do desenvolvimento. **A produção ainda não está conectada**; é necessário adicionar e autorizar o Supabase para concluir a integração. Consulte [estado e próximos passos do banco](docs/BANCO-E-ISOLAMENTO.md).
+
+## Instalar o banco em um servidor PostgreSQL próprio
+
+O instalador independente não exige Supabase nem Node.js no servidor do banco. Com PostgreSQL 16+ e `psql`, execute como administrador:
+
+```sh
+psql -X -U postgres -d postgres -f db/instalar-postgres.sql
+```
+
+Consulte [o guia completo do servidor próprio](db/self-hosted/README.md) para definir a senha da API com `\password`, configurar TLS/firewall e verificar permissões. A instalação é vazia, sem startups ou senhas de exemplo, e pode ser repetida sem apagar dados. O script opcional de administrador é separado e não substitui autenticação real do site.
+
+Para gerar o pacote ZIP (Node.js e Python 3 no computador de preparação) ou testar a instalação em um contêiner descartável (Docker):
+
+```sh
+npm run db:package
+npm run test:postgres-installer
+```

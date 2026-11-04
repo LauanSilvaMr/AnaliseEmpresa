@@ -19,7 +19,9 @@
     "format": "prettier --write src server scripts tests vite.config.js package.json README.md",
     "build:preview": "node scripts/build-preview.mjs",
     "test:preview": "npm run build:preview && node tests/preview.test.mjs",
-    "db:check": "node scripts/check-database.mjs"
+    "db:check": "node scripts/check-database.mjs",
+    "db:package": "node scripts/package-postgres.mjs",
+    "test:postgres-installer": "node scripts/test-postgres-installer.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

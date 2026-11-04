@@ -1,0 +1,10 @@
+# Coloque estas regras ANTES de permissões genéricas de host.
+# Substitua 10.0.0.20 pelo IP privado real da máquina que executa a API.
+# Preserve as regras de administração local do PostgreSQL.
+hostnossl adtis app_api 0.0.0.0/0 reject
+hostnossl adtis app_api ::/0 reject
+hostssl adtis app_api 10.0.0.20/32 scram-sha-256
+host adtis app_api 0.0.0.0/0 reject
+host adtis app_api ::/0 reject
+host adtis all 0.0.0.0/0 reject
+host adtis all ::/0 reject
