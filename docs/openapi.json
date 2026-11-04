@@ -82,6 +82,47 @@
           "429": {
             "description": "Erro application/problem+json"
           }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "sector",
+                  "city",
+                  "documentType",
+                  "document"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "sector": {
+                    "type": "string"
+                  },
+                  "city": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "documentType": {
+                    "type": "string",
+                    "enum": ["CPF", "CNPJ"]
+                  },
+                  "document": {
+                    "type": "string",
+                    "maxLength": 32,
+                    "writeOnly": true,
+                    "description": "CPF do responsável legal ou CNPJ da startup; não aparece nas respostas."
+                  }
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -628,6 +669,75 @@
           },
           "403": {
             "description": "Somente administrador"
+          }
+        }
+      }
+    },
+    "/startups/{id}/identity": {
+      "post": {
+        "summary": "Completar CPF/CNPJ de startup em triagem",
+        "x-roles": ["ADMIN"],
+        "security": [
+          {
+            "demoCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["documentType", "document"],
+                "properties": {
+                  "documentType": {
+                    "type": "string",
+                    "enum": ["CPF", "CNPJ"]
+                  },
+                  "document": {
+                    "type": "string",
+                    "maxLength": 32,
+                    "writeOnly": true,
+                    "description": "CPF do responsável legal ou CNPJ da startup; não aparece nas respostas."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Identificação salva; análise com resumo mascarado"
+          },
+          "403": {
+            "description": "Atribuição ou papel negado"
+          },
+          "409": {
+            "description": "Documento existente ou estado incompatível"
+          },
+          "422": {
+            "description": "Documento inválido"
           }
         }
       }

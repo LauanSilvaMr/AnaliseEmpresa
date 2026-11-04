@@ -31,6 +31,8 @@ Toda mutação exige `Origin` exatamente igual a `APP_ORIGIN` (padrão local `ht
 ```json
 {
   "name": "Startup fictícia",
+  "documentType": "CNPJ",
+  "document": "SUBSTITUA_PELO_CNPJ_VALIDO",
   "sector": "Medtech",
   "city": "Fortaleza, CE"
 }
@@ -113,3 +115,11 @@ Sessões revalidam o estado ativo da conta a cada requisição; desativação no
 `GET /environment/database` exige sessão ADMIN. Retorna source, environment, status (`healthy`, `attention` ou `unavailable`), checkedAt, latencyMs quando disponível, checks, tabelas protegidas, papéis técnicos e versões de migração. A resposta não contém credenciais nem mensagens SQL. Cada check tem id, label, status (`passed`/`failed`) e detail. A consulta verifica metadados e a conexão atual, sem executar SQL fornecido pelo usuário ou alterar dados de negócio.
 
 Na prévia estática a mesma operação lê um relatório de publicação com status `not_connected` e checks `pending`; a evidência do desenvolvimento aparece separada em developmentEvidence, com timestamp. Ela não corresponde a uma conexão de produção.
+
+## Identificação obrigatória de startups
+
+POST `/startups` agora exige `documentType` (`CPF` ou `CNPJ`) e `document`, além de name, sector e city. Ausência, formato inválido ou dígitos incorretos retornam 422. O documento é normalizado no servidor e uma duplicidade (inclusive com cadastro arquivado) retorna 409. CNPJ alfanumérico é aceito. A resposta de criação continua id/analysisId, sem documento.
+
+POST `/startups/{id}/identity` completa documento de um cadastro anterior, somente se estiver ativo, em triagem, sem identificação e alocado ao autor. Exige documentType/document e retorna a análise com resumo mascarado. Não permite substituir documentos já registrados. Avançar uma análise sem identificação para EM_AUDITORIA retorna 422 LEGAL_IDENTITY_REQUIRED; o banco também rejeita a transição.
+
+GET `/analyses/{id}` inclui `legalIdentity`, sem o número completo: registered, type/masked quando cadastrado, formatStatus, registryStatus (`NAO_CONSULTADO`) e validatorVersion. Não há verificação externa de situação cadastral ou titularidade nesta versão.

@@ -146,3 +146,9 @@ npm run test:postgres-installer
 ## Ponto de controle da integração local
 
 O usuário confirmou a aplicação local conectada ao PostgreSQL próprio no Debian. O estado verificado e os limites antes de produção estão registrados em [ESTADO-ATUAL.md](docs/ESTADO-ATUAL.md). As credenciais locais continuam fora do Git.
+
+## CPF/CNPJ no cadastro e pré-triagem
+
+O cadastro de startups agora exige **CNPJ da empresa ou CPF do responsável legal**. Formato e dígitos verificadores são conferidos pela interface, API e banco. O documento é único por cadastro e o CPF não aparece completo nas respostas, ranking ou auditoria. A consulta cadastral externa ainda não foi integrada; validade de formato não equivale a aprovação legal.
+
+A atualização usa a migração **005_legal_identity** e preserva os registros anteriores. Veja [como atualizar o Debian e como funciona a pré-triagem](docs/TRIAGEM-IDENTIDADE.md).
