@@ -42,17 +42,20 @@ npm run dev:web
 
 Se o servidor for reiniciado, recarregue a página ou use **Reconectar**, pois as sessões de demonstração ficam em memória. Alterações no backend exigem reiniciar a API.
 
-## Experimentar a avaliação
+## Administrador e remoção de dados
 
-1. Selecione **Analista** (Rafael Almeida).
-2. Cadastre uma startup fictícia e abra sua análise em **Análises** ou **Startups**.
-3. Registre a triagem, com situação ATIVA para iniciar a auditoria.
-4. Edite notas e evidências, informe a justificativa e salve.
-5. Adicione alertas ou comentários e envie para revisão.
-6. Selecione **Analista · Beatriz** para devolver ou concluir a revisão independente.
-7. No perfil **Administrador**, consulte **Auditoria** para ver os eventos persistidos.
+Somente o Administrador está disponível nesta etapa. Não há seletor de perfis nem criação de usuários. Os usuários demonstrativos de outros papéis ficam desativados no banco; identidades históricas são preservadas para manter atribuições e auditoria.
 
-O autor não aprova a própria revisão. Avaliações concluídas ficam congeladas. O perfil Usuário recebe somente startups publicadas pela API e não acessa análises, evidências ou auditoria.
+- **Startups → Remover startup**: confirma o nome exato e uma justificativa de 8–500 caracteres, depois arquiva.
+- **Ranking → ícone de arquivamento**: mesma confirmação para retirar um exemplo do acompanhamento atual.
+- **Gerenciar dados → Arquivadas → Restaurar**: devolve o registro às listas, sem apagar análises nem alterar suas notas.
+- **Gerenciar dados → Limpar dados deste navegador**: remove favoritos, visualizações salvas ou restaura preferências de leitura, exigindo digitar LIMPAR.
+
+Na aplicação local com PostgreSQL, remoção/restauração ficam persistidas e geram auditoria/outbox na mesma transação, com idempotência e controle de concorrência. Análises de startups arquivadas não podem ser editadas. A auditoria e a conta Administrador não podem ser apagadas pela interface.
+
+Na prévia hospedada, arquivamento/restauração são simulações persistidas apenas neste navegador, sem gravação em servidor; a justificativa não é guardada no navegador. Os eventos exibidos são locais à aba. As demais operações de cadastro/avaliação continuam exigindo o backend local.
+
+Para avaliar no backend local: cadastre uma startup fictícia, realize a triagem, informe notas e referências textuais para os 33 critérios e salve com justificativa. As notas são manuais e os cálculos/verificações são automáticos. Não há análise por IA de documentos. A revisão independente continua obrigatória; a própria avaliação não pode ser aprovada pelo autor, e novas publicações permanecem bloqueadas. Não é criada uma conta extra para contornar essa exigência.
 
 ## Validação
 
@@ -63,9 +66,9 @@ npm run test:browser
 npm run build
 ```
 
-- `test`: 5 testes de dados da interface e segurança de CSV e 6 testes do motor no servidor. Os índices 46, 67 e 32 são reproduzidos por **fixtures sintéticas**, pois as análises originais não foram fornecidas.
-- `test:integration`: cria um banco descartável, aplica migrações, verifica API, RLS, transições inválidas, idempotência, concorrência, revisão independente, origem e auditoria; remove o banco ao final.
-- `test:browser`: cria outro banco descartável e servidores em portas temporárias. Exercita notas, alertas, comentários, revisão, persistência após reload, triagem e layout mobile; não modifica o banco da demonstração.
+- `test`: 5 testes de dados da interface e segurança de CSV, 6 testes do motor no servidor e 5 testes de filtros/preferências. Os índices 46, 67 e 32 são reproduzidos por **fixtures sintéticas**, pois as análises originais não foram fornecidas.
+- `test:integration`: cria bancos descartáveis e verifica também o modo exclusivo do admin, arquivamento/restauração, bloqueio de análises arquivadas e revogação de sessão. A regressão multiperfil usa um servidor com opção explícita exclusiva de NODE_ENV=test; essa opção não é usada pelo aplicativo. A suíte original aplica migrações, verifica API, RLS, transições inválidas, idempotência, concorrência, revisão independente, origem e auditoria; remove o banco ao final.
+- `test:browser`: roteiro legado multiperfil da primeira versão, a adaptar antes de usar na interface exclusiva do Administrador. Não foi executado para esta atualização; a ferramenta de navegador gerenciado não estava disponível.
 - Capturas do teste de navegador ficam em `test-results/`, ignorado pelo Git.
 
 Os testes de navegador usam `/usr/bin/chromium` neste ambiente. Em outra máquina, defina `CHROMIUM_PATH` para um Chromium compatível.
@@ -76,7 +79,7 @@ npm run format
 
 ## Limites desta versão
 
-**Somente desenvolvimento com dados fictícios.** A seleção de perfis é um login demonstrativo aberto, não autenticação corporativa. A API recusa iniciar com `NODE_ENV=production` ou sem `DEMO_MODE=true`; não publique esta configuração como sistema de produção.
+**Somente desenvolvimento com dados fictícios.** O Administrador usa login demonstrativo, ainda sem autenticação corporativa. A API recusa iniciar com `NODE_ENV=production` ou sem `DEMO_MODE=true`; não publique esta configuração como sistema de produção.
 
 - CNPJ não é consultado externamente; a triagem é manual e identificada como demonstrativa.
 - Não há upload, antimalware, documentos reais, IA, Redis, worker de outbox, notificações reais, backups ou cópia WORM.
@@ -93,13 +96,13 @@ A fonte externa é opcional: sem Google Fonts, a interface usa fontes do sistema
 
 ## Prévia hospedada e arquitetura
 
-A prévia Sites é **somente leitura** e utiliza exclusivamente fixtures fictícias compiladas, nunca uma exportação do banco local. Busca, filtros, comparação, relatórios e navegação funcionam. Cadastro/avaliação exigem a aplicação local com PostgreSQL; tentativas na prévia informam essa restrição. Perfis são simulações visuais, sem autenticação e sem dados confidenciais.
+A prévia Sites é **demonstrativa, com arquivamento local de exemplos** e utiliza exclusivamente fixtures fictícias compiladas, nunca uma exportação do banco local. Busca, filtros, comparação, relatórios e navegação funcionam. Cadastro/avaliação exigem a aplicação local com PostgreSQL; tentativas na prévia informam essa restrição. Somente o Administrador demonstrativo está disponível, sem dados confidenciais.
 
 ```sh
 npm run build:preview
 ```
 
-O build normal (`npm run build`) mantém integração com API para desenvolvimento. Não use o build de prévia como interface de produção com dados reais.
+O build normal (`npm run build`) mantém integração com API para desenvolvimento. As métricas de todas as combinações dos oito exemplos são pré-calculadas no build; arquivar no navegador apenas seleciona a combinação correspondente, sem recalcular notas, índices ou faixas. Não use o build de prévia como interface de produção com dados reais.
 
 - [Arquitetura em 11 entregáveis, ADRs e pendências](docs/ARQUITETURA.md)
 - [Contrato OpenAPI inicial (parcial)](docs/openapi.json)

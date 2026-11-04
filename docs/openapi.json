@@ -3,7 +3,7 @@
   "info": {
     "title": "ADTIS API de desenvolvimento",
     "version": "0.1.0",
-    "description": "Contrato parcial de rotas. Login demo não deve ser publicado em produção. Payloads documentados em API.md; schemas detalhados pendentes."
+    "description": "Contrato parcial de rotas. Login demo não deve ser publicado em produção. Payloads documentados em API.md; schemas detalhados pendentes. Nesta etapa somente ADMIN está habilitado."
   },
   "servers": [
     {
@@ -431,6 +431,181 @@
           },
           "429": {
             "description": "Erro application/problem+json"
+          }
+        }
+      }
+    },
+    "/startups/{id}/archive": {
+      "post": {
+        "summary": "Arquivar startup",
+        "x-roles": ["ADMIN"],
+        "security": [
+          {
+            "demoCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["confirmation", "reason", "revision"],
+                "properties": {
+                  "confirmation": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 500
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Estado atualizado ou replay idempotente"
+          },
+          "401": {
+            "description": "Sessão inválida"
+          },
+          "403": {
+            "description": "Administrador obrigatório"
+          },
+          "404": {
+            "description": "Startup inexistente"
+          },
+          "409": {
+            "description": "Versão ou estado incompatível"
+          },
+          "422": {
+            "description": "Confirmação ou justificativa inválida"
+          }
+        }
+      }
+    },
+    "/startups/{id}/restore": {
+      "post": {
+        "summary": "Restaurar startup",
+        "x-roles": ["ADMIN"],
+        "security": [
+          {
+            "demoCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["confirmation", "reason", "revision"],
+                "properties": {
+                  "confirmation": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 500
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Estado atualizado ou replay idempotente"
+          },
+          "401": {
+            "description": "Sessão inválida"
+          },
+          "403": {
+            "description": "Administrador obrigatório"
+          },
+          "404": {
+            "description": "Startup inexistente"
+          },
+          "409": {
+            "description": "Versão ou estado incompatível"
+          },
+          "422": {
+            "description": "Confirmação ou justificativa inválida"
+          }
+        }
+      }
+    },
+    "/startups/archived": {
+      "get": {
+        "summary": "Listar startups arquivadas",
+        "x-roles": ["ADMIN"],
+        "security": [
+          {
+            "demoCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Startups arquivadas"
+          },
+          "403": {
+            "description": "Administrador obrigatório"
           }
         }
       }

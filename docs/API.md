@@ -4,7 +4,7 @@ Base: `/api`. Requisições da interface passam pelo proxy Vite. A API escuta em
 
 ## Sessão e identidade
 
-`POST /demo/session`, com `{ "profile": "ADMIN" }`, cria sessão aleatória em cookie HttpOnly, SameSite=Strict, Path=/api, com expiração de 15 minutos. Perfis disponíveis: `ADMIN`, `ANALISTA`, `REVISOR` e `USUÁRIO`. Não se aceitam papéis ou identidade em cabeçalhos de mutações. A seleção de perfil é aberta nesta demonstração e deverá ser substituída por OIDC/MFA.
+`POST /demo/session`, com `{ "profile": "ADMIN" }`, cria sessão aleatória em cookie HttpOnly, SameSite=Strict, Path=/api, com expiração de 15 minutos. Somente `ADMIN` está disponível; outros perfis retornam 403 ADMIN_ONLY. Não se aceitam papéis ou identidade em cabeçalhos de mutações. A sessão de administrador é demonstrativa e aberta nesta demonstração e deverá ser substituída por OIDC/MFA.
 
 Toda mutação exige `Origin` exatamente igual a `APP_ORIGIN` (padrão local `http://localhost:5173`). Exceto a criação de sessão, mutações exigem `Idempotency-Key` UUID e `Content-Type: application/json`. Mesma chave e conteúdo retornam a resposta original; outro conteúdo com a mesma chave retorna 409. Os registros de idempotência são conservados nesta versão, sem rotina de expiração.
 
@@ -87,3 +87,23 @@ Erros usam `application/problem+json`, com `status`, `code`, `detail` e `request
 - 500: erro interno sanitizado, com correlação.
 
 O limite atual é 128 KiB por corpo e 240 requisições por minuto por IP na API de desenvolvimento. Em produção, aplicar limites distribuídos por IP/usuário na borda e controles de sessão persistentes.
+
+## Arquivamento administrativo
+
+`GET /startups` retorna somente registros ativos. `GET /startups/archived` retorna as arquivadas e exige ADMIN. Cada registro informa `archiveRevision`.
+
+`POST /startups/{id}/archive` e `POST /startups/{id}/restore` exigem ADMIN, Origin válido, Idempotency-Key e o corpo:
+
+```json
+{
+  "confirmation": "Nome exato da startup",
+  "reason": "Justificativa de 8 a 500 caracteres.",
+  "revision": 0
+}
+```
+
+`revision` é a versão de arquivamento recebida da API, distinta da revisão da avaliação. Respostas 200 incluem id, archived e archiveRevision incrementada. Erros: 422 para confirmação/justificativa inválidas; 409 para versão obsoleta ou estado incompatível; 403 para papel não autorizado; 404 para registro inexistente. Repetir a chave/corpo retorna a resposta original.
+
+A alteração, o evento STARTUP_ARCHIVED/STARTUP_RESTORED e a outbox são atômicos. As análises/documentos referenciados e a auditoria não são apagados. Análises arquivadas não podem receber alterações ou comentários, inclusive por chamada direta. Não há endpoint para apagar a conta ADMIN ou reativar outros papéis.
+
+Sessões revalidam o estado ativo da conta a cada requisição; desativação no banco revoga o acesso imediatamente. As contas históricas não-admin ficam desativadas pela migração 003 e o seed não as reativa.
