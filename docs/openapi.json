@@ -609,6 +609,28 @@
           }
         }
       }
+    },
+    "/environment/database": {
+      "get": {
+        "summary": "Diagnóstico administrativo da conexão e do isolamento",
+        "x-roles": ["ADMIN"],
+        "security": [
+          {
+            "demoCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Relatório sanitizado; status healthy, attention ou unavailable"
+          },
+          "401": {
+            "description": "Sessão necessária"
+          },
+          "403": {
+            "description": "Somente administrador"
+          }
+        }
+      }
     }
   },
   "components": {

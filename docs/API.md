@@ -107,3 +107,9 @@ O limite atual é 128 KiB por corpo e 240 requisições por minuto por IP na API
 A alteração, o evento STARTUP_ARCHIVED/STARTUP_RESTORED e a outbox são atômicos. As análises/documentos referenciados e a auditoria não são apagados. Análises arquivadas não podem receber alterações ou comentários, inclusive por chamada direta. Não há endpoint para apagar a conta ADMIN ou reativar outros papéis.
 
 Sessões revalidam o estado ativo da conta a cada requisição; desativação no banco revoga o acesso imediatamente. As contas históricas não-admin ficam desativadas pela migração 003 e o seed não as reativa.
+
+## Diagnóstico administrativo do banco
+
+`GET /environment/database` exige sessão ADMIN. Retorna source, environment, status (`healthy`, `attention` ou `unavailable`), checkedAt, latencyMs quando disponível, checks, tabelas protegidas, papéis técnicos e versões de migração. A resposta não contém credenciais nem mensagens SQL. Cada check tem id, label, status (`passed`/`failed`) e detail. A consulta verifica metadados e a conexão atual, sem executar SQL fornecido pelo usuário ou alterar dados de negócio.
+
+Na prévia estática a mesma operação lê um relatório de publicação com status `not_connected` e checks `pending`; a evidência do desenvolvimento aparece separada em developmentEvidence, com timestamp. Ela não corresponde a uma conexão de produção.

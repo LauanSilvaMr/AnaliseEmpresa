@@ -115,3 +115,13 @@ Publicação privada: https://adtis-analise-empresa.lauansilvamoreira.chatgpt.si
 Favoritos, filtros avançados, visualizações salvas, central de pendências, comparação com seleção visível e preferências de leitura. Consulte [como usar e limites da v2](docs/ATUALIZACAO-V2.md).
 
 [Proposta visual editável no Figma](https://www.figma.com/design/y7cahpNqp0XK0PRGyMFmUc?node-id=4-130).
+
+## Configurações → Banco e isolamento
+
+O diagnóstico foi implementado e o isolamento do PostgreSQL de desenvolvimento foi reforçado. A API verifica TLS, privilégios, propriedade do schema, RLS, auditoria, triggers e limites antes de iniciar.
+
+```sh
+npm run db:check
+```
+
+O site distingue conexão de produção de evidência histórica do desenvolvimento. **A produção ainda não está conectada**; é necessário adicionar e autorizar o Supabase para concluir a integração. Consulte [estado e próximos passos do banco](docs/BANCO-E-ISOLAMENTO.md).
