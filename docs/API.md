@@ -149,3 +149,5 @@ O campo `sector` no cadastro agora aceita o catálogo amplo de `shared/sectors.m
 `POST /analyses/{id}/triage-save` recebe `{revision,profile}` com os mesmos campos privados do cadastro. Corrige dados e recalcula as conferências, preservando o snapshot externo (o cliente não pode fornecer `registry`). Ambas exigem sessão, Origin, Idempotency-Key e versão atual. Conflitos retornam 409; erros de fonte preservam os dados. Eventos `TRIAGE_REFRESHED` e `TRIAGE_PROFILE_SAVED` guardam resultados sem contatos. O parâmetro `registryFetcher` da factory HTTP é exclusivo de NODE_ENV=test, nunca uma configuração de usuário.
 
 A lista interna de startups inclui `triageSummary` somente em EM_TRIAGEM: status, priority, pendingCount e completion. A análise interna contém o detalhamento, próximas ações e tarefas humanas. O acesso a dados privados continua sujeito ao RLS.
+
+Situações cadastrais são normalizadas pelos códigos da fonte: 1=NULA, 2=ATIVA, 3=SUSPENSA, 4=INAPTA, 8=BAIXADA. Código desconhecido permanece não identificado, sem aprovação automática. CNAEs numéricos preservam sete dígitos com zero inicial quando necessário. Datas impossíveis são rejeitadas.

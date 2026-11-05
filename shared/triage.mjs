@@ -63,7 +63,8 @@ export function evaluateTriage(
     checked(
       "CNAE",
       "CNAE disponível para revisão",
-      /^\d{7}$/.test(String(registry?.cnae || "").replace(/\D/g, "")),
+      /^\d{7}$/.test(String(registry?.cnae || "").replace(/\D/g, "")) &&
+        Number(String(registry?.cnae).replace(/\D/g, "")) > 0,
     ),
     checked(
       "LEGAL_NAME",

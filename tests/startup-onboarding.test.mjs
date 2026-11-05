@@ -101,3 +101,36 @@ test("consulta sanitiza resposta, vincula token ao documento e autor e trata ind
     (e) => e.code === "REGISTRY_INVALID",
   );
 });
+
+test("situação numérica e CNAE com zero inicial são interpretados sem inventar regularidade", async () => {
+  for (const [code, status] of [
+    [1, "NULA"],
+    [2, "ATIVA"],
+    [3, "SUSPENSA"],
+    [4, "INAPTA"],
+    [8, "BAIXADA"],
+    [99, "NAO_IDENTIFICADA"],
+  ]) {
+    const r = await lookupCompany(
+      "11222333000181",
+      "status-" + code,
+      async () => ({
+        ok: true,
+        text: async () =>
+          JSON.stringify({
+            cnpj: "11222333000181",
+            razao_social: "Teste",
+            situacao_cadastral: code,
+            cnae_fiscal: 111301,
+          }),
+      }),
+    );
+    assert.equal(r.registry.status, status);
+    assert.equal(r.registry.cnae, "0111301");
+  }
+  assert.throws(() => cleanProfile({ foundationDate: "2024-02-30" }));
+  assert.equal(
+    cleanProfile({ foundationDate: "2024-02-29" }).foundationDate,
+    "2024-02-29",
+  );
+});

@@ -105,6 +105,8 @@ export function cleanProfile(input = {}) {
     !p.foundationDate ||
       (/^\d{4}-\d{2}-\d{2}$/.test(p.foundationDate) &&
         !Number.isNaN(Date.parse(p.foundationDate)) &&
+        new Date(p.foundationDate).toISOString().slice(0, 10) ===
+          p.foundationDate &&
         p.foundationDate <= new Date().toISOString().slice(0, 10)),
     422,
     "INVALID_DATE",
@@ -180,13 +182,13 @@ export async function lookupCompany(document, actorId, fetcher = fetch) {
     legalName: short(data.razao_social),
     tradeName: short(data.nome_fantasia, 80),
     status:
-      Number(data.situacao_cadastral) === 2
-        ? "ATIVA"
-        : short(
-            data.descricao_situacao_cadastral || "NAO_IDENTIFICADA",
-            60,
-          ).toUpperCase(),
-    cnae: short(data.cnae_fiscal, 20),
+      { 1: "NULA", 2: "ATIVA", 3: "SUSPENSA", 4: "INAPTA", 8: "BAIXADA" }[
+        Number(data.situacao_cadastral)
+      ] || "NAO_IDENTIFICADA",
+    cnae:
+      /^\d{1,7}$/.test(String(data.cnae_fiscal)) && Number(data.cnae_fiscal) > 0
+        ? String(data.cnae_fiscal).padStart(7, "0")
+        : "",
     cnaeDescription: short(data.cnae_fiscal_descricao, 250),
     city: short(data.municipio, 70),
     state: short(data.uf, 2),

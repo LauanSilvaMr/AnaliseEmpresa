@@ -65,7 +65,12 @@ export default function TriageWorkspace({
       attempted.current = true;
       run("refresh");
     }
-  }, [analysis.id, editable]);
+  }, [
+    analysis.id,
+    editable,
+    analysis.legalIdentity?.registered,
+    analysis.legalIdentity?.type,
+  ]);
   function download() {
     const text = [
       "RESUMO DE TRIAGEM",
