@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Plus, Save, Archive, RotateCcw, Pencil } from "lucide-react";
 import { api, staticPreview } from "./api";
 import { evidenceTypes, localDate } from "../shared/triage-evidence.mjs";
@@ -15,12 +15,30 @@ export default function TriageEvidence({
   editable,
   onUpdated,
   onBusyChange,
+  onDirtyChange,
 }) {
   const [editor, setEditor] = useState(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [archived, setArchived] = useState(false);
   const records = analysis.onboarding?.evidence || [];
+  const sameFields = (item) =>
+    JSON.stringify(Object.keys(blank).map((k) => item?.[k] || ""));
+  const hasChanges =
+    !!editor &&
+    sameFields(editor.item) !==
+      sameFields(editor.id ? records.find((r) => r.id === editor.id) : blank);
+  useEffect(() => {
+    onDirtyChange?.(hasChanges);
+  }, [hasChanges, onDirtyChange]);
+  function cancel() {
+    if (
+      !hasChanges ||
+      window.confirm("Descartar alterações não salvas nesta referência?")
+    )
+      setEditor(null);
+  }
+
   async function change(action, id, evidence) {
     setBusy(true);
     onBusyChange?.(true);
@@ -57,7 +75,7 @@ export default function TriageEvidence({
         </div>
         <button
           className="button secondary"
-          disabled={!editable || busy || staticPreview}
+          disabled={!editable || busy || staticPreview || !!editor}
           onClick={() => setEditor({ item: { ...blank } })}
         >
           <Plus size={15} />
@@ -143,7 +161,7 @@ export default function TriageEvidence({
               <button
                 type="button"
                 className="button secondary"
-                onClick={() => setEditor(null)}
+                onClick={cancel}
               >
                 Cancelar
               </button>

@@ -42,10 +42,11 @@ export default function Assessment({
     [error, setError] = useState(""),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false),
-    [dirty, setDirty] = useState(false);
+    [dirty, setDirty] = useState(false),
+    [triageDirty, setTriageDirty] = useState(false);
   useEffect(() => {
-    onDirtyChange(dirty);
-  }, [dirty, onDirtyChange]);
+    onDirtyChange(dirty || triageDirty);
+  }, [dirty, triageDirty, onDirtyChange]);
   const load = async () => {
     try {
       setError("");
@@ -67,14 +68,14 @@ export default function Assessment({
     load();
   }, [id, actor.id]);
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty && !triageDirty) return;
     const listener = (e) => {
       e.preventDefault();
       e.returnValue = "";
     };
     addEventListener("beforeunload", listener);
     return () => removeEventListener("beforeunload", listener);
-  }, [dirty]);
+  }, [dirty, triageDirty]);
   const canEdit =
     analysis?.assigned_to === actor.id && analysis?.state === "EM_AUDITORIA";
   const canTriage =
@@ -125,7 +126,7 @@ export default function Assessment({
   }
   function back() {
     if (
-      !dirty ||
+      (!dirty && !triageDirty) ||
       window.confirm("Há alterações não salvas. Deseja sair sem salvar?")
     )
       onBack();
@@ -229,6 +230,7 @@ export default function Assessment({
         analysis={analysis}
         editable={canTriage}
         onBusyChange={setBusy}
+        onDirtyChange={setTriageDirty}
         onUpdated={async (data) => {
           setAnalysis(data);
           await onUpdated();
@@ -601,7 +603,7 @@ export default function Assessment({
                 </p>
                 <button
                   className="button primary"
-                  disabled={busy}
+                  disabled={busy || triageDirty}
                   onClick={() =>
                     setAction({ type: "triage", state: "EM_AUDITORIA" })
                   }

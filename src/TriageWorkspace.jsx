@@ -15,18 +15,46 @@ export default function TriageWorkspace({
   editable,
   onUpdated,
   onBusyChange,
+  onDirtyChange,
 }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [editing, setEditing] = useState(false),
     [fields, setFields] = useState({}),
-    [message, setMessage] = useState("");
+    [message, setMessage] = useState(""),
+    [evidenceDirty, setEvidenceDirty] = useState(false);
   useEffect(() => {
     onBusyChange?.(busy);
   }, [busy, onBusyChange]);
   const attempted = useRef(false);
   const p = analysis.onboarding || {},
     t = p.preTriage;
+
+  const profileKeys = [
+    "legalName",
+    "contactName",
+    "email",
+    "phone",
+    "website",
+    "summary",
+    "stage",
+    "state",
+    "foundationDate",
+  ];
+  const profileDirty =
+    editing &&
+    JSON.stringify(profileKeys.map((k) => fields[k] || "")) !==
+      JSON.stringify(profileKeys.map((k) => p[k] || ""));
+  useEffect(() => {
+    onDirtyChange?.(profileDirty || evidenceDirty);
+  }, [profileDirty, evidenceDirty, onDirtyChange]);
+  function cancelProfile() {
+    if (
+      !profileDirty ||
+      window.confirm("Descartar alterações não salvas no cadastro?")
+    )
+      setEditing(false);
+  }
   async function run(action, profile) {
     setBusy(true);
     setError("");
@@ -144,6 +172,10 @@ export default function TriageWorkspace({
               !analysis.legalIdentity?.registered
             }
             onClick={() => {
+              if (editing) {
+                cancelProfile();
+                return;
+              }
               setFields(
                 Object.fromEntries(
                   [
@@ -182,6 +214,11 @@ export default function TriageWorkspace({
         {message && (
           <p className="form-note" role="status">
             {message}
+          </p>
+        )}
+        {(profileDirty || evidenceDirty) && (
+          <p className="form-note" role="status">
+            Há alterações não salvas nesta triagem.
           </p>
         )}
         {editing && (
@@ -242,7 +279,7 @@ export default function TriageWorkspace({
                 type="button"
                 className="button secondary"
                 disabled={busy}
-                onClick={() => setEditing(false)}
+                onClick={cancelProfile}
               >
                 Cancelar
               </button>
@@ -260,6 +297,7 @@ export default function TriageWorkspace({
         editable={editable && !busy}
         onUpdated={onUpdated}
         onBusyChange={setBusy}
+        onDirtyChange={setEvidenceDirty}
       />
       {t && (
         <section className="card triage-next-actions">

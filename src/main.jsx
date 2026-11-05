@@ -256,7 +256,7 @@ function App() {
     if (
       analysisDirty &&
       !window.confirm(
-        "Há alterações não salvas na avaliação. Deseja sair sem salvar?",
+        "Há alterações não salvas na avaliação ou triagem. Deseja sair sem salvar?",
       )
     )
       return false;
@@ -325,8 +325,7 @@ function App() {
   }
   function openStartup(s) {
     if (s.analysisId && canEdit) {
-      go("analyses");
-      setActiveAnalysis(s.analysisId);
+      if (go("analyses")) setActiveAnalysis(s.analysisId);
     } else setModal({ type: "detail", startup: s });
   }
   const navGroups = [
