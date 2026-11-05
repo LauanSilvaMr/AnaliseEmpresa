@@ -32,6 +32,7 @@ import {
 import { databaseStatus } from "./database-status.mjs";
 import { validateLegalIdentity } from "./legal-identity.mjs";
 import { evaluationMetrics } from "./evaluation-metrics.mjs";
+import { frontendHandler } from "./frontend.mjs";
 const actors = {
   ADMIN: "marina",
   ANALISTA: "rafael",
@@ -120,7 +121,11 @@ function uuid(value) {
   );
   return value;
 }
-export function createApp({ allowTestProfiles = false, registryFetcher } = {}) {
+export function createApp({
+  allowTestProfiles = false,
+  registryFetcher,
+  frontendDirectory,
+} = {}) {
   if (registryFetcher && process.env.NODE_ENV !== "test")
     throw Error("Registry test fetcher requires NODE_ENV=test");
   if (allowTestProfiles && process.env.NODE_ENV !== "test")
@@ -131,6 +136,7 @@ export function createApp({ allowTestProfiles = false, registryFetcher } = {}) {
     "DEMO_ONLY",
     "O backend demonstrativo não pode iniciar em produção. Configure OIDC antes do deploy.",
   );
+  const serveFrontend = frontendDirectory && frontendHandler(frontendDirectory);
   return createServer(async (req, res) => {
     const requestId = randomUUID();
     res.setHeader("X-Request-Id", requestId);
@@ -138,6 +144,7 @@ export function createApp({ allowTestProfiles = false, registryFetcher } = {}) {
     try {
       const url = new URL(req.url, "http://localhost");
       const path = url.pathname;
+      if (serveFrontend && (await serveFrontend(req, res, path))) return;
       const modifying = !["GET", "HEAD"].includes(req.method);
       if (path !== "/api/demo/session" && path !== "/api/health") {
         try {
@@ -224,7 +231,7 @@ export function createApp({ allowTestProfiles = false, registryFetcher } = {}) {
           200,
           { actor: u.rows[0], mode: "DEMONSTRACAO" },
           {
-            "Set-Cookie": `adtis_demo=${token}; HttpOnly; SameSite=Strict; Path=/api; Max-Age=900`,
+            "Set-Cookie": `adtis_demo=${token}; HttpOnly; SameSite=Strict; Path=/api; Max-Age=900${process.env.APP_ORIGIN?.startsWith("https://") ? "; Secure" : ""}`,
           },
         );
       }

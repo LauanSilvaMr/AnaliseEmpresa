@@ -266,7 +266,7 @@ export async function api(path, options = {}) {
     });
   } catch {
     throw new ApiError(
-      "Não foi possível conectar à API. Verifique se o backend está iniciado.",
+      "Não foi possível conectar ao sistema. Verifique sua conexão e tente novamente.",
       "NETWORK_ERROR",
       0,
     );
@@ -276,7 +276,7 @@ export async function api(path, options = {}) {
     data = await response.json();
   } catch {
     throw new ApiError(
-      "A API não está disponível. Inicie o backend e tente novamente.",
+      "O serviço do sistema está indisponível. Tente novamente em instantes.",
       "INVALID_RESPONSE",
       response.status,
     );

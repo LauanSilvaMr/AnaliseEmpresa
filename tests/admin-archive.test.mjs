@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import pg from "pg";
 import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
+import { resolve } from "node:path";
 import { connection } from "../server/config.mjs";
 await test("admin exclusivo: arquivamento, restauração, concorrência, auditoria e revogação", async () => {
   const root = new pg.Client(connection(true));
@@ -26,6 +27,7 @@ await test("admin exclusivo: arquivamento, restauração, concorrência, auditor
     let registryState = "ATIVA",
       providerDown = false;
     server = createApp({
+      frontendDirectory: resolve(import.meta.dirname, "../dist"),
       registryFetcher: async () => {
         if (providerDown) throw Error("timeout");
         return {
@@ -46,6 +48,15 @@ await test("admin exclusivo: arquivamento, restauração, concorrência, auditor
     });
     await new Promise((r) => server.listen(0, "127.0.0.1", r));
     const base = `http://127.0.0.1:${server.address().port}/api`;
+    process.env.APP_ORIGIN = new URL(base).origin;
+    const page = await fetch(process.env.APP_ORIGIN);
+    assert.equal(page.status, 200);
+    const html = await page.text();
+    const assetPath = html.match(/src="([^"]+\.js)"/)[1];
+    const asset = await fetch(process.env.APP_ORIGIN + assetPath);
+    assert.equal(asset.status, 200);
+    assert.match(asset.headers.get("content-type"), /javascript/);
+    assert.equal((await fetch(base + "/health")).status, 200);
     let cookie = "";
     async function request(path, method = "GET", body, key = randomUUID()) {
       const response = await fetch(base + path, {
@@ -126,6 +137,22 @@ await test("admin exclusivo: arquivamento, restauração, concorrência, auditor
         .status,
       422,
     );
+    const lookupResponse = await request("/registry/cnpj", "POST", {
+      document: "11222333000181",
+    });
+    assert.equal(lookupResponse.status, 200);
+    assert.equal(lookupResponse.data.registry.legalName, "Empresa teste");
+    assert.ok(lookupResponse.data.lookupToken);
+    const foreignOrigin = await fetch(base + "/registry/cnpj", {
+      method: "POST",
+      headers: {
+        Origin: "https://outro.example",
+        Cookie: cookie,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ document: "11222333000181" }),
+    });
+    assert.equal(foreignOrigin.status, 403);
     const badFile = await request("/startups", "POST", {
       name: "Arquivo inválido",
       city: "Fortaleza, CE",

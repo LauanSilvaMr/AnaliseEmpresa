@@ -2,6 +2,18 @@
 
 Aplicação web responsiva em React com API Node.js e PostgreSQL 16. A interface segue a referência visual fornecida: navegação lateral, indicadores, gráficos, ranking e painéis por perfil.
 
+## Executar interface e API juntas
+
+Com o PostgreSQL e `.env.local` já configurados:
+
+```sh
+npm ci
+npm run build
+APP_ORIGIN=http://localhost:3000 npm start
+```
+
+Abra `http://localhost:3000`. Um único processo entrega a interface e `/api`, incluindo a consulta de CNPJ. A hospedagem deve executar `npm start`, com `APP_ORIGIN` igual ao domínio do site, e ter acesso ao banco e à BrasilAPI. Publicar somente `dist` não executa a API. O login continua demonstrativo e o bloqueio existente de produção permanece. Consulte [configuração de hospedagem integrada](docs/HOSPEDAGEM-INTEGRADA.md).
+
 ## O que já funciona
 
 - Cadastro persistente de startups, com análise alocada ao perfil que a criou.
@@ -102,7 +114,7 @@ A prévia Sites é **demonstrativa, com arquivamento local de exemplos** e utili
 npm run build:preview
 ```
 
-O build normal (`npm run build`) mantém integração com API para desenvolvimento. As métricas de todas as combinações dos oito exemplos são pré-calculadas no build; arquivar no navegador apenas seleciona a combinação correspondente, sem recalcular notas, índices ou faixas. Não use o build de prévia como interface de produção com dados reais.
+O build normal (`npm run build`) mantém integração com a API e pode ser servido junto dela por `npm start`. No build de prévia, as métricas de todas as combinações dos oito exemplos são pré-calculadas; arquivar no navegador apenas seleciona a combinação correspondente, sem recalcular notas, índices ou faixas. Não use o build de prévia como interface de produção com dados reais.
 
 - [Arquitetura em 11 entregáveis, ADRs e pendências](docs/ARQUITETURA.md)
 - [Contrato OpenAPI inicial (parcial)](docs/openapi.json)
