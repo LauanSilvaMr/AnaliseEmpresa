@@ -39,3 +39,43 @@ A migração `007_startup_onboarding.sql` acrescenta uma coluna privada e preser
 Na prévia estática, consultas e criação de startups dependem da API e não são simuladas como consultas reais. Leitura de PDF/OCR, sugestões de notas por IA, relatórios narrativos gerados por IA e monitoramento agendado ainda não foram implementados; requerem o fluxo de documentos e a escolha/configuração do serviço correspondente. Notas continuam humanas e os cálculos existentes são automáticos.
 
 Verificação: testes de regras e provedor simulado; integração HTTP/PostgreSQL com consulta simulada e privacidade; instalador SQL repetível, diagnóstico TLS/RLS e build. Não houve validação ao vivo do provedor nesta sessão nem deploy.
+
+
+## Central de triagem automatizada (migração 008)
+
+Abra **Triagem automatizada** na navegação para consultar a fila: impedimentos primeiro, depois pendências e cadastros prontos para decisão. Pesquise uma startup ou filtre a situação. Abra uma análise para consultar sua central.
+
+A central reconsulta CNPJ automaticamente ao abrir uma análise editável quando a consulta está ausente ou passou de sete dias. Não é um monitor agendado em segundo plano. Há reconsulta manual, correção do cadastro com recálculo e download de resumo textual. CPF não é enviado à BrasilAPI. Falha do provedor preserva dados e revisão anteriores, mostra o erro e permite nova tentativa. Conflitos de revisão recarregam a análise sem sobrescrever a gravação de outro usuário.
+
+As regras `triage-2` fazem dez conferências: existência e validade da consulta, situação ativa, responsável/e-mail, descrição, estágio, CNAE de sete dígitos, razão social, UF e abertura. Comparações de razão social toleram pontuação, acentos e caixa; não são prova de identidade. O sistema calcula pendências, prioridade, completude e próximos passos. Completude é cobertura dessas conferências, não índice de maturidade nem aprovação. Consulta desconhecida ou vencida permanece pendente; impedimento cadastral conhecido impede iniciar auditoria até atualização da fonte, também no PostgreSQL.
+
+Corrigir cadastro salva os dados privados, incrementa a revisão e recalcula a triagem. A API mantém fonte, horário, versão de regras e resultados das conferências na auditoria sem copiar e-mail, telefone ou descrição. Perfis e consultas somente podem ser alterados pelo responsável alocado, com startup ativa em EM_TRIAGEM. Avaliações fora da triagem preservam o resumo salvo e não permitem correção por esta rota.
+
+### O que não é manual
+
+- Validar documento e detectar cadastro duplicado (rotinas já existentes).
+- Consultar e preencher dados disponíveis do CNPJ numérico.
+- Detectar consulta vencida e reconsultar ao abrir a análise editável.
+- Comparar os campos cadastrais com os da fonte.
+- Identificar cadastro não ativo, campos faltantes e divergências.
+- Calcular pendências, prioridade e percentual conferido.
+- Organizar a fila e preparar as próximas ações.
+- Preparar o resumo textual; o usuário apenas solicita o download.
+- Registrar as alterações e impedir gravações concorrentes indevidas.
+- Bloquear início de auditoria quando existe impedimento cadastral conhecido.
+
+### O que continua humano
+
+Informar dados que não existem na fonte (contato, solução e estágio), corrigir divergências, comprovar CPF/vínculo e autenticidade de documentos, avaliar elegibilidade do CNAE/atividade e registrar decisão/justificativa. Leitura de PDFs/OCR e análise por IA não estão implementadas nesta etapa. Nenhuma empresa é aprovada automaticamente.
+
+### Atualizar o banco
+
+Com os arquivos atualizados, preservando `.env.local`, pare a API e rode da raiz:
+
+```sh
+psql -X -h localhost -U postgres -d adtis -f db/self-hosted/10-aplicar-schema.sql
+npm run db:check
+npm run dev
+```
+
+A migração `008_triage_automation.sql` adiciona permissão restrita de atualização de perfil, política RLS e bloqueio de impedimento. Não altera o documento legal nem apaga avaliações. A demonstração hospedada mostra a interface; reconsultas e gravações reais exigem a API conectada ao seu banco.

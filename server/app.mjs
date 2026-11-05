@@ -119,7 +119,9 @@ function uuid(value) {
   );
   return value;
 }
-export function createApp({ allowTestProfiles = false } = {}) {
+export function createApp({ allowTestProfiles = false, registryFetcher } = {}) {
+  if (registryFetcher && process.env.NODE_ENV !== "test")
+    throw Error("Registry test fetcher requires NODE_ENV=test");
   if (allowTestProfiles && process.env.NODE_ENV !== "test")
     throw Error("Test profiles require NODE_ENV=test");
   insist(
@@ -370,7 +372,11 @@ export function createApp({ allowTestProfiles = false } = {}) {
         internal(actor);
         const data = await bodyOf(req);
         shape(data, ["document"]);
-        return reply(res, 200, await lookupCompany(data.document, actor.id));
+        return reply(
+          res,
+          200,
+          await lookupCompany(data.document, actor.id, registryFetcher),
+        );
       }
       const match = path.match(
         /^\/api\/analyses\/([^/]+)(?:\/(scores|transition|flags|comments))?$/,
@@ -438,6 +444,103 @@ export function createApp({ allowTestProfiles = false } = {}) {
                 { version, items, reason },
               );
               return { status: 201, data: { version, revision, items } };
+            }
+            const triageMatch = path.match(
+              /^\/api\/analyses\/([^/]+)\/triage-(refresh|save)$/,
+            );
+            if (triageMatch && req.method === "POST") {
+              const a = await getAnalysis(c, uuid(triageMatch[1]), true);
+              editable(a, actor);
+              version(a, body.revision);
+              insist(
+                a.state === "EM_TRIAGEM" && !a.archived_at,
+                409,
+                "TRIAGE_FROZEN",
+                "A triagem não está editável.",
+              );
+              shape(
+                body,
+                triageMatch[2] === "refresh"
+                  ? ["revision"]
+                  : ["revision", "profile"],
+              );
+              const identity = (
+                await c.query(
+                  "SELECT document_type,document_value,profile FROM startup_legal_identity WHERE startup_id=$1",
+                  [a.startup_id],
+                )
+              ).rows[0];
+              insist(
+                identity,
+                422,
+                "LEGAL_IDENTITY_REQUIRED",
+                "Cadastre primeiro o documento da startup.",
+              );
+              let profile = { ...identity.profile },
+                registry = profile.registry;
+              if (triageMatch[2] === "refresh") {
+                if (identity.document_type === "CNPJ")
+                  registry = (
+                    await lookupCompany(
+                      identity.document_value,
+                      actor.id,
+                      registryFetcher,
+                    )
+                  ).registry;
+                if (registry)
+                  profile = {
+                    ...profile,
+                    registry,
+                    legalName: registry.legalName,
+                    state: registry.state,
+                    foundationDate: registry.foundationDate,
+                  };
+              } else profile = { ...profile, ...cleanProfile(body.profile) };
+              profile.preTriage = preTriage(
+                identity.document_type,
+                profile,
+                registry,
+              );
+              await c.query(
+                "UPDATE startup_legal_identity SET profile=$2 WHERE startup_id=$1",
+                [a.startup_id, profile],
+              );
+              await c.query(
+                "UPDATE analysis SET revision=revision+1,updated_at=now() WHERE id=$1",
+                [a.id],
+              );
+              await event(
+                c,
+                actor,
+                triageMatch[2] === "refresh"
+                  ? "TRIAGE_REFRESHED"
+                  : "TRIAGE_PROFILE_SAVED",
+                a.id,
+                requestId,
+                {
+                  status: a.onboarding.preTriage?.status,
+                  registryStatus: a.onboarding.registry?.status,
+                  cnae: a.onboarding.registry?.cnae,
+                  queriedAt: a.onboarding.registry?.queriedAt,
+                },
+                {
+                  status: profile.preTriage.status,
+                  pendingCount: profile.preTriage.pendingCount,
+                  rulesVersion: profile.preTriage.version,
+                  registryStatus: registry?.status,
+                  cnae: registry?.cnae,
+                  checks: profile.preTriage.checks.map(
+                    ({ code, ok, blocking }) => ({
+                      code,
+                      ok,
+                      blocking: !!blocking,
+                    }),
+                  ),
+                  source: registry?.source || "MANUAL",
+                  queriedAt: registry?.queriedAt,
+                },
+              );
+              return { status: 200, data: await getAnalysis(c, a.id) };
             }
             const identityMatch = path.match(
               /^\/api\/startups\/([^/]+)\/identity$/,
@@ -890,6 +993,15 @@ export function createApp({ allowTestProfiles = false } = {}) {
                       150,
                     ),
                     cnae = text(body.triage.cnae, "CNAE", 100);
+                  if (body.state === "EM_AUDITORIA")
+                    insist(
+                      !["BAIXADA", "INAPTA", "SUSPENSA", "NULA"].includes(
+                        a.onboarding.registry?.status,
+                      ),
+                      422,
+                      "REGISTRY_IMPEDIMENT",
+                      "A consulta indica impedimento cadastral. Atualize a fonte antes de aprovar.",
+                    );
                   if (body.state === "EM_AUDITORIA")
                     insist(
                       companyStatus === "ATIVA",

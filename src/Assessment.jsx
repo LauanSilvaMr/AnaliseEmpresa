@@ -1,4 +1,4 @@
-import { OnboardingSummary } from "./StartupOnboarding";
+import TriageWorkspace from "./TriageWorkspace";
 import React, { useEffect, useState } from "react";
 import {
   ArrowLeft,
@@ -224,7 +224,16 @@ export default function Assessment({
           <div>{message}</div>
         </div>
       )}
-      <OnboardingSummary onboarding={analysis.onboarding} />
+      <TriageWorkspace
+        key={analysis.id}
+        analysis={analysis}
+        editable={canTriage}
+        onBusyChange={setBusy}
+        onUpdated={async (data) => {
+          setAnalysis(data);
+          await onUpdated();
+        }}
+      />
       <LegalIdentityPanel
         analysis={analysis}
         canRegister={canTriage}
@@ -592,6 +601,7 @@ export default function Assessment({
                 </p>
                 <button
                   className="button primary"
+                  disabled={busy}
                   onClick={() =>
                     setAction({ type: "triage", state: "EM_AUDITORIA" })
                   }

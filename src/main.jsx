@@ -1,3 +1,4 @@
+import { TriageQueue } from "./TriageWorkspace";
 import { filterSectorOptions } from "../shared/sectors.mjs";
 import StartupOnboarding from "./StartupOnboarding";
 import CriteriaManager from "./CriteriaManager";
@@ -75,6 +76,7 @@ import {
 } from "./workspace";
 const icons = {
   overview: LayoutDashboard,
+  triage: ClipboardCheck,
   pending: Clock3,
   ranking: Trophy,
   startups: Building2,
@@ -89,6 +91,7 @@ const icons = {
 };
 const names = {
   overview: "Visão geral",
+  triage: "Triagem automatizada",
   pending: "Pendências",
   ranking: "Ranking de maturidade",
   startups: "Startups",
@@ -333,7 +336,7 @@ function App() {
         "overview",
         "ranking",
         "startups",
-        ...(canEdit ? ["pending", "analyses", "documents"] : []),
+        ...(canEdit ? ["triage", "pending", "analyses", "documents"] : []),
         "reports",
       ],
     ],
@@ -586,6 +589,9 @@ function App() {
               favoritesCount={favorites.length}
               viewsCount={views.length}
             />
+          )}
+          {page === "triage" && canEdit && (
+            <TriageQueue items={startups} onOpen={openStartup} />
           )}
           {page === "pending" && canEdit && (
             <PendingPanel items={startups} onOpen={openStartup} />

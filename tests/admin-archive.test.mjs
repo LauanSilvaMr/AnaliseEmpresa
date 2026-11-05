@@ -22,7 +22,28 @@ await test("admin exclusivo: arquivamento, restauração, concorrência, auditor
     await db.query("SET search_path=adtis,pg_catalog");
     const { createApp } = await import("../server/app.mjs");
     ({ pool } = await import("../server/repository.mjs"));
-    server = createApp();
+    process.env.NODE_ENV = "test";
+    let registryState = "ATIVA",
+      providerDown = false;
+    server = createApp({
+      registryFetcher: async () => {
+        if (providerDown) throw Error("timeout");
+        return {
+          ok: true,
+          text: async () =>
+            JSON.stringify({
+              cnpj: "11222333000181",
+              razao_social: "Empresa teste",
+              situacao_cadastral: registryState === "ATIVA" ? 2 : 8,
+              descricao_situacao_cadastral: registryState,
+              cnae_fiscal: 6201501,
+              municipio: "Fortaleza",
+              uf: "CE",
+              data_inicio_atividade: "2020-01-01",
+            }),
+        };
+      },
+    });
     await new Promise((r) => server.listen(0, "127.0.0.1", r));
     const base = `http://127.0.0.1:${server.address().port}/api`;
     let cookie = "";
@@ -150,6 +171,130 @@ await test("admin exclusivo: arquivamento, restauração, concorrência, auditor
         false,
       );
 
+    const initialTriage = (
+      await request("/analyses/" + created.data.analysisId)
+    ).data;
+    const triagePayload = {
+      revision: initialTriage.revision,
+      profile: {
+        contactName: "Responsável ajustado",
+        email: "ajustado@example.com",
+        summary: "Solução demonstrativa com descrição completa para triagem.",
+        stage: "Operação",
+      },
+    };
+    const triageKey = randomUUID();
+    const corrected = await request(
+      "/analyses/" + created.data.analysisId + "/triage-save",
+      "POST",
+      triagePayload,
+      triageKey,
+    );
+    assert.equal(corrected.status, 200, JSON.stringify(corrected.data));
+    assert.equal(corrected.data.onboarding.contactName, "Responsável ajustado");
+    assert.equal(corrected.data.revision, initialTriage.revision + 1);
+    assert.equal(
+      (
+        await request(
+          "/analyses/" + created.data.analysisId + "/triage-save",
+          "POST",
+          triagePayload,
+          triageKey,
+        )
+      ).data.revision,
+      corrected.data.revision,
+    );
+    assert.equal(
+      (
+        await request(
+          "/analyses/" + created.data.analysisId + "/triage-save",
+          "POST",
+          triagePayload,
+        )
+      ).status,
+      409,
+    );
+    const queued = (await request("/startups")).data.items.find(
+      (s) => s.id === created.data.id,
+    );
+    assert.equal(queued.triageSummary.priority, "MEDIA");
+    assert.equal(
+      JSON.stringify((await request("/audit-events")).data).includes(
+        "ajustado@example.com",
+      ),
+      false,
+    );
+    registryState = "BAIXADA";
+    const blockedRefresh = await request(
+      "/analyses/" + created.data.analysisId + "/triage-refresh",
+      "POST",
+      { revision: corrected.data.revision },
+    );
+    assert.equal(
+      blockedRefresh.status,
+      200,
+      JSON.stringify(blockedRefresh.data),
+    );
+    assert.equal(
+      blockedRefresh.data.onboarding.preTriage.status,
+      "IMPEDIMENTO_CADASTRAL",
+    );
+    const blockedDecision = await request(
+      "/analyses/" + created.data.analysisId + "/transition",
+      "POST",
+      {
+        revision: blockedRefresh.data.revision,
+        state: "EM_AUDITORIA",
+        justification: "Tentativa de ignorar impedimento cadastral.",
+        triage: {
+          companyStatus: "ATIVA",
+          legalName: "Empresa teste",
+          cnae: "6201501",
+        },
+      },
+    );
+    assert.equal(blockedDecision.status, 422);
+    const guardClient = await pool.connect();
+    try {
+      await guardClient.query("BEGIN");
+      await guardClient.query(
+        "SELECT set_config('adtis.actor_id','marina',true)",
+      );
+      await assert.rejects(
+        () =>
+          guardClient.query(
+            "UPDATE analysis SET state='EM_AUDITORIA',triage='{\"approved\":true}' WHERE id=$1",
+            [created.data.analysisId],
+          ),
+        (e) => e.code === "23514" && e.message.includes("Registry impediment"),
+      );
+      await guardClient.query("ROLLBACK");
+    } finally {
+      guardClient.release();
+    }
+    providerDown = true;
+    const failure = await request(
+      "/analyses/" + created.data.analysisId + "/triage-refresh",
+      "POST",
+      { revision: blockedRefresh.data.revision },
+    );
+    assert.equal(failure.status, 503);
+    assert.equal(
+      (await request("/analyses/" + created.data.analysisId)).data.revision,
+      blockedRefresh.data.revision,
+    );
+    providerDown = false;
+    registryState = "ATIVA";
+    assert.equal(
+      (
+        await request(
+          "/analyses/" + created.data.analysisId + "/triage-refresh",
+          "POST",
+          { revision: blockedRefresh.data.revision },
+        )
+      ).status,
+      200,
+    );
     const duplicate = await request("/startups", "POST", {
       name: "Duplicada",
       city: "Fictícia",
@@ -192,6 +337,17 @@ await test("admin exclusivo: arquivamento, restauração, concorrência, auditor
       .data;
     assert.equal(cpfAnalysis.legalIdentity.masked, "***.***.***-25");
     assert.equal(cpfAnalysis.legalIdentity.registryStatus, "NAO_CONSULTADO");
+    const cpfRefresh = await request(
+      "/analyses/" + cpf.data.analysisId + "/triage-refresh",
+      "POST",
+      { revision: cpfAnalysis.revision },
+    );
+    assert.equal(cpfRefresh.status, 200);
+    assert.equal(
+      cpfRefresh.data.onboarding.preTriage.requiresHumanReview,
+      true,
+    );
+
     for (const path of [
       "/startups",
       "/analyses",

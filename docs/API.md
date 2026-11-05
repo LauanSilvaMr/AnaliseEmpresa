@@ -140,3 +140,12 @@ Cada item contém `{criterion,dimension,name,description}`: código único de 1 
 `POST /startups` aceita ainda `profile` e `lookupToken`. `profile` contém legalName, contactName, email, phone, website, summary, stage, state e foundationDate. Quando enviado, contato, e-mail, estágio e descrição de ao menos 30 caracteres são obrigatórios. `lookupToken` prova uma consulta do mesmo documento/autor nos últimos 20 minutos; sem ele a situação permanece não consultada. A pré-triagem é calculada no servidor e não aceita aprovação informada pelo cliente. `GET /analyses/{id}` inclui `onboarding` privado. Veja [CADASTRO-E-AUTOMACAO.md](CADASTRO-E-AUTOMACAO.md).
 
 O campo `sector` no cadastro agora aceita o catálogo amplo de `shared/sectors.mjs` e setores personalizados, com 2 a 80 caracteres e ao menos uma letra. Nomes conhecidos são normalizados; controles e marcação HTML são rejeitados. As quatro opções legadas continuam válidas. O setor de negócio não substitui o CNAE cadastral.
+
+
+## Atualizar triagem existente
+
+`POST /analyses/{id}/triage-refresh` recebe `{revision}`. Só o autor alocado, com startup ativa em EM_TRIAGEM, pode executá-la. Para CNPJ, reconsulta a fonte e atualiza razão social, UF, abertura e snapshot; para CPF, apenas recalcula as pendências sem consulta externa. Não altera notas nem aprova a análise.
+
+`POST /analyses/{id}/triage-save` recebe `{revision,profile}` com os mesmos campos privados do cadastro. Corrige dados e recalcula as conferências, preservando o snapshot externo (o cliente não pode fornecer `registry`). Ambas exigem sessão, Origin, Idempotency-Key e versão atual. Conflitos retornam 409; erros de fonte preservam os dados. Eventos `TRIAGE_REFRESHED` e `TRIAGE_PROFILE_SAVED` guardam resultados sem contatos. O parâmetro `registryFetcher` da factory HTTP é exclusivo de NODE_ENV=test, nunca uma configuração de usuário.
+
+A lista interna de startups inclui `triageSummary` somente em EM_TRIAGEM: status, priority, pendingCount e completion. A análise interna contém o detalhamento, próximas ações e tarefas humanas. O acesso a dados privados continua sujeito ao RLS.

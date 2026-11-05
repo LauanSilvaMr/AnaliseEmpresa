@@ -1,0 +1,349 @@
+import React, { useEffect, useRef, useState } from "react";
+import {
+  RefreshCw,
+  Save,
+  Download,
+  ClipboardCheck,
+  Search,
+} from "lucide-react";
+import { api, staticPreview } from "./api";
+import { freshRegistry } from "../shared/triage.mjs";
+import { OnboardingSummary } from "./StartupOnboarding";
+export default function TriageWorkspace({
+  analysis,
+  editable,
+  onUpdated,
+  onBusyChange,
+}) {
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [editing, setEditing] = useState(false),
+    [fields, setFields] = useState({}),
+    [message, setMessage] = useState("");
+  useEffect(() => {
+    onBusyChange?.(busy);
+  }, [busy, onBusyChange]);
+  const attempted = useRef(false);
+  const p = analysis.onboarding || {},
+    t = p.preTriage;
+  async function run(action, profile) {
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const updated = await api(`/analyses/${analysis.id}/triage-${action}`, {
+        method: "POST",
+        body: { revision: analysis.revision, ...(profile ? { profile } : {}) },
+      });
+      await onUpdated(updated);
+      setEditing(false);
+      setMessage(
+        action === "refresh"
+          ? "Conferências atualizadas. Revise as pendências e registre a decisão."
+          : "Cadastro corrigido e pendências recalculadas.",
+      );
+    } catch (e) {
+      if (e.code === "STALE_REVISION") {
+        try {
+          await onUpdated(await api("/analyses/" + analysis.id));
+        } catch {}
+      }
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  useEffect(() => {
+    if (
+      !attempted.current &&
+      editable &&
+      analysis.legalIdentity?.registered &&
+      analysis.legalIdentity.type === "CNPJ" &&
+      !freshRegistry(p.registry) &&
+      !staticPreview
+    ) {
+      attempted.current = true;
+      run("refresh");
+    }
+  }, [analysis.id, editable]);
+  function download() {
+    const text = [
+      "RESUMO DE TRIAGEM",
+      analysis.name,
+      `Estado: ${analysis.state}`,
+      `Versão da análise: ${analysis.revision}`,
+      `Fonte: ${p.registry?.source || "Sem consulta externa"}`,
+      `Consulta: ${p.registry?.queriedAt || "Pendente"}`,
+      `Regras: ${t?.version || "Sem regras"}`,
+      t?.summary || "Pendente",
+      ...(t?.checks || []).map(
+        (c) =>
+          `${c.ok ? "OK" : c.blocking ? "IMPEDIMENTO" : "PENDENTE"}: ${c.label}`,
+      ),
+      "TAREFAS HUMANAS",
+      ...(t?.manualTasks || []),
+    ].join("\n");
+    const u = URL.createObjectURL(
+      new Blob([text], { type: "text/plain;charset=utf-8" }),
+    );
+    const a = document.createElement("a");
+    a.href = u;
+    a.download = "triagem-" + analysis.id + ".txt";
+    a.click();
+    URL.revokeObjectURL(u);
+  }
+  const input = (k) => ({
+    value: fields[k] || "",
+    onChange: (e) => setFields({ ...fields, [k]: e.target.value }),
+  });
+  return (
+    <div className="triage-workspace">
+      <section className="card">
+        <div className="card-heading">
+          <div>
+            <h2>
+              <ClipboardCheck size={18} /> Central de triagem
+            </h2>
+            <p>
+              Conferências automáticas e decisão rastreável. Consultas vencem
+              após sete dias.
+            </p>
+          </div>
+          <span className="badge neutral">{t?.completion ?? 0}% conferido</span>
+        </div>
+        <div className="triage-actions">
+          <button
+            className="button secondary"
+            disabled={
+              !editable ||
+              busy ||
+              staticPreview ||
+              !analysis.legalIdentity?.registered
+            }
+            onClick={() => run("refresh")}
+          >
+            <RefreshCw size={15} />
+            {busy
+              ? "Atualizando…"
+              : analysis.legalIdentity?.type === "CPF"
+                ? "Recalcular pendências"
+                : "Reconsultar CNPJ"}
+          </button>
+          <button
+            className="button secondary"
+            disabled={
+              !editable ||
+              busy ||
+              staticPreview ||
+              !analysis.legalIdentity?.registered
+            }
+            onClick={() => {
+              setFields(
+                Object.fromEntries(
+                  [
+                    "legalName",
+                    "contactName",
+                    "email",
+                    "phone",
+                    "website",
+                    "summary",
+                    "stage",
+                    "state",
+                    "foundationDate",
+                  ].map((k) => [k, p[k] || ""]),
+                ),
+              );
+              setEditing(!editing);
+            }}
+          >
+            Corrigir cadastro
+          </button>
+          <button className="button secondary" onClick={download} disabled={!t}>
+            <Download size={15} />
+            Baixar resumo
+          </button>
+        </div>
+        {staticPreview && (
+          <p className="form-note">
+            Consultas e correções exigem a API conectada ao banco.
+          </p>
+        )}
+        {error && (
+          <div className="workflow-alert error" role="alert">
+            {error} Os dados anteriores foram preservados.
+          </div>
+        )}
+        {message && (
+          <p className="form-note" role="status">
+            {message}
+          </p>
+        )}
+        {editing && (
+          <form
+            className="startup-form triage-edit"
+            onSubmit={(e) => {
+              e.preventDefault();
+              run("save", fields);
+            }}
+          >
+            <label>
+              Razão social
+              <input maxLength={160} {...input("legalName")} />
+            </label>
+            <div className="onboarding-grid">
+              <label>
+                Responsável
+                <input maxLength={100} {...input("contactName")} />
+              </label>
+              <label>
+                E-mail
+                <input type="email" maxLength={160} {...input("email")} />
+              </label>
+              <label>
+                Telefone
+                <input maxLength={30} {...input("phone")} />
+              </label>
+              <label>
+                UF
+                <input maxLength={2} pattern="[A-Z]{2}" {...input("state")} />
+              </label>
+              <label>
+                Site
+                <input type="url" maxLength={250} {...input("website")} />
+              </label>
+              <label>
+                Data de abertura
+                <input type="date" {...input("foundationDate")} />
+              </label>
+            </div>
+            <label>
+              Estágio
+              <select {...input("stage")}>
+                <option value="">Pendente</option>
+                {["Ideação", "Validação", "Operação", "Tração", "Escala"].map(
+                  (s) => (
+                    <option key={s}>{s}</option>
+                  ),
+                )}
+              </select>
+            </label>
+            <label>
+              Descrição da solução
+              <textarea rows={3} maxLength={2000} {...input("summary")} />
+            </label>
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="button secondary"
+                disabled={busy}
+                onClick={() => setEditing(false)}
+              >
+                Cancelar
+              </button>
+              <button className="button primary" disabled={busy}>
+                <Save size={15} />
+                Salvar e recalcular
+              </button>
+            </div>
+          </form>
+        )}
+      </section>
+      <OnboardingSummary onboarding={p} />
+      {t && (
+        <section className="card triage-next-actions">
+          <h3>Próximas ações preparadas pelo sistema</h3>
+          <p>{t.summary}</p>
+          {t.nextActions?.length > 0 && (
+            <ul>
+              {t.nextActions.map((a) => (
+                <li key={a}>{a}</li>
+              ))}
+            </ul>
+          )}
+          <h3>Conferências humanas obrigatórias</h3>
+          <ul>
+            {t.manualTasks?.map((a) => (
+              <li key={a}>{a}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}
+export function TriageQueue({ items, onOpen }) {
+  const [query, setQuery] = useState(""),
+    [status, setStatus] = useState("");
+  const priority = { ALTA: 0, MEDIA: 1, BAIXA: 2 };
+  const list = items
+    .filter(
+      (s) =>
+        s.state === "EM_TRIAGEM" &&
+        s.name
+          .toLocaleLowerCase("pt-BR")
+          .includes(query.toLocaleLowerCase("pt-BR")) &&
+        (!status || (s.triageSummary?.status || "PENDENCIAS") === status),
+    )
+    .sort(
+      (a, b) =>
+        (priority[a.triageSummary?.priority] ?? 1) -
+          (priority[b.triageSummary?.priority] ?? 1) ||
+        a.name.localeCompare(b.name, "pt-BR"),
+    );
+  return (
+    <section className="card">
+      <div className="card-heading">
+        <div>
+          <h2>Fila de triagem</h2>
+          <p>
+            Impedimentos primeiro, seguidos das pendências e cadastros prontos
+            para decisão.
+          </p>
+        </div>
+        <span className="badge neutral">{list.length} startups</span>
+      </div>
+      <div className="triage-actions">
+        <label>
+          <Search size={15} />
+          <input
+            aria-label="Buscar startup na triagem"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Buscar startup…"
+          />
+        </label>
+        <select
+          aria-label="Filtrar situação da triagem"
+          value={status}
+          onChange={(e) => setStatus(e.target.value)}
+        >
+          <option value="">Todas as situações</option>
+          <option value="IMPEDIMENTO_CADASTRAL">Impedimentos</option>
+          <option value="PENDENCIAS">Pendências</option>
+          <option value="PRONTA_PARA_REVISAO">Prontas para decisão</option>
+        </select>
+      </div>
+      <div className="triage-queue">
+        {list.map((s) => (
+          <button key={s.id} onClick={() => onOpen(s)}>
+            <div>
+              <strong>{s.name}</strong>
+              <small>
+                {s.sector} · {s.city}
+              </small>
+            </div>
+            <span>
+              {s.triageSummary?.status === "IMPEDIMENTO_CADASTRAL"
+                ? "Impedimento"
+                : s.triageSummary?.status === "PRONTA_PARA_REVISAO"
+                  ? "Pronta para decisão"
+                  : `${s.triageSummary?.pendingCount ?? "—"} pendências`}
+            </span>
+            <b>{s.triageSummary?.completion ?? 0}%</b>
+          </button>
+        ))}
+        {!list.length && <p>Nenhuma startup encontrada nesta situação.</p>}
+      </div>
+    </section>
+  );
+}

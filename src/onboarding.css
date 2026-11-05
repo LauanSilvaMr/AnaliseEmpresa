@@ -188,3 +188,92 @@
 .startup-form .sector-picker .sector-custom-label {
   margin-top: 14px;
 }
+/* Triage tools retain the existing dashboard layout. */
+.triage-workspace {
+  display: grid;
+  gap: 18px;
+  margin-bottom: 22px;
+}
+.triage-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 0 22px 20px;
+}
+.triage-actions label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.triage-actions input,
+.triage-actions select {
+  border: 1px solid #cbded7;
+  border-radius: 8px;
+  padding: 10px;
+  background: #fff;
+  font: inherit;
+  color: #3d6457;
+}
+.triage-workspace .form-note {
+  margin: 0 22px 20px;
+}
+.triage-edit {
+  padding: 0 22px 22px;
+}
+.triage-edit textarea {
+  width: 100%;
+  border: 1px solid #cbded7;
+  border-radius: 8px;
+  padding: 12px;
+  font: inherit;
+}
+.triage-next-actions {
+  padding: 22px;
+  font-size: 13px;
+  line-height: 1.8;
+}
+.triage-next-actions h3 {
+  font-size: 14px;
+}
+.triage-next-actions p {
+  color: #58716e;
+  margin: 10px 0;
+}
+.triage-next-actions ul {
+  padding-left: 20px;
+  color: #58716e;
+}
+.triage-queue {
+  padding: 0 22px 22px;
+}
+.triage-queue > button {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  width: 100%;
+  text-align: left;
+  padding: 16px 0;
+  border-top: 1px solid #e5ece4;
+}
+.triage-queue > button:hover {
+  background: #f3f8f4;
+}
+.triage-queue > button > div {
+  flex: 1;
+}
+.triage-queue strong {
+  font-size: 13px;
+  display: block;
+}
+.triage-queue small {
+  display: block;
+  font-size: 11px;
+  color: #718477;
+  margin-top: 6px;
+}
+.triage-queue > button > span,
+.triage-queue b {
+  font-size: 12px;
+  color: #4c745f;
+}

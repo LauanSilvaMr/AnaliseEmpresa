@@ -18,10 +18,24 @@ test("valida contatos e URLs e distingue impedimentos de pendências", () => {
   assert.throws(() => cleanProfile({ website: "javascript:alert(1)" }));
   assert.equal(preTriage("CPF", p).status, "PENDENCIAS");
   assert.equal(
-    preTriage("CNPJ", p, { status: "BAIXADA" }).status,
+    preTriage("CNPJ", p, {
+      status: "BAIXADA",
+      queriedAt: new Date().toISOString(),
+    }).status,
     "IMPEDIMENTO_CADASTRAL",
   );
-  const triage = preTriage("CNPJ", p, { status: "ATIVA", cnae: "123" });
+  const triage = preTriage(
+    "CNPJ",
+    { ...p, legalName: "Empresa", state: "CE", foundationDate: "2020-01-01" },
+    {
+      status: "ATIVA",
+      cnae: "1234567",
+      queriedAt: new Date().toISOString(),
+      legalName: "Empresa",
+      state: "CE",
+      foundationDate: "2020-01-01",
+    },
+  );
   assert.equal(triage.status, "PRONTA_PARA_REVISAO");
   assert.equal(triage.approved, false);
 });

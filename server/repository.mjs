@@ -1,3 +1,4 @@
+import { evaluateTriage } from "../shared/triage.mjs";
 import pg from "pg";
 import { randomUUID, createHash } from "node:crypto";
 import { connection } from "./config.mjs";
@@ -100,7 +101,7 @@ export async function event(
 }
 export async function startups(c, archived = false) {
   const r = await c.query(
-    `SELECT s.*,a.id analysis_id,a.state analysis_state,a.revision,a.assigned_to,a.result,a.updated_at AS analysis_updated_at,(SELECT count(*)::int FROM red_flag f WHERE f.analysis_id=a.id AND NOT f.resolved) AS analysis_flags FROM startup s LEFT JOIN analysis a ON a.startup_id=s.id AND a.state<>'SUBSTITUIDA' WHERE (s.archived_at IS NOT NULL)=$1 ORDER BY (s.payload->>'state'='PUBLICADA') DESC,(s.payload->>'index')::integer DESC NULLS LAST,s.created_at,s.id`,
+    `SELECT s.*,a.id analysis_id,a.state analysis_state,a.revision,a.assigned_to,a.result,a.updated_at AS analysis_updated_at,li.profile AS onboarding_private,li.document_type AS identity_type,(SELECT count(*)::int FROM red_flag f WHERE f.analysis_id=a.id AND NOT f.resolved) AS analysis_flags FROM startup s LEFT JOIN analysis a ON a.startup_id=s.id AND a.state<>'SUBSTITUIDA' LEFT JOIN startup_legal_identity li ON li.startup_id=s.id WHERE (s.archived_at IS NOT NULL)=$1 ORDER BY (s.payload->>'state'='PUBLICADA') DESC,(s.payload->>'index')::integer DESC NULLS LAST,s.created_at,s.id`,
     [archived],
   );
   return r.rows.map((row) => ({
@@ -115,6 +116,22 @@ export async function startups(c, archived = false) {
     dimensions:
       row.result?.dimensions?.map((d) => d.index) ?? row.payload.dimensions,
     flags: row.analysis_id ? row.analysis_flags : row.payload.flags,
+    triageSummary:
+      row.identity_type && row.analysis_state === "EM_TRIAGEM"
+        ? (() => {
+            const t = evaluateTriage(
+              row.identity_type,
+              row.onboarding_private,
+              row.onboarding_private?.registry,
+            );
+            return {
+              status: t.status,
+              priority: t.priority,
+              pendingCount: t.pendingCount,
+              completion: t.completion,
+            };
+          })()
+        : null,
     analysisId: row.analysis_id,
     revision: row.revision,
     assignedTo: row.assigned_to,
@@ -164,7 +181,19 @@ export async function getAnalysis(c, id, lock = false) {
   return {
     ...a,
     legalIdentity: legalIdentitySummary(identity),
-    onboarding: identity?.profile || {},
+    onboarding: identity
+      ? {
+          ...identity.profile,
+          preTriage:
+            a.state === "EM_TRIAGEM"
+              ? evaluateTriage(
+                  identity.document_type,
+                  identity.profile,
+                  identity.profile?.registry,
+                )
+              : identity.profile.preTriage,
+        }
+      : {},
     catalog,
     scores: catalog.map(
       (item) =>

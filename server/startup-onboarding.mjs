@@ -1,3 +1,4 @@
+import { evaluateTriage } from "../shared/triage.mjs";
 import { randomUUID } from "node:crypto";
 import { insist, DomainError } from "./domain.mjs";
 import { validateLegalIdentity } from "./legal-identity.mjs";
@@ -111,59 +112,7 @@ export function cleanProfile(input = {}) {
   );
   return p;
 }
-export function preTriage(type, profile, registry = null) {
-  const checks = [
-    {
-      code: "REGISTRY",
-      ok: !!registry,
-      label: registry
-        ? "Consulta cadastral registrada"
-        : type === "CPF"
-          ? "CPF e vínculo legal exigem verificação manual"
-          : "Consulta cadastral pendente",
-    },
-    {
-      code: "ACTIVE",
-      ok: registry?.status === "ATIVA",
-      blocking: !!registry && registry.status !== "ATIVA",
-      label: registry
-        ? `Situação cadastral: ${registry.status}`
-        : "Situação cadastral não verificada",
-    },
-    {
-      code: "CONTACT",
-      ok: !!(profile.contactName && profile.email),
-      label: "Responsável e e-mail de contato",
-    },
-    {
-      code: "DESCRIPTION",
-      ok: profile.summary.length >= 30,
-      label: "Descrição da solução com ao menos 30 caracteres",
-    },
-    {
-      code: "STAGE",
-      ok: !!profile.stage,
-      label: "Estágio do negócio informado",
-    },
-    {
-      code: "CNAE",
-      ok: !!registry?.cnae,
-      label: "CNAE disponível para avaliar enquadramento",
-    },
-  ];
-  return {
-    version: "triage-1",
-    status: checks.some((c) => c.blocking)
-      ? "IMPEDIMENTO_CADASTRAL"
-      : checks.every((c) => c.ok)
-        ? "PRONTA_PARA_REVISAO"
-        : "PENDENCIAS",
-    checks,
-    approved: false,
-    requiresHumanReview: true,
-    generatedAt: new Date().toISOString(),
-  };
-}
+export const preTriage = evaluateTriage;
 export async function lookupCompany(document, actorId, fetcher = fetch) {
   const { document: cnpj } = validateLegalIdentity("CNPJ", document);
   const minute = Math.floor(Date.now() / 60000);
