@@ -26,11 +26,24 @@ test("valida contatos e URLs e distingue impedimentos de pendências", () => {
   );
   const triage = preTriage(
     "CNPJ",
-    { ...p, legalName: "Empresa", state: "CE", foundationDate: "2020-01-01" },
+    {
+      ...p,
+      evidence: [
+        { type: "CONSTITUICAO", status: "VALIDADO" },
+        { type: "VINCULO", status: "VALIDADO" },
+      ],
+      legalName: "Empresa",
+      state: "CE",
+      foundationDate: "2020-01-01",
+    },
     {
       status: "ATIVA",
       cnae: "1234567",
       queriedAt: new Date().toISOString(),
+      evidence: [
+        { type: "CONSTITUICAO", status: "VALIDADO" },
+        { type: "VINCULO", status: "VALIDADO" },
+      ],
       legalName: "Empresa",
       state: "CE",
       foundationDate: "2020-01-01",

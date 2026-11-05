@@ -348,6 +348,99 @@ await test("admin exclusivo: arquivamento, restauração, concorrência, auditor
       true,
     );
 
+    const evidencePayload = {
+      type: "VINCULO",
+      title: "Comprovante restrito",
+      reference: "Pasta privada de teste",
+      status: "RECEBIDO",
+      validUntil: "",
+      note: "",
+    };
+    const addedEvidence = await request(
+      "/analyses/" + cpf.data.analysisId + "/triage-evidence",
+      "POST",
+      {
+        revision: cpfRefresh.data.revision,
+        action: "add",
+        evidence: evidencePayload,
+      },
+    );
+    assert.equal(addedEvidence.status, 200, JSON.stringify(addedEvidence.data));
+    const evidenceId = addedEvidence.data.onboarding.evidence[0].id;
+    const expiredEvidence = await request(
+      "/analyses/" + cpf.data.analysisId + "/triage-evidence",
+      "POST",
+      {
+        revision: addedEvidence.data.revision,
+        action: "update",
+        id: evidenceId,
+        evidence: {
+          ...evidencePayload,
+          status: "VALIDADO",
+          validUntil: "2020-01-01",
+        },
+      },
+    );
+    assert.equal(expiredEvidence.status, 200);
+    assert.equal(
+      expiredEvidence.data.onboarding.preTriage.documents.expired,
+      1,
+    );
+    const archivedEvidence = await request(
+      "/analyses/" + cpf.data.analysisId + "/triage-evidence",
+      "POST",
+      {
+        revision: expiredEvidence.data.revision,
+        action: "archive",
+        id: evidenceId,
+      },
+    );
+    assert.equal(archivedEvidence.data.onboarding.preTriage.documents.total, 0);
+    const restoredEvidence = await request(
+      "/analyses/" + cpf.data.analysisId + "/triage-evidence",
+      "POST",
+      {
+        revision: archivedEvidence.data.revision,
+        action: "restore",
+        id: evidenceId,
+      },
+    );
+    assert.equal(restoredEvidence.data.onboarding.preTriage.documents.total, 1);
+    assert.equal(
+      (
+        await request(
+          "/analyses/" + cpf.data.analysisId + "/triage-evidence",
+          "POST",
+          {
+            revision: restoredEvidence.data.revision,
+            action: "add",
+            evidence: { ...evidencePayload, reference: "javascript:alert(1)" },
+          },
+        )
+      ).status,
+      422,
+    );
+    assert.equal(
+      (
+        await request(
+          "/analyses/" + cpf.data.analysisId + "/triage-evidence",
+          "POST",
+          {
+            revision: cpfRefresh.data.revision,
+            action: "archive",
+            id: evidenceId,
+          },
+        )
+      ).status,
+      409,
+    );
+    assert.equal(
+      JSON.stringify((await request("/audit-events")).data).includes(
+        "Pasta privada de teste",
+      ),
+      false,
+    );
+
     for (const path of [
       "/startups",
       "/analyses",

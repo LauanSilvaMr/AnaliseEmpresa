@@ -10,6 +10,10 @@ const profile = {
   stage: "Operação",
   state: "CE",
   foundationDate: "2020-01-01",
+  evidence: [
+    { type: "CONSTITUICAO", status: "VALIDADO" },
+    { type: "VINCULO", status: "VALIDADO" },
+  ],
 };
 const registry = {
   legalName: "Empresa S.A.",

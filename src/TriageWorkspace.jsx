@@ -1,3 +1,4 @@
+import TriageEvidence from "./TriageEvidence";
 import React, { useEffect, useRef, useState } from "react";
 import {
   RefreshCw,
@@ -254,6 +255,12 @@ export default function TriageWorkspace({
         )}
       </section>
       <OnboardingSummary onboarding={p} />
+      <TriageEvidence
+        analysis={analysis}
+        editable={editable && !busy}
+        onUpdated={onUpdated}
+        onBusyChange={setBusy}
+      />
       {t && (
         <section className="card triage-next-actions">
           <h3>Próximas ações preparadas pelo sistema</h3>

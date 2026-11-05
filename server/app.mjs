@@ -1,3 +1,4 @@
+import { validateEvidence } from "../shared/triage-evidence.mjs";
 import { normalizeSector } from "../shared/sectors.mjs";
 import {
   cleanProfile,
@@ -446,7 +447,7 @@ export function createApp({ allowTestProfiles = false, registryFetcher } = {}) {
               return { status: 201, data: { version, revision, items } };
             }
             const triageMatch = path.match(
-              /^\/api\/analyses\/([^/]+)\/triage-(refresh|save)$/,
+              /^\/api\/analyses\/([^/]+)\/triage-(refresh|save|evidence)$/,
             );
             if (triageMatch && req.method === "POST") {
               const a = await getAnalysis(c, uuid(triageMatch[1]), true);
@@ -462,7 +463,9 @@ export function createApp({ allowTestProfiles = false, registryFetcher } = {}) {
                 body,
                 triageMatch[2] === "refresh"
                   ? ["revision"]
-                  : ["revision", "profile"],
+                  : triageMatch[2] === "save"
+                    ? ["revision", "profile"]
+                    : ["revision", "action", "id", "evidence"],
               );
               const identity = (
                 await c.query(
@@ -478,7 +481,88 @@ export function createApp({ allowTestProfiles = false, registryFetcher } = {}) {
               );
               let profile = { ...identity.profile },
                 registry = profile.registry;
-              if (triageMatch[2] === "refresh") {
+              let evidenceEvent = null,
+                evidenceMeta = null;
+              if (triageMatch[2] === "evidence") {
+                insist(
+                  ["add", "update", "archive", "restore"].includes(body.action),
+                  422,
+                  "INVALID_EVIDENCE_ACTION",
+                  "Ação de documento inválida.",
+                );
+                const records = [...(profile.evidence || [])];
+                let record;
+                if (body.action === "add") {
+                  insist(
+                    records.length < 200,
+                    422,
+                    "EVIDENCE_LIMIT",
+                    "Limite de 200 referências por cadastro.",
+                  );
+                  let clean;
+                  try {
+                    clean = validateEvidence(body.evidence);
+                  } catch (e) {
+                    throw new DomainError(422, "INVALID_EVIDENCE", e.message);
+                  }
+                  record = {
+                    ...clean,
+                    id: randomUUID(),
+                    createdBy: actor.id,
+                    createdAt: new Date().toISOString(),
+                  };
+                  records.push(record);
+                } else {
+                  const index = records.findIndex((e) => e.id === body.id);
+                  insist(
+                    index >= 0,
+                    404,
+                    "NOT_FOUND",
+                    "Referência não encontrada.",
+                  );
+                  record = { ...records[index] };
+                  if (body.action === "update") {
+                    insist(
+                      !record.archivedAt,
+                      409,
+                      "EVIDENCE_ARCHIVED",
+                      "Restaure a referência antes de editar.",
+                    );
+                    let clean;
+                    try {
+                      clean = validateEvidence(body.evidence);
+                    } catch (e) {
+                      throw new DomainError(422, "INVALID_EVIDENCE", e.message);
+                    }
+                    record = { ...record, ...clean };
+                  } else {
+                    insist(
+                      body.action === "archive"
+                        ? !record.archivedAt
+                        : !!record.archivedAt,
+                      409,
+                      "EVIDENCE_STATE",
+                      "A referência já está nesse estado.",
+                    );
+                    record.archivedAt =
+                      body.action === "archive"
+                        ? new Date().toISOString()
+                        : null;
+                  }
+                  record.updatedAt = new Date().toISOString();
+                  record.updatedBy = actor.id;
+                  records[index] = record;
+                }
+                profile.evidence = records;
+                evidenceEvent = "TRIAGE_EVIDENCE_" + body.action.toUpperCase();
+                evidenceMeta = {
+                  id: record.id,
+                  type: record.type,
+                  status: record.status,
+                  validUntil: record.validUntil,
+                  archived: !!record.archivedAt,
+                };
+              } else if (triageMatch[2] === "refresh") {
                 if (identity.document_type === "CNPJ")
                   registry = (
                     await lookupCompany(
@@ -512,9 +596,10 @@ export function createApp({ allowTestProfiles = false, registryFetcher } = {}) {
               await event(
                 c,
                 actor,
-                triageMatch[2] === "refresh"
-                  ? "TRIAGE_REFRESHED"
-                  : "TRIAGE_PROFILE_SAVED",
+                evidenceEvent ||
+                  (triageMatch[2] === "refresh"
+                    ? "TRIAGE_REFRESHED"
+                    : "TRIAGE_PROFILE_SAVED"),
                 a.id,
                 requestId,
                 {
@@ -527,6 +612,7 @@ export function createApp({ allowTestProfiles = false, registryFetcher } = {}) {
                   status: profile.preTriage.status,
                   pendingCount: profile.preTriage.pendingCount,
                   rulesVersion: profile.preTriage.version,
+                  evidence: evidenceMeta,
                   registryStatus: registry?.status,
                   cnae: registry?.cnae,
                   checks: profile.preTriage.checks.map(

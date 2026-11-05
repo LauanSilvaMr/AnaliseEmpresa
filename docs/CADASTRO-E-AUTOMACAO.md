@@ -79,3 +79,13 @@ npm run dev
 ```
 
 A migração `008_triage_automation.sql` adiciona permissão restrita de atualização de perfil, política RLS e bloqueio de impedimento. Não altera o documento legal nem apaga avaliações. A demonstração hospedada mostra a interface; reconsultas e gravações reais exigem a API conectada ao seu banco.
+
+## Referências de documentos na triagem
+
+A central permite registrar tipo, título, origem/localização, situação de conferência, validade e observação. São referências privadas; não há upload, leitura de conteúdo, OCR nem consulta automática dos links. “Conferido por mim” é uma declaração humana. A interface não abre nem busca URLs automaticamente.
+
+As regras `triage-3` acrescentam conferência de referências e validade. Para CNPJ, o resumo indica se constituição e vínculo foram registrados como conferidos; para CPF, verifica vínculo. Isso organiza pendências, sem certificar autenticidade ou substituir decisão jurídica. Documentos vencidos e arquivados não atendem essa conferência. Datas de validade são avaliadas na zona America/Fortaleza.
+
+As referências podem ser editadas, arquivadas e restauradas durante EM_TRIAGEM pelo responsável alocado. Arquivar preserva o registro. Todas as ações incrementam a revisão da análise e geram auditoria sem copiar título, localização ou observações privadas. Não há migração nova: usa o perfil privado da migração 008. Listagens e ranking continuam sem expor as referências.
+
+`POST /analyses/{id}/triage-evidence` recebe `{revision,action,id?,evidence?}`. Ações: add, update, archive e restore. evidence contém type (CONSTITUICAO/VINCULO/SOLUCAO/REGULATORIO/OUTRO), title (3–120), reference (3–1000), status (RECEBIDO/VALIDADO), validUntil (data opcional) e note (até 1000). Exige sessão, Origin e Idempotency-Key. Limite de 200 registros incluindo arquivados; URLs com credenciais ou protocolos não HTTP/HTTPS são recusadas. Localizações textuais são permitidas.

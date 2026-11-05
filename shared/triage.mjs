@@ -1,3 +1,4 @@
+import { evidenceStats } from "./triage-evidence.mjs";
 const knownInactive = ["BAIXADA", "INAPTA", "SUSPENSA", "NULA"];
 export const TRIAGE_MAX_AGE_DAYS = 7;
 export function freshRegistry(registry, now = Date.now()) {
@@ -20,6 +21,7 @@ export function evaluateTriage(
   registry = null,
   now = Date.now(),
 ) {
+  const documents = evidenceStats(profile.evidence || [], type, now);
   const fresh = freshRegistry(registry, now),
     checked = (code, label, ok, extra = {}) => ({
       code,
@@ -86,6 +88,21 @@ export function evaluateTriage(
         profile.foundationDate === registry.foundationDate,
     ),
   ];
+  checks.push(
+    checked(
+      "DOCUMENTS",
+      type === "CPF"
+        ? "Vínculo do responsável conferido"
+        : "Referências de constituição e vínculo conferidas",
+      documents.missing.length === 0,
+      { automatic: false },
+    ),
+    checked(
+      "DOCUMENT_VALIDITY",
+      "Referências registradas dentro da validade",
+      documents.expired === 0,
+    ),
+  );
   const blocking = checks.filter((c) => c.blocking),
     pending = checks.filter((c) => !c.ok && !c.blocking),
     passed = checks.filter((c) => c.ok).length;
@@ -105,10 +122,11 @@ export function evaluateTriage(
     ),
   ];
   return {
-    version: "triage-2",
+    version: "triage-3",
     status,
     priority: blocking.length ? "ALTA" : pending.length ? "MEDIA" : "BAIXA",
     checks,
+    documents,
     passed,
     total: checks.length,
     pendingCount: pending.length + blocking.length,
