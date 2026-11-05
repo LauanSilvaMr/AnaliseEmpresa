@@ -1,4 +1,6 @@
 import { formatPhone } from "../shared/input-masks.mjs";
+import { triageRows } from "../shared/workbench.mjs";
+import { downloadCsv } from "./csv";
 import TriageEvidence from "./TriageEvidence";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -254,7 +256,12 @@ export default function TriageWorkspace({
               </label>
               <label>
                 Telefone
-                <input maxLength={30} {...input("phone")} />
+                <input
+                  type="tel"
+                  inputMode="tel"
+                  maxLength={30}
+                  {...input("phone")}
+                />
               </label>
               <label>
                 UF
@@ -333,23 +340,10 @@ export default function TriageWorkspace({
 }
 export function TriageQueue({ items, onOpen }) {
   const [query, setQuery] = useState(""),
-    [status, setStatus] = useState("");
-  const priority = { ALTA: 0, MEDIA: 1, BAIXA: 2 };
-  const list = items
-    .filter(
-      (s) =>
-        s.state === "EM_TRIAGEM" &&
-        s.name
-          .toLocaleLowerCase("pt-BR")
-          .includes(query.toLocaleLowerCase("pt-BR")) &&
-        (!status || (s.triageSummary?.status || "PENDENCIAS") === status),
-    )
-    .sort(
-      (a, b) =>
-        (priority[a.triageSummary?.priority] ?? 1) -
-          (priority[b.triageSummary?.priority] ?? 1) ||
-        a.name.localeCompare(b.name, "pt-BR"),
-    );
+    [status, setStatus] = useState(""),
+    [priority, setPriority] = useState("");
+  const list = triageRows(items, query, status, priority);
+  const all = items.filter((s) => s.state === "EM_TRIAGEM");
   return (
     <section className="card">
       <div className="card-heading">
@@ -362,6 +356,31 @@ export function TriageQueue({ items, onOpen }) {
         </div>
         <span className="badge neutral">{list.length} startups</span>
       </div>
+      <div className="report-kpis">
+        <span>
+          <b>{all.length}</b> na fila completa
+        </span>
+        <span>
+          <b>
+            {
+              all.filter(
+                (s) => s.triageSummary?.status === "IMPEDIMENTO_CADASTRAL",
+              ).length
+            }
+          </b>{" "}
+          com impedimento
+        </span>
+        <span>
+          <b>
+            {
+              all.filter(
+                (s) => s.triageSummary?.status === "PRONTA_PARA_REVISAO",
+              ).length
+            }
+          </b>{" "}
+          prontas para decisão humana
+        </span>
+      </div>
       <div className="triage-actions">
         <label>
           <Search size={15} />
@@ -369,7 +388,7 @@ export function TriageQueue({ items, onOpen }) {
             aria-label="Buscar startup na triagem"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar startup…"
+            placeholder="Startup, setor ou cidade…"
           />
         </label>
         <select
@@ -382,6 +401,45 @@ export function TriageQueue({ items, onOpen }) {
           <option value="PENDENCIAS">Pendências</option>
           <option value="PRONTA_PARA_REVISAO">Prontas para decisão</option>
         </select>
+        <select
+          aria-label="Filtrar prioridade da triagem"
+          value={priority}
+          onChange={(e) => setPriority(e.target.value)}
+        >
+          <option value="">Todas as prioridades</option>
+          <option value="ALTA">Alta</option>
+          <option value="MEDIA">Média</option>
+          <option value="BAIXA">Baixa</option>
+        </select>
+        <button
+          className="button secondary"
+          disabled={!list.length}
+          onClick={() =>
+            downloadCsv(
+              "adtis-fila-triagem.csv",
+              [
+                "Startup",
+                "Setor",
+                "Cidade",
+                "Situação",
+                "Prioridade",
+                "Conferido (%)",
+                "Pendências",
+              ],
+              list.map((s) => [
+                s.name,
+                s.sector,
+                s.city,
+                s.triageSummary?.status || "PENDENCIAS",
+                s.triageSummary?.priority || "MEDIA",
+                s.triageSummary?.completion ?? 0,
+                s.triageSummary?.pendingCount ?? "",
+              ]),
+            )
+          }
+        >
+          <Download size={15} /> Exportar seleção
+        </button>
       </div>
       <div className="triage-queue">
         {list.map((s) => (
@@ -393,6 +451,13 @@ export function TriageQueue({ items, onOpen }) {
               </small>
             </div>
             <span>
+              <small>
+                Prioridade{" "}
+                {{ ALTA: "alta", MEDIA: "média", BAIXA: "baixa" }[
+                  s.triageSummary?.priority
+                ] || "média"}{" "}
+                ·{" "}
+              </small>
               {s.triageSummary?.status === "IMPEDIMENTO_CADASTRAL"
                 ? "Impedimento"
                 : s.triageSummary?.status === "PRONTA_PARA_REVISAO"

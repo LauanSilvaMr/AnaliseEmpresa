@@ -65,6 +65,17 @@ export function validateFileMetadata(files) {
   if (!Array.isArray(files) || files.length > 5)
     throw Error("São permitidas até cinco referências de arquivos.");
   return files.map((f) => {
+    const expected = {
+      pdf: "application/pdf",
+      png: "image/png",
+      jpg: "image/jpeg",
+      jpeg: "image/jpeg",
+    }[
+      String(f?.name || "")
+        .split(".")
+        .at(-1)
+        .toLowerCase()
+    ];
     if (
       !f ||
       typeof f.name !== "string" ||
@@ -74,7 +85,8 @@ export function validateFileMetadata(files) {
       !Number.isSafeInteger(f.size) ||
       f.size < 1 ||
       f.size > MAX_FILE_BYTES ||
-      !["application/pdf", "image/png", "image/jpeg"].includes(f.type) ||
+      !expected ||
+      expected !== f.type ||
       !/^[a-f0-9]{64}$/.test(f.sha256)
     )
       throw Error("Metadados de arquivo inválidos.");

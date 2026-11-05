@@ -41,6 +41,10 @@ test("prévia admin: remove/restaura exemplos localmente sem recalcular notas e 
     await assert.rejects(startSession(role), (e) => e.code === "ADMIN_ONLY");
   assert.equal((await api("/startups")).items.length, 8);
   assert.equal((await api("/metrics")).published, 5);
+  const twelveMonths = await api("/metrics?months=12");
+  assert.equal(twelveMonths.evaluation.months, 12);
+  assert.equal(twelveMonths.evaluation.count, 0);
+  assert.equal((await api("/metrics?months=6")).evaluation.months, 6);
   const body = {
     confirmation: "Vitta Health",
     reason: "Remoção de exemplo para teste.",

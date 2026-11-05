@@ -80,4 +80,8 @@ test("arquivo tem assinatura conferida e SHA-256 calculado; conteúdo não é en
   assert.throws(() =>
     validateFileMetadata([{ ...result, sha256: "inválido" }]),
   );
+  assert.throws(() =>
+    validateFileMetadata([{ ...result, name: "arquivo.exe" }]),
+  );
+  assert.throws(() => validateFileMetadata([{ ...result, type: "image/png" }]));
 });

@@ -1,3 +1,5 @@
+import RankingSummary from "./RankingSummary";
+import ReportsPanel from "./ReportsPanel";
 import { TriageQueue } from "./TriageWorkspace";
 import { filterSectorOptions } from "../shared/sectors.mjs";
 import StartupOnboarding from "./StartupOnboarding";
@@ -124,6 +126,7 @@ function App() {
     [sector, setSector] = useState(sectors[0]),
     [range, setRange] = useState("Todas as faixas"),
     [period, setPeriod] = useState("Últimos 6 meses"),
+    [startupState, setStartupState] = useState(""),
     [modal, setModal] = useState(null),
     [selected, setSelected] = useState([]),
     [toast, setToast] = useState(""),
@@ -244,9 +247,11 @@ function App() {
       range,
     ),
     filtered =
-      page === "ranking"
-        ? refineRanking(basicFiltered, advanced, favorites)
-        : basicFiltered,
+      page === "startups" && startupState
+        ? basicFiltered.filter((s) => s.state === startupState)
+        : page === "ranking"
+          ? refineRanking(basicFiltered, advanced, favorites)
+          : basicFiltered,
     canEdit = profile !== "USUÁRIO";
   const notify = (s) => {
     setToast(s);
@@ -261,6 +266,7 @@ function App() {
     )
       return false;
     setAnalysisDirty(false);
+    setStartupState("");
     setPage(p);
     setQuery("");
     setSector(sectors[0]);
@@ -755,7 +761,7 @@ function App() {
                   </h2>
                   <p>
                     {page === "ranking"
-                      ? "Maturidade auditada · Critérios v1.0 · Motor v1.0"
+                      ? "Maturidade publicada · Consulte a versão de cada análise"
                       : "Dados fictícios para explorar a plataforma"}
                   </p>
                 </div>
@@ -775,6 +781,30 @@ function App() {
                 sectorOptions={filterSectorOptions(startups)}
                 showRange={page === "ranking"}
               />
+              {page === "startups" && (
+                <div className="workbench-toolbar">
+                  <select
+                    aria-label="Filtrar startups por etapa"
+                    value={startupState}
+                    onChange={(e) => setStartupState(e.target.value)}
+                  >
+                    <option value="">Todas as etapas</option>
+                    {[
+                      "EM_TRIAGEM",
+                      "EM_AUDITORIA",
+                      "EM_REVISAO",
+                      "CONCLUIDA",
+                      "PUBLICADA",
+                      "REPROVADA_TRIAGEM",
+                    ].map((st) => (
+                      <option key={st} value={st}>
+                        {stateNames[st] || st}
+                      </option>
+                    ))}
+                  </select>
+                  <span>{filtered.length} startups nesta seleção</span>
+                </div>
+              )}
               {page === "ranking" && (
                 <RankingTools
                   filters={advanced}
@@ -794,6 +824,19 @@ function App() {
                     setAdvanced(validFilters(v.filters));
                   }}
                   onReset={resetFilters}
+                />
+              )}
+              {page === "ranking" && (
+                <RankingSummary
+                  items={filtered}
+                  total={ranked.length}
+                  favorites={favorites}
+                  selected={selected}
+                  onSelect={setSelected}
+                  onClear={() => setSelected([])}
+                  positions={Object.fromEntries(
+                    ranked.map((s, i) => [s.id, i + 1]),
+                  )}
                 />
               )}
               {page === "ranking" && selected.length > 0 && (
@@ -937,6 +980,18 @@ function App() {
                   </span>
                 </div>
               </div>
+              <div className="workbench-toolbar">
+                <label>
+                  <Search size={16} />
+                  <input
+                    aria-label="Buscar análises por startup ou setor"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="Buscar análise por startup ou setor…"
+                  />
+                </label>
+                <span>{basicFiltered.length} startups encontradas</span>
+              </div>
               <div className="kanban">
                 {[
                   "EM_TRIAGEM",
@@ -970,10 +1025,13 @@ function App() {
                             REPROVADA_TRIAGEM: "Reprovada",
                           }[state]}
                         <span>
-                          {startups.filter((s) => s.state === state).length}
+                          {
+                            basicFiltered.filter((s) => s.state === state)
+                              .length
+                          }
                         </span>
                       </h2>
-                      {startups
+                      {basicFiltered
                         .filter((s) => s.state === state)
                         .map((s) => (
                           <button
@@ -1078,69 +1136,12 @@ function App() {
             </section>
           )}
           {page === "reports" && (
-            <>
-              <div className="reports-grid">
-                {[
-                  [
-                    "Panorama do ecossistema",
-                    "Visão consolidada de maturidade, setores e pontos de atenção.",
-                    BarChart3,
-                  ],
-                  [
-                    "Ranking de maturidade",
-                    "Classificação das startups com análise publicada na versão 12.",
-                    Trophy,
-                  ],
-                  [
-                    "Distribuição por dimensão",
-                    "Perspectiva técnica, operacional, comercial e financeira.",
-                    Layers3,
-                  ],
-                ].map(([n, d, I]) => (
-                  <section className="card report-card" key={n}>
-                    <div className="report-icon">
-                      <I size={24} />
-                    </div>
-                    <Badge tone="blue">
-                      {n === "Ranking de maturidade"
-                        ? "Ranking publicado"
-                        : "Avaliações salvas"}
-                    </Badge>
-                    <h2>{n}</h2>
-                    <p>{d}</p>
-                    <span>
-                      {metrics.evaluation?.updatedAt
-                        ? "Última avaliação: " +
-                          dateBR(metrics.evaluation.updatedAt)
-                        : "Sem avaliação calculada"}
-                    </span>
-                    <button
-                      className="button secondary"
-                      onClick={() =>
-                        n === "Ranking de maturidade"
-                          ? go("ranking")
-                          : setModal({ type: "report", title: n })
-                      }
-                    >
-                      Visualizar relatório <ArrowUpRight size={16} />
-                    </button>
-                  </section>
-                ))}
-              </div>
-              <section className="card report-banner">
-                <ShieldCheck size={24} />
-                <div>
-                  <h2>
-                    Informação com contexto. Decisão com responsabilidade.
-                  </h2>
-                  <p>
-                    Os gráficos refletem os resultados gravados das avaliações.
-                    Valores de análises em andamento são provisórios e não
-                    constituem recomendação de investimento.
-                  </p>
-                </div>
-              </section>
-            </>
+            <ReportsPanel
+              evaluation={metrics.evaluation}
+              items={startups}
+              period={period}
+              setPeriod={setPeriod}
+            />
           )}
           {page === "criteria" && <CriteriaManager />}
           {page === "team" && (

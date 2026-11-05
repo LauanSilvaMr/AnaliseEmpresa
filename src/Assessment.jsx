@@ -1,3 +1,7 @@
+import { PrintableReport } from "./ReportsPanel";
+import { downloadCsv } from "./csv";
+import { criterionRows, criterionProgress } from "../shared/workbench.mjs";
+import { formatCnae } from "../shared/input-masks.mjs";
 import TriageWorkspace from "./TriageWorkspace";
 import React, { useEffect, useState } from "react";
 import {
@@ -36,6 +40,10 @@ export default function Assessment({
     [scores, setScores] = useState([]),
     [dimension, setDimension] = useState(0),
     [tab, setTab] = useState("criteria"),
+    [mode, setMode] = useState("evaluation"),
+    [showReport, setShowReport] = useState(false),
+    [criterionQuery, setCriterionQuery] = useState(""),
+    [criterionFilter, setCriterionFilter] = useState("all"),
     [justification, setJustification] = useState(""),
     [comment, setComment] = useState(""),
     [action, setAction] = useState(null),
@@ -51,6 +59,8 @@ export default function Assessment({
     try {
       setError("");
       const data = await api("/analyses/" + id);
+      if (!analysis)
+        setMode(data.state === "EM_TRIAGEM" ? "triage" : "evaluation");
       setAnalysis(data);
       setScores(
         data.scores.map(({ criterion, value, evidence }) => ({
@@ -108,6 +118,8 @@ export default function Assessment({
           ? data.result.warnings.join(" ")
           : "Alteração salva no servidor.",
       );
+      if (suffix === "transition" && data.state === "EM_AUDITORIA")
+        setMode("evaluation");
       await onUpdated();
       return true;
     } catch (e) {
@@ -152,8 +164,51 @@ export default function Assessment({
   const catalog = analysis.catalog;
   const group = catalog.filter((c) => c.dimension === dimension),
     filled = scores.filter((s) => s.value > 0 && s.evidence.trim()).length;
+  const progress = criterionProgress(catalog, scores);
+  const visibleCriteria = criterionRows(
+    catalog,
+    scores,
+    dimension,
+    criterionQuery,
+    criterionFilter,
+  );
+  function exportCriteria() {
+    downloadCsv(
+      "avaliacao-" + analysis.id + ".csv",
+      [
+        "Código",
+        "Critério",
+        "Dimensão",
+        "Nota salva",
+        "Evidência salva",
+        "Origem",
+        "Versão",
+      ],
+      catalog.map((c) => {
+        const s = analysis.scores.find((s) => s.criterion === c.criterion);
+        return [
+          "C" + c.criterion,
+          c.name,
+          dimensionNames[c.dimension],
+          s?.value ?? 0,
+          s?.evidence || "",
+          s?.origin || "HUMANO",
+          analysis.criteria_version,
+        ];
+      }),
+    );
+  }
+  function switchMode(next) {
+    if (busy) return;
+    if (dirty || triageDirty) {
+      setError("Salve ou descarte as alterações antes de mudar de área.");
+      return;
+    }
+    setError("");
+    setMode(next);
+  }
   return (
-    <div className="assessment-workspace">
+    <div className={"assessment-workspace mode-" + mode}>
       <div className="assessment-breadcrumb">
         <button className="text-button" onClick={back}>
           <ArrowLeft size={16} /> Voltar às análises
@@ -225,455 +280,621 @@ export default function Assessment({
           <div>{message}</div>
         </div>
       )}
-      <TriageWorkspace
-        key={analysis.id}
-        analysis={analysis}
-        editable={canTriage}
-        onBusyChange={setBusy}
-        onDirtyChange={setTriageDirty}
-        onUpdated={async (data) => {
-          setAnalysis(data);
-          await onUpdated();
-        }}
-      />
-      <LegalIdentityPanel
-        analysis={analysis}
-        canRegister={canTriage}
-        onSaved={async () => {
-          await load();
-          await onUpdated();
-        }}
-      />
-      <div className="assessment-layout">
-        <section className="card assessment-main">
-          <div className="assessment-tabs">
-            <button
-              className={tab === "criteria" ? "active" : ""}
-              onClick={() => setTab("criteria")}
-            >
-              Critérios e evidências <span>{catalog.length}</span>
-            </button>
-            <button
-              className={tab === "flags" ? "active" : ""}
-              onClick={() => setTab("flags")}
-            >
-              Pontos de atenção{" "}
-              <span>{analysis.flags.filter((f) => !f.resolved).length}</span>
-            </button>
-            <button
-              className={tab === "comments" ? "active" : ""}
-              onClick={() => setTab("comments")}
-            >
-              Comentários <span>{analysis.comments.length}</span>
-            </button>
-          </div>
-          {tab === "criteria" && (
-            <>
-              <div className="dimension-picker">
-                {dimensionNames.map((g, i) => (
-                  <button
-                    className={dimension === i ? "active" : ""}
-                    key={g}
-                    onClick={() => setDimension(i)}
-                  >
-                    <span>{i + 1}</span>
-                    {g}
-                  </button>
-                ))}
-              </div>
-              <div className="assessment-section-heading">
-                <div>
-                  <h3>{dimensionNames[dimension]}</h3>
-                  <p>
-                    Notas de 0 a 5. Uma nota positiva exige referência de
-                    evidência.
-                  </p>
-                </div>
-                <span>{group.length} critérios</span>
-              </div>
-              <div className="assessment-criteria">
-                {group.map((criterion) => {
-                  const index = scores.findIndex(
-                      (s) => s.criterion === criterion.criterion,
-                    ),
-                    s = scores[index];
-                  return (
-                    <div className="assessment-criterion" key={s.criterion}>
-                      <div className="criterion-heading">
-                        <span>C{s.criterion}</span>
-                        <h4>{criterion.name}</h4>
-                        <label>
-                          Nota
-                          <select
-                            aria-label={`Nota C${s.criterion}`}
-                            value={s.value}
-                            disabled={!canEdit || busy}
-                            onChange={(e) =>
-                              updateScore(
-                                index,
-                                "value",
-                                Number(e.target.value),
-                              )
-                            }
-                          >
-                            {[0, 1, 2, 3, 4, 5].map((v) => (
-                              <option key={v} value={v}>
-                                {v}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                      </div>
-                      {criterion.description && (
-                        <p className="criterion-guidance">
-                          {criterion.description}
-                        </p>
-                      )}
-                      <label
-                        className="evidence-label"
-                        htmlFor={"evidence-" + s.criterion}
-                      >
-                        Referência de evidência{" "}
-                        {s.value > 0 && <b>obrigatória</b>}
-                      </label>
-                      <textarea
-                        id={"evidence-" + s.criterion}
-                        rows={2}
-                        disabled={!canEdit || busy}
-                        maxLength={2000}
-                        placeholder="Ex.: relatório técnico fictício, seção 2, página 4."
-                        value={s.evidence}
-                        onChange={(e) =>
-                          updateScore(index, "evidence", e.target.value)
-                        }
-                      />
-                      {s.value > 0 && !s.evidence.trim() && (
-                        <p className="inline-warning">
-                          Sem evidência, o servidor zerará esta nota.
-                        </p>
-                      )}
-                      <span className="origin-label">
-                        Origem HUMANO · Critério ilustrativo
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-              {canEdit && (
-                <form
-                  className="assessment-save"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    mutate("scores", {
-                      revision: analysis.revision,
-                      scores,
-                      justification,
-                    });
-                  }}
-                >
-                  <label htmlFor="save-reason">
-                    Justificativa das alterações
-                  </label>
-                  <textarea
-                    id="save-reason"
-                    value={justification}
-                    onChange={(e) => setJustification(e.target.value)}
-                    required
-                    minLength={10}
-                    maxLength={2000}
-                    rows={2}
-                    placeholder="Descreva o motivo da avaliação (mínimo de 10 caracteres)."
-                    disabled={busy}
-                  />
-                  <div>
-                    <span>
-                      {dirty
-                        ? "Alterações ainda não salvas"
-                        : "Avaliação sincronizada"}{" "}
-                      · {filled}/{catalog.length} critérios com nota e evidência
-                    </span>
-                    <button
-                      className="button primary"
-                      disabled={busy || justification.trim().length < 10}
-                    >
-                      <Save size={15} />
-                      {busy ? "Salvando…" : "Salvar avaliação"}
-                    </button>
-                  </div>
-                </form>
-              )}
-            </>
-          )}
-          {tab === "flags" && (
-            <div className="assessment-tab-content">
-              <div className="assessment-section-heading">
-                <div>
-                  <h3>Riscos que precisam de contexto.</h3>
-                  <p>
-                    Alertas críticos abertos devem impedir a recomendação
-                    AVANÇAR.
-                  </p>
-                </div>
-                {canEdit && (
-                  <button
-                    className="button secondary"
-                    onClick={() => setAction({ type: "flag" })}
-                    disabled={busy || dirty}
-                  >
-                    <Plus size={15} /> Novo alerta
-                  </button>
-                )}
-              </div>
-              {analysis.flags.length ? (
-                analysis.flags.map((f) => (
-                  <article className="assessment-flag" key={f.id}>
-                    <div>
-                      <Flag size={17} />
-                      <span
-                        className={
-                          "badge " +
-                          (f.severity === "CRITICO"
-                            ? "danger-badge"
-                            : f.severity === "ALTO"
-                              ? "orange"
-                              : "blue")
-                        }
-                      >
-                        {f.severity}
-                      </span>
-                      <span
-                        className={
-                          "badge " + (f.resolved ? "green" : "neutral")
-                        }
-                      >
-                        {f.resolved ? "Resolvido" : "Aberto"}
-                      </span>
-                    </div>
-                    <h4>{f.title}</h4>
-                    {f.resolved ? (
-                      <p>{f.resolution}</p>
-                    ) : (
-                      canEdit && (
-                        <button
-                          className="text-button"
-                          onClick={() =>
-                            setAction({ type: "resolve", flagId: f.id })
-                          }
-                          disabled={busy || dirty}
-                        >
-                          Registrar resolução <ArrowRight size={13} />
-                        </button>
-                      )
-                    )}
-                  </article>
-                ))
-              ) : (
-                <div className="assessment-empty">
-                  <ShieldCheck size={30} />
-                  <h3>Nenhum alerta registrado</h3>
-                  <p>
-                    Registre riscos identificados durante a análise das
-                    evidências.
-                  </p>
-                </div>
-              )}
+      <nav className="assessment-area-nav" aria-label="Áreas da análise">
+        {[
+          ["triage", "1", "Triagem e cadastro"],
+          ["evaluation", "2", "Critérios e evidências"],
+          ["result", "3", "Resultado e decisão"],
+        ].map(([key, n, label]) => (
+          <button
+            key={key}
+            className={mode === key ? "active" : ""}
+            aria-current={mode === key ? "page" : undefined}
+            disabled={busy}
+            onClick={() => switchMode(key)}
+          >
+            <span>{n}</span>
+            {label}
+          </button>
+        ))}
+      </nav>
+      {mode === "triage" && (
+        <>
+          <TriageWorkspace
+            key={analysis.id}
+            analysis={analysis}
+            editable={canTriage}
+            onBusyChange={setBusy}
+            onDirtyChange={setTriageDirty}
+            onUpdated={async (data) => {
+              setAnalysis(data);
+              await onUpdated();
+            }}
+          />
+          <LegalIdentityPanel
+            analysis={analysis}
+            canRegister={canTriage}
+            onSaved={async () => {
+              await load();
+              await onUpdated();
+            }}
+          />
+          <section className="card triage-decision-bar">
+            <div>
+              <h3>Decisão da triagem</h3>
+              <p>
+                Revise as pendências, confirme os dados e registre sua
+                justificativa.
+              </p>
             </div>
-          )}
-          {tab === "comments" && (
-            <div className="assessment-tab-content">
-              {analysis.comments.length ? (
-                analysis.comments.map((c) => (
-                  <article className="analysis-comment" key={c.id}>
-                    <div>
-                      <b>{c.actor_name}</b>
-                      <time>
-                        {new Date(c.created_at).toLocaleString("pt-BR")}
-                      </time>
-                    </div>
-                    <p>{c.body}</p>
-                  </article>
-                ))
-              ) : (
-                <div className="assessment-empty">
-                  <MessageSquare size={28} />
-                  <h3>Uma conversa para evoluir a avaliação.</h3>
-                  <p>Registre pendências e contexto para a equipe.</p>
-                </div>
-              )}
-              {(canEdit ||
-                canTriage ||
-                canReview ||
-                actor.role === "ADMIN") && (
-                <form
-                  className="comment-form"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    mutate("comments", { body: comment });
-                  }}
-                >
-                  <label htmlFor="analysis-comment">Novo comentário</label>
-                  <textarea
-                    id="analysis-comment"
-                    rows={3}
-                    value={comment}
-                    onChange={(e) => setComment(e.target.value)}
-                    maxLength={2000}
-                    required
-                    placeholder="Escreva um comentário sobre esta avaliação fictícia…"
-                  />
-                  <button
-                    className="button primary"
-                    disabled={busy || !comment.trim() || dirty}
-                  >
-                    Adicionar comentário <ArrowRight size={15} />
-                  </button>
-                  {dirty && <small>Salve a avaliação antes de comentar.</small>}
-                </form>
-              )}
+            <button
+              className="button primary"
+              disabled={busy || triageDirty || !canTriage}
+              onClick={() =>
+                setAction({ type: "triage", state: "EM_AUDITORIA" })
+              }
+            >
+              Registrar decisão <ArrowRight size={15} />
+            </button>
+          </section>
+        </>
+      )}
+      {mode !== "triage" && (
+        <div className="assessment-layout">
+          <section className="card assessment-main">
+            <div className="assessment-tabs">
+              <button
+                className={tab === "criteria" ? "active" : ""}
+                onClick={() => setTab("criteria")}
+              >
+                Critérios e evidências <span>{catalog.length}</span>
+              </button>
+              <button
+                className={tab === "flags" ? "active" : ""}
+                onClick={() => setTab("flags")}
+              >
+                Pontos de atenção{" "}
+                <span>{analysis.flags.filter((f) => !f.resolved).length}</span>
+              </button>
+              <button
+                className={tab === "comments" ? "active" : ""}
+                onClick={() => setTab("comments")}
+              >
+                Comentários <span>{analysis.comments.length}</span>
+              </button>
             </div>
-          )}
-        </section>
-        <aside className="assessment-side">
-          <section className="card result-card">
-            <div className="eyebrow">CÁLCULO NO SERVIDOR</div>
-            <h3>Perfil de maturidade</h3>
-            {analysis.result ? (
+            {tab === "criteria" && (
               <>
-                <div className="server-score">
-                  {analysis.result.index}
-                  <span>/100</span>
-                </div>
-                <span className="badge blue">{analysis.result.maturity}</span>
-                <p className="result-mean">
-                  Média geral: {analysis.result.mean.toFixed(4)} ·{" "}
-                  {analysis.result.total}/165 pontos
-                </p>
-                <div className="result-dimensions">
-                  {analysis.result.dimensions.map((d, i) => (
-                    <div key={i}>
-                      <span>{dimensionNames[i]}</span>
-                      <div>
-                        <i style={{ width: d.index + "%" }} />
-                      </div>
-                      <b>{d.index}</b>
-                    </div>
+                <div className="dimension-picker">
+                  {dimensionNames.map((g, i) => (
+                    <button
+                      className={dimension === i ? "active" : ""}
+                      key={g}
+                      onClick={() => setDimension(i)}
+                    >
+                      <span>{i + 1}</span>
+                      {g}
+                      <small>
+                        {progress[i].withEvidence}/{progress[i].count} com
+                        evidência
+                      </small>
+                    </button>
                   ))}
                 </div>
-                {dirty && (
-                  <div className="result-stale">
-                    Resultado da última versão salva. Salve para atualizar.
-                  </div>
-                )}
-                <div className="pending-recommendation">
-                  <ShieldCheck size={17} />
+                <div className="assessment-section-heading">
                   <div>
-                    <strong>Recomendação pendente</strong>
+                    <h3>{dimensionNames[dimension]}</h3>
                     <p>
-                      Os limiares precisam de aprovação do negócio. Nenhuma
-                      recomendação foi gerada.
+                      Notas de 0 a 5. Uma nota positiva exige referência de
+                      evidência.
                     </p>
                   </div>
+                  <span>{group.length} critérios</span>
                 </div>
-                {analysis.result.criticalOpen && (
-                  <div className="inline-warning">
-                    Alerta CRÍTICO aberto: AVANÇAR deve permanecer bloqueado.
+                <div className="workbench-toolbar">
+                  <label>
+                    <input
+                      aria-label="Buscar critério nesta dimensão"
+                      placeholder="Buscar nome, código ou orientação…"
+                      value={criterionQuery}
+                      onChange={(e) => setCriterionQuery(e.target.value)}
+                    />
+                  </label>
+                  <select
+                    aria-label="Filtrar critérios"
+                    value={criterionFilter}
+                    onChange={(e) => setCriterionFilter(e.target.value)}
+                  >
+                    <option value="all">Todos os critérios</option>
+                    <option value="missing-evidence">
+                      Nota positiva sem evidência
+                    </option>
+                    <option value="with-evidence">Com evidência</option>
+                    <option value="zero">Nota zero</option>
+                  </select>
+                  <span>
+                    {visibleCriteria.length} de {group.length}
+                  </span>
+                </div>
+                <div className="assessment-criteria">
+                  {visibleCriteria.map((criterion) => {
+                    const index = scores.findIndex(
+                        (s) => s.criterion === criterion.criterion,
+                      ),
+                      s = scores[index];
+                    return (
+                      <div className="assessment-criterion" key={s.criterion}>
+                        <div className="criterion-heading">
+                          <span>C{s.criterion}</span>
+                          <h4>{criterion.name}</h4>
+                          <label>
+                            Nota
+                            <select
+                              aria-label={`Nota C${s.criterion}`}
+                              value={s.value}
+                              disabled={!canEdit || busy}
+                              onChange={(e) =>
+                                updateScore(
+                                  index,
+                                  "value",
+                                  Number(e.target.value),
+                                )
+                              }
+                            >
+                              {[0, 1, 2, 3, 4, 5].map((v) => (
+                                <option key={v} value={v}>
+                                  {v}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        </div>
+                        {criterion.description && (
+                          <p className="criterion-guidance">
+                            {criterion.description}
+                          </p>
+                        )}
+                        <label
+                          className="evidence-label"
+                          htmlFor={"evidence-" + s.criterion}
+                        >
+                          Referência de evidência{" "}
+                          {s.value > 0 && <b>obrigatória</b>}
+                        </label>
+                        <textarea
+                          id={"evidence-" + s.criterion}
+                          rows={2}
+                          disabled={!canEdit || busy}
+                          maxLength={2000}
+                          placeholder="Ex.: relatório técnico fictício, seção 2, página 4."
+                          value={s.evidence}
+                          onChange={(e) =>
+                            updateScore(index, "evidence", e.target.value)
+                          }
+                        />
+                        {s.value > 0 && !s.evidence.trim() && (
+                          <p className="inline-warning">
+                            Sem evidência, o servidor zerará esta nota.
+                          </p>
+                        )}
+                        <span className="origin-label">
+                          Origem HUMANO · Critério ilustrativo
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+                {!visibleCriteria.length && (
+                  <p className="form-note">
+                    Nenhum critério corresponde aos filtros desta dimensão.
+                  </p>
+                )}
+                <div className="dimension-navigation">
+                  <button
+                    className="button secondary"
+                    disabled={dimension === 0}
+                    onClick={() => setDimension((d) => d - 1)}
+                  >
+                    Dimensão anterior
+                  </button>
+                  <span>{dimension + 1} de 4</span>
+                  <button
+                    className="button secondary"
+                    disabled={dimension === 3}
+                    onClick={() => setDimension((d) => d + 1)}
+                  >
+                    Próxima dimensão
+                  </button>
+                </div>
+                {canEdit && (
+                  <form
+                    className="assessment-save"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      mutate("scores", {
+                        revision: analysis.revision,
+                        scores,
+                        justification,
+                      });
+                    }}
+                  >
+                    <label htmlFor="save-reason">
+                      Justificativa das alterações
+                    </label>
+                    <textarea
+                      id="save-reason"
+                      value={justification}
+                      onChange={(e) => setJustification(e.target.value)}
+                      required
+                      minLength={10}
+                      maxLength={2000}
+                      rows={2}
+                      placeholder="Descreva o motivo da avaliação (mínimo de 10 caracteres)."
+                      disabled={busy}
+                    />
+                    <div>
+                      <span>
+                        {dirty
+                          ? "Alterações ainda não salvas"
+                          : "Avaliação sincronizada"}{" "}
+                        · {filled}/{catalog.length} critérios com nota e
+                        evidência
+                      </span>
+                      {dirty && (
+                        <button
+                          type="button"
+                          className="button secondary"
+                          disabled={busy}
+                          onClick={() => {
+                            if (
+                              window.confirm(
+                                "Descartar as notas e evidências ainda não salvas?",
+                              )
+                            ) {
+                              setScores(
+                                analysis.scores.map(
+                                  ({ criterion, value, evidence }) => ({
+                                    criterion,
+                                    value,
+                                    evidence,
+                                  }),
+                                ),
+                              );
+                              setJustification("");
+                              setDirty(false);
+                              setError("");
+                            }
+                          }}
+                        >
+                          Descartar alterações
+                        </button>
+                      )}
+                      <button
+                        className="button primary"
+                        disabled={busy || justification.trim().length < 10}
+                      >
+                        <Save size={15} />
+                        {busy ? "Salvando…" : "Salvar avaliação"}
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </>
+            )}
+            {tab === "flags" && (
+              <div className="assessment-tab-content">
+                <div className="assessment-section-heading">
+                  <div>
+                    <h3>Riscos que precisam de contexto.</h3>
+                    <p>
+                      Alertas críticos abertos devem impedir a recomendação
+                      AVANÇAR.
+                    </p>
+                  </div>
+                  {canEdit && (
+                    <button
+                      className="button secondary"
+                      onClick={() => setAction({ type: "flag" })}
+                      disabled={busy || dirty}
+                    >
+                      <Plus size={15} /> Novo alerta
+                    </button>
+                  )}
+                </div>
+                {analysis.flags.length ? (
+                  analysis.flags.map((f) => (
+                    <article className="assessment-flag" key={f.id}>
+                      <div>
+                        <Flag size={17} />
+                        <span
+                          className={
+                            "badge " +
+                            (f.severity === "CRITICO"
+                              ? "danger-badge"
+                              : f.severity === "ALTO"
+                                ? "orange"
+                                : "blue")
+                          }
+                        >
+                          {f.severity}
+                        </span>
+                        <span
+                          className={
+                            "badge " + (f.resolved ? "green" : "neutral")
+                          }
+                        >
+                          {f.resolved ? "Resolvido" : "Aberto"}
+                        </span>
+                      </div>
+                      <h4>{f.title}</h4>
+                      {f.resolved ? (
+                        <p>{f.resolution}</p>
+                      ) : (
+                        canEdit && (
+                          <button
+                            className="text-button"
+                            onClick={() =>
+                              setAction({ type: "resolve", flagId: f.id })
+                            }
+                            disabled={busy || dirty}
+                          >
+                            Registrar resolução <ArrowRight size={13} />
+                          </button>
+                        )
+                      )}
+                    </article>
+                  ))
+                ) : (
+                  <div className="assessment-empty">
+                    <ShieldCheck size={30} />
+                    <h3>Nenhum alerta registrado</h3>
+                    <p>
+                      Registre riscos identificados durante a análise das
+                      evidências.
+                    </p>
                   </div>
                 )}
-              </>
-            ) : (
-              <div className="assessment-empty">
-                <BarPlaceholder />
-                <p>
-                  Salve as notas para receber o resultado calculado pelo
-                  servidor.
-                </p>
               </div>
             )}
-            <small>
-              Faixas e critérios demonstrativos, ainda não aprovados.
-            </small>
-          </section>
-          <section className="card workflow-card">
-            <h3>Próximo passo</h3>
-            {canTriage ? (
-              <>
-                <p>
-                  Valide situação cadastral, razão social e CNAE antes da
-                  auditoria.
-                </p>
-                <button
-                  className="button primary"
-                  disabled={busy || triageDirty}
-                  onClick={() =>
-                    setAction({ type: "triage", state: "EM_AUDITORIA" })
-                  }
-                >
-                  Registrar triagem <ArrowRight size={15} />
-                </button>
-              </>
-            ) : canEdit ? (
-              <>
-                <p>
-                  Após salvar todos os critérios desta versão, envie para
-                  revisão de outro analista.
-                </p>
-                <button
-                  className="button primary"
-                  disabled={busy || dirty || !analysis.result}
-                  onClick={() =>
-                    setAction({ type: "transition", state: "EM_REVISAO" })
-                  }
-                >
-                  Enviar para revisão <ArrowRight size={15} />
-                </button>
-                {dirty && (
-                  <small>Salve suas alterações antes de continuar.</small>
+            {tab === "comments" && (
+              <div className="assessment-tab-content">
+                {analysis.comments.length ? (
+                  analysis.comments.map((c) => (
+                    <article className="analysis-comment" key={c.id}>
+                      <div>
+                        <b>{c.actor_name}</b>
+                        <time>
+                          {new Date(c.created_at).toLocaleString("pt-BR")}
+                        </time>
+                      </div>
+                      <p>{c.body}</p>
+                    </article>
+                  ))
+                ) : (
+                  <div className="assessment-empty">
+                    <MessageSquare size={28} />
+                    <h3>Uma conversa para evoluir a avaliação.</h3>
+                    <p>Registre pendências e contexto para a equipe.</p>
+                  </div>
                 )}
-              </>
-            ) : canReview ? (
-              <>
-                <p>
-                  Revise notas e evidências. Registre sua justificativa para
-                  concluir ou devolver.
-                </p>
-                <button
-                  className="button primary"
-                  disabled={busy}
-                  onClick={() =>
-                    setAction({ type: "transition", state: "CONCLUIDA" })
-                  }
-                >
-                  <Check size={15} /> Concluir revisão
-                </button>
-                <button
-                  className="button secondary"
-                  disabled={busy}
-                  onClick={() =>
-                    setAction({ type: "transition", state: "EM_AUDITORIA" })
-                  }
-                >
-                  Devolver para correção
-                </button>
-              </>
-            ) : (
-              <p>
-                {analysis.state === "EM_REVISAO"
-                  ? "Aguardando revisão por outro analista. O autor não pode aprovar a própria avaliação."
-                  : analysis.state === "CONCLUIDA"
-                    ? "Avaliação concluída e congelada. A publicação está bloqueada até a aprovação das regras de negócio."
-                    : "Somente o responsável pode editar esta avaliação."}
-              </p>
+                {(canEdit ||
+                  canTriage ||
+                  canReview ||
+                  actor.role === "ADMIN") && (
+                  <form
+                    className="comment-form"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      mutate("comments", { body: comment });
+                    }}
+                  >
+                    <label htmlFor="analysis-comment">Novo comentário</label>
+                    <textarea
+                      id="analysis-comment"
+                      rows={3}
+                      value={comment}
+                      onChange={(e) => setComment(e.target.value)}
+                      maxLength={2000}
+                      required
+                      placeholder="Escreva um comentário sobre esta avaliação fictícia…"
+                    />
+                    <button
+                      className="button primary"
+                      disabled={busy || !comment.trim() || dirty}
+                    >
+                      Adicionar comentário <ArrowRight size={15} />
+                    </button>
+                    {dirty && (
+                      <small>Salve a avaliação antes de comentar.</small>
+                    )}
+                  </form>
+                )}
+              </div>
             )}
           </section>
-          <div className="assessment-trust">
-            <ShieldCheck size={17} />
-            <p>
-              Alterações registradas em auditoria. Evidências são referências
-              textuais demonstrativas, sem documentos verificados.
-            </p>
-          </div>
-        </aside>
-      </div>
+          <aside className="assessment-side">
+            <section className="card result-card">
+              <div className="eyebrow">CÁLCULO NO SERVIDOR</div>
+              <h3>Perfil de maturidade</h3>
+              {analysis.result ? (
+                <>
+                  <div className="server-score">
+                    {analysis.result.index}
+                    <span>/100</span>
+                  </div>
+                  <span className="badge blue">{analysis.result.maturity}</span>
+                  <p className="result-mean">
+                    Média geral:{" "}
+                    {analysis.result.mean.toLocaleString("pt-BR", {
+                      minimumFractionDigits: 4,
+                      maximumFractionDigits: 4,
+                    })}{" "}
+                    · {analysis.result.total}/{analysis.result.denominator * 5}{" "}
+                    pontos
+                  </p>
+                  <div className="result-dimensions">
+                    {analysis.result.dimensions.map((d, i) => (
+                      <div key={i}>
+                        <span>{dimensionNames[i]}</span>
+                        <div>
+                          <i style={{ width: d.index + "%" }} />
+                        </div>
+                        <b>{d.index}</b>
+                      </div>
+                    ))}
+                  </div>
+                  {dirty && (
+                    <div className="result-stale">
+                      Resultado da última versão salva. Salve para atualizar.
+                    </div>
+                  )}
+                  <div className="pending-recommendation">
+                    <ShieldCheck size={17} />
+                    <div>
+                      <strong>Recomendação pendente</strong>
+                      <p>
+                        Os limiares precisam de aprovação do negócio. Nenhuma
+                        recomendação foi gerada.
+                      </p>
+                    </div>
+                  </div>
+                  {analysis.result.criticalOpen && (
+                    <div className="inline-warning">
+                      Alerta CRÍTICO aberto: AVANÇAR deve permanecer bloqueado.
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="assessment-empty">
+                  <BarPlaceholder />
+                  <p>
+                    Salve as notas para receber o resultado calculado pelo
+                    servidor.
+                  </p>
+                </div>
+              )}
+              {analysis.result && (
+                <div className="analysis-export-actions">
+                  <button
+                    className="button secondary"
+                    disabled={busy || dirty}
+                    onClick={exportCriteria}
+                  >
+                    Exportar critérios CSV
+                  </button>
+                  <button
+                    className="button secondary"
+                    disabled={busy || dirty}
+                    onClick={() => setShowReport(true)}
+                  >
+                    Resumo para PDF
+                  </button>
+                </div>
+              )}
+              <small>
+                Faixas e critérios demonstrativos, ainda não aprovados.
+              </small>
+            </section>
+            <section className="card workflow-card">
+              <h3>Próximo passo</h3>
+              {canTriage ? (
+                <>
+                  <p>
+                    Valide situação cadastral, razão social e CNAE antes da
+                    auditoria.
+                  </p>
+                  <button
+                    className="button primary"
+                    disabled={busy || triageDirty}
+                    onClick={() =>
+                      setAction({ type: "triage", state: "EM_AUDITORIA" })
+                    }
+                  >
+                    Registrar triagem <ArrowRight size={15} />
+                  </button>
+                </>
+              ) : canEdit ? (
+                <>
+                  <p>
+                    Após salvar todos os critérios desta versão, envie para
+                    revisão de outro analista.
+                  </p>
+                  <button
+                    className="button primary"
+                    disabled={busy || dirty || !analysis.result}
+                    onClick={() =>
+                      setAction({ type: "transition", state: "EM_REVISAO" })
+                    }
+                  >
+                    Enviar para revisão <ArrowRight size={15} />
+                  </button>
+                  {dirty && (
+                    <small>Salve suas alterações antes de continuar.</small>
+                  )}
+                </>
+              ) : canReview ? (
+                <>
+                  <p>
+                    Revise notas e evidências. Registre sua justificativa para
+                    concluir ou devolver.
+                  </p>
+                  <button
+                    className="button primary"
+                    disabled={busy}
+                    onClick={() =>
+                      setAction({ type: "transition", state: "CONCLUIDA" })
+                    }
+                  >
+                    <Check size={15} /> Concluir revisão
+                  </button>
+                  <button
+                    className="button secondary"
+                    disabled={busy}
+                    onClick={() =>
+                      setAction({ type: "transition", state: "EM_AUDITORIA" })
+                    }
+                  >
+                    Devolver para correção
+                  </button>
+                </>
+              ) : (
+                <p>
+                  {analysis.state === "EM_REVISAO"
+                    ? "Aguardando revisão por outro analista. O autor não pode aprovar a própria avaliação."
+                    : analysis.state === "CONCLUIDA"
+                      ? "Avaliação concluída e congelada. A publicação está bloqueada até a aprovação das regras de negócio."
+                      : "Somente o responsável pode editar esta avaliação."}
+                </p>
+              )}
+            </section>
+            <div className="assessment-trust">
+              <ShieldCheck size={17} />
+              <p>
+                Alterações registradas em auditoria. Evidências são referências
+                textuais demonstrativas, sem documentos verificados.
+              </p>
+            </div>
+          </aside>
+        </div>
+      )}
+      {showReport && analysis.result && (
+        <PrintableReport
+          rows={[
+            {
+              analysisId: analysis.id,
+              startupId: analysis.startup_id,
+              name: analysis.name,
+              sector: analysis.sector,
+              index: analysis.result.index,
+              state: analysis.state,
+              criteriaVersion: analysis.criteria_version,
+              criteriaCount: analysis.result.denominator,
+            },
+          ]}
+          period="Avaliação individual salva"
+          onClose={() => setShowReport(false)}
+        />
+      )}
       {action && (
         <ActionDialog
           action={action}
@@ -858,10 +1079,15 @@ function ActionDialog({
                 CNAE de referência
                 <input
                   name="cnae"
-                  defaultValue={analysis.onboarding?.registry?.cnae || ""}
+                  defaultValue={formatCnae(
+                    analysis.onboarding?.registry?.cnae || "",
+                  )}
+                  onChange={(e) => {
+                    e.target.value = formatCnae(e.target.value);
+                  }}
+                  maxLength={9}
                   placeholder="Código e atividade fictícios"
                   required
-                  maxLength={100}
                 />
               </label>
               <label>

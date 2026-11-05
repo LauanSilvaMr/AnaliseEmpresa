@@ -1,3 +1,5 @@
+import { foldText } from "../shared/workbench.mjs";
+import { downloadCsv } from "./csv";
 import React, { useState, useEffect } from "react";
 import {
   Star,
@@ -253,9 +255,17 @@ export function FollowUp({ items, canEdit, onRanking, onPending, favorites }) {
   );
 }
 export function PendingPanel({ items, onOpen }) {
-  const [stage, setStage] = useState("all");
+  const [stage, setStage] = useState("all"),
+    [search, setSearch] = useState(""),
+    [onlyImpediments, setOnlyImpediments] = useState(false);
   const pending = pendingStartups(items),
-    visible = pending.filter((s) => stage === "all" || s.state === stage);
+    visible = pending.filter(
+      (s) =>
+        (stage === "all" || s.state === stage) &&
+        foldText(s.name + " " + s.sector).includes(foldText(search)) &&
+        (!onlyImpediments ||
+          s.triageSummary?.status === "IMPEDIMENTO_CADASTRAL"),
+    );
   const actions = {
     EM_REVISAO: "Realizar revisão independente",
     EM_AUDITORIA: "Completar notas e evidências",
@@ -287,6 +297,48 @@ export function PendingPanel({ items, onOpen }) {
             ))}
           </select>
         </label>
+      </div>
+      <div className="workbench-toolbar">
+        <input
+          aria-label="Buscar pendência por startup ou setor"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Buscar startup ou setor…"
+        />
+        <label>
+          <input
+            type="checkbox"
+            checked={onlyImpediments}
+            onChange={(e) => setOnlyImpediments(e.target.checked)}
+          />
+          Somente impedimentos
+        </label>
+        <button
+          className="button secondary"
+          disabled={!visible.length}
+          onClick={() =>
+            downloadCsv(
+              "adtis-pendencias.csv",
+              [
+                "Startup",
+                "Setor",
+                "Etapa",
+                "Situação da triagem",
+                "Pendências",
+              ],
+              visible.map((s) => [
+                s.name,
+                s.sector,
+                s.state,
+                s.triageSummary?.status || "—",
+                s.triageSummary?.pendingCount ?? "—",
+              ]),
+            )
+          }
+        >
+          Exportar seleção
+        </button>
+        <span>{visible.length} pendências</span>
       </div>
       {visible.length ? (
         visible.map((s) => (

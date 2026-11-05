@@ -97,3 +97,19 @@ A edição de dados da triagem e das referências participa do aviso de alteraç
 CPF, CNPJ numérico/alfanumérico, telefone brasileiro e CNAE têm formatação de entrada. CPF/CNPJ são validados por dígitos verificadores antes de qualquer consulta, também na API. Telefone é normalizado com DDD/código de país e validado no servidor. Notas de critérios continuam limitadas a inteiros de 0 a 5; máscaras não mudam notas ou índices. Campos complementares ficam agrupados como opcionais.
 
 O cadastro permite pré-conferir até cinco arquivos locais PDF/PNG/JPEG de até 10 MB cada. Verifica extensão, MIME declarado, assinatura, estrutura mínima e calcula SHA-256 antes de aceitar os metadados. Arquivos inválidos não são registrados. O conteúdo não sai do navegador, não há upload, OCR, antivírus ou prova de autenticidade. A API valida e guarda somente metadados privados, explicitamente marcados como não verificados pelo servidor. Não recebe bytes para recalcular o hash.
+
+## Espaço de análise e acompanhamento
+
+A análise se divide em **Triagem e cadastro**, **Critérios e evidências** e **Resultado e decisão**. A entrada em uma análise em triagem abre a primeira área; avaliações em auditoria abrem os critérios. Mudanças de área exigem salvar ou descartar rascunhos. O cadastro e as referências continuam protegidos pelo responsável alocado e pelo estado da análise.
+
+Nos critérios, pesquise por código, nome ou orientação dentro da dimensão atual. Filtre notas positivas sem evidência, itens com evidência ou notas zero. Zero é uma nota válida e não significa automaticamente “não respondido”. Os contadores mostram referências informadas por dimensão, sem certificar seus conteúdos. A navegação anterior/próxima preserva o rascunho; “Descartar alterações” restaura as notas e evidências da última gravação. Notas positivas sem referência continuam sendo zeradas pelo servidor na gravação.
+
+O resultado mostra os pontos sobre o máximo da versão utilizada, sem fixar o total em 33 critérios. Há exportação CSV dos critérios salvos e resumo individual para impressão/PDF. Exportações ficam desabilitadas enquanto existem alterações de notas não salvas.
+
+Na fila de triagem, pesquise sem acentos por startup, setor ou cidade e combine situação e prioridade. Impedimentos aparecem primeiro. Os totais superiores se referem à fila completa; a lista e o CSV respeitam os filtros. Não há aprovação em lote. Startups ganha filtro por etapa; o quadro de análises ganha busca; pendências permite buscar, filtrar impedimentos e exportar a seleção sem contatos ou documentos legais.
+
+Ranking oferece seleção rápida das primeiras duas ou três startups filtradas para comparação, limpeza da seleção e CSV detalhado por dimensão. A posição exportada é a posição original no ranking publicado, mesmo após filtros ou ordenação local. Não há recálculo das notas no navegador.
+
+Relatórios usa resultados salvos no servidor, com filtros por startup/setor, estado e período de seis ou doze meses. A contagem e os arquivos respeitam a seleção; média e alertas são explicitamente identificados como referentes a toda a base no período. Durante troca de período, resultados anteriores não podem ser exportados sob o novo rótulo. O resumo abre uma versão de impressão; para PDF, escolha “Salvar como PDF” no diálogo do navegador. Análises em andamento aparecem como provisórias, e cada relatório informa a versão e a quantidade dos critérios.
+
+Esta etapa não requer migração SQL adicional: utiliza o perfil privado e as permissões da migração 008. Validação: testes unitários, API/PostgreSQL e build normal/estático. Consulta externa testada com provedor simulado; não houve inspeção visual em navegador nem publicação nesta etapa.

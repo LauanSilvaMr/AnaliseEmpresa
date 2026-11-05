@@ -226,13 +226,22 @@ export async function api(path, options = {}) {
     if (path === "/startups") return { items };
     if (path === "/startups/archived")
       return { items: all.filter((s) => s.archivedAt) };
-    if (path === "/metrics" || path.startsWith("/metrics?"))
-      return data.metricScopes[
-        items
-          .map((s) => s.id)
-          .sort()
-          .join(",")
-      ];
+    if (path === "/metrics" || path.startsWith("/metrics?")) {
+      const metrics = structuredClone(
+        data.metricScopes[
+          items
+            .map((s) => s.id)
+            .sort()
+            .join(",")
+        ],
+      );
+      // Empty evaluation fixtures carry the requested period; no results are fabricated.
+      metrics.evaluation.months =
+        new URL(path, "http://localhost").searchParams.get("months") === "12"
+          ? 12
+          : 6;
+      return metrics;
+    }
     if (path === "/audit-events") return { items: localEvents };
     throw new ApiError(
       "Recurso disponível na aplicação local com PostgreSQL.",

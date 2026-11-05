@@ -1,5 +1,5 @@
 import OptionalFiles from "./OptionalFiles";
-import { formatPhone } from "../shared/input-masks.mjs";
+import { formatPhone, formatCnae } from "../shared/input-masks.mjs";
 import React, { useState, useEffect } from "react";
 import {
   ArrowRight,
@@ -172,7 +172,7 @@ export default function StartupOnboarding({ onSaved, onCancel }) {
             <strong>{lookup.registry.legalName}</strong>
             <p>
               {lookup.registry.status} · CNAE{" "}
-              {lookup.registry.cnae || "não informado"}
+              {formatCnae(lookup.registry.cnae) || "não informado"}
             </p>
             <small>
               {lookup.registry.source} · consulte os dados antes de salvar.
@@ -379,7 +379,7 @@ export function OnboardingSummary({ onboarding }) {
             ["Estágio", p.stage],
             ["Responsável", p.contactName],
             ["E-mail", p.email],
-            ["Telefone", p.phone],
+            ["Telefone", formatPhone(p.phone)],
             ["Site", p.website],
             ["Razão social", p.registry?.legalName || p.legalName],
             ["Fonte", p.registry?.source],

@@ -126,6 +126,25 @@ await test("admin exclusivo: arquivamento, restauração, concorrência, auditor
         .status,
       422,
     );
+    const badFile = await request("/startups", "POST", {
+      name: "Arquivo inválido",
+      city: "Fortaleza, CE",
+      sector: "Medtech",
+      documentType: "CPF",
+      document: "52998224725",
+      profile: {
+        supportingFiles: [
+          {
+            name: "teste.pdf",
+            size: 10,
+            type: "application/pdf",
+            sha256: "inválido",
+          },
+        ],
+      },
+    });
+    assert.equal(badFile.status, 422);
+    assert.equal(badFile.data.code, "INVALID_FILES");
     const { lookupCompany } = await import("../server/startup-onboarding.mjs");
     const consulted = await lookupCompany(
       "11222333000181",
@@ -153,6 +172,15 @@ await test("admin exclusivo: arquivamento, restauração, concorrência, auditor
         email: "interno@example.com",
         summary: "Solução fictícia para validar o cadastro e a triagem.",
         stage: "Validação",
+        phone: "(85) 99999-1234",
+        supportingFiles: [
+          {
+            name: "referencia-privada.pdf",
+            size: 100,
+            type: "application/pdf",
+            sha256: "a".repeat(64),
+          },
+        ],
       },
       city: "Fortaleza, CE",
       sector: "Energias renováveis",
@@ -161,6 +189,18 @@ await test("admin exclusivo: arquivamento, restauração, concorrência, auditor
     const onboarding = (await request("/analyses/" + created.data.analysisId))
       .data.onboarding;
     assert.equal(onboarding.email, "interno@example.com");
+    assert.equal(onboarding.phone, "+5585999991234");
+    assert.equal(
+      onboarding.supportingFiles[0].verification,
+      "CLIENT_METADATA_NOT_SERVER_VERIFIED",
+    );
+    assert.equal(
+      JSON.stringify((await request("/startups")).data).includes(
+        "referencia-privada.pdf",
+      ),
+      false,
+    );
+
     assert.equal(onboarding.registry.status, "ATIVA");
     assert.equal(onboarding.preTriage.requiresHumanReview, true);
     for (const path of ["/startups", "/audit-events", "/analyses"])
