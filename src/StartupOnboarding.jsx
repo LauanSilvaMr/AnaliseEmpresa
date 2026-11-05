@@ -1,3 +1,5 @@
+import OptionalFiles from "./OptionalFiles";
+import { formatPhone } from "../shared/input-masks.mjs";
 import React, { useState, useEffect } from "react";
 import {
   ArrowRight,
@@ -19,7 +21,9 @@ export default function StartupOnboarding({ onSaved, onCancel }) {
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [lookupError, setLookupError] = useState(""),
-    [retry, setRetry] = useState(0);
+    [retry, setRetry] = useState(0),
+    [fileChecking, setFileChecking] = useState(false),
+    [files, setFiles] = useState([]);
   const cnpj = doc.type === "CNPJ" && checkLegalDocument("CNPJ", doc.value);
   useEffect(() => {
     let active = true;
@@ -58,8 +62,17 @@ export default function StartupOnboarding({ onSaved, onCancel }) {
   }, [cnpj, auto, retry]);
   function input(name) {
     return {
-      value: fields[name] || "",
-      onChange: (e) => setFields({ ...fields, [name]: e.target.value }),
+      value: name === "phone" ? formatPhone(fields[name]) : fields[name] || "",
+      onChange: (e) =>
+        setFields({
+          ...fields,
+          [name]:
+            name === "phone"
+              ? formatPhone(e.target.value)
+              : name === "state"
+                ? e.target.value.toUpperCase()
+                : e.target.value,
+        }),
     };
   }
   async function submit(e) {
@@ -76,19 +89,22 @@ export default function StartupOnboarding({ onSaved, onCancel }) {
           documentType: doc.type,
           document: doc.value,
           lookupToken: lookup?.lookupToken,
-          profile: Object.fromEntries(
-            [
-              "legalName",
-              "contactName",
-              "email",
-              "phone",
-              "website",
-              "summary",
-              "stage",
-              "state",
-              "foundationDate",
-            ].map((k) => [k, fields[k] || ""]),
-          ),
+          profile: {
+            ...Object.fromEntries(
+              [
+                "legalName",
+                "contactName",
+                "email",
+                "phone",
+                "website",
+                "summary",
+                "stage",
+                "state",
+                "foundationDate",
+              ].map((k) => [k, fields[k] || ""]),
+            ),
+            supportingFiles: files,
+          },
         },
       });
       await onSaved();
@@ -227,14 +243,6 @@ export default function StartupOnboarding({ onSaved, onCancel }) {
           </label>
         </div>
         <label>
-          Data de abertura
-          <input
-            type="date"
-            max={new Date().toISOString().slice(0, 10)}
-            {...input("foundationDate")}
-          />
-        </label>
-        <label>
           Qual problema a solução resolve?
           <textarea
             required
@@ -245,15 +253,26 @@ export default function StartupOnboarding({ onSaved, onCancel }) {
             placeholder="Descreva a solução, quem ela atende e o problema resolvido (mínimo de 30 caracteres)."
           />
         </label>
-        <label>
-          Site ou página institucional
-          <input
-            type="url"
-            maxLength={250}
-            {...input("website")}
-            placeholder="https://"
-          />
-        </label>
+        <details className="optional-fields">
+          <summary>Informações complementares — opcionais</summary>{" "}
+          <label>
+            Data de abertura
+            <input
+              type="date"
+              max={new Date().toISOString().slice(0, 10)}
+              {...input("foundationDate")}
+            />
+          </label>
+          <label>
+            Site ou página institucional
+            <input
+              type="url"
+              maxLength={250}
+              {...input("website")}
+              placeholder="https://"
+            />
+          </label>
+        </details>
       </fieldset>
       <fieldset disabled={busy}>
         <legend>Contato responsável</legend>
@@ -288,6 +307,11 @@ export default function StartupOnboarding({ onSaved, onCancel }) {
           </label>
         </div>
       </fieldset>
+      <OptionalFiles
+        onChange={setFiles}
+        onCheckingChange={setFileChecking}
+        disabled={busy}
+      />
       <div className="form-note">
         <AlertTriangle size={16} />
         Dados de contato ficam restritos à equipe interna. Este ambiente ainda
@@ -306,7 +330,10 @@ export default function StartupOnboarding({ onSaved, onCancel }) {
           type="submit"
           className="button primary"
           disabled={
-            busy || querying || !checkLegalDocument(doc.type, doc.value)
+            busy ||
+            querying ||
+            fileChecking ||
+            !checkLegalDocument(doc.type, doc.value)
           }
         >
           {busy ? "Salvando…" : "Cadastrar e gerar pré-triagem"}
@@ -367,6 +394,19 @@ export function OnboardingSummary({ onboarding }) {
             ) : null,
           )}
         </dl>
+        {p.supportingFiles?.length > 0 && (
+          <div className="file-fingerprints">
+            <strong>
+              Arquivos conferidos localmente — sem conteúdo armazenado
+            </strong>
+            {p.supportingFiles.map((f) => (
+              <p key={f.sha256}>
+                {f.name}
+                <small>SHA-256: {f.sha256}</small>
+              </p>
+            ))}
+          </div>
+        )}
       </details>
       <p className="form-note">
         Verificações cadastrais não substituem análise de documentos,

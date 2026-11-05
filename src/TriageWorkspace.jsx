@@ -1,3 +1,4 @@
+import { formatPhone } from "../shared/input-masks.mjs";
 import TriageEvidence from "./TriageEvidence";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -127,8 +128,17 @@ export default function TriageWorkspace({
     URL.revokeObjectURL(u);
   }
   const input = (k) => ({
-    value: fields[k] || "",
-    onChange: (e) => setFields({ ...fields, [k]: e.target.value }),
+    value: k === "phone" ? formatPhone(fields[k]) : fields[k] || "",
+    onChange: (e) =>
+      setFields({
+        ...fields,
+        [k]:
+          k === "phone"
+            ? formatPhone(e.target.value)
+            : k === "state"
+              ? e.target.value.toUpperCase()
+              : e.target.value,
+      }),
   });
   return (
     <div className="triage-workspace">

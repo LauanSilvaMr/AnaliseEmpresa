@@ -321,3 +321,44 @@
   padding: 16px;
   min-width: 0;
 }
+.optional-fields {
+  padding: 14px 16px;
+  margin: 16px 0;
+  border: 1px dashed #b9d2c5;
+  border-radius: 10px;
+  background: #fbfdfb;
+}
+.optional-fields summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: #3c6b58;
+}
+.optional-fields p {
+  margin-top: 10px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: #60796a;
+}
+.optional-fields ul {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.optional-fields li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid #e3ece5;
+  font-size: 12px;
+}
+.optional-fields li span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.optional-fields small {
+  display: block;
+  margin-top: 5px;
+  font-size: 10px;
+}

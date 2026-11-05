@@ -91,3 +91,9 @@ As referências podem ser editadas, arquivadas e restauradas durante EM_TRIAGEM 
 `POST /analyses/{id}/triage-evidence` recebe `{revision,action,id?,evidence?}`. Ações: add, update, archive e restore. evidence contém type (CONSTITUICAO/VINCULO/SOLUCAO/REGULATORIO/OUTRO), title (3–120), reference (3–1000), status (RECEBIDO/VALIDADO), validUntil (data opcional) e note (até 1000). Exige sessão, Origin e Idempotency-Key. Limite de 200 registros incluindo arquivados; URLs com credenciais ou protocolos não HTTP/HTTPS são recusadas. Localizações textuais são permitidas.
 
 A edição de dados da triagem e das referências participa do aviso de alterações não salvas ao navegar, voltar ou recarregar a página. Cancelar edição exige confirmação quando há rascunho alterado. A decisão de triagem fica desabilitada até salvar ou descartar esse rascunho. Nenhum rascunho privado é gravado em localStorage.
+
+## Máscaras e arquivos complementares
+
+CPF, CNPJ numérico/alfanumérico, telefone brasileiro e CNAE têm formatação de entrada. CPF/CNPJ são validados por dígitos verificadores antes de qualquer consulta, também na API. Telefone é normalizado com DDD/código de país e validado no servidor. Notas de critérios continuam limitadas a inteiros de 0 a 5; máscaras não mudam notas ou índices. Campos complementares ficam agrupados como opcionais.
+
+O cadastro permite pré-conferir até cinco arquivos locais PDF/PNG/JPEG de até 10 MB cada. Verifica extensão, MIME declarado, assinatura, estrutura mínima e calcula SHA-256 antes de aceitar os metadados. Arquivos inválidos não são registrados. O conteúdo não sai do navegador, não há upload, OCR, antivírus ou prova de autenticidade. A API valida e guarda somente metadados privados, explicitamente marcados como não verificados pelo servidor. Não recebe bytes para recalcular o hash.

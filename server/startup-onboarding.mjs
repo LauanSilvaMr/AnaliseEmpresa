@@ -1,3 +1,5 @@
+import { normalizePhone } from "../shared/input-masks.mjs";
+import { validateFileMetadata } from "../shared/file-preflight.mjs";
 import { evaluateTriage } from "../shared/triage.mjs";
 import { randomUUID } from "node:crypto";
 import { insist, DomainError } from "./domain.mjs";
@@ -20,7 +22,9 @@ export function cleanProfile(input = {}) {
     input &&
       typeof input === "object" &&
       !Array.isArray(input) &&
-      Object.keys(input).every((k) => k in fields),
+      Object.keys(input).every(
+        (k) => Object.hasOwn(fields, k) || k === "supportingFiles",
+      ),
     422,
     "INVALID_PROFILE",
     "Campos do cadastro inválidos.",
@@ -35,6 +39,23 @@ export function cleanProfile(input = {}) {
       `Revise o campo ${k}.`,
     );
     p[k] = v.trim();
+  }
+  if (input.supportingFiles !== undefined) {
+    try {
+      p.supportingFiles = validateFileMetadata(input.supportingFiles);
+    } catch (e) {
+      throw new DomainError(422, "INVALID_FILES", e.message);
+    }
+  }
+  if (p.phone) {
+    const normalized = normalizePhone(p.phone);
+    insist(
+      normalized,
+      422,
+      "INVALID_PHONE",
+      "Informe telefone brasileiro com DDD e oito ou nove dígitos.",
+    );
+    p.phone = normalized;
   }
   insist(
     !p.email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email),

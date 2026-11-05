@@ -1,3 +1,4 @@
+import { formatLegalDocument } from "../shared/input-masks.mjs";
 import React, { useState } from "react";
 import { CheckCircle2, AlertTriangle, ShieldCheck } from "lucide-react";
 import { checkLegalDocument } from "../shared/legal-document.mjs";
@@ -34,7 +35,7 @@ export default function LegalDocumentFields({
         <input
           name="document"
           required
-          maxLength={18}
+          maxLength={type === "CPF" ? 14 : 18}
           autoComplete="off"
           spellCheck={false}
           autoCapitalize="characters"
@@ -47,8 +48,9 @@ export default function LegalDocumentFields({
           value={value}
           onBlur={() => setTouched(true)}
           onChange={(e) => {
-            setValue(e.target.value.toUpperCase());
-            onDocumentChange?.({ type, value: e.target.value.toUpperCase() });
+            const formatted = formatLegalDocument(type, e.target.value);
+            setValue(formatted);
+            onDocumentChange?.({ type, value: formatted });
           }}
           aria-invalid={touched && !!value && !valid}
           aria-describedby="legal-document-help"
