@@ -53,7 +53,7 @@ import {
   dateBR,
 } from "./data";
 import "./styles.css";
-import "./identity.css";
+import "./onboarding.css";
 import Assessment from "./Assessment";
 import { api, startSession, staticPreview } from "./api";
 import EvaluationCharts, { DimensionSummary } from "./EvaluationCharts";
@@ -107,15 +107,9 @@ function Badge({ children, tone = "blue" }) {
 }
 function Logo() {
   return (
-    <div
-      className="brand brand-official"
-      role="img"
-      aria-label="ADTIS · Inteligência para inovar"
-    >
-      <div className="brand-plate">
-        <img src="/brand/adtis-logo.png" alt="" width="150" height="54" />
-      </div>
-      <small className="brand-caption">INTELIGÊNCIA PARA INOVAR</small>
+    <div className="brand brand-official" role="img" aria-label="ADTIS">
+      <span className="brand-logo-symbol" aria-hidden="true" />
+      <span className="brand-logo-wordmark" aria-hidden="true" />
     </div>
   );
 }
@@ -365,14 +359,9 @@ function App() {
         <aside className={"sidebar " + (menu ? "open" : "")}>
           <Logo />
           <nav>
-            {navGroups.map(([label, items], groupIndex) => (
+            {navGroups.map(([label, items]) => (
               <div className="nav-group" key={label}>
-                <p>
-                  <span className="nav-section-number" aria-hidden="true">
-                    0{groupIndex + 1}
-                  </span>
-                  {label}
-                </p>
+                <p>{label}</p>
                 {items.map((p) => {
                   const Icon = icons[p];
                   return (
@@ -437,7 +426,7 @@ function App() {
             >
               <Menu size={20} />
             </button>
-            <span>Plataforma ADTIS</span>
+            <span>Workspace</span>
             <ChevronRight size={14} />
             <strong>{names[page]}</strong>
           </div>
@@ -494,11 +483,13 @@ function App() {
             <div>
               <div className="eyebrow">INTELIGÊNCIA DO ECOSSISTEMA</div>
               <h1>
-                {page === "overview" ? "Panorama do ecossistema" : names[page]}
+                {page === "overview"
+                  ? "Uma visão clara da inovação."
+                  : names[page]}
               </h1>
               <p>
                 {page === "overview"
-                  ? "Avaliações, evidências e próximos passos em um só lugar."
+                  ? "Acompanhe a maturidade, descubra potencial e transforme evidências em direção."
                   : page === "ranking"
                     ? "Evidências que revelam o potencial de cada startup."
                     : page === "startups"
@@ -567,7 +558,7 @@ function App() {
               <span>·</span> Perfil demonstrativo: {actor?.name}
             </div>
           )}
-          {["ranking", "reports"].includes(page) && (
+          {["overview", "ranking", "reports"].includes(page) && (
             <div className="publication-bar">
               <div>
                 <span className="live-dot" />
@@ -601,6 +592,21 @@ function App() {
           )}
           {page === "overview" && (
             <>
+              <FollowUp
+                items={startups}
+                canEdit={canEdit}
+                favorites={
+                  ranked.filter((s) => favorites.includes(s.id)).length
+                }
+                onPending={() => go("pending")}
+                onRanking={(favoriteOnly = false) => {
+                  go("ranking");
+                  setAdvanced({
+                    ...defaultFilters,
+                    favoritesOnly: favoriteOnly === true,
+                  });
+                }}
+              />
               <div className="stats-grid">
                 <Stat
                   icon={Building2}
@@ -639,21 +645,7 @@ function App() {
                   tone="orange"
                 />
               </div>
-              <FollowUp
-                items={startups}
-                canEdit={canEdit}
-                favorites={
-                  ranked.filter((s) => favorites.includes(s.id)).length
-                }
-                onPending={() => go("pending")}
-                onRanking={(favoriteOnly = false) => {
-                  go("ranking");
-                  setAdvanced({
-                    ...defaultFilters,
-                    favoritesOnly: favoriteOnly === true,
-                  });
-                }}
-              />
+
               <EvaluationCharts
                 evaluation={metrics.evaluation}
                 period={period}
