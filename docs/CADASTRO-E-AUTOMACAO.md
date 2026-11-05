@@ -12,6 +12,8 @@ Com consulta automática ativada, um CNPJ numérico válido dispara uma consulta
 
 A resposta é reduzida a razão social, fantasia, situação cadastral, CNAE, município, UF, abertura e endereço. Quadro societário e contatos recebidos do provedor não são importados. A fonte e o horário da consulta são registrados. BrasilAPI é uma fonte intermediária: consulta não equivale a certificação de regularidade nem aprovação jurídica.
 
+O cliente identifica a aplicação com `User-Agent: ADTIS-Maturidade/0.1.0`. Há um [relato no repositório da BrasilAPI](https://github.com/BrasilAPI/BrasilAPI/issues/826) de recusa do identificador padrão do `fetch` Node (`node`) com HTTP 403. A identificação não simula um navegador nem garante que outros bloqueios sejam resolvidos. Se o provedor ainda recusar a requisição, o sistema retorna `REGISTRY_FORBIDDEN` com HTTP 503, distinguindo a falha externa da autorização da sessão local; não repete a consulta nem tenta contornar a recusa. Alterações neste cliente exigem reiniciar `npm start`; não é necessário recompilar a interface. Nenhuma senha ou configuração de banco é alterada.
+
 O preenchimento pode ser revisado. A API guarda uma referência temporária de 20 minutos vinculada ao autor e documento, impedindo que o navegador invente uma consulta concluída. Depois desse prazo, use “Consultar novamente” ou prossiga manualmente sem consulta. O provedor precisa estar acessível pelo servidor; falha externa não bloqueia cadastro manual. Há timeout de 6 segundos, limite de dez consultas por minuto/ator e redirects desativados.
 
 ## Pré-triagem
@@ -39,7 +41,6 @@ A migração `007_startup_onboarding.sql` acrescenta uma coluna privada e preser
 Na prévia estática, consultas e criação de startups dependem da API e não são simuladas como consultas reais. Leitura de PDF/OCR, sugestões de notas por IA, relatórios narrativos gerados por IA e monitoramento agendado ainda não foram implementados; requerem o fluxo de documentos e a escolha/configuração do serviço correspondente. Notas continuam humanas e os cálculos existentes são automáticos.
 
 Verificação: testes de regras e provedor simulado; integração HTTP/PostgreSQL com consulta simulada e privacidade; instalador SQL repetível, diagnóstico TLS/RLS e build. Não houve validação ao vivo do provedor nesta sessão nem deploy.
-
 
 ## Central de triagem automatizada (migração 008)
 

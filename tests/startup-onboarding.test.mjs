@@ -59,6 +59,7 @@ test("consulta sanitiza resposta, vincula token ao documento e autor e trata ind
       /^https:\/\/brasilapi.com.br\/api\/cnpj\/v1\/11222333000181$/,
     );
     assert.equal(options.redirect, "error");
+    assert.equal(options.headers["User-Agent"], "ADTIS-Maturidade/0.1.0");
     return {
       ok: true,
       text: async () =>
@@ -113,6 +114,27 @@ test("consulta sanitiza resposta, vincula token ao documento e autor e trata ind
     })),
     (e) => e.code === "REGISTRY_INVALID",
   );
+});
+
+test("recusa do provedor é identificada sem repetir consulta ou aceitar o corpo como cadastro", async () => {
+  let calls = 0;
+  await assert.rejects(
+    lookupCompany("11222333000181", "unit-forbidden", async () => {
+      calls++;
+      return {
+        ok: false,
+        status: 403,
+        text: async () => {
+          throw Error("Corpo de bloqueio não deve ser lido");
+        },
+      };
+    }),
+    (error) =>
+      error.code === "REGISTRY_FORBIDDEN" &&
+      error.status === 503 &&
+      /HTTP 403/.test(error.message),
+  );
+  assert.equal(calls, 1);
 });
 
 test("situação numérica e CNAE com zero inicial são interpretados sem inventar regularidade", async () => {

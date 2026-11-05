@@ -160,7 +160,10 @@ export async function lookupCompany(document, actorId, fetcher = fetch) {
     response = await fetcher("https://brasilapi.com.br/api/cnpj/v1/" + cnpj, {
       signal: AbortSignal.timeout(6000),
       redirect: "error",
-      headers: { Accept: "application/json" },
+      headers: {
+        Accept: "application/json",
+        "User-Agent": "ADTIS-Maturidade/0.1.0",
+      },
     });
   } catch {
     throw new DomainError(
@@ -169,6 +172,12 @@ export async function lookupCompany(document, actorId, fetcher = fetch) {
       "Consulta cadastral indisponível. Você pode preencher manualmente e tentar novamente.",
     );
   }
+  insist(
+    response.status !== 403,
+    503,
+    "REGISTRY_FORBIDDEN",
+    "A fonte cadastral recusou o acesso do sistema (HTTP 403). Contate o responsável pelo sistema ou preencha manualmente.",
+  );
   insist(
     response.ok,
     response.status === 404 ? 404 : 503,
