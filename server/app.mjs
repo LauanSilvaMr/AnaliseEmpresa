@@ -1,3 +1,4 @@
+import { normalizeSector } from "../shared/sectors.mjs";
 import {
   cleanProfile,
   preTriage,
@@ -599,17 +600,12 @@ export function createApp({ allowTestProfiles = false } = {}) {
               };
               const name = text(body.name, "Nome", 80),
                 city = text(body.city, "Cidade", 80),
-                sector = text(body.sector, "Setor", 80);
+                sector = normalizeSector(body.sector);
               insist(
-                [
-                  "Saúde digital",
-                  "Medtech",
-                  "Biotecnologia",
-                  "Inteligência artificial",
-                ].includes(sector),
+                sector,
                 422,
                 "INVALID_SECTOR",
-                "Setor não permitido.",
+                "Selecione ou informe um setor válido de até 80 caracteres.",
               );
               await c.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
                 "identity:" + identity.type + ":" + identity.document,

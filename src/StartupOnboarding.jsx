@@ -9,12 +9,7 @@ import {
 import LegalDocumentFields from "./LegalDocumentFields";
 import { api, staticPreview } from "./api";
 import { checkLegalDocument } from "../shared/legal-document.mjs";
-const sectors = [
-  "Saúde digital",
-  "Medtech",
-  "Biotecnologia",
-  "Inteligência artificial",
-];
+import SectorPicker from "./SectorPicker";
 export default function StartupOnboarding({ onSaved, onCancel }) {
   const [doc, setDoc] = useState({ type: "CNPJ", value: "" }),
     [fields, setFields] = useState({}),
@@ -77,7 +72,7 @@ export default function StartupOnboarding({ onSaved, onCancel }) {
         body: {
           name: fields.name,
           city: fields.city,
-          sector: fields.sector || sectors[0],
+          sector: fields.sector,
           documentType: doc.type,
           document: doc.value,
           lookupToken: lookup?.lookupToken,
@@ -199,15 +194,11 @@ export default function StartupOnboarding({ onSaved, onCancel }) {
           <input maxLength={160} {...input("legalName")} />
         </label>
         <div className="onboarding-grid">
-          <label>
-            Setor
-            <select {...input("sector")} required>
-              <option value="">Selecione</option>
-              {sectors.map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-          </label>
+          <SectorPicker
+            value={fields.sector || ""}
+            onChange={(sector) => setFields((p) => ({ ...p, sector }))}
+            disabled={busy}
+          />
           <label>
             Estágio do negócio
             <select required {...input("stage")}>

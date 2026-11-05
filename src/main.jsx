@@ -1,3 +1,4 @@
+import { filterSectorOptions } from "../shared/sectors.mjs";
 import StartupOnboarding from "./StartupOnboarding";
 import CriteriaManager from "./CriteriaManager";
 import React, { useState, useEffect } from "react";
@@ -100,13 +101,7 @@ const names = {
   settings: "Configurações",
   data: "Gerenciar dados",
 };
-const sectors = [
-  "Todos os setores",
-  "Saúde digital",
-  "Medtech",
-  "Biotecnologia",
-  "Inteligência artificial",
-];
+const sectors = filterSectorOptions();
 function Badge({ children, tone = "blue" }) {
   return <span className={"badge " + tone}>{children}</span>;
 }
@@ -780,6 +775,7 @@ function App() {
               </div>
               <Filters
                 {...{ query, setQuery, sector, setSector, range, setRange }}
+                sectorOptions={filterSectorOptions(startups)}
                 showRange={page === "ranking"}
               />
               {page === "ranking" && (
@@ -1645,6 +1641,7 @@ function Filters({
   range,
   setRange,
   showRange,
+  sectorOptions = sectors,
 }) {
   return (
     <div className="filters">
@@ -1669,7 +1666,7 @@ function Filters({
           value={sector}
           onChange={(e) => setSector(e.target.value)}
         >
-          {sectors.map((s) => (
+          {sectorOptions.map((s) => (
             <option key={s}>{s}</option>
           ))}
         </select>

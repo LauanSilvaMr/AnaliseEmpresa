@@ -2,6 +2,10 @@
 
 O formulário “Nova startup” agora organiza identificação, empresa/solução e contato. Acrescenta razão social, estágio, UF, abertura, descrição do problema resolvido, site, responsável, e-mail e telefone. O formulário exige estágio, descrição de ao menos 30 caracteres e contato; campos legados de clientes anteriores continuam aceitos sem o novo objeto `profile`.
 
+## Pesquisa de setores
+
+O campo de setor oferece mais de 100 opções em ordem alfabética pt-BR, com pesquisa sem diferenciar maiúsculas ou acentos. Também encontra termos comuns como healthtech, fintech, agtech e IoT. Use as setas e Enter para selecionar pelo teclado, ou clique na opção desejada. “Outro setor” permite informar uma atividade que não está no catálogo, com até 80 caracteres. Não é uma classificação oficial de CNAE. O servidor aceita o mesmo catálogo e os setores personalizados; os filtros de startups e ranking incluem as novas atividades cadastradas. Nenhuma migração SQL adicional é necessária para esta mudança.
+
 ## Consulta e preenchimento
 
 Com consulta automática ativada, um CNPJ numérico válido dispara uma consulta após 650ms. O navegador envia o documento à API do projeto; somente o servidor consulta `https://brasilapi.com.br/api/cnpj/v1/{cnpj}`. CPF não é enviado ao provedor. CNPJ alfanumérico permanece aceito para cadastro, mas a integração atual o direciona à verificação manual.

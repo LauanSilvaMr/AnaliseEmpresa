@@ -134,7 +134,7 @@ await test("admin exclusivo: arquivamento, restauração, concorrência, auditor
         stage: "Validação",
       },
       city: "Fortaleza, CE",
-      sector: "Medtech",
+      sector: "Energias renováveis",
     });
     assert.equal(created.status, 201);
     const onboarding = (await request("/analyses/" + created.data.analysisId))
@@ -161,11 +161,33 @@ await test("admin exclusivo: arquivamento, restauração, concorrência, auditor
     const cpf = await request("/startups", "POST", {
       name: "CPF para teste de privacidade",
       city: "Fictícia",
-      sector: "Medtech",
+      sector: "Tecnologia para apicultura",
       documentType: "CPF",
       document: "529.982.247-25",
     });
     assert.equal(cpf.status, 201);
+    const bySector = (await request("/startups")).data.items;
+    assert.equal(
+      bySector.find((s) => s.id === created.data.id).sector,
+      "Energias renováveis",
+    );
+    assert.equal(
+      bySector.find((s) => s.id === cpf.data.id).sector,
+      "Tecnologia para apicultura",
+    );
+    assert.equal(
+      (
+        await request("/startups", "POST", {
+          name: "Setor inválido",
+          city: "Fortaleza",
+          documentType: "CNPJ",
+          document: "11222333000181",
+          sector: "<script>",
+        })
+      ).status,
+      422,
+    );
+
     const cpfAnalysis = (await request("/analyses/" + cpf.data.analysisId))
       .data;
     assert.equal(cpfAnalysis.legalIdentity.masked, "***.***.***-25");
