@@ -216,14 +216,20 @@ export default function StartupOnboarding({ onSaved, onCancel }) {
             disabled={busy}
           />
           <label>
-            Estágio do negócio
+            Em que fase está a startup?
             <select required {...input("stage")}>
-              <option value="">Selecione</option>
-              {["Ideação", "Validação", "Operação", "Tração", "Escala"].map(
-                (s) => (
-                  <option key={s}>{s}</option>
-                ),
-              )}
+              <option value="">Escolha a fase atual</option>
+              {[
+                ["Ideação", "Ideia — desenvolvendo a solução"],
+                ["Validação", "Em teste — validando com usuários"],
+                ["Operação", "Em operação — atendendo clientes"],
+                ["Tração", "Em crescimento — aumentando as vendas"],
+                ["Escala", "Em expansão — ampliando mercados"],
+              ].map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
             </select>
           </label>
         </div>
