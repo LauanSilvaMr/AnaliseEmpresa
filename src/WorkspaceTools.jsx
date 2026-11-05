@@ -1,5 +1,6 @@
 import { foldText } from "../shared/workbench.mjs";
 import { downloadCsv } from "./csv";
+import { WorkspaceMetric, StageBadge } from "./WorkspaceDesign";
 import React, { useState, useEffect } from "react";
 import {
   Star,
@@ -10,6 +11,8 @@ import {
   Clock3,
   X,
   ClipboardCheck,
+  ShieldAlert,
+  Search,
 } from "lucide-react";
 import { dimensionNames, stateNames, dateBR } from "./data";
 import {
@@ -275,6 +278,7 @@ export function PendingPanel({ items, onOpen }) {
     <section className="card pending-panel">
       <div className="card-heading">
         <div>
+          <span className="section-kicker">CENTRAL DE ACOMPANHAMENTO</span>
           <h2>
             Próximas ações <span className="count">{pending.length}</span>
           </h2>
@@ -298,13 +302,41 @@ export function PendingPanel({ items, onOpen }) {
           </select>
         </label>
       </div>
-      <div className="workbench-toolbar">
-        <input
-          aria-label="Buscar pendência por startup ou setor"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Buscar startup ou setor…"
+      <div className="workspace-metrics">
+        <WorkspaceMetric
+          icon={ClipboardCheck}
+          label="Ações em aberto"
+          value={pending.length}
+          detail="Na fila completa de acompanhamento"
         />
+        <WorkspaceMetric
+          icon={Clock3}
+          label="Aguardam revisão"
+          value={pending.filter((s) => s.state === "EM_REVISAO").length}
+          detail="Revisão independente da avaliação"
+        />
+        <WorkspaceMetric
+          icon={ShieldAlert}
+          label="Impedimentos cadastrais"
+          value={
+            pending.filter(
+              (s) => s.triageSummary?.status === "IMPEDIMENTO_CADASTRAL",
+            ).length
+          }
+          detail="Priorize a conferência dos dados"
+          tone="amber"
+        />
+      </div>
+      <div className="workbench-toolbar">
+        <label className="toolbar-search">
+          <Search size={16} />
+          <input
+            aria-label="Buscar pendência por startup ou setor"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar startup ou setor…"
+          />
+        </label>
         <label>
           <input
             type="checkbox"
@@ -348,7 +380,7 @@ export function PendingPanel({ items, onOpen }) {
               <strong>{s.name}</strong>
               <span>{actions[s.state]}</span>
             </div>
-            <span className="pending-stage">{stateNames[s.state]}</span>
+            <StageBadge state={s.state} />
             <span className="pending-date">
               <Clock3 size={14} />
               {dateBR(s.date)}

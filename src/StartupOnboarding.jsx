@@ -116,11 +116,26 @@ export default function StartupOnboarding({ onSaved, onCancel }) {
   }
   return (
     <form onSubmit={submit} className="startup-form onboarding-form">
-      <p>
-        Informe o documento e complete os dados da startup. A pré-triagem
-        identifica pendências; a decisão continua com o responsável pela
-        avaliação.
-      </p>
+      <div className="onboarding-intro">
+        <span className="section-kicker">DO CADASTRO À PRÉ-TRIAGEM</span>
+        <h3>Vamos conhecer sua startup.</h3>
+        <p>
+          Informe o documento e complete os dados da startup. A pré-triagem
+          identifica pendências; a decisão continua com o responsável pela
+          avaliação.
+        </p>
+        <div className="onboarding-outline" aria-label="Seções do cadastro">
+          <span>
+            <b>01</b> Identificação
+          </span>
+          <span>
+            <b>02</b> Empresa e solução
+          </span>
+          <span>
+            <b>03</b> Contato
+          </span>
+        </div>
+      </div>
       {staticPreview && (
         <div className="form-note">
           Prévia demonstrativa: consulta externa e cadastro exigem a API
@@ -194,7 +209,7 @@ export default function StartupOnboarding({ onSaved, onCancel }) {
           Consultar novamente
         </button>
       )}
-      <fieldset disabled={busy}>
+      <fieldset className="onboarding-company" disabled={busy}>
         <legend>Empresa e solução</legend>
         <label>
           Nome da startup
@@ -274,7 +289,7 @@ export default function StartupOnboarding({ onSaved, onCancel }) {
           </label>
         </details>
       </fieldset>
-      <fieldset disabled={busy}>
+      <fieldset className="onboarding-contact" disabled={busy}>
         <legend>Contato responsável</legend>
         <label>
           Nome
@@ -362,7 +377,10 @@ export function OnboardingSummary({ onboarding }) {
       </div>
       <div className="onboarding-checks">
         {p.preTriage.checks.map((c) => (
-          <div key={c.code} className={c.ok ? "complete" : "pending"}>
+          <div
+            key={c.code}
+            className={c.ok ? "complete" : c.blocking ? "blocking" : "pending"}
+          >
             {c.ok ? <CheckCircle2 size={16} /> : <AlertTriangle size={16} />}
             <span>{c.label}</span>
             <b>

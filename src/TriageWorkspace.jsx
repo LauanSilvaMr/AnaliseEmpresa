@@ -1,6 +1,7 @@
 import { formatPhone } from "../shared/input-masks.mjs";
 import { triageRows } from "../shared/workbench.mjs";
 import { downloadCsv } from "./csv";
+import { WorkspaceMetric, CompletionMeter } from "./WorkspaceDesign";
 import TriageEvidence from "./TriageEvidence";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -9,6 +10,9 @@ import {
   Download,
   ClipboardCheck,
   Search,
+  ShieldAlert,
+  CircleCheck,
+  ArrowUpRight,
 } from "lucide-react";
 import { api, staticPreview } from "./api";
 import { freshRegistry } from "../shared/triage.mjs";
@@ -144,7 +148,7 @@ export default function TriageWorkspace({
   });
   return (
     <div className="triage-workspace">
-      <section className="card">
+      <section className="card triage-control-panel">
         <div className="card-heading">
           <div>
             <h2>
@@ -155,7 +159,10 @@ export default function TriageWorkspace({
               após sete dias.
             </p>
           </div>
-          <span className="badge neutral">{t?.completion ?? 0}% conferido</span>
+          <CompletionMeter
+            value={t?.completion ?? 0}
+            label="Conferências concluídas"
+          />
         </div>
         <div className="triage-actions">
           <button
@@ -345,9 +352,10 @@ export function TriageQueue({ items, onOpen }) {
   const list = triageRows(items, query, status, priority);
   const all = items.filter((s) => s.state === "EM_TRIAGEM");
   return (
-    <section className="card">
+    <section className="card triage-queue-panel">
       <div className="card-heading">
         <div>
+          <span className="section-kicker">ENTRADA DO ECOSSISTEMA</span>
           <h2>Fila de triagem</h2>
           <p>
             Impedimentos primeiro, seguidos das pendências e cadastros prontos
@@ -356,30 +364,33 @@ export function TriageQueue({ items, onOpen }) {
         </div>
         <span className="badge neutral">{list.length} startups</span>
       </div>
-      <div className="report-kpis">
-        <span>
-          <b>{all.length}</b> na fila completa
-        </span>
-        <span>
-          <b>
-            {
-              all.filter(
-                (s) => s.triageSummary?.status === "IMPEDIMENTO_CADASTRAL",
-              ).length
-            }
-          </b>{" "}
-          com impedimento
-        </span>
-        <span>
-          <b>
-            {
-              all.filter(
-                (s) => s.triageSummary?.status === "PRONTA_PARA_REVISAO",
-              ).length
-            }
-          </b>{" "}
-          prontas para decisão humana
-        </span>
+      <div className="workspace-metrics">
+        <WorkspaceMetric
+          icon={ClipboardCheck}
+          label="Na fila de triagem"
+          value={all.length}
+          detail="Todos os cadastros em triagem"
+        />
+        <WorkspaceMetric
+          icon={ShieldAlert}
+          label="Com impedimento"
+          value={
+            all.filter(
+              (s) => s.triageSummary?.status === "IMPEDIMENTO_CADASTRAL",
+            ).length
+          }
+          detail="Precisam de atenção cadastral"
+          tone="amber"
+        />
+        <WorkspaceMetric
+          icon={CircleCheck}
+          label="Prontas para decisão"
+          value={
+            all.filter((s) => s.triageSummary?.status === "PRONTA_PARA_REVISAO")
+              .length
+          }
+          detail="Aguardam a conferência humana"
+        />
       </div>
       <div className="triage-actions">
         <label>
@@ -441,30 +452,57 @@ export function TriageQueue({ items, onOpen }) {
           <Download size={15} /> Exportar seleção
         </button>
       </div>
+      <div className="queue-list-caption">
+        <span>Cadastros por prioridade</span>
+        <span>{list.length} nesta seleção</span>
+      </div>
       <div className="triage-queue">
         {list.map((s) => (
-          <button key={s.id} onClick={() => onOpen(s)}>
-            <div>
+          <button
+            key={s.id}
+            onClick={() => onOpen(s)}
+            className={
+              s.triageSummary?.status === "IMPEDIMENTO_CADASTRAL"
+                ? "has-impediment"
+                : ""
+            }
+          >
+            <span className="queue-avatar" aria-hidden="true">
+              {s.initials || s.name.slice(0, 2).toUpperCase()}
+            </span>
+            <div className="queue-company">
               <strong>{s.name}</strong>
               <small>
                 {s.sector} · {s.city}
               </small>
             </div>
-            <span>
+            <span className="queue-status">
               <small>
                 Prioridade{" "}
                 {{ ALTA: "alta", MEDIA: "média", BAIXA: "baixa" }[
                   s.triageSummary?.priority
                 ] || "média"}{" "}
-                ·{" "}
               </small>
-              {s.triageSummary?.status === "IMPEDIMENTO_CADASTRAL"
-                ? "Impedimento"
-                : s.triageSummary?.status === "PRONTA_PARA_REVISAO"
-                  ? "Pronta para decisão"
-                  : `${s.triageSummary?.pendingCount ?? "—"} pendências`}
+              <span
+                className={
+                  "queue-status-label " +
+                  (s.triageSummary?.status === "IMPEDIMENTO_CADASTRAL"
+                    ? "attention"
+                    : "")
+                }
+              >
+                {s.triageSummary?.status === "IMPEDIMENTO_CADASTRAL"
+                  ? "Impedimento"
+                  : s.triageSummary?.status === "PRONTA_PARA_REVISAO"
+                    ? "Pronta para decisão"
+                    : `${s.triageSummary?.pendingCount ?? "—"} pendências`}
+              </span>
             </span>
-            <b>{s.triageSummary?.completion ?? 0}%</b>
+            <CompletionMeter
+              value={s.triageSummary?.completion ?? 0}
+              label="Conferências"
+            />
+            <ArrowUpRight size={18} className="queue-arrow" />
           </button>
         ))}
         {!list.length && <p>Nenhuma startup encontrada nesta situação.</p>}

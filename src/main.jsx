@@ -1,5 +1,6 @@
 import RankingSummary from "./RankingSummary";
 import ReportsPanel from "./ReportsPanel";
+import { StageBadge } from "./WorkspaceDesign";
 import { TriageQueue } from "./TriageWorkspace";
 import { filterSectorOptions } from "../shared/sectors.mjs";
 import StartupOnboarding from "./StartupOnboarding";
@@ -57,6 +58,7 @@ import {
 } from "./data";
 import "./styles.css";
 import "./onboarding.css";
+import "./workspace-design.css";
 import Assessment from "./Assessment";
 import { api, startSession, staticPreview } from "./api";
 import EvaluationCharts, { DimensionSummary } from "./EvaluationCharts";
@@ -180,6 +182,7 @@ function App() {
   }
   function resetFilters() {
     setQuery("");
+    setStartupState("");
     setSector(sectors[0]);
     setRange("Todas as faixas");
     setAdvanced({ ...defaultFilters });
@@ -486,7 +489,7 @@ function App() {
             </span>
           </div>
         </header>
-        <main>
+        <main className={"workspace-page page-" + page}>
           <div className="page-heading" id="workspace-content" tabIndex={-1}>
             <div>
               <div className="eyebrow">INTELIGÊNCIA DO ECOSSISTEMA</div>
@@ -750,9 +753,16 @@ function App() {
             </>
           )}
           {(page === "ranking" || page === "startups") && (
-            <section className="card listing-card">
+            <section
+              className={"card listing-card design-listing listing-" + page}
+            >
               <div className="listing-title">
                 <div>
+                  <span className="section-kicker">
+                    {page === "ranking"
+                      ? "MATURIDADE E EVIDÊNCIAS"
+                      : "GESTÃO DO ECOSSISTEMA"}
+                  </span>
                   <h2>
                     {page === "ranking"
                       ? "Ranking publicado"
@@ -909,13 +919,12 @@ function App() {
                         <p>
                           {s.sector} <span>·</span> {s.city}
                         </p>
+                        <span className="startup-card-action">
+                          Abrir {s.state === "PUBLICADA" ? "perfil" : "análise"}
+                          <ArrowRight size={15} />
+                        </span>
                         <div className="startup-card-bottom">
-                          <Badge
-                            tone={s.state === "PUBLICADA" ? "green" : "blue"}
-                          >
-                            {stateNames[s.state] ||
-                              { CONCLUIDA: "Concluída" }[s.state]}
-                          </Badge>
+                          <StageBadge state={s.state} />
                           <strong>
                             {s.index !== null
                               ? `${s.index} pts`
@@ -980,7 +989,7 @@ function App() {
                   </span>
                 </div>
               </div>
-              <div className="workbench-toolbar">
+              <div className="workbench-toolbar analysis-board-toolbar">
                 <label>
                   <Search size={16} />
                   <input
@@ -1042,6 +1051,7 @@ function App() {
                             <CompanyAvatar s={s} />
                             <h3>{s.name}</h3>
                             <p>{s.sector}</p>
+                            <span className="kanban-location">{s.city}</span>
                             <div>
                               <span>
                                 <Clock3 size={12} /> {dateBR(s.date)}
@@ -1050,6 +1060,12 @@ function App() {
                             </div>
                           </button>
                         ))}
+                      {!basicFiltered.some((s) => s.state === state) && (
+                        <div className="kanban-empty">
+                          <ClipboardCheck size={20} />
+                          <p>Nenhuma análise nesta etapa</p>
+                        </div>
+                      )}
                     </section>
                   ))}
               </div>
@@ -1284,6 +1300,7 @@ function App() {
       )}
       {modal && (
         <Modal
+          className={modal.type === "new" ? "onboarding-modal" : ""}
           title={
             modal.type === "archive"
               ? "Remover startup"
@@ -1527,7 +1544,10 @@ function RankingTable({
         </thead>
         <tbody>
           {items.map((s, i) => (
-            <tr key={s.id}>
+            <tr
+              key={s.id}
+              className={selected.includes(s.id) ? "is-selected" : ""}
+            >
               {!compact && (
                 <td>
                   <input
@@ -1703,7 +1723,7 @@ function Empty({ onClear }) {
     </div>
   );
 }
-function Modal({ title, children, onClose }) {
+function Modal({ title, children, onClose, className = "" }) {
   const dialogRef = React.useRef(null);
   React.useEffect(() => {
     const previous = document.activeElement;
@@ -1715,9 +1735,9 @@ function Modal({ title, children, onClose }) {
       if (e.key === "Tab") {
         const el = [
           ...dialogRef.current.querySelectorAll(
-            'button,input,select,a[href],[tabindex="0"]',
+            'button,input,select,textarea,summary,a[href],[tabindex="0"]',
           ),
-        ].filter((el) => !el.disabled);
+        ].filter((el) => !el.disabled && el.getClientRects().length > 0);
         const first = el[0],
           last = el.at(-1);
         if (
@@ -1752,7 +1772,7 @@ function Modal({ title, children, onClose }) {
       }}
     >
       <section
-        className="modal"
+        className={"modal " + className}
         ref={dialogRef}
         tabIndex={-1}
         role="dialog"

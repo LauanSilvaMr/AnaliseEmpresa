@@ -1,4 +1,5 @@
 import { PrintableReport } from "./ReportsPanel";
+import { WorkspaceMetric, StageBadge } from "./WorkspaceDesign";
 import { downloadCsv } from "./csv";
 import { criterionRows, criterionProgress } from "../shared/workbench.mjs";
 import { formatCnae } from "../shared/input-masks.mjs";
@@ -18,6 +19,8 @@ import {
   Save,
   ShieldCheck,
   UserRound,
+  FileCheck2,
+  ChartNoAxesCombined,
   X,
 } from "lucide-react";
 import LegalIdentityPanel from "./LegalIdentityPanel";
@@ -230,13 +233,7 @@ export default function Assessment({
               {analysis.sector} · {analysis.city}
             </p>
           </div>
-          <span
-            className={
-              "badge " + (analysis.state === "CONCLUIDA" ? "green" : "blue")
-            }
-          >
-            {states[analysis.state]}
-          </span>
+          <StageBadge state={analysis.state} />
         </div>
         <div className="assessment-meta">
           <span>
@@ -250,6 +247,31 @@ export default function Assessment({
           </span>
         </div>
       </section>
+      <div className="workspace-metrics assessment-overview">
+        <WorkspaceMetric
+          icon={ChartNoAxesCombined}
+          label="Índice salvo"
+          value={analysis.result ? `${analysis.result.index}/100` : "—"}
+          detail={
+            analysis.result
+              ? "Último resultado calculado no servidor"
+              : "Disponível após salvar a avaliação"
+          }
+        />
+        <WorkspaceMetric
+          icon={FileCheck2}
+          label="Critérios com referência"
+          value={`${progress.reduce((n, d) => n + d.withEvidence, 0)}/${catalog.length}`}
+          detail="Referências informadas nesta avaliação"
+        />
+        <WorkspaceMetric
+          icon={Flag}
+          label="Pontos de atenção"
+          value={analysis.flags.filter((f) => !f.resolved).length}
+          detail="Alertas abertos para acompanhamento"
+          tone={analysis.flags.some((f) => !f.resolved) ? "amber" : "teal"}
+        />
+      </div>
       {error && (
         <div className="workflow-alert error" role="alert">
           <Flag size={18} />
@@ -282,10 +304,15 @@ export default function Assessment({
       )}
       <nav className="assessment-area-nav" aria-label="Áreas da análise">
         {[
-          ["triage", "1", "Triagem e cadastro"],
-          ["evaluation", "2", "Critérios e evidências"],
-          ["result", "3", "Resultado e decisão"],
-        ].map(([key, n, label]) => (
+          ["triage", "1", "Triagem e cadastro", "Identificação e conferências"],
+          [
+            "evaluation",
+            "2",
+            "Critérios e evidências",
+            "Notas, referências e contexto",
+          ],
+          ["result", "3", "Resultado e decisão", "Síntese e próximos passos"],
+        ].map(([key, n, label, description]) => (
           <button
             key={key}
             className={mode === key ? "active" : ""}
@@ -294,7 +321,10 @@ export default function Assessment({
             onClick={() => switchMode(key)}
           >
             <span>{n}</span>
-            {label}
+            <div>
+              <strong>{label}</strong>
+              <small>{description}</small>
+            </div>
           </button>
         ))}
       </nav>
@@ -364,11 +394,12 @@ export default function Assessment({
               </button>
             </div>
             {tab === "criteria" && (
-              <>
+              <div className="criteria-workbench-body">
                 <div className="dimension-picker">
                   {dimensionNames.map((g, i) => (
                     <button
                       className={dimension === i ? "active" : ""}
+                      aria-pressed={dimension === i}
                       key={g}
                       onClick={() => setDimension(i)}
                     >
@@ -378,6 +409,21 @@ export default function Assessment({
                         {progress[i].withEvidence}/{progress[i].count} com
                         evidência
                       </small>
+                      <i
+                        className="dimension-evidence-track"
+                        aria-hidden="true"
+                      >
+                        <i
+                          style={{
+                            width:
+                              (progress[i].count
+                                ? (progress[i].withEvidence /
+                                    progress[i].count) *
+                                  100
+                                : 0) + "%",
+                          }}
+                        />
+                      </i>
                     </button>
                   ))}
                 </div>
@@ -423,7 +469,15 @@ export default function Assessment({
                       ),
                       s = scores[index];
                     return (
-                      <div className="assessment-criterion" key={s.criterion}>
+                      <div
+                        className={
+                          "assessment-criterion " +
+                          (s.value > 0 && !s.evidence.trim()
+                            ? "needs-evidence"
+                            : "")
+                        }
+                        key={s.criterion}
+                      >
                         <div className="criterion-heading">
                           <span>C{s.criterion}</span>
                           <h4>{criterion.name}</h4>
@@ -449,6 +503,20 @@ export default function Assessment({
                             </select>
                           </label>
                         </div>
+                        <span
+                          className={
+                            "criterion-state " +
+                            (s.value > 0 && !s.evidence.trim()
+                              ? "attention"
+                              : "")
+                          }
+                        >
+                          {s.value > 0 && !s.evidence.trim()
+                            ? "Referência pendente"
+                            : s.evidence.trim()
+                              ? "Referência informada"
+                              : "Nota zero"}
+                        </span>
                         {criterion.description && (
                           <p className="criterion-guidance">
                             {criterion.description}
@@ -579,7 +647,7 @@ export default function Assessment({
                     </div>
                   </form>
                 )}
-              </>
+              </div>
             )}
             {tab === "flags" && (
               <div className="assessment-tab-content">

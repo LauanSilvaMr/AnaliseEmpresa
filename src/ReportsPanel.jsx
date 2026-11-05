@@ -1,6 +1,16 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Download, Printer, Search, X, FileText } from "lucide-react";
+import {
+  Download,
+  Printer,
+  Search,
+  X,
+  FileText,
+  ChartNoAxesCombined,
+  Flag,
+  Files,
+} from "lucide-react";
+import { WorkspaceMetric, StageBadge } from "./WorkspaceDesign";
 import { downloadCsv } from "./csv";
 import { dateBR, stateNames } from "./data";
 import { foldText } from "../shared/workbench.mjs";
@@ -153,7 +163,9 @@ export default function ReportsPanel({ evaluation, items, period, setPeriod }) {
             Consulte, filtre e exporte resultados reais do período selecionado.
           </p>
         </div>
-        <FileText size={23} />
+        <span className="section-symbol">
+          <FileText size={24} />
+        </span>
       </div>
       <div className="workbench-toolbar">
         <label>
@@ -202,18 +214,26 @@ export default function ReportsPanel({ evaluation, items, period, setPeriod }) {
           Relatório / PDF
         </button>
       </div>
-      <div className="report-kpis">
-        <span>
-          <b>{rows.length}</b> avaliações na seleção
-        </span>
-        <span>
-          <b>{ready ? (evaluation.average ?? "—") : "—"}</b> média de toda a
-          base no período
-        </span>
-        <span>
-          <b>{ready ? (evaluation.openFlags ?? 0) : "—"}</b> alertas de toda a
-          base no período
-        </span>
+      <div className="workspace-metrics">
+        <WorkspaceMetric
+          icon={Files}
+          label="Avaliações na seleção"
+          value={rows.length}
+          detail="Resultado dos filtros atuais"
+        />
+        <WorkspaceMetric
+          icon={ChartNoAxesCombined}
+          label="Índice médio da base"
+          value={ready ? (evaluation.average ?? "—") : "—"}
+          detail="Toda a base no período · escala de 0 a 100"
+        />
+        <WorkspaceMetric
+          icon={Flag}
+          label="Alertas na base"
+          value={ready ? (evaluation.openFlags ?? "—") : "—"}
+          detail="Toda a base no período selecionado"
+          tone="amber"
+        />
       </div>
       <div className="table-scroll">
         <table>
@@ -231,8 +251,15 @@ export default function ReportsPanel({ evaluation, items, period, setPeriod }) {
               <tr key={r.analysisId}>
                 <td>{r.name}</td>
                 <td>{r.sector}</td>
-                <td>{r.index}/100</td>
-                <td>{stateNames[r.state] || r.state}</td>
+                <td>
+                  <span className="report-index">
+                    {r.index}
+                    <small>/100</small>
+                  </span>
+                </td>
+                <td>
+                  <StageBadge state={r.state} />
+                </td>
                 <td>{dateBR(r.updatedAt)}</td>
               </tr>
             ))}
@@ -240,6 +267,9 @@ export default function ReportsPanel({ evaluation, items, period, setPeriod }) {
         </table>
         {!rows.length && (
           <div className="pending-empty">
+            <span className="empty-symbol">
+              <FileText size={26} />
+            </span>
             <h3>
               {ready
                 ? "Nenhuma avaliação calculada nesta seleção"
