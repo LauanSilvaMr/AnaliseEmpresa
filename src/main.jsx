@@ -58,6 +58,7 @@ import {
 } from "./data";
 import "./styles.css";
 import "./onboarding.css";
+import "./readability.css";
 import Assessment from "./Assessment";
 import { api, startSession, staticPreview } from "./api";
 import EvaluationCharts, { DimensionSummary } from "./EvaluationCharts";

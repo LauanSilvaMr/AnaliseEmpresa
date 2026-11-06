@@ -63,7 +63,7 @@
   flex: 1;
 }
 .onboarding-checks b {
-  font-size: 10px;
+  font-size: 12px;
 }
 .onboarding-checks .complete {
   color: #3d755e;
@@ -113,7 +113,7 @@
   border-radius: 8px;
   background: #fff;
   padding-left: 11px;
-  color: #607d71;
+  color: #48605c;
 }
 .startup-form .sector-combobox input {
   margin: 0;
@@ -132,9 +132,9 @@
 }
 .sector-picker > small {
   display: block;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.6;
-  color: #697d72;
+  color: #48605c;
   margin-top: 6px;
 }
 .sector-menu {
@@ -150,8 +150,8 @@
   overflow: hidden;
 }
 .sector-menu-count {
-  font-size: 10px;
-  color: #697d72;
+  font-size: 12px;
+  color: #48605c;
   padding: 10px 12px;
   border-bottom: 1px solid #e4ece6;
 }
@@ -268,8 +268,8 @@
 }
 .triage-queue small {
   display: block;
-  font-size: 11px;
-  color: #718477;
+  font-size: 12px;
+  color: #48605c;
   margin-top: 6px;
 }
 .triage-queue > button > span,
@@ -297,7 +297,7 @@
 }
 .evidence-records small {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   color: #60796a;
   margin-top: 7px;
 }
@@ -360,7 +360,7 @@
 .optional-fields small {
   display: block;
   margin-top: 5px;
-  font-size: 10px;
+  font-size: 12px;
 }
 /* Analysis workbench: focused areas with a stable result sidebar. */
 .assessment-area-nav {
@@ -398,7 +398,7 @@
   place-items: center;
   border: 1px solid #c9ded1;
   border-radius: 7px;
-  font-size: 11px;
+  font-size: 12px;
 }
 .assessment-area-nav button.active > span {
   background: #246660;
@@ -447,8 +447,8 @@
   height: 16px;
 }
 .workbench-toolbar > span {
-  font-size: 11px;
-  color: #708575;
+  font-size: 12px;
+  color: #48605c;
 }
 .dimension-picker button {
   min-height: 76px;
@@ -460,7 +460,7 @@
   bottom: 9px;
   left: 12px;
   right: 12px;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 400;
   opacity: 0.8;
 }
@@ -500,8 +500,8 @@
   padding: 0 22px 20px;
 }
 .dimension-navigation > span {
-  color: #6d8573;
-  font-size: 11px;
+  color: #48605c;
+  font-size: 12px;
 }
 .file-fingerprints p {
   margin: 10px 0;
@@ -510,8 +510,8 @@
 .file-fingerprints small {
   display: block;
   overflow-wrap: anywhere;
-  font-size: 10px;
-  color: #718476;
+  font-size: 12px;
+  color: #48605c;
 }
 .report-kpis {
   display: flex;
@@ -523,8 +523,8 @@
 .report-kpis span {
   flex: 1;
   min-width: 150px;
-  font-size: 11px;
-  color: #6d8374;
+  font-size: 12px;
+  color: #48605c;
 }
 .report-kpis b {
   display: block;
@@ -666,8 +666,8 @@
 }
 .ranking-summary p {
   margin-top: 7px;
-  font-size: 11px;
-  color: #6d8374;
+  font-size: 12px;
+  color: #48605c;
 }
 .ranking-summary > div:last-child {
   display: flex;
