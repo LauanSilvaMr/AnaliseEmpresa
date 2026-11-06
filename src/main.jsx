@@ -111,6 +111,9 @@ const sectors = filterSectorOptions();
 function Badge({ children, tone = "blue" }) {
   return <span className={"badge " + tone}>{children}</span>;
 }
+function userInitial(name) {
+  return name?.trim().charAt(0).toLocaleUpperCase("pt-BR") || "…";
+}
 function Logo() {
   return (
     <div className="brand brand-official" role="img" aria-label="ADTIS">
@@ -401,18 +404,12 @@ function App() {
               <ArrowUpRight size={14} />
             </button>
             <div className="sidebar-user">
-              <span className="avatar">
-                {actor?.name
-                  .split(" ")
-                  .map((n) => n[0])
-                  .slice(0, 2)
-                  .join("") || "…"}
-              </span>
+              <span className="avatar">{userInitial(actor?.name)}</span>
               <div>
                 <strong>{actor?.name || "Carregando…"}</strong>
                 <span>
                   {profile === "ADMIN"
-                    ? "Administradora"
+                    ? "Administrador"
                     : profile === "REVISOR"
                       ? "Analista revisora"
                       : profile === "ANALISTA"
@@ -478,13 +475,7 @@ function App() {
                 </div>
               )}
             </div>
-            <span className="avatar small">
-              {actor?.name
-                .split(" ")
-                .map((n) => n[0])
-                .slice(0, 2)
-                .join("") || "…"}
-            </span>
+            <span className="avatar small">{userInitial(actor?.name)}</span>
           </div>
         </header>
         <main>
@@ -1160,9 +1151,9 @@ function App() {
                 </div>
               </div>
               <div className="team-row">
-                <span className="avatar">MC</span>
+                <span className="avatar">{userInitial(actor?.name)}</span>
                 <div>
-                  <strong>{actor?.name || "Marina Costa"}</strong>
+                  <strong>{actor?.name || "Carregando…"}</strong>
                   <span>Administrador</span>
                 </div>
                 <Badge tone="green">Único perfil ativo</Badge>
