@@ -1,3 +1,11 @@
+/**
+ * GUIA DE LEITURA — src/LegalIdentityPanel.jsx
+ * Função: Resumo da identidade e complemento de documento na triagem.
+ * Efeitos: Exibe identidade mascarada e permite cadastro quando o fluxo autoriza.
+ * Manutenção: Apresentação e mensagens; não retirar máscara do CPF nem permitir edição de registro
+ *   inativo.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import React, { useState } from "react";
 import { ShieldCheck, Clock3 } from "lucide-react";
 import LegalDocumentFields from "./LegalDocumentFields";

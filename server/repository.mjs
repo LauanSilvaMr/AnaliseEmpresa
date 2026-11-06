@@ -1,3 +1,12 @@
+/**
+ * GUIA DE LEITURA — server/repository.mjs
+ * Função: Acesso ao banco, auditoria, idempotência e montagem das respostas de empresas e análises.
+ * Efeitos: Abre transações com o usuário da operação; controla concorrência e visibilidade das cópias do
+ *   Baú.
+ * Manutenção: Consultas e campos retornados. Preserve isolamento, travas, revisão e proteção de
+ *   respostas repetidas.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import { evaluateTriage } from "../shared/triage.mjs";
 import pg from "pg";
 import { randomUUID, createHash } from "node:crypto";
@@ -15,6 +24,8 @@ pool.on("error", (error) =>
     }),
   ),
 );
+// Executa uma unidade de trabalho: identifica o usuário no PostgreSQL e confirma tudo ou desfaz tudo em
+// caso de erro.
 export async function transaction(actor, fn) {
   const c = await pool.connect();
   try {
@@ -30,6 +41,8 @@ export async function transaction(actor, fn) {
     c.release();
   }
 }
+// Registra quem fez a ação e os resumos anterior/posterior. Não enviar senhas, documentos completos ou
+// conteúdo privado desnecessário.
 export async function audit(
   c,
   actor,
@@ -44,6 +57,8 @@ export async function audit(
     [actor.id, actor.role, action, target, before, after, requestId],
   );
 }
+// Impede duplicação por repetição de requisição. A mesma chave exige o mesmo conteúdo e a consulta em
+// cache respeita a visibilidade atual.
 export async function mutation(actor, route, key, body, requestId, fn) {
   insist(
     typeof key === "string" &&
@@ -92,6 +107,8 @@ export async function mutation(actor, route, key, body, requestId, fn) {
     return response;
   });
 }
+// Grava auditoria e evento operacional na mesma transação. A outbox registra intenção; não significa que
+// já exista entrega de notificações.
 export async function event(
   c,
   actor,
@@ -108,12 +125,15 @@ export async function event(
   );
 }
 // Only the newest inert lifecycle for an identity can be consulted or restored.
+// Compara a última entrada no Baú; uma versão substituída não reaparece quando a mais recente é recuperada.
 export const currentVaultSQL = `NOT EXISTS (
  SELECT 1 FROM startup_legal_identity own_li JOIN startup_legal_identity other_li
  ON other_li.document_type=own_li.document_type AND other_li.document_value=own_li.document_value
  JOIN startup newer ON newer.id=other_li.startup_id
  WHERE own_li.startup_id=s.id AND startup_vault_date(newer) IS NOT NULL
  AND (startup_vault_date(newer),newer.id) > (startup_vault_date(s),s.id))`;
+// Lista empresas por estado de armazenamento. O Baú disponibiliza só a versão atual por documento; a
+// lista ativa alimenta os indicadores.
 export async function startups(c, state = "ACTIVE") {
   const r = await c.query(
     `SELECT s.*,coalesce(s.deleted_at+interval '15 days',s.archived_at+interval '30 days') AS vault_at,
@@ -164,6 +184,8 @@ export async function startups(c, state = "ACTIVE") {
     archiveRevision: row.archive_revision,
   }));
 }
+// Carrega identidade mascarada, catálogo, notas, alertas e comentários. Com lock, serializa alterações
+// da mesma empresa.
 export async function getAnalysis(c, id, lock = false) {
   if (lock) {
     const owner = await c.query("SELECT startup_id FROM analysis WHERE id=$1", [
@@ -245,6 +267,8 @@ export async function getAnalysis(c, id, lock = false) {
     comments: comments.rows,
   };
 }
+// Valida alocação e etapa editável e recusa empresas inativas; esconder botões na tela não substitui
+// esta verificação.
 export function editable(a, actor) {
   insist(
     !a.archived_at &&
@@ -255,6 +279,7 @@ export function editable(a, actor) {
     "A análise não está alocada a você ou não está editável.",
   );
 }
+// Recusa gravação de revisão antiga para evitar que uma edição sobrescreva outra silenciosamente.
 export function version(a, revision) {
   insist(
     Number.isInteger(revision),
@@ -269,6 +294,7 @@ export function version(a, revision) {
     "A análise foi alterada. Recarregue antes de continuar.",
   );
 }
+// Aceita somente campos previstos pelo contrato, recusando objetos inválidos e propriedades adicionais.
 export function shape(value, keys) {
   insist(
     value &&
@@ -280,6 +306,7 @@ export function shape(value, keys) {
     "Conteúdo inválido ou campos não permitidos.",
   );
 }
+// Normaliza texto obrigatório e aplica limites de comprimento antes de persistir.
 export function text(value, name, max = 2000, min = 1) {
   insist(
     typeof value === "string" &&

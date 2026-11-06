@@ -1,3 +1,11 @@
+/**
+ * GUIA DE LEITURA — shared/criteria.mjs
+ * Função: Catálogo inicial e validação dos critérios da avaliação legada.
+ * Efeitos: Fornece nomes, dimensões e estrutura permitida ao servidor e à interface.
+ * Manutenção: Catálogo legado deve ser versionado pelo fluxo próprio. Não é o editor da metodologia
+ *   DISEC.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 export const dimensionNames = [
   "Técnica",
   "Infraestrutura e produção",

@@ -1,3 +1,10 @@
+/**
+ * GUIA DE LEITURA — shared/workbench.mjs
+ * Função: Filtros e progresso das telas de critérios e fila de triagem.
+ * Efeitos: Deriva listas a partir dos dados recebidos; não modifica notas ou registros.
+ * Manutenção: Opções de busca e filtro; preservar a diferença entre nota zero e ausência de informação.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 export const foldText = (v) =>
   String(v ?? "")
     .normalize("NFD")

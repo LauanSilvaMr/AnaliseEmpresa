@@ -1,3 +1,11 @@
+/**
+ * GUIA DE LEITURA — src/TriageWorkspace.jsx
+ * Função: Edição da triagem e fila de empresas que precisam de análise inicial.
+ * Efeitos: Exibe pendências e envia correções, consulta cadastral e encaminhamento humano.
+ * Manutenção: Filtros e apresentação; regras de impedimento e revisão permanecem no servidor e em
+ *   shared/triage.mjs.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import { formatPhone } from "../shared/input-masks.mjs";
 import { triageRows } from "../shared/workbench.mjs";
 import { downloadCsv } from "./csv";

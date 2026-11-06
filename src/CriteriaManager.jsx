@@ -1,3 +1,11 @@
+/**
+ * GUIA DE LEITURA — src/CriteriaManager.jsx
+ * Função: Página de administração que reúne critérios legados e metodologia DISEC.
+ * Efeitos: Controla edição e gravação dos catálogos pelo contrato de cada avaliação.
+ * Manutenção: Organização dos editores; preservar separação entre os dois motores e confirmação de
+ *   alterações não salvas.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import DisecSettings from "./DisecSettings";
 import React, { useEffect, useState } from "react";
 import {

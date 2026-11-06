@@ -1,3 +1,11 @@
+/**
+ * GUIA DE LEITURA — shared/input-masks.mjs
+ * Função: Formatação de documento, CNAE, telefone e contagens para apresentação.
+ * Efeitos: Converte valores e máscaras sem persistência ou comprovação cadastral.
+ * Manutenção: Máscaras e formatos; não alterar o valor canônico necessário à validação e à busca por
+ *   documento.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 export const digitsOnly = (value) => String(value ?? "").replace(/\D/g, "");
 function grouped(raw, groups, separators) {
   let out = "",

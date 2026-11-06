@@ -1,3 +1,11 @@
+/**
+ * GUIA DE LEITURA — src/DisecSettings.jsx
+ * Função: Editor administrativo da metodologia DISEC, com simulação e ativação de versão.
+ * Efeitos: Mantém rascunho local e solicita simulação ou gravação pela API.
+ * Manutenção: Campos permitidos pelo validador compartilhado. Uma ativação cria versão; não reescreve
+ *   avaliações antigas.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import React, { useState, useEffect } from "react";
 import { api } from "./api";
 import {
@@ -35,6 +43,7 @@ export default function DisecSettings({ onDirtyChange = () => {} }) {
     if (dirty) window.addEventListener("beforeunload", f);
     return () => window.removeEventListener("beforeunload", f);
   }, [dirty]);
+  // Busca as metodologias e inicia a edição a partir da versão carregada.
   async function load() {
     try {
       const d = await api("/disec/methods");
@@ -50,6 +59,7 @@ export default function DisecSettings({ onDirtyChange = () => {} }) {
   useEffect(() => {
     load();
   }, []);
+  // Atualiza o rascunho local e invalida a simulação anterior para exigir uma nova conferência.
   function edit(fn) {
     setConfig((c) => {
       const next = structuredClone(c);
@@ -59,6 +69,7 @@ export default function DisecSettings({ onDirtyChange = () => {} }) {
     setPreview(null);
     setNotice("");
   }
+  // Envia configuração e notas de exemplo ao servidor sem ativar uma nova versão.
   async function simulate() {
     setBusy(true);
     setError("");
@@ -76,6 +87,8 @@ export default function DisecSettings({ onDirtyChange = () => {} }) {
       setBusy(false);
     }
   }
+  // Solicita nova versão após simulação e justificativa; não modifica a metodologia presa a avaliações
+  // existentes.
   async function activate() {
     setBusy(true);
     setError("");

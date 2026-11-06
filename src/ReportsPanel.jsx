@@ -1,3 +1,11 @@
+/**
+ * GUIA DE LEITURA — src/ReportsPanel.jsx
+ * Função: Painel de relatórios e visualização para impressão.
+ * Efeitos: Apresenta métricas e registros recebidos; impressão usa recursos do navegador.
+ * Manutenção: Colunas e conteúdo impresso. Respeitar o escopo dos resultados legados e as permissões de
+ *   consulta.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Download, Printer, Search, X, FileText } from "lucide-react";

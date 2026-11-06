@@ -1,3 +1,12 @@
+/**
+ * GUIA DE LEITURA — tests/data.test.js
+ * Função: Verificações de regressão: ranking inclui apenas publicadas, em ordem, e exclui reprovadas.
+ * Efeitos: Executa verificações; testes de integração e navegador podem criar bancos e recursos
+ *   temporários.
+ * Manutenção: Acrescentar cenários de comportamento e falha. Não relaxar expectativas para esconder
+ *   regressão; usar ambiente de teste isolado.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import { csvCell } from "../src/csv.js";
 import test from "node:test";
 import assert from "node:assert/strict";

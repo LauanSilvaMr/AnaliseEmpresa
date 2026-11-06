@@ -1,3 +1,11 @@
+/**
+ * GUIA DE LEITURA — server/runtime.mjs
+ * Função: Inicialização comum do servidor e encerramento controlado.
+ * Efeitos: Verifica o banco, abre a porta HTTP e encerra conexões ao receber sinais do sistema.
+ * Manutenção: Host e porta pelas opções ou ambiente. Novos serviços precisam também de encerramento
+ *   controlado.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import { createApp } from "./app.mjs";
 import { pool } from "./repository.mjs";
 import { requireIsolatedDatabase } from "./database-status.mjs";

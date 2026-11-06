@@ -1,3 +1,11 @@
+/**
+ * GUIA DE LEITURA — src/WorkspaceTools.jsx
+ * Função: Ferramentas de filtros, preferências, pendências e acompanhamento visual.
+ * Efeitos: Mantém preferências no navegador e organiza as coleções recebidas.
+ * Manutenção: Filtros e preferências de leitura. As listas não constituem um CRM ou plano de
+ *   desenvolvimento completo.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import { foldText } from "../shared/workbench.mjs";
 import { downloadCsv } from "./csv";
 import React, { useState, useEffect } from "react";

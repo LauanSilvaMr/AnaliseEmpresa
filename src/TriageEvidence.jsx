@@ -1,3 +1,10 @@
+/**
+ * GUIA DE LEITURA — src/TriageEvidence.jsx
+ * Função: Cadastro e manutenção de referências de evidências da triagem.
+ * Efeitos: Solicita inclusão, alteração, arquivamento ou restauração de referências pela API.
+ * Manutenção: Rótulos e campos aceitos pelo validador. Não equivale a repositório de arquivos enviados.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import React, { useState, useEffect } from "react";
 import { Plus, Save, Archive, RotateCcw, Pencil } from "lucide-react";
 import { api, staticPreview } from "./api";

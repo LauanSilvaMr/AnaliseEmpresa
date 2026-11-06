@@ -1,3 +1,11 @@
+/**
+ * GUIA DE LEITURA — src/OptionalFiles.jsx
+ * Função: Seleção de arquivos opcionais e verificação local antes do envio de metadados.
+ * Efeitos: Lê o arquivo no navegador e comunica seus metadados ao formulário.
+ * Manutenção: Ajuda e estados de seleção; este componente não implementa upload ou armazenamento de
+ *   arquivos.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import React, { useRef, useState } from "react";
 import { FileCheck2, Loader2, X } from "lucide-react";
 import { verifyLocalFile } from "../shared/file-preflight.mjs";

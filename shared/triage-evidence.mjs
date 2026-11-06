@@ -1,3 +1,11 @@
+/**
+ * GUIA DE LEITURA — shared/triage-evidence.mjs
+ * Função: Tipos, validação e resumo das referências documentais da triagem.
+ * Efeitos: Verifica campos, situação e datas; calcula pendências por evidência.
+ * Manutenção: Tipos e regras de validade. Referência documental não equivale a upload, autenticidade ou
+ *   validação automática.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 export const evidenceTypes = {
   CONSTITUICAO: "Constituição ou registro da empresa",
   VINCULO: "Vínculo do responsável",

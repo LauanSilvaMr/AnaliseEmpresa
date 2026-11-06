@@ -1,3 +1,12 @@
+/**
+ * GUIA DE LEITURA — tests/browser-flow.mjs
+ * Função: Verificações de regressão: jornada legada de avaliação e responsividade.
+ * Efeitos: Executa verificações; testes de integração e navegador podem criar bancos e recursos
+ *   temporários.
+ * Manutenção: Acrescentar cenários de comportamento e falha. Não relaxar expectativas para esconder
+ *   regressão; usar ambiente de teste isolado.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import { chromium } from "playwright";
 import { mkdirSync } from "node:fs";
 mkdirSync("test-results", { recursive: true });

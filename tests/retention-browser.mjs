@@ -1,3 +1,12 @@
+/**
+ * GUIA DE LEITURA — tests/retention-browser.mjs
+ * Função: Verificações de regressão: lixeira, Baú, consulta sem edição e recuperação em navegador.
+ * Efeitos: Executa verificações; testes de integração e navegador podem criar bancos e recursos
+ *   temporários.
+ * Manutenção: Acrescentar cenários de comportamento e falha. Não relaxar expectativas para esconder
+ *   regressão; usar ambiente de teste isolado.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import assert from "node:assert/strict";
 import pg from "pg";
 import { randomUUID } from "node:crypto";

@@ -1,3 +1,11 @@
+/**
+ * GUIA DE LEITURA — server/evaluation-metrics.mjs
+ * Função: Agregação dos resultados legados salvos para gráficos e relatórios.
+ * Efeitos: Consulta análises de empresas ativas e transforma resultados existentes em indicadores.
+ * Manutenção: Agrupamentos e períodos. Não inventar séries históricas nem apresentar estes indicadores
+ *   como consolidação DISEC completa.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 const names = [
   "Técnica",
   "Infraestrutura e produção",
@@ -5,6 +13,8 @@ const names = [
   "Financeira e negócios",
 ];
 const bands = ["Madura", "Estruturada", "Em desenvolvimento", "Inicial"];
+// Resume resultados recebidos; ausência de observações gera estado sem dados, sem criar pontuações
+// fictícias.
 export function summarizeEvaluations(rows, months = 6) {
   const valid = rows.filter(
     (r) =>
@@ -65,6 +75,8 @@ export function summarizeEvaluations(rows, months = 6) {
     }),
   };
 }
+// Consulta somente empresas ativas com resultados existentes dentro do período; arquivadas e excluídas
+// ficam fora.
 export async function evaluationMetrics(client, months) {
   // Latest saved result per active analysis; never synthesize a historical score series.
   const rows = (

@@ -1,3 +1,10 @@
+/**
+ * GUIA DE LEITURA — src/SectorPicker.jsx
+ * Função: Seletor pesquisável de setores de atuação.
+ * Efeitos: Filtra opções e comunica a escolha, incluindo setor personalizado válido.
+ * Manutenção: Interação, rótulos e acessibilidade; catálogo e normalização ficam em shared/sectors.mjs.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import React, { useEffect, useId, useRef, useState } from "react";
 import { Search, ChevronDown, Check } from "lucide-react";
 import {

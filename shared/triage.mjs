@@ -1,6 +1,14 @@
+/**
+ * GUIA DE LEITURA — shared/triage.mjs
+ * Função: Triagem determinística de completude, documentos, situação cadastral e impedimentos.
+ * Efeitos: Produz pendências e prioridades sem aprovar empresas automaticamente.
+ * Manutenção: TRIAGE_MAX_AGE_DAYS e critérios de pendência; decisão de encaminhamento continua humana.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import { evidenceStats } from "./triage-evidence.mjs";
 const knownInactive = ["BAIXADA", "INAPTA", "SUSPENSA", "NULA"];
 export const TRIAGE_MAX_AGE_DAYS = 7;
+// Confere idade e coerência temporal da consulta cadastral; consulta vencida não é uma validação atual.
 export function freshRegistry(registry, now = Date.now()) {
   const time = Date.parse(registry?.queriedAt || "");
   return (
@@ -15,6 +23,8 @@ const fold = (s) =>
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9]/g, "");
+// Produz resumo de completude, pendências e impedimentos. A saída orienta a análise humana e não aprova
+// a empresa.
 export function evaluateTriage(
   type,
   profile = {},

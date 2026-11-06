@@ -1,3 +1,11 @@
+/**
+ * GUIA DE LEITURA — server/domain.mjs
+ * Função: Regras da avaliação legada, erros de domínio e transições permitidas de análise.
+ * Efeitos: Calcula resultados legados e rejeita operações inválidas; não acessa o banco diretamente.
+ * Manutenção: Somente a metodologia legada. Não confundir a evidência ausente deste motor com pendência
+ *   nula da avaliação DISEC.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import { defaultCriteria } from "../shared/criteria.mjs";
 export const transitions = {
   EM_TRIAGEM: ["REPROVADA_TRIAGEM", "EM_AUDITORIA"],
@@ -26,6 +34,8 @@ export const DEMO_RULES = {
   weights: "UNIFORM_CRITERIA",
   approved: false,
 };
+// Motor legado: usa o catálogo recebido e trata falta de evidência conforme suas regras próprias. Não é
+// o cálculo DISEC de 40/40/20.
 export function calculate(
   scores,
   flags = [],
@@ -97,6 +107,8 @@ export function calculate(
     rules: { ...DEMO_RULES, criteriaVersion },
   };
 }
+// Verifica se a passagem entre estados está na lista permitida; o PostgreSQL também protege as
+// transições.
 export function assertTransition(from, to) {
   insist(
     transitions[from]?.includes(to),

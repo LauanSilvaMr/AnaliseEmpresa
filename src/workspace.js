@@ -1,3 +1,11 @@
+/**
+ * GUIA DE LEITURA — src/workspace.js
+ * Função: Validação das preferências e filtragem das listas da interface.
+ * Efeitos: Deriva ranking e pendências sem modificar a fonte dos registros.
+ * Manutenção: Filtros, ordenação e limites de preferências locais; não substituir autorização do
+ *   servidor por filtro visual.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 // Presentation preferences only. Never store analysis content, evidence or tokens here.
 export const defaultFilters = Object.freeze({
   risk: "all",

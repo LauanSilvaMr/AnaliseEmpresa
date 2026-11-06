@@ -1,3 +1,11 @@
+/**
+ * GUIA DE LEITURA — shared/legal-document.mjs
+ * Função: Verificação comum de formato e dígitos de CPF/CNPJ, incluindo formato alfanumérico suportado.
+ * Efeitos: Normaliza e valida o documento localmente, sem consultar serviços externos.
+ * Manutenção: Algoritmo somente com revisão e testes; manter compatibilidade com valid_legal_document no
+ *   PostgreSQL.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 // Syntax/check digits only: no registry, identity or ownership confirmation.
 export function checkLegalDocument(type, input) {
   if (

@@ -1,3 +1,12 @@
+/**
+ * GUIA DE LEITURA — tests/triage-evidence.test.mjs
+ * Função: Verificações de regressão: referências validam campos, datas e endereços sem buscar URLs.
+ * Efeitos: Executa verificações; testes de integração e navegador podem criar bancos e recursos
+ *   temporários.
+ * Manutenção: Acrescentar cenários de comportamento e falha. Não relaxar expectativas para esconder
+ *   regressão; usar ambiente de teste isolado.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { validateEvidence, evidenceStats } from "../shared/triage-evidence.mjs";

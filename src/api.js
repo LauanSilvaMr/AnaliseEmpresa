@@ -1,3 +1,11 @@
+/**
+ * GUIA DE LEITURA — src/api.js
+ * Função: Cliente da API e simulação explícita da prévia estática.
+ * Efeitos: Na aplicação integrada chama /api; na prévia utiliza exemplos e armazenamento local.
+ * Manutenção: Tratamento de respostas e contratos. Nunca confundir dados locais de demonstração com
+ *   persistência PostgreSQL.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import { defaultCriteria, validateCriteria } from "../shared/criteria.mjs";
 export class ApiError extends Error {
   constructor(message, code, status) {

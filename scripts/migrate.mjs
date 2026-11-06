@@ -1,3 +1,11 @@
+/**
+ * GUIA DE LEITURA — scripts/migrate.mjs
+ * Função: Aplicação ordenada e transacional das migrações, com papéis separados.
+ * Efeitos: Altera estruturas e permissões usando credenciais de migração; registra versões aplicadas.
+ * Manutenção: Acrescentar novas migrações ao final. Nunca editar uma migração publicada para modificar
+ *   uma instalação existente.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import pg from "pg";
 import { readFileSync } from "node:fs";
 import { connection } from "../server/config.mjs";

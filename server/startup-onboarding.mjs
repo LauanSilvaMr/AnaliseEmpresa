@@ -1,3 +1,11 @@
+/**
+ * GUIA DE LEITURA — server/startup-onboarding.mjs
+ * Função: Normalização do cadastro, consulta BrasilAPI e vínculo temporário do resultado ao usuário.
+ * Efeitos: Sanitiza dados externos, limita consultas e resolve tokens para uso no cadastro.
+ * Manutenção: Campos aceitos, prazos e mapeamento do provedor. Indisponibilidade externa não deve ser
+ *   tratada como cadastro validado.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import { normalizePhone } from "../shared/input-masks.mjs";
 import { validateFileMetadata } from "../shared/file-preflight.mjs";
 import { evaluateTriage } from "../shared/triage.mjs";
@@ -17,6 +25,8 @@ const fields = {
   state: 2,
   foundationDate: 10,
 };
+// Aceita apenas campos de perfil conhecidos e normaliza contato, estágio, descrição e metadados; rejeita
+// conteúdo fora dos limites.
 export function cleanProfile(input = {}) {
   insist(
     input &&
@@ -136,6 +146,8 @@ export function cleanProfile(input = {}) {
   return p;
 }
 export const preTriage = evaluateTriage;
+// Consulta somente CNPJ numérico suportado pelo provedor; sanitiza a resposta e cria vínculo temporário
+// com documento e usuário.
 export async function lookupCompany(document, actorId, fetcher = fetch) {
   const { document: cnpj } = validateLegalIdentity("CNPJ", document);
   const minute = Math.floor(Date.now() / 60000);
@@ -247,6 +259,7 @@ export async function lookupCompany(document, actorId, fetcher = fetch) {
   });
   return { registry, lookupToken: token };
 }
+// Valida token, prazo, usuário e documento antes de incorporar uma consulta externa ao cadastro.
 export function resolveLookup(token, identity, actorId) {
   if (!token) return null;
   const record = lookups.get(token);

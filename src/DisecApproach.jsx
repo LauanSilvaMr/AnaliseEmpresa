@@ -1,3 +1,11 @@
+/**
+ * GUIA DE LEITURA — src/DisecApproach.jsx
+ * Função: Lista de abordagem agrupada por versão e trilha DISEC.
+ * Efeitos: Consulta a ordem calculada no servidor; não mistura notas de metodologias diferentes.
+ * Manutenção: Agrupamento visual e mensagens. Desempates devem respeitar a versão configurada pelo
+ *   administrador.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import React, { useEffect, useState } from "react";
 import { api } from "./api";
 import { displayScore } from "../shared/disec-method.mjs";

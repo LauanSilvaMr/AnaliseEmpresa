@@ -1,3 +1,13 @@
+/**
+ * GUIA DE LEITURA — tests/hosting.test.mjs
+ * Função: Verificações de regressão: hospedagem: interface, navegação, arquivos e API compartilham um
+ *   servidor.
+ * Efeitos: Executa verificações; testes de integração e navegador podem criar bancos e recursos
+ *   temporários.
+ * Manutenção: Acrescentar cenários de comportamento e falha. Não relaxar expectativas para esconder
+ *   regressão; usar ambiente de teste isolado.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";

@@ -1,3 +1,10 @@
+/**
+ * GUIA DE LEITURA — src/RankingSummary.jsx
+ * Função: Resumo visual e distribuição dos dados do ranking.
+ * Efeitos: Deriva apresentação da coleção recebida; não publica ou aprova avaliações.
+ * Manutenção: Layout e rótulos; não mudar notas para ajustar o gráfico.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import React from "react";
 import { Layers3, Download, X } from "lucide-react";
 import { downloadCsv } from "./csv";

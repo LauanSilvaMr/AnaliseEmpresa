@@ -1,3 +1,11 @@
+/**
+ * GUIA DE LEITURA — server/frontend.mjs
+ * Função: Entrega dos arquivos compilados e fallback de navegação da interface integrada.
+ * Efeitos: Lê dist com proteção de caminhos; mantém respostas de erro da API separadas do HTML.
+ * Manutenção: Tipos de arquivo e regras de entrega; preservar bloqueios de travessia, links simbólicos e
+ *   arquivos internos.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import { readFile, realpath, stat } from "node:fs/promises";
 import { extname, isAbsolute, relative, resolve, sep } from "node:path";
 
@@ -20,6 +28,7 @@ function inside(root, file) {
   const path = relative(root, file);
   return path !== ".." && !path.startsWith(`..${sep}`) && !isAbsolute(path);
 }
+// Recusa uma pasta compilada em modo estático ou sem marcador de integração.
 export async function requireIntegratedBuild(directory) {
   try {
     const manifest = JSON.parse(
@@ -35,6 +44,8 @@ export async function requireIntegratedBuild(directory) {
 }
 
 // Serve only compiled files. API routes always continue to the API handler.
+// Resolve caminhos seguros e entrega assets ou a página da aplicação; não converte falhas de /api em
+// HTML.
 export function frontendHandler(directory) {
   const root = realpath(directory);
   return async function serveFrontend(req, res, pathname) {

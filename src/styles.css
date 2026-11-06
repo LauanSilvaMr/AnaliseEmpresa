@@ -1,3 +1,11 @@
+/**
+ * GUIA DE LEITURA — src/styles.css
+ * Função: Estilos gerais da aplicação, componentes, estados e responsividade.
+ * Efeitos: Altera somente a apresentação, incluindo indicadores visuais de estado.
+ * Manutenção: Cores, espaçamento e pontos de quebra; verificar o complemento readability.css e preservar
+ *   contraste e foco.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 @import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;450;500;550;600;650;700&family=Manrope:wght@400;500;600;650;700;750;800&display=swap");
 :root {
   font-family:

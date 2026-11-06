@@ -1,3 +1,11 @@
+/**
+ * GUIA DE LEITURA — server/database-status.mjs
+ * Função: Diagnóstico sanitizado de permissões, TLS, isolamento e proteções do banco.
+ * Efeitos: Consulta metadados e bloqueia a inicialização quando as verificações obrigatórias falham.
+ * Manutenção: Ao acrescentar tabelas ou proteções, atualizar a relação verificada; não remover
+ *   verificações para ocultar falhas.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 // Operational metadata only. Never include connection strings, hosts, passwords or SQL errors.
 const protectedTables = [
   "startup",

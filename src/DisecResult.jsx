@@ -1,3 +1,11 @@
+/**
+ * GUIA DE LEITURA — src/DisecResult.jsx
+ * Função: Apresentação das notas, contribuições, trilha e pendências de uma avaliação DISEC.
+ * Efeitos: Exibe o resultado e a metodologia recebidos, sem gravar ou redefinir o status.
+ * Manutenção: Formatação e explicações visuais; preservar valores originais e regras de exibição da
+ *   nota.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import React from "react";
 import { pillars, displayScore } from "../shared/disec-method.mjs";
 export default function DisecResult({ result, method }) {

@@ -1,3 +1,11 @@
+/**
+ * GUIA DE LEITURA — src/EnvironmentSettings.jsx
+ * Função: Tela do diagnóstico de ambiente e proteções do PostgreSQL.
+ * Efeitos: Consulta somente o relatório sanitizado do servidor.
+ * Manutenção: Apresentação de verificações; não expor credenciais nem transformar diagnóstico local em
+ *   garantia de produção.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import React, { useEffect, useState } from "react";
 import {
   Database,

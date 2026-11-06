@@ -1,3 +1,11 @@
+/**
+ * GUIA DE LEITURA — server/app.mjs
+ * Função: Entrada HTTP da API: sessões demonstrativas, cadastro, triagem, análises e retenção.
+ * Efeitos: Lê e grava no PostgreSQL por transações; valida origem, permissões, corpo e revisões.
+ * Manutenção: Novas rotas e contratos passam aqui; cálculo DISEC fica em shared/disec-method.mjs. Não
+ *   habilita produção nem autenticação real.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import { handleDisec } from "./disec.mjs";
 import { validateEvidence } from "../shared/triage-evidence.mjs";
 import { normalizeSector } from "../shared/sectors.mjs";
@@ -43,6 +51,8 @@ const actors = {
 };
 const sessions = new Map();
 const limits = new Map();
+// Padroniza JSON, cabeçalhos e ausência de cache. Os erros da API continuam JSON, inclusive quando o
+// frontend está integrado.
 function reply(res, status, data, headers = {}) {
   res.writeHead(status, {
     "Content-Type":
@@ -56,6 +66,8 @@ function reply(res, status, data, headers = {}) {
   });
   res.end(JSON.stringify(data));
 }
+// Lê e valida o corpo JSON dentro dos limites permitidos; protege a API antes de chegar às regras de
+// negócio.
 async function bodyOf(req) {
   insist(
     (req.headers["content-type"] || "").split(";")[0] === "application/json",
@@ -81,6 +93,7 @@ async function bodyOf(req) {
     throw new DomainError(400, "INVALID_JSON", "JSON inválido.");
   }
 }
+// Resolve a sessão demonstrativa e consulta o perfil ativo. Não é autenticação adequada para produção.
 async function identity(req) {
   const token = (req.headers.cookie || "")
     .split(";")
@@ -106,6 +119,7 @@ async function identity(req) {
   }
   return current.rows[0];
 }
+// Restringe mutações aos perfis internos previstos pelo fluxo.
 function internal(actor) {
   insist(
     ["ADMIN", "ANALISTA"].includes(actor.role),
@@ -114,6 +128,7 @@ function internal(actor) {
     "Seu perfil não permite esta ação.",
   );
 }
+// Valida identificadores antes de consultar ou alterar registros.
 function uuid(value) {
   insist(
     /^[0-9a-f-]{36}$/i.test(value),
@@ -123,6 +138,8 @@ function uuid(value) {
   );
   return value;
 }
+// Cria o servidor HTTP. Sessões, origem e limites são verificados antes das rotas; mutações usam
+// transações e idempotência.
 export function createApp({
   allowTestProfiles = false,
   registryFetcher,
@@ -716,6 +733,8 @@ export function createApp({
               );
               return { status: 201, data: await getAnalysis(c, a.id) };
             }
+            // Retenção: arquivar mantém 30 dias; excluir mantém 15 dias na lixeira; o Baú preserva dados fora da operação.
+            // Documentos no Baú não bloqueiam recadastro. Recuperação exige versão disponível e ausência de cadastro concorrente.
             const archiveMatch = path.match(
               /^\/api\/startups\/([^/]+)\/(archive|delete|restore|restore-trash|restore-vault)$/,
             );

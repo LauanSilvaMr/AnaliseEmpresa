@@ -1,3 +1,10 @@
+/**
+ * GUIA DE LEITURA — scripts/build-preview.mjs
+ * Função: Compilação da demonstração estática com exemplos fictícios.
+ * Efeitos: Recria dist e escreve fixtures demonstrativas; não exporta o banco de desenvolvimento.
+ * Manutenção: Exemplos de demonstração. Não usar esta saída como instalação integrada com persistência.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 // Build-time fixtures only; never exports the development database.
 import { summarizeEvaluations } from "../server/evaluation-metrics.mjs";
 import { initialStartups } from "../src/data.js";

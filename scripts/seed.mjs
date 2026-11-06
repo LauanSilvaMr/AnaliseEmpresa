@@ -1,3 +1,11 @@
+/**
+ * GUIA DE LEITURA — scripts/seed.mjs
+ * Função: Carga de usuários e empresas fictícias para desenvolvimento.
+ * Efeitos: Grava dados demonstrativos no banco configurado.
+ * Manutenção: Fixtures de testes e desenvolvimento. Não executar em banco real para cadastrar usuários
+ *   de produção.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import pg from "pg";
 import { randomUUID } from "node:crypto";
 import { connection } from "../server/config.mjs";

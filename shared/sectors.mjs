@@ -1,3 +1,11 @@
+/**
+ * GUIA DE LEITURA — shared/sectors.mjs
+ * Função: Catálogo, pesquisa sem acentos e normalização dos setores de atuação.
+ * Efeitos: Fornece opções e aceita nomes válidos de setores personalizados.
+ * Manutenção: sectorNames, sinônimos de busca e limites; preservar normalização compartilhada com o
+ *   cadastro.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 // Business sectors for discovery and registration; not an official CNAE classification.
 export const sectorCollator = new Intl.Collator("pt-BR", {
   sensitivity: "base",

@@ -1,3 +1,13 @@
+/**
+ * GUIA DE LEITURA — tests/disec-integration.test.mjs
+ * Função: Verificações de regressão: DISEC HTTP/PostgreSQL: permissões, simulação, versões, pendências,
+ *   concorrência e histórico imutável.
+ * Efeitos: Executa verificações; testes de integração e navegador podem criar bancos e recursos
+ *   temporários.
+ * Manutenção: Acrescentar cenários de comportamento e falha. Não relaxar expectativas para esconder
+ *   regressão; usar ambiente de teste isolado.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import pg from "pg";

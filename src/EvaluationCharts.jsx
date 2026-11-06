@@ -1,3 +1,11 @@
+/**
+ * GUIA DE LEITURA — src/EvaluationCharts.jsx
+ * Função: Gráficos e resumo por dimensão dos resultados recebidos.
+ * Efeitos: Renderiza indicadores sem gravar registros nem recalcular a metodologia.
+ * Manutenção: Cores, rótulos e apresentação; manter estados sem dados e não converter ausência em
+ *   resultado real.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import React from "react";
 import { BarChart3, CalendarDays, Layers3 } from "lucide-react";
 const colors = ["#0b2329", "#367c77", "#69a4a0", "#c3ddd8"];

@@ -1,3 +1,10 @@
+/**
+ * GUIA DE LEITURA — scripts/check-database.mjs
+ * Função: Execução do diagnóstico de segurança e conexão do banco.
+ * Efeitos: Consulta o diagnóstico e salva relatório sanitizado em .local.
+ * Manutenção: Apresentação operacional. Corrigir a causa dos erros, sem omitir verificações.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { pool } from "../server/repository.mjs";
 import { databaseStatus } from "../server/database-status.mjs";

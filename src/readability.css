@@ -1,3 +1,11 @@
+/**
+ * GUIA DE LEITURA — src/readability.css
+ * Função: Ajustes finais de contraste, legibilidade e espaçamento.
+ * Efeitos: Complementa os estilos anteriores conforme a ordem de importação.
+ * Manutenção: Contraste e leitura responsiva; verificar também estados de erro, alerta, foco e campos
+ *   desabilitados.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 /* Shared reading hierarchy: preserve ADTIS teal and distinguish semantic states. */
 :root {
   --text-primary: #17383a;

@@ -1,3 +1,11 @@
+/**
+ * GUIA DE LEITURA — src/Assessment.jsx
+ * Função: Espaço de avaliação e triagem com acesso aos fluxos legado e DISEC.
+ * Efeitos: Carrega análise, controla alterações não salvas e envia ações com revisão.
+ * Manutenção: Apresentação e navegação entre modos. Empresas inativas são somente para consulta;
+ *   conclusão e alocação são verificadas no servidor.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import DisecAssessment from "./DisecAssessment";
 import { PrintableReport } from "./ReportsPanel";
 import { downloadCsv } from "./csv";
@@ -98,6 +106,8 @@ export default function Assessment({
     !analysis?.archived_at &&
     analysis?.assigned_to !== actor.id &&
     analysis?.state === "EM_REVISAO";
+  // Executa uma ação da análise e aceita a revisão devolvida pelo servidor; falhas não devem aparecer
+  // como gravação concluída.
   async function mutate(suffix, body) {
     setBusy(true);
     setError("");
@@ -135,6 +145,7 @@ export default function Assessment({
       setBusy(false);
     }
   }
+  // Edita somente o rascunho local da pontuação legada e marca alterações não salvas.
   function updateScore(index, field, value) {
     setScores((prev) =>
       prev.map((s, i) => (i === index ? { ...s, [field]: value } : s)),
@@ -142,6 +153,7 @@ export default function Assessment({
     setDirty(true);
     setMessage("");
   }
+  // Sai da avaliação respeitando a confirmação de alterações não salvas.
   function back() {
     if (
       (!dirty && !triageDirty) ||
@@ -204,6 +216,7 @@ export default function Assessment({
       }),
     );
   }
+  // Alterna entre os fluxos apresentados, preservando a proteção contra perda de preenchimento.
   function switchMode(next) {
     if (busy) return;
     if (dirty || triageDirty) {

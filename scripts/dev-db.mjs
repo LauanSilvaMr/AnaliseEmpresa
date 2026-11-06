@@ -1,3 +1,11 @@
+/**
+ * GUIA DE LEITURA — scripts/dev-db.mjs
+ * Função: Preparação do PostgreSQL local de desenvolvimento com Docker e certificados.
+ * Efeitos: Pode criar configuração local, certificados, contêiner e credenciais de desenvolvimento.
+ * Manutenção: Parâmetros do ambiente local; não tratar este script como provisionamento de produção nem
+ *   publicar arquivos gerados com segredos.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import { execFileSync } from "node:child_process";
 import {
   existsSync,

@@ -1,3 +1,11 @@
+/**
+ * GUIA DE LEITURA — scripts/test-postgres-installer.mjs
+ * Função: Teste de instalação limpa e repetição do instalador PostgreSQL.
+ * Efeitos: Cria recursos temporários de teste e verifica migrações, isolamento e permissões negativas.
+ * Manutenção: Número esperado de migrações e casos de atualização; não apontar o teste para um banco de
+ *   trabalho real.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import { execFileSync } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import assert from "node:assert/strict";

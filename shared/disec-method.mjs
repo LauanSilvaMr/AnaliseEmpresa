@@ -1,3 +1,12 @@
+/**
+ * GUIA DE LEITURA — shared/disec-method.mjs
+ * Função: Fonte comum da metodologia DISEC: critérios, pesos, notas, trilhas e desempates.
+ * Efeitos: Funções puras: recebem dados e devolvem configuração validada ou resultados; não gravam no
+ *   banco.
+ * Manutenção: Administrador altera metodologia pelo sistema; defaultMethod é a base inicial, não
+ *   substitui versões já salvas. Sem IA ou execução de fórmulas livres.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 export const pillars = [
   ["maturity", "Maturidade"],
   ["alignment", "Alinhamento ao DISEC"],
@@ -49,6 +58,7 @@ const criterion = (id, pillar, name, weight, guidance) => ({
   guidance,
   required: true,
 });
+// Base de primeira configuração: alterações posteriores são versões no banco, ativadas pelo editor administrativo.
 export const defaultMethod = {
   name: "DISEC — metodologia inicial",
   scale: [
@@ -183,6 +193,8 @@ const short = (v, max) =>
   typeof v === "string" && v.trim().length > 0 && v.length <= max;
 const sum100 = (values) =>
   Math.abs(values.reduce((a, b) => a + b, 0) - 100) < 1e-8;
+// Valida estrutura, escala crescente, critérios, pesos somando 100, médias, cortes e desempates.
+// Configuração declarativa, sem código executável.
 export function validateMethod(input) {
   requireThat(input && typeof input === "object", "Informe a metodologia.");
   const m = structuredClone(input);
@@ -264,6 +276,8 @@ export function validateMethod(input) {
   );
   return m;
 }
+// Decide a trilha pelos valores não arredondados de maturidade e alinhamento. Prontidão não participa
+// desta decisão.
 export function classify(
   maturity,
   alignment,
@@ -279,6 +293,8 @@ export function classify(
       ? "Conectar"
       : "Nutrir";
 }
+// Recebe os três pilares em 0–100. Contribuição = nota × peso / 100; a nota final é a soma das
+// contribuições.
 export function calculatePillars(notes, method = defaultMethod) {
   requireThat(
     pillars.every(([p]) => bounded(notes[p], 0, 100)),
@@ -297,6 +313,8 @@ export function calculatePillars(notes, method = defaultMethod) {
     explanation: `${status}: maturidade ${notes.maturity} (corte ${method.thresholds.maturity}) e alinhamento ${notes.alignment} (corte ${method.thresholds.alignment}). A prontidão não altera a trilha.`,
   };
 }
+// Converte os critérios na escala da metodologia em pilares 0–100. Pendências obrigatórias bloqueiam
+// conclusão; opcionais ausentes são excluídos com renormalização explícita.
 export function calculateAssessment(input, method) {
   const m = validateMethod(method);
   requireThat(
@@ -414,6 +432,8 @@ export function calculateAssessment(input, method) {
     ),
   };
 }
+// Formata a nota truncando nas casas configuradas, para não exibir 59,999 como 60 quando o corte usa o
+// valor original.
 export function displayScore(value, decimals = 2) {
   if (value === null || value === undefined) return "Pendente";
   // Truncate, rather than round, to avoid displaying 59.999 as 60.
@@ -423,6 +443,8 @@ export function displayScore(value, decimals = 2) {
     maximumFractionDigits: decimals,
   });
 }
+// Ordena pelos desempates declarados na metodologia. Os grupos por versão e trilha são preparados pelo
+// servidor.
 export function approachOrder(items, method) {
   return [...items].sort((a, b) => {
     if (a.result.status !== b.result.status)

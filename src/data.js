@@ -1,3 +1,10 @@
+/**
+ * GUIA DE LEITURA — src/data.js
+ * Função: Exemplos fictícios e rótulos usados na demonstração e na apresentação.
+ * Efeitos: Exporta dados estáticos; não é o banco real nem a fonte das avaliações persistidas.
+ * Manutenção: Exemplos e rótulos. Alterar exemplos não altera empresas já cadastradas no PostgreSQL.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 export const initialStartups = [
   {
     id: "s1",

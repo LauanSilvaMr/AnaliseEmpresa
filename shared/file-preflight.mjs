@@ -1,4 +1,14 @@
+/**
+ * GUIA DE LEITURA — shared/file-preflight.mjs
+ * Função: Pré-verificação local de arquivos e validação dos metadados enviados à API.
+ * Efeitos: Verifica tamanho, extensão, assinatura e SHA-256; não armazena conteúdo no servidor.
+ * Manutenção: MAX_FILE_BYTES e formatos aceitos; não apresentar metadados do navegador como verificação
+ *   independente do servidor.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
+// Inspeciona arquivo no navegador e calcula sua impressão SHA-256; não envia o conteúdo para
+// armazenamento.
 export async function verifyLocalFile(file, cryptoApi = globalThis.crypto) {
   if (
     !file ||
@@ -61,6 +71,8 @@ export async function verifyLocalFile(file, cryptoApi = globalThis.crypto) {
     checkedAt: new Date().toISOString(),
   };
 }
+// Verifica os metadados recebidos. Um hash informado pelo cliente não prova autenticidade nem validação
+// do arquivo no servidor.
 export function validateFileMetadata(files) {
   if (!Array.isArray(files) || files.length > 5)
     throw Error("São permitidas até cinco referências de arquivos.");

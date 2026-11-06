@@ -1,3 +1,11 @@
+/**
+ * GUIA DE LEITURA — scripts/package-postgres.mjs
+ * Função: Empacotamento dos arquivos de instalação PostgreSQL.
+ * Efeitos: Copia db para uma área temporária, calcula hashes e gera ZIP em work.
+ * Manutenção: Arquivos distribuídos e documentação; ao mudar SQL, reconstruir o pacote conforme o fluxo
+ *   de distribuição.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import {
   cpSync,
   mkdirSync,

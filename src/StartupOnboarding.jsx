@@ -1,3 +1,11 @@
+/**
+ * GUIA DE LEITURA — src/StartupOnboarding.jsx
+ * Função: Formulário de cadastro e resumo das informações de entrada.
+ * Efeitos: Coordena consulta de CNPJ, dados informados, arquivos opcionais e criação pela API.
+ * Manutenção: Organização do formulário e ajuda. Campos obrigatórios, unicidade e token de consulta
+ *   continuam validados no servidor.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import OptionalFiles from "./OptionalFiles";
 import { formatPhone, formatCnae } from "../shared/input-masks.mjs";
 import React, { useState, useEffect } from "react";

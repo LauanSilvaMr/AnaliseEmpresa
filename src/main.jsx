@@ -1,3 +1,11 @@
+/**
+ * GUIA DE LEITURA — src/main.jsx
+ * Função: Composição principal da interface: navegação, sessão, listas, modais e integração dos módulos.
+ * Efeitos: Mantém estado React e chama a API; preferências visuais ficam no navegador.
+ * Manutenção: Navegação, organização das telas e eventos. Regras obrigatórias precisam ser validadas
+ *   também na API e no banco.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import DisecApproach from "./DisecApproach";
 import RankingSummary from "./RankingSummary";
 import ReportsPanel from "./ReportsPanel";
@@ -209,6 +217,8 @@ function App() {
       bands: [],
     });
   const workspaceLoad = React.useRef(0);
+  // Busca listas, indicadores e auditoria; evita que uma resposta antiga substitua um carregamento mais
+  // recente.
   async function loadWorkspace(user = actor) {
     const loadId = ++workspaceLoad.current;
     const [list, stats, events, removed, stored, discarded] = await Promise.all(
@@ -237,6 +247,7 @@ function App() {
     setMetrics(stats);
     setAuditRows(events.items);
   }
+  // Inicia a sessão demonstrativa e carrega o workspace; falhas são apresentadas ao usuário.
   async function connect(p = profile) {
     setConnectionState("loading");
     setConnectionError("");
@@ -276,6 +287,8 @@ function App() {
     setToast(s);
     setTimeout(() => setToast(""), 4500);
   };
+  // Troca a página e limpa filtros de contexto, pedindo confirmação quando existem alterações não
+  // salvas.
   function go(p) {
     if (
       analysisDirty &&
@@ -296,6 +309,8 @@ function App() {
     setActiveAnalysis(null);
     return true;
   }
+  // Escolhe o endpoint de arquivar, excluir ou recuperar conforme o estado recebido e atualiza as listas
+  // após confirmação da API.
   async function archiveStartup(startup, restore, body, remove = false) {
     await api(
       `/startups/${startup.id}/${restore ? (startup.storageState === "VAULT" ? "restore-vault" : startup.storageState === "TRASH" ? "restore-trash" : "restore") : remove ? "delete" : "archive"}`,
@@ -318,6 +333,8 @@ function App() {
             : "Startup arquivada e registrada na auditoria.",
     );
   }
+  // Limpa apenas preferências deste navegador; não remove cadastros, avaliações nem auditoria do
+  // servidor.
   function clearLocalData(kind) {
     if (kind === "favorites") setFavorites([]);
     if (kind === "views") setViews([]);
@@ -326,6 +343,7 @@ function App() {
     setModal(null);
     notify("Dados locais removidos.");
   }
+  // Exporta a coleção selecionada do navegador, protegendo células contra fórmulas de planilha.
   function exportCSV(items) {
     const cols = ["Startup", "Setor", "Índice", "Faixa", "Publicação"];
     const cell = csvCell;
@@ -353,6 +371,7 @@ function App() {
     URL.revokeObjectURL(url);
     notify("Ranking demonstrativo exportado em CSV.");
   }
+  // Abre a análise vinculada quando disponível; registros sem análise usam o resumo de detalhes.
   function openStartup(s) {
     if (s.analysisId && canEdit) {
       if (go("analyses")) setActiveAnalysis(s.analysisId);

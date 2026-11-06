@@ -1,3 +1,11 @@
+/**
+ * GUIA DE LEITURA — server/start.mjs
+ * Função: Inicializador usado por npm start para servir interface e API no mesmo processo.
+ * Efeitos: Exige build integrado e APP_ORIGIN válido antes de abrir a porta, normalmente 3000.
+ * Manutenção: PORT, HOST e APP_ORIGIN pelo ambiente; não trocar este fluxo pela prévia estática em uma
+ *   instalação real.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import "./config.mjs";
 import { resolve } from "node:path";
 import { requireIntegratedBuild } from "./frontend.mjs";

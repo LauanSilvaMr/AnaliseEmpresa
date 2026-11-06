@@ -1,3 +1,11 @@
+/**
+ * GUIA DE LEITURA — src/DisecAssessment.jsx
+ * Função: Formulário de pontuação DISEC, evidências, entrevista e reavaliação.
+ * Efeitos: Carrega versões e avaliações; salva rascunho ou conclui pela API.
+ * Manutenção: Ajuda, organização e campos de apresentação. Não calcular uma metodologia alternativa só
+ *   no navegador.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import React, { useState, useEffect } from "react";
 import { api } from "./api";
 import { pillars, verticals } from "../shared/disec-method.mjs";
@@ -24,12 +32,14 @@ export default function DisecAssessment({ analysis, actor, onDirtyChange }) {
     onDirtyChange(dirty);
     return () => onDirtyChange(false);
   }, [dirty, onDirtyChange]);
+  // Atualiza o estado local a partir da resposta validada pela API; não recalcula uma nota alternativa.
   function accept(d, id) {
     const r = d.items.find((e) => e.id === id) || d.items[0];
     setData(d);
     setSelected(r?.id ?? "");
     setPayload(r ? structuredClone(r.payload) : null);
   }
+  // Carrega o histórico e as versões aplicáveis à empresa.
   async function load() {
     try {
       const d = await api("/disec/analyses/" + analysis.id);
@@ -43,6 +53,7 @@ export default function DisecAssessment({ analysis, actor, onDirtyChange }) {
     load();
   }, [analysis.id]);
   const method = row?.method;
+  // Envia criar, salvar ou concluir; o servidor verifica revisão, evidências e permissões.
   async function mutate(action) {
     setBusy(true);
     setError("");
@@ -67,10 +78,13 @@ export default function DisecAssessment({ analysis, actor, onDirtyChange }) {
       setBusy(false);
     }
   }
+  // Atualiza um campo do rascunho no navegador; ainda não equivale a salvar no banco.
   function update(key, value) {
     setPayload((p) => ({ ...p, [key]: value }));
     setNotice("");
   }
+  // Atualiza a resposta local de um critério; a nota permanece pendente quando o usuário ainda não a
+  // informou.
   function score(id, key, value) {
     setPayload((p) => ({
       ...p,

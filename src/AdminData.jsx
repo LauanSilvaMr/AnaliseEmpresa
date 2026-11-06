@@ -1,3 +1,11 @@
+/**
+ * GUIA DE LEITURA — src/AdminData.jsx
+ * Função: Gestão de empresas ativas, arquivadas, lixeira, Baú e limpeza de preferências locais.
+ * Efeitos: Solicita confirmação e delega ações à API; a consulta dos registros inativos não os reativa.
+ * Manutenção: Rótulos e organização dos botões. Prazos e autorização reais ficam no servidor e na
+ *   migração 010.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import React, { useState } from "react";
 import {
   Archive,
@@ -9,6 +17,8 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { staticPreview } from "./api";
+// Confirma nome, justificativa e revisão antes de solicitar alteração. Arquivar e excluir têm destinos e
+// prazos distintos.
 export function RemovalConfirm({
   startup,
   restore = false,
@@ -107,6 +117,7 @@ export function RemovalConfirm({
     </form>
   );
 }
+// Confirma limpeza local; não exclui dados da empresa no PostgreSQL.
 export function ClearConfirm({ label, onConfirm, onCancel }) {
   const [confirmation, setConfirmation] = useState("");
   return (
@@ -145,6 +156,8 @@ export function ClearConfirm({ label, onConfirm, onCancel }) {
     </form>
   );
 }
+// Organiza listas e controles administrativos; o servidor decide prazos, versão disponível e conflitos
+// de documento.
 export default function AdminData({
   items,
   archived,

@@ -1,3 +1,11 @@
+/**
+ * GUIA DE LEITURA — server/disec.mjs
+ * Função: Rotas de metodologia DISEC, simulação, avaliações, histórico e ordem de abordagem.
+ * Efeitos: Persiste versões e avaliações; valida papel, alocação, rascunho e conclusão.
+ * Manutenção: Contratos e fluxo de avaliação. Regras matemáticas ficam em shared; versões concluídas
+ *   permanecem imutáveis.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import { randomUUID } from "node:crypto";
 import {
   defaultMethod,
@@ -39,6 +47,8 @@ const empty = (m) => ({
   strengths: "",
   limitations: "",
 });
+// Reúne avaliações da empresa e as versões de metodologia; uma avaliação anterior continua disponível
+// durante uma reavaliação.
 async function history(c, id) {
   const a = await getAnalysis(c, id);
   const rows = (
@@ -54,6 +64,8 @@ async function history(c, id) {
     methods: await methods(c),
   };
 }
+// Despacha rotas DISEC. Simular não grava avaliação; ativar cria metodologia; concluir congela uma
+// avaliação.
 export async function handleDisec({
   path,
   req,

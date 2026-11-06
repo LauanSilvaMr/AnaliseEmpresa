@@ -1,3 +1,12 @@
+/**
+ * GUIA DE LEITURA — tests/criteria.test.mjs
+ * Função: Verificações de regressão: catálogo variável valida adição, remoção, duplicação e dimensões.
+ * Efeitos: Executa verificações; testes de integração e navegador podem criar bancos e recursos
+ *   temporários.
+ * Manutenção: Acrescentar cenários de comportamento e falha. Não relaxar expectativas para esconder
+ *   regressão; usar ambiente de teste isolado.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { defaultCriteria, validateCriteria } from "../shared/criteria.mjs";

@@ -1,3 +1,11 @@
+/**
+ * GUIA DE LEITURA — server/config.mjs
+ * Função: Carregamento da configuração local e construção da conexão PostgreSQL com TLS.
+ * Efeitos: Lê .env.local quando existe; fornece conexões da API ou do administrador de migração.
+ * Manutenção: Host, porta, banco e certificados por variáveis de ambiente. Nunca colocar senhas neste
+ *   arquivo nem desativar a verificação TLS.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 const envFile = resolve(import.meta.dirname, "../.env.local");

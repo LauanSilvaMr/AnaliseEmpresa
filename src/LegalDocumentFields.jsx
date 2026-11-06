@@ -1,3 +1,10 @@
+/**
+ * GUIA DE LEITURA — src/LegalDocumentFields.jsx
+ * Função: Campos de entrada e máscara do CPF/CNPJ no formulário.
+ * Efeitos: Mantém valor de entrada e comunica mudanças ao componente responsável.
+ * Manutenção: Textos e acessibilidade; algoritmos de validação ficam em shared e no PostgreSQL.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import { formatLegalDocument } from "../shared/input-masks.mjs";
 import React, { useState } from "react";
 import { CheckCircle2, AlertTriangle, ShieldCheck } from "lucide-react";

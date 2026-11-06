@@ -176,3 +176,7 @@ A metodologia DISEC agora possui editor administrativo de pesos, critérios, esc
 ### Lixeira e Baú inerte
 
 Requer migração **010_startup_retention**. Exclusões ficam 15 dias na lixeira; arquivamentos ficam 30 dias em Arquivadas. Após o prazo, os dados ficam no Baú administrativo, fora da operação e sem bloquear recadastro pelo mesmo documento. O Baú disponibiliza uma versão por CPF/CNPJ; excluídas permitem somente consulta, e arquivadas podem ser recuperadas se não houver outro cadastro em uso. Consulte [as regras de retenção e atualização](docs/ARQUIVAMENTO-E-BAU.md).
+
+### Entender e manter o código
+
+Comece pelo [guia de leitura do código](docs/GUIA-DO-CODIGO.md): responsabilidades de cada arquivo, efeitos das operações, locais de ajuste e limites atuais. O [guia do banco](docs/GUIA-DO-BANCO.md) explica tabelas, migrações, permissões e retenção sem reescrever o SQL publicado. Os módulos também possuem comentários em português no próprio código.

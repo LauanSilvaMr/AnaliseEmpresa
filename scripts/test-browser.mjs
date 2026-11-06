@@ -1,3 +1,11 @@
+/**
+ * GUIA DE LEITURA — scripts/test-browser.mjs
+ * Função: Preparação de banco isolado e serviços para o roteiro de navegador legado.
+ * Efeitos: Cria banco temporário, inicia processos de teste e remove recursos ao terminar.
+ * Manutenção: Roteiro e infraestrutura de teste. O cenário legado pode exigir atualização quando o fluxo
+ *   de demonstração mudar.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import { spawn, execFileSync } from "node:child_process";
 import { createServer } from "node:net";
 import { randomUUID } from "node:crypto";

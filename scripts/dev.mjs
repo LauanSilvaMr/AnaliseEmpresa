@@ -1,3 +1,10 @@
+/**
+ * GUIA DE LEITURA — scripts/dev.mjs
+ * Função: Inicialização conjunta da API e do Vite durante desenvolvimento.
+ * Efeitos: Abre processos filhos e encerra ambos ao sair ou detectar falha.
+ * Manutenção: Opções do Vite por argumentos. Instalação integrada utiliza npm start.
+ * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ */
 import { spawn } from "node:child_process";
 const args = process.argv.slice(2);
 const children = [
