@@ -4853,6 +4853,7 @@ h2 {
   padding: 0 24px 20px;
 }
 .admin-tabs {
+  flex-wrap: wrap;
   display: flex;
   gap: 4px;
   padding: 4px;
@@ -4873,6 +4874,7 @@ h2 {
   font-weight: 600;
 }
 .admin-data-row {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -4880,7 +4882,7 @@ h2 {
   border-top: 1px solid var(--line);
 }
 .admin-data-row > div {
-  flex: 1;
+  flex: 1 1 220px;
   min-width: 0;
 }
 .admin-data-row strong {
@@ -6133,4 +6135,10 @@ h3 {
   .criteria-search {
     width: 100%;
   }
+}
+
+.admin-data .card-heading .badge {
+  white-space: normal;
+  line-height: 1.6;
+  max-width: 100%;
 }

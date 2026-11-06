@@ -128,8 +128,11 @@ export async function databaseStatus(pool) {
         "archived_comment_guard",
         "startup_identity_required",
         "identity_before_audit",
+        "protect_startup_retention",
+        "reserve_legal_identity",
+        "sync_legal_reservation",
       ].every((name) => triggers.some((t) => t.name === name && t.enabled)),
-      "Regras também verificadas pelo PostgreSQL",
+      "Regras de avaliação, retenção e reserva de documentos verificadas pelo PostgreSQL",
     );
     add(
       "migration-role",

@@ -160,9 +160,30 @@ export async function api(path, options = {}) {
     const all = data.internal.items.map((s) => ({
       ...s,
       archiveRevision: states[s.id]?.revision || 0,
-      archivedAt: states[s.id]?.archived ? states[s.id].time : null,
+      archivedAt: states[s.id]?.archived
+        ? states[s.id].archiveTime || states[s.id].time
+        : null,
+      deletedAt: states[s.id]?.archived ? states[s.id].deletedAt || null : null,
     }));
-    const match = path.match(/^\/startups\/([^/]+)\/(archive|restore)$/);
+    for (const s of all) {
+      s.vaultAt = s.archivedAt
+        ? new Date(
+            new Date(s.deletedAt || s.archivedAt).getTime() +
+              (s.deletedAt ? 15 : 30) * 86400000,
+          ).toISOString()
+        : null;
+      s.storageState = !s.archivedAt
+        ? "ACTIVE"
+        : Date.now() >= new Date(s.vaultAt).getTime()
+          ? "VAULT"
+          : s.deletedAt
+            ? "TRASH"
+            : "ARCHIVED";
+      s.vaultOrigin = s.deletedAt ? "DELETED" : "ARCHIVED";
+    }
+    const match = path.match(
+      /^\/startups\/([^/]+)\/(archive|delete|restore|restore-trash|restore-vault)$/,
+    );
     if (match && options.method === "POST") {
       const s = all.find((x) => x.id === match[1]);
       if (!s) throw new ApiError("Startup não encontrada.", "NOT_FOUND", 404);
@@ -189,23 +210,61 @@ export async function api(path, options = {}) {
           "STALE_REVISION",
           409,
         );
-      const archived = match[2] === "archive";
-      if (archived === !!s.archivedAt)
+      const action = match[2];
+      const archived = action === "archive" || action === "delete";
+      if (
+        (action === "archive" && s.storageState !== "ACTIVE") ||
+        (action === "delete" &&
+          !["ACTIVE", "ARCHIVED"].includes(s.storageState))
+      )
         throw new ApiError(
           "O registro já está neste estado.",
           "ARCHIVE_STATE",
           409,
         );
+      if (!archived) {
+        if (s.storageState === "VAULT" && s.deletedAt)
+          throw new ApiError(
+            "Empresa excluída no Baú é somente para consulta.",
+            "VAULT_READ_ONLY",
+            409,
+          );
+        const expected =
+          s.storageState === "VAULT"
+            ? "restore-vault"
+            : s.storageState === "TRASH"
+              ? "restore-trash"
+              : "restore";
+        if (s.storageState === "ACTIVE" || action !== expected)
+          throw new ApiError(
+            "O registro mudou de lista. Atualize antes de recuperar.",
+            "STORAGE_STATE_CHANGED",
+            409,
+          );
+      }
       const time = new Date().toISOString();
       storeArchive({
         ...states,
-        [s.id]: { archived, revision: s.archiveRevision + 1, time },
+        [s.id]: {
+          archived,
+          revision: s.archiveRevision + 1,
+          time,
+          archiveTime: archived ? s.archivedAt || time : null,
+          deletedAt: action === "delete" ? time : null,
+        },
       });
       localEvents.unshift({
         id: crypto.randomUUID(),
         actor_id: "marina",
         actor_name: "Marina Costa",
-        action: archived ? "STARTUP_ARCHIVED" : "STARTUP_RESTORED",
+        action:
+          action === "delete"
+            ? "STARTUP_TRASHED"
+            : archived
+              ? "STARTUP_ARCHIVED"
+              : s.storageState === "VAULT"
+                ? "STARTUP_RECOVERED_FROM_VAULT"
+                : "STARTUP_RESTORED",
         target: s.id,
         created_at: time,
       });
@@ -225,7 +284,11 @@ export async function api(path, options = {}) {
     const items = all.filter((s) => !s.archivedAt);
     if (path === "/startups") return { items };
     if (path === "/startups/archived")
-      return { items: all.filter((s) => s.archivedAt) };
+      return { items: all.filter((s) => s.storageState === "ARCHIVED") };
+    if (path === "/startups/trash")
+      return { items: all.filter((s) => s.storageState === "TRASH") };
+    if (path === "/startups/vault")
+      return { items: all.filter((s) => s.storageState === "VAULT") };
     if (path === "/metrics" || path.startsWith("/metrics?")) {
       const metrics = structuredClone(
         data.metricScopes[

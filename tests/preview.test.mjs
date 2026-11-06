@@ -122,3 +122,44 @@ test("prévia: catálogo permite novas versões locais e preserva a anterior", a
     (e) => e.code === "STALE_CATALOG",
   );
 });
+
+test("prévia: lixeira de 15 dias passa a Baú somente para consulta", async () => {
+  const startup = (await api("/startups/archived")).items.find(
+    (s) => s.id === "s1",
+  );
+  await api("/startups/s1/delete", {
+    method: "POST",
+    body: {
+      confirmation: startup.name,
+      reason: "Teste de retenção da lixeira.",
+      revision: startup.archiveRevision,
+    },
+  });
+  const trashed = (await api("/startups/trash")).items.find(
+    (s) => s.id === "s1",
+  );
+  assert.equal(trashed.storageState, "TRASH");
+  const originalNow = Date.now;
+  try {
+    Date.now = () => new Date(trashed.deletedAt).getTime() + 15 * 86400000;
+    assert.ok(!(await api("/startups/trash")).items.some((s) => s.id === "s1"));
+    assert.ok(
+      (await api("/startups/vault")).items.some(
+        (s) => s.id === "s1" && s.vaultOrigin === "DELETED",
+      ),
+    );
+    await assert.rejects(
+      api("/startups/s1/restore-vault", {
+        method: "POST",
+        body: {
+          confirmation: trashed.name,
+          reason: "Tentativa bloqueada no Baú.",
+          revision: trashed.archiveRevision,
+        },
+      }),
+      (e) => e.code === "VAULT_READ_ONLY",
+    );
+  } finally {
+    Date.now = originalNow;
+  }
+});

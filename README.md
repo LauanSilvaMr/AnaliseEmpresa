@@ -172,3 +172,7 @@ Cadastro enriquecido e consulta automática de CNPJ: [docs/CADASTRO-E-AUTOMACAO.
 ## Avaliação DISEC configurável
 
 A metodologia DISEC agora possui editor administrativo de pesos, critérios, escalas, médias, cortes e ordenação; simulador no servidor; avaliações com pendências explícitas; resultados e reavaliações preservados por versão. Requer migração **009_disec_evaluation**. Consulte [como configurar, avaliar e atualizar o PostgreSQL](docs/AVALIACAO-DISEC.md). O catálogo e as avaliações anteriores continuam preservados.
+
+### Lixeira e Baú inerte
+
+Requer migração **010_startup_retention**. Exclusões ficam 15 dias na lixeira; arquivamentos ficam 30 dias em Arquivadas. Após o prazo, os dados ficam no Baú administrativo, fora da operação e sem bloquear recadastro pelo mesmo documento. O Baú disponibiliza uma versão por CPF/CNPJ; excluídas permitem somente consulta, e arquivadas podem ser recuperadas se não houver outro cadastro em uso. Consulte [as regras de retenção e atualização](docs/ARQUIVAMENTO-E-BAU.md).

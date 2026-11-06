@@ -64,6 +64,14 @@ export async function mutation(actor, route, key, body, requestId, fn) {
       [actor.id, route, key],
     );
     if (cached.rowCount) {
+      // Cached responses must not bypass current visibility or expose a replaced vault copy.
+      const analysisRoute = route.match(
+        / \/api\/(?:disec\/)?analyses\/([a-f0-9-]{36})(?:\/|$)/i,
+      );
+      const cachedData = cached.rows[0].response;
+      if (analysisRoute) await getAnalysis(c, analysisRoute[1]);
+      else if (cachedData?.startup_id && cachedData?.id)
+        await getAnalysis(c, cachedData.id);
       insist(
         cached.rows[0].request_hash === hash,
         409,
@@ -99,10 +107,23 @@ export async function event(
     [randomUUID(), action, target, { requestId }],
   );
 }
-export async function startups(c, archived = false) {
+// Only the newest inert lifecycle for an identity can be consulted or restored.
+export const currentVaultSQL = `NOT EXISTS (
+ SELECT 1 FROM startup_legal_identity own_li JOIN startup_legal_identity other_li
+ ON other_li.document_type=own_li.document_type AND other_li.document_value=own_li.document_value
+ JOIN startup newer ON newer.id=other_li.startup_id
+ WHERE own_li.startup_id=s.id AND startup_vault_date(newer) IS NOT NULL
+ AND (startup_vault_date(newer),newer.id) > (startup_vault_date(s),s.id))`;
+export async function startups(c, state = "ACTIVE") {
   const r = await c.query(
-    `SELECT s.*,a.id analysis_id,a.state analysis_state,a.revision,a.assigned_to,a.result,a.updated_at AS analysis_updated_at,li.profile AS onboarding_private,li.document_type AS identity_type,(SELECT count(*)::int FROM red_flag f WHERE f.analysis_id=a.id AND NOT f.resolved) AS analysis_flags FROM startup s LEFT JOIN analysis a ON a.startup_id=s.id AND a.state<>'SUBSTITUIDA' LEFT JOIN startup_legal_identity li ON li.startup_id=s.id WHERE (s.archived_at IS NOT NULL)=$1 ORDER BY (s.payload->>'state'='PUBLICADA') DESC,(s.payload->>'index')::integer DESC NULLS LAST,s.created_at,s.id`,
-    [archived],
+    `SELECT s.*,coalesce(s.deleted_at+interval '15 days',s.archived_at+interval '30 days') AS vault_at,
+    startup_storage_state(s) AS storage_state,a.id analysis_id,a.state analysis_state,a.revision,a.assigned_to,a.result,a.updated_at AS analysis_updated_at,li.profile AS onboarding_private,li.document_type AS identity_type,
+    (SELECT count(*)::int FROM red_flag f WHERE f.analysis_id=a.id AND NOT f.resolved) AS analysis_flags
+    FROM startup s LEFT JOIN LATERAL (SELECT * FROM analysis WHERE startup_id=s.id ORDER BY (state NOT IN ('SUBSTITUIDA','REPROVADA_TRIAGEM')) DESC,updated_at DESC,id DESC LIMIT 1) a ON true
+    LEFT JOIN startup_legal_identity li ON li.startup_id=s.id
+    WHERE startup_storage_state(s)=$1 AND ($1<>'VAULT' OR ${currentVaultSQL})
+    ORDER BY (s.payload->>'state'='PUBLICADA') DESC,(s.payload->>'index')::integer DESC NULLS LAST,s.created_at,s.id`,
+    [state],
   );
   return r.rows.map((row) => ({
     ...row.payload,
@@ -136,6 +157,10 @@ export async function startups(c, archived = false) {
     revision: row.revision,
     assignedTo: row.assigned_to,
     archivedAt: row.archived_at,
+    vaultAt: row.vault_at,
+    storageState: row.storage_state,
+    deletedAt: row.deleted_at,
+    vaultOrigin: row.deleted_at ? "DELETED" : "ARCHIVED",
     archiveRevision: row.archive_revision,
   }));
 }
@@ -150,11 +175,23 @@ export async function getAnalysis(c, id, lock = false) {
       ]);
   }
   const r = await c.query(
-    `SELECT a.*,s.name,s.sector,s.city,s.archived_at,u.name assigned_name FROM analysis a JOIN startup s ON s.id=a.startup_id JOIN app_user u ON u.id=a.assigned_to WHERE a.id=$1${lock ? " FOR UPDATE OF a" : ""}`,
+    `SELECT a.*,s.name,s.sector,s.city,s.archived_at,s.deleted_at,startup_storage_state(s) AS storage_state,u.name assigned_name FROM analysis a JOIN startup s ON s.id=a.startup_id JOIN app_user u ON u.id=a.assigned_to WHERE a.id=$1${lock ? " FOR UPDATE OF a" : ""}`,
     [id],
   );
   insist(r.rowCount, 404, "NOT_FOUND", "Análise não encontrada.");
   const a = r.rows[0];
+  if (a.storage_state === "VAULT") {
+    const current = await c.query(
+      `SELECT 1 FROM startup s WHERE s.id=$1 AND ${currentVaultSQL}`,
+      [a.startup_id],
+    );
+    insist(
+      current.rowCount,
+      404,
+      "VAULT_VERSION_REPLACED",
+      "Esta cópia foi substituída pela versão mais recente no Baú.",
+    );
+  }
   const catalog = (
     await c.query("SELECT items FROM criteria_catalog WHERE version=$1", [
       a.criteria_version,
@@ -210,7 +247,8 @@ export async function getAnalysis(c, id, lock = false) {
 }
 export function editable(a, actor) {
   insist(
-    a.assigned_to === actor.id &&
+    !a.archived_at &&
+      a.assigned_to === actor.id &&
       ["EM_TRIAGEM", "EM_AUDITORIA"].includes(a.state),
     403,
     "NOT_ASSIGNED",

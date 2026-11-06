@@ -61,6 +61,12 @@ SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='009_disec_eval
   \ir ../009_disec_evaluation.sql
 \endif
 
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='010_startup_retention') AS v10_aplicada \gset
+\if :v10_aplicada
+\else
+  \ir ../010_startup_retention.sql
+\endif
+
 REVOKE ALL ON SCHEMA adtis FROM PUBLIC;
 REVOKE ALL ON ALL TABLES IN SCHEMA adtis FROM PUBLIC;
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA adtis FROM PUBLIC;

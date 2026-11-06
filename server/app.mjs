@@ -17,6 +17,7 @@ import {
   mutation,
   event,
   startups,
+  currentVaultSQL,
   getAnalysis,
   editable,
   version,
@@ -262,7 +263,14 @@ export function createApp({
         );
         return reply(res, 200, await databaseStatus(pool));
       }
-      if (path === "/api/startups/archived" && req.method === "GET") {
+      if (
+        [
+          "/api/startups/archived",
+          "/api/startups/vault",
+          "/api/startups/trash",
+        ].includes(path) &&
+        req.method === "GET"
+      ) {
         insist(
           actor.role === "ADMIN",
           403,
@@ -273,7 +281,14 @@ export function createApp({
           res,
           200,
           await transaction(actor, async (c) => ({
-            items: await startups(c, true),
+            items: await startups(
+              c,
+              path.endsWith("/vault")
+                ? "VAULT"
+                : path.endsWith("/trash")
+                  ? "TRASH"
+                  : "ARCHIVED",
+            ),
           })),
         );
       }
@@ -678,7 +693,7 @@ export function createApp({
               insist(
                 !(
                   await c.query(
-                    "SELECT 1 FROM startup_legal_identity WHERE startup_id=$1 OR (document_type=$2 AND document_value=$3)",
+                    "SELECT 1 FROM startup_legal_identity li JOIN startup s ON s.id=li.startup_id WHERE li.startup_id=$1 OR (li.document_type=$2 AND li.document_value=$3 AND NOT startup_in_vault(s))",
                     [id, identity.type, identity.document],
                   )
                 ).rowCount,
@@ -702,7 +717,7 @@ export function createApp({
               return { status: 201, data: await getAnalysis(c, a.id) };
             }
             const archiveMatch = path.match(
-              /^\/api\/startups\/([^/]+)\/(archive|restore)$/,
+              /^\/api\/startups\/([^/]+)\/(archive|delete|restore|restore-trash|restore-vault)$/,
             );
             if (archiveMatch && req.method === "POST") {
               insist(
@@ -717,7 +732,7 @@ export function createApp({
                 "startup:" + id,
               ]);
               const found = await c.query(
-                "SELECT id,name,archived_at,archive_revision FROM startup WHERE id=$1 FOR UPDATE",
+                `SELECT s.*,startup_storage_state(s) AS storage_state,${currentVaultSQL} AS current_vault FROM startup s WHERE s.id=$1 FOR UPDATE`,
                 [id],
               );
               insist(
@@ -741,24 +756,92 @@ export function createApp({
                 "STALE_REVISION",
                 "O registro mudou. Atualize a lista antes de continuar.",
               );
-              const archived = archiveMatch[2] === "archive";
+              const action = archiveMatch[2];
+              const archived = action === "archive" || action === "delete";
+              const state = row.storage_state;
               insist(
-                archived ? !row.archived_at : !!row.archived_at,
+                state !== "VAULT" || row.current_vault,
                 409,
-                "ARCHIVE_STATE",
-                "O registro já está neste estado.",
+                "VAULT_VERSION_REPLACED",
+                "Somente a versão mais recente do Baú pode ser usada.",
               );
+              if (action === "archive")
+                insist(
+                  state === "ACTIVE",
+                  409,
+                  "ARCHIVE_STATE",
+                  "Somente empresas ativas podem ser arquivadas.",
+                );
+              else if (action === "delete")
+                insist(
+                  ["ACTIVE", "ARCHIVED"].includes(state),
+                  409,
+                  "ARCHIVE_STATE",
+                  "Somente empresas ativas ou arquivadas podem ir para a lixeira.",
+                );
+              else {
+                insist(
+                  !(state === "VAULT" && row.deleted_at),
+                  409,
+                  "VAULT_READ_ONLY",
+                  "Empresas excluídas no Baú são somente para consulta. Crie um novo cadastro.",
+                );
+                const expected =
+                  state === "VAULT"
+                    ? "restore-vault"
+                    : state === "TRASH"
+                      ? "restore-trash"
+                      : "restore";
+                insist(
+                  state !== "ACTIVE" && action === expected,
+                  409,
+                  "STORAGE_STATE_CHANGED",
+                  "O registro mudou de lista ou prazo. Atualize antes de restaurar.",
+                );
+                const identity = (
+                  await c.query(
+                    "SELECT document_type,document_value FROM startup_legal_identity WHERE startup_id=$1",
+                    [id],
+                  )
+                ).rows[0];
+                if (identity) {
+                  await c.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
+                    "identity:" +
+                      identity.document_type +
+                      ":" +
+                      identity.document_value,
+                  ]);
+                  const conflict = await c.query(
+                    `SELECT 1 FROM startup_legal_identity li JOIN startup s ON s.id=li.startup_id WHERE li.document_type=$1 AND li.document_value=$2 AND s.id<>$3 AND NOT startup_in_vault(s)`,
+                    [identity.document_type, identity.document_value, id],
+                  );
+                  insist(
+                    !conflict.rowCount,
+                    409,
+                    "DOCUMENT_ALREADY_REGISTERED",
+                    "Existe outro cadastro em uso com esse documento. A cópia do Baú permanece inerte.",
+                  );
+                }
+              }
               await c.query(
-                "UPDATE startup SET archived_at=CASE WHEN $2 THEN now() ELSE NULL END,archived_by=CASE WHEN $2 THEN $3 ELSE NULL END,archive_reason=$4,archive_revision=archive_revision+1 WHERE id=$1",
-                [id, archived, actor.id, reason],
+                "UPDATE startup SET archived_at=CASE WHEN $2 THEN coalesce(archived_at,now()) ELSE NULL END,archived_by=CASE WHEN $2 THEN $3 ELSE NULL END,deleted_at=CASE WHEN $5 THEN now() ELSE NULL END,deleted_by=CASE WHEN $5 THEN $3 ELSE NULL END,archive_reason=$4,archive_revision=archive_revision+1 WHERE id=$1",
+                [id, archived, actor.id, reason, action === "delete"],
               );
               await event(
                 c,
                 actor,
-                archived ? "STARTUP_ARCHIVED" : "STARTUP_RESTORED",
+                action === "delete"
+                  ? "STARTUP_TRASHED"
+                  : action === "archive"
+                    ? "STARTUP_ARCHIVED"
+                    : state === "VAULT"
+                      ? "STARTUP_RECOVERED_FROM_VAULT"
+                      : state === "TRASH"
+                        ? "STARTUP_RESTORED_FROM_TRASH"
+                        : "STARTUP_RESTORED",
                 id,
                 requestId,
-                { archived: !!row.archived_at },
+                { storageState: state },
                 { archived, reason },
               );
               return {
@@ -820,13 +903,13 @@ export function createApp({
               insist(
                 !(
                   await c.query(
-                    "SELECT 1 FROM startup_legal_identity WHERE document_type=$1 AND document_value=$2",
+                    "SELECT 1 FROM startup_legal_identity li JOIN startup s ON s.id=li.startup_id WHERE li.document_type=$1 AND li.document_value=$2 AND NOT startup_in_vault(s)",
                     [identity.type, identity.document],
                   )
                 ).rowCount,
                 409,
                 "DOCUMENT_ALREADY_REGISTERED",
-                "Este documento já está associado a uma startup, inclusive arquivada.",
+                "Este documento já possui um cadastro ativo, arquivado ou na lixeira. Cópias no Baú não impedem novos cadastros.",
               );
               const id = randomUUID(),
                 aid = randomUUID();

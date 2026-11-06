@@ -87,11 +87,17 @@ export default function Assessment({
     return () => removeEventListener("beforeunload", listener);
   }, [dirty, triageDirty]);
   const canEdit =
-    analysis?.assigned_to === actor.id && analysis?.state === "EM_AUDITORIA";
+    !analysis?.archived_at &&
+    analysis?.assigned_to === actor.id &&
+    analysis?.state === "EM_AUDITORIA";
   const canTriage =
-    analysis?.assigned_to === actor.id && analysis?.state === "EM_TRIAGEM";
+    !analysis?.archived_at &&
+    analysis?.assigned_to === actor.id &&
+    analysis?.state === "EM_TRIAGEM";
   const canReview =
-    analysis?.assigned_to !== actor.id && analysis?.state === "EM_REVISAO";
+    !analysis?.archived_at &&
+    analysis?.assigned_to !== actor.id &&
+    analysis?.state === "EM_REVISAO";
   async function mutate(suffix, body) {
     setBusy(true);
     setError("");
@@ -250,6 +256,13 @@ export default function Assessment({
           </span>
         </div>
       </section>
+      {analysis.archived_at && (
+        <div className="workflow-alert">
+          <ShieldCheck size={18} />
+          Consulta de registro inativo. Dados e avaliações estão preservados e
+          bloqueados para edição.
+        </div>
+      )}
       {error && (
         <div className="workflow-alert error" role="alert">
           <Flag size={18} />
@@ -685,38 +698,39 @@ export default function Assessment({
                     <p>Registre pendências e contexto para a equipe.</p>
                   </div>
                 )}
-                {(canEdit ||
-                  canTriage ||
-                  canReview ||
-                  actor.role === "ADMIN") && (
-                  <form
-                    className="comment-form"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      mutate("comments", { body: comment });
-                    }}
-                  >
-                    <label htmlFor="analysis-comment">Novo comentário</label>
-                    <textarea
-                      id="analysis-comment"
-                      rows={3}
-                      value={comment}
-                      onChange={(e) => setComment(e.target.value)}
-                      maxLength={2000}
-                      required
-                      placeholder="Escreva um comentário sobre esta avaliação fictícia…"
-                    />
-                    <button
-                      className="button primary"
-                      disabled={busy || !comment.trim() || dirty}
+                {!analysis.archived_at &&
+                  (canEdit ||
+                    canTriage ||
+                    canReview ||
+                    actor.role === "ADMIN") && (
+                    <form
+                      className="comment-form"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        mutate("comments", { body: comment });
+                      }}
                     >
-                      Adicionar comentário <ArrowRight size={15} />
-                    </button>
-                    {dirty && (
-                      <small>Salve a avaliação antes de comentar.</small>
-                    )}
-                  </form>
-                )}
+                      <label htmlFor="analysis-comment">Novo comentário</label>
+                      <textarea
+                        id="analysis-comment"
+                        rows={3}
+                        value={comment}
+                        onChange={(e) => setComment(e.target.value)}
+                        maxLength={2000}
+                        required
+                        placeholder="Escreva um comentário sobre esta avaliação fictícia…"
+                      />
+                      <button
+                        className="button primary"
+                        disabled={busy || !comment.trim() || dirty}
+                      >
+                        Adicionar comentário <ArrowRight size={15} />
+                      </button>
+                      {dirty && (
+                        <small>Salve a avaliação antes de comentar.</small>
+                      )}
+                    </form>
+                  )}
               </div>
             )}
           </section>

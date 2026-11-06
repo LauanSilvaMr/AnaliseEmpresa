@@ -423,6 +423,7 @@ await test("admin exclusivo: arquivamento, restauração, concorrência, auditor
       validUntil: "",
       note: "",
     };
+    const evidenceKey = randomUUID();
     const addedEvidence = await request(
       "/analyses/" + cpf.data.analysisId + "/triage-evidence",
       "POST",
@@ -431,6 +432,7 @@ await test("admin exclusivo: arquivamento, restauração, concorrência, auditor
         action: "add",
         evidence: evidencePayload,
       },
+      evidenceKey,
     );
     assert.equal(addedEvidence.status, 200, JSON.stringify(addedEvidence.data));
     const evidenceId = addedEvidence.data.onboarding.evidence[0].id;
@@ -734,6 +736,53 @@ await test("admin exclusivo: arquivamento, restauração, concorrência, auditor
       200,
     );
     assert.ok((await request("/startups")).data.items.some((s) => s.id === id));
+    // The database clock determines the deadline, independently of a browser or worker.
+    await db.query(
+      "UPDATE adtis.startup SET archived_at=now()-interval '30 days'+interval '1 hour',archive_revision=3 WHERE id=$1",
+      [id],
+    );
+    assert.ok(
+      (await request("/startups/archived")).data.items.some((s) => s.id === id),
+    );
+    assert.ok(
+      !(await request("/startups/vault")).data.items.some((s) => s.id === id),
+    );
+    await db.query(
+      "UPDATE adtis.startup SET archived_at=now()-interval '30 days' WHERE id=$1",
+      [id],
+    );
+    assert.ok(
+      !(await request("/startups/archived")).data.items.some(
+        (s) => s.id === id,
+      ),
+    );
+    const stored = (await request("/startups/vault")).data.items.find(
+      (s) => s.id === id,
+    );
+    assert.equal(stored.storageState, "VAULT");
+    assert.equal(
+      (
+        await request(`/startups/${id}/restore`, "POST", {
+          ...body,
+          revision: 3,
+        })
+      ).status,
+      409,
+    );
+    assert.equal(
+      (
+        await request(`/startups/${id}/restore-vault`, "POST", {
+          ...body,
+          revision: 3,
+        })
+      ).status,
+      200,
+    );
+    assert.ok((await request("/startups")).data.items.some((s) => s.id === id));
+    assert.equal(
+      (await request("/startups/vault")).data.items.some((s) => s.id === id),
+      false,
+    );
     const events = (await request("/audit-events")).data.items;
     assert.equal(
       events.filter((e) => e.action === "STARTUP_ARCHIVED" && e.target === id)
@@ -745,6 +794,273 @@ await test("admin exclusivo: arquivamento, restauração, concorrência, auditor
         .length,
       1,
     );
+    // Trash expires into a read-only vault; retained identities do not block a fresh lifecycle.
+    const retainedId = cpf.data.id;
+    const retainedName = "CPF para teste de privacidade";
+    const lifecycleBody = (revision) => ({
+      confirmation: retainedName,
+      reason: "Teste de ciclo de retenção e recadastro.",
+      revision,
+    });
+    const trashKey = randomUUID();
+    assert.equal(
+      (
+        await request(
+          `/startups/${retainedId}/delete`,
+          "POST",
+          lifecycleBody(0),
+          trashKey,
+        )
+      ).status,
+      200,
+    );
+    assert.equal(
+      (
+        await request(
+          `/startups/${retainedId}/delete`,
+          "POST",
+          lifecycleBody(0),
+          trashKey,
+        )
+      ).status,
+      200,
+    );
+    assert.ok(
+      (await request("/startups/trash")).data.items.some(
+        (s) => s.id === retainedId,
+      ),
+    );
+    assert.ok(
+      !(await request("/startups")).data.items.some((s) => s.id === retainedId),
+    );
+    assert.equal(
+      (
+        await request(
+          `/startups/${retainedId}/restore-trash`,
+          "POST",
+          lifecycleBody(1),
+        )
+      ).status,
+      200,
+    );
+    assert.equal(
+      (
+        await request(
+          `/startups/${retainedId}/delete`,
+          "POST",
+          lifecycleBody(2),
+        )
+      ).status,
+      200,
+    );
+    await db.query(
+      "UPDATE adtis.startup SET deleted_at=now()-interval '15 days'+interval '1 hour' WHERE id=$1",
+      [retainedId],
+    );
+    assert.ok(
+      (await request("/startups/trash")).data.items.some(
+        (s) => s.id === retainedId,
+      ),
+    );
+    const freshInput = {
+      name: "Novo ciclo independente",
+      city: "Fortaleza",
+      sector: "Medtech",
+      documentType: "CPF",
+      document: "52998224725",
+    };
+    assert.equal((await request("/startups", "POST", freshInput)).status, 409);
+    await db.query(
+      "UPDATE adtis.startup SET deleted_at=now()-interval '15 days' WHERE id=$1",
+      [retainedId],
+    );
+    assert.ok(
+      !(await request("/startups/trash")).data.items.some(
+        (s) => s.id === retainedId,
+      ),
+    );
+    assert.ok(
+      (await request("/startups/vault")).data.items.some(
+        (s) => s.id === retainedId && s.vaultOrigin === "DELETED",
+      ),
+    );
+    const blockedRestore = await request(
+      `/startups/${retainedId}/restore-vault`,
+      "POST",
+      lifecycleBody(3),
+    );
+    assert.equal(blockedRestore.status, 409);
+    assert.equal(blockedRestore.data.code, "VAULT_READ_ONLY");
+    await assert.rejects(
+      () =>
+        asApp(
+          "marina",
+          "UPDATE startup SET archived_at=NULL,deleted_at=NULL WHERE id=$1",
+          [retainedId],
+        ),
+      (e) => e.code === "23514",
+    );
+    // Simulate the clock expiring without any worker updating the reservation flag.
+    await db.query(
+      "UPDATE adtis.startup_legal_identity SET reserved=true WHERE startup_id=$1",
+      [retainedId],
+    );
+    const freshResults = await Promise.all([
+      request("/startups", "POST", freshInput),
+      request("/startups", "POST", freshInput),
+    ]);
+    assert.deepEqual(freshResults.map((r) => r.status).sort(), [201, 409]);
+    const fresh = freshResults.find((r) => r.status === 201).data;
+    assert.notEqual(fresh.id, retainedId);
+    const freshAnalysis = (await request(`/analyses/${fresh.analysisId}`)).data;
+    assert.equal(freshAnalysis.onboarding.evidence?.length || 0, 0);
+    assert.equal(
+      (
+        await request(`/startups/${fresh.id}/archive`, "POST", {
+          ...lifecycleBody(0),
+          confirmation: freshInput.name,
+        })
+      ).status,
+      200,
+    );
+    // Archived records still reserve the identity until the 30-day deadline.
+    assert.equal((await request("/startups", "POST", freshInput)).status, 409);
+    await db.query(
+      "UPDATE adtis.startup SET archived_at=now()-interval '30 days' WHERE id=$1",
+      [fresh.id],
+    );
+    const available = (await request("/startups/vault")).data.items;
+    assert.ok(available.some((s) => s.id === fresh.id));
+    assert.ok(!available.some((s) => s.id === retainedId));
+    assert.equal(
+      (await request(`/analyses/${cpf.data.analysisId}`)).status,
+      404,
+    );
+    assert.equal(
+      (
+        await request(
+          `/analyses/${cpf.data.analysisId}/triage-evidence`,
+          "POST",
+          {
+            revision: cpfRefresh.data.revision,
+            action: "add",
+            evidence: evidencePayload,
+          },
+          evidenceKey,
+        )
+      ).status,
+      404,
+    );
+
+    assert.equal(
+      (
+        await request(`/startups/${fresh.id}/restore-vault`, "POST", {
+          ...lifecycleBody(1),
+          confirmation: freshInput.name,
+        })
+      ).status,
+      200,
+    );
+    // A superseded copy must not reappear when the current copy is recovered.
+    assert.ok(
+      !(await request("/startups/vault")).data.items.some((s) =>
+        [retainedId, fresh.id].includes(s.id),
+      ),
+    );
+    // The archived copy may coexist with a new active registration, but cannot be restored over it.
+    assert.equal(
+      (
+        await request(`/startups/${fresh.id}/archive`, "POST", {
+          ...lifecycleBody(2),
+          confirmation: freshInput.name,
+        })
+      ).status,
+      200,
+    );
+    await db.query(
+      "UPDATE adtis.startup SET archived_at=now()-interval '30 days' WHERE id=$1",
+      [fresh.id],
+    );
+    const third = await request("/startups", "POST", freshInput);
+    assert.equal(third.status, 201);
+    const conflict = await request(
+      `/startups/${fresh.id}/restore-vault`,
+      "POST",
+      { ...lifecycleBody(3), confirmation: freshInput.name },
+    );
+    assert.equal(conflict.status, 409);
+    assert.equal(conflict.data.code, "DOCUMENT_ALREADY_REGISTERED");
+    await db.query("UPDATE adtis.app_user SET active=true WHERE id='rafael'");
+    assert.equal(
+      (
+        await asApp("rafael", "SELECT * FROM analysis WHERE id=$1", [
+          cpf.data.analysisId,
+        ])
+      ).rowCount,
+      0,
+    );
+    assert.equal(
+      (
+        await asApp(
+          "rafael",
+          "SELECT * FROM startup_legal_identity WHERE startup_id=$1",
+          [retainedId],
+        )
+      ).rowCount,
+      0,
+    );
+    const accessServer = createApp({ allowTestProfiles: true });
+    try {
+      await new Promise((r) => accessServer.listen(0, "127.0.0.1", r));
+      const accessBase = `http://127.0.0.1:${accessServer.address().port}/api`;
+      const login = await fetch(accessBase + "/demo/session", {
+        method: "POST",
+        headers: {
+          Origin: process.env.APP_ORIGIN,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ profile: "ANALISTA" }),
+      });
+      assert.equal(login.status, 200);
+      const analystCookie = login.headers.get("set-cookie").split(";")[0];
+      for (const path of [
+        "/startups/vault",
+        "/startups/trash",
+        "/startups/archived",
+      ])
+        assert.equal(
+          (
+            await fetch(accessBase + path, {
+              headers: { Cookie: analystCookie },
+            })
+          ).status,
+          403,
+        );
+      assert.equal(
+        (
+          await fetch(accessBase + `/analyses/${cpf.data.analysisId}`, {
+            headers: { Cookie: analystCookie },
+          })
+        ).status,
+        404,
+      );
+    } finally {
+      await new Promise((r) => accessServer.close(r));
+      await db.query(
+        "UPDATE adtis.app_user SET active=false WHERE id='rafael'",
+      );
+    }
+    // All original data remain stored; superseded generations are unavailable through the product.
+    assert.equal(
+      (
+        await db.query(
+          "SELECT count(*)::int n FROM adtis.startup WHERE id=ANY($1::uuid[])",
+          [[retainedId, fresh.id, third.data.id]],
+        )
+      ).rows[0].n,
+      3,
+    );
+
     // Published examples can leave the current view without deleting their payload/history.
     const published = (await request("/startups")).data.items.find(
       (s) => s.state === "PUBLICADA",

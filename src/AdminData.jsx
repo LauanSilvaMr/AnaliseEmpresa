@@ -5,12 +5,14 @@ import {
   Trash2,
   ShieldCheck,
   Search,
+  LockKeyhole,
   AlertTriangle,
 } from "lucide-react";
 import { staticPreview } from "./api";
 export function RemovalConfirm({
   startup,
   restore = false,
+  remove = false,
   onConfirm,
   onCancel,
 }) {
@@ -40,7 +42,9 @@ export function RemovalConfirm({
         <p>
           {restore
             ? "A startup voltará às listas e aos indicadores, mantendo o estado anterior da análise."
-            : "A startup sairá das listas, do ranking atual e das pendências. O histórico e a auditoria serão preservados, e você poderá restaurá-la."}
+            : remove
+              ? "A empresa ficará na lixeira por 15 dias e poderá ser restaurada nesse prazo. Depois, seus dados ficarão no Baú somente para consulta, sem reativação. O documento será liberado para um novo cadastro."
+              : "A startup sairá das listas, do ranking atual e das pendências. O histórico será preservado. Você terá 30 dias para desarquivar; depois, somente o administrador poderá recuperar pelo Baú."}
         </p>
       </div>
       {staticPreview && (
@@ -95,7 +99,9 @@ export function RemovalConfirm({
             ? "Salvando…"
             : restore
               ? "Restaurar startup"
-              : "Remover e arquivar"}
+              : remove
+                ? "Enviar à lixeira"
+                : "Arquivar startup"}
         </button>
       </div>
     </form>
@@ -142,6 +148,11 @@ export function ClearConfirm({ label, onConfirm, onCancel }) {
 export default function AdminData({
   items,
   archived,
+  vault = [],
+  trash = [],
+  onDelete,
+  onInspect,
+  onRefresh,
   onArchive,
   onRestore,
   onClear,
@@ -150,7 +161,15 @@ export default function AdminData({
 }) {
   const [tab, setTab] = useState("active"),
     [query, setQuery] = useState("");
-  const visible = (tab === "active" ? items : archived).filter((s) =>
+  const visible = (
+    tab === "active"
+      ? items
+      : tab === "vault"
+        ? vault
+        : tab === "trash"
+          ? trash
+          : archived
+  ).filter((s) =>
     s.name
       .toLocaleLowerCase("pt-BR")
       .includes(query.toLocaleLowerCase("pt-BR")),
@@ -174,14 +193,18 @@ export default function AdminData({
             <p>
               {staticPreview
                 ? "Arquivamento dos exemplos salvo somente neste navegador."
-                : "Arquivamento persistente no PostgreSQL, com registro de auditoria."}
+                : "Arquivadas por 30 dias ou na lixeira por 15 dias; depois, preservadas no Baú inerte. Uma versão disponível por CPF/CNPJ."}
             </p>
           </div>
           <span className="badge blue">
-            {items.length} ativas · {archived.length} arquivadas
+            {items.length} ativas · {archived.length} arquivadas ·{" "}
+            {vault.length} no Baú · {trash.length} na lixeira
           </span>
         </div>
         <div className="admin-data-toolbar">
+          <button className="button secondary" onClick={onRefresh}>
+            Atualizar listas
+          </button>
           <div className="admin-tabs" aria-label="Listas de startups">
             <button
               className={tab === "active" ? "active" : ""}
@@ -196,6 +219,20 @@ export default function AdminData({
               onClick={() => setTab("archived")}
             >
               Arquivadas ({archived.length})
+            </button>
+            <button
+              className={tab === "vault" ? "active" : ""}
+              aria-pressed={tab === "vault"}
+              onClick={() => setTab("vault")}
+            >
+              <LockKeyhole size={14} /> Baú ({vault.length})
+            </button>
+            <button
+              className={tab === "trash" ? "active" : ""}
+              aria-pressed={tab === "trash"}
+              onClick={() => setTab("trash")}
+            >
+              Lixeira ({trash.length})
             </button>
           </div>
           <label className="search-input">
@@ -215,22 +252,55 @@ export default function AdminData({
               <strong>{s.name}</strong>
               <span>
                 {s.sector}
-                {tab === "archived" ? " · Arquivada" : ""}
+                {tab === "archived"
+                  ? " · Arquivada"
+                  : tab === "vault"
+                    ? s.vaultOrigin === "DELETED"
+                      ? " · Baú — excluída, somente consulta"
+                      : " · Baú — arquivada"
+                    : tab === "trash"
+                      ? " · Na lixeira"
+                      : ""}
+                {(tab === "archived" || tab === "trash") && s.vaultAt
+                  ? " · Vai para o Baú em " +
+                    new Date(s.vaultAt).toLocaleString("pt-BR")
+                  : ""}
               </span>
             </div>
-            <button
-              className={
-                "button secondary " + (tab === "active" ? "danger" : "")
-              }
-              onClick={() => (tab === "active" ? onArchive(s) : onRestore(s))}
-            >
-              {tab === "active" ? (
-                <Archive size={16} />
-              ) : (
-                <RotateCcw size={16} />
-              )}{" "}
-              {tab === "active" ? "Remover" : "Restaurar"}
-            </button>
+            {tab !== "active" && (
+              <button className="button secondary" onClick={() => onInspect(s)}>
+                Consultar dados
+              </button>
+            )}
+            {["active", "archived"].includes(tab) && (
+              <button
+                className="button secondary danger"
+                onClick={() => onDelete(s)}
+              >
+                <Trash2 size={16} /> Excluir
+              </button>
+            )}
+            {!(tab === "vault" && s.vaultOrigin === "DELETED") && (
+              <button
+                className={
+                  "button secondary " + (tab === "active" ? "danger" : "")
+                }
+                onClick={() => (tab === "active" ? onArchive(s) : onRestore(s))}
+              >
+                {tab === "active" ? (
+                  <Archive size={16} />
+                ) : (
+                  <RotateCcw size={16} />
+                )}{" "}
+                {tab === "active"
+                  ? "Arquivar"
+                  : tab === "vault"
+                    ? "Recuperar do Baú"
+                    : tab === "trash"
+                      ? "Restaurar da lixeira"
+                      : "Desarquivar"}
+              </button>
+            )}
           </div>
         ))}
         {!visible.length && (
@@ -241,8 +311,12 @@ export default function AdminData({
             </h3>
             <p>
               {tab === "archived"
-                ? "As startups removidas poderão ser restauradas aqui."
-                : "Ajuste a busca ou restaure um registro arquivado."}
+                ? "As startups podem ser desarquivadas aqui antes de completar 30 dias."
+                : tab === "vault"
+                  ? "Após os prazos, o Baú guarda uma versão disponível por documento. Excluídas permitem somente consulta; arquivadas podem ser recuperadas se não houver outro cadastro em uso."
+                  : tab === "trash"
+                    ? "Empresas excluídas podem ser restauradas durante 15 dias. Depois, ficam no Baú para consulta."
+                    : "Ajuste a busca ou restaure um registro arquivado."}
             </p>
           </div>
         )}
@@ -284,8 +358,9 @@ export default function AdminData({
         <div>
           <strong>Histórico protegido</strong>
           <span>
-            Auditoria e análises não têm exclusão permanente nesta tela. A conta
-            Administrador permanece ativa.
+            O Baú preserva dados sem participar dos indicadores e sem bloquear
+            novos cadastros. Empresas excluídas no Baú não podem ser reativadas.
+            A conta Administrador permanece ativa.
           </span>
         </div>
       </div>

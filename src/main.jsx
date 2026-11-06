@@ -190,6 +190,8 @@ function App() {
     setAdvanced({ ...defaultFilters });
   }
   const [archived, setArchived] = useState([]);
+  const [vault, setVault] = useState([]);
+  const [trash, setTrash] = useState([]);
   const [analysisDirty, setAnalysisDirty] = useState(false);
   const [startups, setStartups] = useState([]),
     [actor, setActor] = useState(null),
@@ -209,17 +211,29 @@ function App() {
   const workspaceLoad = React.useRef(0);
   async function loadWorkspace(user = actor) {
     const loadId = ++workspaceLoad.current;
-    const [list, stats, events, removed] = await Promise.all([
-      api("/startups"),
-      api("/metrics?months=" + (period === "Últimos 12 meses" ? 12 : 6)),
-      user?.role === "ADMIN"
-        ? api("/audit-events")
-        : Promise.resolve({ items: [] }),
-      api("/startups/archived"),
-    ]);
+    const [list, stats, events, removed, stored, discarded] = await Promise.all(
+      [
+        api("/startups"),
+        api("/metrics?months=" + (period === "Últimos 12 meses" ? 12 : 6)),
+        user?.role === "ADMIN"
+          ? api("/audit-events")
+          : Promise.resolve({ items: [] }),
+        user?.role === "ADMIN"
+          ? api("/startups/archived")
+          : Promise.resolve({ items: [] }),
+        user?.role === "ADMIN"
+          ? api("/startups/vault")
+          : Promise.resolve({ items: [] }),
+        user?.role === "ADMIN"
+          ? api("/startups/trash")
+          : Promise.resolve({ items: [] }),
+      ],
+    );
     if (loadId !== workspaceLoad.current) return;
     setStartups(list.items);
     setArchived(removed.items);
+    setVault(stored.items);
+    setTrash(discarded.items);
     setMetrics(stats);
     setAuditRows(events.items);
   }
@@ -282,11 +296,14 @@ function App() {
     setActiveAnalysis(null);
     return true;
   }
-  async function archiveStartup(startup, restore, body) {
-    await api(`/startups/${startup.id}/${restore ? "restore" : "archive"}`, {
-      method: "POST",
-      body,
-    });
+  async function archiveStartup(startup, restore, body, remove = false) {
+    await api(
+      `/startups/${startup.id}/${restore ? (startup.storageState === "VAULT" ? "restore-vault" : startup.storageState === "TRASH" ? "restore-trash" : "restore") : remove ? "delete" : "archive"}`,
+      {
+        method: "POST",
+        body,
+      },
+    );
     await loadWorkspace();
     setSelected((current) => current.filter((id) => id !== startup.id));
     setActiveAnalysis(null);
@@ -296,7 +313,9 @@ function App() {
         ? "Startup restaurada."
         : staticPreview
           ? "Exemplo removido neste navegador. Você pode restaurá-lo em Gerenciar dados."
-          : "Startup arquivada e registrada na auditoria.",
+          : remove
+            ? "Empresa enviada à lixeira por 15 dias; depois ficará no Baú para consulta."
+            : "Startup arquivada e registrada na auditoria.",
     );
   }
   function clearLocalData(kind) {
@@ -579,6 +598,11 @@ function App() {
             <AdminData
               items={startups}
               archived={archived}
+              vault={vault}
+              trash={trash}
+              onInspect={openStartup}
+              onRefresh={() => loadWorkspace().catch((e) => notify(e.message))}
+              onDelete={(startup) => setModal({ type: "delete", startup })}
               onArchive={(startup) => setModal({ type: "archive", startup })}
               onRestore={(startup) => setModal({ type: "restore", startup })}
               onClear={(kind, label) =>
@@ -923,7 +947,7 @@ function App() {
                         }
                       >
                         <Archive size={15} />
-                        Remover startup
+                        Arquivar startup
                       </button>
                     </div>
                   ))}
@@ -1281,43 +1305,51 @@ function App() {
       {modal && (
         <Modal
           title={
-            modal.type === "archive"
-              ? "Remover startup"
-              : modal.type === "restore"
-                ? "Restaurar startup"
-                : modal.type === "clear-data"
-                  ? "Limpar " + modal.label
-                  : modal.type === "preferences"
-                    ? "Preferências de leitura"
-                    : modal.type === "detail"
-                      ? modal.startup.name
-                      : modal.type === "new"
-                        ? "Adicionar startup"
-                        : modal.type === "compare"
-                          ? "Comparar maturidade"
-                          : modal.type === "version"
-                            ? "Publicação do ranking"
-                            : modal.type === "report"
-                              ? modal.title
-                              : modal.type === "reset"
-                                ? "Reiniciar visualização"
-                                : modal.type === "governance"
-                                  ? "Governança dos critérios"
-                                  : modal.type === "privacy"
-                                    ? "Privacidade e segurança"
-                                    : modal.type === "document-help"
-                                      ? "Documentos protegidos"
-                                      : "Conheça a plataforma ADTIS"
+            modal.type === "delete"
+              ? "Enviar empresa à lixeira"
+              : modal.type === "archive"
+                ? "Arquivar startup"
+                : modal.type === "restore"
+                  ? "Restaurar startup"
+                  : modal.type === "clear-data"
+                    ? "Limpar " + modal.label
+                    : modal.type === "preferences"
+                      ? "Preferências de leitura"
+                      : modal.type === "detail"
+                        ? modal.startup.name
+                        : modal.type === "new"
+                          ? "Adicionar startup"
+                          : modal.type === "compare"
+                            ? "Comparar maturidade"
+                            : modal.type === "version"
+                              ? "Publicação do ranking"
+                              : modal.type === "report"
+                                ? modal.title
+                                : modal.type === "reset"
+                                  ? "Reiniciar visualização"
+                                  : modal.type === "governance"
+                                    ? "Governança dos critérios"
+                                    : modal.type === "privacy"
+                                      ? "Privacidade e segurança"
+                                      : modal.type === "document-help"
+                                        ? "Documentos protegidos"
+                                        : "Conheça a plataforma ADTIS"
           }
           onClose={() => setModal(null)}
         >
-          {["archive", "restore"].includes(modal.type) ? (
+          {["archive", "restore", "delete"].includes(modal.type) ? (
             <RemovalConfirm
               startup={modal.startup}
               restore={modal.type === "restore"}
+              remove={modal.type === "delete"}
               onCancel={() => setModal(null)}
               onConfirm={(body) =>
-                archiveStartup(modal.startup, modal.type === "restore", body)
+                archiveStartup(
+                  modal.startup,
+                  modal.type === "restore",
+                  body,
+                  modal.type === "delete",
+                )
               }
             />
           ) : modal.type === "clear-data" ? (
@@ -1516,7 +1548,7 @@ function RankingTable({
             <th />
             {onArchive && (
               <th>
-                <span className="sr-only">Remover startup</span>
+                <span className="sr-only">Arquivar startup</span>
               </th>
             )}
           </tr>
@@ -1613,7 +1645,7 @@ function RankingTable({
                 <td>
                   <button
                     className="icon-button danger"
-                    aria-label={"Remover " + s.name}
+                    aria-label={"Arquivar " + s.name}
                     onClick={() => onArchive(s)}
                   >
                     <Archive size={17} />
