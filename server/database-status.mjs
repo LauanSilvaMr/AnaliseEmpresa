@@ -10,6 +10,8 @@ const protectedTables = [
   "outbox_event",
   "startup_legal_identity",
   "criteria_catalog",
+  "disec_method",
+  "disec_evaluation",
 ];
 export async function databaseStatus(pool) {
   const started = Date.now(),

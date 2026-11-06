@@ -168,3 +168,7 @@ A atualização usa a migração **005_legal_identity** e preserva os registros 
 Gestão de critérios: acesse **Gestão → Critérios e versões**. Adição, edição, mudança de dimensão, remoção e restauração como rascunho são explicadas em [docs/CRITERIOS.md](docs/CRITERIOS.md).
 
 Cadastro enriquecido e consulta automática de CNPJ: [docs/CADASTRO-E-AUTOMACAO.md](docs/CADASTRO-E-AUTOMACAO.md). Requer migração 007 no PostgreSQL e acesso da API à BrasilAPI. A pré-triagem gera pendências, preservando a decisão humana.
+
+## Avaliação DISEC configurável
+
+A metodologia DISEC agora possui editor administrativo de pesos, critérios, escalas, médias, cortes e ordenação; simulador no servidor; avaliações com pendências explícitas; resultados e reavaliações preservados por versão. Requer migração **009_disec_evaluation**. Consulte [como configurar, avaliar e atualizar o PostgreSQL](docs/AVALIACAO-DISEC.md). O catálogo e as avaliações anteriores continuam preservados.

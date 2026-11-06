@@ -723,3 +723,52 @@
     min-width: 0;
   }
 }
+
+/* Evaluation module reuses existing cards, form controls and colors. */
+.disec-body {
+  padding: 22px;
+  margin-bottom: 20px;
+}
+.disec-body h3,
+.disec-body h4,
+.disec-body p {
+  margin: 12px 0;
+}
+.disec-body label {
+  display: block;
+  margin: 14px 0;
+}
+.disec-body input:not([type="checkbox"]),
+.disec-body select {
+  width: 100%;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #cbded7;
+  border-radius: 8px;
+  font: inherit;
+  color: #24483e;
+  background: #fff;
+}
+.disec-body .onboarding-auto {
+  display: flex;
+}
+.disec-fieldset {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.disec-config {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 400px;
+  overflow: auto;
+  font-size: 12px;
+}
+.disec-body summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin: 12px 0;
+}
+.disec-result {
+  margin-top: 20px;
+}

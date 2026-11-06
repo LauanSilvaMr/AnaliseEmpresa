@@ -1,3 +1,4 @@
+import DisecApproach from "./DisecApproach";
 import RankingSummary from "./RankingSummary";
 import ReportsPanel from "./ReportsPanel";
 import { TriageQueue } from "./TriageWorkspace";
@@ -967,6 +968,7 @@ function App() {
               onUpdated={loadWorkspace}
             />
           )}
+          {page === "analyses" && !activeAnalysis && <DisecApproach />}
           {page === "analyses" && !activeAnalysis && (
             <>
               <div className="section-note">
@@ -1143,7 +1145,9 @@ function App() {
               setPeriod={setPeriod}
             />
           )}
-          {page === "criteria" && <CriteriaManager />}
+          {page === "criteria" && (
+            <CriteriaManager onDirtyChange={setAnalysisDirty} />
+          )}
           {page === "team" && (
             <section className="card">
               <div className="card-heading">
@@ -1884,8 +1888,8 @@ function InfoContent({ type }) {
     ],
     governance: [
       "Critérios versionados, decisões rastreáveis",
-      "O catálogo inicial contém 33 critérios em quatro dimensões. O administrador pode criar novas versões. Cada análise mantém o catálogo usado na sua criação. Notas variam de 0 a 5, e notas positivas exigem evidências válidas.",
-      "Alterações em critérios, pesos e faixas devem ter um proponente e dois ADMIN aprovadores distintos. Essa aprovação será aplicada no backend; não está simulada como controle real.",
+      "A avaliação DISEC tem três pilares e metodologia configurável pelo administrador. Pesos, escalas, médias, cortes e critérios são versionados. Pendências não recebem zero. O catálogo anterior permanece separado para consulta das avaliações legadas.",
+      "Na metodologia DISEC, somente o administrador pode ativar versões, com justificativa e histórico. Avaliações iniciadas conservam a versão original; reavaliações criam novos registros.",
     ],
     "document-help": [
       "Proteção em todas as etapas",

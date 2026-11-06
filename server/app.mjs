@@ -1,3 +1,4 @@
+import { handleDisec } from "./disec.mjs";
 import { validateEvidence } from "../shared/triage-evidence.mjs";
 import { normalizeSector } from "../shared/sectors.mjs";
 import {
@@ -236,6 +237,16 @@ export function createApp({
         );
       }
       actor = await identity(req);
+      if (path.startsWith("/api/disec/"))
+        return await handleDisec({
+          path,
+          req,
+          res,
+          actor,
+          requestId,
+          reply,
+          bodyOf,
+        });
       insist(
         actor.role === "ADMIN" || allowTestProfiles,
         403,

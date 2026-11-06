@@ -1,10 +1,10 @@
 \set ON_ERROR_STOP on
 DO $$ DECLARE n integer; BEGIN
  IF current_database()<>'adtis' THEN RAISE EXCEPTION 'Conecte ao banco adtis'; END IF;
- SELECT count(*) INTO n FROM adtis.schema_migration WHERE version IN('001_core','002_comment_policy','003_admin_archive','004_database_isolation','005_legal_identity','006_criteria_catalog','007_startup_onboarding','008_triage_automation');
- IF n<>8 THEN RAISE EXCEPTION 'Migrações incompletas'; END IF;
- SELECT count(*) INTO n FROM pg_class c JOIN pg_namespace ns ON ns.oid=c.relnamespace WHERE ns.nspname='adtis' AND c.relname IN('startup','analysis','score','red_flag','analysis_comment','audit_event','idempotency_record','outbox_event','startup_legal_identity','criteria_catalog') AND c.relrowsecurity AND c.relforcerowsecurity AND pg_get_userbyid(c.relowner)='app_migrator';
- IF n<>10 THEN RAISE EXCEPTION 'Isolamento incompleto: %/10 tabelas protegidas',n; END IF;
+ SELECT count(*) INTO n FROM adtis.schema_migration WHERE version IN('001_core','002_comment_policy','003_admin_archive','004_database_isolation','005_legal_identity','006_criteria_catalog','007_startup_onboarding','008_triage_automation','009_disec_evaluation');
+ IF n<>9 THEN RAISE EXCEPTION 'Migrações incompletas'; END IF;
+ SELECT count(*) INTO n FROM pg_class c JOIN pg_namespace ns ON ns.oid=c.relnamespace WHERE ns.nspname='adtis' AND c.relname IN('startup','analysis','score','red_flag','analysis_comment','audit_event','idempotency_record','outbox_event','startup_legal_identity','criteria_catalog','disec_method','disec_evaluation') AND c.relrowsecurity AND c.relforcerowsecurity AND pg_get_userbyid(c.relowner)='app_migrator';
+ IF n<>12 THEN RAISE EXCEPTION 'Isolamento incompleto: %/12 tabelas protegidas',n; END IF;
  IF has_schema_privilege('app_api','adtis','CREATE') OR has_schema_privilege('app_api','public','CREATE') THEN RAISE EXCEPTION 'API não pode criar estruturas'; END IF;
  IF has_table_privilege('app_api','adtis.audit_event','UPDATE,DELETE,TRUNCATE') THEN RAISE EXCEPTION 'Auditoria não pode ser alterada pela API'; END IF;
  IF has_table_privilege('app_api','adtis.app_user','UPDATE,DELETE,TRUNCATE') THEN RAISE EXCEPTION 'API não pode administrar papéis de usuários'; END IF;

@@ -1,3 +1,4 @@
+import DisecAssessment from "./DisecAssessment";
 import { PrintableReport } from "./ReportsPanel";
 import { downloadCsv } from "./csv";
 import { criterionRows, criterionProgress } from "../shared/workbench.mjs";
@@ -59,8 +60,7 @@ export default function Assessment({
     try {
       setError("");
       const data = await api("/analyses/" + id);
-      if (!analysis)
-        setMode(data.state === "EM_TRIAGEM" ? "triage" : "evaluation");
+      if (!analysis) setMode(data.state === "EM_TRIAGEM" ? "triage" : "disec");
       setAnalysis(data);
       setScores(
         data.scores.map(({ criterion, value, evidence }) => ({
@@ -119,7 +119,7 @@ export default function Assessment({
           : "Alteração salva no servidor.",
       );
       if (suffix === "transition" && data.state === "EM_AUDITORIA")
-        setMode("evaluation");
+        setMode("disec");
       await onUpdated();
       return true;
     } catch (e) {
@@ -283,8 +283,9 @@ export default function Assessment({
       <nav className="assessment-area-nav" aria-label="Áreas da análise">
         {[
           ["triage", "1", "Triagem e cadastro"],
-          ["evaluation", "2", "Critérios e evidências"],
-          ["result", "3", "Resultado e decisão"],
+          ["disec", "2", "Avaliação DISEC"],
+          ["evaluation", "3", "Avaliação anterior"],
+          ["result", "4", "Resultado anterior"],
         ].map(([key, n, label]) => (
           <button
             key={key}
@@ -339,7 +340,14 @@ export default function Assessment({
           </section>
         </>
       )}
-      {mode !== "triage" && (
+      {mode === "disec" && (
+        <DisecAssessment
+          analysis={analysis}
+          actor={actor}
+          onDirtyChange={setTriageDirty}
+        />
+      )}
+      {mode !== "triage" && mode !== "disec" && (
         <div className="assessment-layout">
           <section className="card assessment-main">
             <div className="assessment-tabs">

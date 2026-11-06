@@ -1,3 +1,4 @@
+import DisecSettings from "./DisecSettings";
 import React, { useEffect, useState } from "react";
 import {
   Plus,
@@ -11,7 +12,7 @@ import {
 } from "lucide-react";
 import { api, staticPreview } from "./api";
 import { dimensionNames, validateCriteria } from "../shared/criteria.mjs";
-export default function CriteriaManager() {
+function LegacyCriteriaManager() {
   const [versions, setVersions] = useState([]),
     [items, setItems] = useState([]),
     [base, setBase] = useState(""),
@@ -412,5 +413,17 @@ export default function CriteriaManager() {
         ))}
       </section>
     </section>
+  );
+}
+
+export default function CriteriaManager({ onDirtyChange }) {
+  return (
+    <>
+      <DisecSettings onDirtyChange={onDirtyChange} />
+      <details className="card disec-body">
+        <summary>Catálogo anterior — avaliações históricas</summary>
+        <LegacyCriteriaManager />
+      </details>
+    </>
   );
 }
