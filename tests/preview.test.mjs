@@ -173,3 +173,57 @@ test("prévia: lixeira de 15 dias passa a Baú somente para consulta", async () 
     Date.now = originalNow;
   }
 });
+
+test("prévia: exclusão definitiva exige aceite e remove somente o exemplo escolhido", async () => {
+  const item = (await api("/startups/archived")).items.find(
+    (s) => s.id === "s2",
+  );
+  await assert.rejects(
+    api("/startups/s2/permanent-delete", {
+      method: "POST",
+      body: {
+        confirmation: item.name,
+        reason: "Confirmação de teste.",
+        revision: item.archiveRevision,
+        permanentConfirmation: "EXCLUIR DEFINITIVAMENTE",
+      },
+    }),
+    (e) => e.code === "PURGE_STATE",
+  );
+  await api("/startups/s2/delete", {
+    method: "POST",
+    body: {
+      confirmation: item.name,
+      reason: "Exclusão de teste.",
+      revision: item.archiveRevision,
+    },
+  });
+  const trashed = (await api("/startups/trash")).items.find(
+    (s) => s.id === "s2",
+  );
+  await assert.rejects(
+    api("/startups/s2/permanent-delete", {
+      method: "POST",
+      body: {
+        confirmation: item.name,
+        reason: "Confirmação de teste.",
+        revision: trashed.archiveRevision,
+      },
+    }),
+    (e) => e.code === "PERMANENT_CONFIRMATION_REQUIRED",
+  );
+  await api("/startups/s2/permanent-delete", {
+    method: "POST",
+    body: {
+      confirmation: item.name,
+      reason: "Confirmação de teste.",
+      revision: trashed.archiveRevision,
+      permanentConfirmation: "EXCLUIR DEFINITIVAMENTE",
+    },
+  });
+  assert.equal(
+    (await api("/startups/trash")).items.some((s) => s.id === "s2"),
+    false,
+  );
+  assert.ok((await api("/startups/archived")).items.some((s) => s.id === "s3"));
+});

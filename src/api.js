@@ -185,14 +185,18 @@ export async function api(path, options = {}) {
       throw new ApiError("Prévia indisponível.", "PREVIEW_ERROR", 503);
     const data = await response.json();
     const states = archiveState();
-    const all = data.internal.items.map((s) => ({
-      ...s,
-      archiveRevision: states[s.id]?.revision || 0,
-      archivedAt: states[s.id]?.archived
-        ? states[s.id].archiveTime || states[s.id].time
-        : null,
-      deletedAt: states[s.id]?.archived ? states[s.id].deletedAt || null : null,
-    }));
+    const all = data.internal.items
+      .filter((s) => !states[s.id]?.purged)
+      .map((s) => ({
+        ...s,
+        archiveRevision: states[s.id]?.revision || 0,
+        archivedAt: states[s.id]?.archived
+          ? states[s.id].archiveTime || states[s.id].time
+          : null,
+        deletedAt: states[s.id]?.archived
+          ? states[s.id].deletedAt || null
+          : null,
+      }));
     for (const s of all) {
       s.vaultAt = s.archivedAt
         ? new Date(
@@ -210,7 +214,7 @@ export async function api(path, options = {}) {
       s.vaultOrigin = s.deletedAt ? "DELETED" : "ARCHIVED";
     }
     const match = path.match(
-      /^\/startups\/([^/]+)\/(archive|delete|restore|restore-trash|restore-vault)$/,
+      /^\/startups\/([^/]+)\/(archive|delete|restore|restore-trash|restore-vault|permanent-delete)$/,
     );
     if (match && options.method === "POST") {
       const s = all.find((x) => x.id === match[1]);
@@ -239,6 +243,30 @@ export async function api(path, options = {}) {
           409,
         );
       const action = match[2];
+      if (action === "permanent-delete") {
+        if (body.permanentConfirmation !== "EXCLUIR DEFINITIVAMENTE")
+          throw new ApiError(
+            "Confirme a exclusão definitiva.",
+            "PERMANENT_CONFIRMATION_REQUIRED",
+            422,
+          );
+        if (!["TRASH", "VAULT"].includes(s.storageState))
+          throw new ApiError(
+            "Somente cópias na Lixeira ou no Baú podem ser apagadas definitivamente.",
+            "PURGE_STATE",
+            409,
+          );
+        storeArchive({ ...states, [s.id]: { ...states[s.id], purged: true } });
+        localEvents.unshift({
+          id: crypto.randomUUID(),
+          actor_id: "marina",
+          actor_name: "Marina Costa",
+          action: "STARTUP_PERMANENTLY_DELETED",
+          target: s.id,
+          created_at: new Date().toISOString(),
+        });
+        return { id: s.id, purged: true, localOnly: true };
+      }
       const archived = action === "archive" || action === "delete";
       if (
         (action === "archive" && s.storageState !== "ACTIVE") ||

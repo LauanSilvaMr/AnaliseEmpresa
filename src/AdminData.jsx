@@ -23,11 +23,13 @@ export function RemovalConfirm({
   startup,
   restore = false,
   remove = false,
+  permanent = false,
   onConfirm,
   onCancel,
 }) {
   const [name, setName] = useState(""),
     [reason, setReason] = useState(""),
+    [acknowledged, setAcknowledged] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   async function submit(e) {
@@ -37,7 +39,16 @@ export function RemovalConfirm({
     try {
       await onConfirm({
         confirmation: name,
-        reason: reason.trim(),
+        reason: permanent
+          ? "Exclusão definitiva solicitada pelo administrador."
+          : reason.trim(),
+        ...(permanent
+          ? {
+              permanentConfirmation: acknowledged
+                ? "EXCLUIR DEFINITIVAMENTE"
+                : "",
+            }
+          : {}),
         revision: startup.archiveRevision || 0,
       });
     } catch (e) {
@@ -50,11 +61,13 @@ export function RemovalConfirm({
       <div className="removal-notice">
         <AlertTriangle size={22} />
         <p>
-          {restore
-            ? "A startup voltará às listas e aos indicadores, mantendo o estado anterior da análise."
-            : remove
-              ? "A empresa ficará na lixeira por 15 dias e poderá ser restaurada nesse prazo. Depois, seus dados ficarão no Baú somente para consulta, sem reativação. O documento será liberado para um novo cadastro."
-              : "A startup sairá das listas, do ranking atual e das pendências. O histórico será preservado. Você terá 30 dias para desarquivar; depois, somente o administrador poderá recuperar pelo Baú."}
+          {permanent
+            ? "Esta cópia e seus dados vinculados serão apagados definitivamente: avaliações, respostas, evidências, referências e conteúdo em cache. Um cadastro novo da mesma empresa não será afetado. Não será possível restaurar esta cópia pelo sistema."
+            : restore
+              ? "A startup voltará às listas e aos indicadores, mantendo o estado anterior da análise."
+              : remove
+                ? "A empresa ficará na lixeira por 15 dias e poderá ser restaurada nesse prazo. Depois, seus dados ficarão no Baú somente para consulta, sem reativação. O documento já fica liberado para um novo cadastro enquanto esta cópia está na lixeira."
+                : "A startup sairá das listas, do ranking atual e das pendências. O histórico será preservado. Você terá 30 dias para desarquivar; depois, somente o administrador poderá recuperar pelo Baú."}
         </p>
       </div>
       {staticPreview && (
@@ -74,18 +87,31 @@ export function RemovalConfirm({
           maxLength={80}
         />
       </label>
-      <label>
-        Justificativa
-        <textarea
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-          minLength={8}
-          maxLength={500}
-          placeholder="Informe o motivo, sem incluir dados pessoais."
-          required
-          rows={3}
-        />
-      </label>
+      {permanent ? (
+        <label className="onboarding-auto">
+          <input
+            type="checkbox"
+            checked={acknowledged}
+            onChange={(e) => setAcknowledged(e.target.checked)}
+            required
+          />
+          Entendo que esta cópia será apagada e não poderá ser restaurada pelo
+          sistema.
+        </label>
+      ) : (
+        <label>
+          Justificativa
+          <textarea
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            minLength={8}
+            maxLength={500}
+            placeholder="Informe o motivo, sem incluir dados pessoais."
+            required
+            rows={3}
+          />
+        </label>
+      )}
       {error && (
         <p role="alert" className="form-error">
           {error}
@@ -103,15 +129,23 @@ export function RemovalConfirm({
         <button
           className={"button " + (restore ? "primary" : "danger-button")}
           type="submit"
-          disabled={busy || name !== startup.name || reason.trim().length < 8}
+          disabled={
+            busy ||
+            name !== startup.name ||
+            (permanent ? !acknowledged : reason.trim().length < 8)
+          }
         >
           {busy
-            ? "Salvando…"
-            : restore
-              ? "Restaurar startup"
-              : remove
-                ? "Enviar à lixeira"
-                : "Arquivar startup"}
+            ? permanent
+              ? "Excluindo…"
+              : "Salvando…"
+            : permanent
+              ? "Excluir definitivamente"
+              : restore
+                ? "Restaurar startup"
+                : remove
+                  ? "Enviar à lixeira"
+                  : "Arquivar startup"}
         </button>
       </div>
     </form>
@@ -164,6 +198,7 @@ export default function AdminData({
   vault = [],
   trash = [],
   onDelete,
+  onPurge,
   onInspect,
   onRefresh,
   onArchive,
@@ -280,6 +315,14 @@ export default function AdminData({
                   : ""}
               </span>
             </div>
+            {["trash", "vault"].includes(tab) && (
+              <button
+                className="button danger-button"
+                onClick={() => onPurge(s)}
+              >
+                <Trash2 size={16} /> Excluir definitivamente
+              </button>
+            )}
             {tab !== "active" && (
               <button className="button secondary" onClick={() => onInspect(s)}>
                 Consultar dados
@@ -371,9 +414,9 @@ export default function AdminData({
         <div>
           <strong>Histórico protegido</strong>
           <span>
-            O Baú preserva dados sem participar dos indicadores e sem bloquear
-            novos cadastros. Empresas excluídas no Baú não podem ser reativadas.
-            A conta Administrador permanece ativa.
+            Lixeira e Baú não bloqueiam novos cadastros. Uma única cópia inativa
+            fica disponível por documento. Somente o administrador pode apagar
+            definitivamente; o cadastro ativo não é afetado.
           </span>
         </div>
       </div>

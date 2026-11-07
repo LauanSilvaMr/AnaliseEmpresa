@@ -292,7 +292,7 @@ export function createApp({
           actor.role === "ADMIN",
           403,
           "FORBIDDEN",
-          "Somente administradores acessam arquivadas.",
+          "Somente administradores acessam Arquivadas, Lixeira e Baú.",
         );
         return reply(
           res,
@@ -710,7 +710,7 @@ export function createApp({
               insist(
                 !(
                   await c.query(
-                    "SELECT 1 FROM startup_legal_identity li JOIN startup s ON s.id=li.startup_id WHERE li.startup_id=$1 OR (li.document_type=$2 AND li.document_value=$3 AND NOT startup_in_vault(s))",
+                    "SELECT 1 FROM startup_legal_identity li JOIN startup s ON s.id=li.startup_id WHERE li.startup_id=$1 OR (li.document_type=$2 AND li.document_value=$3 AND startup_identity_reserved(s))",
                     [id, identity.type, identity.document],
                   )
                 ).rowCount,
@@ -736,7 +736,7 @@ export function createApp({
             // Retenção: arquivar mantém 30 dias; excluir mantém 15 dias na lixeira; o Baú preserva dados fora da operação.
             // Documentos no Baú não bloqueiam recadastro. Recuperação exige versão disponível e ausência de cadastro concorrente.
             const archiveMatch = path.match(
-              /^\/api\/startups\/([^/]+)\/(archive|delete|restore|restore-trash|restore-vault)$/,
+              /^\/api\/startups\/([^/]+)\/(archive|delete|restore|restore-trash|restore-vault|permanent-delete)$/,
             );
             if (archiveMatch && req.method === "POST") {
               insist(
@@ -745,8 +745,31 @@ export function createApp({
                 "FORBIDDEN",
                 "Somente administradores removem ou restauram startups.",
               );
-              shape(body, ["confirmation", "reason", "revision"]);
+              shape(
+                body,
+                archiveMatch[2] === "permanent-delete"
+                  ? [
+                      "confirmation",
+                      "reason",
+                      "revision",
+                      "permanentConfirmation",
+                    ]
+                  : ["confirmation", "reason", "revision"],
+              );
               const id = uuid(archiveMatch[1]);
+              const lockIdentity = (
+                await c.query(
+                  "SELECT document_type,document_value FROM startup_legal_identity WHERE startup_id=$1",
+                  [id],
+                )
+              ).rows[0];
+              if (lockIdentity)
+                await c.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
+                  "identity:" +
+                    lockIdentity.document_type +
+                    ":" +
+                    lockIdentity.document_value,
+                ]);
               await c.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
                 "startup:" + id,
               ]);
@@ -779,11 +802,30 @@ export function createApp({
               const archived = action === "archive" || action === "delete";
               const state = row.storage_state;
               insist(
-                state !== "VAULT" || row.current_vault,
+                !["TRASH", "VAULT"].includes(state) || row.current_vault,
                 409,
                 "VAULT_VERSION_REPLACED",
-                "Somente a versão mais recente do Baú pode ser usada.",
+                "Somente a cópia inativa mais recente pode ser usada.",
               );
+              if (action === "permanent-delete") {
+                insist(
+                  body.permanentConfirmation === "EXCLUIR DEFINITIVAMENTE",
+                  422,
+                  "PERMANENT_CONFIRMATION_REQUIRED",
+                  "Confirme que esta exclusão é definitiva e não permite restauração pelo sistema.",
+                );
+                insist(
+                  ["TRASH", "VAULT"].includes(state),
+                  409,
+                  "PURGE_STATE",
+                  "A exclusão definitiva está disponível somente na Lixeira ou no Baú.",
+                );
+                await c.query(
+                  "SELECT permanently_delete_startup($1,$2,$3,$4)",
+                  [id, body.confirmation, body.revision, requestId],
+                );
+                return { status: 200, data: { id, purged: true } };
+              }
               if (action === "archive")
                 insist(
                   state === "ACTIVE",
@@ -831,14 +873,14 @@ export function createApp({
                       identity.document_value,
                   ]);
                   const conflict = await c.query(
-                    `SELECT 1 FROM startup_legal_identity li JOIN startup s ON s.id=li.startup_id WHERE li.document_type=$1 AND li.document_value=$2 AND s.id<>$3 AND NOT startup_in_vault(s)`,
+                    `SELECT 1 FROM startup_legal_identity li JOIN startup s ON s.id=li.startup_id WHERE li.document_type=$1 AND li.document_value=$2 AND s.id<>$3 AND startup_identity_reserved(s)`,
                     [identity.document_type, identity.document_value, id],
                   );
                   insist(
                     !conflict.rowCount,
                     409,
                     "DOCUMENT_ALREADY_REGISTERED",
-                    "Existe outro cadastro em uso com esse documento. A cópia do Baú permanece inerte.",
+                    "Existe outro cadastro em uso com esse documento. A cópia inativa permanece preservada.",
                   );
                 }
               }
@@ -922,13 +964,13 @@ export function createApp({
               insist(
                 !(
                   await c.query(
-                    "SELECT 1 FROM startup_legal_identity li JOIN startup s ON s.id=li.startup_id WHERE li.document_type=$1 AND li.document_value=$2 AND NOT startup_in_vault(s)",
+                    "SELECT 1 FROM startup_legal_identity li JOIN startup s ON s.id=li.startup_id WHERE li.document_type=$1 AND li.document_value=$2 AND startup_identity_reserved(s)",
                     [identity.type, identity.document],
                   )
                 ).rowCount,
                 409,
                 "DOCUMENT_ALREADY_REGISTERED",
-                "Este documento já possui um cadastro ativo, arquivado ou na lixeira. Cópias no Baú não impedem novos cadastros.",
+                "Este documento já possui um cadastro ativo ou arquivado no prazo. Cópias na Lixeira ou no Baú não impedem novos cadastros.",
               );
               const id = randomUUID(),
                 aid = randomUUID();

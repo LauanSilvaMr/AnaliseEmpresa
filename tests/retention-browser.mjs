@@ -150,9 +150,54 @@ try {
     ),
     false,
   );
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const replacement = await page.evaluate(async (input) => {
+    const response = await fetch("/api/startups", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Idempotency-Key": crypto.randomUUID(),
+      },
+      body: JSON.stringify({ ...input, name: "Cadastro novo preservado" }),
+    });
+    if (response.status !== 201) throw Error(await response.text());
+    return response.json();
+  }, input);
+  await page.getByRole("button", { name: "Atualizar listas" }).click();
+  await row()
+    .getByRole("button", { name: "Excluir definitivamente", exact: true })
+    .click();
+  const purgeDialog = page.getByRole("dialog");
+  const purgeButton = purgeDialog.getByRole("button", {
+    name: "Excluir definitivamente",
+    exact: true,
+  });
+  assert.equal(await purgeButton.isDisabled(), true);
+  await purgeDialog.locator('input:not([type="checkbox"])').fill(input.name);
+  assert.equal(await purgeButton.isDisabled(), true);
+  await purgeDialog.getByRole("checkbox", { name: /Entendo que/ }).check();
+  await purgeButton.click();
+  await purgeDialog.waitFor({ state: "hidden" });
+  assert.equal(await row().count(), 0);
+  assert.equal(
+    (
+      await db.query("SELECT count(*)::int n FROM adtis.startup WHERE id=$1", [
+        created.id,
+      ])
+    ).rows[0].n,
+    0,
+  );
+  assert.equal(
+    (
+      await db.query("SELECT count(*)::int n FROM adtis.startup WHERE id=$1", [
+        replacement.id,
+      ])
+    ).rows[0].n,
+    1,
+  );
   assert.deepEqual(errors, []);
   console.log(
-    "PASS: excluir, restaurar lixeira, arquivar, Baú em 30 dias, consulta sem edição, recuperar, Baú de excluídas em 15 dias sem reativação; desktop/mobile sem overflow ou erros JS.",
+    "PASS: excluir, restaurar lixeira, arquivar, Baú em 30 dias, consulta sem edição, recuperar, Baú de excluídas em 15 dias sem reativação; exclusão definitiva com confirmação e cadastro novo preservado; desktop/mobile sem overflow ou erros JS.",
   );
 } finally {
   if (browser) await browser.close();

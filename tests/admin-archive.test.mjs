@@ -879,7 +879,15 @@ await test("admin exclusivo: arquivamento, restauração, concorrência, auditor
       documentType: "CPF",
       document: "52998224725",
     };
-    assert.equal((await request("/startups", "POST", freshInput)).status, 409);
+    assert.equal(
+      (
+        await db.query(
+          "SELECT reserved FROM adtis.startup_legal_identity WHERE startup_id=$1",
+          [retainedId],
+        )
+      ).rows[0].reserved,
+      false,
+    );
     await db.query(
       "UPDATE adtis.startup SET deleted_at=now()-interval '15 days' WHERE id=$1",
       [retainedId],

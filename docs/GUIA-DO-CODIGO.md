@@ -74,7 +74,7 @@ Na instalação integrada, `npm start` entrega a interface compilada e `/api` no
 | Alterar o algoritmo DISEC | `shared/disec-method.mjs` | Regressão de notas, limites, pendências, históricos e compatibilidade com versões salvas |
 | Alterar avaliação legada | `shared/criteria.mjs`, `server/domain.mjs` | Fluxo legado e seu catálogo versionado; não confundir com DISEC |
 | Alterar ranking ou gráficos | `src/RankingSummary.jsx`, `src/EvaluationCharts.jsx`, `server/evaluation-metrics.mjs` | Origem real dos indicadores, filtros de empresas ativas e estado sem dados |
-| Alterar lixeira, arquivamento e Baú | `server/app.mjs`, `server/repository.mjs`, regras introduzidas pela migração 010 | Nova migração para mudanças no banco; prazos, documento reservado, cópia disponível, conflitos e prévia estática |
+| Alterar lixeira, arquivamento e Baú | `server/app.mjs`, `server/repository.mjs`, regras das migrações 010 e 011 | Nova migração para mudanças no banco; prazos, documento reservado, cópia disponível, conflitos e prévia estática |
 | Criar um endpoint | `server/app.mjs` ou `server/disec.mjs` | Sessão, papel, origem, campos aceitos, transação, revisão, auditoria e repetição |
 | Alterar permissões | API e políticas em nova migração SQL | Testes de acesso permitido e negado; ocultar botão não protege os dados |
 | Alterar conexão e endereço | Variáveis usadas em `server/config.mjs` e `server/start.mjs` | Certificado TLS, APP_ORIGIN, porta e ambiente correto; não gravar segredos no Git |
@@ -104,9 +104,9 @@ Consulte também [a metodologia DISEC](AVALIACAO-DISEC.md).
 - Arquivar retira a empresa da operação e mantém 30 dias em Arquivadas.
 - Excluir envia à Lixeira por 15 dias. Depois, a cópia no Baú permite somente consulta.
 - Arquivadas que chegam ao Baú ainda podem ser recuperadas pelo administrador, se não houver outro cadastro em uso com o mesmo documento.
-- O Baú não participa dos indicadores e listas de empresas ativas.
-- Um documento no Baú pode ser usado em um novo cadastro independente.
-- Existe uma versão disponível por documento no Baú. A substituição é lógica: gerações anteriores permanecem no banco, sem consulta ou recuperação pelo fluxo do produto.
+- Lixeira e Baú não participam dos indicadores e listas de empresas ativas; ambos liberam recadastro.
+- Um documento na Lixeira ou no Baú pode ser usado em um novo cadastro independente.
+- Existe uma versão disponível por documento no Baú. Uma nova exclusão substitui a cópia retida anterior por expurgo limitado; o administrador também pode excluir definitivamente uma cópia na Lixeira ou no Baú.
 - O relógio do banco determina os prazos. Uma tela aberta deve atualizar suas listas para refletir o vencimento.
 - O índice de reservas e as travas por documento evitam duplicação em chamadas concorrentes.
 
@@ -116,7 +116,7 @@ Leia [a mecânica completa](ARQUIVAMENTO-E-BAU.md) e [o guia do banco](GUIA-DO-B
 
 ## 7. Banco: como evoluir sem reescrever o passado
 
-A migração mais recente é `010_startup_retention`. As migrações 001–010 e os SQL de instalação existentes foram preservados nesta documentação, sem sequer alterar seus comentários.
+A migração mais recente é `011_retention_purge`. As migrações publicadas 001–010 foram preservadas; a evolução de retenção foi acrescentada na 011.
 
 Para uma futura mudança estrutural, criar a próxima migração e atualizar os dois aplicadores: `scripts/migrate.mjs` e `db/self-hosted/10-aplicar-schema.sql`. Conferir também `20-verificar.sql`, diagnóstico do servidor, testes e pacote de distribuição.
 
@@ -208,7 +208,7 @@ Abaixo estão os módulos de código, seus efeitos e os pontos de manutenção. 
 
 - **Faz:** Gestão de empresas ativas, arquivadas, lixeira, Baú e limpeza de preferências locais.
 - **Efeito:** Solicita confirmação e delega ações à API; a consulta dos registros inativos não os reativa.
-- **Pode ajustar:** Rótulos e organização dos botões. Prazos e autorização reais ficam no servidor e na migração 010.
+- **Pode ajustar:** Rótulos e organização dos botões. Prazos, autorização e expurgo ficam no servidor e nas migrações 010/011.
 
 **[src/Assessment.jsx](../src/Assessment.jsx)**
 

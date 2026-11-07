@@ -311,9 +311,15 @@ function App() {
   }
   // Escolhe o endpoint de arquivar, excluir ou recuperar conforme o estado recebido e atualiza as listas
   // após confirmação da API.
-  async function archiveStartup(startup, restore, body, remove = false) {
+  async function archiveStartup(
+    startup,
+    restore,
+    body,
+    remove = false,
+    permanent = false,
+  ) {
     await api(
-      `/startups/${startup.id}/${restore ? (startup.storageState === "VAULT" ? "restore-vault" : startup.storageState === "TRASH" ? "restore-trash" : "restore") : remove ? "delete" : "archive"}`,
+      `/startups/${startup.id}/${permanent ? "permanent-delete" : restore ? (startup.storageState === "VAULT" ? "restore-vault" : startup.storageState === "TRASH" ? "restore-trash" : "restore") : remove ? "delete" : "archive"}`,
       {
         method: "POST",
         body,
@@ -323,14 +329,18 @@ function App() {
     setSelected((current) => current.filter((id) => id !== startup.id));
     setActiveAnalysis(null);
     setModal(null);
+    if (permanent)
+      setFavorites((current) => current.filter((id) => id !== startup.id));
     notify(
-      restore
-        ? "Startup restaurada."
-        : staticPreview
-          ? "Exemplo removido neste navegador. Você pode restaurá-lo em Gerenciar dados."
-          : remove
-            ? "Empresa enviada à lixeira por 15 dias; depois ficará no Baú para consulta."
-            : "Startup arquivada e registrada na auditoria.",
+      permanent
+        ? "Cópia excluída definitivamente. Outros cadastros não foram alterados."
+        : restore
+          ? "Startup restaurada."
+          : staticPreview
+            ? "Exemplo removido neste navegador. Você pode restaurá-lo em Gerenciar dados."
+            : remove
+              ? "Empresa enviada à lixeira por 15 dias; depois ficará no Baú para consulta."
+              : "Startup arquivada e registrada na auditoria.",
     );
   }
   // Limpa apenas preferências deste navegador; não remove cadastros, avaliações nem auditoria do
@@ -622,6 +632,9 @@ function App() {
               onInspect={openStartup}
               onRefresh={() => loadWorkspace().catch((e) => notify(e.message))}
               onDelete={(startup) => setModal({ type: "delete", startup })}
+              onPurge={(startup) =>
+                setModal({ type: "permanent-delete", startup })
+              }
               onArchive={(startup) => setModal({ type: "archive", startup })}
               onRestore={(startup) => setModal({ type: "restore", startup })}
               onClear={(kind, label) =>
@@ -1324,43 +1337,48 @@ function App() {
       {modal && (
         <Modal
           title={
-            modal.type === "delete"
-              ? "Enviar empresa à lixeira"
-              : modal.type === "archive"
-                ? "Arquivar startup"
-                : modal.type === "restore"
-                  ? "Restaurar startup"
-                  : modal.type === "clear-data"
-                    ? "Limpar " + modal.label
-                    : modal.type === "preferences"
-                      ? "Preferências de leitura"
-                      : modal.type === "detail"
-                        ? modal.startup.name
-                        : modal.type === "new"
-                          ? "Adicionar startup"
-                          : modal.type === "compare"
-                            ? "Comparar maturidade"
-                            : modal.type === "version"
-                              ? "Publicação do ranking"
-                              : modal.type === "report"
-                                ? modal.title
-                                : modal.type === "reset"
-                                  ? "Reiniciar visualização"
-                                  : modal.type === "governance"
-                                    ? "Governança dos critérios"
-                                    : modal.type === "privacy"
-                                      ? "Privacidade e segurança"
-                                      : modal.type === "document-help"
-                                        ? "Documentos protegidos"
-                                        : "Conheça a plataforma ADTIS"
+            modal.type === "permanent-delete"
+              ? "Excluir cópia definitivamente"
+              : modal.type === "delete"
+                ? "Enviar empresa à lixeira"
+                : modal.type === "archive"
+                  ? "Arquivar startup"
+                  : modal.type === "restore"
+                    ? "Restaurar startup"
+                    : modal.type === "clear-data"
+                      ? "Limpar " + modal.label
+                      : modal.type === "preferences"
+                        ? "Preferências de leitura"
+                        : modal.type === "detail"
+                          ? modal.startup.name
+                          : modal.type === "new"
+                            ? "Adicionar startup"
+                            : modal.type === "compare"
+                              ? "Comparar maturidade"
+                              : modal.type === "version"
+                                ? "Publicação do ranking"
+                                : modal.type === "report"
+                                  ? modal.title
+                                  : modal.type === "reset"
+                                    ? "Reiniciar visualização"
+                                    : modal.type === "governance"
+                                      ? "Governança dos critérios"
+                                      : modal.type === "privacy"
+                                        ? "Privacidade e segurança"
+                                        : modal.type === "document-help"
+                                          ? "Documentos protegidos"
+                                          : "Conheça a plataforma ADTIS"
           }
           onClose={() => setModal(null)}
         >
-          {["archive", "restore", "delete"].includes(modal.type) ? (
+          {["archive", "restore", "delete", "permanent-delete"].includes(
+            modal.type,
+          ) ? (
             <RemovalConfirm
               startup={modal.startup}
               restore={modal.type === "restore"}
               remove={modal.type === "delete"}
+              permanent={modal.type === "permanent-delete"}
               onCancel={() => setModal(null)}
               onConfirm={(body) =>
                 archiveStartup(
@@ -1368,6 +1386,7 @@ function App() {
                   modal.type === "restore",
                   body,
                   modal.type === "delete",
+                  modal.type === "permanent-delete",
                 )
               }
             />

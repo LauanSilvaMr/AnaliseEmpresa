@@ -16,7 +16,7 @@
     "dev:web": "vite --host 0.0.0.0",
     "test:domain": "node tests/domain.test.mjs",
     "test:hosting": "node --test tests/hosting.test.mjs",
-    "test:integration": "npm run build && node tests/integration.test.mjs && node tests/admin-archive.test.mjs && node tests/criteria-integration.test.mjs && node tests/disec-integration.test.mjs",
+    "test:integration": "npm run build && node tests/integration.test.mjs && node tests/admin-archive.test.mjs && node tests/criteria-integration.test.mjs && node tests/disec-integration.test.mjs && node tests/retention-purge.test.mjs && node tests/retention-upgrade.test.mjs",
     "test:browser": "node scripts/test-browser.mjs",
     "format": "prettier --write src server scripts tests vite.config.js package.json README.md",
     "build:preview": "node scripts/build-preview.mjs",

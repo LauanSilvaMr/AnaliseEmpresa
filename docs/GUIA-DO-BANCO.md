@@ -31,6 +31,8 @@ Este guia explica o SQL publicado sem editar os arquivos já aplicados. Uma muda
 
 As migrações não são um formulário de configuração. Para mudar uma instalação existente, criar nova migração e testar a transição de dados, além da instalação do zero.
 
+| 011 — retention purge | Exclusão definitiva, recadastro na lixeira e substituição de cópia retida | Expurgo restrito por identificador, cache sem dados antigos e cadastro ativo preservado |
+
 ## 3. Tabelas e responsabilidade
 
 | Tabela | Conteúdo | Atenção ao alterar |
@@ -95,3 +97,6 @@ Funções com `SECURITY DEFINER`, como as que mantêm as reservas, têm escopo l
 8. Publicar instruções de atualização e recuperação operacional.
 
 Este documento orienta manutenção; não executa nenhuma dessas ações.
+
+
+A partir da migração 011, `startup_identity_reserved` reserva documento somente para cadastro ativo ou arquivado no prazo. `permanently_delete_startup` é a entrada administrativa limitada; `purge_retained_copy` é um helper interno que recusa chamadas diretas da API. A exceção de expurgo dos gatilhos só funciona como proprietário e para os identificadores autorizados na transação.

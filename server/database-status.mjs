@@ -139,6 +139,7 @@ export async function databaseStatus(pool) {
         "protect_startup_retention",
         "reserve_legal_identity",
         "sync_legal_reservation",
+        "replace_previous_retained",
       ].every((name) => triggers.some((t) => t.name === name && t.enabled)),
       "Regras de avaliação, retenção e reserva de documentos verificadas pelo PostgreSQL",
     );

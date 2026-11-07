@@ -184,3 +184,7 @@ Comece pelo [guia de leitura do código](docs/GUIA-DO-CODIGO.md): responsabilida
 ### Análise e legibilidade
 
 O fluxo DISEC inclui progresso, pendências navegáveis, pilares expansíveis, consulta de respostas concluídas e continuação de rascunho. Sessões demonstrativas expiradas são renovadas sem recarregar o preenchimento, preservando a chave da gravação. Consulte [o comportamento e os limites da melhoria](docs/ANALISE-E-LEGIBILIDADE.md). Não requer nova migração de banco.
+
+### Exclusão definitiva e recadastro na lixeira
+
+A melhoria 1 requer a migração **011_retention_purge**: administrador pode apagar uma cópia da Lixeira ou do Baú com confirmação; o mesmo documento pode ser recadastrado sem esperar 15 dias; uma nova exclusão substitui a cópia retida anterior. O cadastro em uso permanece protegido. Consulte [as regras atualizadas](docs/ARQUIVAMENTO-E-BAU.md).

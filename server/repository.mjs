@@ -141,7 +141,7 @@ export async function startups(c, state = "ACTIVE") {
     (SELECT count(*)::int FROM red_flag f WHERE f.analysis_id=a.id AND NOT f.resolved) AS analysis_flags
     FROM startup s LEFT JOIN LATERAL (SELECT * FROM analysis WHERE startup_id=s.id ORDER BY (state NOT IN ('SUBSTITUIDA','REPROVADA_TRIAGEM')) DESC,updated_at DESC,id DESC LIMIT 1) a ON true
     LEFT JOIN startup_legal_identity li ON li.startup_id=s.id
-    WHERE startup_storage_state(s)=$1 AND ($1<>'VAULT' OR ${currentVaultSQL})
+    WHERE startup_storage_state(s)=$1 AND ($1 NOT IN ('TRASH','VAULT') OR ${currentVaultSQL})
     ORDER BY (s.payload->>'state'='PUBLICADA') DESC,(s.payload->>'index')::integer DESC NULLS LAST,s.created_at,s.id`,
     [state],
   );
@@ -202,7 +202,7 @@ export async function getAnalysis(c, id, lock = false) {
   );
   insist(r.rowCount, 404, "NOT_FOUND", "Análise não encontrada.");
   const a = r.rows[0];
-  if (a.storage_state === "VAULT") {
+  if (["TRASH", "VAULT"].includes(a.storage_state)) {
     const current = await c.query(
       `SELECT 1 FROM startup s WHERE s.id=$1 AND ${currentVaultSQL}`,
       [a.startup_id],
@@ -211,7 +211,7 @@ export async function getAnalysis(c, id, lock = false) {
       current.rowCount,
       404,
       "VAULT_VERSION_REPLACED",
-      "Esta cópia foi substituída pela versão mais recente no Baú.",
+      "Esta cópia foi substituída pela versão inativa mais recente.",
     );
   }
   const catalog = (
