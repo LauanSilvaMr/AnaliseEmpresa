@@ -232,10 +232,7 @@ export default function Assessment({
         <button className="text-button" onClick={back}>
           <ArrowLeft size={16} /> Voltar às análises
         </button>
-        <span>
-          Critérios {analysis.criteria_version} · Motor{" "}
-          {analysis.engine_version}
-        </span>
+        <span>Cadastro, diagnóstico e histórico da empresa</span>
       </div>
       <section className="card assessment-header">
         <div className="assessment-title">
@@ -254,7 +251,7 @@ export default function Assessment({
               "badge " + (analysis.state === "CONCLUIDA" ? "green" : "blue")
             }
           >
-            {states[analysis.state]}
+            Fluxo de análise: {states[analysis.state]}
           </span>
         </div>
         <div className="assessment-meta">
@@ -265,7 +262,7 @@ export default function Assessment({
             <Clock3 size={14} /> Revisão {analysis.revision}
           </span>
           <span>
-            <ShieldCheck size={14} /> Dados fictícios · evidências declaradas
+            <ShieldCheck size={14} /> Evidências registradas · validação humana
           </span>
         </div>
       </section>
@@ -310,8 +307,8 @@ export default function Assessment({
         {[
           ["triage", "1", "Triagem e cadastro"],
           ["disec", "2", "Avaliação DISEC"],
-          ["evaluation", "3", "Avaliação anterior"],
-          ["result", "4", "Resultado anterior"],
+          ["evaluation", "H", "Avaliação legada"],
+          ["result", "R", "Resultado legado"],
         ].map(([key, n, label]) => (
           <button
             key={key}
@@ -325,6 +322,13 @@ export default function Assessment({
           </button>
         ))}
       </nav>
+      {mode === "disec" && (
+        <p className="assessment-flow-note">
+          A avaliação DISEC tem conclusão e histórico próprios. O selo “Fluxo de
+          análise” acompanha a revisão administrativa e não representa o
+          resultado DISEC.
+        </p>
+      )}
       {mode === "triage" && (
         <>
           <TriageWorkspace

@@ -106,7 +106,7 @@ async function identity(req) {
     throw new DomainError(
       401,
       "SESSION_REQUIRED",
-      "Selecione um perfil de demonstração.",
+      "Sua sessão expirou. Reconecte para continuar; mantenha esta página aberta para preservar o preenchimento.",
     );
   }
   const current = await pool.query(

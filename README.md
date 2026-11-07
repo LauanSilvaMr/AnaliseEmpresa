@@ -180,3 +180,7 @@ Requer migração **010_startup_retention**. Exclusões ficam 15 dias na lixeira
 ### Entender e manter o código
 
 Comece pelo [guia de leitura do código](docs/GUIA-DO-CODIGO.md): responsabilidades de cada arquivo, efeitos das operações, locais de ajuste e limites atuais. O [guia do banco](docs/GUIA-DO-BANCO.md) explica tabelas, migrações, permissões e retenção sem reescrever o SQL publicado. Os módulos também possuem comentários em português no próprio código.
+
+### Análise e legibilidade
+
+O fluxo DISEC inclui progresso, pendências navegáveis, pilares expansíveis, consulta de respostas concluídas e continuação de rascunho. Sessões demonstrativas expiradas são renovadas sem recarregar o preenchimento, preservando a chave da gravação. Consulte [o comportamento e os limites da melhoria](docs/ANALISE-E-LEGIBILIDADE.md). Não requer nova migração de banco.

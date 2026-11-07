@@ -60,7 +60,7 @@ async function history(c, id) {
   return {
     items: rows,
     analysisId: id,
-    canCreate: a.archived_at === null && a.state === "EM_AUDITORIA",
+    canCreate: !a.archived_at && a.state === "EM_AUDITORIA",
     methods: await methods(c),
   };
 }

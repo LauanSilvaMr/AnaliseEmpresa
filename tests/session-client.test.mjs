@@ -1,0 +1,100 @@
+/** Renova a sessão demonstrativa sem recarregar a página ou repetir uma gravação com outra chave. */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const source = readFileSync(new URL("../src/api.js", import.meta.url), "utf8")
+  .replace("import.meta.env.VITE_STATIC_DEMO", '"false"')
+  .replace(
+    "../shared/criteria.mjs",
+    new URL("../shared/criteria.mjs", import.meta.url).href,
+  );
+const { api, startSession } = await import(
+  "data:text/javascript;base64," + Buffer.from(source).toString("base64")
+);
+const response = (status, value) =>
+  new Response(JSON.stringify(value), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+test("sessão expirada: renovação única, mesma chave e conteúdo de gravação preservado", async () => {
+  const original = globalThis.fetch;
+  let sessions = 0,
+    expired = false;
+  const attempts = [];
+  globalThis.fetch = async (url, options) => {
+    if (url === "/api/demo/session") {
+      sessions++;
+      expired = false;
+      return response(200, { actor: { id: "marina" } });
+    }
+    attempts.push({
+      key: options.headers["Idempotency-Key"],
+      body: options.body,
+    });
+    if (expired)
+      return response(401, {
+        code: "SESSION_REQUIRED",
+        detail: "Sessão expirada",
+      });
+    return response(200, { saved: true });
+  };
+  try {
+    await startSession("ADMIN");
+    expired = true;
+    const values = await Promise.all([
+      api("/disec/analyses/a", {
+        method: "POST",
+        body: { note: "Preenchimento preservado" },
+      }),
+      api("/disec/analyses/b", {
+        method: "POST",
+        body: { note: "Outra edição" },
+      }),
+    ]);
+    assert.ok(values.every((x) => x.saved));
+    assert.equal(sessions, 2);
+    for (const body of ["Preenchimento preservado", "Outra edição"]) {
+      const calls = attempts.filter((x) => x.body.includes(body));
+      assert.equal(calls.length, 2);
+      assert.equal(calls[0].key, calls[1].key);
+      assert.equal(calls[0].body, calls[1].body);
+    }
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+test("conta revogada nunca é renovada automaticamente", async () => {
+  const original = globalThis.fetch;
+  let renewed = false;
+  globalThis.fetch = async (url) => {
+    if (url === "/api/demo/session") renewed = true;
+    return response(401, {
+      code: "SESSION_REVOKED",
+      detail: "Conta desativada",
+    });
+  };
+  try {
+    await assert.rejects(
+      api("/analyses/a"),
+      (e) => e.code === "SESSION_REVOKED",
+    );
+    assert.equal(renewed, false);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+test("renovação que falha mantém erro e não entra em repetição infinita", async () => {
+  const original = globalThis.fetch;
+  let renewals = 0;
+  globalThis.fetch = async (url) =>
+    url === "/api/demo/session"
+      ? (renewals++,
+        response(503, { code: "SEED_REQUIRED", detail: "Conta indisponível" }))
+      : response(401, { code: "SESSION_REQUIRED" });
+  try {
+    await assert.rejects(api("/analyses/a"), (e) => e.code === "SEED_REQUIRED");
+    assert.equal(renewals, 1);
+  } finally {
+    globalThis.fetch = original;
+  }
+});

@@ -16,6 +16,26 @@ export class ApiError extends Error {
 }
 export const staticPreview = import.meta.env.VITE_STATIC_DEMO === "true";
 let previewArchive;
+// Renova apenas sessões demonstrativas expiradas, nunca contas revogadas.
+// Uma única renovação atende requisições simultâneas e preserva a chave de gravação.
+let sessionProfile = null;
+let sessionRenewal = null;
+export async function reconnectSession() {
+  if (!sessionProfile)
+    throw new ApiError(
+      "Sua sessão terminou. Abra novamente o sistema para entrar.",
+      "SESSION_REQUIRED",
+      401,
+    );
+  if (!sessionRenewal)
+    sessionRenewal = api("/demo/session", {
+      method: "POST",
+      body: { profile: sessionProfile },
+    }).finally(() => {
+      sessionRenewal = null;
+    });
+  return sessionRenewal;
+}
 let localEvents = [];
 function archiveState() {
   if (previewArchive) return previewArchive;
@@ -321,6 +341,7 @@ export async function api(path, options = {}) {
     );
   }
   const method = options.method || "GET";
+  const requestKey = options.key || crypto.randomUUID();
   let response;
   try {
     response = await fetch("/api" + path, {
@@ -329,7 +350,7 @@ export async function api(path, options = {}) {
       headers: {
         ...(options.body ? { "Content-Type": "application/json" } : {}),
         ...(!["GET", "HEAD"].includes(method) && path !== "/demo/session"
-          ? { "Idempotency-Key": options.key || crypto.randomUUID() }
+          ? { "Idempotency-Key": requestKey }
           : {}),
         ...options.headers,
       },
@@ -352,6 +373,16 @@ export async function api(path, options = {}) {
       response.status,
     );
   }
+  if (
+    response.status === 401 &&
+    data.code === "SESSION_REQUIRED" &&
+    sessionProfile &&
+    path !== "/demo/session" &&
+    !options.reconnected
+  ) {
+    await reconnectSession();
+    return api(path, { ...options, key: requestKey, reconnected: true });
+  }
   if (!response.ok)
     throw new ApiError(
       data.detail || "Não foi possível concluir a operação.",
@@ -360,5 +391,11 @@ export async function api(path, options = {}) {
     );
   return data;
 }
-export const startSession = (profile) =>
-  api("/demo/session", { method: "POST", body: { profile } });
+export async function startSession(profile) {
+  const result = await api("/demo/session", {
+    method: "POST",
+    body: { profile },
+  });
+  sessionProfile = profile;
+  return result;
+}

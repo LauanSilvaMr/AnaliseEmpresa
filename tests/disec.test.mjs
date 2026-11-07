@@ -126,3 +126,16 @@ test("abordagem aplica três desempates dentro da trilha e aceita nova configura
   assert.equal(approachOrder(items, m)[0].id, "d");
   assert.equal(items[0].id, "d");
 });
+
+test("exibição elimina ruído binário sem arredondar notas reais abaixo do corte", () => {
+  const result = calculatePillars({
+    maturity: 61,
+    alignment: 48,
+    readiness: 60,
+  });
+  assert.equal(displayScore(result.final), "55,60");
+  assert.equal(displayScore(59.999), "59,99");
+  assert.equal(displayScore(59.999, 0), "59");
+  assert.equal(displayScore(0.1 + 0.2), "0,30");
+  assert.equal(classify(59.999, 80), "Desenvolver");
+});

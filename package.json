@@ -8,7 +8,7 @@
     "build": "node scripts/build.mjs",
     "start": "node server/start.mjs",
     "preview": "npm start",
-    "test": "node tests/data.test.js && node tests/domain.test.mjs && node tests/workspace.test.mjs && node tests/database-status.test.mjs && node tests/legal-identity.test.mjs && node tests/evaluation-metrics.test.mjs && node tests/criteria.test.mjs && node tests/startup-onboarding.test.mjs && node tests/sectors.test.mjs && node tests/triage.test.mjs && node tests/triage-evidence.test.mjs && node tests/input-preflight.test.mjs && node tests/workbench.test.mjs && node tests/disec.test.mjs",
+    "test": "node tests/data.test.js && node tests/domain.test.mjs && node tests/workspace.test.mjs && node tests/database-status.test.mjs && node tests/legal-identity.test.mjs && node tests/evaluation-metrics.test.mjs && node tests/criteria.test.mjs && node tests/startup-onboarding.test.mjs && node tests/sectors.test.mjs && node tests/triage.test.mjs && node tests/triage-evidence.test.mjs && node tests/input-preflight.test.mjs && node tests/workbench.test.mjs && node tests/disec.test.mjs && node tests/session-client.test.mjs",
     "api": "node server/index.mjs",
     "db:up": "node scripts/dev-db.mjs",
     "db:migrate": "node scripts/migrate.mjs",
@@ -24,7 +24,8 @@
     "db:check": "node scripts/check-database.mjs",
     "db:package": "node scripts/package-postgres.mjs",
     "test:postgres-installer": "node scripts/test-postgres-installer.mjs",
-    "test:retention-browser": "npm run build && node tests/retention-browser.mjs"
+    "test:retention-browser": "npm run build && node tests/retention-browser.mjs",
+    "test:analysis-browser": "npm run build && node tests/analysis-browser.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

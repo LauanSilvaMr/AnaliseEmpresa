@@ -438,7 +438,16 @@ export function displayScore(value, decimals = 2) {
   if (value === null || value === undefined) return "Pendente";
   // Truncate, rather than round, to avoid displaying 59.999 as 60.
   const n = 10 ** decimals;
-  return (Math.floor(value * n) / n).toLocaleString("pt-BR", {
+  const scaled = value * n;
+  const nearest = Math.round(scaled);
+  // Corrige somente o erro de representação binária (ex.: 55,599999999999994).
+  // Um valor realmente abaixo do corte, como 59,999, continua abaixo de 60.
+  const corrected =
+    Math.abs(scaled - nearest) <=
+    Number.EPSILON * Math.max(1, Math.abs(scaled)) * 2
+      ? nearest
+      : scaled;
+  return (Math.floor(corrected) / n).toLocaleString("pt-BR", {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
   });

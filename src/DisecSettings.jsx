@@ -499,6 +499,13 @@ export default function DisecSettings({ onDirtyChange = () => {} }) {
               >
                 Ativar nova versão
               </button>
+              {data.items.length > 0 && !dirty && (
+                <p className="assessment-help" role="status">
+                  A versão {data.items[0].version} já está ativa. Não é
+                  necessário ativar outra igual. Para criar uma nova versão,
+                  altere a configuração, simule e justifique.
+                </p>
+              )}
               <button
                 type="button"
                 className="button secondary"
