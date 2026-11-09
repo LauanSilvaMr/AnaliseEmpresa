@@ -156,9 +156,20 @@ export const stateNames = {
   SUBSTITUIDA: "Substituída",
   REPROVADA_TRIAGEM: "Reprovada na triagem",
 };
+
 export function published(items) {
-  return items.filter((s) => s.state === "PUBLICADA");
+  return items.filter((startup) => {
+    const approval = startup.disecApproved;
+
+    return (
+      approval != null &&
+      approval.evaluationId != null &&
+      typeof approval.result?.final === "number" &&
+      Number.isFinite(approval.result.final)
+    );
+  });
 }
+
 export function filterStartups(
   items,
   query = "",

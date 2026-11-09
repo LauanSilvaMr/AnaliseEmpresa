@@ -92,3 +92,119 @@ export async function evaluationMetrics(client, months) {
   ).rows;
   return summarizeEvaluations(rows, months);
 }
+
+
+export async function disecEvaluationMetrics(client, months) {
+  const { rows } = await client.query(
+    `SELECT
+       s.id AS startup_id,
+       s.name,
+       e.id AS evaluation_id,
+       e.analysis_id,
+       e.method_version,
+       e.result,
+       ap.approved_at
+     FROM startup s
+     JOIN LATERAL (
+       SELECT e.*
+       FROM disec_evaluation e
+       JOIN disec_approval ap
+         ON ap.evaluation_id = e.id
+       WHERE e.startup_id = s.id
+         AND e.completed_at IS NOT NULL
+         AND e.result->>'complete' = 'true'
+       ORDER BY
+         ap.approved_at DESC,
+         e.created_at DESC,
+         e.id DESC
+       LIMIT 1
+     ) e ON true
+     JOIN disec_approval ap
+       ON ap.evaluation_id = e.id
+     WHERE s.archived_at IS NULL
+       AND s.deleted_at IS NULL
+       AND ap.approved_at >=
+         date_trunc('month', now())
+         - make_interval(months => ($1::int - 1))
+     ORDER BY ap.approved_at DESC, e.id DESC`,
+    [months],
+  );
+
+  const valid = rows.filter(
+    (row) =>
+      row.result?.complete === true &&
+      Number.isFinite(row.result.final) &&
+      row.result.final >= 0 &&
+      row.result.final <= 100,
+  );
+
+  const average = (values) =>
+    values.length
+      ? Math.round(
+          values.reduce((sum, value) => sum + value, 0) /
+            values.length,
+        )
+      : null;
+
+  const routes = [
+    "Converter",
+    "Desenvolver",
+    "Conectar",
+    "Nutrir",
+  ];
+
+  return {
+    source: "disec-approved",
+    months,
+    count: valid.length,
+
+    average: average(
+      valid.map((row) => row.result.final),
+    ),
+
+    updatedAt: valid[0]?.approved_at ?? null,
+
+    points: valid.map((row) => ({
+      analysisId: row.analysis_id,
+      evaluationId: row.evaluation_id,
+      startupId: row.startup_id,
+      name: row.name,
+      index: row.result.final,
+      status: row.result.status,
+      notes: row.result.notes,
+      methodVersion: row.method_version,
+      approvedAt: row.approved_at,
+      updatedAt: row.approved_at,
+    })),
+
+    bands: routes.map((name) => {
+      const count = valid.filter(
+        (row) => row.result.status === name,
+      ).length;
+
+      return {
+        name,
+        count,
+        percent: valid.length
+          ? Math.round((count / valid.length) * 100)
+          : 0,
+      };
+    }),
+
+    dimensions: [
+      ["maturity", "Maturidade"],
+      ["alignment", "Alinhamento ao DISEC"],
+      ["readiness", "Prontidão"],
+    ].map(([key, name]) => {
+      const values = valid
+        .map((row) => row.result.notes?.[key])
+        .filter(Number.isFinite);
+
+      return {
+        name,
+        index: average(values),
+        count: values.length,
+      };
+    }),
+  };
+}

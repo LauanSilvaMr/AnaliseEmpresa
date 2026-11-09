@@ -127,6 +127,25 @@ await test("DISEC HTTP/PostgreSQL: permissões, simulação, versões, pendênci
     });
     assert.equal(response.status, 200);
     let row = response.data.items[0];
+
+
+    // Uma avaliação em rascunho não pode ser aprovada.
+    const pendingApproval = await req(
+      `/disec/evaluations/${row.id}/approve`,
+      "POST",
+      {
+        revision: row.revision,
+        justification:
+          "Tentativa de aprovação de uma avaliação incompleta.",
+      },
+    );
+
+    assert.equal(
+      pendingApproval.status,
+      409,
+      JSON.stringify(pendingApproval.data),
+    );
+
     assert.equal(row.result.status, "Em avaliação");
     assert.ok(row.payload.scores.every((s) => s.value === null));
     assert.equal(
@@ -189,6 +208,101 @@ await test("DISEC HTTP/PostgreSQL: permissões, simulação, versões, pendênci
     row = response.data.items[0];
     assert.equal(row.result.status, "Converter");
     assert.equal(row.result.final, 60);
+
+    // Aprovação administrativa DISEC.
+    const approvalPath =
+      `/disec/evaluations/${row.id}/approve`;
+
+    const approvalBody = {
+      revision: row.revision,
+      justification:
+        "Avaliação DISEC concluída e validada pelo administrador.",
+    };
+
+    // Administrador aprova a avaliação concluída.
+    const approval = await req(
+      approvalPath,
+      "POST",
+      approvalBody,
+    );
+
+    assert.equal(
+      approval.status,
+      201,
+      JSON.stringify(approval.data),
+    );
+
+    assert.equal(
+      approval.data.approval.approved_by,
+      "marina",
+    );
+
+    // A aprovação deve aparecer no histórico.
+    const approvedHistory = await req(path);
+
+    const approvedItem =
+      approvedHistory.data.items.find(
+        (item) => item.id === row.id,
+      );
+
+    assert.ok(approvedItem.approved_at);
+    assert.equal(
+      approvedItem.approved_by,
+      "marina",
+    );
+
+
+    // Confirma que a listagem de startups recebe
+    // a avaliação DISEC oficialmente aprovada.
+    const startupList = await req("/startups");
+
+    assert.equal(
+      startupList.status,
+      200,
+      JSON.stringify(startupList.data),
+    );
+
+    const approvedStartup = startupList.data.items.find(
+      (startup) => startup.id === row.startup_id,
+    );
+
+    assert.ok(
+      approvedStartup,
+      "Startup não encontrada na listagem.",
+    );
+
+    assert.ok(
+      approvedStartup.disecApproved,
+      "A API não retornou a avaliação DISEC aprovada.",
+    );
+
+    assert.equal(
+      approvedStartup.disecApproved.evaluationId,
+      row.id,
+    );
+
+    assert.equal(
+      approvedStartup.disecApproved.result.final,
+      row.result.final,
+    );
+
+    assert.equal(
+      approvedStartup.disecApproved.approvedBy,
+      "marina",
+    );
+
+    // Uma segunda aprovação deve ser recusada.
+    const duplicateApproval = await req(
+      approvalPath,
+      "POST",
+      approvalBody,
+    );
+
+    assert.equal(
+      duplicateApproval.status,
+      409,
+    );
+
     assert.equal(
       (
         await req(path, "POST", {
@@ -235,6 +349,25 @@ await test("DISEC HTTP/PostgreSQL: permissões, simulação, versões, pendênci
       1,
     );
     await req("/demo/session", "POST", { profile: "ANALISTA" });
+
+
+    // Analistas não podem aprovar avaliações DISEC.
+    const analystApproval = await req(
+      `/disec/evaluations/${row.id}/approve`,
+      "POST",
+      {
+        revision: row.revision,
+        justification:
+          "Tentativa de aprovação por um perfil sem autorização.",
+      },
+    );
+
+    assert.equal(
+      analystApproval.status,
+      403,
+      JSON.stringify(analystApproval.data),
+    );
+
     assert.equal((await req("/disec/methods")).status, 200);
     assert.equal(
       (await req("/disec/methods", "POST", { ...activation, baseVersion: 2 }))

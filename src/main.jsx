@@ -208,6 +208,7 @@ function App() {
     [connectionError, setConnectionError] = useState(""),
     [auditRows, setAuditRows] = useState([]),
     [metrics, setMetrics] = useState({
+      pendingApprovals: 0,
       published: 0,
       inProgress: 0,
       inReview: 0,
@@ -607,22 +608,27 @@ function App() {
               <span>·</span> Perfil demonstrativo: {actor?.name}
             </div>
           )}
+
           {["overview", "ranking", "reports"].includes(page) && (
             <div className="publication-bar">
               <div>
                 <span className="live-dot" />
-                <strong>Ranking atualizado</strong>
+
+                <strong>
+                  {metrics.published > 0
+                    ? "Resultados DISEC aprovados"
+                    : "Ranking DISEC aguardando avaliações"}
+                </strong>
+
                 <span className="bar-separator">/</span>
-                <span>Versão 12</span>
-                <span className="publication-date">
-                  Publicado em 28 out. 2026
+
+                <span>
+                  {metrics.published} startup(s) com aprovação administrativa
                 </span>
               </div>
-              <button onClick={() => setModal({ type: "version" })}>
-                Ver publicação <ArrowUpRight size={14} />
-              </button>
             </div>
           )}
+
           {page === "data" && (
             <AdminData
               items={startups}
@@ -672,7 +678,7 @@ function App() {
                   icon={Building2}
                   label="Startups no ecossistema"
                   value={startups.length.toString().padStart(2, "0")}
-                  foot={`${metrics.published} com maturidade publicada`}
+                  foot={`${metrics.published} com DISEC aprovado`}
                   change="Ecossistema"
                   tone="blue"
                 />
@@ -690,18 +696,16 @@ function App() {
                   value={metrics.evaluation?.average ?? "—"}
                   suffix="/ 100"
                   foot={`${metrics.evaluation?.count || 0} avaliações calculadas no período`}
-                  change="Resultados salvos — inclui análises provisórias"
+                  change="Somente avaliações DISEC aprovadas"
                   tone="teal"
                 />
+
                 <Stat
-                  icon={Flag}
-                  label="Pontos de atenção"
-                  value={String(metrics.evaluation?.openFlags || 0).padStart(
-                    2,
-                    "0",
-                  )}
-                  foot={`Em ${metrics.evaluation?.flagged || 0} avaliações calculadas`}
-                  change="Revisão contínua"
+                  icon={ClipboardCheck}
+                  label="Aguardando aprovação DISEC"
+                  value={String(metrics.pendingApprovals ?? 0).padStart(2, "0")}
+                  foot="Avaliações concluídas sem aprovação administrativa"
+                  change="Decisão do administrador"
                   tone="orange"
                 />
               </div>
@@ -958,17 +962,22 @@ function App() {
                         <p>
                           {s.sector} <span>·</span> {s.city}
                         </p>
+
                         <div className="startup-card-bottom">
-                          <Badge
-                            tone={s.state === "PUBLICADA" ? "green" : "blue"}
-                          >
-                            {stateNames[s.state] ||
-                              { CONCLUIDA: "Concluída" }[s.state]}
+                          <Badge tone={s.disecApproved ? "green" : "blue"}>
+                            {s.disecApproved
+                              ? "DISEC aprovado"
+                              : s.state === "PUBLICADA"
+                                ? "Publicada no histórico"
+                                : stateNames[s.state] || "Em avaliação"}
                           </Badge>
+
                           <strong>
-                            {s.index !== null
-                              ? `${s.index} pts`
-                              : "Em avaliação"}
+                            {s.disecApproved
+                              ? `${s.disecApproved.result.final.toFixed(2)} pts DISEC`
+                              : s.index != null
+                                ? `${s.index} pts (legado)`
+                                : "DISEC pendente"}
                           </strong>
                         </div>
                       </button>
@@ -1581,7 +1590,7 @@ function RankingTable({
             <th>
               Índice <ArrowDown size={11} />
             </th>
-            <th>Maturidade</th>
+            <th>Trilha DISEC</th>
             {!compact && <th>Publicação</th>}
             <th />
             {onArchive && (
@@ -1648,27 +1657,30 @@ function RankingTable({
               {!compact && <td>{s.sector}</td>}
               <td>
                 <div className="score-cell">
-                  <strong>{s.index}</strong>
+                  <strong>
+                    {s.disecApproved?.result?.final != null
+                      ? s.disecApproved.result.final.toFixed(2)
+                      : "—"}
+                  </strong>
+
                   <span className="score-track">
-                    <i style={{ width: s.index + "%" }} />
+                    <i
+                      style={{
+                        width: `${s.disecApproved?.result?.final ?? 0}%`,
+                      }}
+                    />
                   </span>
                 </div>
               </td>
+
               <td>
-                <Badge
-                  tone={
-                    s.index >= 80
-                      ? "green"
-                      : s.index >= 60
-                        ? "blue"
-                        : s.index >= 40
-                          ? "orange"
-                          : "neutral"
-                  }
-                >
-                  {s.maturity}
-                </Badge>
+                <strong style={{ color: "#12483F", fontWeight: 700 }}>
+                  {String(
+                    s.disecApproved?.result?.status || "Trilha indisponível",
+                  )}
+                </strong>
               </td>
+
               {!compact && <td>{dateBR(s.date)}</td>}
               <td>
                 <button

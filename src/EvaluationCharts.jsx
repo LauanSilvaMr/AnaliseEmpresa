@@ -9,18 +9,25 @@
 import React from "react";
 import { BarChart3, CalendarDays, Layers3 } from "lucide-react";
 const colors = ["#0b2329", "#367c77", "#69a4a0", "#c3ddd8"];
+
 function NoData() {
   return (
     <div className="evaluation-chart-empty">
       <BarChart3 size={28} />
-      <strong>Sem avaliações calculadas neste período</strong>
+
+      <strong>
+        Nenhuma avaliação DISEC aprovada neste período
+      </strong>
+
       <p>
-        Preencha e salve todos os critérios de uma análise. Os gráficos usarão
-        os resultados gravados no banco.
+        Os gráficos serão preenchidos automaticamente
+        quando uma avaliação DISEC for concluída e
+        aprovada pelo administrador.
       </p>
     </div>
   );
 }
+
 export function DimensionSummary({ evaluation }) {
   if (!evaluation?.count) return <NoData />;
   return (
@@ -138,8 +145,8 @@ export default function EvaluationCharts({
       <section className="card maturity-card">
         <div className="card-heading">
           <div>
-            <h2>Maturidade das avaliações</h2>
-            <p>Distribuição da mesma base de análises calculadas.</p>
+          <h2>Distribuição por trilha DISEC</h2>
+          <p>Startups classificadas em Converter, Desenvolver, Conectar e Nutrir.</p>
           </div>
           <Layers3 size={18} />
         </div>

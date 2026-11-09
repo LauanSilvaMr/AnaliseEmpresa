@@ -135,16 +135,87 @@ export const currentVaultSQL = `NOT EXISTS (
 // Lista empresas por estado de armazenamento. O Baú disponibiliza só a versão atual por documento; a
 // lista ativa alimenta os indicadores.
 export async function startups(c, state = "ACTIVE") {
+  
   const r = await c.query(
-    `SELECT s.*,coalesce(s.deleted_at+interval '15 days',s.archived_at+interval '30 days') AS vault_at,
-    startup_storage_state(s) AS storage_state,a.id analysis_id,a.state analysis_state,a.revision,a.assigned_to,a.result,a.updated_at AS analysis_updated_at,li.profile AS onboarding_private,li.document_type AS identity_type,
-    (SELECT count(*)::int FROM red_flag f WHERE f.analysis_id=a.id AND NOT f.resolved) AS analysis_flags
-    FROM startup s LEFT JOIN LATERAL (SELECT * FROM analysis WHERE startup_id=s.id ORDER BY (state NOT IN ('SUBSTITUIDA','REPROVADA_TRIAGEM')) DESC,updated_at DESC,id DESC LIMIT 1) a ON true
-    LEFT JOIN startup_legal_identity li ON li.startup_id=s.id
-    WHERE startup_storage_state(s)=$1 AND ($1 NOT IN ('TRASH','VAULT') OR ${currentVaultSQL})
-    ORDER BY (s.payload->>'state'='PUBLICADA') DESC,(s.payload->>'index')::integer DESC NULLS LAST,s.created_at,s.id`,
+    `SELECT
+      s.*,
+      coalesce(
+        s.deleted_at + interval '15 days',
+        s.archived_at + interval '30 days'
+      ) AS vault_at,
+      startup_storage_state(s) AS storage_state,
+      a.id AS analysis_id,
+      a.state AS analysis_state,
+      a.revision,
+      a.assigned_to,
+      a.result,
+      a.updated_at AS analysis_updated_at,
+      li.profile AS onboarding_private,
+      li.document_type AS identity_type,
+
+      (
+        SELECT count(*)::int
+        FROM red_flag f
+        WHERE f.analysis_id = a.id
+          AND NOT f.resolved
+      ) AS analysis_flags,
+
+      approved_disec.id AS disec_approved_id,
+      approved_disec.result AS disec_approved_result,
+      approved_disec.method_version AS disec_approved_method_version,
+      approved_disec.approved_at AS disec_approved_at,
+      approved_disec.approved_by AS disec_approved_by
+
+    FROM startup s
+
+    LEFT JOIN LATERAL (
+      SELECT *
+      FROM analysis
+      WHERE startup_id = s.id
+      ORDER BY
+        (state NOT IN ('SUBSTITUIDA', 'REPROVADA_TRIAGEM')) DESC,
+        updated_at DESC,
+        id DESC
+      LIMIT 1
+    ) a ON true
+
+    LEFT JOIN startup_legal_identity li
+      ON li.startup_id = s.id
+
+    LEFT JOIN LATERAL (
+      SELECT
+        e.id,
+        e.result,
+        e.method_version,
+        ap.approved_at,
+        ap.approved_by
+      FROM disec_evaluation e
+      JOIN disec_approval ap
+        ON ap.evaluation_id = e.id
+      WHERE e.startup_id = s.id
+        AND e.completed_at IS NOT NULL
+        AND e.result->>'complete' = 'true'
+      ORDER BY
+        ap.approved_at DESC,
+        e.created_at DESC,
+        e.id DESC
+      LIMIT 1
+    ) approved_disec ON true
+
+    WHERE startup_storage_state(s) = $1
+      AND (
+        $1 NOT IN ('TRASH', 'VAULT')
+        OR ${currentVaultSQL}
+      )
+
+    ORDER BY
+      (s.payload->>'state' = 'PUBLICADA') DESC,
+      (s.payload->>'index')::integer DESC NULLS LAST,
+      s.created_at,
+      s.id`,
     [state],
   );
+
   return r.rows.map((row) => ({
     ...row.payload,
     id: row.id,
@@ -152,6 +223,25 @@ export async function startups(c, state = "ACTIVE") {
     sector: row.sector,
     city: row.city,
     state: row.analysis_state || row.payload.state || "EM_TRIAGEM",
+
+    // Resultado oficial DISEC: somente avaliações aprovadas.
+    disecApproved: row.disec_approved_id
+      ? {
+          evaluationId: row.disec_approved_id,
+          result: row.disec_approved_result,
+          methodVersion: row.disec_approved_method_version,
+          approvedAt: row.disec_approved_at,
+          approvedBy: row.disec_approved_by,
+        }
+      : null,
+
+    // Identifica a origem das notas antigas.
+    legacyResultSource: row.result?.index != null
+      ? "LEGACY_SAVED"
+      : row.payload?.index != null
+        ? "LEGACY_DEMO"
+        : null,
+
     index: row.result?.index ?? row.payload.index,
     maturity: row.result?.maturity ?? row.payload.maturity,
     dimensions:

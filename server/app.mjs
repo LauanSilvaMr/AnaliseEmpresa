@@ -41,7 +41,9 @@ import {
 } from "./domain.mjs";
 import { databaseStatus } from "./database-status.mjs";
 import { validateLegalIdentity } from "./legal-identity.mjs";
-import { evaluationMetrics } from "./evaluation-metrics.mjs";
+
+import { disecEvaluationMetrics } from "./evaluation-metrics.mjs";
+
 import { frontendHandler } from "./frontend.mjs";
 const actors = {
   ADMIN: "marina",
@@ -363,21 +365,63 @@ export function createApp({
           200,
           await transaction(actor, async (c) => {
             const list = await startups(c),
-              pub = list.filter((s) => s.state === "PUBLICADA");
-            const evaluation = await evaluationMetrics(c, months);
+              pub = list.filter(
+                (s) =>
+                  s.disecApproved?.evaluationId &&
+                  Number.isFinite(s.disecApproved?.result?.final),
+              );
+
+            const evaluation = await disecEvaluationMetrics(c, months);
+
+            const pendingApprovalResult = await c.query(`
+  SELECT count(*)::int AS total
+  FROM disec_evaluation e
+  JOIN startup s
+    ON s.id = e.startup_id
+  WHERE e.completed_at IS NOT NULL
+    AND s.archived_at IS NULL
+    AND s.deleted_at IS NULL
+    AND NOT EXISTS (
+      SELECT 1
+      FROM disec_approval ap
+      WHERE ap.evaluation_id = e.id
+    )
+    AND NOT EXISTS (
+      SELECT 1
+      FROM disec_evaluation newer
+      WHERE newer.startup_id = e.startup_id
+        AND (
+          newer.created_at,
+          newer.id
+        ) > (
+          e.created_at,
+          e.id
+        )
+    )
+`);
+
+            const pendingApprovals = pendingApprovalResult.rows[0].total;
+
             return {
               evaluation,
+              pendingApprovals,
               startups: list.length,
               published: pub.length,
               inProgress: list.filter((s) =>
                 ["EM_TRIAGEM", "EM_AUDITORIA", "EM_REVISAO"].includes(s.state),
               ).length,
               inReview: list.filter((s) => s.state === "EM_REVISAO").length,
+
               average: pub.length
-                ? Math.floor(
-                    pub.reduce((n, s) => n + s.index, 0) / pub.length + 0.5,
+                ? Math.round(
+                    pub.reduce(
+                      (total, startup) =>
+                        total + startup.disecApproved.result.final,
+                      0,
+                    ) / pub.length,
                   )
-                : 0,
+                : null,
+
               flags: pub.reduce((n, s) => n + (s.flags || 0), 0),
               flagged: pub.filter((s) => s.flags > 0).length,
               bands: [

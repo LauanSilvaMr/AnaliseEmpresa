@@ -21,7 +21,8 @@ export default function DisecAssessment({ analysis, actor, onDirtyChange }) {
     [error, setError] = useState(""),
     [errorCode, setErrorCode] = useState(""),
     [notice, setNotice] = useState(""),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    [approvalReason, setApprovalReason] = useState("");
   const row = data?.items.find((e) => e.id === selected);
   const dirty =
     !!row &&
@@ -153,6 +154,57 @@ export default function DisecAssessment({ analysis, actor, onDirtyChange }) {
       setBusy(false);
     }
   }
+
+
+  // Aprova uma avaliação concluída.
+  // A API verifica o papel do administrador e registra a auditoria.
+  async function approveEvaluation() {
+    if (!row?.completed_at || actor.role !== "ADMIN") return;
+
+    const justification = approvalReason.trim();
+
+    if (justification.length < 10 || justification.length > 2000) {
+      setError("A justificativa deve ter entre 10 e 2000 caracteres.");
+      return;
+    }
+
+    if (
+      !window.confirm(
+        "Confirma a aprovação administrativa desta avaliação DISEC?"
+      )
+    ) {
+      return;
+    }
+
+    setBusy(true);
+    setError("");
+    setErrorCode("");
+    setNotice("");
+
+    try {
+      await api(`/disec/evaluations/${row.id}/approve`, {
+        method: "POST",
+        body: {
+          revision: row.revision,
+          justification,
+        },
+      });
+
+      const updated = await api(
+        "/disec/analyses/" + analysis.id
+      );
+
+      accept(updated, row.id);
+      setApprovalReason("");
+      setNotice("Avaliação DISEC aprovada pelo administrador.");
+    } catch (e) {
+      setError(e.message);
+      setErrorCode(e.code || "");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   // Atualiza um campo do rascunho no navegador; ainda não equivale a salvar no banco.
   function update(key, value) {
     setPayload((p) => ({ ...p, [key]: value }));
@@ -281,7 +333,89 @@ export default function DisecAssessment({ analysis, actor, onDirtyChange }) {
           {row && payload && (
             <>
               {row.completed_at && (
-                <DisecResult result={row.result} method={method} />
+                <>
+                  <DisecResult result={row.result} method={method} />
+
+                  <section className="card disec-body">
+                    <h3>Aprovação administrativa DISEC</h3>
+
+                    {row.approved_at ? (
+                      <>
+                        <p>
+                          <strong>Status:</strong> Aprovada
+                        </p>
+                        <p>
+                          <strong>Administrador:</strong>{" "}
+                          {row.approver_name || row.approved_by}
+                        </p>
+                        <p>
+                          <strong>Data:</strong>{" "}
+                          {new Date(row.approved_at).toLocaleString("pt-BR")}
+                        </p>
+                        <p>
+                          <strong>Justificativa:</strong>{" "}
+                          {row.approval_justification}
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <p>
+                          <strong>Status:</strong> Aguardando aprovação
+                        </p>
+
+                        {actor.role === "ADMIN" ? (
+                          <>
+                            <label>
+                              Justificativa da aprovação
+                              <textarea
+                                value={approvalReason}
+                                minLength={10}
+                                maxLength={2000}
+                                disabled={busy}
+                                placeholder="Descreva os motivos para aprovar esta avaliação."
+                                onChange={(e) =>
+                                  setApprovalReason(e.target.value)
+                                }
+                              />
+                            </label>
+
+                            <button
+                              type="button"
+                              className="button primary"
+                              disabled={
+                                busy ||
+                                approvalReason.trim().length < 10 ||
+                                approvalReason.trim().length > 2000 ||
+                                data.items.some(
+                                  (item) =>
+                                    item.id !== row.id &&
+                                    (
+                                      new Date(item.created_at).getTime() >
+                                      new Date(row.created_at).getTime() ||
+                                      (
+                                        item.created_at === row.created_at &&
+                                        item.id > row.id
+                                      )
+                                    )
+                                )
+                              }
+                              onClick={approveEvaluation}
+                            >
+                              {busy
+                                ? "Processando..."
+                                : "Aprovar avaliação DISEC"}
+                            </button>
+                          </>
+                        ) : (
+                          <p>
+                            Somente o administrador pode aprovar
+                            esta avaliação.
+                          </p>
+                        )}
+                      </>
+                    )}
+                  </section>
+                </>
               )}
               <div
                 className="card onboarding-form disec-body"

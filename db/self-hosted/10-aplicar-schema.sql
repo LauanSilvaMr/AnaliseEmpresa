@@ -73,6 +73,21 @@ SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='011_retention_
   \ir ../011_retention_purge.sql
 \endif
 
+
+-- Migração 012: aprovação administrativa DISEC.
+SELECT EXISTS(
+  SELECT 1
+  FROM adtis.schema_migration
+  WHERE version='012_disec_approval'
+) AS v12_aplicada \gset
+
+\if :v12_aplicada
+  \echo 'Migração 012 já aplicada.'
+\else
+  \ir ../012_disec_approval.sql
+\endif
+
+
 REVOKE ALL ON SCHEMA adtis FROM PUBLIC;
 REVOKE ALL ON ALL TABLES IN SCHEMA adtis FROM PUBLIC;
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA adtis FROM PUBLIC;
@@ -88,6 +103,17 @@ GRANT INSERT ON adtis.outbox_event TO app_api;
 GRANT SELECT,INSERT ON adtis.idempotency_record TO app_api;
 GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA adtis TO app_api;
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA adtis TO app_api;
+
+
+-- Permissões mínimas para aprovação DISEC.
+GRANT SELECT ON adtis.disec_approval TO app_api;
+
+GRANT INSERT (
+  evaluation_id,
+  approved_by,
+  justification
+) ON adtis.disec_approval TO app_api;
+
 RESET ROLE;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 COMMIT;
