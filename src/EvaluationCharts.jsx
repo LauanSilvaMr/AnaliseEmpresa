@@ -15,14 +15,11 @@ function NoData() {
     <div className="evaluation-chart-empty">
       <BarChart3 size={28} />
 
-      <strong>
-        Nenhuma avaliação DISEC aprovada neste período
-      </strong>
+      <strong>Nenhuma avaliação DISEC aprovada neste período</strong>
 
       <p>
-        Os gráficos serão preenchidos automaticamente
-        quando uma avaliação DISEC for concluída e
-        aprovada pelo administrador.
+        Os gráficos serão preenchidos automaticamente quando uma avaliação DISEC
+        for concluída e aprovada pelo administrador.
       </p>
     </div>
   );
@@ -109,18 +106,17 @@ export default function EvaluationCharts({
                 >
                   <div>
                     <strong>{p.name}</strong>
+
                     <small>
-                      {new Date(p.updatedAt).toLocaleDateString("pt-BR", {
-                        timeZone: "America/Fortaleza",
-                      })}{" "}
-                      ·{" "}
-                      {p.state === "PUBLICADA"
-                        ? "Publicada"
-                        : p.state === "CONCLUIDA"
-                          ? "Concluída"
-                          : "Em avaliação — provisória"}
+                      {p.approvedAt
+                        ? new Date(p.approvedAt).toLocaleDateString("pt-BR", {
+                            timeZone: "America/Fortaleza",
+                          })
+                        : "Data não disponível"}
                       {" · "}
-                      {p.criteriaVersion} · {p.criteriaCount} critérios
+                      DISEC aprovado
+                      {" · "}
+                      Metodologia v{p.methodVersion ?? "—"}
                     </small>
                   </div>
                   <div className="evaluation-bar-track">
@@ -134,8 +130,8 @@ export default function EvaluationCharts({
               ))}
             </div>
             <div className="chart-footer">
-              <span>Resultados salvos no banco</span>
-              <span>Resultados provisórios identificados</span>
+              <span>Resultados DISEC aprovados e registrados no banco</span>
+              <span>Somente avaliações com aprovação administrativa</span>
             </div>
           </>
         ) : (
@@ -145,8 +141,11 @@ export default function EvaluationCharts({
       <section className="card maturity-card">
         <div className="card-heading">
           <div>
-          <h2>Distribuição por trilha DISEC</h2>
-          <p>Startups classificadas em Converter, Desenvolver, Conectar e Nutrir.</p>
+            <h2>Distribuição por trilha DISEC</h2>
+            <p>
+              Startups classificadas em Converter, Desenvolver, Conectar e
+              Nutrir.
+            </p>
           </div>
           <Layers3 size={18} />
         </div>
