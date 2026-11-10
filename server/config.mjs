@@ -19,13 +19,17 @@ export function connection(admin = false) {
     password: admin
       ? process.env.DB_ADMIN_PASSWORD
       : process.env.DB_APP_PASSWORD,
+
     ssl: {
-      ca: readFileSync(
-        resolve(process.env.DB_CA_PATH || ".local/certs/server.crt"),
-        "utf8",
-      ),
+      ca: process.env.DB_CA_CERT
+        ? process.env.DB_CA_CERT.replace(/\\n/g, "\n")
+        : readFileSync(
+            resolve(process.env.DB_CA_PATH || ".local/certs/server.crt"),
+            "utf8",
+          ),
       rejectUnauthorized: true,
     },
+
     max: 8,
     connectionTimeoutMillis: 5000,
     statement_timeout: 5000,
