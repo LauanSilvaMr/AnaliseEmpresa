@@ -46,7 +46,7 @@ import { disecEvaluationMetrics } from "./evaluation-metrics.mjs";
 
 import { frontendHandler } from "./frontend.mjs";
 const actors = {
-  ADMIN: "marina",
+  ADMIN: "lsnADMIN",
   ANALISTA: "rafael",
   REVISOR: "beatriz",
   USUÁRIO: "lucas",

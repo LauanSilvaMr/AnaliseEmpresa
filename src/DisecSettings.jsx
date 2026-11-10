@@ -1,3 +1,4 @@
+import { generateUUID } from "./utils/uuid.js";
 /**
  * GUIA DE LEITURA — src/DisecSettings.jsx
  * Função: Editor administrativo da metodologia DISEC, com simulação e ativação de versão.
@@ -378,7 +379,7 @@ export default function DisecSettings({ onDirtyChange = () => {} }) {
                       c.criteria.push({
                         id:
                           "criterion_" +
-                          crypto.randomUUID().replaceAll("-", ""),
+                          generateUUID().replaceAll("-", ""),
                         pillar: p,
                         name: "Novo critério",
                         guidance: "",

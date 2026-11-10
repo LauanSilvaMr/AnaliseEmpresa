@@ -1,3 +1,4 @@
+import { generateUUID } from "./utils/uuid.js";
 /**
  * GUIA DE LEITURA — src/api.js
  * Função: Cliente da API e simulação explícita da prévia estática.
@@ -258,7 +259,7 @@ export async function api(path, options = {}) {
           );
         storeArchive({ ...states, [s.id]: { ...states[s.id], purged: true } });
         localEvents.unshift({
-          id: crypto.randomUUID(),
+          id: generateUUID(),
           actor_id: "marina",
           actor_name: "Marina Costa",
           action: "STARTUP_PERMANENTLY_DELETED",
@@ -310,7 +311,7 @@ export async function api(path, options = {}) {
         },
       });
       localEvents.unshift({
-        id: crypto.randomUUID(),
+        id: generateUUID(),
         actor_id: "marina",
         actor_name: "Marina Costa",
         action:
@@ -369,7 +370,7 @@ export async function api(path, options = {}) {
     );
   }
   const method = options.method || "GET";
-  const requestKey = options.key || crypto.randomUUID();
+  const requestKey = options.key || generateUUID();
   let response;
   try {
     response = await fetch("/api" + path, {

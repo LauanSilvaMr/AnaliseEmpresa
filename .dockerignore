@@ -1,0 +1,15 @@
+.git
+.github
+node_modules
+dist
+.local
+.env
+.env.*
+*.pem
+*.key
+downloads
+playwright-report
+test-results
+work
+db/013_admin_auth.sql
+scripts/build-preview-empty.mjs

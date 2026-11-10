@@ -1,0 +1,92 @@
+name: adtis-demo
+
+services:
+  app:
+    image: adtis-app:dev
+    command: ["node", "server/start.mjs"]
+    restart: unless-stopped
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+    environment:
+      NODE_ENV: development
+      DEMO_MODE: "true"
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: adtis
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?Senha da API obrigatória}
+      DB_CA_PATH: /certs/server.crt
+      APP_ORIGIN: http://10.0.0.63:3000
+      PORT: "3000"
+    volumes:
+      - ./.local/docker-tls/server.crt:/certs/server.crt:ro
+
+
+    networks:
+      - adtis_internal
+
+  migrate:
+    image: adtis-app:dev
+    command: ["node", "scripts/migrate.mjs"]
+    restart: "no"
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: adtis
+      DB_ADMIN_USER: postgres
+      DB_ADMIN_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Senha administrativa obrigatória}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?Senha da API obrigatória}
+      DB_CA_PATH: /certs/server.crt
+
+    volumes:
+      - ./.local/docker-tls/server.crt:/certs/server.crt:ro
+
+    networks:
+      - adtis_internal
+
+  db:
+    ports:
+      - "127.0.0.1:55434:5432"
+    image: postgres:17-bookworm
+    restart: unless-stopped
+
+    command:
+      - postgres
+      - -c
+      - ssl=on
+      - -c
+      - ssl_cert_file=/certs/server.crt
+      - -c
+      - ssl_key_file=/certs/server.key
+
+    environment:
+      POSTGRES_DB: adtis
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Configure a senha do banco}
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./.local/docker-tls:/certs:ro
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d adtis"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+    networks:
+      - adtis_internal
+
+networks:
+  adtis_internal:
+    driver: bridge
+
+volumes:
+  postgres_data:
