@@ -1,5 +1,7 @@
 # ADTIS — testes privados na Railway
 
+Atualização de 11/11/2026: as migrações e a autenticação foram posteriormente validadas somente no Docker descartável PostgreSQL 18.6. Consulte [o relatório da validação](VALIDACAO-PG18-DESCARTAVEL.md), incluindo a correção de privilégios PUBLIC. As observações abaixo sobre ausência de execução referem-se à etapa anterior de implementação; a Railway continua sem acesso ou alteração nesta etapa.
+
 Implementação preparada na branch feat/railway-test-auth. Nenhuma migração, seed, criação de papel, provisionamento, acesso aos bancos ou implantação foi executada durante este trabalho.
 
 ## Variáveis

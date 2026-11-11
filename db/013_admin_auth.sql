@@ -1,5 +1,9 @@
 -- Prepared only: execute later through the migration runner, never at server startup.
 SET search_path = adtis, pg_catalog;
+-- app_auth must not inherit EXECUTE on legacy functions through PUBLIC.
+-- A schema-local default REVOKE alone does not override global function defaults.
+ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA adtis FROM PUBLIC;
 CREATE TABLE IF NOT EXISTS admin_credential (
  user_id text PRIMARY KEY REFERENCES app_user(id) ON DELETE CASCADE,
  password_hash text NOT NULL,
