@@ -428,3 +428,12 @@ export async function startSession(profile) {
   sessionProfile = profile;
   return result;
 }
+
+export async function loginAdmin(username, password) {
+  sessionProfile = null;
+  return api("/auth/login", { method: "POST", body: { username, password } });
+}
+export async function logoutAdmin() {
+  sessionProfile = null;
+  return api("/auth/logout", { method: "POST" });
+}

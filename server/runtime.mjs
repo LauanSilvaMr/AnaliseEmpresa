@@ -1,3 +1,4 @@
+import { closeAuthPool, validateAuthConfig } from "./auth.mjs";
 /**
  * GUIA DE LEITURA — server/runtime.mjs
  * Função: Inicialização comum do servidor e encerramento controlado.
@@ -13,6 +14,7 @@ import { requireIsolatedDatabase } from "./database-status.mjs";
 export async function startApplication(options = {}) {
   let server;
   try {
+    validateAuthConfig();
     await requireIsolatedDatabase(pool);
     server = createApp({ frontendDirectory: options.frontendDirectory });
     await new Promise((resolve, reject) => {
@@ -24,7 +26,7 @@ export async function startApplication(options = {}) {
       );
     });
   } catch (error) {
-    await pool.end();
+    await Promise.all([pool.end(), closeAuthPool()]);
     throw error;
   }
   console.log(
@@ -35,7 +37,7 @@ export async function startApplication(options = {}) {
   for (const signal of ["SIGINT", "SIGTERM"])
     process.once(signal, () => {
       server.close(async () => {
-        await pool.end();
+        await Promise.all([pool.end(), closeAuthPool()]);
         process.exit(0);
       });
       server.closeIdleConnections();

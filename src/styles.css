@@ -6150,3 +6150,10 @@ h3 {
   line-height: 1.6;
   max-width: 100%;
 }
+
+.auth-page { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+.auth-form { width: min(100%, 360px); display: grid; gap: 16px; }
+.auth-form h1 { font-size: 24px; margin: 0; }
+.auth-form p { line-height: 1.5; }
+.auth-form input { width: 100%; min-height: 44px; padding: 10px; border: 1px solid #777; border-radius: 4px; font: inherit; }
+.auth-form button { min-height: 44px; }

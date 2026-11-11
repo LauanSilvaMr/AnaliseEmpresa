@@ -1,9 +1,15 @@
+import {
+  createAuth,
+  realAuthEnabled,
+  validateAuthConfig,
+  sessionCookie,
+} from "./auth.mjs";
 /**
  * GUIA DE LEITURA — server/app.mjs
- * Função: Entrada HTTP da API: sessões demonstrativas, cadastro, triagem, análises e retenção.
+ * Função: Entrada HTTP da API: sessões administrativas e demonstrativas, cadastro, triagem, análises e retenção.
  * Efeitos: Lê e grava no PostgreSQL por transações; valida origem, permissões, corpo e revisões.
  * Manutenção: Novas rotas e contratos passam aqui; cálculo DISEC fica em shared/disec-method.mjs. Não
- *   habilita produção nem autenticação real.
+ *   habilita publicação de avaliações. Autenticação hospedada em auth.mjs.
  * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
  */
 import { handleDisec } from "./disec.mjs";
@@ -145,17 +151,28 @@ function uuid(value) {
 export function createApp({
   allowTestProfiles = false,
   registryFetcher,
+  authQuery,
   frontendDirectory,
 } = {}) {
   if (registryFetcher && process.env.NODE_ENV !== "test")
     throw Error("Registry test fetcher requires NODE_ENV=test");
   if (allowTestProfiles && process.env.NODE_ENV !== "test")
     throw Error("Test profiles require NODE_ENV=test");
+  const realAuth = realAuthEnabled();
+  validateAuthConfig();
+  if (authQuery && process.env.NODE_ENV !== "test")
+    throw Error("Auth test query requires NODE_ENV=test");
+  const auth = createAuth(authQuery);
+  let loginWindow = 0,
+    loginAttempts = 0;
+  const resolveIdentity = realAuth ? auth.identity : identity;
   insist(
-    process.env.DEMO_MODE === "true" && process.env.NODE_ENV !== "production",
+    realAuth ||
+      (process.env.DEMO_MODE === "true" &&
+        process.env.NODE_ENV !== "production"),
     503,
     "DEMO_ONLY",
-    "O backend demonstrativo não pode iniciar em produção. Configure OIDC antes do deploy.",
+    "Configure AUTH_MODE=admin ou o ambiente demonstrativo local.",
   );
   const serveFrontend = frontendDirectory && frontendHandler(frontendDirectory);
   return createServer(async (req, res) => {
@@ -169,7 +186,7 @@ export function createApp({
       const modifying = !["GET", "HEAD"].includes(req.method);
       if (path !== "/api/demo/session" && path !== "/api/health") {
         try {
-          actor = await identity(req);
+          actor = await resolveIdentity(req);
         } catch {}
       }
       const ip = req.socket.remoteAddress;
@@ -192,17 +209,44 @@ export function createApp({
           "Origem da requisição não permitida.",
         );
       }
+      if (path === "/api/auth/login" && req.method === "POST") {
+        insist(realAuth, 404, "NOT_FOUND", "Recurso não encontrado.");
+        const minute = Math.floor(Date.now() / 60000);
+        if (minute !== loginWindow) {
+          loginWindow = minute;
+          loginAttempts = 0;
+        }
+        insist(
+          ++loginAttempts <= 10,
+          429,
+          "RATE_LIMIT",
+          "Aguarde um minuto antes de tentar novamente.",
+        );
+        const result = await auth.login(await bodyOf(req), req);
+        return reply(
+          res,
+          200,
+          { actor: result.actor, mode: "PRIVATE_TEST" },
+          { "Set-Cookie": sessionCookie(result.token) },
+        );
+      }
+      if (path === "/api/auth/logout" && req.method === "POST") {
+        insist(realAuth, 404, "NOT_FOUND", "Recurso não encontrado.");
+        await auth.logout(req);
+        return reply(res, 200, { ok: true }, { "Set-Cookie": sessionCookie() });
+      }
       if (path === "/api/health" && req.method === "GET") {
         const db = await pool.query("SELECT version() AS version");
         return reply(res, 200, {
           status: "ok",
-          mode: "DEMONSTRACAO",
-          database: "PostgreSQL 16",
+          mode: realAuth ? "PRIVATE_TEST" : "DEMONSTRACAO",
+          database: db.rows[0].version.split(" ").slice(0, 2).join(" "),
           tlsVerified: true,
           rules: DEMO_RULES,
         });
       }
       if (path === "/api/demo/session" && req.method === "POST") {
+        insist(!realAuth, 404, "NOT_FOUND", "Recurso não encontrado.");
         const b = await bodyOf(req);
         shape(b, ["profile"]);
         insist(
@@ -256,7 +300,7 @@ export function createApp({
           },
         );
       }
-      actor = await identity(req);
+      actor = await resolveIdentity(req);
       if (path.startsWith("/api/disec/"))
         return await handleDisec({
           path,
@@ -268,7 +312,7 @@ export function createApp({
           bodyOf,
         });
       insist(
-        actor.role === "ADMIN" || allowTestProfiles,
+        actor.role === "ADMIN" || (!realAuth && allowTestProfiles),
         403,
         "ADMIN_ONLY",
         "Somente Administrador está habilitado.",
@@ -312,7 +356,10 @@ export function createApp({
         );
       }
       if (path === "/api/session" && req.method === "GET")
-        return reply(res, 200, { actor, mode: "DEMONSTRACAO" });
+        return reply(res, 200, {
+          actor,
+          mode: realAuth ? "PRIVATE_TEST" : "DEMONSTRACAO",
+        });
       if (path === "/api/startups" && req.method === "GET")
         return reply(
           res,

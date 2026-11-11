@@ -5,10 +5,14 @@ import { readFileSync } from "node:fs";
 const source = readFileSync(new URL("../src/api.js", import.meta.url), "utf8")
   .replace("import.meta.env.VITE_STATIC_DEMO", '"false"')
   .replace(
+    "./utils/uuid.js",
+    new URL("../src/utils/uuid.js", import.meta.url).href,
+  )
+  .replace(
     "../shared/criteria.mjs",
     new URL("../shared/criteria.mjs", import.meta.url).href,
   );
-const { api, startSession } = await import(
+const { api, startSession, loginAdmin, logoutAdmin } = await import(
   "data:text/javascript;base64," + Buffer.from(source).toString("base64")
 );
 const response = (status, value) =>
@@ -94,6 +98,33 @@ test("renovação que falha mantém erro e não entra em repetição infinita", 
   try {
     await assert.rejects(api("/analyses/a"), (e) => e.code === "SEED_REQUIRED");
     assert.equal(renewals, 1);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test("admin login never silently renews using demo session and logout clears session", async () => {
+  const original = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url) => {
+    calls.push(url);
+    if (url === "/api/auth/login")
+      return response(200, { actor: { id: "lsnADMIN", role: "ADMIN" } });
+    if (url === "/api/auth/logout") return response(200, { ok: true });
+    return response(401, {
+      code: "SESSION_REQUIRED",
+      detail: "Entre novamente",
+    });
+  };
+  try {
+    await loginAdmin("lsnADMIN", "test-only-input");
+    await assert.rejects(api("/startups"), (e) => e.status === 401);
+    await logoutAdmin();
+    assert.deepEqual(calls, [
+      "/api/auth/login",
+      "/api/startups",
+      "/api/auth/logout",
+    ]);
   } finally {
     globalThis.fetch = original;
   }

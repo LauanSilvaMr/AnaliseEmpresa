@@ -1,3 +1,4 @@
+import { loginAdmin, logoutAdmin } from "./api.js";
 /**
  * GUIA DE LEITURA — src/main.jsx
  * Função: Composição principal da interface: navegação, sessão, listas, modais e integração dos módulos.
@@ -248,12 +249,29 @@ function App() {
     setMetrics(stats);
     setAuditRows(events.items);
   }
+  const [loginName, setLoginName] = useState("lsnADMIN");
+  const [loginPassword, setLoginPassword] = useState("");
+  async function submitLogin(event) {
+    event.preventDefault();
+    setConnectionState("loading");
+    setConnectionError("");
+    try {
+      await loginAdmin(loginName, loginPassword);
+      setLoginPassword("");
+      await connect("ADMIN");
+    } catch (error) {
+      setConnectionState("error");
+      setConnectionError(error.message);
+    }
+  }
   // Inicia a sessão demonstrativa e carrega o workspace; falhas são apresentadas ao usuário.
   async function connect(p = profile) {
     setConnectionState("loading");
     setConnectionError("");
     try {
-      const session = await startSession(p);
+      const session = staticPreview
+        ? await startSession(p)
+        : await api("/session");
       setActor(session.actor);
       setProfile(p);
       await loadWorkspace(session.actor);
@@ -403,6 +421,40 @@ function App() {
       ? [["GESTÃO", ["data", "criteria", "team", "audit", "settings"]]]
       : []),
   ];
+  if (!staticPreview && (!actor || connectionState !== "connected"))
+    return (
+      <main className="auth-page">
+        <form className="auth-form" onSubmit={submitLogin}>
+          <h1>ADTIS</h1>
+          <p>Acesso administrativo · Testes privados</p>
+          <label htmlFor="admin-user">Usuário</label>
+          <input
+            id="admin-user"
+            autoComplete="username"
+            value={loginName}
+            onChange={(e) => setLoginName(e.target.value)}
+            required
+            maxLength={100}
+          />
+          <label htmlFor="admin-password">Senha</label>
+          <input
+            id="admin-password"
+            type="password"
+            autoComplete="current-password"
+            value={loginPassword}
+            onChange={(e) => setLoginPassword(e.target.value)}
+            required
+          />
+          {connectionError && <p role="alert">{connectionError}</p>}
+          <button
+            className="button primary"
+            disabled={connectionState === "loading"}
+          >
+            Entrar
+          </button>
+        </form>
+      </main>
+    );
   return (
     <div
       className={`app-shell density-${preferences.density} ${preferences.contrast ? "contrast-strong" : ""}`}
@@ -487,8 +539,25 @@ function App() {
             <strong>{names[page]}</strong>
           </div>
           <div className="top-actions">
+            {!staticPreview && (
+              <button
+                className="button secondary"
+                onClick={async () => {
+                  try {
+                    await logoutAdmin();
+                    setActor(null);
+                    setConnectionState("idle");
+                  } catch (error) {
+                    notify(error.message);
+                  }
+                }}
+              >
+                Sair
+              </button>
+            )}
             <span className="demo-indicator">
-              <span /> Ambiente demonstrativo
+              <span />{" "}
+              {staticPreview ? "Ambiente demonstrativo" : "Testes privados"}
             </span>
             <div className="top-divider" />
             <div className="notification-wrap">

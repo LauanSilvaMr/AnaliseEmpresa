@@ -25,7 +25,8 @@
     "db:package": "node scripts/package-postgres.mjs",
     "test:postgres-installer": "node scripts/test-postgres-installer.mjs",
     "test:retention-browser": "npm run build && node tests/retention-browser.mjs",
-    "test:analysis-browser": "npm run build && node tests/analysis-browser.mjs"
+    "test:analysis-browser": "npm run build && node tests/analysis-browser.mjs",
+    "test:auth": "node --test tests/auth.test.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

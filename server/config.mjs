@@ -42,8 +42,18 @@ function tlsConfig() {
   };
 }
 
+export function isHosted() {
+  return (
+    process.env.NODE_ENV === "production" ||
+    process.env.VERCEL === "1" ||
+    Boolean(
+      process.env.RAILWAY_ENVIRONMENT_ID || process.env.RAILWAY_PROJECT_ID,
+    )
+  );
+}
+
 export function connection(admin = false) {
-  const hosted = process.env.VERCEL === "1";
+  const hosted = isHosted();
 
   if (hosted && !process.env.DB_HOST) {
     throw new Error("DB_HOST não configurado no ambiente hospedado.");
@@ -70,5 +80,17 @@ export function connection(admin = false) {
     connectionTimeoutMillis: 5000,
     statement_timeout: 5000,
     idle_in_transaction_session_timeout: 10000,
+  };
+}
+
+// Separate identity; never reuse the migration owner or the business API role.
+export function authConnection() {
+  if (!process.env.DB_AUTH_PASSWORD)
+    throw Error("DB_AUTH_PASSWORD não configurada.");
+  return {
+    ...connection(),
+    user: "app_auth",
+    password: process.env.DB_AUTH_PASSWORD,
+    max: 4,
   };
 }

@@ -30,6 +30,24 @@ try {
   await client.query(
     "ALTER ROLE app_api NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT",
   );
+  const authPassword = process.env.DB_AUTH_PASSWORD;
+  if (!/^[a-f0-9]{64}$/.test(authPassword || ""))
+    throw Error(
+      "DB_AUTH_PASSWORD deve ser um segredo hexadecimal de 32 bytes.",
+    );
+  if (
+    !(await client.query("SELECT 1 FROM pg_roles WHERE rolname='app_auth'"))
+      .rowCount
+  )
+    await client.query(
+      "CREATE ROLE app_auth LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT",
+    );
+  await client.query(
+    `ALTER ROLE app_auth WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT PASSWORD '${authPassword}'`,
+  );
+  await client.query(
+    "ALTER ROLE app_auth SET search_path=pg_catalog; ALTER ROLE app_auth SET statement_timeout='5s'; ALTER ROLE app_auth CONNECTION LIMIT 10",
+  );
   for (const role of ["app_migrator", "app_worker", "app_leitor"]) {
     if (
       !(await client.query("SELECT 1 FROM pg_roles WHERE rolname=$1", [role]))
@@ -209,7 +227,21 @@ try {
       ),
     );
   }
-
+  // Migração 013 — Credenciais e sessões administrativas.
+  if (
+    !(
+      await client.query(
+        "SELECT 1 FROM adtis.schema_migration WHERE version='013_admin_auth'",
+      )
+    ).rowCount
+  ) {
+    await client.query(
+      readFileSync(
+        new URL("../db/013_admin_auth.sql", import.meta.url),
+        "utf8",
+      ),
+    );
+  }
   await client.query("RESET ROLE");
 
   await client.query(
@@ -219,9 +251,13 @@ try {
   await client.query(
     `GRANT USAGE ON SCHEMA adtis TO app_api; GRANT SELECT ON adtis.app_user,adtis.schema_migration TO app_api; GRANT SELECT,INSERT ON adtis.startup TO app_api; GRANT SELECT,INSERT,UPDATE ON adtis.analysis,adtis.score,adtis.red_flag TO app_api; GRANT SELECT,INSERT ON adtis.analysis_comment,adtis.audit_event TO app_api; GRANT INSERT ON adtis.outbox_event TO app_api; GRANT SELECT,INSERT ON adtis.idempotency_record TO app_api; GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA adtis TO app_api; GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA adtis TO app_api; ALTER ROLE app_api SET search_path=adtis,pg_catalog; ALTER ROLE app_api SET statement_timeout='5s'; ALTER ROLE app_api SET idle_in_transaction_session_timeout='10s'; ALTER ROLE app_api CONNECTION LIMIT 20;`,
   );
+  await client.query(`
+    REVOKE ALL ON FUNCTION adtis.auth_credential(text), adtis.auth_create_session(text,text,text), adtis.auth_session(text), adtis.auth_revoke_session(text), adtis.cleanup_admin_sessions()
+    FROM PUBLIC, app_api
+  `);
   await client.query("COMMIT");
   console.log(
-    "Migrações 001 a 012 verificadas. DDL executado como app_migrator; API isolada como app_api.",
+    "Migrações 001 a 013 verificadas. DDL executado como app_migrator; API isolada como app_api.",
   );
 } catch (e) {
   await client.query("ROLLBACK");
