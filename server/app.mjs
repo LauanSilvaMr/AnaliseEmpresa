@@ -1,3 +1,9 @@
+import { createStartup } from "./startup-service.mjs";
+import { handlePublicCapture } from "./capture-api.mjs";
+import { recordDeniedRequest } from "./repository.mjs";
+import { handleAccess } from "./access-api.mjs";
+import { handleV2 } from "./v2.mjs";
+import { authorizeRoute, routeContract } from "./authorization.mjs";
 import {
   createAuth,
   realAuthEnabled,
@@ -77,6 +83,7 @@ function reply(res, status, data, headers = {}) {
 // Lê e valida o corpo JSON dentro dos limites permitidos; protege a API antes de chegar às regras de
 // negócio.
 async function bodyOf(req) {
+  if (req.adtisParsedBody !== undefined) return req.adtisParsedBody;
   insist(
     (req.headers["content-type"] || "").split(";")[0] === "application/json",
     415,
@@ -96,7 +103,9 @@ async function bodyOf(req) {
     chunks.push(chunk);
   }
   try {
-    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    const parsed = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    req.adtisParsedBody = parsed;
+    return parsed;
   } catch {
     throw new DomainError(400, "INVALID_JSON", "JSON inválido.");
   }
@@ -130,7 +139,7 @@ async function identity(req) {
 // Restringe mutações aos perfis internos previstos pelo fluxo.
 function internal(actor) {
   insist(
-    ["ADMIN", "ANALISTA"].includes(actor.role),
+    actor.v2 || ["ADMIN", "ANALISTA"].includes(actor.role),
     403,
     "FORBIDDEN",
     "Seu perfil não permite esta ação.",
@@ -153,7 +162,12 @@ export function createApp({
   registryFetcher,
   authQuery,
   frontendDirectory,
+  services,
+  clock,
 } = {}) {
+  if (clock && process.env.NODE_ENV !== "test") throw Error("Clock injection requires NODE_ENV=test");
+  const now = clock || (() => Date.now());
+  if (services && process.env.NODE_ENV !== "test") throw Error("Service injection requires NODE_ENV=test");
   if (registryFetcher && process.env.NODE_ENV !== "test")
     throw Error("Registry test fetcher requires NODE_ENV=test");
   if (allowTestProfiles && process.env.NODE_ENV !== "test")
@@ -190,7 +204,7 @@ export function createApp({
         } catch {}
       }
       const ip = req.socket.remoteAddress;
-      const window = Math.floor(Date.now() / 60000);
+      const window = Math.floor(now() / 60000);
       if (limits.size > 2000) limits.clear();
       const rate = limits.get(ip);
       const count = rate?.window === window ? rate.count + 1 : 1;
@@ -209,9 +223,19 @@ export function createApp({
           "Origem da requisição não permitida.",
         );
       }
+      if (
+        realAuth &&
+        (await handleAccess({ path, req, res, reply, bodyOf, requestId, authQuery }))
+      )
+        return;
+      if (realAuth && await handlePublicCapture({path,req,res,actor,reply,bodyOf,requestId})) return;
+      if (path === "/api/auth/accounts" && req.method === "GET") {
+        insist(realAuth, 404, "NOT_FOUND", "Recurso não encontrado.");
+        return reply(res, 200, await auth.accounts(req));
+      }
       if (path === "/api/auth/login" && req.method === "POST") {
         insist(realAuth, 404, "NOT_FOUND", "Recurso não encontrado.");
-        const minute = Math.floor(Date.now() / 60000);
+        const minute = Math.floor(now() / 60000);
         if (minute !== loginWindow) {
           loginWindow = minute;
           loginAttempts = 0;
@@ -227,21 +251,21 @@ export function createApp({
           res,
           200,
           { actor: result.actor, mode: "PRIVATE_TEST" },
-          { "Set-Cookie": sessionCookie(result.token) },
+          { "Set-Cookie": sessionCookie(result.token, req) },
         );
       }
       if (path === "/api/auth/logout" && req.method === "POST") {
         insist(realAuth, 404, "NOT_FOUND", "Recurso não encontrado.");
         await auth.logout(req);
-        return reply(res, 200, { ok: true }, { "Set-Cookie": sessionCookie() });
+        return reply(res, 200, { ok: true }, { "Set-Cookie": sessionCookie("", req) });
       }
       if (path === "/api/health" && req.method === "GET") {
-        const db = await pool.query("SELECT version() AS version");
+        const db = await pool.query("SELECT version() AS version, (SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()) AS tls_verified");
         return reply(res, 200, {
           status: "ok",
           mode: realAuth ? "PRIVATE_TEST" : "DEMONSTRACAO",
           database: db.rows[0].version.split(" ").slice(0, 2).join(" "),
-          tlsVerified: true,
+          tlsVerified: db.rows[0].tls_verified === true,
           rules: DEMO_RULES,
         });
       }
@@ -301,6 +325,27 @@ export function createApp({
         );
       }
       actor = await resolveIdentity(req);
+      if (
+        actor.v2 &&
+        (await handleV2({
+          path,
+          req,
+          res,
+          actor,
+          requestId,
+          reply,
+          bodyOf,
+          auth,
+          services,
+        }))
+      )
+        return;
+      if (actor.v2 && routeContract(req.method + " " + path)) {
+        const authorizationBody = modifying ? await bodyOf(req) : {};
+        await transaction(actor, (c) =>
+          authorizeRoute(c, req.method + " " + path, authorizationBody),
+        );
+      }
       if (path.startsWith("/api/disec/"))
         return await handleDisec({
           path,
@@ -312,14 +357,14 @@ export function createApp({
           bodyOf,
         });
       insist(
-        actor.role === "ADMIN" || (!realAuth && allowTestProfiles),
+        actor.v2 || actor.role === "ADMIN" || (!realAuth && allowTestProfiles),
         403,
         "ADMIN_ONLY",
         "Somente Administrador está habilitado.",
       );
       if (path === "/api/environment/database" && req.method === "GET") {
         insist(
-          actor.role === "ADMIN",
+          (actor.v2 || actor.role === "ADMIN"),
           403,
           "FORBIDDEN",
           "Somente o administrador consulta o diagnóstico do ambiente.",
@@ -335,7 +380,7 @@ export function createApp({
         req.method === "GET"
       ) {
         insist(
-          actor.role === "ADMIN",
+          (actor.v2 || actor.role === "ADMIN"),
           403,
           "FORBIDDEN",
           "Somente administradores acessam Arquivadas, Lixeira e Baú.",
@@ -382,7 +427,7 @@ export function createApp({
       }
       if (path === "/api/audit-events" && req.method === "GET") {
         insist(
-          actor.role === "ADMIN",
+          (actor.v2 || actor.role === "ADMIN"),
           403,
           "FORBIDDEN",
           "Somente administradores consultam auditoria.",
@@ -390,13 +435,30 @@ export function createApp({
         return reply(
           res,
           200,
-          await transaction(actor, async (c) => ({
-            items: (
+          await transaction(actor, async (c) => {
+            const operational = (
               await c.query(
-                "SELECT a.*,u.name actor_name FROM audit_event a LEFT JOIN app_user u ON u.id=a.actor_id ORDER BY a.id DESC LIMIT 100",
+                "SELECT a.*,u.name actor_name,'OPERATIONAL'::text source FROM audit_event a LEFT JOIN app_user u ON u.id=a.actor_id ORDER BY a.id DESC LIMIT 100",
               )
-            ).rows,
-          })),
+            ).rows;
+            const security = (
+              await c.query(
+                "SELECT identity.security_history(100,NULL,NULL) data",
+              )
+            ).rows[0].data;
+            const items = [...operational, ...security]
+              .sort(
+                (left, right) =>
+                  new Date(right.created_at).getTime() -
+                  new Date(left.created_at).getTime(),
+              )
+              .slice(0, 200)
+              .map((item) => ({
+                ...item,
+                id: `${item.source}:${item.id}`,
+              }));
+            return { items };
+          }),
         );
       }
       if (path === "/api/metrics" && req.method === "GET") {
@@ -414,45 +476,19 @@ export function createApp({
             const list = await startups(c),
               pub = list.filter(
                 (s) =>
-                  s.disecApproved?.evaluationId &&
-                  Number.isFinite(s.disecApproved?.result?.final),
+                  s.disecPublished?.evaluationId &&
+                  Number.isFinite(s.disecPublished?.result?.final),
               );
 
             const evaluation = await disecEvaluationMetrics(c, months);
 
-            const pendingApprovalResult = await c.query(`
-  SELECT count(*)::int AS total
-  FROM disec_evaluation e
-  JOIN startup s
-    ON s.id = e.startup_id
-  WHERE e.completed_at IS NOT NULL
-    AND s.archived_at IS NULL
-    AND s.deleted_at IS NULL
-    AND NOT EXISTS (
-      SELECT 1
-      FROM disec_approval ap
-      WHERE ap.evaluation_id = e.id
-    )
-    AND NOT EXISTS (
-      SELECT 1
-      FROM disec_evaluation newer
-      WHERE newer.startup_id = e.startup_id
-        AND (
-          newer.created_at,
-          newer.id
-        ) > (
-          e.created_at,
-          e.id
-        )
-    )
-`);
-
-            const pendingApprovals = pendingApprovalResult.rows[0].total;
+            const pendingApprovals = list.filter(s => s.pendingItems.some(item => item.type === "APPROVAL")).length;
 
             return {
               evaluation,
               pendingApprovals,
               startups: list.length,
+              approved: list.filter(s=>s.disecApproved?.evaluationId).length,
               published: pub.length,
               inProgress: list.filter((s) =>
                 ["EM_TRIAGEM", "EM_AUDITORIA", "EM_REVISAO"].includes(s.state),
@@ -463,7 +499,7 @@ export function createApp({
                 ? Math.round(
                     pub.reduce(
                       (total, startup) =>
-                        total + startup.disecApproved.result.final,
+                        total + startup.disecPublished.result.final,
                       0,
                     ) / pub.length,
                   )
@@ -493,7 +529,7 @@ export function createApp({
       }
       if (path === "/api/criteria" && req.method === "GET") {
         insist(
-          actor.role === "ADMIN",
+          (actor.v2 || actor.role === "ADMIN"),
           403,
           "ADMIN_ONLY",
           "Somente o administrador pode gerenciar critérios.",
@@ -513,7 +549,7 @@ export function createApp({
       if (path === "/api/registry/cnpj" && req.method === "POST") {
         internal(actor);
         const data = await bodyOf(req);
-        shape(data, ["document"]);
+        shape(data, ["document", "analysisId"]);
         return reply(
           res,
           200,
@@ -543,7 +579,7 @@ export function createApp({
           async (c) => {
             if (path === "/api/criteria" && req.method === "POST") {
               insist(
-                actor.role === "ADMIN",
+                (actor.v2 || actor.role === "ADMIN"),
                 403,
                 "ADMIN_ONLY",
                 "Somente o administrador pode gerenciar critérios.",
@@ -831,7 +867,7 @@ export function createApp({
             );
             if (archiveMatch && req.method === "POST") {
               insist(
-                actor.role === "ADMIN",
+                (actor.v2 || actor.role === "ADMIN"),
                 403,
                 "FORBIDDEN",
                 "Somente administradores removem ou restauram startups.",
@@ -1006,100 +1042,7 @@ export function createApp({
               };
             }
             if (path === "/api/startups" && req.method === "POST") {
-              shape(body, [
-                "name",
-                "sector",
-                "city",
-                "documentType",
-                "document",
-                "profile",
-                "lookupToken",
-              ]);
-              const identity = validateLegalIdentity(
-                body.documentType,
-                body.document,
-              );
-              const profile = cleanProfile(body.profile);
-              if (body.profile)
-                insist(
-                  profile.contactName &&
-                    profile.email &&
-                    profile.stage &&
-                    profile.summary.length >= 30,
-                  422,
-                  "PROFILE_INCOMPLETE",
-                  "Informe responsável, e-mail, estágio e descrição da solução com ao menos 30 caracteres.",
-                );
-              const registry = resolveLookup(
-                body.lookupToken,
-                identity,
-                actor.id,
-              );
-              const onboarding = {
-                ...profile,
-                registry,
-                preTriage: preTriage(identity.type, profile, registry),
-              };
-              const name = text(body.name, "Nome", 80),
-                city = text(body.city, "Cidade", 80),
-                sector = normalizeSector(body.sector);
-              insist(
-                sector,
-                422,
-                "INVALID_SECTOR",
-                "Selecione ou informe um setor válido de até 80 caracteres.",
-              );
-              await c.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
-                "identity:" + identity.type + ":" + identity.document,
-              ]);
-              insist(
-                !(
-                  await c.query(
-                    "SELECT 1 FROM startup_legal_identity li JOIN startup s ON s.id=li.startup_id WHERE li.document_type=$1 AND li.document_value=$2 AND startup_identity_reserved(s)",
-                    [identity.type, identity.document],
-                  )
-                ).rowCount,
-                409,
-                "DOCUMENT_ALREADY_REGISTERED",
-                "Este documento já possui um cadastro ativo ou arquivado no prazo. Cópias na Lixeira ou no Baú não impedem novos cadastros.",
-              );
-              const id = randomUUID(),
-                aid = randomUUID();
-              const payload = {
-                initials: name
-                  .split(/\s+/)
-                  .map((w) => w[0])
-                  .join("")
-                  .slice(0, 2)
-                  .toUpperCase(),
-                color: "blue",
-                state: "EM_TRIAGEM",
-                index: null,
-                dimensions: [],
-                flags: 0,
-                date: new Date().toISOString().slice(0, 10),
-              };
-              await c.query(
-                "INSERT INTO startup(id,name,sector,city,payload) VALUES($1,$2,$3,$4,$5)",
-                [id, name, sector, city, payload],
-              );
-              await c.query(
-                "INSERT INTO analysis(id,startup_id,assigned_to,criteria_version) VALUES($1,$2,$3,(SELECT version FROM criteria_catalog ORDER BY revision DESC LIMIT 1))",
-                [aid, id, actor.id],
-              );
-              await c.query(
-                "INSERT INTO startup_legal_identity(startup_id,document_type,document_value,profile) VALUES($1,$2,$3,$4)",
-                [id, identity.type, identity.document, onboarding],
-              );
-              await event(c, actor, "STARTUP_CREATED", id, requestId, null, {
-                name,
-                sector,
-                city,
-                analysisId: aid,
-                documentType: identity.type,
-                formatValidated: true,
-              });
-              return { status: 201, data: { id, analysisId: aid } };
+              return createStartup(c,actor,body,requestId);
             }
             if (
               match &&
@@ -1118,7 +1061,7 @@ export function createApp({
                 insist(
                   a.assigned_to === actor.id ||
                     a.state === "EM_REVISAO" ||
-                    actor.role === "ADMIN",
+                    (actor.v2 || actor.role === "ADMIN"),
                   403,
                   "NOT_ASSIGNED",
                   "Comentários são restritos à equipe da avaliação.",
@@ -1354,7 +1297,7 @@ export function createApp({
                     cnae,
                     approved: body.state === "EM_AUDITORIA",
                     justification: reason,
-                    source: "VALIDACAO_MANUAL_DEMONSTRATIVA",
+                    source: actor.v2 ? "VALIDACAO_MANUAL" : "VALIDACAO_MANUAL_DEMONSTRATIVA",
                   };
                 }
                 if (body.state === "EM_REVISAO")
@@ -1392,25 +1335,49 @@ export function createApp({
       }
       throw new DomainError(404, "NOT_FOUND", "Recurso não encontrado.");
     } catch (error) {
+      services?.onError?.(error);
       const status =
         error instanceof DomainError
           ? error.status
-          : error.code === "42501"
+          : error.code === "28000" ? 401 : error.code === "P0002" ? 404 : error.code === "42501"
             ? 403
-            : error.code === "23514"
+            : ["23514", "23505"].includes(error.code)
               ? 409
-              : error.code === "22P02"
+              : ["22P02", "22023"].includes(error.code)
                 ? 422
                 : 500;
-      const code =
-        error instanceof DomainError
+      const code = [
+        "REAUTH_REQUIRED",
+        "LEGAL_HOLD",
+        "LAST_SUPERADMIN",
+        "PROTECTED_SUPERADMIN",
+        "GRANT_EXCEEDS_AUTHORITY",
+        "STALE_REVISION",
+        "TOKEN_USED",
+        "INVITATION_AUTHORITY_REVOKED",
+      ].includes(error.message)
+        ? error.message
+        : error instanceof DomainError
           ? error.code
           : status === 500
             ? "INTERNAL_ERROR"
             : status === 403
               ? "FORBIDDEN"
               : "CONSTRAINT_REJECTED";
-      if (actor && [403, 409, 422].includes(status)) {
+      if (actor?.v2 && [401, 403, 404, 409, 422].includes(status)) {
+        try {
+          await recordDeniedRequest(actor, req.url.split("?")[0], requestId);
+        } catch (auditError) {
+          console.error(
+            JSON.stringify({
+              event: "DENIAL_AUDIT_FAILED",
+              code: auditError.code || "UNKNOWN",
+              requestId,
+            }),
+          );
+        }
+      }
+      if (actor && !actor.v2 && [403, 409, 422].includes(status)) {
         try {
           await transaction(actor, (c) =>
             audit(

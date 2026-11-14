@@ -35,7 +35,7 @@ export function validFilters(value) {
     favoritesOnly: v.favoritesOnly === true,
   };
 }
-export function refineRanking(items, value, favorites = []) {
+export function refineRanking(items, value, favorites = [], { administrative = false } = {}) {
   const f = validFilters(value);
   // Display filters only: indices and dimension values always arrive from API/build fixtures.
   const score = (s) =>
@@ -43,12 +43,11 @@ export function refineRanking(items, value, favorites = []) {
   return items
     .filter(
       (s) =>
-        s.state === "PUBLICADA" &&
+        (administrative || s.state === "PUBLICADA") &&
         (!f.favoritesOnly || favorites.includes(s.id)) &&
         (f.risk === "all" ||
           (f.risk === "clear" ? s.flags === 0 : s.flags > 0)) &&
-        Number.isFinite(score(s)) &&
-        score(s) >= f.minimum &&
+        (Number.isFinite(score(s)) ? score(s) >= f.minimum : administrative && f.minimum === 0 && f.dimension === "overall") &&
         (!f.since || s.date >= f.since),
     )
     .sort((a, b) =>

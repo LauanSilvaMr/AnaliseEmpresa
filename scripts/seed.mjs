@@ -11,9 +11,11 @@ import { randomUUID } from "node:crypto";
 import { connection } from "../server/config.mjs";
 import { initialStartups } from "../src/data.js";
 import { calculate } from "../server/domain.mjs";
+if(process.env.ADTIS_V2_ENABLED==='true')throw Error("O seed demonstrativo não se aplica ao modo v2. Use npm run local:isolated para fixtures descartáveis.");
 const c = new pg.Client(connection(true));
 await c.connect();
 try {
+  if((await c.query("SELECT to_regclass('identity.authorization_mode') present")).rows[0].present)throw Error("Seed legado recusado em schema v2. Use npm run local:isolated.");
   await c.query("BEGIN");
   await c.query("SET search_path=adtis,pg_catalog");
   await c.query(

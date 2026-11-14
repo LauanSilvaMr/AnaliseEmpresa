@@ -12,7 +12,7 @@ const source = readFileSync(new URL("../src/api.js", import.meta.url), "utf8")
     "../shared/criteria.mjs",
     new URL("../shared/criteria.mjs", import.meta.url).href,
   );
-const { api, startSession, loginAdmin, logoutAdmin } = await import(
+const { api, startSession, loginAdmin, logoutAdmin, registerRecentConfirmation, currentAccount, selectAccount, accountURL } = await import(
   "data:text/javascript;base64," + Buffer.from(source).toString("base64")
 );
 const response = (status, value) =>
@@ -128,4 +128,38 @@ test("admin login never silently renews using demo session and logout clears ses
   } finally {
     globalThis.fetch = original;
   }
+});
+
+test("late responses after logout are discarded without opening another login dialog", async () => {
+ const original=globalThis.fetch,dispatch=globalThis.dispatchEvent;const events=[];let release;
+ globalThis.dispatchEvent=event=>{events.push(event.type);return true;};
+ globalThis.fetch=async url=>url==="/api/auth/logout"?response(200,{ok:true}):new Promise(resolve=>{release=resolve;});
+ try {
+  const request=api("/startups"),rejected=assert.rejects(request,e=>e.code==="SESSION_CHANGED");
+  await logoutAdmin();release(response(401,{code:"SESSION_REQUIRED"}));await rejected;assert.deepEqual(events,[]);
+ } finally {globalThis.fetch=original;globalThis.dispatchEvent=dispatch;}
+});
+test("reauthentication never replays an old mutation under a different account", async () => {
+ const original=globalThis.fetch;let unlock,started;let writes=0;
+ const confirmation=new Promise(resolve=>{started=resolve;});
+ const cleanup=registerRecentConfirmation(()=>{started();return new Promise(resolve=>{unlock=resolve;});});
+ globalThis.fetch=async url=>url==="/api/auth/login"?response(200,{actor:{id:"synthetic-other"}}):(writes++,response(403,{code:"REAUTH_REQUIRED"}));
+ try {
+  const request=api("/identity/grants",{method:"POST",body:{synthetic:true}}),rejected=assert.rejects(request,e=>e.code==="SESSION_CHANGED");
+  await confirmation;await loginAdmin("synthetic@example.invalid","synthetic-only-password");unlock();await rejected;assert.equal(writes,1);
+ } finally {cleanup();globalThis.fetch=original;}
+});
+
+test("tab account selector changes per login and storage never contains a credential",async()=>{
+ const original=globalThis.fetch,storage=globalThis.sessionStorage;const saved=new Map(),headers=[];
+ globalThis.sessionStorage={getItem:key=>saved.get(key),setItem:(key,value)=>saved.set(key,value)};
+ globalThis.fetch=async(url,options)=>{headers.push(options.headers["X-ADTIS-Account"]);return response(200,{actor:{id:"synthetic"}});};
+ try{
+  await loginAdmin("synthetic-first@example.invalid","Synthetic-password-first");const first=currentAccount();
+  await loginAdmin("synthetic-second@example.invalid","Synthetic-password-second");const second=currentAccount();
+  assert.notEqual(first,second);assert.match(first,/^[a-f0-9]{32}$/);assert.deepEqual(headers,[first,second]);
+  assert.deepEqual([...saved.values()],[second]);assert.equal(JSON.stringify([...saved]).includes("password"),false);
+  assert.equal(new URL(accountURL("/api/files/synthetic"),"http://localhost").searchParams.get("account"),second);
+  selectAccount(first);assert.equal(currentAccount(),first);
+ }finally{selectAccount("legacy");globalThis.fetch=original;globalThis.sessionStorage=storage;}
 });

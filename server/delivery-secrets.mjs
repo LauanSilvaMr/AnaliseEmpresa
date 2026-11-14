@@ -1,0 +1,154 @@
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHmac,
+  randomBytes,
+  randomInt,
+  createHash,
+} from "node:crypto";
+const decode = (key) => {
+  if (typeof key !== "string" || !/^[a-f0-9]{64}$/.test(key))
+    throw Error("DELIVERY_KEY_REQUIRED");
+  return Buffer.from(key, "hex");
+};
+export function accessSecret(purpose, key) {
+  const token = randomBytes(32).toString("hex"),
+    digest = createHash("sha256").update(token).digest("hex");
+  const iv = randomBytes(12),
+    cipher = createCipheriv("aes-256-gcm", decode(key), iv);
+  cipher.setAAD(Buffer.from(purpose + ":" + digest));
+  const content = Buffer.concat([cipher.update(token, "utf8"), cipher.final()]);
+  return {
+    token,
+    digest,
+    ciphertext: Buffer.concat([iv, cipher.getAuthTag(), content]).toString(
+      "base64",
+    ),
+  };
+}
+export function revealSecret({ purpose, digest, ciphertext }, key) {
+  const data = Buffer.from(ciphertext, "base64");
+  if (data.length !== 92) throw Error("INVALID_DELIVERY_SECRET");
+  const cipher = createDecipheriv(
+    "aes-256-gcm",
+    decode(key),
+    data.subarray(0, 12),
+  );
+  cipher.setAuthTag(data.subarray(12, 28));
+  cipher.setAAD(Buffer.from(purpose + ":" + digest));
+  const token = Buffer.concat([
+    cipher.update(data.subarray(28)),
+    cipher.final(),
+  ]).toString("utf8");
+  if (createHash("sha256").update(token).digest("hex") !== digest)
+    throw Error("INVALID_DELIVERY_SECRET");
+  return token;
+}
+export function emailVerificationCode() {
+  return randomInt(0, 100_000_000).toString().padStart(8, "0");
+}
+export function emailVerificationVerifier({ code, digest, login }, key) {
+  if (!/^\d{8}$/.test(code) || !/^[a-f0-9]{64}$/.test(digest))
+    throw Error("INVALID_EMAIL_VERIFICATION");
+  return createHmac("sha256", decode(key))
+    .update("adtis-email-verification-v1\0")
+    .update(digest)
+    .update("\0")
+    .update(String(login).trim().toLowerCase())
+    .update("\0")
+    .update(code)
+    .digest("hex");
+}
+
+export function activationPhraseVerifier({ phrase, digest, login }, key) {
+  if (
+    typeof phrase !== "string" ||
+    typeof login !== "string" ||
+    !/^[a-f0-9]{64}$/.test(digest)
+  ) {
+    throw Error("INVALID_ACTIVATION_PHRASE");
+  }
+
+  const normalizedPhrase = phrase.normalize("NFC").trim();
+
+  if (
+    normalizedPhrase.length < 16 ||
+    normalizedPhrase.length > 256 ||
+    Buffer.byteLength(normalizedPhrase, "utf8") > 512
+  ) {
+    throw Error("INVALID_ACTIVATION_PHRASE");
+  }
+
+  return createHmac("sha256", decode(key))
+    .update("adtis-activation-phrase-v1\0")
+    .update(digest)
+    .update("\0")
+    .update(login.trim().toLowerCase())
+    .update("\0")
+    .update(normalizedPhrase, "utf8")
+    .digest("hex");
+}
+
+export function sealVerificationCode(code, digest, key) {
+  if (!/^\d{8}$/.test(code) || !/^[a-f0-9]{64}$/.test(digest))
+    throw Error("INVALID_EMAIL_VERIFICATION");
+  const iv = randomBytes(12),
+    cipher = createCipheriv("aes-256-gcm", decode(key), iv);
+  cipher.setAAD(Buffer.from("VERIFY:" + digest));
+  const content = Buffer.concat([cipher.update(code, "utf8"), cipher.final()]);
+  return Buffer.concat([iv, cipher.getAuthTag(), content]).toString("base64");
+}
+export function revealVerificationCode({ digest, verificationCiphertext }, key) {
+  const data = Buffer.from(verificationCiphertext, "base64");
+  if (data.length !== 36 || !/^[a-f0-9]{64}$/.test(digest))
+    throw Error("INVALID_EMAIL_VERIFICATION");
+  const cipher = createDecipheriv(
+    "aes-256-gcm",
+    decode(key),
+    data.subarray(0, 12),
+  );
+  cipher.setAuthTag(data.subarray(12, 28));
+  cipher.setAAD(Buffer.from("VERIFY:" + digest));
+  const code = Buffer.concat([
+    cipher.update(data.subarray(28)),
+    cipher.final(),
+  ]).toString("utf8");
+  if (!/^\d{8}$/.test(code)) throw Error("INVALID_EMAIL_VERIFICATION");
+  return code;
+}
+// Test transport captures only in memory. No token files, logs, URL query strings or admin response.
+export function createDeliveryWorker({
+  claim,
+  markDelivered,
+  release,
+  transport,
+  key,
+  origin,
+}) {
+  const location = new URL(origin);
+  if (location.protocol !== "https:" && !(location.protocol === 'http:' && ['localhost','127.0.0.1','[::1]'].includes(location.hostname)))
+    throw Error("INVALID_MAIL_ORIGIN");
+  return async function deliverOne() {
+    const item = await claim();
+    if (!item) return false;
+    try {
+      const token = revealSecret(item, key);
+      const code = item.verificationCiphertext
+        ? revealVerificationCode(item, key)
+        : undefined;
+      await transport({
+        to: item.login,
+        dedupe: item.deliveryDedupe || item.digest,
+        subject:
+          item.purpose === "INVITE" ? "Convite ADTIS" : "Recuperação ADTIS",
+        url: origin + "/#acesso/" + item.purpose.toLowerCase() + "/" + token,
+        code,
+      });
+      await markDelivered(item.digest);
+      return true;
+    } catch {
+      await release(item.digest);
+      throw Error("DELIVERY_FAILED");
+    }
+  };
+}

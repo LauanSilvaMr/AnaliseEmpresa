@@ -27,21 +27,47 @@ export function validateAuthConfig() {
 const digest = (token) => createHash("sha256").update(token).digest("hex");
 const cookieName = () =>
   isHosted() ? "__Host-adtis_session" : "adtis_session";
+// The selector is not a credential. Each tab chooses one HttpOnly cookie;
+// a missing/invalid selected cookie must never fall back to another account.
+const slotPattern = /^[a-f0-9]{32}$/;
+export function accountSlot(req) {
+  let slot = req?.headers?.["x-adtis-account"];
+  if (slot === undefined && ["GET", "HEAD"].includes(req?.method)) {
+    slot = new URL(req.url || "/", "http://localhost").searchParams.get("account") ?? undefined;
+  }
+  if (slot === undefined || slot === "legacy") return "legacy";
+  return typeof slot === "string" && slotPattern.test(slot) ? slot : null;
+}
+const selectedCookie = (slot) => cookieName() + (slot === "legacy" ? "" : "_s" + slot);
 export function sessionToken(req) {
-  const values = (req.headers.cookie || "")
-    .split(";")
-    .map((x) => x.trim())
-    .filter((x) => x.startsWith(cookieName() + "="));
-  const token =
-    values.length === 1 ? values[0].slice(cookieName().length + 1) : "";
+  const slot = accountSlot(req);
+  if (slot === null) return null;
+  const name = selectedCookie(slot);
+  const values = (req.headers.cookie || "").split(";").map(x => x.trim()).filter(x => x.startsWith(name + "="));
+  const token = values.length === 1 ? values[0].slice(name.length + 1) : "";
   return /^[a-f0-9]{64}$/.test(token) ? token : null;
 }
-export function sessionCookie(token = "") {
-  return `${cookieName()}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${token ? 900 : 0}${isHosted() || process.env.APP_ORIGIN?.startsWith("https:") ? "; Secure" : ""}`;
+export function sessionCookie(token = "", req) {
+  const slot = req ? accountSlot(req) : "legacy";
+  insist(slot !== null, 400, "INVALID_ACCOUNT_SELECTOR", "Selecione uma conta válida.");
+  return `${selectedCookie(slot)}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${token ? 900 : 0}${isHosted() || process.env.APP_ORIGIN?.startsWith("https:") ? "; Secure" : ""}`;
+}
+function browserSlots(req) {
+  const prefix = cookieName();
+  const slots = new Set();
+  for (const item of (req.headers.cookie || "").split(";")) {
+    const name = item.trim().split("=", 1)[0];
+    if (name === prefix) slots.add("legacy");
+    else if (name.startsWith(prefix + "_s") && slotPattern.test(name.slice(prefix.length + 2))) slots.add(name.slice(prefix.length + 2));
+  }
+  return [...slots].slice(0, 16);
 }
 // Same password work for absent users; random value is never an account credential.
 let dummyHash;
-export function createAuth(query = (...args) => authPool().query(...args)) {
+export function createAuth(
+  query = (...args) => authPool().query(...args),
+  { unified = process.env.ADTIS_V2_ENABLED === "true" } = {},
+) {
   return {
     async login(body, req) {
       insist(
@@ -59,21 +85,46 @@ export function createAuth(query = (...args) => authPool().query(...args)) {
         "INVALID_LOGIN",
         "Informe usuário e senha.",
       );
+      if (unified) {
+        const gate = await query(
+          "SELECT adtis.auth_login_gate($1) AS allowed",
+          [body.username],
+        );
+        insist(
+          gate.rows[0]?.allowed,
+          429,
+          "LOGIN_THROTTLED",
+          "Aguarde para tentar novamente.",
+        );
+      }
       const { rows } = await query("SELECT * FROM adtis.auth_credential($1)", [
         body.username,
       ]);
       dummyHash ||= hashPassword(randomBytes(32).toString("hex"));
-      const user = rows[0];
+      const user = rows.length === 1 ? rows[0] : undefined;
       const valid = await verifyPassword(
         body.password,
         user?.password_hash || (await dummyHash),
       );
+      if (unified) {
+        const recorded=await query("SELECT adtis.auth_record_login_result($1,$2) AS allowed",[body.username,!!(valid&&user)]);
+        insist(recorded.rows[0]?.allowed!==false,429,"LOGIN_THROTTLED","Aguarde para tentar novamente.");
+      }
       insist(
-        valid && user?.id === "lsnADMIN" && user.role === "ADMIN",
+        valid &&
+          user &&
+          (unified || (user.id === "lsnADMIN" && user.role === "ADMIN")),
         401,
         "INVALID_CREDENTIALS",
         "Usuário ou senha inválidos.",
       );
+      insist(accountSlot(req) !== null, 400, "INVALID_ACCOUNT_SELECTOR", "Selecione uma conta válida.");
+      // Bound the browser cookie jar; expired cookies do not count as active accounts.
+      if (accountSlot(req) !== "legacy") {
+        const active = await this.accounts(req);
+        insist(active.items.length < 8 || active.items.some(a => a.slot === accountSlot(req)),
+          409, "ACCOUNT_LIMIT", "Até oito contas podem ficar abertas neste navegador. Saia de uma delas para adicionar outra.");
+      }
       const token = randomBytes(32).toString("hex");
       const created = await query(
         "SELECT adtis.auth_create_session($1,$2,$3) AS created",
@@ -93,19 +144,72 @@ export function createAuth(query = (...args) => authPool().query(...args)) {
         token,
       };
     },
+    async accounts(req) {
+      const items = [];
+      for (const slot of browserSlots(req)) {
+        const token = sessionToken({ ...req, headers: { ...req.headers, "x-adtis-account": slot } });
+        if (!token) continue;
+        const result = await query("SELECT * FROM adtis.auth_session($1)", [digest(token)]);
+        const actor = result.rows[0];
+        if (actor && (unified || actor.id === "lsnADMIN" && actor.role === "ADMIN")) {
+          items.push({ slot, actor: { id: actor.id, name: actor.name, role: actor.role } });
+        }
+      }
+      return { items };
+    },
     async identity(req) {
       const token = sessionToken(req);
       const result = token
         ? await query("SELECT * FROM adtis.auth_session($1)", [digest(token)])
         : { rows: [] };
       const actor = result.rows[0];
-      if (!actor || actor.id !== "lsnADMIN" || actor.role !== "ADMIN")
+      if (
+        !actor ||
+        (!unified && (actor.id !== "lsnADMIN" || actor.role !== "ADMIN"))
+      )
         throw new DomainError(
           401,
           "SESSION_REQUIRED",
           "Entre novamente para continuar.",
         );
+      if (unified)
+        Object.defineProperties(actor, {
+          sessionHash: { value: digest(token) },
+          v2: { value: true },
+        });
       return actor;
+    },
+    async reauthenticate(actor, login, password) {
+      insist(
+        unified && typeof password === "string",
+        403,
+        "REAUTH_FAILED",
+        "Confirmação inválida.",
+      );
+      const gate = await query("SELECT adtis.auth_login_gate($1) AS allowed", [
+        "reauth:" + login,
+      ]);
+      insist(gate.rows[0]?.allowed, 429, "LOGIN_THROTTLED", "Aguarde para tentar novamente.");
+      const { rows } = await query("SELECT * FROM adtis.auth_credential($1)", [
+        login,
+      ]);
+      const user = rows[0];
+      const valid = user?.id === actor.id &&
+        (await verifyPassword(password, user.password_hash));
+      const recorded=await query("SELECT adtis.auth_record_login_result($1,$2) AS allowed", ["reauth:" + login, !!valid]);
+      insist(recorded.rows[0]?.allowed!==false,429,"LOGIN_THROTTLED","Aguarde para tentar novamente.");
+      insist(
+        valid,
+        403,
+        "REAUTH_FAILED",
+        "Senha inválida.",
+      );
+      const r = await query(
+        "SELECT adtis.auth_confirm_recent_session($1,$2) AS ok",
+        [actor.sessionHash, user.password_hash],
+      );
+      insist(r.rows[0]?.ok, 403, "REAUTH_FAILED", "Confirmação inválida.");
+      return { ok: true };
     },
     async logout(req) {
       const token = sessionToken(req);

@@ -159,13 +159,16 @@ export const stateNames = {
 
 export function published(items) {
   return items.filter((startup) => {
-    const approval = startup.disecApproved;
+    const approval = startup.disecPublished || startup.disecApproved;
 
     return (
       approval != null &&
       approval.evaluationId != null &&
+      approval.publishedAt != null &&
+      Number.isFinite(new Date(approval.publishedAt).getTime()) &&
+      approval.result?.complete === true &&
       typeof approval.result?.final === "number" &&
-      Number.isFinite(approval.result.final)
+      Number.isFinite(approval.result.final) && approval.result.final >= 0 && approval.result.final <= 100
     );
   });
 }
@@ -188,7 +191,12 @@ export function filterStartups(
   );
 }
 export function dateBR(date) {
-  return new Date(date + "T12:00:00").toLocaleDateString("pt-BR");
+  if (!date || !["string", "object"].includes(typeof date)) return "—";
+  const calendar = typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date);
+  const value = new Date(calendar ? date + "T12:00:00" : date);
+  if (!Number.isFinite(value.getTime())) return "—";
+  if (calendar && (value.getFullYear() !== Number(date.slice(0,4)) || value.getMonth()+1 !== Number(date.slice(5,7)) || value.getDate() !== Number(date.slice(8,10)))) return "—";
+  return value.toLocaleDateString("pt-BR");
 }
 export const criteria = [
   [

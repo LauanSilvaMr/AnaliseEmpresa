@@ -16,15 +16,12 @@ export async function provisionAdmin(client, password) {
     if (user.rows[0]?.role !== "ADMIN" || !user.rows[0]?.active)
       throw Error("Conta existente incompatível; nenhuma alteração aplicada.");
     await client.query(
-      "INSERT INTO adtis.admin_credential(user_id,password_hash) VALUES('lsnADMIN',$1) ON CONFLICT(user_id) DO UPDATE SET password_hash=EXCLUDED.password_hash,updated_at=now()",
+      "INSERT INTO adtis.admin_credential(user_id,password_hash) VALUES('lsnADMIN',$1) ON CONFLICT(user_id) DO NOTHING",
       [passwordHash],
-    );
-    await client.query(
-      "UPDATE adtis.admin_session SET revoked_at=now() WHERE user_id='lsnADMIN' AND revoked_at IS NULL",
     );
     await client.query("COMMIT");
     console.log(
-      "Credencial administrativa atualizada; sessões anteriores revogadas.",
+      "Provisionamento verificado; credenciais e sessões existentes preservadas.",
     );
   } catch (error) {
     await client.query("ROLLBACK");

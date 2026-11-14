@@ -94,3 +94,27 @@ export function authConnection() {
     max: 4,
   };
 }
+
+// Background processes never reuse API or migration credentials and have no implicit target.
+export function workerConnection() {
+  if (
+    !process.env.DB_HOST ||
+    !process.env.DB_NAME ||
+    !process.env.DB_WORKER_PASSWORD
+  )
+    throw Error(
+      "Configure DB_HOST, DB_NAME e DB_WORKER_PASSWORD explicitamente para o worker.",
+    );
+  return {
+    host: process.env.DB_HOST,
+    port: Number(process.env.DB_PORT || 5432),
+    database: process.env.DB_NAME,
+    user: "app_worker",
+    password: process.env.DB_WORKER_PASSWORD,
+    ssl: tlsConfig(),
+    max: 2,
+    connectionTimeoutMillis: 5000,
+    statement_timeout: 5000,
+    idle_in_transaction_session_timeout: 10000,
+  };
+}

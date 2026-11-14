@@ -1,5 +1,9 @@
 
 \set ON_ERROR_STOP on
+\if :{?adtis_install_through}
+\else
+\set adtis_install_through 39
+\endif
 
 DO $$
 DECLARE
@@ -10,28 +14,8 @@ BEGIN
         RAISE EXCEPTION 'Conecte ao banco adtis';
     END IF;
 
-    -- Confirma as 12 migrações obrigatórias.
-    SELECT count(*) INTO n
-    FROM adtis.schema_migration
-    WHERE version IN (
-        '001_core',
-        '002_comment_policy',
-        '003_admin_archive',
-        '004_database_isolation',
-        '005_legal_identity',
-        '006_criteria_catalog',
-        '007_startup_onboarding',
-        '008_triage_automation',
-        '009_disec_evaluation',
-        '010_startup_retention',
-        '011_retention_purge',
-        '012_disec_approval'
-    );
-
-    IF n <> 12 THEN
-        RAISE EXCEPTION 'Migrações incompletas: %/12', n;
-    END IF;
-
+    SELECT count(*) INTO n FROM adtis.schema_migration;
+    IF n < 13 THEN RAISE EXCEPTION 'Migrações incompletas: %/13 mínimo',n; END IF;
     -- Confirma as 13 tabelas protegidas por RLS.
     SELECT count(*) INTO n
     FROM pg_class c
@@ -172,3 +156,10 @@ WHERE n.nspname = 'adtis'
 ORDER BY c.relname;
 
 \echo 'Verificação concluída: estrutura e permissões válidas. TLS e firewall devem ser configurados no servidor.'
+
+SELECT count(*) = :adtis_install_through AS all_migrations FROM adtis.schema_migration \gset
+\if :all_migrations
+\else
+\echo 'Versão de migração diverge do alvo solicitado.'
+\quit 1
+\endif

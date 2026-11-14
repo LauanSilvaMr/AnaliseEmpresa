@@ -1,4 +1,4 @@
-
+import { migrationNames } from "../scripts/migration-catalog.mjs";
 /**
  * GUIA DE LEITURA — server/database-status.mjs
  *
@@ -43,6 +43,7 @@ const requiredMigrations = [
   "010_startup_retention",
   "011_retention_purge",
   "012_disec_approval",
+  "013_admin_auth",
 ];
 
 export async function databaseStatus(pool) {
@@ -165,12 +166,7 @@ export async function databaseStatus(pool) {
          FROM pg_roles
          WHERE rolname = ANY($1::text[])
          ORDER BY rolname`,
-        [[
-          "app_api",
-          "app_migrator",
-          "app_worker",
-          "app_leitor",
-        ]],
+        [["app_api", "app_migrator", "app_worker", "app_leitor"]],
       )
     ).rows;
 
@@ -280,8 +276,7 @@ export async function databaseStatus(pool) {
       "postgres",
       "PostgreSQL 16 ou superior",
       info.version >= 160000,
-      "Versão principal " +
-        Math.floor(info.version / 10000),
+      "Versão principal " + Math.floor(info.version / 10000),
     );
 
     // 2. Segurança TLS.
@@ -290,9 +285,7 @@ export async function databaseStatus(pool) {
       "Conexão TLS com certificado verificado",
       !!info.ssl &&
         client.connection.stream.authorized === true &&
-        ["TLSv1.2", "TLSv1.3"].includes(
-          info.tls_version,
-        ),
+        ["TLSv1.2", "TLSv1.3"].includes(info.tls_version),
       info.tls_version || "TLS não confirmado",
     );
 
@@ -316,9 +309,7 @@ export async function databaseStatus(pool) {
       "API separada do proprietário do schema",
       !info.schema_create &&
         !info.public_create &&
-        tables.every(
-          (t) => t.owner !== info.role,
-        ),
+        tables.every((t) => t.owner !== info.role),
       "Aplicação sem permissão para criar ou alterar estruturas",
     );
 
@@ -327,16 +318,9 @@ export async function databaseStatus(pool) {
       "rls",
       "Isolamento por linha obrigatório",
       tables.length === protectedTables.length &&
-        tables.every(
-          (t) =>
-            t.enabled &&
-            t.forced &&
-            t.policies > 0,
-        ),
+        tables.every((t) => t.enabled && t.forced && t.policies > 0),
       `${
-        tables.filter(
-          (t) => t.enabled && t.forced,
-        ).length
+        tables.filter((t) => t.enabled && t.forced).length
       }/${protectedTables.length} tabelas protegidas com RLS forçado`,
     );
 
@@ -345,11 +329,7 @@ export async function databaseStatus(pool) {
       "audit",
       "Auditoria preservada",
       !info.audit_mutation &&
-        triggers.some(
-          (t) =>
-            t.name === "audit_guard" &&
-            t.enabled,
-        ),
+        triggers.some((t) => t.name === "audit_guard" && t.enabled),
       "API sem UPDATE, DELETE ou TRUNCATE nos eventos",
     );
 
@@ -378,13 +358,7 @@ export async function databaseStatus(pool) {
         "sync_legal_reservation",
         "replace_previous_retained",
         "disec_approval_guard",
-      ].every((name) =>
-        triggers.some(
-          (t) =>
-            t.name === name &&
-            t.enabled,
-        ),
-      ),
+      ].every((name) => triggers.some((t) => t.name === name && t.enabled)),
       "Regras de avaliação, retenção e aprovação DISEC verificadas pelo PostgreSQL",
     );
 
@@ -394,11 +368,10 @@ export async function databaseStatus(pool) {
       "Migração separada da API",
       !!safeFunction &&
         safeFunction.owner === "app_migrator" &&
-        (safeFunction.proconfig || []).some(
-          (x) =>
-            /^search_path=adtis,\s*pg_catalog$/.test(
-              x,
-            ),
+        (safeFunction.proconfig || []).some((x) =>
+          /^(?:search_path=adtis,\s*pg_catalog|search_path=pg_catalog,\s*pg_temp)$/.test(
+            x,
+          ),
         ) &&
         roles.some(
           (r) =>
@@ -426,17 +399,17 @@ export async function databaseStatus(pool) {
     // ======================================================
 
     // 11. Verifica todas as migrações obrigatórias.
-    const missingMigrations =
-      requiredMigrations.filter(
-        (version) => !migrations.includes(version),
-      );
+    const expectedMigrations = process.env.ADTIS_V2_ENABLED === "true"
+      ? migrationNames
+      : requiredMigrations;
+    const missingMigrations = expectedMigrations.filter(version => !migrations.includes(version));
 
     add(
       "migrations",
       "Migrações obrigatórias aplicadas",
       missingMigrations.length === 0,
       missingMigrations.length === 0
-        ? `${requiredMigrations.length} migrações verificadas`
+        ? `${expectedMigrations.length} migrações verificadas`
         : "Existem migrações pendentes",
     );
 
@@ -458,11 +431,7 @@ export async function databaseStatus(pool) {
     add(
       "disec-approval-trigger",
       "Aprovações DISEC protegidas",
-      triggers.some(
-        (t) =>
-          t.name === "disec_approval_guard" &&
-          t.enabled,
-      ),
+      triggers.some((t) => t.name === "disec_approval_guard" && t.enabled),
       "Aprovações administrativas protegidas contra alterações não autorizadas",
     );
 
@@ -474,9 +443,7 @@ export async function databaseStatus(pool) {
       source: "live",
       environment: "development",
 
-      status: checks.every(
-        (c) => c.status === "passed",
-      )
+      status: checks.every((c) => c.status === "passed")
         ? "healthy"
         : "attention",
 
@@ -485,9 +452,7 @@ export async function databaseStatus(pool) {
 
       role: info.role,
 
-      postgresMajor: Math.floor(
-        info.version / 10000,
-      ),
+      postgresMajor: Math.floor(info.version / 10000),
 
       checks,
       tables,
@@ -535,9 +500,7 @@ export async function requireIsolatedDatabase(pool) {
     throw new Error(
       "Banco recusado: " +
         result.checks
-          .filter(
-            (x) => x.status !== "passed",
-          )
+          .filter((x) => x.status !== "passed")
           .map((x) => x.id)
           .join(", "),
     );

@@ -1,4 +1,13 @@
-import { loginAdmin, logoutAdmin } from "./api.js";
+import BrowserAccounts from "./BrowserAccounts.jsx";
+import RegistrationRequest from "./RegistrationRequest.jsx";
+import { accountRoleLabel, contextLabel, canOpenPage, firstAvailablePage, loginGuidance } from "../shared/access-experience.mjs";
+import {NotificationBell, CampaignManager} from './GovernancePanels.jsx';
+import SecurityDialogs from "./SecurityDialogs.jsx";
+import CaptureEntry from "./CaptureEntry.jsx";
+import V2Workspace, { AccessAcceptance, QuestionnaireBuilder } from "./V2Workspace.jsx";
+import AccessManager from "./AccessManager.jsx";
+import StaffOperations from "./StaffOperations.jsx";
+import { loginAdmin, logoutAdmin, selectAccount, detachAccount } from "./api.js";
 /**
  * GUIA DE LEITURA — src/main.jsx
  * Função: Composição principal da interface: navegação, sessão, listas, modais e integração dos módulos.
@@ -12,6 +21,7 @@ import RankingSummary from "./RankingSummary";
 import ReportsPanel from "./ReportsPanel";
 import { TriageQueue } from "./TriageWorkspace";
 import { filterSectorOptions } from "../shared/sectors.mjs";
+import { foldText } from "../shared/workbench.mjs";
 import StartupOnboarding from "./StartupOnboarding";
 import CriteriaManager from "./CriteriaManager";
 import React, { useState, useEffect } from "react";
@@ -101,23 +111,30 @@ const icons = {
   audit: ShieldCheck,
   settings: Settings2,
   data: Archive,
+  people: Users,
+  campaigns: Activity,
+  supervision: ShieldCheck,
 };
 const names = {
-  overview: "Visão geral",
-  triage: "Triagem automatizada",
+  overview: "Visão Geral",
+  triage: "Triagem Automatizada",
   pending: "Pendências",
   ranking: "Ranking de maturidade",
   startups: "Startups",
   analyses: "Análises",
   documents: "Documentos",
   reports: "Relatórios",
-  criteria: "Critérios e versões",
+  criteria: "Critérios e Versões",
   team: "Administrador",
   audit: "Auditoria",
   settings: "Configurações",
-  data: "Gerenciar dados",
+  data: "Gerenciar Dados",
+  people: "Gestão de pessoas",
+  campaigns: "Campanhas e questionários",
+  supervision: "Supervisão e autorizações",
 };
 const sectors = filterSectorOptions();
+const blankMetrics=()=>({pendingApprovals:0,approved:0,published:0,inProgress:0,inReview:0,average:0,flags:0,flagged:0,bands:[],evaluation:null});
 function Badge({ children, tone = "blue" }) {
   return <span className={"badge " + tone}>{children}</span>;
 }
@@ -134,6 +151,10 @@ function Logo() {
 }
 
 function App() {
+  const [actor,setActor]=useState(null),[sessionInfo,setSessionInfo]=useState(null);
+  const canAction=action=>!sessionInfo?.capabilities || sessionInfo.capabilities.some(c=>c.action===action);
+  const preferenceKey=base=>staticPreview || actor?.id==='lsnADMIN'?base:base+':'+(actor?.id||'signed-out')+':'+JSON.stringify(sessionInfo?.activeContext||{});
+
   const [page, setPage] = useState("overview"),
     [profile, setProfile] = useState("ADMIN"),
     [query, setQuery] = useState(""),
@@ -149,16 +170,16 @@ function App() {
     [read, setRead] = useState(false);
   const [advanced, setAdvanced] = useState({ ...defaultFilters });
   const [purposeDismissed, setPurposeDismissed] = usePreference(
-    "adtis-purpose-dismissed-v1",
+    preferenceKey("adtis-purpose-dismissed-v1"),
     false,
     (v) => v === true,
   );
   const [favorites, setFavorites] = usePreference(
-    "adtis-favorites-v2",
+    preferenceKey("adtis-favorites-v2"),
     [],
     validFavorites,
   );
-  const [views, setViews] = usePreference("adtis-views-v2", [], (v) =>
+  const [views, setViews] = usePreference(preferenceKey("adtis-views-v2"), [], (v) =>
     Array.isArray(v)
       ? v
           .filter(
@@ -178,7 +199,7 @@ function App() {
       : [],
   );
   const [preferences, setPreferences] = usePreference(
-    "adtis-display-v2",
+    preferenceKey("adtis-display-v2"),
     { density: "comfortable", contrast: false },
     (v) => ({
       density: v?.density === "compact" ? "compact" : "comfortable",
@@ -203,11 +224,12 @@ function App() {
   const [trash, setTrash] = useState([]);
   const [analysisDirty, setAnalysisDirty] = useState(false);
   const [startups, setStartups] = useState([]),
-    [actor, setActor] = useState(null),
-    [activeAnalysis, setActiveAnalysis] = useState(null),
+        [activeAnalysis, setActiveAnalysis] = useState(null),
     [connectionState, setConnectionState] = useState("loading"),
     [connectionError, setConnectionError] = useState(""),
     [auditRows, setAuditRows] = useState([]),
+    [auditSearch, setAuditSearch] = useState(""),
+    [auditAction, setAuditAction] = useState(""),
     [metrics, setMetrics] = useState({
       pendingApprovals: 0,
       published: 0,
@@ -218,65 +240,153 @@ function App() {
       flagged: 0,
       bands: [],
     });
+  const [v2Target,setV2Target]=useState(null);
+  const [accessToken, setAccessToken] = useState(() => {
+    const m = window.location.hash.match(
+      /^#acesso\/(?:invite|recovery)\/([a-f0-9]{64})$/,
+    );
+    if (m) {
+      window.history.replaceState(
+        null,
+        "",
+        window.location.pathname + window.location.search,
+      );
+      return m[1];
+    }
+    return null;
+  });
+  const [captureSlug,setCaptureSlug]=useState(()=>window.location.hash.match(/^#captacao\/([a-f0-9-]{36})$/)?.[1]||null);
+  useEffect(() => {
+    const changed = () => {
+      const invitation = window.location.hash.match(/^#acesso\/(?:invite|recovery)\/([a-f0-9]{64})$/);
+      if (invitation) {
+        setAccessToken(invitation[1]);
+        setCaptureSlug(null);
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      } else {
+        setCaptureSlug(window.location.hash.match(/^#captacao\/([a-f0-9-]{36})$/)?.[1] || null);
+      }
+    };
+    addEventListener('hashchange', changed);
+    return () => removeEventListener('hashchange', changed);
+  }, []);
   const workspaceLoad = React.useRef(0);
+  const identityEpoch = React.useRef(0);
+  function clearIdentity() {
+    identityEpoch.current++;
+    workspaceLoad.current++;
+    setActor(null);setSessionInfo(null);setStartups([]);setArchived([]);setVault([]);setTrash([]);setAuditRows([]);setMetrics(blankMetrics());
+    setActiveAnalysis(null);setAnalysisDirty(false);setModal(null);setV2Target(null);setPage("overview");setSelected([]);
+    setLoginPassword("");setLoginCode("");setConnectionError("");setConnectionState("idle");
+  }
+  async function switchBrowserAccount(slot) {
+    selectAccount(slot);
+    clearIdentity();
+    await connect();
+  }
+  async function refreshWorkspace() {
+    const epoch = identityEpoch.current;
+    const s = await api("/session");
+    if (epoch !== identityEpoch.current) return;
+    workspaceLoad.current++;
+    setStartups([]);setArchived([]);setVault([]);setTrash([]);setAuditRows([]);setMetrics(blankMetrics());setActiveAnalysis(null);setModal(null);
+    setSessionInfo(s);setActor({...s.actor,capabilities:s.capabilities});setProfile(s.actor.role);
+    await loadWorkspace(s.actor,s);
+  }
   // Busca listas, indicadores e auditoria; evita que uma resposta antiga substitua um carregamento mais
   // recente.
-  async function loadWorkspace(user = actor) {
+  async function loadWorkspace(user = actor, permissions = sessionInfo) {
+    if (permissions?.activeContext && permissions.activeContext.type!=="INTERNAL") return;
+    const allowed = (action) =>
+      !permissions?.capabilities ||
+      permissions.capabilities.some(
+        (c) => c.action === action && c.context === "INTERNAL",
+      );
+    const optional = async (action, path, fallback) => {
+      if (!allowed(action)) return fallback;
+      try {
+        return await api(path);
+      } catch (e) {
+        if (e.status === 403) return fallback;
+        throw e;
+      }
+    };
     const loadId = ++workspaceLoad.current;
-    const [list, stats, events, removed, stored, discarded] = await Promise.all(
+    const [list, stats, events, removed, stored, discarded] = await Promise.allSettled(
       [
-        api("/startups"),
-        api("/metrics?months=" + (period === "Últimos 12 meses" ? 12 : 6)),
-        user?.role === "ADMIN"
-          ? api("/audit-events")
-          : Promise.resolve({ items: [] }),
-        user?.role === "ADMIN"
-          ? api("/startups/archived")
-          : Promise.resolve({ items: [] }),
-        user?.role === "ADMIN"
-          ? api("/startups/vault")
-          : Promise.resolve({ items: [] }),
-        user?.role === "ADMIN"
-          ? api("/startups/trash")
-          : Promise.resolve({ items: [] }),
+        optional("startup.read", "/startups", { items: [] }),
+        optional(
+          "reports.read",
+          "/metrics?months=" + (period === "Últimos 12 meses" ? 12 : 6),
+          null,
+        ),
+        optional("audit.read", "/audit-events", { items: [] }),
+        optional("retention.read", "/startups/archived", { items: [] }),
+        optional("retention.read", "/startups/vault", { items: [] }),
+        optional("retention.read", "/startups/trash", { items: [] }),
       ],
     );
     if (loadId !== workspaceLoad.current) return;
-    setStartups(list.items);
-    setArchived(removed.items);
-    setVault(stored.items);
-    setTrash(discarded.items);
-    setMetrics(stats);
-    setAuditRows(events.items);
+    const results=[list,stats,events,removed,stored,discarded];
+    const expired=results.find(r=>r.status==='rejected'&&r.reason.status===401);if(expired)throw expired.reason;
+    const values=results.map((r,i)=>r.status==='fulfilled'?r.value:(i===1?null:{items:[]}));
+    const [loadedList,loadedStats,loadedEvents,loadedRemoved,loadedStored,loadedDiscarded]=values;
+    if(results.some(r=>r.status==='rejected'))notify('Um módulo não pôde ser carregado. Os demais continuam disponíveis.');
+    setStartups(loadedList.items);
+    setArchived(loadedRemoved.items);
+    setVault(loadedStored.items);
+    setTrash(loadedDiscarded.items);
+    if(loadedStats)setMetrics(loadedStats);
+    setAuditRows(loadedEvents.items);
   }
-  const [loginName, setLoginName] = useState("lsnADMIN");
+  const [loginName, setLoginName] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
+  const [loginCode, setLoginCode] = useState("");
+  const loginPending = React.useRef(false);
   async function submitLogin(event) {
     event.preventDefault();
+    if (loginPending.current) return;
+    loginPending.current = true;
     setConnectionState("loading");
     setConnectionError("");
+    setLoginCode("");
     try {
-      await loginAdmin(loginName, loginPassword);
+      await loginAdmin(loginName.trim(), loginPassword);
       setLoginPassword("");
       await connect("ADMIN");
     } catch (error) {
       setConnectionState("error");
+      setLoginPassword("");
+      setLoginCode(error.code || "");
       setConnectionError(error.message);
+    } finally {
+      loginPending.current = false;
     }
   }
   // Inicia a sessão demonstrativa e carrega o workspace; falhas são apresentadas ao usuário.
   async function connect(p = profile) {
+    const epoch = ++identityEpoch.current;
     setConnectionState("loading");
     setConnectionError("");
     try {
       const session = staticPreview
         ? await startSession(p)
         : await api("/session");
-      setActor(session.actor);
-      setProfile(p);
-      await loadWorkspace(session.actor);
+      if (epoch !== identityEpoch.current) return;
+      setStartups([]);
+      setArchived([]);
+      setVault([]);
+      setTrash([]);
+      setAuditRows([]);setMetrics(blankMetrics());
+      setActiveAnalysis(null);
+      setActor({...session.actor,capabilities:session.capabilities});
+      setSessionInfo(session);
+      setProfile(staticPreview?p:session.actor.role);
+      await loadWorkspace(session.actor, session);
+      if (epoch !== identityEpoch.current) return;
       setConnectionState("connected");
     } catch (e) {
+      if (epoch !== identityEpoch.current) return;
       setConnectionState("error");
       setConnectionError(e.message);
     }
@@ -284,13 +394,42 @@ function App() {
   useEffect(() => {
     connect("ADMIN");
   }, []);
+  useEffect(()=>{
+    const refresh=async()=>{const epoch=identityEpoch.current;try{const s=await api('/session');if(epoch!==identityEpoch.current)return;
+      const changed=s.authorizationVersion!==sessionInfo?.authorizationVersion || JSON.stringify(s.activeContext)!==JSON.stringify(sessionInfo?.activeContext);
+      if(changed){
+        workspaceLoad.current++;setStartups([]);setArchived([]);setVault([]);setTrash([]);setAuditRows([]);setMetrics(blankMetrics());setActiveAnalysis(null);
+      }
+      setSessionInfo(s);setActor({...s.actor,capabilities:s.capabilities});if(changed)await loadWorkspace(s.actor,s);
+    }catch(e){notify(e.message);}};
+    const restored=async event=>{try{
+      let s=event.detail.session;
+      if(s.actor.id!==actor?.id){setStartups([]);setArchived([]);setVault([]);setTrash([]);setAuditRows([]);setMetrics(blankMetrics());setActiveAnalysis(null);setPage('overview');}
+      else if(sessionInfo?.activeContext?.type!=='NONE' && s.capabilities && s.activeContext.type==='NONE') {
+        await api('/identity/context',{method:'POST',body:{type:sessionInfo.activeContext.type,startupId:sessionInfo.activeContext.startupId}});s=await api('/session');
+      }
+      setActor({...s.actor,capabilities:s.capabilities});setSessionInfo(s);setProfile(s.actor.role);
+      await loadWorkspace(s.actor,s);setConnectionState("connected");event.detail.resolve();
+    }catch(e){event.detail.reject(e);}};
+    addEventListener('adtis:authorization-changed',refresh);addEventListener('adtis:session-restored',restored);
+    return()=>{removeEventListener('adtis:authorization-changed',refresh);removeEventListener('adtis:session-restored',restored);};
+  },[actor?.id,JSON.stringify(sessionInfo?.activeContext),sessionInfo?.authorizationVersion]);
+  useEffect(() => {
+    if (sessionInfo?.capabilities && sessionInfo.activeContext.type === "INTERNAL" && !canOpenPage(sessionInfo, page)) {
+      setPage(firstAvailablePage(sessionInfo));
+      setModal(null);
+      setActiveAnalysis(null);
+      setAnalysisDirty(false);
+    }
+  }, [sessionInfo, page]);
 
   useEffect(() => {
     if (actor) loadWorkspace().catch((e) => notify(e.message));
   }, [period]);
-  const ranked = published(startups),
+  const rankingRows = startups.map(s=>({...s,rankingReference:s.disecPublished || s.disecApproved,index:(s.disecPublished || s.disecApproved)?.result?.final ?? null}));
+  const ranked = published(rankingRows),
     basicFiltered = filterStartups(
-      page === "ranking" || profile === "USUÁRIO" ? ranked : startups,
+      profile === "USUÁRIO" ? ranked : page === "ranking" ? rankingRows : startups,
       query,
       sector,
       range,
@@ -299,9 +438,9 @@ function App() {
       page === "startups" && startupState
         ? basicFiltered.filter((s) => s.state === startupState)
         : page === "ranking"
-          ? refineRanking(basicFiltered, advanced, favorites)
+          ? refineRanking(basicFiltered, advanced, favorites, {administrative: profile !== "USUÁRIO"})
           : basicFiltered,
-    canEdit = profile !== "USUÁRIO";
+    canEdit = sessionInfo?.capabilities ? canAction("evaluation.read") : profile !== "USUÁRIO";
   const notify = (s) => {
     setToast(s);
     setTimeout(() => setToast(""), 4500);
@@ -309,6 +448,10 @@ function App() {
   // Troca a página e limpa filtros de contexto, pedindo confirmação quando existem alterações não
   // salvas.
   function go(p) {
+    if (!canOpenPage(sessionInfo, p)) {
+      notify("Esta função não está disponível nas suas permissões atuais.");
+      return false;
+    }
     if (
       analysisDirty &&
       !window.confirm(
@@ -410,26 +553,69 @@ function App() {
     [
       "PLATAFORMA",
       [
-        "overview",
-        "ranking",
-        "startups",
-        ...(canEdit ? ["triage", "pending", "analyses", "documents"] : []),
-        "reports",
+        ...(canAction("reports.read")?["overview"]:[]),
+        ...(canAction("ranking.read")?["ranking"]:[]),
+        ...(canAction("startup.read")?["startups"]:[]),
+        ...["triage", "pending", "analyses", "documents"].filter(p => canOpenPage(sessionInfo, p)),
+        ...(canAction("reports.read")?["reports"]:[]),
       ],
     ],
-    ...(profile === "ADMIN"
-      ? [["GESTÃO", ["data", "criteria", "team", "audit", "settings"]]]
+    ...(profile === "ADMIN" || sessionInfo?.capabilities
+      ? [["GESTÃO", ["data", "criteria", "audit", "settings"].filter(p=>({data:canAction("retention.read"),criteria:canAction("criteria.manage"),audit:canAction("audit.read"),settings:canAction("environment.read")})[p])]]
       : []),
-  ];
+    ...(sessionInfo?.capabilities
+      ? [[canAction("superadmin.manage") ? "SUPER ADMIN" : "GESTÃO DE ACESSOS", [
+          ...(canOpenPage(sessionInfo, "people") ? ["people"] : []),
+          ...(canAction("questionnaire.manage") || canAction("questionnaire.publish") ? ["campaigns"] : []),
+          ...(canOpenPage(sessionInfo, "supervision") ? ["supervision"] : []),
+        ]]].filter(([, items]) => items.length)
+      : []),
+  ].map(([label, items]) => [label, items.filter(p => canOpenPage(sessionInfo, p))]).filter(([, items]) => items.length);
+  if (accessToken)
+    return (
+      <main className="auth-page">
+        <AccessAcceptance
+          initialToken={accessToken}
+          onDone={async (slug, login) => {detachAccount();clearIdentity();setLoginName(login || '');setAccessToken(null);window.history.replaceState(null,'',window.location.pathname+(slug?'#captacao/'+slug:''));if(slug)setCaptureSlug(slug);}}
+        />
+      </main>
+    );
+  if(captureSlug) return <CaptureEntry key={captureSlug+':'+(actor?.id||'anonymous')+JSON.stringify(sessionInfo?.activeContext)} slug={captureSlug} session={sessionInfo} onBack={()=>{window.history.replaceState(null,'',window.location.pathname);setCaptureSlug(null);}}/>;
+  if (actor && sessionInfo?.capabilities && sessionInfo.activeContext.type!=="INTERNAL")
+    return (
+      <div className="app-shell">
+        <main style={{ gridColumn: "1 / -1", width: "100%" }}>
+          <V2Workspace target={v2Target}
+            key={actor.id+JSON.stringify(sessionInfo.activeContext)+sessionInfo.authorizationVersion}
+            session={sessionInfo}
+            onRefresh={refreshWorkspace}
+          />
+          <BrowserAccounts actor={actor} onSwitch={switchBrowserAccount} />
+          <button
+            className="button secondary"
+            onClick={async () => {
+              await logoutAdmin();
+              clearIdentity();
+            }}
+          >
+            Sair
+          </button>
+        </main>
+      </div>
+    );
   if (!staticPreview && (!actor || connectionState !== "connected"))
     return (
       <main className="auth-page">
+        <div className="auth-form">
         <form className="auth-form" onSubmit={submitLogin}>
           <h1>ADTIS</h1>
-          <p>Acesso administrativo · Testes privados</p>
+          <p>Acesso seguro à ADTIS</p>
+          <p id="login-help">Contas convidadas entram com o e-mail do convite e a senha própria definida na ativação.</p>
           <label htmlFor="admin-user">Usuário</label>
           <input
             id="admin-user"
+            aria-describedby="login-help"
+            placeholder="Seu e-mail ou usuário"
             autoComplete="username"
             value={loginName}
             onChange={(e) => setLoginName(e.target.value)}
@@ -445,14 +631,18 @@ function App() {
             onChange={(e) => setLoginPassword(e.target.value)}
             required
           />
-          {connectionError && <p role="alert">{connectionError}</p>}
+          {connectionError && <p role="alert">{connectionError}</p>}{loginGuidance(loginCode) && <p role="status">{loginGuidance(loginCode)}</p>}<button type="button" className="text-button" onClick={()=>dispatchEvent(new CustomEvent('adtis:recovery-required', {detail:{login:loginName.trim()}}))}>Recuperar acesso</button>
           <button
+            type="submit"
             className="button primary"
             disabled={connectionState === "loading"}
           >
             Entrar
           </button>
         </form>
+        <BrowserAccounts onSwitch={switchBrowserAccount} />
+        <RegistrationRequest />
+        </div>
       </main>
     );
   return (
@@ -510,13 +700,7 @@ function App() {
               <div>
                 <strong>{actor?.name || "Carregando…"}</strong>
                 <span>
-                  {profile === "ADMIN"
-                    ? "Administrador"
-                    : profile === "REVISOR"
-                      ? "Analista revisora"
-                      : profile === "ANALISTA"
-                        ? "Analista"
-                        : "Usuário"}
+                  {accountRoleLabel(sessionInfo || {actor})}
                 </span>
               </div>
               <span className="online-dot" />
@@ -539,14 +723,15 @@ function App() {
             <strong>{names[page]}</strong>
           </div>
           <div className="top-actions">
+            {!staticPreview && <BrowserAccounts actor={actor} onSwitch={switchBrowserAccount} />}
+            {sessionInfo?.contexts?.length > 1 && <label>Contexto<select aria-label="Contexto" value="" onChange={async e => {if(e.target.value === "")return;try{const c=sessionInfo.contexts[Number(e.target.value)];await api("/identity/context",{method:"POST",body:{type:c.type,startupId:c.startupId}});await refreshWorkspace();}catch(error){notify(error.message);}}}><option value="">{contextLabel(sessionInfo.activeContext)}</option>{sessionInfo.contexts.map((c,i)=><option key={i} value={i}>{contextLabel(c)}</option>)}</select></label>}
             {!staticPreview && (
               <button
                 className="button secondary"
                 onClick={async () => {
                   try {
                     await logoutAdmin();
-                    setActor(null);
-                    setConnectionState("idle");
+                    clearIdentity();
                   } catch (error) {
                     notify(error.message);
                   }
@@ -557,10 +742,10 @@ function App() {
             )}
             <span className="demo-indicator">
               <span />{" "}
-              {staticPreview ? "Ambiente demonstrativo" : "Testes privados"}
+              {staticPreview ? "Ambiente demonstrativo" : "Ambiente autenticado"}
             </span>
             <div className="top-divider" />
-            <div className="notification-wrap">
+            {sessionInfo?.capabilities ? <NotificationBell key={actor?.id+JSON.stringify(sessionInfo.activeContext)} onNavigate={item=>{setV2Target(item);go("supervision");}}/> : (            <div className="notification-wrap">
               <button
                 className="icon-button notification"
                 aria-label="Notificações"
@@ -593,7 +778,7 @@ function App() {
                   {read && <Badge tone="green">Todas lidas</Badge>}
                 </div>
               )}
-            </div>
+            </div>)}
             <span className="avatar small">{userInitial(actor?.name)}</span>
           </div>
         </header>
@@ -631,9 +816,9 @@ function App() {
               </button>
               <span className="admin-only-badge">
                 <ShieldCheck size={16} />
-                Administrador
+                {accountRoleLabel(sessionInfo || {actor})}
               </span>
-              {canEdit && ["overview", "startups"].includes(page) && (
+              {canAction("startup.analysis.create") && ["overview", "startups"].includes(page) && (
                 <button
                   className="button primary"
                   onClick={() => setModal({ type: "new" })}
@@ -665,7 +850,7 @@ function App() {
           )}
           {connectionState === "loading" && (
             <div className="connection-banner" role="status">
-              Conectando ao ambiente de demonstração…
+              {staticPreview ? "Carregando a prévia demonstrativa…" : "Conectando ao ambiente autenticado…"}
             </div>
           )}
           {connectionState === "connected" && (
@@ -674,7 +859,8 @@ function App() {
               {staticPreview
                 ? "Demonstração do Administrador · Arquivamento local neste navegador"
                 : "PostgreSQL conectado"}{" "}
-              <span>·</span> Perfil demonstrativo: {actor?.name}
+              <span>·</span>{" "}
+              {staticPreview ? "Perfil demonstrativo" : "Sessão ativa"}: {actor?.name}
             </div>
           )}
 
@@ -685,19 +871,20 @@ function App() {
 
                 <strong>
                   {metrics.published > 0
-                    ? "Resultados DISEC aprovados"
+                    ? "Resultados DISEC publicados"
                     : "Ranking DISEC aguardando avaliações"}
                 </strong>
 
                 <span className="bar-separator">/</span>
 
                 <span>
-                  {metrics.published} startup(s) com aprovação administrativa
+                  {metrics.published} startup(s) com resultado publicado
                 </span>
               </div>
             </div>
           )}
 
+          {!page && <section className="card"><h2>Acesso sem módulos disponíveis</h2><p>Você entrou, mas não há funções liberadas neste contexto. Solicite ao administrador a revisão das permissões.</p></section>}
           {page === "data" && (
             <AdminData
               items={startups}
@@ -720,12 +907,17 @@ function App() {
             />
           )}
           {page === "triage" && canEdit && (
-            <TriageQueue items={startups} onOpen={openStartup} />
+            <>
+              <TriageQueue items={startups} onOpen={openStartup} />
+              {sessionInfo?.capabilities && (
+                <StaffOperations session={sessionInfo} focus="capture" />
+              )}
+            </>
           )}
           {page === "pending" && canEdit && (
-            <PendingPanel items={startups} onOpen={openStartup} />
+            <PendingPanel items={startups} onOpen={openStartup} onNavigate={go} />
           )}
-          {page === "overview" && (
+          {page === "overview" && canAction("reports.read") && (
             <>
               <FollowUp
                 items={startups}
@@ -747,7 +939,7 @@ function App() {
                   icon={Building2}
                   label="Startups no ecossistema"
                   value={startups.length.toString().padStart(2, "0")}
-                  foot={`${metrics.published} com DISEC aprovado`}
+                  foot={`${metrics.approved ?? 0} com DISEC aprovado · ${metrics.published} publicado(s)`}
                   change="Ecossistema"
                   tone="blue"
                 />
@@ -773,7 +965,7 @@ function App() {
                   icon={ClipboardCheck}
                   label="Aguardando aprovação DISEC"
                   value={String(metrics.pendingApprovals ?? 0).padStart(2, "0")}
-                  foot="Avaliações concluídas sem aprovação administrativa"
+                  foot="Avaliações atuais concluídas sem aprovação administrativa"
                   change="Decisão do administrador"
                   tone="orange"
                 />
@@ -877,14 +1069,16 @@ function App() {
                 <div>
                   <h2>
                     {page === "ranking"
-                      ? "Ranking publicado"
+                      ? "Ranking administrativo"
                       : "Todas as startups"}{" "}
                     <span className="count">{filtered.length}</span>
                   </h2>
                   <p>
                     {page === "ranking"
-                      ? "Maturidade publicada · Consulte a versão de cada análise"
-                      : "Dados fictícios para explorar a plataforma"}
+                      ? "Todas as empresas autorizadas · posições somente para resultados elegíveis e publicados"
+                      : staticPreview
+                        ? "Dados fictícios para explorar a plataforma"
+                        : "Empresas cadastradas, inclusive as que ainda não possuem avaliação DISEC"}
                   </p>
                 </div>
                 {page === "ranking" && (
@@ -951,7 +1145,7 @@ function App() {
               {page === "ranking" && (
                 <RankingSummary
                   items={filtered}
-                  total={ranked.length}
+                  total={startups.length}
                   favorites={favorites}
                   selected={selected}
                   onSelect={setSelected}
@@ -1034,21 +1228,34 @@ function App() {
 
                         <div className="startup-card-bottom">
                           <Badge tone={s.disecApproved ? "green" : "blue"}>
-                            {s.disecApproved
+                            {s.evaluationLabel || (s.disecApproved
                               ? "DISEC aprovado"
                               : s.state === "PUBLICADA"
                                 ? "Publicada no histórico"
-                                : stateNames[s.state] || "Em avaliação"}
+                                : stateNames[s.state] || "Em avaliação")}
                           </Badge>
 
                           <strong>
                             {s.disecApproved
-                              ? `${s.disecApproved.result.final.toFixed(2)} pts DISEC`
+                              ? `${s.disecApproved.result.final.toFixed(2)} pts DISEC · v${s.disecApproved.methodVersion}${s.disecApproved.currentAnalysis ? "" : " · anterior"}`
                               : s.index != null
                                 ? `${s.index} pts (legado)`
                                 : "DISEC pendente"}
                           </strong>
                         </div>
+                        {page === "startups" && (
+                          <div className="startup-oversight">
+                            <span>
+                              Responsável: {s.responsible || "Não atribuído"}
+                            </span>
+                            <span>
+                              Origem: {s.campaignOrigin || "Cadastro administrativo"}
+                            </span>
+                            <span>
+                              Próxima ação: {s.nextAction || "Sem ação pendente"}
+                            </span>
+                          </div>
+                        )}
                       </button>
                       <button
                         className="startup-remove button secondary danger"
@@ -1074,11 +1281,22 @@ function App() {
                 <span>
                   {filtered.length}{" "}
                   {page === "ranking"
-                    ? "startups publicadas"
+                    ? "empresas autorizadas"
                     : "startups encontradas"}
                 </span>
-                <span>Dados demonstrativos · Novembro de 2026</span>
+                <span>
+                  {staticPreview
+                    ? "Dados demonstrativos · Novembro de 2026"
+                    : page === "ranking"
+                      ? "Cadastro completo autorizado; classificação somente após publicação"
+                      : "Cadastro e classificação são exibidos separadamente"}
+                </span>
               </div>
+              {page === "startups" &&
+                sessionInfo?.capabilities &&
+                canAction("workflow.read") && (
+                  <StaffOperations session={sessionInfo} focus="workflow" />
+                )}
             </section>
           )}
           {page === "analyses" && activeAnalysis && actor && (
@@ -1170,6 +1388,8 @@ function App() {
                             <CompanyAvatar s={s} />
                             <h3>{s.name}</h3>
                             <p>{s.sector}</p>
+                            <p>{s.evaluationLabel || stateNames[s.state]}</p>
+                            {s.disecApproved && !s.disecApproved.currentAnalysis && <small>Referência aprovada anterior · método v{s.disecApproved.methodVersion}</small>}
                             <div>
                               <span>
                                 <Clock3 size={12} /> {dateBR(s.date)}
@@ -1181,9 +1401,15 @@ function App() {
                     </section>
                   ))}
               </div>
+              {sessionInfo?.capabilities && (
+                <StaffOperations session={sessionInfo} focus="disec" />
+              )}
             </>
           )}
-          {page === "documents" && (
+          {page === "documents" && canOpenPage(sessionInfo, "documents") && sessionInfo?.capabilities && (
+            <StaffOperations session={sessionInfo} focus="documents" />
+          )}
+          {page === "documents" && !sessionInfo?.capabilities && (
             <section className="card">
               <div className="card-heading">
                 <div>
@@ -1274,36 +1500,21 @@ function App() {
           {page === "criteria" && (
             <CriteriaManager onDirtyChange={setAnalysisDirty} />
           )}
-          {page === "team" && (
-            <section className="card">
-              <div className="card-heading">
-                <div>
-                  <h2>Administrador do workspace</h2>
-                  <p>
-                    Somente o administrador está habilitado. Criação de usuários
-                    e outros perfis ficará para uma próxima etapa.
-                  </p>
-                </div>
-              </div>
-              <div className="team-row">
-                <span className="avatar">{userInitial(actor?.name)}</span>
-                <div>
-                  <strong>{actor?.name || "Carregando…"}</strong>
-                  <span>Administrador</span>
-                </div>
-                <Badge tone="green">Único perfil ativo</Badge>
-              </div>
-              <div className="section-note">
-                <ShieldCheck size={20} />
-                <div>
-                  <strong>Conta protegida</strong>
-                  <span>
-                    A remoção do administrador está indisponível para evitar
-                    perder o acesso ao workspace.
-                  </span>
-                </div>
-              </div>
-            </section>
+          {(page === "people" || page === "team") && sessionInfo?.capabilities && (
+            <AccessManager
+              key={actor?.id+":"+sessionInfo.authorizationVersion+":"+JSON.stringify(sessionInfo.activeContext)}
+              session={sessionInfo}
+              onRefresh={refreshWorkspace}
+            />
+          )}
+          {page === "campaigns" && sessionInfo?.capabilities && (
+            <>
+              <QuestionnaireBuilder session={sessionInfo} />
+              <CampaignManager session={sessionInfo} />
+            </>
+          )}
+          {page === "supervision" && sessionInfo?.capabilities && (
+            <StaffOperations session={sessionInfo} target={v2Target} focus="supervision" />
           )}
           {page === "audit" && (
             <section className="card">
@@ -1318,8 +1529,39 @@ function App() {
                 </div>
                 <ShieldCheck size={22} className="blue-text" />
               </div>
+              <div className="workbench-toolbar">
+                <input
+                  aria-label="Buscar no histórico de auditoria"
+                  placeholder="Buscar ação, responsável ou referência…"
+                  value={auditSearch}
+                  onChange={(event) => setAuditSearch(event.target.value)}
+                />
+                <select
+                  aria-label="Filtrar histórico por ação"
+                  value={auditAction}
+                  onChange={(event) => setAuditAction(event.target.value)}
+                >
+                  <option value="">Todas as ações</option>
+                  {[...new Set(auditRows.map((row) => row.action))]
+                    .sort()
+                    .map((action) => (
+                      <option key={action} value={action}>
+                        {action.replaceAll("_", " ")}
+                      </option>
+                    ))}
+                </select>
+                <span>{auditRows.length} eventos recentes</span>
+              </div>
               <div className="audit-list">
                 {auditRows
+                  .filter(
+                    (row) =>
+                      (!auditAction || row.action === auditAction) &&
+                      (!auditSearch ||
+                        foldText(
+                          `${row.action} ${row.actor_name || row.actor_id || ""} ${row.target || ""}`,
+                        ).includes(foldText(auditSearch))),
+                  )
                   .map((row) => [
                     new Date(row.created_at).toLocaleString("pt-BR"),
                     {
@@ -1332,20 +1574,54 @@ function App() {
                       FLAG_CREATED: "Alerta registrado",
                       FLAG_RESOLVED: "Alerta resolvido",
                       COMMENT_CREATED: "Comentário registrado",
+                      INVITATION_CREATED: "Convite criado",
+                      INVITATION_RESEND_REQUESTED: "Reenvio de convite solicitado",
+                      INVITATION_REVOKED: "Convite revogado",
+                      INVITATION_EXPIRATION_UPDATED: "Validade do convite alterada",
+                      ACTIVATION_PHRASE_CONFIGURED: "Palavra-chave de ativação configurada",
+                      ACTIVATION_PHRASE_REPLACED: "Palavra-chave de ativação substituída",
+                      ACTIVATION_PHRASE_REVOKED: "Palavra-chave de ativação revogada",
+                      ACTIVATION_PHRASE_LOCKED: "Palavra-chave de ativação bloqueada",
+                      ACTIVATION_PHRASE_VERIFIED: "Palavra-chave de ativação verificada",
+                      EMAIL_VERIFICATION_SENT: "Verificação de e-mail enviada",
+                      EMAIL_VERIFIED: "E-mail verificado",
+                      INVITATION_ACCEPTED: "Conta ativada por convite",
+                      ACCOUNT_PROVISIONED: "Conta provisionada",
+                      ACCOUNT_STATE_CHANGED: "Estado da conta alterado",
+                      ACCOUNT_ACCESS_UPDATED: "Prazo de acesso alterado",
+                      TEMPORARY_ACCESS_ENDED: "Acesso temporário encerrado",
+                      SESSIONS_REVOKED: "Sessões revogadas",
+                      ROLE_GRANTED: "Permissão concedida",
+                      ROLE_REVOKED: "Permissão revogada",
+                      PORTFOLIO_TRANSFERRED: "Carteira transferida",
+                      EVALUATOR_ASSIGNED: "Analista atribuído",
+                      REVIEWER_ASSIGNED: "Revisor independente atribuído",
+                      ADMISSION_DECIDED: "Decisão de admissão registrada",
+                      EVALUATION_REOPEN_REQUESTED: "Reavaliação solicitada",
+                      RESULT_PUBLISHED: "Resultado DISEC liberado",
                       REQUEST_DENIED: "Operação negada",
                       DEMO_SESSION_STARTED: "Sessão demonstrativa iniciada",
                     }[row.action] || row.action,
                     row.target,
-                    row.actor_name || row.actor_id,
+                    row.actor_name || row.actor_id || "Solicitante ainda não autenticado",
                     row.id,
+                    row.source,
                   ])
-                  .map(([t, n, d, a, eventId]) => (
+                  .map(([t, n, d, a, eventId, source]) => (
                     <div className="audit-row" key={eventId}>
                       <span className="audit-dot" />
                       <div>
                         <strong>{n}</strong>
-                        <p>{d}</p>
-                        <small>{a}</small>
+                        <p>
+                          {source === "SECURITY"
+                            ? "Evento de identidade e segurança"
+                            : "Evento operacional"}
+                        </p>
+                        <small>Responsável: {a}</small>
+                        <details>
+                          <summary>Referência técnica</summary>
+                          <code>{d}</code>
+                        </details>
                       </div>
                       <time>{t}</time>
                     </div>
@@ -1360,7 +1636,9 @@ function App() {
               O ranking indica maturidade auditada e não substitui a decisão do
               comitê.
             </span>
-            <Badge tone="neutral">Dados fictícios</Badge>
+            <Badge tone="neutral">
+              {staticPreview ? "Dados fictícios" : "Dados autorizados"}
+            </Badge>
           </div>
         </main>
       </div>
@@ -1678,6 +1956,7 @@ function RankingTable({
                     type="checkbox"
                     aria-label={"Comparar " + s.name}
                     checked={selected.includes(s.id)}
+                    disabled={!positions[s.id]}
                     onChange={() => onSelect(s.id)}
                   />
                 </td>
@@ -1708,10 +1987,10 @@ function RankingTable({
                 <span
                   className={
                     "position " +
-                    ((positions[s.id] || i + 1) === 1 ? "first" : "")
+                    (positions[s.id] === 1 ? "first" : "")
                   }
                 >
-                  {String(positions[s.id] || i + 1).padStart(2, "0")}
+                  {positions[s.id] ? String(positions[s.id]).padStart(2, "0") : "—"}
                 </span>
               </td>
               <td>
@@ -1720,6 +1999,8 @@ function RankingTable({
                   <span>
                     <strong>{s.name}</strong>
                     <small>{compact ? s.sector : s.city}</small>
+                    {!compact && <small>{s.evaluationLabel || stateNames[s.state] || "Sem avaliação"}{s.independentReviewPending ? " · Revisão independente pendente" : ""}</small>}
+                    {!compact && (s.rankingReference || s.disecApproved) && !(s.rankingReference || s.disecApproved).currentAnalysis && <small>Referência aprovada anterior · método v{(s.rankingReference || s.disecApproved).methodVersion}</small>}
                   </span>
                 </button>
               </td>
@@ -1727,15 +2008,16 @@ function RankingTable({
               <td>
                 <div className="score-cell">
                   <strong>
-                    {s.disecApproved?.result?.final != null
-                      ? s.disecApproved.result.final.toFixed(2)
+                    {(s.rankingReference || s.disecApproved)?.result?.final != null
+                      ? (s.rankingReference || s.disecApproved).result.final.toFixed(2)
                       : "—"}
                   </strong>
 
+                  {(s.rankingReference || s.disecApproved)?.methodVersion && <small>Método v{(s.rankingReference || s.disecApproved).methodVersion}</small>}
                   <span className="score-track">
                     <i
                       style={{
-                        width: `${s.disecApproved?.result?.final ?? 0}%`,
+                        width: `${(s.rankingReference || s.disecApproved)?.result?.final ?? 0}%`,
                       }}
                     />
                   </span>
@@ -1745,12 +2027,12 @@ function RankingTable({
               <td>
                 <strong style={{ color: "#12483F", fontWeight: 700 }}>
                   {String(
-                    s.disecApproved?.result?.status || "Trilha indisponível",
+                    (s.rankingReference || s.disecApproved)?.result?.status || "Trilha indisponível",
                   )}
                 </strong>
               </td>
 
-              {!compact && <td>{dateBR(s.date)}</td>}
+              {!compact && <td>{dateBR((s.rankingReference || s.disecApproved)?.publishedAt)}</td>}
               <td>
                 <button
                   className="icon-button"
@@ -1996,7 +2278,7 @@ function Detail({ s, profile }) {
         </>
       ) : tab === "Pontos fortes" ? (
         <div className="strengths">
-          {s.strengths.map((t) => (
+          {(s.strengths || []).map((t) => (
             <p key={t}>
               <Check size={18} />
               {t}
@@ -2026,8 +2308,10 @@ function InfoContent({ type }) {
   const map = {
     privacy: [
       "Privacidade desde o início",
-      "Esta demonstração utiliza somente dados fictícios e apenas o Administrador está disponível. Na aplicação local, cadastros, avaliações e arquivamento são persistidos no PostgreSQL. No site hospedado, remover e restaurar exemplos afeta somente este navegador. O login OIDC de produção ainda não foi integrado.",
-      "A versão de produção requer autenticação OIDC, autorização no servidor, RLS, auditoria, criptografia e políticas de retenção. Não envie dados pessoais ou de pacientes.",
+      staticPreview
+        ? "Esta demonstração utiliza somente dados fictícios e alterações locais afetam apenas este navegador."
+        : "A sessão usa autenticação integrada, autorização por capacidade, RLS, auditoria e políticas de retenção. Cada perfil visualiza somente os recursos autorizados.",
+      "Não envie dados de pacientes. Use somente informações empresariais necessárias e autorizadas.",
     ],
     governance: [
       "Critérios versionados, decisões rastreáveis",
@@ -2036,8 +2320,10 @@ function InfoContent({ type }) {
     ],
     "document-help": [
       "Proteção em todas as etapas",
-      "Em produção, cada documento deve passar por validação de assinatura, limites de tamanho, varredura antimalware e extração isolada antes de ficar disponível.",
-      "Esta versão não aceita uploads nem contém documentos reais. Dados de pacientes são proibidos. Downloads de originais exigirão autorização e URL temporária.",
+      "Cada documento passa por limites de tamanho e tipo, armazenamento privado, inspeção antimalware e autorização no download.",
+      staticPreview
+        ? "A demonstração não aceita uploads reais."
+        : "O envio falha de forma fechada quando o serviço de inspeção não está disponível. Dados de pacientes são proibidos.",
     ],
     journey: [
       "Uma jornada baseada em evidências",
@@ -2067,4 +2353,4 @@ function InfoContent({ type }) {
   );
 }
 
-createRoot(document.getElementById("root")).render(<App />);
+createRoot(document.getElementById("root")).render(<><App /><SecurityDialogs /></>);

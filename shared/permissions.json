@@ -1,0 +1,520 @@
+[
+  {
+    "action": "startup.read",
+    "scope": "STARTUP",
+    "context": "INTERNAL",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "startup.create",
+    "scope": "STARTUP",
+    "context": "INTERNAL",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "evaluation.create",
+    "scope": "STARTUP",
+    "context": "INTERNAL",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "evaluation.read",
+    "scope": "STARTUP",
+    "context": "INTERNAL",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "evaluation.triage",
+    "scope": "STARTUP",
+    "context": "INTERNAL",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "evaluation.edit",
+    "scope": "STARTUP",
+    "context": "INTERNAL",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "evaluation.flag",
+    "scope": "STARTUP",
+    "context": "INTERNAL",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "evaluation.comment",
+    "scope": "STARTUP",
+    "context": "INTERNAL",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "evaluation.disec.edit",
+    "scope": "STARTUP",
+    "context": "INTERNAL",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "evaluation.submit_review",
+    "scope": "STARTUP",
+    "context": "INTERNAL",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "evaluation.review",
+    "scope": "STARTUP",
+    "context": "INTERNAL",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "evaluation.reopen",
+    "scope": "STARTUP",
+    "context": "INTERNAL",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "ranking.read",
+    "scope": "STARTUP",
+    "context": "INTERNAL",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "reports.read",
+    "scope": "STARTUP",
+    "context": "INTERNAL",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "retention.read",
+    "scope": "STARTUP",
+    "context": "INTERNAL",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "retention.archive",
+    "scope": "STARTUP",
+    "context": "INTERNAL",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "retention.delete",
+    "scope": "STARTUP",
+    "context": "INTERNAL",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "retention.restore",
+    "scope": "STARTUP",
+    "context": "INTERNAL",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "workflow.read",
+    "scope": "STARTUP",
+    "context": "INTERNAL",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "workflow.manage",
+    "scope": "STARTUP",
+    "context": "INTERNAL",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "document.read",
+    "scope": "STARTUP",
+    "context": "INTERNAL",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "document.request",
+    "scope": "STARTUP",
+    "context": "INTERNAL",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "document.review",
+    "scope": "STARTUP",
+    "context": "INTERNAL",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "captacao.read",
+    "scope": "STARTUP",
+    "context": "INTERNAL",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "captacao.triage",
+    "scope": "STARTUP",
+    "context": "INTERNAL",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "startup.analysis.create",
+    "scope": "GLOBAL",
+    "context": "INTERNAL",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "registry.lookup",
+    "scope": "STARTUP",
+    "context": "INTERNAL",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "criteria.read",
+    "scope": "STARTUP",
+    "context": "INTERNAL",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "methodology.read",
+    "scope": "STARTUP",
+    "context": "INTERNAL",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "methodology.simulate",
+    "scope": "GLOBAL",
+    "context": "INTERNAL",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "evaluation.approve",
+    "scope": "STARTUP",
+    "context": "INTERNAL",
+    "critical": true,
+    "delegable": true
+  },
+  {
+    "action": "retention.purge",
+    "scope": "STARTUP",
+    "context": "INTERNAL",
+    "critical": true,
+    "delegable": true
+  },
+  {
+    "action": "criteria.manage",
+    "scope": "GLOBAL",
+    "context": "INTERNAL",
+    "critical": true,
+    "delegable": true
+  },
+  {
+    "action": "methodology.manage",
+    "scope": "GLOBAL",
+    "context": "INTERNAL",
+    "critical": true,
+    "delegable": true
+  },
+  {
+    "action": "audit.export",
+    "scope": "GLOBAL",
+    "context": "INTERNAL",
+    "critical": true,
+    "delegable": true
+  },
+  {
+    "action": "audit.read",
+    "scope": "GLOBAL",
+    "context": "INTERNAL",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "environment.read",
+    "scope": "GLOBAL",
+    "context": "INTERNAL",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "account.read",
+    "scope": "GLOBAL",
+    "context": "INTERNAL",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "team.manage",
+    "scope": "GLOBAL",
+    "context": "INTERNAL",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "questionnaire.read",
+    "scope": "GLOBAL",
+    "context": "INTERNAL",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "questionnaire.manage",
+    "scope": "GLOBAL",
+    "context": "INTERNAL",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "questionnaire.library",
+    "scope": "GLOBAL",
+    "context": "INTERNAL",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "captacao.metrics",
+    "scope": "GLOBAL",
+    "context": "INTERNAL",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "account.status",
+    "scope": "STARTUP",
+    "context": "INTERNAL",
+    "critical": true,
+    "delegable": true
+  },
+  {
+    "action": "account.sessions.revoke",
+    "scope": "STARTUP",
+    "context": "INTERNAL",
+    "critical": true,
+    "delegable": true
+  },
+  {
+    "action": "invitation.create",
+    "scope": "STARTUP",
+    "context": "INTERNAL",
+    "critical": true,
+    "delegable": true
+  },
+  {
+    "action": "invitation.resend",
+    "scope": "STARTUP",
+    "context": "INTERNAL",
+    "critical": true,
+    "delegable": true
+  },
+  {
+    "action": "invitation.revoke",
+    "scope": "STARTUP",
+    "context": "INTERNAL",
+    "critical": true,
+    "delegable": true
+  },
+  {
+    "action": "role.grant",
+    "scope": "STARTUP",
+    "context": "INTERNAL",
+    "critical": true,
+    "delegable": true
+  },
+  {
+    "action": "role.revoke",
+    "scope": "STARTUP",
+    "context": "INTERNAL",
+    "critical": true,
+    "delegable": true
+  },
+  {
+    "action": "membership.manage",
+    "scope": "STARTUP",
+    "context": "INTERNAL",
+    "critical": true,
+    "delegable": true
+  },
+  {
+    "action": "superadmin.manage",
+    "scope": "GLOBAL",
+    "context": "INTERNAL",
+    "critical": true,
+    "delegable": false
+  },
+  {
+    "action": "principal.manage",
+    "scope": "GLOBAL",
+    "context": "INTERNAL",
+    "critical": true,
+    "delegable": false
+  },
+  {
+    "action": "questionnaire.publish",
+    "scope": "GLOBAL",
+    "context": "INTERNAL",
+    "critical": true,
+    "delegable": true
+  },
+  {
+    "action": "enterprise.profile.read",
+    "scope": "STARTUP",
+    "context": "ENTERPRISE",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "enterprise.profile.write",
+    "scope": "STARTUP",
+    "context": "ENTERPRISE",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "enterprise.submission.read",
+    "scope": "STARTUP",
+    "context": "ENTERPRISE",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "enterprise.submission.write",
+    "scope": "STARTUP",
+    "context": "ENTERPRISE",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "enterprise.document.read",
+    "scope": "STARTUP",
+    "context": "ENTERPRISE",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "enterprise.document.write",
+    "scope": "STARTUP",
+    "context": "ENTERPRISE",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "enterprise.workflow.read",
+    "scope": "STARTUP",
+    "context": "ENTERPRISE",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "enterprise.workflow.write",
+    "scope": "STARTUP",
+    "context": "ENTERPRISE",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "enterprise.results.read",
+    "scope": "STARTUP",
+    "context": "ENTERPRISE",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "enterprise.collaborator.manage",
+    "scope": "STARTUP",
+    "context": "ENTERPRISE",
+    "critical": true,
+    "delegable": true
+  },
+  {
+    "action": "evaluation.publish",
+    "scope": "STARTUP",
+    "context": "INTERNAL",
+    "critical": true,
+    "delegable": true
+  },
+  {
+    "action": "captacao.assign",
+    "scope": "STARTUP",
+    "context": "INTERNAL",
+    "critical": true,
+    "delegable": true
+  },
+  {
+    "action": "captacao.decide",
+    "scope": "STARTUP",
+    "context": "INTERNAL",
+    "critical": true,
+    "delegable": true
+  },
+  {
+    "action": "enterprise.evaluation.request",
+    "scope": "STARTUP",
+    "context": "ENTERPRISE",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "enterprise.meeting.schedule",
+    "scope": "STARTUP",
+    "context": "ENTERPRISE",
+    "critical": false,
+    "delegable": true
+  },
+  {
+    "action": "startup.profile.write",
+    "context": "INTERNAL",
+    "critical": false,
+    "delegable": true,
+    "scope": "STARTUP"
+  },
+  {
+    "action": "enterprise.fields.read",
+    "context": "ENTERPRISE",
+    "critical": false,
+    "delegable": true,
+    "scope": "STARTUP"
+  },
+  {
+    "action": "enterprise.fields.write",
+    "context": "ENTERPRISE",
+    "critical": false,
+    "delegable": true,
+    "scope": "STARTUP"
+  },
+  {
+    "action": "account.review",
+    "scope": "GLOBAL",
+    "context": "INTERNAL",
+    "critical": true,
+    "delegable": false
+  },
+  {
+    "action": "account.recovery.request",
+    "scope": "GLOBAL",
+    "context": "INTERNAL",
+    "critical": true,
+    "delegable": true
+  }
+]

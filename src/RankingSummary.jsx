@@ -39,14 +39,14 @@ export default function RankingSummary({
         s.maturity,
         ...dimensionNames.map((_, i) => s.dimensions?.[i] ?? ""),
         s.flags || 0,
-        s.date,
+        (s.rankingReference || s.disecApproved)?.publishedAt || "",
       ]),
     );
   }
   return (
     <div className="ranking-summary">
       <div>
-        <span className="section-kicker">RANKING PUBLICADO</span>
+        <span className="section-kicker">EMPRESAS E CLASSIFICAÇÃO</span>
         <strong>
           {items.length} de {total} startups nesta seleção
         </strong>
@@ -59,8 +59,8 @@ export default function RankingSummary({
       <div>
         <button
           className="button secondary"
-          disabled={items.length < 2}
-          onClick={() => onSelect(items.slice(0, 3).map((s) => s.id))}
+          disabled={items.filter(s=>positions[s.id]).length < 2}
+          onClick={() => onSelect(items.filter(s=>positions[s.id]).slice(0, 3).map((s) => s.id))}
         >
           <Layers3 size={15} />
           Selecionar primeiras para comparar

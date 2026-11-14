@@ -12,7 +12,10 @@ services:
 
     environment:
       NODE_ENV: development
-      DEMO_MODE: "true"
+      DEMO_MODE: "false"
+      AUTH_MODE: admin
+      ADTIS_V2_ENABLED: ${ADTIS_V2_ENABLED:-false}
+      DB_AUTH_PASSWORD: ${DB_AUTH_PASSWORD:?Senha do serviço de autenticação obrigatória}
       DB_HOST: db
       DB_PORT: "5432"
       DB_NAME: adtis
@@ -40,6 +43,7 @@ services:
       DB_HOST: db
       DB_PORT: "5432"
       DB_NAME: adtis
+      DB_AUTH_PASSWORD: ${DB_AUTH_PASSWORD:?Senha do serviço de autenticação obrigatória}
       DB_ADMIN_USER: postgres
       DB_ADMIN_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Senha administrativa obrigatória}
       DB_APP_PASSWORD: ${DB_APP_PASSWORD:?Senha da API obrigatória}

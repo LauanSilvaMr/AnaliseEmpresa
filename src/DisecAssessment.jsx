@@ -15,6 +15,7 @@ import {
 } from "../shared/disec-method.mjs";
 import DisecResult from "./DisecResult";
 export default function DisecAssessment({ analysis, actor, onDirtyChange }) {
+  const allowed=action=>actor.capabilities?actor.capabilities.some(c=>c.action===action && (c.scope.type==='GLOBAL'||c.scope.id===analysis.startup_id)):actor.role==='ADMIN';
   const [data, setData] = useState(null),
     [selected, setSelected] = useState(""),
     [payload, setPayload] = useState(null),
@@ -159,7 +160,7 @@ export default function DisecAssessment({ analysis, actor, onDirtyChange }) {
   // Aprova uma avaliação concluída.
   // A API verifica o papel do administrador e registra a auditoria.
   async function approveEvaluation() {
-    if (!row?.completed_at || actor.role !== "ADMIN") return;
+    if (!row?.completed_at || !allowed('evaluation.approve')) return;
 
     const justification = approvalReason.trim();
 
@@ -363,7 +364,7 @@ export default function DisecAssessment({ analysis, actor, onDirtyChange }) {
                           <strong>Status:</strong> Aguardando aprovação
                         </p>
 
-                        {actor.role === "ADMIN" ? (
+                        {allowed('evaluation.approve') ? (
                           <>
                             <label>
                               Justificativa da aprovação

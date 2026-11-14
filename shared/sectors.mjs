@@ -104,6 +104,10 @@ export const sectorNames = [
   "Serviços profissionais",
   "Software e aplicativos",
   "Sustentabilidade e impacto social",
+  "Terceiro Setor",
+  "Organizações da sociedade civil",
+  "Cooperativismo e economia solidária",
+  "Filantropia e investimento social",
   "Tecnologia assistiva",
   "Tecnologia da informação",
   "Telecomunicações e conectividade",
@@ -114,6 +118,7 @@ export const sectorNames = [
   "Veterinária e saúde animal",
 ].sort(sectorCollator.compare);
 const aliases = {
+  "Terceiro Setor": "ong ongs osc associacao fundacao sem fins lucrativos nonprofit terceiro setor",
   "Agricultura e agronegócio": "agtech agro agricultura agronegocio",
   "Saúde digital": "healthtech ehealth saude digital",
   Medtech: "tecnologia medica equipamentos hospitalares",

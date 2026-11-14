@@ -66,11 +66,11 @@ export function evaluateTriage(
       "Responsável e e-mail informados",
       profile.contactName && profile.email,
     ),
-    checked(
+    ...(profile.summaryMode === "OMITTED" && !profile.summary ? [] : [checked(
       "DESCRIPTION",
       "Descrição da solução completa",
       (profile.summary || "").length >= 30,
-    ),
+    )]),
     checked("STAGE", "Estágio do negócio informado", profile.stage),
     checked(
       "CNAE",

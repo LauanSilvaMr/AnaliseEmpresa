@@ -94,15 +94,16 @@ export default function Assessment({
     addEventListener("beforeunload", listener);
     return () => removeEventListener("beforeunload", listener);
   }, [dirty, triageDirty]);
-  const canEdit =
+  const allowed=action=>!actor.capabilities || actor.capabilities.some(c=>c.action===action && (c.scope.type==='GLOBAL'||c.scope.id===analysis?.startup_id));
+  const canEdit = allowed('evaluation.edit') &&
     !analysis?.archived_at &&
     analysis?.assigned_to === actor.id &&
     analysis?.state === "EM_AUDITORIA";
-  const canTriage =
+  const canTriage = allowed('evaluation.triage') &&
     !analysis?.archived_at &&
     analysis?.assigned_to === actor.id &&
     analysis?.state === "EM_TRIAGEM";
-  const canReview =
+  const canReview = allowed('evaluation.review') &&
     !analysis?.archived_at &&
     analysis?.assigned_to !== actor.id &&
     analysis?.state === "EM_REVISAO";

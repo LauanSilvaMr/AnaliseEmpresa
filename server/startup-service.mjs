@@ -1,0 +1,105 @@
+import { randomUUID } from "node:crypto";
+import { shape,text,event } from "./repository.mjs";
+import { insist } from "./domain.mjs";
+import { validateLegalIdentity } from "./legal-identity.mjs";
+import { cleanProfile,preTriage,resolveLookup } from "./startup-onboarding.mjs";
+import { normalizeSector } from "../shared/sectors.mjs";
+export async function createStartup(c,actor,body,requestId) {
+
+              shape(body, [
+                "name",
+                "sector",
+                "city",
+                "documentType",
+                "document",
+                "profile",
+                "lookupToken",
+              ]);
+              const identity = validateLegalIdentity(
+                body.documentType,
+                body.document,
+              );
+              const profile = cleanProfile(body.profile);
+              if (body.profile)
+                insist(
+                  profile.contactName &&
+                    profile.email &&
+                    profile.stage &&
+                    (profile.summary.length >= 30 || profile.summaryMode === "OMITTED"),
+                  422,
+                  "PROFILE_INCOMPLETE",
+                  "Informe responsável, e-mail e estágio. Descreva o problema ou selecione explicitamente a opção de não informar agora.",
+                );
+              const registry = resolveLookup(
+                body.lookupToken,
+                identity,
+                actor.id,
+              );
+              const onboarding = {
+                ...profile,
+                registry,
+                preTriage: preTriage(identity.type, profile, registry),
+              };
+              const name = text(body.name, "Nome", 80),
+                city = text(body.city, "Cidade", 80),
+                sector = normalizeSector(body.sector);
+              insist(
+                sector,
+                422,
+                "INVALID_SECTOR",
+                "Selecione ou informe um setor válido de até 80 caracteres.",
+              );
+              await c.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
+                "identity:" + identity.type + ":" + identity.document,
+              ]);
+              insist(
+                !(
+                  await c.query(
+                    "SELECT 1 FROM startup_legal_identity li JOIN startup s ON s.id=li.startup_id WHERE li.document_type=$1 AND li.document_value=$2 AND startup_identity_reserved(s)",
+                    [identity.type, identity.document],
+                  )
+                ).rowCount,
+                409,
+                "DOCUMENT_ALREADY_REGISTERED",
+                "Este documento já possui um cadastro ativo ou arquivado no prazo. Cópias na Lixeira ou no Baú não impedem novos cadastros.",
+              );
+              const id = randomUUID(),
+                aid = randomUUID();
+              const payload = {
+                initials: name
+                  .split(/\s+/)
+                  .map((w) => w[0])
+                  .join("")
+                  .slice(0, 2)
+                  .toUpperCase(),
+                color: "blue",
+                state: "EM_TRIAGEM",
+                index: null,
+                dimensions: [],
+                flags: 0,
+                date: new Date().toISOString().slice(0, 10),
+              };
+              await c.query(
+                "INSERT INTO startup(id,name,sector,city,payload) VALUES($1,$2,$3,$4,$5)",
+                [id, name, sector, city, payload],
+              );
+              const criteria=(await c.query(actor.v2 ? "SELECT identity.latest_criteria() version" : "SELECT version FROM criteria_catalog ORDER BY revision DESC LIMIT 1")).rows[0]?.version;
+              insist(criteria,503,"CRITERIA_REQUIRED","Configure um catálogo de critérios antes de cadastrar uma empresa.");
+              await c.query(
+                "INSERT INTO analysis(id,startup_id,assigned_to,criteria_version) VALUES($1,$2,$3,$4)",
+                [aid, id, actor.id, criteria],
+              );
+              await c.query(
+                "INSERT INTO startup_legal_identity(startup_id,document_type,document_value,profile) VALUES($1,$2,$3,$4)",
+                [id, identity.type, identity.document, onboarding],
+              );
+              await event(c, actor, "STARTUP_CREATED", id, requestId, null, {
+                name,
+                sector,
+                city,
+                analysisId: aid,
+                documentType: identity.type,
+                formatValidated: true,
+              });
+              return { status: 201, data: { id, analysisId: aid } };
+}

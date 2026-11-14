@@ -10,3 +10,24 @@ work/
 
 .env.docker
 /backups/
+
+# Segredos locais; modelos de configuração continuam publicáveis.
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Arquivos acidentais e artefatos locais de inspeção/homologação.
+/INVITE
+/access_expiration
+/parent_expiration
+/activationPolicy
+/.taste-skill/
+/docs/testes-isolados/
+/docs/auditoria-contas-*/
+/docs/auditoria-final-*/
+/docs/continuacao-*/
+/docs/melhoria-acesso-*/
+/docs/reconstrucao-*/
+/docs/ADTIS-2.0-*.json
+/docs/ADTIS-2.0-*.png

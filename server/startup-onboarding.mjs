@@ -33,7 +33,7 @@ export function cleanProfile(input = {}) {
       typeof input === "object" &&
       !Array.isArray(input) &&
       Object.keys(input).every(
-        (k) => Object.hasOwn(fields, k) || k === "supportingFiles",
+        (k) => Object.hasOwn(fields, k) || ["supportingFiles", "summaryOmitted", "summaryMode"].includes(k),
       ),
     422,
     "INVALID_PROFILE",
@@ -50,6 +50,12 @@ export function cleanProfile(input = {}) {
     );
     p[k] = v.trim();
   }
+  if (input.summaryOmitted !== undefined) insist(typeof input.summaryOmitted === "boolean",422,"INVALID_PROFILE","Opção de descrição inválida.");
+  if (input.summaryMode !== undefined) insist(["DESCRIBED","OMITTED"].includes(input.summaryMode),422,"INVALID_PROFILE","Opção de descrição inválida.");
+  if (input.summaryOmitted === true || input.summaryMode === "OMITTED") {
+    insist(!p.summary,422,"INVALID_PROFILE","Remova a descrição ao optar por não informá-la.");
+    p.summaryMode="OMITTED";
+  } else if(input.summaryMode === "DESCRIBED") p.summaryMode="DESCRIBED";
   if (input.supportingFiles !== undefined) {
     try {
       p.supportingFiles = validateFileMetadata(input.supportingFiles);

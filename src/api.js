@@ -19,8 +19,30 @@ export const staticPreview = import.meta.env.VITE_STATIC_DEMO === "true";
 let previewArchive;
 // Renova apenas sessões demonstrativas expiradas, nunca contas revogadas.
 // Uma única renovação atende requisições simultâneas e preserva a chave de gravação.
+// Non-secret selector only. Session tokens remain exclusively in HttpOnly cookies.
+const selectorKey = "adtis-account-tab-v1";
+let selectedAccount = "legacy";
+try { const saved = globalThis.sessionStorage?.getItem(selectorKey); if (saved === "legacy" || /^[a-f0-9]{32}$/.test(saved || "")) selectedAccount = saved; } catch {}
+export const currentAccount = () => selectedAccount;
+export function selectAccount(slot) {
+  if (slot !== "legacy" && !/^[a-f0-9]{32}$/.test(slot || "")) throw new Error("Seleção de conta inválida.");
+  authenticationEpoch++;
+  selectedAccount = slot;
+  sessionProfile = null;
+  try { globalThis.sessionStorage?.setItem(selectorKey, slot); } catch {}
+}
+export function detachAccount() { selectAccount(generateUUID().replaceAll("-", "")); }
+export function accountURL(path) {
+  const url = new URL(path, globalThis.location?.origin || "http://localhost");
+  url.searchParams.set("account", selectedAccount);
+  return url.pathname + url.search + url.hash;
+}
 let sessionProfile = null;
+let authenticationEpoch = 0;
 let sessionRenewal = null;
+let confirmRecent;
+let recentRequest;
+export function registerRecentConfirmation(handler) {confirmRecent=handler;return ()=>{confirmRecent=undefined;};}
 export async function reconnectSession() {
   if (!sessionProfile)
     throw new ApiError(
@@ -369,6 +391,7 @@ export async function api(path, options = {}) {
       404,
     );
   }
+  const requestEpoch = authenticationEpoch;
   const method = options.method || "GET";
   const requestKey = options.key || generateUUID();
   let response;
@@ -381,6 +404,7 @@ export async function api(path, options = {}) {
         ...(!["GET", "HEAD"].includes(method) && path !== "/demo/session"
           ? { "Idempotency-Key": requestKey }
           : {}),
+        "X-ADTIS-Account": options.account || selectedAccount,
         ...options.headers,
       },
       ...(options.body ? { body: JSON.stringify(options.body) } : {}),
@@ -402,6 +426,7 @@ export async function api(path, options = {}) {
       response.status,
     );
   }
+  if (requestEpoch !== authenticationEpoch) throw new ApiError("A sessão mudou. Reabra a ação com a conta atual.", "SESSION_CHANGED", 401);
   if (
     response.status === 401 &&
     data.code === "SESSION_REQUIRED" &&
@@ -413,11 +438,21 @@ export async function api(path, options = {}) {
     return api(path, { ...options, key: requestKey, reconnected: true });
   }
   if (!response.ok)
+    {
+      if(response.status===403 && data.code==='REAUTH_REQUIRED' && !options.reauthenticated && confirmRecent) {
+        recentRequest ||= Promise.resolve().then(()=>confirmRecent()).finally(()=>{recentRequest=null;});
+        await recentRequest;
+        if (requestEpoch !== authenticationEpoch) throw new ApiError("A sessão mudou. Reabra a ação com a conta atual.", "SESSION_CHANGED", 401);
+        return api(path,{...options,key:requestKey,reauthenticated:true});
+      }
+      if(response.status===403 && path!=='/session') globalThis.dispatchEvent?.(new CustomEvent('adtis:authorization-changed'));
+      if(response.status===401 && !path.startsWith('/auth/') && path!=='/session') globalThis.dispatchEvent?.(new CustomEvent('adtis:session-required'));
     throw new ApiError(
       data.detail || "Não foi possível concluir a operação.",
       data.code,
       response.status,
     );
+    }
   return data;
 }
 export async function startSession(profile) {
@@ -430,10 +465,15 @@ export async function startSession(profile) {
 }
 
 export async function loginAdmin(username, password) {
+  authenticationEpoch++;
   sessionProfile = null;
-  return api("/auth/login", { method: "POST", body: { username, password } });
+  const slot = generateUUID().replaceAll("-", "");
+  const result = await api("/auth/login", { method: "POST", body: { username, password }, account: slot });
+  selectAccount(slot);
+  return result;
 }
 export async function logoutAdmin() {
+  authenticationEpoch++;
   sessionProfile = null;
   return api("/auth/logout", { method: "POST" });
 }

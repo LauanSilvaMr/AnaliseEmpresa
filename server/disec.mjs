@@ -115,7 +115,7 @@ export async function handleDisec({
 }) {
   // Somente perfis internos podem acessar a avaliação DISEC.
   insist(
-    ["ADMIN", "ANALISTA"].includes(actor.role),
+    actor.v2 || ["ADMIN", "ANALISTA"].includes(actor.role),
     403,
     "FORBIDDEN",
     "Avaliações internas exigem perfil de analista ou administrador.",
@@ -246,7 +246,7 @@ export async function handleDisec({
   // Não grava avaliações no banco.
   if (path === "/api/disec/simulate") {
     insist(
-      actor.role === "ADMIN",
+      (actor.v2 || actor.role === "ADMIN"),
       403,
       "ADMIN_ONLY",
       "Somente administrador pode simular metodologias.",
@@ -281,7 +281,7 @@ export async function handleDisec({
 
       if (path === "/api/disec/methods") {
         insist(
-          actor.role === "ADMIN",
+          (actor.v2 || actor.role === "ADMIN"),
           403,
           "ADMIN_ONLY",
           "Somente administrador altera a metodologia.",
@@ -296,6 +296,7 @@ export async function handleDisec({
         const config = checked(() =>
           validateMethod(body.config),
         );
+        if(actor.v2)insist(config.weights.maturity===40 && config.weights.alignment===40 && config.weights.readiness===20,422,'DISEC_WEIGHTS_REQUIRED','Os pesos institucionais devem permanecer em 40%, 40% e 20%.');
 
         const reason = text(
           body.reason,
@@ -365,7 +366,7 @@ export async function handleDisec({
       if (approvalMatch) {
         // Somente o administrador poderá aprovar.
         insist(
-          actor.role === "ADMIN",
+          (actor.v2 || actor.role === "ADMIN"),
           403,
           "ADMIN_ONLY",
           "Somente o administrador pode aprovar uma avaliação DISEC.",

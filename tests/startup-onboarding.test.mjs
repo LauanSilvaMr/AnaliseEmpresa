@@ -1,3 +1,4 @@
+import { evaluateTriage } from "../shared/triage.mjs";
 /**
  * GUIA DE LEITURA — tests/startup-onboarding.test.mjs
  * Função: Verificações de regressão: valida contatos e URLs e distingue impedimentos de pendências.
@@ -178,3 +179,6 @@ test("situação numérica e CNAE com zero inicial são interpretados sem invent
     "2024-02-29",
   );
 });
+
+// The opt-out must be explicit; legal documentary checks stay independent.
+test("descrição omitida exige opção explícita e anexos opcionais não criam pendências",()=>{const base={contactName:"Responsável",email:"pessoa@example.invalid",stage:"Validação"};const omitted=cleanProfile({...base,summaryOmitted:true});assert.equal(omitted.summaryMode,"OMITTED");const without=evaluateTriage("CPF",base);const skipped=evaluateTriage("CPF",omitted);assert.equal(without.checks.some(c=>c.code==="DESCRIPTION"&&!c.ok),true);assert.equal(skipped.checks.some(c=>c.code==="DESCRIPTION"),false);assert.equal(evaluateTriage("CPF",{...omitted,supportingFiles:[]}).pendingCount,skipped.pendingCount);assert.throws(()=>cleanProfile({...base,summaryOmitted:"true"}));});

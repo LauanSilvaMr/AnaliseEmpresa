@@ -7,6 +7,7 @@
  * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
  */
 import { foldText } from "../shared/workbench.mjs";
+import { api } from "./api.js";
 import { downloadCsv } from "./csv";
 import React, { useState, useEffect } from "react";
 import {
@@ -27,21 +28,25 @@ import {
   pendingStartups,
 } from "./workspace";
 export function usePreference(key, fallback, validate) {
-  const [value, setValue] = useState(() => {
+  const read = () => {
     try {
       return readPreference(key, fallback, validate, window.localStorage);
     } catch {
       return fallback;
     }
-  });
+  };
+  const [state, setState] = useState(() => ({key,value:read()}));
+  const value=state.key===key?state.value:read();
+  useEffect(()=>{if(state.key!==key)setState({key,value:read()});},[key]);
   useEffect(() => {
+    if(state.key!==key)return;
     try {
       window.localStorage.setItem(key, JSON.stringify(value));
     } catch {
       /* App remains usable when storage is blocked. */
     }
-  }, [key, value]);
-  return [value, setValue];
+  }, [key, state]);
+  return [value, update=>setState(previous=>({key,value:typeof update==='function'?update(previous.key===key?previous.value:read()):update}))];
 }
 export function RankingTools({
   filters,
@@ -262,22 +267,109 @@ export function FollowUp({ items, canEdit, onRanking, onPending, favorites }) {
     </section>
   );
 }
-export function PendingPanel({ items, onOpen }) {
-  const [stage, setStage] = useState("all"),
+export function PendingPanel({ items, onOpen, onNavigate }) {
+  const [type, setType] = useState("all"),
     [search, setSearch] = useState(""),
-    [onlyImpediments, setOnlyImpediments] = useState(false);
-  const pending = pendingStartups(items),
-    visible = pending.filter(
-      (s) =>
-        (stage === "all" || s.state === stage) &&
-        foldText(s.name + " " + s.sector).includes(foldText(search)) &&
-        (!onlyImpediments ||
-          s.triageSummary?.status === "IMPEDIMENTO_CADASTRAL"),
-    );
+    [severity, setSeverity] = useState("all"),
+    [responsible, setResponsible] = useState("all"),
+    [onlyImpediments, setOnlyImpediments] = useState(false),
+    [invitations, setInvitations] = useState([]);
+  useEffect(() => {
+    let active = true;
+    api("/identity/invitations")
+      .then((response) => active && setInvitations(response.items || []))
+      .catch(() => active && setInvitations([]));
+    return () => {
+      active = false;
+    };
+  }, []);
   const actions = {
     EM_REVISAO: "Realizar revisão independente",
     EM_AUDITORIA: "Completar notas e evidências",
     EM_TRIAGEM: "Verificar cadastro e CNAE",
+  };
+  const legacy = pendingStartups(items).map((startup) => ({
+    id: `${startup.id}:legacy`,
+    type: startup.state,
+    label: actions[startup.state],
+    severity:
+      startup.triageSummary?.status === "IMPEDIMENTO_CADASTRAL"
+        ? "HIGH"
+        : "NORMAL",
+    blocking: startup.triageSummary?.status === "IMPEDIMENTO_CADASTRAL",
+    responsible: startup.responsible || null,
+    dueAt: startup.date || null,
+    route: "analyses",
+    startup,
+  }));
+  const operational = items.flatMap((startup) =>
+    (startup.pendingItems || []).map((pending) => ({ ...pending, startup })),
+  );
+  const invitationItems = invitations
+    .filter((invitation) => !invitation.consumed_at && !invitation.revoked_at)
+    .map((invitation) => ({
+      id: `${invitation.id}:invitation`,
+      type: "INVITATION",
+      label:
+        invitation.deliveryState === "FAILED"
+          ? "Falha na entrega do convite"
+          : invitation.phraseState === "LOCKED"
+            ? "Palavra-chave de ativação bloqueada"
+            : "Convite aguardando ativação",
+      severity:
+        invitation.deliveryState === "FAILED" || invitation.phraseState === "LOCKED"
+          ? "HIGH"
+          : new Date(invitation.expires_at).getTime() - Date.now() <= 86400000
+            ? "ATTENTION"
+            : "NORMAL",
+      blocking:
+        invitation.deliveryState === "FAILED" ||
+        ["LOCKED", "REVOKED", "EXPIRED", "MISSING"].includes(
+          invitation.phraseState,
+        ),
+      responsible: invitation.login,
+      dueAt: invitation.expires_at,
+      route: "people",
+      startup: null,
+    }));
+  const pending = operational.length
+    ? [...operational, ...invitationItems]
+    : [...legacy, ...invitationItems];
+  const types = [...new Set(pending.map((item) => item.type))].sort();
+  const responsibles = [
+    ...new Set(pending.map((item) => item.responsible).filter(Boolean)),
+  ].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const visible = pending.filter(
+    (item) =>
+      (type === "all" || item.type === type) &&
+      (severity === "all" || item.severity === severity) &&
+      (responsible === "all" || item.responsible === responsible) &&
+      foldText(
+        `${item.startup?.name || ""} ${item.startup?.sector || ""} ${item.label} ${item.responsible || ""}`,
+      ).includes(foldText(search)) &&
+      (!onlyImpediments || item.blocking),
+  );
+  const typeNames = {
+    CAPTURE: "Captação",
+    INTERVIEW: "Entrevista",
+    TRIAGE: "Triagem",
+    EVALUATION: "Avaliação",
+    REVIEW: "Revisão",
+    APPROVAL: "Aprovação",
+    PUBLICATION: "Liberação e publicação",
+    DOCUMENT: "Documentação",
+    REEVALUATION: "Reavaliação",
+    TASK: "Tarefa",
+    PLAN: "Plano",
+    MENTORING: "Mentoria",
+    INVITATION: "Convite e acesso",
+    EM_TRIAGEM: "Triagem",
+    EM_AUDITORIA: "Avaliação",
+    EM_REVISAO: "Revisão",
+  };
+  const safeDate = (value) => {
+    if (!value || Number.isNaN(new Date(value).getTime())) return "Sem prazo";
+    return dateBR(value);
   };
   return (
     <section className="card pending-panel">
@@ -287,20 +379,20 @@ export function PendingPanel({ items, onOpen }) {
             Próximas ações <span className="count">{pending.length}</span>
           </h2>
           <p>
-            Organizadas por etapa: revisão, auditoria e triagem. As permissões
-            da análise continuam valendo.
+            Dados operacionais de captação, DISEC, documentos, planos, tarefas,
+            mentorias, convites e prazos. As permissões de cada recurso continuam valendo.
           </p>
         </div>
         <label className="filter-select">
           <select
-            aria-label="Filtrar pendências por etapa"
-            value={stage}
-            onChange={(e) => setStage(e.target.value)}
+            aria-label="Filtrar pendências por tipo"
+            value={type}
+            onChange={(e) => setType(e.target.value)}
           >
-            <option value="all">Todas as etapas</option>
-            {Object.keys(actions).map((s) => (
-              <option key={s} value={s}>
-                {stateNames[s]}
+            <option value="all">Todos os tipos</option>
+            {types.map((value) => (
+              <option key={value} value={value}>
+                {typeNames[value] || value}
               </option>
             ))}
           </select>
@@ -321,6 +413,26 @@ export function PendingPanel({ items, onOpen }) {
           />
           Somente impedimentos
         </label>
+        <select
+          aria-label="Filtrar pendências por urgência"
+          value={severity}
+          onChange={(event) => setSeverity(event.target.value)}
+        >
+          <option value="all">Todas as urgências</option>
+          <option value="HIGH">Alta</option>
+          <option value="ATTENTION">Atenção</option>
+          <option value="NORMAL">Normal</option>
+        </select>
+        <select
+          aria-label="Filtrar pendências por responsável"
+          value={responsible}
+          onChange={(event) => setResponsible(event.target.value)}
+        >
+          <option value="all">Todos os responsáveis</option>
+          {responsibles.map((value) => (
+            <option key={value}>{value}</option>
+          ))}
+        </select>
         <button
           className="button secondary"
           disabled={!visible.length}
@@ -328,18 +440,22 @@ export function PendingPanel({ items, onOpen }) {
             downloadCsv(
               "adtis-pendencias.csv",
               [
-                "Startup",
+                "Empresa ou conta",
                 "Setor",
-                "Etapa",
-                "Situação da triagem",
-                "Pendências",
+                "Tipo",
+                "Situação",
+                "Urgência",
+                "Responsável",
+                "Prazo",
               ],
-              visible.map((s) => [
-                s.name,
-                s.sector,
-                s.state,
-                s.triageSummary?.status || "—",
-                s.triageSummary?.pendingCount ?? "—",
+              visible.map((item) => [
+                item.startup?.name || item.responsible || "Acesso",
+                item.startup?.sector || "—",
+                typeNames[item.type] || item.type,
+                item.label,
+                item.severity,
+                item.responsible || "Não atribuído",
+                item.dueAt || "",
               ]),
             )
           }
@@ -349,17 +465,28 @@ export function PendingPanel({ items, onOpen }) {
         <span>{visible.length} pendências</span>
       </div>
       {visible.length ? (
-        visible.map((s) => (
-          <button key={s.id} className="pending-item" onClick={() => onOpen(s)}>
-            <span className={"company-avatar " + s.color}>{s.initials}</span>
+        visible.map((item) => (
+          <button
+            key={item.id}
+            className="pending-item"
+            onClick={() =>
+              item.startup ? onOpen(item.startup) : onNavigate?.(item.route)
+            }
+          >
+            <span className={"company-avatar " + (item.startup?.color || "blue")}>
+              {item.startup?.initials || "AC"}
+            </span>
             <div>
-              <strong>{s.name}</strong>
-              <span>{actions[s.state]}</span>
+              <strong>{item.startup?.name || "Convite de acesso"}</strong>
+              <span>{item.label}</span>
+              <small>{item.responsible || "Responsável não atribuído"}</small>
             </div>
-            <span className="pending-stage">{stateNames[s.state]}</span>
+            <span className="pending-stage">
+              {typeNames[item.type] || item.type} · {item.blocking ? "Impeditivo" : "Informativo"}
+            </span>
             <span className="pending-date">
               <Clock3 size={14} />
-              {dateBR(s.date)}
+              {safeDate(item.dueAt)}
             </span>
             <ArrowRight size={17} />
           </button>

@@ -24,7 +24,7 @@ mkdirSync(dir, { recursive: true });
 if (!existsSync(envPath))
   writeFileSync(
     envPath,
-    `DB_HOST=localhost\nDB_PORT=55432\nDB_NAME=adtis\nDB_ADMIN_USER=adtis_bootstrap\nDB_ADMIN_PASSWORD=${randomBytes(32).toString("hex")}\nDB_APP_PASSWORD=${randomBytes(32).toString("hex")}\nDB_CA_PATH=.local/certs/server.crt\nDEMO_MODE=true\nAPI_PORT=3001\nAPP_ORIGIN=http://localhost:5173\n`,
+    `DB_HOST=localhost\nDB_PORT=55432\nDB_NAME=adtis\nDB_ADMIN_USER=adtis_bootstrap\nDB_ADMIN_PASSWORD=${randomBytes(32).toString("hex")}\nDB_APP_PASSWORD=${randomBytes(32).toString("hex")}\nDB_AUTH_PASSWORD=${randomBytes(32).toString("hex")}\nDB_CA_PATH=.local/certs/server.crt\nDEMO_MODE=true\nAPI_PORT=3001\nAPP_ORIGIN=http://localhost:5173\n`,
     { mode: 0o600 },
   );
 process.loadEnvFile(envPath);

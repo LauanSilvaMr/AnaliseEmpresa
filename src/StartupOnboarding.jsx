@@ -8,7 +8,7 @@
  */
 import OptionalFiles from "./OptionalFiles";
 import { formatPhone, formatCnae } from "../shared/input-masks.mjs";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   ArrowRight,
   Search,
@@ -31,7 +31,25 @@ export default function StartupOnboarding({ onSaved, onCancel }) {
     [lookupError, setLookupError] = useState(""),
     [retry, setRetry] = useState(0),
     [fileChecking, setFileChecking] = useState(false),
-    [files, setFiles] = useState([]);
+    [files, setFiles] = useState([]),
+    [summaryOmitted, setSummaryOmitted] = useState(false);
+  const registryFields = useRef({});
+  function changeDocument(next) {
+    const identity = (d) => d.type + ":" + (checkLegalDocument(d.type, d.value) || d.value);
+    if (identity(next) !== identity(doc)) {
+      const imported = registryFields.current;
+      registryFields.current = {};
+      setFields((previous) => ({
+        ...previous,
+        ...Object.fromEntries(Object.entries(imported)
+          .filter(([key, value]) => previous[key] === value)
+          .map(([key]) => [key, ""])),
+      }));
+      setLookup(null);
+      setLookupError("");
+    }
+    setDoc(next);
+  }
   const cnpj = doc.type === "CNPJ" && checkLegalDocument("CNPJ", doc.value);
   useEffect(() => {
     let active = true;
@@ -49,14 +67,15 @@ export default function StartupOnboarding({ onSaved, onCancel }) {
         if (!active) return;
         setLookup(data);
         const r = data.registry;
-        setFields((p) => ({
-          ...p,
-          name: p.name || r.tradeName || r.legalName.slice(0, 80),
+        const imported = {
+          name: r.tradeName || r.legalName.slice(0, 80),
           legalName: r.legalName,
           city: r.city + (r.state ? ", " + r.state : ""),
           state: r.state,
           foundationDate: r.foundationDate,
-        }));
+        };
+        registryFields.current = imported;
+        setFields((p) => ({ ...p, ...imported, name: p.name || imported.name }));
       } catch (e) {
         if (active) setLookupError(e.message);
       } finally {
@@ -71,7 +90,8 @@ export default function StartupOnboarding({ onSaved, onCancel }) {
   function input(name) {
     return {
       value: name === "phone" ? formatPhone(fields[name]) : fields[name] || "",
-      onChange: (e) =>
+      onChange: (e) => {
+        delete registryFields.current[name];
         setFields({
           ...fields,
           [name]:
@@ -80,7 +100,8 @@ export default function StartupOnboarding({ onSaved, onCancel }) {
               : name === "state"
                 ? e.target.value.toUpperCase()
                 : e.target.value,
-        }),
+        });
+      },
     };
   }
   async function submit(e) {
@@ -109,9 +130,10 @@ export default function StartupOnboarding({ onSaved, onCancel }) {
                 "stage",
                 "state",
                 "foundationDate",
-              ].map((k) => [k, fields[k] || ""]),
+              ].map((k) => [k, k === "summary" && summaryOmitted ? "" : fields[k] || ""]),
             ),
             supportingFiles: files,
+            summaryOmitted,
           },
         },
       });
@@ -140,7 +162,7 @@ export default function StartupOnboarding({ onSaved, onCancel }) {
           {error}
         </div>
       )}
-      <LegalDocumentFields disabled={busy} onDocumentChange={setDoc} />
+      <LegalDocumentFields disabled={busy} onDocumentChange={changeDocument} />
       {doc.type === "CNPJ" && (
         <label className="onboarding-auto">
           <input
@@ -256,10 +278,12 @@ export default function StartupOnboarding({ onSaved, onCancel }) {
             />
           </label>
         </div>
+        <label className="onboarding-auto"><input type="checkbox" checked={summaryOmitted} onChange={e=>setSummaryOmitted(e.target.checked)} />Não informar a descrição do problema neste cadastro</label>
         <label>
           Qual problema a solução resolve?
           <textarea
-            required
+            required={!summaryOmitted}
+            disabled={summaryOmitted}
             minLength={30}
             maxLength={2000}
             rows={3}
@@ -328,8 +352,7 @@ export default function StartupOnboarding({ onSaved, onCancel }) {
       />
       <div className="form-note">
         <AlertTriangle size={16} />
-        Dados de contato ficam restritos à equipe interna. Este ambiente ainda
-        utiliza autenticação demonstrativa; use dados de teste.
+        Dados de contato ficam restritos aos usuários autorizados. Anexos complementares são opcionais; verificações legais e documentos solicitados pela equipe são acompanhados separadamente.
       </div>
       <div className="modal-actions">
         <button
