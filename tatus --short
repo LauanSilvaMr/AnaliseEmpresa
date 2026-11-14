@@ -1,0 +1,263 @@
+[33mcommit 321bfafd8c7923380ad8011b6be4b5bc25148550[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mcodex/interface-api-integradas[m[33m, [m[1;31morigin/codex/interface-api-integradas[m[33m)[m
+Author: LauanSilvaMr <lauansilvamoreira@gmail.com>
+Date:   Mon Nov 9 21:29:47 2026 -0300
+
+    fix: permitir certificado PostgreSQL por variavel de ambiente
+
+[33mcommit 33df5ec62565f2f092bfbbcde435b8b55a3eccbc[m
+Author: LauanSilvaMr <lauansilvamoreira@gmail.com>
+Date:   Mon Nov 9 21:21:55 2026 -0300
+
+    chore: preparar ADTIS para teste na Vercel
+
+[33mcommit ea4751e714b4db54b920959fbd57bdd7db2b88d1[m
+Author: LauanSilvaMr <lauansilvamoreira@gmail.com>
+Date:   Mon Nov 9 19:17:53 2026 -0300
+
+    chore: corrigir identidade do deploy
+
+[33mcommit 57404a5c0f1358e4f45be9117b7c293767f8256d[m
+Author: LauanSilvaMr <lauansilvamoreira1@gmail.com>
+Date:   Mon Nov 9 19:14:16 2026 -0300
+
+    feat: atualiza plataforma ADTIS
+
+[33mcommit 6ba3872c3d6923ea842e2c16e1aae5f9a40fa3be[m
+Author: Lauan Moreira <lauansilvamoreira@gmail.com>
+Date:   Sat Nov 7 13:47:15 2026 +0000
+
+    feat: add admin permanent deletion and independent trash recapture
+
+[33mcommit d56c0549127dd61db41498222f8f220110a280db[m
+Author: Lauan Moreira <lauansilvamoreira@gmail.com>
+Date:   Sat Nov 7 00:30:24 2026 +0000
+
+    fix: clarify assessment workflow and improve text visibility
+
+[33mcommit a46172868d3eb72ae9a6630ecb4291956d3bd5ab[m
+Author: Lauan Moreira <lauansilvamoreira@gmail.com>
+Date:   Fri Nov 6 22:45:33 2026 +0000
+
+    docs: explain code responsibilities and maintenance in Portuguese
+
+[33mcommit 04f6ef5c2a23556378c960aebac73f35f63304a5[m
+Author: Lauan Moreira <lauansilvamoreira@gmail.com>
+Date:   Fri Nov 6 22:38:55 2026 +0000
+
+    feat: add trash retention and inert admin vault
+
+[33mcommit 4b9aceb2a0fc3719fbf7de67f7e9685b51f1d380[m
+Author: Lauan Moreira <lauansilvamoreira@gmail.com>
+Date:   Fri Nov 6 14:51:12 2026 +0000
+
+    ui: strengthen text contrast, semantic highlights and spacing
+
+[33mcommit 5ce9c3035635069ddc5a6bf07957a5b670a59a85[m
+Author: Lauan Moreira <lauansilvamoreira@gmail.com>
+Date:   Fri Nov 6 12:54:35 2026 +0000
+
+    fix: use masculine admin label and current user initial
+
+[33mcommit ce87bbc44e63d4c4b435f693b608b2610a5dbbaf[m
+Author: LauanSilvaMr <lauansilvamoreira@gmail.com>
+Date:   Fri Nov 6 09:34:12 2026 -0300
+
+    feat: add configurable versioned DISEC evaluation and admin simulator
+
+[33mcommit 537d14c0f72bc8496d54f829a780061c9ece811f[m
+Author: LauanSilvaMr <lauansilvamoreira@gmail.com>
+Date:   Thu Nov 5 20:04:17 2026 -0300
+
+    ui: clarify startup business stage choices
+
+[33mcommit f3510f36d97800140e8a84c81639346209482715[m
+Author: LauanSilvaMr <lauansilvamoreira@gmail.com>
+Date:   Thu Nov 5 20:00:43 2026 -0300
+
+    fix: identify CNPJ client and distinguish registry access refusals
+
+[33mcommit 6f9498f3ec52a422fe4809ac08e9400c329a6b3a[m
+Author: LauanSilvaMr <lauansilvamoreira@gmail.com>
+Date:   Thu Nov 5 19:48:59 2026 -0300
+
+    fix: serve frontend and search API from one Node service
+
+[33mcommit 29ff52b6ca3fcaccec6bb31f633790a5eac348cc[m
+Author: Lauan Moreira <lauansilvamoreira@gmail.com>
+Date:   Thu Nov 5 12:36:46 2026 +0000
+
+    feat: improve analysis workspace, triage queue and saved-result reports
+
+[33mcommit 47c06751efb1dd1c4f5140976dfd2facfaec8479[m
+Author: Lauan Moreira <lauansilvamoreira@gmail.com>
+Date:   Thu Nov 5 12:24:32 2026 +0000
+
+    feat: add automatic input masks and local file integrity preflight
+
+[33mcommit 39a8e79eac337b4913082a208583ff31246a53dd[m
+Author: Lauan Moreira <lauansilvamoreira@gmail.com>
+Date:   Thu Nov 5 10:28:38 2026 +0000
+
+    fix: protect unsaved triage drafts and prevent accidental analysis switches
+
+[33mcommit 504fc6039184d864ff1f2127631f65884927a590[m
+Author: Lauan Moreira <lauansilvamoreira@gmail.com>
+Date:   Thu Nov 5 10:26:37 2026 +0000
+
+    feat: track private triage evidence with expiry checks and reversible archiving
+
+[33mcommit 80cd9de0a40e6c37cdb0eaf97decf54cd4128845[m
+Author: Lauan Moreira <lauansilvamoreira@gmail.com>
+Date:   Thu Nov 5 10:17:35 2026 +0000
+
+    fix: normalize registry status and CNAE and refresh newly registered identities
+
+[33mcommit 54e4dffc9100c4443ad45aed458fbfb58eb98ad4[m
+Author: Lauan Moreira <lauansilvamoreira@gmail.com>
+Date:   Thu Nov 5 10:15:50 2026 +0000
+
+    feat: automate triage refresh, consistency checks, priority queue and audit
+
+[33mcommit 1bb4abc9d8c27f6525c4dc8017f4c1fb37b6fd24[m
+Author: Lauan Moreira <lauansilvamoreira@gmail.com>
+Date:   Thu Nov 5 01:05:50 2026 +0000
+
+    style: restore previous ADTIS layout while preserving onboarding and sector search
+
+[33mcommit 08ec5914a98c373ba55c2fbb118dc60854b6303b[m
+Author: Lauan Moreira <lauansilvamoreira@gmail.com>
+Date:   Thu Nov 5 00:16:28 2026 +0000
+
+    feat: add searchable alphabetical sector catalog with custom sectors
+
+[33mcommit 5e32c11d8ffa7b091ddae3630fb6a162f4491a9d[m
+Author: Lauan Moreira <lauansilvamoreira@gmail.com>
+Date:   Wed Nov 4 23:48:52 2026 +0000
+
+    feat: enrich startup registration and automate CNPJ lookup and pre-triage
+
+[33mcommit 3a03a97766115a5ff851369d0d1cd622a542f149[m
+Author: Lauan Moreira <lauansilvamoreira@gmail.com>
+Date:   Wed Nov 4 23:34:19 2026 +0000
+
+    style: redesign dashboard composition with compact follow-up and dark navigation
+
+[33mcommit c7514a24fae0756f813b5dd95b6f5edfc3265d05[m
+Author: Lauan Moreira <lauansilvamoreira@gmail.com>
+Date:   Wed Nov 4 23:23:46 2026 +0000
+
+    style: refine ADTIS identity, navigation and evaluation surfaces
+
+[33mcommit 393c4b964aaad1877753e7dae95253e69d2e6132[m
+Author: Lauan Moreira <lauansilvamoreira@gmail.com>
+Date:   Wed Nov 4 23:07:04 2026 +0000
+
+    feat: administer versioned criteria catalogs and evaluate with preserved schemas
+
+[33mcommit 56fce2a1d668d8483a500114549589e14e1c5b01[m
+Author: Lauan Moreira <lauansilvamoreira@gmail.com>
+Date:   Wed Nov 4 22:41:17 2026 +0000
+
+    style: unify sidebar and page footer across full layout width
+
+[33mcommit 31ab24df9f6bfca54a6c2756cd75649b554e1b31[m
+Author: Lauan Moreira <lauansilvamoreira@gmail.com>
+Date:   Wed Nov 4 22:36:56 2026 +0000
+
+    style: simplify sidebar and split enlarged footers with dismissible purpose popup
+
+[33mcommit fc305e3be3a7c04fb41bca132d35aaf9d8bb0560[m
+Author: Lauan Moreira <lauansilvamoreira@gmail.com>
+Date:   Wed Nov 4 15:06:13 2026 +0000
+
+    style: move footer stripe into page flow and soften workspace colors
+
+[33mcommit 7feb75d32b3d18d102a570124c06e3528f2146bf[m
+Author: Lauan Moreira <lauansilvamoreira@gmail.com>
+Date:   Wed Nov 4 15:02:38 2026 +0000
+
+    style: refresh ADTIS identity with petroleum and teal palette
+
+[33mcommit debbfcd36d8941c5d7e7c052f05a4046d56fe7cd[m
+Author: Lauan Moreira <lauansilvamoreira@gmail.com>
+Date:   Wed Nov 4 14:33:10 2026 +0000
+
+    feat: connect dashboard charts to saved evaluations and apply official ADTIS branding
+
+[33mcommit 892a65203a988e5bb5e507ca97a7b97e288c36c7[m
+Author: Lauan Moreira <lauansilvamoreira@gmail.com>
+Date:   Wed Nov 4 13:30:36 2026 +0000
+
+    docs: documenta CPF CNPJ e atualiza pacote SQL da triagem
+
+[33mcommit babfe50f784b8b64a635b0994398c5100658af1a[m
+Author: Lauan Moreira <lauansilvamoreira@gmail.com>
+Date:   Wed Nov 4 13:30:13 2026 +0000
+
+    feat: exige CPF ou CNPJ e automatiza validação inicial da triagem
+
+[33mcommit 469fcf537e56f08ad4f60c452fc0b0a8721b89a6[m
+Author: Lauan Moreira <lauansilvamoreira@gmail.com>
+Date:   Wed Nov 4 13:09:19 2026 +0000
+
+    docs: registra checkpoint da integração local com PostgreSQL próprio
+
+[33mcommit fd97022b89d2cef28a73290ca40158a3c91359b2[m
+Author: Lauan Moreira <lauansilvamoreira@gmail.com>
+Date:   Wed Nov 4 11:09:25 2026 +0000
+
+    chore: disponibiliza pacote SQL para download no repositório
+
+[33mcommit b31d9986b9623be5a83b01ceb7f99c2f5e62c61b[m
+Author: Lauan Moreira <lauansilvamoreira@gmail.com>
+Date:   Wed Nov 4 11:07:59 2026 +0000
+
+    feat: adiciona instalador PostgreSQL independente e pacote SQL para servidor próprio
+
+[33mcommit e4d02b1ab75bd6c283d1d303768ec791bd85dd1b[m
+Author: Lauan Moreira <lauansilvamoreira@gmail.com>
+Date:   Wed Nov 4 09:36:15 2026 +0000
+
+    docs: registra verificação do banco e dependências para conectar produção
+
+[33mcommit 088daeaba63646f0c0ec15898094e78fa6bd7cfe[m
+Author: Lauan Moreira <lauansilvamoreira@gmail.com>
+Date:   Wed Nov 4 09:36:06 2026 +0000
+
+    feat: verifica TLS e isolamento do banco e adiciona diagnóstico administrativo
+
+[33mcommit d70d71ca0c5544ada7a2b81d0fb9e37c1c579f5f[m
+Author: Lauan Moreira <lauansilvamoreira@gmail.com>
+Date:   Wed Nov 4 09:18:44 2026 +0000
+
+    docs: documenta admin exclusivo e remoção reversível de startups
+
+[33mcommit 84da674131b3d1c04e5fc4773f61df1aede98e22[m
+Author: Lauan Moreira <lauansilvamoreira@gmail.com>
+Date:   Wed Nov 4 09:18:35 2026 +0000
+
+    feat: restringe acesso ao admin e adiciona arquivamento e limpeza de dados
+
+[33mcommit 850dfcb6e95db1468b3be3a225084edf9466c170[m
+Author: Lauan Moreira <lauansilvamoreira@gmail.com>
+Date:   Wed Nov 4 03:35:58 2026 +0000
+
+    docs: registra funcionalidades v2 e proposta editável no Figma
+
+[33mcommit 6707b0a57fa615925c969e916413e50f03729d4d[m
+Author: Lauan Moreira <lauansilvamoreira@gmail.com>
+Date:   Wed Nov 4 03:33:30 2026 +0000
+
+    feat: melhora legibilidade e adiciona filtros favoritos e pendências
+
+[33mcommit c869690e5351c342761da26f5728b29fc3d883e2[m
+Author: Lauan Moreira <lauansilvamoreira@gmail.com>
+Date:   Wed Nov 4 03:14:31 2026 +0000
+
+    feat: publica prévia somente leitura e documenta arquitetura de segurança
+
+[33mcommit a903fd64772dcb121d3163b3bbe58992bf748204[m
+Author: Lauan Moreira <lauansilvamoreira@gmail.com>
+Date:   Wed Nov 4 03:10:15 2026 +0000
+
+    feat: adiciona painel ADTIS e fluxo auditável com PostgreSQL
