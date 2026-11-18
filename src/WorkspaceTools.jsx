@@ -19,7 +19,12 @@ import {
   X,
   ClipboardCheck,
 } from "lucide-react";
-import { dimensionNames, stateNames, dateBR } from "./data";
+import {
+  dimensionNames,
+  disecDimensionNames,
+  stateNames,
+  dateBR,
+} from "./data";
 import {
   defaultFilters,
   readPreference,
@@ -127,11 +132,20 @@ export function RankingTools({
               onChange={(e) => update("dimension", e.target.value)}
             >
               <option value="overall">Índice geral</option>
-              {dimensionNames.map((n, i) => (
-                <option value={String(i)} key={n}>
-                  {n}
-                </option>
-              ))}
+              <optgroup label="DISEC aprovado">
+                {Object.entries(disecDimensionNames).map(([key, name]) => (
+                  <option value={key} key={key}>
+                    {name}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Dimensões legadas">
+                {dimensionNames.map((n, i) => (
+                  <option value={String(i)} key={n}>
+                    {n}
+                  </option>
+                ))}
+              </optgroup>
             </select>
           </label>
           <label>

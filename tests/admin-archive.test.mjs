@@ -15,9 +15,9 @@ import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { connection } from "../server/config.mjs";
+import { connectTestAdmin } from "./helpers/isolated-database.mjs";
 await test("admin exclusivo: arquivamento, restauração, concorrência, auditoria e revogação", async () => {
-  const root = new pg.Client(connection(true));
-  await root.connect();
+  const root = await connectTestAdmin();
   const dbName = "adtis_admin_" + randomUUID().replaceAll("-", "");
   let server, pool, db;
   try {
@@ -104,7 +104,8 @@ await test("admin exclusivo: arquivamento, restauração, concorrência, auditor
     const diagnostic = await request("/environment/database");
     assert.equal(diagnostic.status, 200);
     assert.equal(diagnostic.data.status, "healthy");
-    assert.equal(diagnostic.data.tables.length, 12);
+    assert.equal(diagnostic.data.tables.length, 13);
+    assert.ok(diagnostic.data.tables.some((t) => t.name === "disec_approval"));
     assert.ok(
       diagnostic.data.tables.every(
         (t) => t.enabled && t.forced && t.owner === "app_migrator",
@@ -1083,7 +1084,8 @@ await test("admin exclusivo: arquivamento, restauração, concorrência, auditor
     const published = (await request("/startups")).data.items.find(
       (s) => s.state === "PUBLICADA",
     );
-    const initial = (await request("/metrics")).data.published;
+    const initial = (await request("/metrics")).data;
+    assert.equal(initial.published, 0, "Fixtures legadas não são aprovações DISEC");
     assert.equal(
       (
         await request(`/startups/${published.id}/archive`, "POST", {
@@ -1094,7 +1096,9 @@ await test("admin exclusivo: arquivamento, restauração, concorrência, auditor
       ).status,
       200,
     );
-    assert.equal((await request("/metrics")).data.published, initial - 1);
+    const afterArchive = (await request("/metrics")).data;
+    assert.equal(afterArchive.startups, initial.startups - 1);
+    assert.equal(afterArchive.published, 0);
     await db.query("UPDATE adtis.app_user SET active=false WHERE id='marina'");
     assert.equal((await request("/startups")).status, 401);
   } finally {

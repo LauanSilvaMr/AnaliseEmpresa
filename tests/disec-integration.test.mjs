@@ -14,10 +14,10 @@ import pg from "pg";
 import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { connection } from "../server/config.mjs";
+import { connectTestAdmin } from "./helpers/isolated-database.mjs";
 import { defaultMethod } from "../shared/disec-method.mjs";
 await test("DISEC HTTP/PostgreSQL: permissões, simulação, versões, pendências, concorrência e histórico imutável", async () => {
-  const root = new pg.Client(connection(true));
-  await root.connect();
+  const root = await connectTestAdmin();
   const dbName = "adtis_disec_" + randomUUID().replaceAll("-", "");
   let server, pool, db;
   try {
@@ -290,6 +290,13 @@ await test("DISEC HTTP/PostgreSQL: permissões, simulação, versões, pendênci
       approvedStartup.disecApproved.approvedBy,
       "marina",
     );
+    const metrics = await req("/metrics");
+    assert.equal(metrics.status, 200);
+    assert.equal(metrics.data.published, 1);
+    assert.equal(metrics.data.average, Math.round(row.result.final));
+    assert.equal(metrics.data.evaluation.source, "disec-approved");
+    assert.equal(metrics.data.bands.find(b => b.name === row.result.status)?.count, 1);
+    assert.equal(metrics.data.bands.reduce((n, b) => n + b.count, 0), 1);
 
     // Uma segunda aprovação deve ser recusada.
     const duplicateApproval = await req(

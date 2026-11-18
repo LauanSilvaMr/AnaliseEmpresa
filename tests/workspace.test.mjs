@@ -83,3 +83,67 @@ test("pendências priorizam revisão e excluem publicadas e reprovadas", () => {
   );
   assert.equal(pendingStartups([{ state: "REPROVADA_TRIAGEM" }]).length, 0);
 });
+test("ranking aprovado usa nota e data DISEC mesmo com análise legada em andamento", () => {
+  const items = [
+    {
+      id: "a",
+      name: "A",
+      state: "EM_AUDITORIA",
+      index: 99,
+      flags: 0,
+      date: "2026-01-01",
+      disecApproved: {
+        evaluationId: "ea",
+        approvedAt: "2026-11-14T12:00:00Z",
+        result: {
+          final: 60,
+          notes: { maturity: 70, alignment: 50, readiness: 60 },
+        },
+      },
+    },
+    {
+      id: "b",
+      name: "B",
+      state: "EM_REVISAO",
+      index: 10,
+      flags: 0,
+      date: "2026-01-01",
+      disecApproved: {
+        evaluationId: "eb",
+        approvedAt: "2026-11-13T12:00:00Z",
+        result: {
+          final: 90,
+          notes: { maturity: 90, alignment: 95, readiness: 80 },
+        },
+      },
+    },
+  ];
+  assert.deepEqual(
+    refineRanking(items, { minimum: 80, since: "2026-11-01" }).map((s) => s.id),
+    ["b"],
+  );
+  assert.deepEqual(
+    refineRanking(items, { dimension: "maturity", minimum: 80 }).map(
+      (s) => s.id,
+    ),
+    ["b"],
+  );
+  assert.deepEqual(
+    refineRanking(items, { dimension: "alignment", minimum: 90 }).map(
+      (s) => s.id,
+    ),
+    ["b"],
+  );
+  assert.deepEqual(
+    refineRanking(items, { dimension: "readiness", minimum: 70 }).map(
+      (s) => s.id,
+    ),
+    ["b"],
+  );
+  assert.deepEqual(refineRanking(items, { dimension: "0", minimum: 80 }), []);
+  assert.deepEqual(
+    refineRanking(items, {}).map((s) => s.id),
+    ["b", "a"],
+  );
+  assert.equal(items[0].index, 99);
+});

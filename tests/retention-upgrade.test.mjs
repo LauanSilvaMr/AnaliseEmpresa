@@ -3,35 +3,38 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import pg from "pg";
 import { randomUUID } from "node:crypto";
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { connection } from "../server/config.mjs";
+import { connectTestAdmin } from "./helpers/isolated-database.mjs";
 await test("upgrade da retenção preserva ativo e cópia atual; repetição não perde dados", async () => {
-  const root = new pg.Client(connection(true));
-  await root.connect();
+  const root = await connectTestAdmin();
   const dbName = "adtis_purge_upgrade_" + randomUUID().replaceAll("-", "");
   let db;
   try {
     await root.query(`CREATE DATABASE "${dbName}"`);
     const env = { ...process.env, DB_NAME: dbName };
-    const source = readFileSync(
-      new URL("../scripts/migrate.mjs", import.meta.url),
-      "utf8",
+    // Exercise the actual migrator; do not splice its source to emulate an older version.
+    execFileSync(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        `
+      import pg from 'pg';
+      import { connection } from './server/config.mjs';
+      import { migrate } from './scripts/migrate.mjs';
+      const client = new pg.Client(connection(true));
+      await client.connect();
+      try {
+        await migrate(client, { appPassword: process.env.DB_APP_PASSWORD, authPassword: process.env.DB_AUTH_PASSWORD, through: 10 });
+      } finally { await client.end(); }
+    `,
+      ],
+      {
+        env,
+        stdio: "pipe",
+      },
     );
-    const index = source.indexOf("version='011_retention_purge'");
-    assert.ok(index > 0);
-    const start = source.lastIndexOf("  if (", index),
-      end = source.indexOf('  await client.query("RESET ROLE");', index);
-    assert.ok(start > 0 && end > start);
-    mkdirSync("work", { recursive: true });
-    writeFileSync(
-      "work/migrate-before-purge.mjs",
-      source.slice(0, start) + source.slice(end),
-    );
-    execFileSync(process.execPath, ["work/migrate-before-purge.mjs"], {
-      env,
-      stdio: "pipe",
-    });
     db = new pg.Client({ ...connection(true), database: dbName });
     await db.connect();
     await db.query("SET search_path=adtis,pg_catalog");
@@ -70,7 +73,7 @@ await test("upgrade da retenção preserva ativo e cópia atual; repetição nã
     assert.equal(
       (await db.query("SELECT count(*)::int n FROM schema_migration")).rows[0]
         .n,
-      11,
+      15,
     );
     assert.equal(
       (

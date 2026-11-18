@@ -7,6 +7,7 @@
  * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
  */
 // Presentation preferences only. Never store analysis content, evidence or tokens here.
+import { approvedScore, disecDimensionNames } from "./data.js";
 export const defaultFilters = Object.freeze({
   risk: "all",
   dimension: "overall",
@@ -19,7 +20,14 @@ export function validFilters(value) {
   const v = value && typeof value === "object" ? value : {};
   return {
     risk: ["all", "clear", "flagged"].includes(v.risk) ? v.risk : "all",
-    dimension: ["overall", "0", "1", "2", "3"].includes(v.dimension)
+    dimension: [
+      "overall",
+      "0",
+      "1",
+      "2",
+      "3",
+      ...Object.keys(disecDimensionNames),
+    ].includes(v.dimension)
       ? v.dimension
       : "overall",
     minimum: Number.isFinite(Number(v.minimum))
@@ -38,27 +46,34 @@ export function validFilters(value) {
 export function refineRanking(items, value, favorites = []) {
   const f = validFilters(value);
   // Display filters only: indices and dimension values always arrive from API/build fixtures.
-  const score = (s) =>
-    f.dimension === "overall" ? s.index : s.dimensions?.[Number(f.dimension)];
+  const score = (s) => {
+    if (f.dimension === "overall") return approvedScore(s) ?? s.index;
+    if (Object.hasOwn(disecDimensionNames, f.dimension))
+      return approvedScore(s) === null
+        ? null
+        : s.disecApproved.result.notes?.[f.dimension];
+    return s.dimensions?.[Number(f.dimension)];
+  };
+  const date = (s) => s.disecApproved?.approvedAt?.slice(0, 10) || s.date || "";
   return items
     .filter(
       (s) =>
-        s.state === "PUBLICADA" &&
+        (approvedScore(s) !== null || s.state === "PUBLICADA") &&
         (!f.favoritesOnly || favorites.includes(s.id)) &&
         (f.risk === "all" ||
           (f.risk === "clear" ? s.flags === 0 : s.flags > 0)) &&
         Number.isFinite(score(s)) &&
         score(s) >= f.minimum &&
-        (!f.since || s.date >= f.since),
+        (!f.since || date(s) >= f.since),
     )
     .sort((a, b) =>
       f.order === "name"
         ? a.name.localeCompare(b.name, "pt-BR")
         : f.order === "recent"
-          ? b.date.localeCompare(a.date)
+          ? date(b).localeCompare(date(a))
           : f.order === "dimension"
             ? score(b) - score(a)
-            : 0,
+            : (approvedScore(b) ?? b.index) - (approvedScore(a) ?? a.index),
     );
 }
 export function readPreference(key, fallback, validate, storage) {

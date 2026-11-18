@@ -14,6 +14,10 @@ import { readFileSync } from "node:fs";
 const source = readFileSync(new URL("../src/api.js", import.meta.url), "utf8")
   .replace("import.meta.env.VITE_STATIC_DEMO", '"true"')
   .replace(
+    "./utils/uuid.js",
+    new URL("../src/utils/uuid.js", import.meta.url).href,
+  )
+  .replace(
     "../shared/criteria.mjs",
     new URL("../shared/criteria.mjs", import.meta.url).href,
   );

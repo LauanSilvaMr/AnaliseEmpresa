@@ -147,6 +147,12 @@ export const dimensionNames = [
   "Comercial e mercado",
   "Financeira e negócios",
 ];
+export const disecDimensionNames = {
+  maturity: "Maturidade",
+  alignment: "Alinhamento ao DISEC",
+  readiness: "Prontidão",
+};
+export const disecRoutes = ["Converter", "Desenvolver", "Conectar", "Nutrir"];
 export const stateNames = {
   PUBLICADA: "Publicada",
   EM_REVISAO: "Em revisão",
@@ -157,17 +163,25 @@ export const stateNames = {
   REPROVADA_TRIAGEM: "Reprovada na triagem",
 };
 
-export function published(items) {
-  return items.filter((startup) => {
-    const approval = startup.disecApproved;
+export function approvedScore(startup) {
+  const approval = startup.disecApproved;
+  const value = approval?.result?.final;
+  return approval?.evaluationId != null &&
+    Number.isFinite(value) &&
+    value >= 0 &&
+    value <= 100
+    ? value
+    : null;
+}
 
-    return (
-      approval != null &&
-      approval.evaluationId != null &&
-      typeof approval.result?.final === "number" &&
-      Number.isFinite(approval.result.final)
+export function published(items) {
+  return items
+    .filter((startup) => approvedScore(startup) !== null)
+    .sort(
+      (a, b) =>
+        approvedScore(b) - approvedScore(a) ||
+        String(a.id).localeCompare(String(b.id)),
     );
-  });
 }
 
 export function filterStartups(
@@ -184,7 +198,9 @@ export function filterStartups(
         .includes(q) &&
       (sector === "Todos os setores" || s.sector === sector) &&
       (range === "Todas as faixas" ||
-        (s.index !== null && s.maturity === range)),
+        (disecRoutes.includes(range)
+          ? approvedScore(s) !== null && s.disecApproved.result.status === range
+          : s.index !== null && s.maturity === range)),
   );
 }
 export function dateBR(date) {

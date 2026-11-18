@@ -11,7 +11,13 @@ import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 // Caller supplies a connected client: disposable validation can pin its transport.
-export async function migrate(client, { appPassword, authPassword }) {
+export async function migrate(
+  client,
+  { appPassword, authPassword, through = 15 },
+) {
+  // Staged validation starts at the complete pre-purge schema (010).
+  if (!Number.isInteger(through) || through < 10 || through > 15)
+    throw Error("Versão limite de migração inválida.");
   try {
     await client.query("BEGIN");
     await client.query(
@@ -206,6 +212,7 @@ export async function migrate(client, { appPassword, authPassword }) {
         ),
       );
     if (
+      through >= 11 &&
       !(
         await client.query(
           "SELECT 1 FROM adtis.schema_migration WHERE version='011_retention_purge'",
@@ -221,6 +228,7 @@ export async function migrate(client, { appPassword, authPassword }) {
 
     // Migração 012 — Aprovação administrativa DISEC.
     if (
+      through >= 12 &&
       !(
         await client.query(
           "SELECT 1 FROM adtis.schema_migration WHERE version='012_disec_approval'",
@@ -236,6 +244,7 @@ export async function migrate(client, { appPassword, authPassword }) {
     }
     // Migração 013 — Credenciais e sessões administrativas.
     if (
+      through >= 13 &&
       !(
         await client.query(
           "SELECT 1 FROM adtis.schema_migration WHERE version='013_admin_auth'",
@@ -248,6 +257,11 @@ export async function migrate(client, { appPassword, authPassword }) {
           "utf8",
         ),
       );
+    }
+    for (const [number, file] of [[14, "014_v2_identity"], [15, "015_v2_questionnaires_portal"]]) {
+      if (through < number) continue;
+      const applied = await client.query("SELECT 1 FROM adtis.schema_migration WHERE version=$1", [file]);
+      if (!applied.rowCount) await client.query(readFileSync(new URL(`../db/${file}.sql`, import.meta.url), "utf8"));
     }
     await client.query("RESET ROLE");
 
@@ -262,13 +276,24 @@ export async function migrate(client, { appPassword, authPassword }) {
     await client.query(
       `GRANT USAGE ON SCHEMA adtis TO app_api; GRANT SELECT ON adtis.app_user,adtis.schema_migration TO app_api; GRANT SELECT,INSERT ON adtis.startup TO app_api; GRANT SELECT,INSERT,UPDATE ON adtis.analysis,adtis.score,adtis.red_flag TO app_api; GRANT SELECT,INSERT ON adtis.analysis_comment,adtis.audit_event TO app_api; GRANT INSERT ON adtis.outbox_event TO app_api; GRANT SELECT,INSERT ON adtis.idempotency_record TO app_api; GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA adtis TO app_api; GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA adtis TO app_api; ALTER ROLE app_api SET search_path=adtis,pg_catalog; ALTER ROLE app_api SET statement_timeout='5s'; ALTER ROLE app_api SET idle_in_transaction_session_timeout='10s'; ALTER ROLE app_api CONNECTION LIMIT 20;`,
     );
-    await client.query(`
+    if (
+      (
+        await client.query(
+          "SELECT to_regprocedure('adtis.auth_credential(text)') AS auth",
+        )
+      ).rows[0].auth
+    )
+      await client.query(`
     REVOKE ALL ON FUNCTION adtis.auth_credential(text), adtis.auth_create_session(text,text,text), adtis.auth_session(text), adtis.auth_revoke_session(text), adtis.cleanup_admin_sessions()
     FROM PUBLIC, app_api
   `);
+    const protectedAuthFunctions = await client.query("SELECT p.oid::regprocedure::text AS signature FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='adtis' AND p.proname LIKE 'v2_auth_%'");
+    for (const { signature } of protectedAuthFunctions.rows) {
+      await client.query(`REVOKE ALL ON FUNCTION ${signature} FROM PUBLIC, app_api; GRANT EXECUTE ON FUNCTION ${signature} TO app_auth`);
+    }
     await client.query("COMMIT");
     console.log(
-      "Migrações 001 a 013 verificadas. DDL executado como app_migrator; API isolada como app_api.",
+      `Migrações 001 a ${String(through).padStart(3, "0")} verificadas. DDL executado como app_migrator; API isolada como app_api.`,
     );
   } catch (e) {
     await client.query("ROLLBACK");

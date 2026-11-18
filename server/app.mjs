@@ -3,6 +3,7 @@ import {
   realAuthEnabled,
   validateAuthConfig,
   sessionCookie,
+  authPool,
 } from "./auth.mjs";
 /**
  * GUIA DE LEITURA — server/app.mjs
@@ -48,11 +49,22 @@ import {
 import { databaseStatus } from "./database-status.mjs";
 import { validateLegalIdentity } from "./legal-identity.mjs";
 
-import { disecEvaluationMetrics } from "./evaluation-metrics.mjs";
+import {
+  evaluationMetrics,
+  disecEvaluationMetrics,
+} from "./evaluation-metrics.mjs";
 
 import { frontendHandler } from "./frontend.mjs";
+import { sessionDurationSeconds } from "./session-policy.mjs";
+import {
+  createIdentityService,
+  legacyIdentityActor,
+  identityCookie,
+} from "./identity.mjs";
+import { dispatchQuestionnaires } from "./questionnaires.mjs";
+import { internalRanking } from "./internal-ranking.mjs";
 const actors = {
-  ADMIN: "lsnADMIN",
+  ADMIN: "marina",
   ANALISTA: "rafael",
   REVISOR: "beatriz",
   USUÁRIO: "lucas",
@@ -76,7 +88,7 @@ function reply(res, status, data, headers = {}) {
 }
 // Lê e valida o corpo JSON dentro dos limites permitidos; protege a API antes de chegar às regras de
 // negócio.
-async function bodyOf(req) {
+async function bodyOf(req, maxBytes = 128 * 1024) {
   insist(
     (req.headers["content-type"] || "").split(";")[0] === "application/json",
     415,
@@ -88,7 +100,7 @@ async function bodyOf(req) {
   for await (const chunk of req) {
     size += chunk.length;
     insist(
-      size <= 128 * 1024,
+      size <= maxBytes,
       413,
       "BODY_TOO_LARGE",
       "Conteúdo acima do limite.",
@@ -163,9 +175,32 @@ export function createApp({
   if (authQuery && process.env.NODE_ENV !== "test")
     throw Error("Auth test query requires NODE_ENV=test");
   const auth = createAuth(authQuery);
+  const v2Enabled = process.env.ADTIS_V2_ENABLED === "true";
+  const v2Identity = v2Enabled
+    ? createIdentityService({
+        authQuery: authQuery || ((...args) => authPool().query(...args)),
+      })
+    : null;
   let loginWindow = 0,
     loginAttempts = 0;
-  const resolveIdentity = realAuth ? auth.identity : identity;
+  const originalIdentity = realAuth ? auth.identity : identity;
+  const resolveIdentity = async (req) => {
+    if (
+      v2Identity &&
+      (req.headers.cookie || "").includes("adtis_v2_session=")
+    ) {
+      const current = await v2Identity.identity(req);
+      insist(
+        current?.accessRole === "SUPERADMIN",
+        403,
+        "V2_ONLY",
+        "Use os módulos autorizados da ADTIS 2.0.",
+      );
+      return current;
+    }
+    return originalIdentity(req);
+  };
+  const v2LoginLimits = new Map();
   insist(
     realAuth ||
       (process.env.DEMO_MODE === "true" &&
@@ -209,6 +244,90 @@ export function createApp({
           "Origem da requisição não permitida.",
         );
       }
+      if (path.startsWith("/api/v2/")) {
+        insist(
+          v2Enabled,
+          404,
+          "NOT_FOUND",
+          "Módulos ADTIS 2.0 não estão ativados neste ambiente.",
+        );
+        if (
+          ["/api/v2/auth/login", "/api/v2/auth/recover"].includes(path) &&
+          modifying
+        ) {
+          const attempts = v2LoginLimits.get(ip);
+          const value = attempts?.window === window ? attempts.count + 1 : 1;
+          if (v2LoginLimits.size > 2000) v2LoginLimits.clear();
+          v2LoginLimits.set(ip, { window, count: value });
+          insist(
+            value <= 10,
+            429,
+            "RATE_LIMIT",
+            "Aguarde um minuto antes de tentar novamente.",
+          );
+        }
+        const publicRoute =
+          path.startsWith("/api/v2/public/forms/") ||
+          [
+            "/api/v2/auth/login",
+            "/api/v2/auth/recover",
+            "/api/v2/auth/reset",
+            "/api/v2/auth/accept-invitation",
+            "/api/v2/auth/logout",
+          ].includes(path);
+        let current = null;
+        if (!publicRoute) {
+          current = await v2Identity.identity(req);
+          if (!current && legacyIdentityActor(actor)) {
+            const query = authQuery || ((...args) => authPool().query(...args));
+            const live = await query(
+              "SELECT adtis.v2_auth_actor($1) AS actor",
+              [actor.id],
+            );
+            current = live.rows[0]?.actor || null;
+          }
+        }
+        const documentUpload =
+          req.method === "POST" &&
+          /^\/api\/v2\/portal\/companies\/[^/]+\/documents$/.test(path);
+        const data = modifying
+          ? await bodyOf(req, documentUpload ? 7 * 1024 * 1024 : 256 * 1024)
+          : {};
+        const context = {
+          path,
+          method: req.method,
+          body: data,
+          req,
+          actor: current,
+          requestId,
+        };
+        let result = await v2Identity.dispatch(context);
+        if (result && path === "/api/v2/auth/logout") {
+          const demoToken = (req.headers.cookie || "")
+            .split(";")
+            .map((x) => x.trim())
+            .find((x) => x.startsWith("adtis_demo="))
+            ?.slice(11);
+          if (demoToken) sessions.delete(demoToken);
+          result.headers = {
+            ...result.headers,
+            "Set-Cookie": [
+              identityCookie(),
+              sessionCookie(),
+              "adtis_demo=; Path=/api; HttpOnly; SameSite=Strict; Max-Age=0",
+            ],
+          };
+          if (realAuth) await auth.logout(req);
+        }
+        if (!result && path === "/api/v2/ranking" && req.method === "GET")
+          result = {
+            status: 200,
+            data: await internalRanking(current, url.searchParams),
+          };
+        if (!result) result = await dispatchQuestionnaires(context);
+        insist(result, 404, "NOT_FOUND", "Recurso ADTIS 2.0 não encontrado.");
+        return reply(res, result.status, result.data, result.headers);
+      }
       if (path === "/api/auth/login" && req.method === "POST") {
         insist(realAuth, 404, "NOT_FOUND", "Recurso não encontrado.");
         const minute = Math.floor(Date.now() / 60000);
@@ -222,6 +341,16 @@ export function createApp({
           "RATE_LIMIT",
           "Aguarde um minuto antes de tentar novamente.",
         );
+        if (v2Identity) {
+          const response = await v2Identity.dispatch({
+            path: "/api/v2/auth/login",
+            method: "POST",
+            body: await bodyOf(req),
+            req,
+            requestId,
+          });
+          return reply(res, response.status, response.data, response.headers);
+        }
         const result = await auth.login(await bodyOf(req), req);
         return reply(
           res,
@@ -233,7 +362,23 @@ export function createApp({
       if (path === "/api/auth/logout" && req.method === "POST") {
         insist(realAuth, 404, "NOT_FOUND", "Recurso não encontrado.");
         await auth.logout(req);
-        return reply(res, 200, { ok: true }, { "Set-Cookie": sessionCookie() });
+        if (v2Identity)
+          await v2Identity.dispatch({
+            path: "/api/v2/auth/logout",
+            method: "POST",
+            req,
+            requestId,
+          });
+        return reply(
+          res,
+          200,
+          { ok: true },
+          {
+            "Set-Cookie": v2Identity
+              ? [sessionCookie(), identityCookie()]
+              : sessionCookie(),
+          },
+        );
       }
       if (path === "/api/health" && req.method === "GET") {
         const db = await pool.query("SELECT version() AS version");
@@ -242,6 +387,7 @@ export function createApp({
           mode: realAuth ? "PRIVATE_TEST" : "DEMONSTRACAO",
           database: db.rows[0].version.split(" ").slice(0, 2).join(" "),
           tlsVerified: true,
+          features: { v2: process.env.ADTIS_V2_ENABLED === "true" },
           rules: DEMO_RULES,
         });
       }
@@ -286,7 +432,8 @@ export function createApp({
         }
         sessions.set(token, {
           actor: u.rows[0],
-          expires: Date.now() + 15 * 60 * 1000,
+          expires:
+            Date.now() + sessionDurationSeconds({ demonstration: true }) * 1000,
         });
         await transaction(u.rows[0], (c) =>
           audit(c, u.rows[0], "DEMO_SESSION_STARTED", id, requestId),
@@ -296,7 +443,7 @@ export function createApp({
           200,
           { actor: u.rows[0], mode: "DEMONSTRACAO" },
           {
-            "Set-Cookie": `adtis_demo=${token}; HttpOnly; SameSite=Strict; Path=/api; Max-Age=900${process.env.APP_ORIGIN?.startsWith("https://") ? "; Secure" : ""}`,
+            "Set-Cookie": `adtis_demo=${token}; HttpOnly; SameSite=Strict; Path=/api; Max-Age=${sessionDurationSeconds({ demonstration: true })}${process.env.APP_ORIGIN?.startsWith("https://") ? "; Secure" : ""}`,
           },
         );
       }
@@ -359,6 +506,7 @@ export function createApp({
         return reply(res, 200, {
           actor,
           mode: realAuth ? "PRIVATE_TEST" : "DEMONSTRACAO",
+          features: { v2: process.env.ADTIS_V2_ENABLED === "true" },
         });
       if (path === "/api/startups" && req.method === "GET")
         return reply(
@@ -419,6 +567,10 @@ export function createApp({
               );
 
             const evaluation = await disecEvaluationMetrics(c, months);
+            const legacyEvaluation =
+              actor.role === "USUARIO"
+                ? undefined
+                : await evaluationMetrics(c, months);
 
             const pendingApprovalResult = await c.query(`
   SELECT count(*)::int AS total
@@ -451,6 +603,7 @@ export function createApp({
 
             return {
               evaluation,
+              legacyEvaluation,
               pendingApprovals,
               startups: list.length,
               published: pub.length,
@@ -471,17 +624,14 @@ export function createApp({
 
               flags: pub.reduce((n, s) => n + (s.flags || 0), 0),
               flagged: pub.filter((s) => s.flags > 0).length,
-              bands: [
-                "Madura",
-                "Estruturada",
-                "Em desenvolvimento",
-                "Inicial",
-              ].map((name) => ({
+              bands: evaluation.bands.map(({ name }) => ({
                 name,
-                count: pub.filter((s) => s.maturity === name).length,
+                count: pub.filter((s) => s.disecApproved.result.status === name)
+                  .length,
                 percent: pub.length
                   ? Math.round(
-                      (pub.filter((s) => s.maturity === name).length /
+                      (pub.filter((s) => s.disecApproved.result.status === name)
+                        .length /
                         pub.length) *
                         100,
                     )

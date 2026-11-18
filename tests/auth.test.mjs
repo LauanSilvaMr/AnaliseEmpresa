@@ -96,6 +96,50 @@ test("Railway forces real auth and secure host cookie even with DEMO_MODE", () =
     process.env = saved;
   }
 });
+test("local homologation keeps the session for eight hours and hosted mode stays short", async () => {
+  const saved = { ...process.env };
+  try {
+    delete process.env.RAILWAY_PROJECT_ID;
+    delete process.env.RAILWAY_ENVIRONMENT_ID;
+    process.env.VERCEL = "0";
+    process.env.NODE_ENV = "test";
+    process.env.ADTIS_V2_ENABLED = "true";
+    assert.match(sessionCookie("a".repeat(64)), /Max-Age=28800(?:;|$)/);
+    process.env.NODE_ENV = "production";
+    assert.match(sessionCookie("a".repeat(64)), /Max-Age=900; Secure$/);
+  } finally { process.env = saved; }
+});
+
+test("confirmed Railway test environment grants eight-hour sessions in cookie and database", async () => {
+  const saved = { ...process.env };
+  try {
+    process.env.NODE_ENV = "production";
+    process.env.VERCEL = "0";
+    process.env.RAILWAY_PROJECT_ID = "4c107902-1857-48f7-bb97-25c42002f594";
+    process.env.RAILWAY_ENVIRONMENT_ID = "ab65d7c0-263c-437e-b189-73d581f06698";
+    const password = randomBytes(24).toString("hex");
+    const password_hash = await hashPassword(password);
+    let sessionCall;
+    const auth = createAuth(async (sql, args) => {
+      if (sql.includes("auth_credential"))
+        return { rows: [{ id: "lsnADMIN", name: "Admin", role: "ADMIN", password_hash }] };
+      sessionCall = { sql, args };
+      return { rows: [{ created: true }] };
+    });
+    const result = await auth.login({ username: "lsnADMIN", password }, { headers: {} });
+    assert.match(sessionCookie(result.token), /Max-Age=28800; Secure$/);
+    assert.match(sessionCall.sql, /v2_auth_legacy_session/);
+    assert.equal(sessionCall.args[3], 28800);
+    assert.match(sessionCookie(), /Max-Age=0; Secure$/);
+    process.env.RAILWAY_ENVIRONMENT_ID = "another-environment";
+    assert.match(sessionCookie(result.token), /Max-Age=900; Secure$/);
+    process.env.RAILWAY_ENVIRONMENT_ID = "ab65d7c0-263c-437e-b189-73d581f06698";
+    process.env.RAILWAY_PROJECT_ID = "another-project";
+    assert.match(sessionCookie(result.token), /Max-Age=900; Secure$/);
+  } finally {
+    process.env = saved;
+  }
+});
 
 test("HTTP Railway: demo denied, private routes require session, login origin enforced", async () => {
   const saved = { ...process.env };

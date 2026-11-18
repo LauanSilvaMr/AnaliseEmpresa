@@ -3,6 +3,7 @@ import { randomBytes, createHash } from "node:crypto";
 import { authConnection, isHosted } from "./config.mjs";
 import { hashPassword, verifyPassword } from "./password.mjs";
 import { DomainError, insist } from "./domain.mjs";
+import { sessionDurationSeconds } from "./session-policy.mjs";
 let database;
 export function authPool() {
   if (!database) {
@@ -37,7 +38,7 @@ export function sessionToken(req) {
   return /^[a-f0-9]{64}$/.test(token) ? token : null;
 }
 export function sessionCookie(token = "") {
-  return `${cookieName()}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${token ? 900 : 0}${isHosted() || process.env.APP_ORIGIN?.startsWith("https:") ? "; Secure" : ""}`;
+  return `${cookieName()}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${token ? sessionDurationSeconds() : 0}${isHosted() || process.env.APP_ORIGIN?.startsWith("https:") ? "; Secure" : ""}`;
 }
 // Same password work for absent users; random value is never an account credential.
 let dummyHash;
@@ -75,9 +76,12 @@ export function createAuth(query = (...args) => authPool().query(...args)) {
         "Usuário ou senha inválidos.",
       );
       const token = randomBytes(32).toString("hex");
+      const ttl = sessionDurationSeconds();
       const created = await query(
-        "SELECT adtis.auth_create_session($1,$2,$3) AS created",
-        [user.id, digest(token), user.password_hash],
+        ttl > 900
+          ? "SELECT adtis.v2_auth_legacy_session($1,$2,$3,$4) AS created"
+          : "SELECT adtis.auth_create_session($1,$2,$3) AS created",
+        [user.id, digest(token), user.password_hash, ...(ttl > 900 ? [ttl] : [])],
       );
       insist(
         created.rows[0]?.created,

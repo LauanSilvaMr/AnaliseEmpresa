@@ -7,8 +7,7 @@
  */
 import React from "react";
 import { Layers3, Download, X } from "lucide-react";
-import { downloadCsv } from "./csv";
-import { dimensionNames } from "./data";
+import { downloadCsv, rankingExport } from "./csv";
 export default function RankingSummary({
   items,
   total,
@@ -19,29 +18,11 @@ export default function RankingSummary({
   positions,
 }) {
   function exportDetails() {
-    downloadCsv(
-      "adtis-ranking-detalhado.csv",
-      [
-        "Posição original",
-        "Startup",
-        "Setor",
-        "Índice",
-        "Maturidade",
-        ...dimensionNames,
-        "Alertas",
-        "Publicação",
-      ],
-      items.map((s) => [
-        positions[s.id] || "",
-        s.name,
-        s.sector,
-        s.index,
-        s.maturity,
-        ...dimensionNames.map((_, i) => s.dimensions?.[i] ?? ""),
-        s.flags || 0,
-        s.date,
-      ]),
-    );
+    const { columns, rows } = rankingExport(items, {
+      detailed: true,
+      positions,
+    });
+    downloadCsv("adtis-ranking-detalhado.csv", columns, rows);
   }
   return (
     <div className="ranking-summary">

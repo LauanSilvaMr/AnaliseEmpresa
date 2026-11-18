@@ -12,9 +12,49 @@ const source = readFileSync(new URL("../src/api.js", import.meta.url), "utf8")
     "../shared/criteria.mjs",
     new URL("../shared/criteria.mjs", import.meta.url).href,
   );
-const { api, startSession, loginAdmin, logoutAdmin } = await import(
-  "data:text/javascript;base64," + Buffer.from(source).toString("base64")
-);
+const { api, startSession, connectSession, loginAdmin, logoutAdmin } =
+  await import(
+    "data:text/javascript;base64," + Buffer.from(source).toString("base64")
+  );
+test("primeiro acesso demonstrativo exige modo explícito do servidor", async () => {
+  const original = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url) => {
+    calls.push(url);
+    if (url === "/api/session")
+      return response(401, { code: "SESSION_REQUIRED" });
+    if (url === "/api/health") return response(200, { mode: "DEMONSTRACAO" });
+    if (url === "/api/demo/session")
+      return response(200, { actor: { id: "marina" }, mode: "DEMONSTRACAO" });
+    throw Error(url);
+  };
+  try {
+    assert.equal((await connectSession("ADMIN")).actor.id, "marina");
+    assert.deepEqual(calls, [
+      "/api/session",
+      "/api/health",
+      "/api/demo/session",
+    ]);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+test("primeiro acesso privado não inicia sessão demonstrativa", async () => {
+  const original = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url) => {
+    calls.push(url);
+    return url === "/api/health"
+      ? response(200, { mode: "PRIVATE_TEST" })
+      : response(401, { code: "SESSION_REQUIRED" });
+  };
+  try {
+    await assert.rejects(connectSession("ADMIN"), (e) => e.status === 401);
+    assert.deepEqual(calls, ["/api/session", "/api/health"]);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
 const response = (status, value) =>
   new Response(JSON.stringify(value), {
     status,

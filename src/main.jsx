@@ -60,6 +60,7 @@ import {
 import {
   initialStartups,
   dimensionNames,
+  disecRoutes,
   stateNames,
   published,
   filterStartups,
@@ -69,11 +70,12 @@ import "./styles.css";
 import "./onboarding.css";
 import "./readability.css";
 import Assessment from "./Assessment";
-import { api, startSession, staticPreview } from "./api";
+import V2App from "./v2/V2App";
+import { api, connectSession, staticPreview } from "./api";
 import EvaluationCharts, { DimensionSummary } from "./EvaluationCharts";
 import EnvironmentSettings from "./EnvironmentSettings";
 import AdminData, { RemovalConfirm, ClearConfirm } from "./AdminData";
-import { csvCell } from "./csv";
+import { rankingCsv } from "./csv";
 import {
   RankingTools,
   FollowUp,
@@ -251,12 +253,24 @@ function App() {
   }
   const [loginName, setLoginName] = useState("lsnADMIN");
   const [loginPassword, setLoginPassword] = useState("");
+  const [loginChallenge, setLoginChallenge] = useState(null);
+  const [loginCode, setLoginCode] = useState("");
+  const [v2Available, setV2Available] = useState(false);
   async function submitLogin(event) {
     event.preventDefault();
     setConnectionState("loading");
     setConnectionError("");
     try {
-      await loginAdmin(loginName, loginPassword);
+      const result = loginChallenge
+        ? await api("/v2/auth/login", { method: "POST", body: { challengeToken: loginChallenge, code: loginCode } })
+        : await loginAdmin(loginName, loginPassword);
+      if (result.mfaRequired) {
+        setLoginChallenge(result.challengeToken);
+        setConnectionState("mfa");
+        return;
+      }
+      setLoginChallenge(null);
+      setLoginCode("");
       setLoginPassword("");
       await connect("ADMIN");
     } catch (error) {
@@ -269,9 +283,8 @@ function App() {
     setConnectionState("loading");
     setConnectionError("");
     try {
-      const session = staticPreview
-        ? await startSession(p)
-        : await api("/session");
+      const session = await connectSession(p);
+      setV2Available(session.features?.v2 === true);
       setActor(session.actor);
       setProfile(p);
       await loadWorkspace(session.actor);
@@ -374,31 +387,16 @@ function App() {
   }
   // Exporta a coleção selecionada do navegador, protegendo células contra fórmulas de planilha.
   function exportCSV(items) {
-    const cols = ["Startup", "Setor", "Índice", "Faixa", "Publicação"];
-    const cell = csvCell;
-    const content =
-      "\ufeff" +
-      [
-        cols,
-        ...items.map((s) => [
-          s.name,
-          s.sector,
-          s.index,
-          s.maturity,
-          dateBR(s.date),
-        ]),
-      ]
-        .map((r) => r.map(cell).join(";"))
-        .join("\n");
+    const content = rankingCsv(items);
     const url = URL.createObjectURL(
       new Blob([content], { type: "text/csv;charset=utf-8" }),
     );
     const a = document.createElement("a");
     a.href = url;
-    a.download = "adtis-ranking-demo-v12.csv";
+    a.download = "adtis-ranking.csv";
     a.click();
     URL.revokeObjectURL(url);
-    notify("Ranking demonstrativo exportado em CSV.");
+    notify("Ranking exportado em CSV.");
   }
   // Abre a análise vinculada quando disponível; registros sem análise usam o resumo de detalhes.
   function openStartup(s) {
@@ -443,8 +441,9 @@ function App() {
             autoComplete="current-password"
             value={loginPassword}
             onChange={(e) => setLoginPassword(e.target.value)}
-            required
+            required={!loginChallenge}
           />
+          {loginChallenge && <label>Código MFA ou recuperação<input aria-label="Código MFA ou recuperação" autoComplete="one-time-code" value={loginCode} onChange={e => setLoginCode(e.target.value)} required /></label>}
           {connectionError && <p role="alert">{connectionError}</p>}
           <button
             className="button primary"
@@ -496,6 +495,7 @@ function App() {
                 })}
               </div>
             ))}
+            {v2Available && <a className="nav-item" href="/v2"><ShieldCheck size={18} /><span>ADTIS 2.0</span></a>}
           </nav>
           <div className="sidebar-bottom">
             <button
@@ -1819,12 +1819,16 @@ function Filters({
       {showRange && (
         <label className="filter-select">
           <select
-            aria-label="Filtrar por maturidade"
+            aria-label="Filtrar por trilha DISEC ou maturidade legada"
             value={range}
             onChange={(e) => setRange(e.target.value)}
           >
+            <option>Todas as faixas</option>
+            <optgroup label="Trilhas DISEC aprovadas">
+              {disecRoutes.map(name => <option key={name}>{name}</option>)}
+            </optgroup>
+            <optgroup label="Faixas de maturidade legada">
             {[
-              "Todas as faixas",
               "Madura",
               "Estruturada",
               "Em desenvolvimento",
@@ -1832,6 +1836,7 @@ function Filters({
             ].map((s) => (
               <option key={s}>{s}</option>
             ))}
+            </optgroup>
           </select>
         </label>
       )}
@@ -2067,4 +2072,4 @@ function InfoContent({ type }) {
   );
 }
 
-createRoot(document.getElementById("root")).render(<App />);
+createRoot(document.getElementById("root")).render(/^\/v2(?:\/|$)/.test(location.pathname) ? <V2App /> : <App />);

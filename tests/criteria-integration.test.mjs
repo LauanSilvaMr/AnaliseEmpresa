@@ -14,9 +14,9 @@ import pg from "pg";
 import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { connection } from "../server/config.mjs";
+import { connectTestAdmin } from "./helpers/isolated-database.mjs";
 await test("catálogos versionados: administração, avaliações variáveis, histórico e isolamento", async () => {
-  const root = new pg.Client(connection(true));
-  await root.connect();
+  const root = await connectTestAdmin();
   const dbName = "adtis_criteria_" + randomUUID().replaceAll("-", "");
   let server, pool, db;
   try {
@@ -133,7 +133,7 @@ await test("catálogos versionados: administração, avaliações variáveis, hi
     assert.equal(a.result.denominator, 34);
     assert.equal(a.result.index, 80);
     assert.equal(
-      (await request("/metrics")).data.evaluation.points.find(
+      (await request("/metrics")).data.legacyEvaluation.points.find(
         (p) => p.analysisId === aid,
       ).index,
       80,

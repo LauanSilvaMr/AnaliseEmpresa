@@ -11,10 +11,11 @@ import { createServer } from "node:net";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { connection } from "../server/config.mjs";
-const admin = new pg.Client(connection(true));
-await admin.connect();
+import { connectTestAdmin } from "../tests/helpers/isolated-database.mjs";
+const admin = await connectTestAdmin();
 const dbName = "adtis_browser_" + randomUUID().replaceAll("-", "");
 const children = [];
+let apiServer, pool, closeAuthPool;
 async function port() {
   const server = createServer();
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
@@ -45,8 +46,31 @@ try {
   };
   for (const script of ["scripts/migrate.mjs", "scripts/seed.mjs"])
     execFileSync(process.execPath, [script], { env, stdio: "pipe" });
+  Object.assign(process.env, env);
+  const fixtures = new pg.Client(connection(true));
+  await fixtures.connect();
+  try {
+    await fixtures.query("SET search_path=adtis,pg_catalog");
+    await fixtures.query(
+      "UPDATE adtis.app_user SET active=true WHERE id IN ('rafael','beatriz')",
+    );
+    await fixtures.query(
+      "UPDATE adtis.analysis SET assigned_to='rafael' WHERE startup_id IN (SELECT id FROM adtis.startup WHERE name IN ('Nexo Medical','Clara Saúde'))",
+    );
+    await fixtures.query(
+      "INSERT INTO adtis.startup_legal_identity(startup_id,document_type,document_value,created_by) SELECT id,'CPF','11144477735','marina' FROM adtis.startup WHERE name='Clara Saúde' ON CONFLICT(startup_id) DO NOTHING",
+    );
+  } finally {
+    await fixtures.end();
+  }
+  const { createApp } = await import("../server/app.mjs");
+  ({ pool } = await import("../server/repository.mjs"));
+  ({ closeAuthPool } = await import("../server/auth.mjs"));
+  apiServer = createApp({ allowTestProfiles: true });
+  await new Promise((resolve) =>
+    apiServer.listen(apiPort, "127.0.0.1", resolve),
+  );
   for (const args of [
-    ["server/index.mjs"],
     [
       "node_modules/vite/bin/vite.js",
       "--host",
@@ -65,11 +89,16 @@ try {
   }
   await wait(`http://127.0.0.1:${apiPort}/api/health`);
   await wait(`http://127.0.0.1:${webPort}`);
-  execFileSync(
+  const journey = spawn(
     process.execPath,
     ["tests/browser-flow.mjs", `http://localhost:${webPort}`],
     { env, stdio: "inherit" },
   );
+  const code = await new Promise((resolve, reject) => {
+    journey.once("error", reject);
+    journey.once("exit", resolve);
+  });
+  if (code !== 0) throw Error(`Jornada legada falhou (${code}).`);
 } finally {
   for (const child of children) child.kill("SIGTERM");
   await Promise.all(
@@ -85,6 +114,9 @@ try {
         }),
     ),
   );
+  if (apiServer) await new Promise((resolve) => apiServer.close(resolve));
+  if (pool) await pool.end();
+  if (closeAuthPool) await closeAuthPool();
   await admin.query(`DROP DATABASE IF EXISTS "${dbName}" WITH (FORCE)`);
   await admin.end();
 }

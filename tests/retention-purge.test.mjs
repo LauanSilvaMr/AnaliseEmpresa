@@ -5,10 +5,10 @@ import pg from "pg";
 import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { connection } from "../server/config.mjs";
+import { connectTestAdmin } from "./helpers/isolated-database.mjs";
 import { defaultMethod } from "../shared/disec-method.mjs";
 await test("expurgo administrativo: recadastro na lixeira, cópia única, congelados, cache e isolamento", async () => {
-  const root = new pg.Client(connection(true));
-  await root.connect();
+  const root = await connectTestAdmin();
   const dbName = "adtis_purge_" + randomUUID().replaceAll("-", "");
   let db, server, pool;
   try {

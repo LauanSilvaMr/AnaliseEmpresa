@@ -13,8 +13,8 @@ import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { chromium } from "playwright";
 import { connection } from "../server/config.mjs";
-const root = new pg.Client(connection(true));
-await root.connect();
+import { connectTestAdmin } from "./helpers/isolated-database.mjs";
+const root = await connectTestAdmin();
 const dbName = "adtis_retention_ui_" + randomUUID().replaceAll("-", "");
 let server, browser, pool, db;
 try {
@@ -36,7 +36,7 @@ try {
   const base = `http://127.0.0.1:${server.address().port}`;
   process.env.APP_ORIGIN = base;
   browser = await chromium.launch({
-    executablePath: "/usr/bin/chromium",
+    ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
     headless: true,
     args: ["--no-sandbox"],
   });

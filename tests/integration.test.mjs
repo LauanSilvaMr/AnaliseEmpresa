@@ -15,10 +15,10 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { connection } from "../server/config.mjs";
+import { connectTestAdmin } from "./helpers/isolated-database.mjs";
 await test("API + PostgreSQL 16: permissões, RLS, revisão, idempotência e trilha append-only", async () => {
   const dbName = "adtis_test_" + randomUUID().replaceAll("-", "");
-  const bootstrap = new pg.Client(connection(true));
-  await bootstrap.connect();
+  const bootstrap = await connectTestAdmin();
   let appPool, server, adminDb;
   try {
     await bootstrap.query(`CREATE DATABASE "${dbName}"`);
@@ -143,7 +143,10 @@ await test("API + PostgreSQL 16: permissões, RLS, revisão, idempotência e tri
     assert.equal(a.scores[0].value, 0);
     assert.equal(a.result.warnings.length, 1);
     assert.equal(a.result.index, 78);
-    const chart = (await request("/metrics?months=6")).data.evaluation;
+    const metrics = (await request("/metrics?months=6")).data;
+    assert.equal(metrics.evaluation.source, "disec-approved");
+    assert.equal(metrics.evaluation.count, 0);
+    const chart = metrics.legacyEvaluation;
     assert.equal(
       chart.points.find((p) => p.analysisId === aid).index,
       a.result.index,
@@ -182,7 +185,7 @@ await test("API + PostgreSQL 16: permissões, RLS, revisão, idempotência e tri
       })
     ).data;
     assert.equal(a.result.criticalOpen, true);
-    const flaggedChart = (await request("/metrics?months=6")).data.evaluation;
+    const flaggedChart = (await request("/metrics?months=6")).data.legacyEvaluation;
     assert.ok(flaggedChart.openFlags > 0);
     assert.equal(
       flaggedChart.points.find((p) => p.analysisId === aid).index,

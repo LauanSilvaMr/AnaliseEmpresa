@@ -26,7 +26,10 @@
     "test:postgres-installer": "node scripts/test-postgres-installer.mjs",
     "test:retention-browser": "npm run build && node tests/retention-browser.mjs",
     "test:analysis-browser": "npm run build && node tests/analysis-browser.mjs",
-    "test:auth": "node --test tests/auth.test.mjs"
+    "test:auth": "node --test tests/auth.test.mjs",
+    "test:isolated": "node scripts/test-isolated.mjs",
+    "test:v2": "node tests/identity-unit.test.mjs && node tests/mail-unit.test.mjs && node tests/questionnaires-v2.test.mjs && node tests/questionnaires-dispatch-v2.test.mjs && node tests/internal-ranking.test.mjs",
+    "demo:v2": "node scripts/demo-isolated.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

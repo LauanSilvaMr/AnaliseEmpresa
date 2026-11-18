@@ -428,6 +428,21 @@ export async function startSession(profile) {
   sessionProfile = profile;
   return result;
 }
+export async function connectSession(profile) {
+  if (staticPreview) return startSession(profile);
+  // Discover the server's mode before permitting any demonstration session.
+  sessionProfile = null;
+  try {
+    const session = await api("/session");
+    if (session.mode === "DEMONSTRACAO") sessionProfile = profile;
+    return session;
+  } catch (error) {
+    if (error.status !== 401 || error.code !== "SESSION_REQUIRED") throw error;
+    const health = await api("/health");
+    if (health.mode !== "DEMONSTRACAO") throw error;
+    return startSession(profile);
+  }
+}
 
 export async function loginAdmin(username, password) {
   sessionProfile = null;
