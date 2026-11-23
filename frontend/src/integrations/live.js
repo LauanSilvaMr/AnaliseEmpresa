@@ -194,15 +194,15 @@ function applyRanking(companies,rows){
    priority:p.severity==='HIGH'?'Alta':'Média',due:date(p.dueAt),reason:p.label||'',status:'Aguardando'
   }));
   return {
-   id:'EMP-'+String(i+1).padStart(4,'0'),realId:r.startupId,
+   id:'EMP-'+String(i+1).padStart(4,'0'),realId:r.startupId,methodVersion:r.methodVersion??null,
    name:r.name||s.name||'Empresa',vertical:verticalOf(s,r),city:r.city||s.city||'Não informado',
    analyst:r.responsible||s.responsible||'Não atribuído',registered:date(r.createdAt||s.date)||'',
    evaluation:pub?'Publicada':r.resultStatus==='IN_REVIEW'?'Em revisão':r.resultStatus==='OFFICIAL'?'Aprovada':'Sem publicação',
    mat:number(notes.maturity),align:number(notes.alignment),ready:number(notes.readiness),
-   trl:null,coverage:null,documents:0,docPending:pend.filter(p=>p.category==='DOCUMENT').length,
-   evidence:0,overdue:pend.filter(p=>p.priority==='Alta').length,activities:0,
-   follow:'Sem acompanhamento iniciado',last:date(s.date),next:s.nextAction||'Não informado',
-   projects:0,history:[],pendings:pend,
+   trl:null,coverage:null,documents:null,docPending:pend.filter(p=>p.category==='DOCUMENT').length,
+   evidence:null,overdue:pend.filter(p=>p.due && p.due<new Date().toISOString().slice(0,10)).length,activities:null,
+   follow:'Não informado',last:date(s.date),next:s.nextAction||'Não informado',
+   projects:null,history:[],pendings:pend,pendingCount:pend.length,
    published:pub,classification:pub?(r.route||null):null,
    score:pub?Number(r.score):null,rank:pub?(r.position??null):null,
    evaluatedAt:date(r.publicationAt),_real:true
