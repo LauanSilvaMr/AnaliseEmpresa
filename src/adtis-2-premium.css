@@ -1,0 +1,117 @@
+/* ADTIS 2.0 — modernização visual aditiva sobre a aplicação com PostgreSQL.
+   Nenhum estilo desta folha modifica permissões ou dados. */
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+:root {
+  --adtis-green: #14574b;
+  --adtis-deep: #0e3a34;
+  --adtis-ink: #0d2925;
+  --adtis-mid: #2f9b83;
+  --adtis-mint: #dff1ea;
+  --adtis-bg: #f1f5f3;
+  --adtis-card: #ffffff;
+  --adtis-line: #e1eae6;
+  --adtis-muted: #4a625d;
+  --adtis-warning: #c98a2b;
+  --blue: var(--adtis-green);
+  --navy: var(--adtis-ink);
+  --line: var(--adtis-line);
+  --muted: var(--adtis-muted);
+}
+body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; background: var(--adtis-bg); color: var(--adtis-ink); }
+.app-shell :is(h1,h2,h3,h4,.stat-value,.brand), .unified-workspace :is(h1,h2,h3,h4) { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
+.app-shell { background: var(--adtis-bg); }
+.app-shell .sidebar { background: #fff; border-right: 1px solid var(--adtis-line); }
+.app-shell .nav-group > p { color: var(--adtis-muted); letter-spacing: .11em; font-size: 11.5px; font-weight: 750; }
+.app-shell .nav-item { border-radius: 10px; min-height: 46px; height: auto; padding-block: 10px; font-size: 13.7px; color: var(--adtis-muted); }
+.app-shell .nav-item:hover { background: #eef6f2; color: var(--adtis-deep); }
+.app-shell .nav-item.active { background: #e4f2ec; color: var(--adtis-green); font-weight: 750; box-shadow: inset 3px 0 var(--adtis-green); }
+.app-shell .topbar { border-color: var(--adtis-line); background: #fff; }
+.app-shell .topbar .breadcrumb strong { color: var(--adtis-green); font-weight: 700; }
+.app-shell .page-heading h1 { color: var(--adtis-ink); font-size: clamp(24px,2vw,32px); letter-spacing: -.04em; line-height: 1.25; }
+.app-shell .page-heading p { color: var(--adtis-muted); font-size: 13.5px; max-width: 760px; }
+.app-shell .eyebrow { font-size: 11.5px; color: var(--adtis-green); letter-spacing: .12em; font-weight: 800; }
+.app-shell .card { border-color: var(--adtis-line); border-radius: 15px; box-shadow: 0 5px 22px rgba(15,55,48,.045); }
+.app-shell .card h2, .app-shell .card h3 { color: var(--adtis-ink); font-size: clamp(15px,1.1vw,18px); line-height: 1.35; }
+.app-shell .button { border-radius: 10px; min-height: 42px; font-weight: 700; }
+.app-shell .button.primary { background: var(--adtis-green); color: #fff; }
+.app-shell .button.primary:hover { background: var(--adtis-deep); }
+.app-shell .button.secondary { border-color: #c8ded4; color: var(--adtis-green); background: #fff; }
+.app-shell .button.secondary:hover { background: #eef6f2; }
+.app-shell :is(input,select,textarea) { border-color: #cbded6; border-radius: 9px; }
+.app-shell :is(input,select,textarea,button,a):focus-visible { outline: 3px solid #8fdcc6; outline-offset: 2px; }
+.app-shell th { color: var(--adtis-muted); font-size: 12px; }
+.app-shell td { color: var(--adtis-ink); font-size: 13.5px; }
+.app-shell .badge.green { color: var(--adtis-green); background: var(--adtis-mint); }
+.app-shell .badge.orange { color: #7a4a0c; background: #fbead5; }
+
+/* Acompanhamento 360 — dados servidos pela API autenticada, não pelo navegador. */
+.portfolio360 { display: grid; gap: 20px; margin-bottom: 35px; }
+.portfolio360-toolbar, .portfolio360-list-head, .portfolio360-detail-head { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; }
+.portfolio360-toolbar h2 { font-size: clamp(19px,2vw,26px); color: var(--adtis-ink); margin: 6px 0; letter-spacing: -.035em; }
+.portfolio360-toolbar p, .portfolio360-list-head p, .portfolio360-detail-head p { color: var(--adtis-muted); font-size: 13px; line-height: 1.6; }
+.portfolio360-eyebrow { display: block; font-size: 10.5px; color: var(--adtis-green); letter-spacing: .12em; font-weight: 800; }
+.portfolio360-kpis { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; }
+.portfolio360-kpi, .portfolio360-list, .portfolio360-detail { background: #fff; border: 1px solid var(--adtis-line); border-radius: 16px; box-shadow: 0 4px 21px #0e3a3408; }
+.portfolio360-kpi { display: grid; gap: 9px; padding: 20px 22px; border-top: 3px solid #b7ddce; }
+.portfolio360-kpi span { font-weight: 700; font-size: 12px; color: var(--adtis-muted); }
+.portfolio360-kpi strong { font-size: clamp(28px,3.1vw,40px); letter-spacing: -.05em; color: var(--adtis-ink); line-height: 1; }
+.portfolio360-kpi small { font-size: 11.5px; color: var(--adtis-muted); }
+.portfolio360-list, .portfolio360-detail { padding: 22px; }
+.portfolio360-list-head { margin-bottom: 20px; }
+.portfolio360-list-head h3 { font-size: 18px; margin-bottom: 5px; }
+.portfolio360-search { display: flex; align-items: center; gap: 9px; padding: 0 13px; min-width: min(100%,320px); border: 1px solid #cadbd3; border-radius: 10px; background: #f8fbf9; color: var(--adtis-muted); }
+.portfolio360-search input { height: 43px; width: 100%; border: 0; outline: 0; background: transparent; color: var(--adtis-ink); font-size: 13px; }
+.portfolio360-company-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,360px),1fr)); gap: 12px; }
+.portfolio360-company { display: flex; text-align: left; align-items: center; gap: 13px; width: 100%; padding: 17px; background: #fff; border: 1px solid var(--adtis-line); border-radius: 12px; transition: border .15s,background .15s,transform .15s; }
+.portfolio360-company:hover { border-color: #90c6af; background: #f7fbf8; transform: translateY(-1px); }
+.portfolio360-company-icon { width: 42px; height: 42px; border-radius: 11px; background: var(--adtis-mint); color: var(--adtis-green); flex: 0 0 auto; display: grid; place-items: center; }
+.portfolio360-company-main { flex: 1; display: grid; gap: 5px; min-width: 0; }
+.portfolio360-company-main strong { color: var(--adtis-ink); font-size: 14.5px; overflow-wrap: anywhere; }
+.portfolio360-company-main small, .portfolio360-company-meta { color: var(--adtis-muted); font-size: 11.7px; line-height: 1.4; }
+.portfolio360-company-meta { color: var(--adtis-green); font-weight: 650; }
+.portfolio360-arrow { color: var(--adtis-green); }
+.portfolio360-detail-head { margin-bottom: 20px; justify-content: flex-start; }
+.portfolio360-detail-head h3 { font-size: clamp(19px,2vw,24px); margin: 4px 0; }
+.portfolio360-status { margin-left: auto; font-size: 11.5px; border-radius: 100px; padding: 7px 11px; font-weight: 750; }
+.portfolio360-status.approved { color: #14574b; background: #dff1ea; }
+.portfolio360-status.pending { color: #7a4a0c; background: #fbead5; }
+.portfolio360-tabs { display: flex; flex-wrap: wrap; gap: 7px; border-bottom: 1px solid var(--adtis-line); padding-bottom: 11px; margin-bottom: 19px; }
+.portfolio360-tabs button { display: flex; align-items: center; gap: 8px; padding: 10px 13px; border-radius: 9px; color: var(--adtis-muted); font-size: 12.5px; font-weight: 700; }
+.portfolio360-tabs button:hover { background: #eef6f2; }
+.portfolio360-tabs button.active { background: var(--adtis-green); color: #fff; }
+.portfolio360-tab-panel { min-width: 0; }
+.portfolio360-tab-panel .card { box-shadow: none; }
+.portfolio360-note, .portfolio360-error, .portfolio360-empty { padding: 15px 17px; border-radius: 10px; background: #f5f9f7; color: var(--adtis-muted); font-size: 13px; }
+.portfolio360-error { color: #9f2f38; background: #fcebec; }
+@media (max-width: 950px) { .portfolio360-kpis { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width: 620px) {
+  .portfolio360-kpis { grid-template-columns: 1fr; }
+  .portfolio360-list,.portfolio360-detail { padding: 14px; }
+  .portfolio360-toolbar, .portfolio360-list-head { align-items: stretch; }
+  .portfolio360-search { min-width: 100%; }
+  .portfolio360-status { margin-left: 0; }
+  .portfolio360-tabs button { flex: 1 1 auto; justify-content: center; }
+}
+
+/* Acompanhamento 360: 17 referências visuais sem atribuir funcionalidades fictícias. */
+.portfolio360-tab-group {
+  display: flex; flex: 1 0 100%; align-items: center; padding: 11px 4px 4px;
+  color: #4a625d; font-size: 11px; font-weight: 800; text-transform: uppercase;
+  letter-spacing: .09em; border-top: 1px solid #e4eee8;
+}
+.portfolio360-tabs .portfolio360-tab-group:first-child { border-top: 0; padding-top: 0; }
+.portfolio360-tabs button { border: 1px solid #e1ebe5; background: #f8fbf9; }
+.portfolio360-tabs button.active { border-color: #14574b; }
+.portfolio360-tabs button:disabled { opacity: .65; cursor: not-allowed; color: #647e75; background: #f1f5f3; }
+.portfolio360-tabs button:disabled:hover { background: #f1f5f3; }
+.portfolio360-records, .portfolio360-report {
+  display: grid; gap: 13px; background: #fff; border: 1px solid #e1eae6;
+  border-radius: 13px; padding: 20px;
+}
+.portfolio360-records h4, .portfolio360-report h4 { font-size: 18px; color: #0d2925; }
+.portfolio360-records > p, .portfolio360-report > p { font-size: 13px; color: #4a625d; }
+.portfolio360-record-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,290px),1fr)); gap: 12px; }
+.portfolio360-record { display: grid; gap: 8px; border: 1px solid #e2ece7; border-radius: 11px; padding: 15px; background: #fafdfa; overflow-wrap: anywhere; }
+.portfolio360-record strong { font-size: 13.5px; color: #0d2925; }
+.portfolio360-record p, .portfolio360-record small { font-size: 12px; color: #4a625d; }
+.portfolio360-report .button { justify-self: start; }

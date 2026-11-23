@@ -1,0 +1,52 @@
+/* Gestão de Pessoas — reforma da navegação, contas, convites e acessos mantendo API. */
+.adtis-pessoas{display:grid;gap:19px;min-width:0;color:#0d2925}
+.adtis-pessoas-heading{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.adtis-pessoas-heading>div>span{display:block;color:#2f8069;font-size:10.5px;letter-spacing:.12em;font-weight:800;margin-bottom:6px}
+.adtis-pessoas-heading h2{font-size:clamp(23px,2vw,30px);font-weight:800;letter-spacing:-.04em;margin-bottom:6px}
+.adtis-pessoas-heading p{font-size:13px;color:#526d61;line-height:1.6}
+.adtis-pessoas-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
+.adtis-pessoas-stats article{display:grid;gap:10px;min-width:0;padding:19px 21px;background:#fff;border:1px solid #dfebe4;border-radius:14px;border-top:3px solid #8dd0b1;box-shadow:0 4px 16px #0e3a3408}
+.adtis-pessoas-stats article:nth-child(2){border-top-color:#2f9b83}.adtis-pessoas-stats article:nth-child(3){border-top-color:#d6a044}.adtis-pessoas-stats article:nth-child(4){border-top-color:#89b3cb}
+.adtis-pessoas-stats article>span{display:flex;align-items:center;gap:9px;font-size:12px;color:#4d6b5d;font-weight:750}
+.adtis-pessoas-stats article>span svg{color:#23785d}
+.adtis-pessoas-stats strong{font-weight:800;font-size:clamp(25px,2.5vw,39px);line-height:1;letter-spacing:-.05em}
+.adtis-pessoas-stats small{font-size:11.5px;color:#657e70;line-height:1.5}
+.adtis-pessoas-tabs{display:flex;gap:9px;flex-wrap:wrap;padding:11px;border-radius:12px;border:1px solid #e0ebe4;background:#fff}
+.adtis-pessoas-tabs button{display:flex;align-items:center;gap:9px;border-radius:9px;padding:12px 15px;min-height:43px;font-size:12.5px;font-weight:750;color:#426a59}
+.adtis-pessoas-tabs button:hover{background:#f0f7f2}
+.adtis-pessoas-tabs button.active{background:#14574b;color:#fff}
+.adtis-pessoas-error{border:1px solid #efc3c0;background:#fdf2ef;border-radius:10px;padding:13px 15px;font-size:12.5px;color:#a34335}
+.adtis-pessoas-note{font-size:13px;color:#667f73;padding:18px}
+.adtis-pessoas-card{background:#fff;border:1px solid #dbe9e1;border-radius:15px;box-shadow:0 5px 20px #0e3a3408;overflow:hidden;padding-bottom:19px;min-width:0}
+.adtis-pessoas-card-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:24px 24px 18px;border-bottom:1px solid #e3ede6}
+.adtis-pessoas-card-head h3{font-size:21px;color:#113d31;font-weight:800;letter-spacing:-.025em;margin-bottom:6px}
+.adtis-pessoas-card-head p{font-size:12.7px;color:#5b7668;line-height:1.55}
+.adtis-pessoas-search{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#f8fbf9;padding:14px 22px;color:#4f7060}
+.adtis-pessoas-search input{height:43px;flex:1 1 260px;min-width:150px;border:1px solid #cedfd5;border-radius:10px;background:#fff;padding:0 12px;color:#234e3b;font-size:13px}
+.adtis-pessoas-search span{font-size:12px;font-weight:750;color:#486c5a}
+.adtis-pessoas-table{overflow:auto;max-width:100%}
+.adtis-pessoas-table table{border-collapse:collapse;min-width:780px;width:100%}
+.adtis-pessoas-table th{background:#f6faf7;color:#667e71;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;text-align:left;padding:15px;border-bottom:1px solid #e0e9e3}
+.adtis-pessoas-table td{padding:17px 15px;border-bottom:1px solid #ecf2ed;font-size:12.8px;color:#4b685a;vertical-align:middle}
+.adtis-pessoas-table tr:hover td{background:#f8fbf8}
+.adtis-pessoas-table td:first-child strong{display:block;color:#1d4735;font-weight:800;margin-bottom:5px;font-size:13px}
+.adtis-pessoas-table td:first-child small{font-size:11.2px;color:#688073;display:block}
+.adtis-pessoas-tag{font-size:11px;font-weight:800;border-radius:6px;padding:7px 10px;white-space:nowrap;background:#eaf0ed;color:#566f61}
+.adtis-pessoas-tag.active{background:#e3f5e9;color:#1b7047}
+.adtis-pessoas-tag.pending{background:#fff0da;color:#8f6022}
+.adtis-pessoas-tag.disabled{background:#faeae8;color:#a34a45}
+.adtis-pessoas-edit{display:inline-flex;align-items:center;gap:6px;color:#146e51;font-size:12.3px;font-weight:800;padding:8px 12px;border:1px solid #c5dfce;border-radius:8px;background:#f7fbf7}
+.adtis-pessoas-edit:hover{background:#e6f5ed}
+.adtis-pessoas-invites{padding:20px 24px 4px}
+.adtis-pessoas-invites h4{font-size:16px;font-weight:800;color:#194634;padding-bottom:11px;border-bottom:1px solid #e4eee6}
+.adtis-pessoas-invites>div>div{display:flex;align-items:center;justify-content:space-between;gap:11px;flex-wrap:wrap;padding:13px 0;border-bottom:1px solid #edf2ee}
+.adtis-pessoas-invites>div>div>span:first-child{display:grid;gap:4px;font-size:12.5px;color:#1c4434}
+.adtis-pessoas-invites small{color:#667e70;font-size:11px}
+.adtis-pessoas-manage>.criterion-editor{margin:18px;border-color:#dceae2;box-shadow:none}
+.adtis-pessoas-manage>.criterion-editor>.card-heading{background:#f8fcf9;padding:18px;border-bottom:1px solid #e2ece5}
+.adtis-pessoas-manage .criterion-editor>form{background:#f9fcfa;border:1px solid #dfebe4;border-radius:12px;margin:15px;padding:18px}
+.adtis-pessoas-manage .criterion-editor>form label{font-size:12.8px;color:#3e6051}
+.adtis-pessoas-manage .criterion-editor h3{color:#164f3d}
+@media(max-width:1380px){.adtis-pessoas-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:750px){.adtis-pessoas-tabs button{flex:1 1 160px;justify-content:center}.adtis-pessoas-card-head{flex-wrap:wrap;padding:17px}.adtis-pessoas-search{padding:13px}}
+@media(max-width:550px){.adtis-pessoas-stats{grid-template-columns:1fr}.adtis-pessoas-manage>.criterion-editor{margin:10px}}

@@ -188,3 +188,17 @@ O fluxo DISEC inclui progresso, pendências navegáveis, pilares expansíveis, c
 ### Exclusão definitiva e recadastro na lixeira
 
 A melhoria 1 requer a migração **011_retention_purge**: administrador pode apagar uma cópia da Lixeira ou do Baú com confirmação; o mesmo documento pode ser recadastrado sem esperar 15 dias; uma nova exclusão substitui a cópia retida anterior. O cadastro em uso permanece protegido. Consulte [as regras atualizadas](docs/ARQUIVAMENTO-E-BAU.md).
+
+## Acompanhamento Empresarial 360° — comunicação e oportunidades (ADTIS 2.0)
+
+Na branch `feat/adtis-v2-layout-integrado`, o perfil da empresa contém mensagens persistidas, engajamento com indicadores derivados do PostgreSQL e oportunidades com etapas e histórico de alterações. O portal empresarial também pode enviar e consultar mensagens da própria empresa, quando autorizado. O chat consulta novas mensagens a cada 8 segundos, **sem WebSocket** nesta versão.
+
+Requer a migração cumulativa **040_company_relationships**. Em uma instalação existente, revise as migrações e faça **backup restaurável antes** de executar `npm run db:migrate`. Os testes isolados em PostgreSQL descartável não modificam o banco que você já utiliza:
+
+```sh
+npm run test:portfolio
+docker pull postgres:18-bookworm
+node scripts/test-v2-disposable.mjs --company-only
+```
+
+Consulte [funcionalidades, autorização, endpoints e implantação segura](docs/RELACIONAMENTO-360.md). O PR continua em revisão; **sem merge na main nem publicação em produção**.

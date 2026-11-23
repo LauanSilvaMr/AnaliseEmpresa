@@ -2,6 +2,7 @@ import { handleEnterprise } from "./enterprise-api.mjs";
 import { handleRanking } from "./ranking-api.mjs";
 import { handleJourney } from "./journey-api.mjs";
 import { handleOperations } from "./operations-api.mjs";
+import { handleCompanyRelationships } from "./company-relationship-api.mjs";
 import { handleFiles } from "./files-api.mjs";
 import { handleCapture } from "./capture-api.mjs";
 import { issueInvitation } from "./access-api.mjs";
@@ -61,6 +62,7 @@ export async function handleV2({
   services,
 }) {
   if (!actor.v2) return false;
+  if(await handleCompanyRelationships({path,req,res,actor,requestId,reply,bodyOf}))return true;
   if(await handleEnterprise({path,req,res,actor,requestId,reply,bodyOf}))return true;
   if(await handleJourney({path,req,res,actor,requestId,reply,bodyOf}))return true;
   if(await handleRanking({path,req,res,actor,reply}))return true;

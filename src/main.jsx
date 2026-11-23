@@ -1,12 +1,18 @@
 import BrowserAccounts from "./BrowserAccounts.jsx";
 import RegistrationRequest from "./RegistrationRequest.jsx";
 import { accountRoleLabel, contextLabel, canOpenPage, firstAvailablePage, loginGuidance } from "../shared/access-experience.mjs";
+import { buildDashboardNavigation } from "../shared/dashboard-navigation.mjs";
 import {NotificationBell, CampaignManager} from './GovernancePanels.jsx';
 import SecurityDialogs from "./SecurityDialogs.jsx";
 import CaptureEntry from "./CaptureEntry.jsx";
 import V2Workspace, { AccessAcceptance, QuestionnaireBuilder } from "./V2Workspace.jsx";
 import AccessManager from "./AccessManager.jsx";
 import StaffOperations from "./StaffOperations.jsx";
+import Portfolio360 from "./Portfolio360.jsx";
+import CentralAnalysesDashboard from "./CentralAnalysesDashboard.jsx";
+import VisaoGeralDashboard from "./VisaoGeralDashboard.jsx";
+import RankingPanoramaDashboard from "./RankingPanoramaDashboard.jsx";
+import PessoasDashboard from "./PessoasDashboard.jsx";
 import { loginAdmin, logoutAdmin, selectAccount, detachAccount } from "./api.js";
 /**
  * GUIA DE LEITURA — src/main.jsx
@@ -78,6 +84,14 @@ import {
 import "./styles.css";
 import "./onboarding.css";
 import "./readability.css";
+import "./adtis-2-premium.css";
+import "./adtis-2-dashboard-shell.css";
+import "./adtis-central-analises.css";
+import "./adtis-visao-geral.css";
+import "./adtis-ranking-geral.css";
+import "./adtis-gestao-pessoas.css";
+import "./adtis-acompanhamento.css";
+import "./adtis-layout-regression-fixes.css";
 import Assessment from "./Assessment";
 import { api, startSession, staticPreview } from "./api";
 import EvaluationCharts, { DimensionSummary } from "./EvaluationCharts";
@@ -103,6 +117,7 @@ const icons = {
   pending: Clock3,
   ranking: Trophy,
   startups: Building2,
+  acompanhamento: Activity,
   analyses: ClipboardCheck,
   documents: FileText,
   reports: BarChart3,
@@ -119,9 +134,10 @@ const names = {
   overview: "Visão Geral",
   triage: "Triagem Automatizada",
   pending: "Pendências",
-  ranking: "Ranking de maturidade",
+  ranking: "Ranking Geral",
   startups: "Startups",
-  analyses: "Análises",
+  acompanhamento: "Acompanhamento Empresarial 360°",
+  analyses: "Central de Análises",
   documents: "Documentos",
   reports: "Relatórios",
   criteria: "Critérios e Versões",
@@ -129,7 +145,7 @@ const names = {
   audit: "Auditoria",
   settings: "Configurações",
   data: "Gerenciar Dados",
-  people: "Gestão de pessoas",
+  people: "Gestão de Pessoas",
   campaigns: "Campanhas e questionários",
   supervision: "Supervisão e autorizações",
 };
@@ -167,13 +183,9 @@ function App() {
     [toast, setToast] = useState(""),
     [notifications, setNotifications] = useState(false),
     [menu, setMenu] = useState(false),
+    [sidebarCollapsed, setSidebarCollapsed] = useState(false),
     [read, setRead] = useState(false);
   const [advanced, setAdvanced] = useState({ ...defaultFilters });
-  const [purposeDismissed, setPurposeDismissed] = usePreference(
-    preferenceKey("adtis-purpose-dismissed-v1"),
-    false,
-    (v) => v === true,
-  );
   const [favorites, setFavorites] = usePreference(
     preferenceKey("adtis-favorites-v2"),
     [],
@@ -469,6 +481,7 @@ function App() {
     setMenu(false);
     setSelected([]);
     setActiveAnalysis(null);
+    window.scrollTo(0,0);
     return true;
   }
   // Escolhe o endpoint de arquivar, excluir ou recuperar conforme o estado recebido e atualiza as listas
@@ -549,28 +562,13 @@ function App() {
       if (go("analyses")) setActiveAnalysis(s.analysisId);
     } else setModal({ type: "detail", startup: s });
   }
-  const navGroups = [
-    [
-      "PLATAFORMA",
-      [
-        ...(canAction("reports.read")?["overview"]:[]),
-        ...(canAction("ranking.read")?["ranking"]:[]),
-        ...(canAction("startup.read")?["startups"]:[]),
-        ...["triage", "pending", "analyses", "documents"].filter(p => canOpenPage(sessionInfo, p)),
-        ...(canAction("reports.read")?["reports"]:[]),
-      ],
-    ],
-    ...(profile === "ADMIN" || sessionInfo?.capabilities
-      ? [["GESTÃO", ["data", "criteria", "audit", "settings"].filter(p=>({data:canAction("retention.read"),criteria:canAction("criteria.manage"),audit:canAction("audit.read"),settings:canAction("environment.read")})[p])]]
-      : []),
-    ...(sessionInfo?.capabilities
-      ? [[canAction("superadmin.manage") ? "SUPER ADMIN" : "GESTÃO DE ACESSOS", [
-          ...(canOpenPage(sessionInfo, "people") ? ["people"] : []),
-          ...(canAction("questionnaire.manage") || canAction("questionnaire.publish") ? ["campaigns"] : []),
-          ...(canOpenPage(sessionInfo, "supervision") ? ["supervision"] : []),
-        ]]].filter(([, items]) => items.length)
-      : []),
-  ].map(([label, items]) => [label, items.filter(p => canOpenPage(sessionInfo, p))]).filter(([, items]) => items.length);
+  const navGroups = buildDashboardNavigation({
+    canAction,
+    canOpenPage,
+    session: sessionInfo,
+    hasCapabilities: Boolean(sessionInfo?.capabilities),
+    profile,
+  });
   if (accessToken)
     return (
       <main className="auth-page">
@@ -647,7 +645,7 @@ function App() {
     );
   return (
     <div
-      className={`app-shell density-${preferences.density} ${preferences.contrast ? "contrast-strong" : ""}`}
+      className={`app-shell adtis-new-dashboard-shell ${sidebarCollapsed ? "adtis-is-collapsed" : ""} density-${preferences.density} ${preferences.contrast ? "contrast-strong" : ""}`}
     >
       <a className="skip-link" href="#workspace-content">
         Ir para o conteúdo
@@ -661,8 +659,8 @@ function App() {
       )}
       <div className="sidebar-column">
         <aside className={"sidebar " + (menu ? "open" : "")}>
-          <Logo />
-          <nav>
+          <div className="adtis-sidebar-brand"><Logo /><button type="button" className="adtis-sidebar-collapse" aria-label={sidebarCollapsed ? "Expandir menu" : "Recolher menu"} title={sidebarCollapsed ? "Expandir menu" : "Recolher menu"} aria-pressed={sidebarCollapsed} onClick={() => setSidebarCollapsed(value => !value)}><Menu size={19} /></button></div>
+          <nav aria-label="Navegação principal ADTIS 2.0">
             {navGroups.map(([label, items]) => (
               <div className="nav-group" key={label}>
                 <p>{label}</p>
@@ -673,10 +671,11 @@ function App() {
                       key={p}
                       aria-current={page === p ? "page" : undefined}
                       className={"nav-item " + (page === p ? "active" : "")}
+                      title={names[p]}
                       onClick={() => go(p)}
                     >
                       <Icon size={18} />
-                      <span>{p === "ranking" ? "Ranking" : names[p]}</span>
+                      <span>{names[p]}</span>
                       {p === "analyses" && <b>{metrics.inProgress}</b>}
                       {p === "overview" && page === p && (
                         <span className="active-dot" />
@@ -782,13 +781,13 @@ function App() {
             <span className="avatar small">{userInitial(actor?.name)}</span>
           </div>
         </header>
-        <main>
-          <div className="page-heading" id="workspace-content" tabIndex={-1}>
+        <main className={"adtis-premium-content adtis-dashboard-" + (page || "none")}>
+          <div className="page-heading adtis-premium-heading" id="workspace-content" tabIndex={-1}>
             <div>
-              <div className="eyebrow">INTELIGÊNCIA DO ECOSSISTEMA</div>
+              <div className="eyebrow">ADTIS 2.0 · PAINEL DE GESTÃO</div>
               <h1>
                 {page === "overview"
-                  ? "Uma visão clara da inovação."
+                  ? "Visão Geral"
                   : names[page]}
               </h1>
               <p>
@@ -798,6 +797,8 @@ function App() {
                     ? "Evidências que revelam o potencial de cada startup."
                     : page === "startups"
                       ? "Conheça e acompanhe as startups do seu ecossistema."
+                      : page === "acompanhamento"
+                        ? "Carteira empresarial, planos, documentos e reavaliações vinculados ao banco de dados."
                       : page === "analyses"
                         ? "Da triagem à revisão humana. Cada etapa, com rastreabilidade."
                         : page === "reports"
@@ -919,148 +920,29 @@ function App() {
           )}
           {page === "overview" && canAction("reports.read") && (
             <>
-              <FollowUp
+              <VisaoGeralDashboard
                 items={startups}
-                canEdit={canEdit}
-                favorites={
-                  ranked.filter((s) => favorites.includes(s.id)).length
-                }
-                onPending={() => go("pending")}
-                onRanking={(favoriteOnly = false) => {
-                  go("ranking");
-                  setAdvanced({
-                    ...defaultFilters,
-                    favoritesOnly: favoriteOnly === true,
-                  });
-                }}
+                metrics={metrics}
+                onNavigate={go}
+                canNavigate={target=>canOpenPage(sessionInfo,target)}
+                onNew={canAction("startup.analysis.create") ? () => setModal({type:"new"}) : undefined}
+                charts={<EvaluationCharts evaluation={metrics.evaluation} period={period} onPeriodChange={setPeriod} />}
+                dimensions={<DimensionSummary evaluation={metrics.evaluation} />}
+                ranking={<RankingTable items={ranked.slice(0,4)} onDetail={s=>setModal({type:"detail",startup:s})} compact />}
               />
-              <div className="stats-grid">
-                <Stat
-                  icon={Building2}
-                  label="Startups no ecossistema"
-                  value={startups.length.toString().padStart(2, "0")}
-                  foot={`${metrics.approved ?? 0} com DISEC aprovado · ${metrics.published} publicado(s)`}
-                  change="Ecossistema"
-                  tone="blue"
+              <details className="adtis-vg-legacy-tools">
+                <summary>Favoritos, acompanhamento e atalhos complementares</summary>
+                <FollowUp
+                  items={startups}
+                  canEdit={canEdit}
+                  favorites={ranked.filter(s=>favorites.includes(s.id)).length}
+                  onPending={()=>go("pending")}
+                  onRanking={(favoriteOnly=false)=>{
+                    go("ranking");
+                    setAdvanced({...defaultFilters,favoritesOnly:favoriteOnly===true});
+                  }}
                 />
-                <Stat
-                  icon={ClipboardCheck}
-                  label="Análises em andamento"
-                  value={metrics.inProgress.toString().padStart(2, "0")}
-                  foot={`${metrics.inReview} aguardando revisão humana`}
-                  change="Em acompanhamento"
-                  tone="purple"
-                />
-                <Stat
-                  icon={TrendingUp}
-                  label="Índice médio de maturidade"
-                  value={metrics.evaluation?.average ?? "—"}
-                  suffix="/ 100"
-                  foot={`${metrics.evaluation?.count || 0} avaliações calculadas no período`}
-                  change="Somente avaliações DISEC aprovadas"
-                  tone="teal"
-                />
-
-                <Stat
-                  icon={ClipboardCheck}
-                  label="Aguardando aprovação DISEC"
-                  value={String(metrics.pendingApprovals ?? 0).padStart(2, "0")}
-                  foot="Avaliações atuais concluídas sem aprovação administrativa"
-                  change="Decisão do administrador"
-                  tone="orange"
-                />
-              </div>
-
-              <EvaluationCharts
-                evaluation={metrics.evaluation}
-                period={period}
-                onPeriodChange={setPeriod}
-              />
-              <div className="lower-grid">
-                <section className="card ranking-card">
-                  <div className="card-heading">
-                    <div>
-                      <h2>
-                        <Trophy size={17} className="blue-text" /> Destaques do
-                        ranking
-                      </h2>
-                      <p>As startups que estão à frente em maturidade.</p>
-                    </div>
-                    <button
-                      className="text-button"
-                      onClick={() => go("ranking")}
-                    >
-                      Ver ranking completo <ArrowRight size={15} />
-                    </button>
-                  </div>
-                  <RankingTable
-                    items={ranked.slice(0, 4)}
-                    onDetail={(s) => setModal({ type: "detail", startup: s })}
-                    compact
-                  />
-                </section>
-                <section className="card pipeline-card">
-                  <div className="card-heading">
-                    <div>
-                      <h2>Jornada de avaliação</h2>
-                      <p>Da primeira análise à publicação.</p>
-                    </div>
-                    <button
-                      className="icon-button"
-                      aria-label="Ver jornada de avaliação"
-                      onClick={() =>
-                        canEdit ? go("analyses") : setModal({ type: "journey" })
-                      }
-                    >
-                      <ArrowUpRight size={17} />
-                    </button>
-                  </div>
-                  <div className="journey">
-                    {[
-                      [
-                        "Triagem",
-                        "Validação cadastral",
-                        startups.filter((s) => s.state === "EM_TRIAGEM").length,
-                        "blue",
-                      ],
-                      [
-                        "Auditoria",
-                        "Análise de evidências",
-                        startups.filter((s) => s.state === "EM_AUDITORIA")
-                          .length,
-                        "purple",
-                      ],
-                      [
-                        "Revisão humana",
-                        "Validação por especialistas",
-                        startups.filter((s) => s.state === "EM_REVISAO").length,
-                        "orange",
-                      ],
-                      [
-                        "Publicadas",
-                        "Maturidade disponível",
-                        metrics.published,
-                        "teal",
-                      ],
-                    ].map(([n, d, v, c], i) => (
-                      <div className="journey-step" key={n}>
-                        <span className={"step-icon " + c}>
-                          {i === 3 ? <Check size={14} /> : i + 1}
-                        </span>
-                        <div>
-                          <strong>{n}</strong>
-                          <span>{d}</span>
-                        </div>
-                        <b>{v.toString().padStart(2, "0")}</b>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="pipeline-note">
-                    <ShieldCheck size={15} /> Toda publicação passa por revisão
-                    humana.
-                  </div>
-                </section>
-              </div>
+              </details>
             </>
           )}
           {(page === "ranking" || page === "startups") && (
@@ -1299,6 +1181,14 @@ function App() {
                 )}
             </section>
           )}
+          {page === "ranking" && (
+            <RankingPanoramaDashboard
+              items={startups}
+              metrics={metrics}
+              onNavigate={go}
+              onOpen={openStartup}
+            />
+          )}
           {page === "analyses" && activeAnalysis && actor && (
             <Assessment
               key={activeAnalysis + actor.id}
@@ -1312,99 +1202,27 @@ function App() {
               onUpdated={loadWorkspace}
             />
           )}
-          {page === "analyses" && !activeAnalysis && <DisecApproach />}
           {page === "analyses" && !activeAnalysis && (
             <>
-              <div className="section-note">
-                <ShieldCheck size={18} />
-                <div>
-                  <strong>
-                    A avaliação é um processo humano, apoiado por evidências.
-                  </strong>
-                  <span>
-                    O motor sugere. O analista revisa. O comitê decide.
-                  </span>
-                </div>
-              </div>
-              <div className="workbench-toolbar">
-                <label>
-                  <Search size={16} />
-                  <input
-                    aria-label="Buscar análises por startup ou setor"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Buscar análise por startup ou setor…"
-                  />
-                </label>
-                <span>{basicFiltered.length} startups encontradas</span>
-              </div>
-              <div className="kanban">
-                {[
-                  "EM_TRIAGEM",
-                  "EM_AUDITORIA",
-                  "EM_REVISAO",
-                  "CONCLUIDA",
-                  "PUBLICADA",
-                  "REPROVADA_TRIAGEM",
-                ]
-                  .filter(
-                    (state) =>
-                      !["CONCLUIDA", "REPROVADA_TRIAGEM"].includes(state) ||
-                      startups.some((s) => s.state === state),
-                  )
-                  .map((state, i) => (
-                    <section className="kanban-column" key={state}>
-                      <h2>
-                        <i
-                          style={{
-                            background: [
-                              "#246660",
-                              "#69a4a0",
-                              "#e4b66c",
-                              "#45bba7",
-                            ][i],
-                          }}
-                        />
-                        {stateNames[state] ||
-                          {
-                            CONCLUIDA: "Concluída",
-                            REPROVADA_TRIAGEM: "Reprovada",
-                          }[state]}
-                        <span>
-                          {
-                            basicFiltered.filter((s) => s.state === state)
-                              .length
-                          }
-                        </span>
-                      </h2>
-                      {basicFiltered
-                        .filter((s) => s.state === state)
-                        .map((s) => (
-                          <button
-                            className="kanban-card"
-                            key={s.id}
-                            onClick={() => openStartup(s)}
-                          >
-                            <CompanyAvatar s={s} />
-                            <h3>{s.name}</h3>
-                            <p>{s.sector}</p>
-                            <p>{s.evaluationLabel || stateNames[s.state]}</p>
-                            {s.disecApproved && !s.disecApproved.currentAnalysis && <small>Referência aprovada anterior · método v{s.disecApproved.methodVersion}</small>}
-                            <div>
-                              <span>
-                                <Clock3 size={12} /> {dateBR(s.date)}
-                              </span>
-                              <ArrowUpRight size={14} />
-                            </div>
-                          </button>
-                        ))}
-                    </section>
-                  ))}
-              </div>
-              {sessionInfo?.capabilities && (
-                <StaffOperations session={sessionInfo} focus="disec" />
-              )}
+              <CentralAnalysesDashboard
+                items={startups}
+                metrics={metrics}
+                onOpen={openStartup}
+                onPending={canOpenPage(sessionInfo,"pending") ? () => go("pending") : undefined}
+                onSupervision={canOpenPage(sessionInfo,"supervision") ? () => go("supervision") : undefined}
+                canSupervise={Boolean(sessionInfo?.capabilities && canOpenPage(sessionInfo,"supervision"))}
+              />
+              <details className="adtis-ca-support">
+                <summary>Metodologia de avaliação e operações especializadas</summary>
+                <DisecApproach />
+                {sessionInfo?.capabilities && <StaffOperations session={sessionInfo} focus="disec" />}
+              </details>
             </>
+          )}
+          {page === "acompanhamento" && (
+            sessionInfo?.capabilities
+              ? <Portfolio360 session={sessionInfo} onNavigate={go} />
+              : <section className="card portfolio360-empty">Acompanhamento disponível somente com acesso autenticado.</section>
           )}
           {page === "documents" && canOpenPage(sessionInfo, "documents") && sessionInfo?.capabilities && (
             <StaffOperations session={sessionInfo} focus="documents" />
@@ -1500,9 +1318,16 @@ function App() {
           {page === "criteria" && (
             <CriteriaManager onDirtyChange={setAnalysisDirty} />
           )}
-          {(page === "people" || page === "team") && sessionInfo?.capabilities && (
-            <AccessManager
+          {page === "people" && sessionInfo?.capabilities && (
+            <PessoasDashboard
               key={actor?.id+":"+sessionInfo.authorizationVersion+":"+JSON.stringify(sessionInfo.activeContext)}
+              session={sessionInfo}
+              onRefresh={refreshWorkspace}
+            />
+          )}
+          {page === "team" && sessionInfo?.capabilities && (
+            <AccessManager
+              key={actor?.id+":team:"+sessionInfo.authorizationVersion}
               session={sessionInfo}
               onRefresh={refreshWorkspace}
             />
@@ -1648,7 +1473,7 @@ function App() {
           <span>Inovação em saúde, com evidências.</span>
         </div>
         <div className="footer-links">
-          <button onClick={() => setPurposeDismissed(false)}>
+          <button onClick={() => setModal({ type: "help" })}>
             <Sparkles size={14} /> Sobre a plataforma
           </button>
           <button onClick={() => setModal({ type: "privacy" })}>
@@ -1656,31 +1481,6 @@ function App() {
           </button>
         </div>
       </footer>
-      {!purposeDismissed && (
-        <aside className="purpose-popup" aria-labelledby="purpose-title">
-          <button
-            className="icon-button purpose-close"
-            aria-label="Fechar mensagem de inovação"
-            onClick={() => setPurposeDismissed(true)}
-          >
-            <X size={18} />
-          </button>
-          <span className="purpose-symbol">
-            <Sparkles size={22} />
-          </span>
-          <h2 id="purpose-title">Inovação com propósito.</h2>
-          <p>Dados que conectam potencial a novas possibilidades.</p>
-          <button
-            className="text-button"
-            onClick={() => {
-              setPurposeDismissed(true);
-              setModal({ type: "help" });
-            }}
-          >
-            Conheça a plataforma <ArrowUpRight size={14} />
-          </button>
-        </aside>
-      )}
       {toast && (
         <div className="toast" role="status">
           <Check size={18} />

@@ -1,0 +1,68 @@
+name: ADTIS 2.0 - Integração visual
+
+on:
+  push:
+    branches:
+      - feat/adtis-v2-layout-integrado
+  pull_request:
+    paths:
+      - "src/**"
+      - "shared/**"
+      - "tests/**"
+      - "db/**"
+      - "server/**"
+      - "scripts/**"
+      - ".github/workflows/adtis-v2-integration.yml"
+      - "package.json"
+      - "package-lock.json"
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Instalar dependências
+        run: npm ci
+      - name: Testar carteira e acesso
+        run: npm run test:portfolio
+      - name: Testes unitários de regressão
+        run: npm test
+      - name: Compilar aplicativo
+        run: npm run build
+      - name: Preparar navegador de teste
+        run: npx playwright install --with-deps chromium
+      - name: Verificar Pessoas e Acompanhamento sem API de produção
+        run: node tests/premium-authenticated-browser.mjs
+      - name: Compilar prévia isolada
+        run: npm run build:preview
+      - name: Verificar dashboards no navegador
+        run: node tests/premium-dashboard-browser.mjs
+      - name: Publicar capturas para revisão visual
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: adtis-dashboards-1366
+          path: docs/testes-visuais/premium-dashboard/*.png
+          if-no-files-found: ignore
+
+  company-database:
+    name: Banco descartável — mensagens, engajamento e oportunidades
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Instalar dependências
+        run: npm ci
+      - name: Preparar PostgreSQL de teste isolado
+        run: docker pull postgres:18-bookworm
+      - name: Testar migração, autorização, mensagens e oportunidades via HTTP/SQL
+        run: node scripts/test-v2-disposable.mjs --company-only
