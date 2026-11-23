@@ -114,3 +114,30 @@
     overflow-y: hidden;
   }
 }
+
+/* Seletor real da listagem React: .card.listing-card (sem wrapper dashboard-ranking).
+   A tabela larga deve rolar dentro do card e nunca expandir a largura da página. */
+@media (max-width: 1100px) {
+  .main-shell main,
+  .main-shell .card.listing-card,
+  .main-shell .card.listing-card > .table-scroll {
+    box-sizing: border-box;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+  .main-shell .card.listing-card {
+    width: 100% !important;
+    overflow: hidden;
+  }
+  .main-shell .card.listing-card > .table-scroll {
+    display: block;
+    width: 100% !important;
+    overflow-x: auto !important;
+    overscroll-behavior-x: contain;
+    scrollbar-gutter: stable;
+  }
+  .main-shell .card.listing-card > .table-scroll .ranking-table {
+    min-width: 900px;
+    width: max-content;
+  }
+}
