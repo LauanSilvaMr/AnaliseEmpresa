@@ -1,3 +1,5 @@
+> **Integração do novo frontend (23/11/2026):** o ZIP aprovado está em `frontend/` e a aplicação compilada é servida em `npm start` na mesma origem da API PostgreSQL, após `npm run build`. Login, leitura de empresas, DISEC/ranking, cadastro e algumas operações de gestão estão conectados; outras ações da prévia ainda aguardam backend e ficam bloqueadas no modo autenticado. Consulte [docs/FRONTEND-INTEGRACAO-REAL.md](docs/FRONTEND-INTEGRACAO-REAL.md). O preview `npm run frontend:review` continua demonstrativo. `main` preservada.
+
 # ADTIS 2.0 — revisão do frontend oficial
 
 > **Branch de homologação visual.** O frontend anterior em React foi removido e substituído pelos **arquivos-fonte exatos** enviados no ZIP `ADTIS2_codigo_fonte_corrigido(1).zip`. A `main` permanece inalterada. O backend, PostgreSQL, DISEC e o provedor de e-mail Resend continuam preservados. As cinco telas são uma demonstração visual até a integração completa às APIs reais.
