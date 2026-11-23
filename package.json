@@ -36,7 +36,8 @@
     "frontend:review": "npm --prefix frontend start",
     "frontend:verify": "npm --prefix frontend run verify",
     "frontend:build": "npm --prefix frontend run build",
-    "test:ui:isolated": "node scripts/test-v2-disposable.mjs --ui-only"
+    "test:ui:isolated": "node scripts/test-v2-disposable.mjs --ui-only",
+    "db:bootstrap:local": "node scripts/bootstrap-local.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
