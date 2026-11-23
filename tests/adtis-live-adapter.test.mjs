@@ -7,7 +7,7 @@ const source = await readFile(new URL('../frontend/src/integrations/live.js', im
 const marker = /\nstart\(\);\s*\}\)\(\);\s*$/;
 assert.match(source, marker, 'test harness must not execute the HTTP bootstrap');
 const testSource = source.replace(marker, `
-window.__adtisBridgeTest = { optional, applyRanking, applyPortfolio, blockSyntheticWrites, verticalOf: typeof verticalOf === 'function' ? verticalOf : null, sourcesFor: typeof sourcesFor === 'function' ? sourcesFor : null, emptyReal, projectRegistrations: typeof projectRegistrations === 'function' ? projectRegistrations : null, identityPayload: typeof identityPayload === 'function' ? identityPayload : null, teamChange: typeof teamChange === 'function' ? teamChange : null, loadAccounts: typeof loadAccounts === 'function' ? loadAccounts : null, disecPayload: typeof disecPayload === 'function' ? disecPayload : null, analysisProjection: typeof analysisProjection === 'function' ? analysisProjection : null, analysisOperations: typeof analysisOperations === 'function' ? analysisOperations : null, projectWorkflow: typeof projectWorkflow === 'function' ? projectWorkflow : null, workflowChange: typeof workflowChange === 'function' ? workflowChange : null, projectPublishedHistory: typeof projectPublishedHistory === 'function' ? projectPublishedHistory : null, accountActionRequest, registrationDecision };
+window.__adtisBridgeTest = { optional, applyRanking, applyPortfolio, blockSyntheticWrites, verticalOf: typeof verticalOf === 'function' ? verticalOf : null, sourcesFor: typeof sourcesFor === 'function' ? sourcesFor : null, emptyReal, projectRegistrations: typeof projectRegistrations === 'function' ? projectRegistrations : null, identityPayload: typeof identityPayload === 'function' ? identityPayload : null, teamChange: typeof teamChange === 'function' ? teamChange : null, loadAccounts: typeof loadAccounts === 'function' ? loadAccounts : null, disecPayload: typeof disecPayload === 'function' ? disecPayload : null, analysisProjection: typeof analysisProjection === 'function' ? analysisProjection : null, analysisOperations: typeof analysisOperations === 'function' ? analysisOperations : null, projectWorkflow: typeof projectWorkflow === 'function' ? projectWorkflow : null, workflowChange: typeof workflowChange === 'function' ? workflowChange : null, projectPublishedHistory: typeof projectPublishedHistory === 'function' ? projectPublishedHistory : null, accountActionRequest, registrationDecision, invitationActionRequest, invitationOperations };
 })();`);
 
 function bridge({ status = 200, pathname = '/', onEvent } = {}) {
@@ -34,6 +34,7 @@ function bridge({ status = 200, pathname = '/', onEvent } = {}) {
     fetch: async () => ({ ok: status < 400, status, json: async () => ({ error: 'HTTP ' + status }) }),
     crypto: { randomUUID: () => '00000000-0000-4000-8000-000000000000' },
     console,
+    TextEncoder,
     setTimeout,
     setInterval,
     clearInterval,
@@ -406,4 +407,24 @@ test('registration review accepts explicit decisions only',()=>{
  assert.equal(api.registrationDecision('Aprovada'),'APPROVED');assert.equal(api.registrationDecision('Rejeitada'),'REJECTED');
  assert.throws(()=>api.registrationDecision(''));
  assert.throws(()=>api.registrationDecision('unknown'));
+});
+
+test('invitation operations reject revoked, consumed and expired mutations other than reissue or revoke',()=>{
+ const {api}=bridge(),now=Date.parse('2026-11-23T12:00:00Z');
+ const invitation={id:'00000000-0000-4000-8000-000000000001',created_at:'2026-11-22T12:00:00Z',expires_at:'2026-11-24T12:00:00Z',template:{expiresAt:'2026-12-10T12:00:00Z'},phraseState:'ACTIVE'};
+ assert.equal(api.invitationActionRequest(invitation,'revoke',{},now).path,'/api/identity/invitations/'+invitation.id+'/revoke');
+ assert.equal(api.invitationActionRequest(invitation,'expiration',{expiresAt:'2026-11-24T11:00:00Z'},now).body.expiresAt,'2026-11-24T11:00:00.000Z');
+ assert.throws(()=>api.invitationActionRequest(invitation,'expiration',{expiresAt:'2026-11-25T12:00:00Z'},now));
+ assert.throws(()=>api.invitationActionRequest({...invitation,revoked_at:'2026-11-23T10:00:00Z'},'resend',{},now));
+ assert.throws(()=>api.invitationActionRequest({...invitation,consumed_at:'2026-11-23T10:00:00Z'},'revoke',{},now));
+ assert.throws(()=>api.invitationActionRequest({...invitation,expires_at:'2026-11-23T10:00:00Z'},'phrase',{},now));
+ assert.equal(api.invitationActionRequest({...invitation,expires_at:'2026-11-23T10:00:00Z'},'resend',{},now).path.endsWith('/resend'),true);
+});
+test('phrase-protected invitations require a fresh matching phrase for reissue',()=>{
+ const {api}=bridge(),now=Date.parse('2026-11-23T12:00:00Z');
+ const invite={id:'00000000-0000-4000-8000-000000000001',created_at:'2026-11-22T12:00:00Z',expires_at:'2026-11-24T12:00:00Z',template:{requiresActivationPhrase:true,expiresAt:'2026-12-10T12:00:00Z'}};
+ assert.throws(()=>api.invitationActionRequest(invite,'resend',{},now));
+ assert.throws(()=>api.invitationActionRequest(invite,'resend',{phrase:'Synthetic phrase only',confirmation:'different',expiresAt:'2026-11-24T12:00:00Z'},now));
+ const spec=api.invitationActionRequest(invite,'resend',{phrase:'Synthetic phrase only',confirmation:'Synthetic phrase only',expiresAt:'2026-11-24T12:00:00Z'},now);
+ assert.equal(spec.body.phraseExpiresAt,'2026-11-24T12:00:00.000Z');assert.equal(spec.body.phrase,'Synthetic phrase only');
 });

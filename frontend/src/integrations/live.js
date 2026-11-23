@@ -378,7 +378,7 @@ const identityCatalog=[["startup.read","INTERNAL","STARTUP",false],["startup.cre
 const identityRoles={ANALISTA:'Analista Geral',ADMIN_DELEGADO:'Administrador',GESTOR_STARTUP:'Usuário Empresa/Startup',COLABORADOR:'Usuário Empresa/Startup (colaborador)'};
 const identityUuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const identityEnd=v=>v==='infinity'?Infinity:Date.parse(v);
-let identityCompanies=[],identityInvitations=[];
+let identityCompanies=[],identityInvitations=[],identityInvitationAccess=false;
 function projectRegistrations(rows){
  const states={PENDING_REVIEW:'Pendente',APPROVED:'Aprovada',REJECTED:'Rejeitada',EMAIL_PENDING:'E-mail pendente'};
  return list(rows).filter(r=>Object.hasOwn(states,r.state)).map(r=>({
@@ -541,16 +541,66 @@ function teamDialog(team,mode){
   toast('Equipe atualizada no servidor.');
  });
 }
+function invitationOperations(invite,now=Date.now()){
+ if(!invite?.id||!identityUuid.test(invite.id)||invite.revoked_at||invite.consumed_at)return [];
+ const expiry=Date.parse(invite.expires_at);
+ if(!Number.isFinite(expiry))return [];
+ const operations=['revoke'];
+ const accessEnd=identityEnd(invite.template?.expiresAt||'infinity');
+ if(accessEnd>now)operations.push('resend');
+ if(expiry>now){
+  operations.push('expiration','phrase');
+  if(['ACTIVE','VERIFIED','LOCKED','EXPIRED'].includes(invite.phraseState))operations.push('phrase/revoke');
+ }
+ return operations;
+}
+function invitationActionRequest(invite,operation,input={},now=Date.now()){
+ if(!invitationOperations(invite,now).includes(operation))throw Error('Este convite não permite a operação selecionada.');
+ const base='/api/identity/invitations/'+encodeURIComponent(invite.id);
+ const path=base+'/'+operation;
+ const expiry=Date.parse(input.expiresAt);
+ const currentExpiry=Date.parse(invite.expires_at);
+ const accessEnd=identityEnd(invite.template?.expiresAt||'infinity');
+ if(operation==='expiration'){
+  if(!Number.isFinite(expiry)||expiry<=now||expiry>accessEnd||expiry>Date.parse(invite.created_at)+48*3600000)throw Error('A validade deve ser futura, respeitar o acesso e o limite de 48 horas após a emissão.');
+  return {path,body:{expiresAt:new Date(expiry).toISOString()}};
+ }
+ if(operation==='phrase'||operation==='resend'&&invite.template?.requiresActivationPhrase===true){
+  const phrase=String(input.phrase||''),normalized=phrase.normalize('NFC').trim();
+  if(normalized.length<16||normalized.length>256||phrase!==input.confirmation||new TextEncoder().encode(normalized).length>512)throw Error('Confira a palavra-chave e a confirmação (16 a 256 caracteres).');
+  const limit=operation==='phrase'?currentExpiry:Math.min(accessEnd,now+48*3600000);
+  if(!Number.isFinite(expiry)||expiry<=now||expiry>limit)throw Error('A validade da palavra-chave deve respeitar o prazo do convite.');
+  return {path,body:{phrase,confirmation:input.confirmation,[operation==='phrase'?'expiresAt':'phraseExpiresAt']:new Date(expiry).toISOString()}};
+ }
+ return {path,body:{}};
+}
+const inviteOperationLabels={revoke:'Revogar convite',resend:'Reemitir convite','expiration':'Alterar validade',phrase:'Configurar ou substituir palavra-chave','phrase/revoke':'Revogar palavra-chave'};
+function invitationMutation(invite,operation){
+ const title=inviteOperationLabels[operation];
+ if(!invitationOperations(invite).includes(operation))return;
+ const phraseRequired=operation==='phrase'||operation==='resend'&&invite.template?.requiresActivationPhrase===true;
+ let fields='';
+ if(operation==='expiration'||phraseRequired)fields+=identityField('Nova validade (horário local)',identityInput('expiresAt','','datetime-local'));
+ if(phraseRequired)fields+=identityField('Nova palavra-chave (16 a 256 caracteres)',identityInput('phrase','','password'))+identityField('Confirmar palavra-chave',identityInput('confirmation','','password'));
+ const warning=operation==='resend'?'Um novo convite será enfileirado para o e-mail indicado. Enfileirado não significa entregue.':operation==='phrase/revoke'?'A ativação ficará bloqueada até a substituição da palavra-chave ou cancelamento do convite.':operation==='revoke'?'O link não poderá mais ser utilizado.':'A alteração será registrada no servidor.';
+ identityDialog(title,'<p style="overflow-wrap:anywhere">Destinatário: <strong>'+esc(invite.login)+'</strong></p><p>'+esc(warning)+'</p>'+fields+identityPassword(),async values=>{
+  const input=Object.fromEntries(values),spec=invitationActionRequest(invite,operation,input);
+  await identityReauth(input.password);
+  const response=await request(spec.path,{method:'POST',body:spec.body});
+  toast(operation==='resend'&&response?.queued?'Novo convite enfileirado.':'Alteração registrada no servidor.');
+ },title);
+}
 function inviteManager(){
+ if(!identityInvitationAccess){toast('A lista de convites não está disponível para este perfil.');return;}
  const items=identityInvitations;
- const html='<p>Convites emitidos no servidor. Enfileirado não significa entregue.</p>'+
- (items.map(i=>'<div style="padding:10px;border:1px solid #e1eae6;border-radius:8px"><strong>'+esc(i.login)+'</strong><p style="margin:4px 0">'+esc(i.revoked_at?'Revogado':i.consumed_at?'Aceito':Date.parse(i.expires_at)<=Date.now()?'Expirado':i.deliveryState||'Aguardando envio')+' · '+esc(i.expires_at||'')+'</p></div>').join('')||'<p>Nenhum convite disponível.</p>')+
- identityField('Convite a revogar',identitySelect('id',identityOption('','Selecione')+items.filter(i=>!i.revoked_at&&!i.consumed_at&&Date.parse(i.expires_at)>Date.now()).map(i=>identityOption(i.id,i.login)).join('')))+identityPassword();
- identityDialog('Convites registrados',html,async values=>{
-  const id=values.get('id');if(!items.some(i=>i.id===id&&!i.revoked_at&&!i.consumed_at&&Date.parse(i.expires_at)>Date.now()))throw Error('Selecione um convite válido.');
-  await identityReauth(values.get('password'));await request('/api/identity/invitations/'+encodeURIComponent(id)+'/revoke',{method:'POST',body:{}});
-  toast('Convite revogado no servidor.');
- },'Revogar convite');
+ const content=items.map(i=>{
+  const state=i.revoked_at?'Revogado':i.consumed_at?'Aceito':Date.parse(i.expires_at)<=Date.now()?'Expirado':i.deliveryState||'Aguardando processamento';
+  return '<div style="padding:12px;border-bottom:1px solid #e1eae6;overflow-wrap:anywhere"><strong>'+esc(i.login)+'</strong><p style="margin:5px 0">'+esc(state)+' · '+esc(accountDateTime(i.expires_at))+'</p><p class="n-help">Verificação: '+esc(i.verifiedAt?'Confirmada':i.verificationExpiresAt?'Pendente':'Não registrada')+' · Palavra-chave: '+esc(i.phraseState||'Não informada')+'</p><div class="n-inline-actions" style="flex-wrap:wrap">'+invitationOperations(i).map(op=>'<button class="btn" type="button" data-identity-invite="'+esc(i.id)+'" data-invite-op="'+esc(op)+'">'+esc(inviteOperationLabels[op])+'</button>').join('')+'</div></div>';
+ }).join('');
+ modal('Convites registrados','<p class="n-sub">Consulte convites emitidos pelo servidor. A aceitação da API de e-mail não confirma a entrega na caixa do destinatário.</p>'+(content||'<p class="n-sub">Nenhum convite disponível.</p>'),null);
+ document.getElementById('editBody').querySelectorAll('[data-identity-invite]').forEach(btn=>btn.onclick=()=>{
+  const invite=items.find(i=>i.id===btn.dataset.identityInvite);if(!invite)return;closeModal();invitationMutation(invite,btn.dataset.inviteOp);
+ });
 }
 function preparePeopleLive(){
  if(typeof syncTeamChoices==='function')syncTeamChoices();
@@ -1132,7 +1182,7 @@ async function start(reload){
   }
   else if(section==='people'){
    if(!acct)throw Error('Gestão de Pessoas requer permissão de leitura de contas.');
-   identityCompanies=companies;identityInvitations=list(invites?.items);applyPeople(acct,reg,teams,audit);preparePeopleLive();
+   identityCompanies=companies;identityInvitationAccess=Boolean(invites);identityInvitations=list(invites?.items);applyPeople(acct,reg,teams,audit);preparePeopleLive();
   }
   else if(section==='portfolio'){
    applyPortfolio(companies);
