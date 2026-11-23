@@ -103,3 +103,48 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: UI e APIs autenticadas com PostgreSQL descartável
         run: npm run test:ui:isolated
+
+  local-bootstrap:
+    name: PostgreSQL 16 local — primeiro superadmin e autenticação real
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: docker pull postgres:16-bookworm
+      - name: Iniciar somente banco de desenvolvimento recém-criado
+        run: npm run db:up
+      - name: Criar administrador original antes da migração 014
+        run: |
+          node -e "process.stdout.write(require('node:crypto').randomBytes(24).toString('hex'))" | npm run db:bootstrap:local
+      - name: Verificar migrações e regras de segurança do banco real
+        run: npm run db:check
+      - name: Verificar que o bootstrap não altera instalações existentes
+        run: |
+          if node -e "process.stdout.write(require('node:crypto').randomBytes(24).toString('hex'))" | npm run db:bootstrap:local; then
+            echo "ERRO: bootstrap foi executado duas vezes" >&2
+            exit 1
+          fi
+      - name: Compilar interface e testar servidor com sessão real habilitada
+        run: |
+          npm run build
+          AUTH_MODE=admin ADTIS_V2_ENABLED=true APP_ORIGIN=http://127.0.0.1:3000 npm start &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 25); do
+            if curl --fail --silent --show-error --output /dev/null http://127.0.0.1:3000/; then
+              curl --fail --silent --show-error http://127.0.0.1:3000/api/health
+              exit 0
+            fi
+            sleep 1
+          done
+          exit 1
+      - name: Destruir somente contêiner e volume descartáveis desta execução
+        if: always()
+        run: |
+          docker rm -f adtis-postgres 2>/dev/null || true
+          docker volume rm adtis_pgdata 2>/dev/null || true
