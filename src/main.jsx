@@ -926,6 +926,7 @@ function App() {
                 canNavigate={target=>canOpenPage(sessionInfo,target)}
                 onNew={canAction("startup.analysis.create") ? () => setModal({type:"new"}) : undefined}
                 charts={<EvaluationCharts evaluation={metrics.evaluation} period={period} onPeriodChange={setPeriod} />}
+                dimensions={<DimensionSummary evaluation={metrics.evaluation} />}
                 ranking={<RankingTable items={ranked.slice(0,4)} onDetail={s=>setModal({type:"detail",startup:s})} compact />}
               />
               <details className="adtis-vg-legacy-tools">
