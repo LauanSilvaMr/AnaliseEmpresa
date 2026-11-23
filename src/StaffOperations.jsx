@@ -5,9 +5,9 @@ import DevelopmentPlan from "./DevelopmentPlan.jsx";
 import React, { useEffect, useRef, useState } from "react";
 import { api } from "./api.js";
 const routes = ["Converter", "Desenvolver", "Conectar", "Nutrir"];
-export default function StaffOperations({ session, target, focus = "supervision" }) {
+export default function StaffOperations({ session, target, focus = "supervision", lockedStartupId = null }) {
   const [companies, setCompanies] = useState([]),
-    [selected, setSelected] = useState(""),
+    [selected, setSelected] = useState(lockedStartupId || target?.startup_reference || ""),
     [data, setData] = useState({ plans: [], documents: [], revisions: [] }),
     [submissions, setSubmissions] = useState([]),
     [operators, setOperators] = useState([]),
@@ -71,7 +71,7 @@ export default function StaffOperations({ session, target, focus = "supervision"
         .then((r) => {
           setCompanies(r.items);
           if (r.items.length) setSelected(current => {
-            const requested = target?.startup_reference || current;
+            const requested = lockedStartupId || target?.startup_reference || current;
             return r.items.some(company => company.id === requested) ? requested : r.items[0].id;
           });
         })
@@ -369,6 +369,7 @@ export default function StaffOperations({ session, target, focus = "supervision"
           <select
             aria-label="Startup"
             value={selected}
+            disabled={Boolean(lockedStartupId)}
             onChange={(e) => setSelected(e.target.value)}
           >
             {companies.map((c) => (
@@ -383,6 +384,7 @@ export default function StaffOperations({ session, target, focus = "supervision"
           ID da startup
           <input
             value={selected}
+            disabled={Boolean(lockedStartupId)}
             onChange={(e) => setSelected(e.target.value)}
           />
         </label>
