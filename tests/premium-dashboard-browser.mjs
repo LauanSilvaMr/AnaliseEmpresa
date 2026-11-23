@@ -58,6 +58,14 @@ try{
     const geometry=await page.evaluate(()=>({
       viewport:innerWidth,
       scroll:document.documentElement.scrollWidth,
+      bodyScroll:document.body.scrollWidth,
+      structure:['.app-shell','.sidebar-column','.main-shell','.adtis-premium-content','.listing-card','.listing-card>.table-scroll','.ranking-table','.topbar','.unified-footer'].map(selector=>{
+        const el=document.querySelector(selector); if(!el)return {selector,absent:true};
+        const r=el.getBoundingClientRect(),style=getComputedStyle(el);
+        return {selector,left:Math.round(r.left),right:Math.round(r.right),width:Math.round(r.width),
+          scrollWidth:el.scrollWidth,clientWidth:el.clientWidth,overflowX:style.overflowX,display:style.display,position:style.position};
+      }),
+      oversized:[...document.querySelectorAll('body *')].filter(el=>el.scrollWidth>el.clientWidth+45 && el.clientWidth>200).slice(0,10).map(el=>({tag:el.tagName,cls:typeof el.className==='string'?el.className.slice(0,70):'',sw:el.scrollWidth,cw:el.clientWidth})),
       mainX:document.querySelector('.main-shell')?.getBoundingClientRect().left,
       mainWidth:document.querySelector('.main-shell')?.getBoundingClientRect().width,
       outliers:[...document.querySelectorAll('body *')].flatMap(el=>{
