@@ -3,6 +3,7 @@ import { accountRoleLabel } from "../shared/access-experience.mjs";
 import CompanyProfile from "./CompanyProfile.jsx";
 import DelegatedFields from "./DelegatedFields.jsx";
 import DevelopmentPlan from "./DevelopmentPlan.jsx";
+import { CompanyMessages } from "./CompanyRelationshipPanels.jsx";
 import { NotificationBell } from "./GovernancePanels.jsx";
 import React, { useEffect, useState } from "react";
 import { api } from "./api.js";
@@ -255,6 +256,7 @@ export default function EnterprisePortal({ session }) {
           ))}
         </>
       )}
+      {can("enterprise.workflow.read") && <CompanyMessages startupId={data.company.id} session={session}/>}
       {can("enterprise.workflow.read") && (
         <>
           <h3>Acompanhamento</h3>
