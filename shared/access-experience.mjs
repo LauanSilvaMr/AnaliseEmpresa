@@ -17,7 +17,7 @@ export function contextLabel(context) {
     ? "Área empresarial" + (context.startupId ? " · " + context.startupId : "") : "Escolha sua área de trabalho";
 }
 export const pagePermissions = {
-  overview: ["reports.read"], ranking: ["ranking.read"], startups: ["startup.read"],
+  overview: ["reports.read"], ranking: ["ranking.read"], startups: ["startup.read"], acompanhamento: ["startup.read"],
   triage: ["evaluation.read", "captacao.read"], pending: ["startup.read", "evaluation.read", "workflow.read", "document.read"],
   analyses: ["evaluation.read"], documents: ["document.read"], reports: ["reports.read"],
   data: ["retention.read"], criteria: ["criteria.manage"], audit: ["audit.read"], settings: ["environment.read"],
@@ -31,7 +31,7 @@ export function canOpenPage(session, page) {
     session.capabilities.some(c => c.action === action && c.context === "INTERNAL"));
 }
 export function firstAvailablePage(session) {
-  return ["overview", "analyses", "startups", "ranking", "people", "supervision", "documents", "reports", "triage", "pending", "data", "criteria", "audit", "settings", "campaigns"]
+  return ["overview", "analyses", "startups", "acompanhamento", "ranking", "people", "supervision", "documents", "reports", "triage", "pending", "data", "criteria", "audit", "settings", "campaigns"]
     .find(page => canOpenPage(session, page)) || "";
 }
 export function loginGuidance(code) {
