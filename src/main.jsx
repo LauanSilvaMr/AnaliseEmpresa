@@ -85,6 +85,7 @@ import "./readability.css";
 import "./adtis-2-premium.css";
 import "./adtis-2-dashboard-shell.css";
 import "./adtis-central-analises.css";
+import "./adtis-visao-geral.css";
 import Assessment from "./Assessment";
 import { api, startSession, staticPreview } from "./api";
 import EvaluationCharts, { DimensionSummary } from "./EvaluationCharts";
