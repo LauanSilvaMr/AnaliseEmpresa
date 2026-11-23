@@ -153,3 +153,26 @@ test('exportação no modo real usa CSV autorizado do servidor, não dados fict�
   assert.equal(requests[0].options.credentials, 'same-origin');
   assert.equal(clicked.length, 1);
 });
+
+
+test('botão Atualizar do ranking recarrega a API real, sem confirmar dados fictícios', async () => {
+  const rankingSource = await readFile(new URL('../frontend/src/panels/ranking-geral/scripts/ranking.js', import.meta.url), 'utf8');
+  const start = rankingSource.indexOf('async function refreshRanking(){');
+  assert.ok(start > 0, 'função de refresh da integração deve existir');
+  const end = rankingSource.indexOf('\nfunction ', start + 1);
+  const extracted = rankingSource.slice(start, end > start ? end : undefined);
+  const messages=[], button={disabled:false,innerHTML:''};
+  let refreshCalls=0;
+  const sandbox={
+    window:{ADTIS_LIVE:true,adtisApiReal:{refresh:async()=>{refreshCalls++;}}},
+    $:selector=>selector==='#refreshBtn'?button:null,
+    icon:()=>'<icon>',
+    toast:(a,b)=>messages.push(a+': '+b),
+    setTimeout:cb=>cb()
+  };
+  createContext(sandbox);
+  await new Script(extracted+'\nrefreshRanking();').runInContext(sandbox);
+  assert.equal(refreshCalls,1);
+  assert.equal(button.disabled,false);
+  assert.ok(messages.every(m=>!m.includes('fictícios')));
+});
