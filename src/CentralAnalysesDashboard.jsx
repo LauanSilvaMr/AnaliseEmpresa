@@ -24,7 +24,7 @@ export default function CentralAnalysesDashboard({
   const data=useMemo(()=>prepareAnalysisQueue(items,{query,state:stage,onlyUnassigned}),[items,query,stage,onlyUnassigned]);
   const filtered=useMemo(()=>{
     if(attention==="review")return data.items.filter(row=>row.state==="EM_REVISAO");
-    if(attention==="approval")return data.items.filter(row=>row.state==="CONCLUIDA"&&!row.disecApproved);
+    if(attention==="approval")return data.items;
     return data.items;
   },[attention,data.items]);
   const perPage=10,totalPages=Math.max(1,Math.ceil(filtered.length/perPage));
@@ -60,7 +60,7 @@ export default function CentralAnalysesDashboard({
       </div>
       <div className="adtis-ca-attention" aria-label="Filtros de atenção">
         <button type="button" className={attention==="review"?"is-on":""} onClick={()=>setAttentionMode("review")}><span/>Precisam de revisão <b>{summary.inReview}</b></button>
-        <button type="button" className={attention==="approval"?"is-on":""} onClick={()=>setAttentionMode("approval")}><span/>Aprovação pendente <b>{metrics.pendingApprovals??0}</b></button>
+        <button type="button" onClick={()=>onPending?.()} disabled={!onPending}><span/>Liberação pendente <b>{metrics.pendingApprovals??0}</b></button>
         <button type="button" className={onlyUnassigned?"is-on":""} onClick={()=>setAttentionMode("unassigned")}><span/>Sem analista <b>{summary.unassigned}</b></button>
         <button type="button" className="adtis-ca-reset" onClick={reset}>Limpar filtros</button>
       </div>
