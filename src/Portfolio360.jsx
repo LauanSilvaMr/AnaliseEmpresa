@@ -122,28 +122,22 @@ export default function Portfolio360({ session, onNavigate }) {
   }
 
   return <section className="portfolio360" aria-label="Acompanhamento Empresarial 360°">
-    <div className="portfolio360-toolbar">
-      <div><span className="portfolio360-eyebrow">GESTÃO DA CARTEIRA EMPRESARIAL</span><h2>Acompanhamento Empresarial 360°</h2><p>Empresas e operações vinculadas ao banco de dados.</p></div>
-      <button type="button" className="button secondary" onClick={() => setRevision(value => value + 1)} disabled={loading || detailLoading}><RefreshCw size={16}/> Atualizar dados</button>
-    </div>
     {error && <p role="alert" className="portfolio360-error">{error}</p>}
-    <div className="portfolio360-kpis" aria-label="Resumo da carteira">
-      <div className="portfolio360-kpi"><span>Empresas cadastradas</span><strong>{portfolio.summary.total}</strong><small>Visíveis para seu perfil</small></div>
-      <div className="portfolio360-kpi"><span>Referências DISEC aprovadas</span><strong>{portfolio.summary.approvedReferences}</strong><small>Não significa publicação</small></div>
-      <div className="portfolio360-kpi"><span>Sem referência aprovada</span><strong>{portfolio.summary.withoutApprovedReference}</strong><small>Sem classificação presumida</small></div>
-    </div>
     {!chosen ? <CarteiraEmpresarialDashboard
       portfolio={portfolio}
       query={query}
       setQuery={setQuery}
       loading={loading}
-      onOpen={id=>{setSelected(id);setTab('resumo');}}
+      onOpen={id=>{setSelected(id);setTab('resumo');requestAnimationFrame(()=>window.scrollTo(0,0));}}
+      onRefresh={()=>setRevision(value=>value+1)}
+      refreshing={loading||detailLoading}
       onNavigate={onNavigate}
       can={page=>permissions.has(({analyses:'evaluation.read',supervision:'workflow.read',documents:'document.read',reports:'reports.read'})[page])}
     /> : <section className="portfolio360-detail" aria-label={'Acompanhamento de ' + chosen.name}>
       <div className="portfolio360-detail-head">
-        <button type="button" className="button secondary" onClick={() => setSelected(null)}><ArrowLeft size={16}/> Voltar à carteira</button>
+        <button type="button" className="button secondary" onClick={() => {setSelected(null);requestAnimationFrame(()=>window.scrollTo(0,0));}}><ArrowLeft size={16}/> Voltar à carteira</button>
         <div><span className="portfolio360-eyebrow">PERFIL EMPRESARIAL</span><h3>{chosen.name}</h3><p>{chosen.sector}{chosen.city ? ' · ' + chosen.city : ''}</p></div>
+        <button type="button" className="button secondary" onClick={()=>setRevision(value=>value+1)} disabled={loading||detailLoading}><RefreshCw size={16}/> Atualizar perfil</button>
         <span className={'portfolio360-status ' + (chosen.approvedReference ? 'approved' : 'pending')}>{chosen.approvedReference ? 'Referência DISEC aprovada' : 'Aguardando avaliação aprovada'}</span>
       </div>
       <div className="portfolio360-tabs" role="tablist" aria-label="Áreas do acompanhamento empresarial">
