@@ -70,7 +70,10 @@ export default function StaffOperations({ session, target, focus = "supervision"
       api("/startups")
         .then((r) => {
           setCompanies(r.items);
-          if (r.items.length) setSelected(r.items[0].id);
+          if (r.items.length) setSelected(current => {
+            const requested = target?.startup_reference || current;
+            return r.items.some(company => company.id === requested) ? requested : r.items[0].id;
+          });
         })
         .catch((e) => setError(e.message));
     loadCapture().catch((e) => setError(e.message));
