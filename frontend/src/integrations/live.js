@@ -222,23 +222,94 @@ function applyRanking(companies,rows){
  if(typeof renderCharts==='function')renderCharts();
  if(typeof switchTab==='function')switchTab(state.tab);
 }
+
+const identityCatalog=[["startup.read","INTERNAL","STARTUP",false],["startup.create","INTERNAL","STARTUP",false],["evaluation.create","INTERNAL","STARTUP",false],["evaluation.read","INTERNAL","STARTUP",false],["evaluation.triage","INTERNAL","STARTUP",false],["evaluation.edit","INTERNAL","STARTUP",false],["evaluation.flag","INTERNAL","STARTUP",false],["evaluation.comment","INTERNAL","STARTUP",false],["evaluation.disec.edit","INTERNAL","STARTUP",false],["evaluation.submit_review","INTERNAL","STARTUP",false],["evaluation.review","INTERNAL","STARTUP",false],["evaluation.reopen","INTERNAL","STARTUP",false],["ranking.read","INTERNAL","STARTUP",false],["reports.read","INTERNAL","STARTUP",false],["retention.read","INTERNAL","STARTUP",false],["retention.archive","INTERNAL","STARTUP",false],["retention.delete","INTERNAL","STARTUP",false],["retention.restore","INTERNAL","STARTUP",false],["workflow.read","INTERNAL","STARTUP",false],["workflow.manage","INTERNAL","STARTUP",false],["document.read","INTERNAL","STARTUP",false],["document.request","INTERNAL","STARTUP",false],["document.review","INTERNAL","STARTUP",false],["startup.analysis.create","INTERNAL","GLOBAL",false],["registry.lookup","INTERNAL","STARTUP",false],["criteria.read","INTERNAL","STARTUP",false],["methodology.read","INTERNAL","STARTUP",false],["methodology.simulate","INTERNAL","GLOBAL",false],["evaluation.approve","INTERNAL","STARTUP",true],["retention.purge","INTERNAL","STARTUP",true],["criteria.manage","INTERNAL","GLOBAL",true],["methodology.manage","INTERNAL","GLOBAL",true],["audit.export","INTERNAL","GLOBAL",true],["audit.read","INTERNAL","GLOBAL",false],["environment.read","INTERNAL","GLOBAL",false],["account.read","INTERNAL","GLOBAL",false],["team.manage","INTERNAL","GLOBAL",false],["account.status","INTERNAL","STARTUP",true],["account.sessions.revoke","INTERNAL","STARTUP",true],["invitation.create","INTERNAL","STARTUP",true],["invitation.resend","INTERNAL","STARTUP",true],["invitation.revoke","INTERNAL","STARTUP",true],["role.grant","INTERNAL","STARTUP",true],["role.revoke","INTERNAL","STARTUP",true],["membership.manage","INTERNAL","STARTUP",true],["enterprise.profile.read","ENTERPRISE","STARTUP",false],["enterprise.profile.write","ENTERPRISE","STARTUP",false],["enterprise.document.read","ENTERPRISE","STARTUP",false],["enterprise.document.write","ENTERPRISE","STARTUP",false],["enterprise.workflow.read","ENTERPRISE","STARTUP",false],["enterprise.workflow.write","ENTERPRISE","STARTUP",false],["enterprise.results.read","ENTERPRISE","STARTUP",false],["enterprise.collaborator.manage","ENTERPRISE","STARTUP",true],["evaluation.publish","INTERNAL","STARTUP",true],["enterprise.evaluation.request","ENTERPRISE","STARTUP",false],["enterprise.meeting.schedule","ENTERPRISE","STARTUP",false],["startup.profile.write","INTERNAL","STARTUP",false],["enterprise.fields.read","ENTERPRISE","STARTUP",false],["enterprise.fields.write","ENTERPRISE","STARTUP",false],["account.recovery.request","INTERNAL","GLOBAL",true]];
+const identityRoles={ANALISTA:'Analista Geral',ADMIN_DELEGADO:'Administrador',GESTOR_STARTUP:'Usuário Empresa/Startup',COLABORADOR:'Colaborador empresarial'};
+const identityUuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const identityEnd=v=>v==='infinity'?Infinity:Date.parse(v);
+let identityCompanies=[],identityInvitations=[];
+function projectRegistrations(rows){
+ const states={PENDING_REVIEW:'Pendente',APPROVED:'Aprovada',REJECTED:'Rejeitada',EMAIL_PENDING:'E-mail pendente'};
+ return list(rows).filter(r=>Object.hasOwn(states,r.state)).map(r=>({
+ id:r.id,person:r.full_name||r.login,email:r.login,team:'Cadastro público',ask:'Solicitação de cadastro',
+ reason:r.reason||(r.state==='EMAIL_PENDING'?'Aguardando verificação do e-mail':r.state==='PENDING_REVIEW'?'Aguardando decisão administrativa':'Decisão registrada'),
+ level:'Conta de usuário',requestedPermissionIds:[],requestKind:'registration',status:states[r.state],revision:r.revision,_real:true
+ }));
+}
+async function loadAccounts(){
+ const items=[],seen=new Set();let cursor=null;
+ do{
+  const page=await request('/api/identity/accounts?limit=100'+(cursor?'&after='+encodeURIComponent(cursor):''));
+  items.push(...list(page.items));cursor=page.nextCursor||null;
+  if(cursor&&seen.has(cursor))throw Error('Cursor de contas repetido.');
+  if(cursor)seen.add(cursor);
+ }while(cursor);
+ return {items};
+}
+function identityPayload(input,snapshot,now=Date.now(),mode='invite'){
+ const role=input.role;
+ if(!Object.hasOwn(identityRoles,role))throw Error('Selecione um perfil autorizado.');
+ const context=['GESTOR_STARTUP','COLABORADOR'].includes(role)?'ENTERPRISE':'INTERNAL',startupId=input.startupId||null;
+ if((context==='ENTERPRISE'&&!startupId)||(startupId&&!identityUuid.test(startupId)))throw Error('Selecione a empresa do escopo.');
+ const actions=[...new Set(list(input.actions))];
+ if(!actions.length)throw Error('Selecione pelo menos uma permissão.');
+ for(const action of actions){
+  const p=identityCatalog.find(x=>x[0]===action);
+  if(!p||p[1]!==context||(p[2]==='GLOBAL'&&startupId))throw Error('Permissão incompatível com o contexto: '+action);
+ }
+ const expiry=Date.parse(input.expiresAt);
+ if(!Number.isFinite(expiry)||expiry<=now)throw Error('Informe uma validade futura para o acesso.');
+ const parents=list(snapshot?.assignments).filter(a=>a.id&&a.role!=='COLABORADOR'&&
+ (a.context===context||a.role==='SUPERADMIN')&&(!a.startupId||a.startupId===startupId)&&
+ (a.role!=='GESTOR_STARTUP'||role==='COLABORADOR')&&identityEnd(a.expiresAt)>=expiry&&actions.every(x=>list(a.actions).includes(x)));
+ if(!parents.length)throw Error('Nenhuma concessão vigente autoriza estas permissões e este prazo.');
+ const parent=parents.find(a=>a.startupId===startupId)||parents[0];
+ const payload={role,actions,context,startupId,parentId:parent.id,expiresAt:new Date(expiry).toISOString()};
+ if(mode==='grant'){
+  if(!input.userId||input.userId==='lsnADMIN')throw Error('Selecione uma conta administrável.');
+  return {...payload,userId:input.userId};
+ }
+ const login=String(input.login||'').trim().toLowerCase(),fullName=String(input.fullName||'').trim();
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(login)||login.length>100||!fullName||fullName.length>100)throw Error('Informe nome e e-mail válidos.');
+ const hours=Number(input.invitationHours);
+ if(![24,48,72,168,336].includes(hours))throw Error('Selecione a validade do convite.');
+ const inviteEnd=now+hours*3600000;
+ if(inviteEnd>expiry||inviteEnd>identityEnd(parent.expiresAt))throw Error('O convite deve expirar antes do fim do acesso.');
+ const reason=String(input.reason||'').trim();
+ if(reason.length<8||reason.length>500)throw Error('Informe justificativa de 8 a 500 caracteres.');
+ const teamId=input.teamId||null;
+ if(teamId&&!identityUuid.test(teamId))throw Error('Equipe inválida.');
+ const result={...payload,login,fullName,teamId,activationPolicy:'ADMIN_APPROVAL',administrativeNotes:reason,additionalVerification:input.additionalVerification===true,invitationExpiresAt:new Date(inviteEnd).toISOString()};
+ if(input.phrase||input.confirmation){
+  if(String(input.phrase).trim().length<16||String(input.phrase).length>256||input.phrase!==input.confirmation)throw Error('Confira a palavra-chave e sua confirmação.');
+  Object.assign(result,{requiresActivationPhrase:true,activationPhrase:input.phrase,activationPhraseConfirmation:input.confirmation,activationPhraseExpiresAt:result.invitationExpiresAt});
+ }
+ return result;
+}
+function teamChange(id,fields){
+ if(id&&!identityUuid.test(id))throw Error('Identificador de equipe inválido.');
+ const body={};
+ if(fields.name!==undefined){const name=String(fields.name).trim();if(name.length<3||name.length>100)throw Error('Informe nome de equipe com 3 a 100 caracteres.');body.name=name;}
+ if(fields.userId!==undefined){if(!fields.userId)throw Error('Selecione a pessoa.');body.userId=fields.userId;}
+ if(typeof fields.active==='boolean')body.active=fields.active;
+ if(!id&&!body.name)throw Error('Informe o nome da equipe.');
+ if(!Object.keys(body).length)throw Error('Nenhuma operação selecionada.');
+ return {path:id?'/api/identity/teams/'+encodeURIComponent(id)+'/members':'/api/identity/teams',body};
+}
+
 function applyPeople(accounts,registrations,teams,audit){
  if(typeof USERS==='undefined')return;
  USERS.splice(0,USERS.length,...list(accounts?.items).map(a=>({
   id:a.id,name:a.name||'Sem nome',email:a.login||'',role:a.role||'Usuário',
   team:list(a.teams).map(t=>t.name).join(', ')||'Sem equipe',
-  org:'ADTIS',status:a.state==='ACTIVE'?'Ativo':a.state==='SUSPENDED'?'Suspenso':'Pendente',
+  org:list(a.assignments).some(x=>x.context==='ENTERPRISE')?'Empresa vinculada':'ADTIS',status:a.activationPending?'Pendente':a.state==='ACTIVE'?'Ativo':a.state==='SUSPENDED'?'Suspenso':a.state==='DISABLED'?'Revogado':'Pendente',
   expires:date(a.accessExpiresAt)||'Sem prazo',rights:list(a.assignments).length,
-  permissions:[],accountApproved:a.registrationState==='APPROVED',accessReleased:a.state==='ACTIVE',
+  permissions:[],assignments:list(a.assignments),accountApproved:a.registrationState==='APPROVED',accessReleased:a.state==='ACTIVE'&&a.active!==false,
   scope:'Conforme permissões no servidor',revision:a.revision,_real:true
  })));
- REQUESTS.splice(0,REQUESTS.length,...list(registrations?.items).filter(r=>r.state==='PENDING_REVIEW').map(r=>({
-  id:r.id,person:r.full_name||r.login,team:'Cadastro público',ask:'Solicitação de cadastro',
-  reason:'Aguardando decisão administrativa',level:'Conta de usuário',
-  requestedPermissionIds:[],requestKind:'registration',status:'Pendente',revision:r.revision,_real:true
- })));
- TEAMS.splice(0,TEAMS.length,...list(teams?.items).map((t,i)=>({
-  id:t.id||i,name:t.name||'Equipe',leader:t.leader||'Não informado',desc:'Equipe cadastrada no servidor',icon:'◈',_real:true
+ REQUESTS.splice(0,REQUESTS.length,...projectRegistrations(registrations?.items));
+ TEAMS.splice(0,TEAMS.length,...list(teams?.items).map(t=>({
+  id:t.id,name:t.name||'Equipe',leader:'Não definido no cadastro',desc:t.active===false?'Equipe desativada':'Equipe cadastrada no servidor',icon:'◈',active:t.active!==false,members:list(t.members),_real:true
  })));
  AUDIT.splice(0,AUDIT.length,...list(audit?.items).map(x=>({
   kind:'conta',title:x.action||'Evento',detail:String(x.target||''),
@@ -402,7 +473,7 @@ function peopleLiveAction(target){
  const requestButton=target.closest('[data-request]');
  if(requestButton){
   const row=REQUESTS.find(item=>String(item.id)===String(requestButton.dataset.request));
-  if(!row || !row._real)return;
+  if(!row || !row._real || row.status!=='Pendente')return;
   const decision=requestButton.dataset.decision==='Aprovada'?'APPROVED':'REJECTED';
   liveDialog(decision==='APPROVED'?'Aprovar cadastro':'Recusar cadastro',
    'Solicitante: '+row.person+'. A decisão será registrada no PostgreSQL com auditoria.',
