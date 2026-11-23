@@ -3,6 +3,16 @@ import { insist } from "./domain.mjs";
 export function routeContract(route, body = {}) {
   const [method, path] = route.split(" ");
   let m;
+  // Authenticated per-company communications and commercial opportunities.
+  if ((m = path.match(/^\/api\/workflow\/startups\/([a-f0-9-]{36})\/(messages|engagement|opportunities)(?:\/([a-f0-9-]{36})\/state)?$/))) {
+    const write = method === 'POST';
+    return {
+      action: m[2] === 'messages' && write ? 'workflow.manage'
+        : (m[2] === 'opportunities' && write ? 'workflow.manage' : 'workflow.read'),
+      alternatives: m[2] === 'messages' ? [write ? 'enterprise.workflow.write' : 'enterprise.workflow.read'] : [],
+      startupId: m[1],
+    };
+  }
   if (path === "/api/identity/registrations") return { action: "account.read" };
   if (/^\/api\/identity\/registrations\/[a-f0-9-]{36}\/review$/.test(path)) return { action: "account.review" };
   if (/^\/api\/identity\/accounts\/[^/]+\/recovery$/.test(path)) return { action: "account.recovery.request" };
@@ -551,6 +561,8 @@ export async function authorizeRoute(c, route, body = {}, cached) {
         action,
         startupId,
       ]);
+    } else if (action === "enterprise.workflow.write") {
+      await c.query("SELECT identity.require_permission('enterprise.workflow.read',$1)", [startupId]);
     } else if (
       action.startsWith("workflow.") ||
       action.startsWith("document.") ||
