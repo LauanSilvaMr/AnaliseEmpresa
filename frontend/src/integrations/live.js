@@ -417,7 +417,7 @@ function blockSyntheticWrites(){
  },true);
 }
 async function start(reload){
- if(loading)return;loading=true;
+ if(loading)return;loading=true;window.ADTIS_BRIDGE_STATUS='loading';
  try {
   const s=await request('/api/session');
   if(!s?.actor)throw Error('Sessão inválida.');
@@ -451,11 +451,15 @@ async function start(reload){
   if(!companies.length && !root && section!=='people')emptyReal('Nenhuma empresa cadastrada neste ambiente.');
   blockSyntheticWrites();
   if(root)label('PostgreSQL conectado · '+(s.actor.name||'Sessão autenticada'));
+  window.ADTIS_BRIDGE_STATUS='ready';
  } catch(e){
+  window.ADTIS_BRIDGE_STATUS='error';
   if(e.status===401){
+   window.ADTIS_BRIDGE_STATUS='login';
    veil('Identifique-se',root?'Entre com a sua conta autorizada para acessar dados reais.':'Entre pela página principal do ADTIS 2.0.',root);
   } else if(e.status===404 && !live && (page==='/'||section!=='unknown')) {
    // Only the independent static review server returns 404 for /api/session.
+   window.ADTIS_BRIDGE_STATUS='preview';
    label('Prévia visual · dados demonstrativos');
   } else {
    veil('Dados reais indisponíveis',e.message||'Falha na conexão. Nenhum dado fictício será usado como substituto.',false);
