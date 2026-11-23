@@ -1,3 +1,30 @@
+## Correção do primeiro banco local (erro LSN_BASELINE_PRECONDITION)
+
+Se o `npm run db:up` acabou de criar um PostgreSQL 16 local vazio e `npm run db:migrate` falhou em `LSN_BASELINE_PRECONDITION: active original lsnADMIN required`, **não execute seed e não edite a migração 014**. O motivo é a pré-condição de segurança: o superadministrador original precisa ser criado entre as migrações 013 e 014.
+
+Existe um inicializador separado, **apenas para banco local novo sem nenhum usuário ou empresa**, que verifica contêiner, volume, porta de loopback, TLS e ausência de dados antes de modificar o banco. Ele recusa bancos já migrados, de produção, externos ou não vazios.
+
+```bash
+cd ~/adtis2-teste
+git switch feat/adtis-v2-layout-zip-review
+git pull --ff-only origin feat/adtis-v2-layout-zip-review
+read -rsp 'Escolha uma senha forte para lsnADMIN (não aparece): ' ADTIS_ADMIN_PW
+echo
+printf '%s' "$ADTIS_ADMIN_PW" | npm run db:bootstrap:local
+unset ADTIS_ADMIN_PW
+npm run db:check
+npm run build
+AUTH_MODE=admin ADTIS_V2_ENABLED=true APP_ORIGIN=http://127.0.0.1:3000 npm start
+```
+
+Defina senha inédita com ao menos 16 caracteres, letras e números. **Não envie a senha ao chat ou ao GitHub.** A senha será armazenada no PostgreSQL somente como hash `scrypt`. O `lsnADMIN` é o nome de usuário para entrar na plataforma na porta 3000.
+
+Este inicializador aplica migrações 001–013, insere o administrador original, executa as 014–041, ativa a identidade V2 e cria **metodologia DISEC inicial sem nenhuma empresa fictícia**. Ele não é reexecutável após o sucesso e não substitui o mecanismo de migração normal de bancos existentes.
+
+Para bancos operacionais já em uso, **não** use esse comando: faça backup, inspecione o schema e aplique somente as migrações apropriadas ao histórico existente.
+
+---
+
 # ADTIS 2.0 — Integração do frontend oficial ao backend (23/11/2026)
 
 **Branch:** `feat/adtis-v2-layout-zip-review` · [PR #5](https://github.com/LauanSilvaMr/AnaliseEmpresa/pull/5). A `main` não foi modificada.
