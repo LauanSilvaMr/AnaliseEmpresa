@@ -93,8 +93,24 @@ verifyLocalDockerTarget(config);
 const credentials = credentialsFromEnv();
 const password = await passwordFromStdin();
 const hash = await hashPassword(password);
-const client = new pg.Client(config);
-await client.connect();
+// pg_isready inside Docker can succeed on the temporary init socket before
+// the final TLS/TCP process binds the published port. Wait for the *actual*
+// configured app endpoint, but only retry transient startup errors.
+async function connectLocalWithRetry() {
+  const transient = new Set(["ECONNRESET", "ECONNREFUSED", "ETIMEDOUT", "57P03"]);
+  for (let attempt = 1; attempt <= 25; attempt++) {
+    const client = new pg.Client(config);
+    try {
+      await client.connect();
+      return client;
+    } catch (error) {
+      try { await client.end(); } catch {}
+      if (!transient.has(error.code) || attempt === 25) throw error;
+      await new Promise(resolve => setTimeout(resolve, 700));
+    }
+  }
+}
+const client = await connectLocalWithRetry();
 try {
   const state = await verifyFreshOr013(client);
   if (state === "empty") {
