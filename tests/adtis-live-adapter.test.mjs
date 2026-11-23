@@ -77,6 +77,7 @@ test('setor não reconhecido não vira classificação vertical fictícia', () =
   assert.equal(state.demoCompanies[0].vertical, '');
   assert.equal(state.demoCompanies[0].score, null);
   assert.equal(state.demoCompanies[0].published, false);
+  assert.equal(state.demoCompanies[0].pendingCount, 0, 'the view must count real pending records');
 });
 
 test('acompanhamento usa a mesma vertical real do registro empresarial', () => {
