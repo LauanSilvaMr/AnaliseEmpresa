@@ -39,7 +39,7 @@
     "test:accounts:isolated": "npm run build && node tests/v2-account-activation-browser.mjs",
     "test:access:isolated": "node scripts/test-v2-disposable.mjs --access-only",
     "test:registration:isolated": "node scripts/test-v2-disposable.mjs --accounts-only",
-    "test:portfolio": "node --test tests/portfolio-360.test.mjs tests/portfolio-access.test.mjs tests/dashboard-navigation.test.mjs tests/portfolio-tabs.test.mjs tests/analysis-queue.test.mjs"
+    "test:portfolio": "node --test tests/portfolio-360.test.mjs tests/portfolio-access.test.mjs tests/dashboard-navigation.test.mjs tests/portfolio-tabs.test.mjs tests/analysis-queue.test.mjs tests/overview-projection.test.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
