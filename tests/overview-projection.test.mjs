@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { deriveOverview } from '../shared/overview-projection.mjs';
 test('visão geral usa dados reais e não inventa médias ou histórico', () => {
- const p=deriveOverview([{id:'a',name:'Árvore',sector:'IVD',state:'EM_TRIAGEM',date:'2026-11-01'}, {id:'b',name:'Beta',sector:'Social',state:'PUBLICADA',disecApproved:{result:{final:78},publishedAt:'2026-11-03'}}],{published:1,approved:1,inProgress:1,inReview:0,pendingApprovals:0,evaluation:null});
+ const p=deriveOverview([{id:'a',name:'Árvore',sector:'IVD',state:'EM_TRIAGEM',date:'2026-11-01'}, {id:'b',name:'Beta',sector:'Social',state:'PUBLICADA',date:'2026-11-03',disecApproved:{result:{final:78},publishedAt:'2026-11-03'}}],{published:1,approved:1,inProgress:1,inReview:0,pendingApprovals:0,evaluation:null});
  assert.equal(p.total,2);
  assert.equal(p.average,null);
  assert.equal(p.approved,1);
