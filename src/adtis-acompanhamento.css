@@ -69,3 +69,7 @@
 .portfolio360-detail-head .portfolio360-status{color:#14574b;background:#e7f4ed}
 @media(max-width:1350px){.adtis-carteira-executive,.adtis-carteira-action-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.adtis-carteira-executive,.adtis-carteira-action-grid{grid-template-columns:1fr}.adtis-carteira-hero{padding:20px}.adtis-carteira-heading{padding-inline:14px}.adtis-carteira-filters{padding-inline:13px}.adtis-carteira-filters label{flex:1 1 100%}.adtis-carteira-bars>div{grid-template-columns:100px 1fr 30px}.portfolio360-detail-head{align-items:start}}
+
+.adtis-carteira-header-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.adtis-carteira-header-actions .button{white-space:nowrap}
+@media(max-width:700px){.adtis-carteira-header-actions{width:100%}.adtis-carteira-header-actions .button{flex:1 1 auto}}
