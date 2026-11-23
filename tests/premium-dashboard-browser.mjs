@@ -35,6 +35,16 @@ try{
   await page.goto(url,{waitUntil:'domcontentloaded'});
   const nav=page.getByRole('navigation',{name:'Navegação principal ADTIS 2.0'});
   await page.getByRole('heading',{name:'Panorama da inovação em saúde'}).waitFor({timeout:20000});
+  const sidebar=await page.locator('.sidebar-column .sidebar').boundingBox();
+  const main=await page.locator('.main-shell').boundingBox();
+  assert.ok(sidebar && main && Math.abs(main.x - sidebar.x - sidebar.width) < 5,
+    'Conteúdo deve começar imediatamente após a barra lateral, sem espaço duplicado');
+  const activeColor=await nav.getByRole('button',{name:'Visão Geral'}).locator('span').first()
+    .evaluate(element=>getComputedStyle(element).color);
+  assert.notEqual(activeColor,'rgb(255, 255, 255)','O rótulo do menu ativo não pode ficar branco em fundo menta');
+  assert.equal(await page.locator('.purpose-popup').count(),0,'Popup legado não deve cobrir o dashboard');
+  const bannerColor=await page.locator('.adtis-vg-action h3').first().evaluate(element=>getComputedStyle(element).color);
+  assert.equal(bannerColor,'rgb(255, 255, 255)','O alerta verde escuro precisa ter texto branco');
   await page.screenshot({path:resolve(output,'01-visao-geral.png'),fullPage:false});
   await nav.getByRole('button',{name:'Central de Análises'}).click();
   await page.getByRole('heading',{name:'Fila de análises'}).waitFor();
