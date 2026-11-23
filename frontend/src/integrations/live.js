@@ -251,6 +251,89 @@ function applyPortfolio(items){
  if(!models.length){emptyReal('Nenhuma empresa cadastrada disponível para o acompanhamento.');return;}
  if(typeof renderGeneral==='function')renderGeneral();
 }
+
+/** Company-specific screens use server-side PostgreSQL permissions and never local mock writes. */
+const stageLabel={IDENTIFIED:'Apresentado',CONTACT:'Encaminhado',NEGOTIATION:'Em negociação',WON:'Formalizado',LOST:'Encerrado'};
+const stageValue=Object.fromEntries(Object.entries(stageLabel).map(([k,v])=>[v,k]));
+async function loadCompanyRelationship(){
+ if(section!=='portfolio'||typeof company!=='function')return;
+ const selected=company();
+ if(!selected?._real||!selected.realId)return;
+ const base='/api/workflow/startups/'+encodeURIComponent(selected.realId);
+ const [messages,opportunities,engagement]=await Promise.all([
+  optional(base+'/messages'),optional(base+'/opportunities'),optional(base+'/engagement')
+ ]);
+ if(messages) selected.messages=list(messages.items).map(m=>({
+  id:m.id,date:date(m.created_at),author:m.author_name||'Usuário',
+  visibility:'Compartilhada com empresa',subject:'Mensagem da empresa',
+  text:m.body,status:'Registrada',recipient:'Representantes autorizados',replies:[],_real:true
+ }));
+ else selected.messages=[];
+ if(opportunities)selected.projects=list(opportunities.items).map(o=>({
+  id:o.id,realId:o.id,revision:o.revision,
+  name:o.title,detail:o.description||'',partner:o.partner||'',
+  status:stageLabel[o.stage]||'Apresentado',
+  owner:selected.analyst,date:date(o.created_at),due:date(o.due_on),_real:true
+ }));
+ else selected.projects=[];
+ selected._engagement=engagement||null;
+ if(typeof renderTab==='function')renderTab();
+}
+let loadingRelationship=false;
+async function refreshSelected(){
+ if(loadingRelationship)return;loadingRelationship=true;
+ try{await loadCompanyRelationship();}
+ catch(ex){if(typeof toast==='function')toast(ex.message,'warn');}
+ finally{loadingRelationship=false;}
+}
+function editRealRecord(title,fields,action){
+ const dlg=document.createElement('dialog');dlg.setAttribute('aria-label',title);
+ dlg.style.cssText='border:1px solid #cde1d6;border-radius:15px;padding:0;max-width:520px;width:calc(100% - 30px);box-shadow:0 18px 45px #0d292545;color:#0d2925;font:14px system-ui';
+ const inputs=fields.map(({key,label,value='',kind='input',required=true,max=2000})=>'<label style="display:grid;gap:6px;color:#34554a;font-weight:700">'+esc(label)+(kind==='textarea'?'<textarea name="'+esc(key)+'" maxlength="'+max+'" '+(required?'required':'')+' style="min-height:105px;box-sizing:border-box;width:100%;padding:10px;border:1px solid #cde1d6;border-radius:8px;font:inherit">'+esc(value)+'</textarea>':'<input name="'+esc(key)+'" value="'+esc(value)+'" maxlength="'+max+'" '+(required?'required':'')+' style="box-sizing:border-box;width:100%;padding:10px;border:1px solid #cde1d6;border-radius:8px;font:inherit">')+'</label>').join('');
+ dlg.innerHTML='<form style="padding:24px;display:grid;gap:15px"><h2 style="font-size:20px;margin:0">'+esc(title)+'</h2>'+inputs+'<p class="adtis-live-error" role="alert" style="color:#a12e2e;margin:0"></p><div style="display:flex;gap:12px;justify-content:flex-end"><button type="button" class="cancel" style="padding:10px 15px;border:1px solid #cde1d6;border-radius:8px;background:white">Cancelar</button><button type="submit" style="padding:10px 15px;border:0;border-radius:8px;background:#14574b;color:white">Salvar no servidor</button></div></form>';
+ document.body.append(dlg);dlg.showModal();
+ dlg.querySelector('button.cancel').onclick=()=>{dlg.close();dlg.remove()};
+ dlg.querySelector('form').onsubmit=async ev=>{
+  ev.preventDefault();const data=new FormData(ev.currentTarget),values=Object.fromEntries(data.entries()),b=dlg.querySelector('button[type="submit"]');b.disabled=true;
+  try{await action(values);dlg.close();dlg.remove();await refreshSelected();}
+  catch(ex){dlg.querySelector('.adtis-live-error').textContent=ex.message;b.disabled=false;}
+ };
+}
+function onPortfolioAction(target){
+ if(typeof company!=='function')return;
+ const selected=company(),base=selected?.realId&&'/api/workflow/startups/'+encodeURIComponent(selected.realId);
+ if(!base)return;
+ const ext=target.dataset.ext,modal=target.dataset.modal;
+ if(ext==='new-message'||ext==='reply-message'){
+  editRealRecord('Enviar mensagem real à empresa',
+   [{key:'body',label:'Mensagem compartilhada com a empresa (até 3.000 caracteres)',kind:'textarea',max:3000}],
+   async values=>{if(!values.body.trim()||values.body.length>3000)throw Error('Informe até 3.000 caracteres.');
+    await request(base+'/messages',{method:'POST',body:{body:values.body.trim()}});});
+ }else if(modal==='project'){
+  editRealRecord('Criar oportunidade real',[
+   {key:'title',label:'Título (3 a 180 caracteres)',max:180},
+   {key:'partner',label:'Parceiro (opcional)',required:false,max:140},
+   {key:'description',label:'Descrição',kind:'textarea',required:false,max:2000}
+  ], async values=>{
+   if(values.title.trim().length<3)throw Error('Informe título com pelo menos três caracteres.');
+   await request(base+'/opportunities',{method:'POST',body:{title:values.title.trim(),partner:values.partner.trim(),description:values.description.trim()}});
+  });
+ }else if(ext==='edit-project'){
+  const o=selected.projects[Number(target.dataset.id)];
+  if(!o?._real)return;
+  editRealRecord('Avançar oportunidade (com auditoria)',[
+   {key:'stage',label:'Nova etapa: IDENTIFIED, CONTACT, NEGOTIATION, WON ou LOST',value:stageValue[o.status]||'CONTACT',max:15},
+   {key:'reason',label:'Justificativa para alteração',kind:'textarea',max:1000},
+  ],async values=>{
+   const stage=values.stage.trim().toUpperCase();
+   if(!Object.hasOwn(stageLabel,stage))throw Error('Informe uma das etapas permitidas.');
+   if(values.reason.trim().length<8)throw Error('Justificativa precisa de pelo menos oito caracteres.');
+   await request(base+'/opportunities/'+encodeURIComponent(o.realId)+'/state',{method:'POST',
+    body:{stage,revision:o.revision,reason:values.reason.trim()}});
+  });
+ }
+}
+
 function emptyReal(message){
  // Hide only the mock data area when the real collection is empty.
  const box=document.createElement('div');
@@ -305,7 +388,7 @@ function peopleLiveAction(target){
 function blockSyntheticWrites(){
  if(section==='overview')return;
  document.addEventListener('click',event=>{
-  const target=event.target instanceof Element?event.target.closest('button,[data-action],[data-dir],[data-act]'):null;
+  const target=event.target instanceof Element?event.target.closest('button,[data-action],[data-dir],[data-act],[data-ext],[data-modal],[data-complete],[data-resolve-issue],[data-edit-task],[data-doc],[data-report]'):null;
   if(!target)return;
   const action=String(target.dataset.action||target.dataset.act||'');
   let block=false;
@@ -314,10 +397,21 @@ function blockSyntheticWrites(){
    block=Boolean(target.closest('[data-request],[data-detail-user],[data-grants-user],#dialogConfirm,#teamNew,#downloadPeople,#downloadAudit,#teamDelete,#inviteSend,#sendInvite'))
     ||/(approve|reject|delete|send|create|edit|change|revoke|permission|grant|state)/i.test(action);
   }
-  else if(section==='portfolio')block=Boolean(action && !/^(open|view|detail|filter|search|source|navigate|tab|reset|back|close)$/i.test(action));
+  else if(section==='portfolio'){
+   const ext=target.dataset.ext,modal=target.dataset.modal;
+   const safeExt=/^(hub|filter-message|filter-portfolio|filter-notifications|alert-severity|toggle-alerts|filter-view)$/;
+   const safeModal=/^(undefined|)$/;
+   block=Boolean((ext&&!safeExt.test(ext))||(modal&&!safeModal.test(modal))||
+     target.hasAttribute('data-complete')||target.hasAttribute('data-resolve-issue')||
+     target.hasAttribute('data-edit-task')||target.hasAttribute('data-doc')||target.hasAttribute('data-report')||
+     (action&&!/^(go-general|jump-list|refresh|queue-more|extra-filters|reset-filters|clear-filters|page-prev|page-next|class-help|vertical-help|source|show-evaluations|show-reports|go-back|close-modal|filter-message|filter)$/i.test(action)));
+  }
   if(!block)return;
   event.preventDefault();event.stopImmediatePropagation();
   if(section==='people' && (target.closest('[data-request]')||target.closest('[data-detail-user]'))){peopleLiveAction(target);return;}
+  if(section==='portfolio' && ((['new-message','reply-message','edit-project'].includes(target.dataset.ext))||target.dataset.modal==='project')){
+    onPortfolioAction(target);return;
+  }
   const m='Esta ação visual pertence ao protótipo do ZIP. Nenhuma alteração foi gravada. Use somente operações reais disponibilizadas pela API.';
   if(typeof toast==='function')try{toast(m,'warn');return;}catch{}
   window.alert(m);
@@ -340,7 +434,9 @@ async function start(reload){
   else if(section==='analyses')applyAnalyses(companies,s.actor);
   else if(section==='ranking')applyRanking(companies,rank?.items);
   else if(section==='people')applyPeople(acct,reg,teams,audit);
-  else if(section==='portfolio')applyPortfolio(companies);
+  else if(section==='portfolio'){applyPortfolio(companies);document.addEventListener('click',event=>{
+   if(event.target.closest('[data-open-company],[data-tab]'))setTimeout(refreshSelected,30);
+  });if(location.hash.startsWith('#empresa/'))setTimeout(refreshSelected,30);}
   document.getElementById('adtis-live-veil')?.remove();
   if(!companies.length && !root && section!=='people')emptyReal('Nenhuma empresa cadastrada neste ambiente.');
   blockSyntheticWrites();
