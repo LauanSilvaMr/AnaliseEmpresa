@@ -43,7 +43,7 @@ const demoCompanies=[
  {id:'EMP-0015',name:'Lumina Reativos',vertical:'V2',city:'Eusébio, CE',analyst:'Aline Rocha',registered:'2026-05-22',evaluation:'Publicada',mat:58,align:55,ready:49,trl:4,coverage:88,documents:9,docPending:0,evidence:0,overdue:1,activities:5,follow:'Pausado',last:'2026-09-15',next:'Reabrir acompanhamento para MVP',projects:0,history:['Avaliação DISEC publicada','Encontro de mentoria concluído'],pendings:[pendingItem('Atividades','Atualizar cronograma de desenvolvimento','Empresa','Média','2026-10-14','Atividade de acompanhamento vencida.')]},
  {id:'EMP-0016',name:'BioLink Estratégia',vertical:'V1',city:'Fortaleza, CE',analyst:'João Farias',registered:'2026-07-04',evaluation:'Aguardando publicação',mat:null,align:null,ready:null,trl:6,coverage:92,documents:10,docPending:0,evidence:0,overdue:0,activities:7,follow:'Ativo',last:'2026-11-08',next:'Aguardar publicação autorizada',projects:1,history:['Revisão final concluída','Avaliação aprovada internamente','Entrevista registrada'],pendings:[pendingItem('Avaliação','Autorizar publicação do resultado','Equipe interna','Média','2026-11-26','Avaliação não publicada.','Aguardando equipe interna')]}
 ];
-function buildMatrix(c){
+function buildMatrix(c){if(window.ADTIS_LIVE&&c._real&&c.coverage==null)return dimensions.map(d=>({title:d.title,items:d.items.map(label=>({label,status:'na'}))}));
  const all=dimensions.flatMap((d,di)=>d.items.map((label,ix)=>({di,ix,label,na:c.vertical==='V5'&&di===6&&ix>=1})));
  const eligible=all.filter(x=>!x.na);
  const filled=Math.round(c.coverage/100*eligible.length);
@@ -69,7 +69,7 @@ function buildMatrix(c){
    return {label,status};
  })}));
 }
-function coverageOf(c){const items=buildMatrix(c).flatMap(x=>x.items).filter(x=>x.status!=='na');return Math.round(100*items.filter(x=>x.status!=='missing').length/items.length);}
+function coverageOf(c){if(window.ADTIS_LIVE&&c._real&&c.coverage==null)return null;const items=buildMatrix(c).flatMap(x=>x.items).filter(x=>x.status!=='na');return Math.round(100*items.filter(x=>x.status!=='missing').length/items.length);}
 // Os dados de demonstração não são avaliações recalculadas: não publicar notas parciais ou presumidas.
 for(const c of demoCompanies){c.published=c.evaluation==='Publicada'; c.classification=c.published?classify(c.mat,c.align):null;c.score=c.published?+(c.mat*.4+c.align*.4+c.ready*.2).toFixed(1):null;c.pendingCount=c.pendings.length;c.completeness=c.coverage;}
 const publishDates={1:'2026-10-27',2:'2026-10-16',3:'2026-09-29',4:'2026-10-07',5:'2026-08-22',6:'2026-11-05',7:'2026-10-09',8:'2026-09-10',15:'2026-08-19'};
@@ -151,7 +151,7 @@ function buildKpis(){
   const pending=demoCompanies.filter(c=>c.pendingCount>0).length;
   const unrated=demoCompanies.filter(c=>c.evaluation==='Sem avaliação').length;
   const inReview=demoCompanies.filter(c=>!c.published&&c.evaluation!=='Sem avaliação').length;
-  const incomplete=demoCompanies.filter(c=>c.completeness<90).length;
+  const incomplete=demoCompanies.filter(c=>c.completeness!=null&&c.completeness<90).length;
   const docs=demoCompanies.filter(c=>c.docPending>0).length;
   const followed=demoCompanies.filter(c=>c.follow==='Ativo').length;
   const data=[
@@ -386,7 +386,7 @@ init();
       _adtisIntegrated:true,_sourceSector:String(item.s||'').slice(0,60)
     };
   }
-  function sync(items){
+  function sync(items){if(window.ADTIS_LIVE)return;
     if(!Array.isArray(items))return;
     const current=demoCompanies.filter(c=>!c._adtisIntegrated);
     const seen=new Set(current.map(c=>c.name.trim().toLocaleLowerCase('pt-BR')));
