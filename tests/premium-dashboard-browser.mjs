@@ -52,6 +52,18 @@ try{
   await nav.getByRole('button',{name:'Ranking Geral'}).click();
   await page.getByRole('heading',{name:'Panorama do ecossistema'}).waitFor();
   await page.screenshot({path:resolve(output,'03-ranking-geral.png'),fullPage:false});
+  for (const width of [1920,768,390]) {
+    await page.setViewportSize({width,height:840});
+    await page.waitForTimeout(80);
+    const geometry=await page.evaluate(()=>({
+      viewport:innerWidth,
+      scroll:document.documentElement.scrollWidth,
+      mainX:document.querySelector('.main-shell')?.getBoundingClientRect().left,
+      mainWidth:document.querySelector('.main-shell')?.getBoundingClientRect().width
+    }));
+    assert.ok(geometry.mainWidth > width * .60,'Conteúdo principal não pode ficar espremido em '+width+'px: '+JSON.stringify(geometry));
+    assert.ok(geometry.scroll <= width + 3,'Rolagem horizontal inesperada na página de '+width+'px: '+JSON.stringify(geometry));
+  }
   assert.deepEqual(errors,[],'Exceções de JavaScript na prévia');
   console.log('Visual smoke: Visão Geral, Central de Análises, Ranking Geral — sem erros em viewport 1366×768');
 }finally{
