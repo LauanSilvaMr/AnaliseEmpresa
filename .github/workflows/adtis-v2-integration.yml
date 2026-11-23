@@ -121,6 +121,19 @@ jobs:
       - name: Criar administrador original antes da migração 014
         run: |
           node -e "process.stdout.write(require('node:crypto').randomBytes(24).toString('hex'))" | npm run db:bootstrap:local
+      - name: Conferir dono e configuração da função de segurança
+        run: |
+          node --input-type=module <<'NODE'
+          import pg from "pg";
+          import { connection } from "./server/config.mjs";
+          const client = new pg.Client(connection());
+          await client.connect();
+          try {
+            const a = await client.query("SELECT pg_get_userbyid(p.proowner) owner, p.proconfig FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='adtis' AND p.proname='actor_role'");
+            const b = await client.query("SELECT rolname,rolcanlogin,rolsuper,rolbypassrls FROM pg_roles WHERE rolname='app_migrator'");
+            console.log("SECURITY_METADATA", JSON.stringify({function:a.rows,role:b.rows}));
+          } finally { await client.end(); }
+          NODE
       - name: Verificar migrações e regras de segurança do banco real
         run: npm run db:check
       - name: Verificar que o bootstrap não altera instalações existentes
