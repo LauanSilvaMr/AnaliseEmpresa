@@ -170,24 +170,145 @@ function applyOverview(companies,metrics,ranked){
   return request('/api/startups',{method:'POST',body:payload});
  };
 }
+
+function analysisProjection(s,i){
+ const analysisState=s.currentAnalysisState||s.evaluationStatus||null;
+ const pub=s.publicationStatus==='PUBLISHED'||s.disecPublished?.currentAnalysis===true;
+ const progress=pub?3:({EM_TRIAGEM:0,EM_AUDITORIA:1,EM_REVISAO:2,CONCLUIDA:2,PUBLICADA:3})[analysisState]??0;
+ const score=isPublished(s)?Number(s.disecPublished.result.final):null;
+ const assignedTo=s.assignedTo||null;
+ return {id:i,realId:s.id,analysisId:s.analysisId||null,analysisState,assignedTo,
+  publicationStatus:s.publicationStatus||'NOT_PUBLISHED',currentEvaluationId:s.currentEvaluationId||null,
+  n:s.name,s:s.sector||'Não informado',k:progress,o:assignedTo?'u'+i:'',ownerName:s.responsible||assignedTo||'',
+  dt:date(s.date)||date(s.created_at)||'',f:[progress>0?1:0,progress>1?1:0,progress>2?1:0],
+  lib:analysisState==='EM_AUDITORIA'||analysisState==='EM_REVISAO'||analysisState==='CONCLUIDA',nota:score,
+  dados:{cidade:s.city||'',contato:'',email:'',cnpj:''},_real:true};
+}
 function applyAnalyses(companies,actor){
- if(typeof window.Analises?.atualizarEmpresasReais!=='function')
-  throw Error('Central de Análises não disponibilizou o adaptador de dados reais.');
- const owners={};
- const entries=companies.map((s,i)=>{
-  const key=s.responsible?('u'+i):'';
-  if(key)owners[key]=[s.responsible,'#14574b'];
-  const progress=({EM_TRIAGEM:0,EM_AUDITORIA:1,EM_REVISAO:2,CONCLUIDA:2,PUBLICADA:3})[s.state]??0;
-  const score=isPublished(s)?Number(s.disecPublished.result.final):null;
-  return {id:i,realId:s.id,n:s.name,s:s.sector||'Não informado',
-   k:progress,o:key,dt:date(s.date)||date(s.created_at)||'',
-   f:[progress>0?1:0,progress>1?1:0,progress>2?1:0],
-   lib:false,nota:score,dados:{cidade:s.city||'',contato:'',email:'',cnpj:''},_real:true};
- });
- // All demo-local data is overwritten; the real dashboard owns its internal
- // private D and OW state. No external script relies on prototype globals.
+ if(typeof window.Analises?.atualizarEmpresasReais!=='function')throw Error('Central de Análises não disponibilizou o adaptador de dados reais.');
+ const owners={},entries=companies.map((s,i)=>analysisProjection(s,i));
+ for(const e of entries)if(e.o)owners[e.o]=[e.ownerName,'#14574b'];
  window.Analises.atualizarEmpresasReais(entries,owners);
 }
+function analysisCan(snapshot,action,startupId){
+ return list(snapshot?.capabilities).some(c=>c.action===action&&(c.scope?.type==='GLOBAL'||c.scope?.id===startupId));
+}
+function analysisOperations(company,history,snapshot){
+ const out=[],can=a=>analysisCan(snapshot,a,company.realId);
+ if(!company.analysisId||!can('evaluation.read'))return out;
+ const latest=list(history?.items)[0],same=latest?.analysis_id===company.analysisId;
+ const owns=company.assignedTo===snapshot?.actor?.id&&company.analysisState==='EM_AUDITORIA';
+ if(can('role.grant'))out.push('assign');
+ if(owns&&can('evaluation.disec.edit')){
+  if(!same||latest.completed_at){
+   if(history?.canCreate&&list(history.methods).length&&(!latest||latest.completed_at))out.push('create');
+  }else if(latest.evaluator===snapshot?.actor?.id){out.push('save','complete');}
+ }
+ if(same&&latest.completed_at&&latest.result?.complete===true){
+  if(!latest.approved_at&&can('evaluation.approve'))out.push('approve');
+  if(latest.approved_at&&company.publicationStatus!=='PUBLISHED'&&can('evaluation.publish'))out.push('publish');
+ }
+ return out;
+}
+function disecPayload(method,fields){
+ const value=k=>String(fields.get(k)??'');
+ if(!Array.isArray(method?.criteria)||!Array.isArray(method?.scale))throw Error('Metodologia não disponível.');
+ return {scores:method.criteria.map(c=>{
+   const raw=value('score:'+c.id),n=raw===''?null:Number(raw);
+   if(n!==null&&!method.scale.some(x=>x.value===n))throw Error('Nota fora da escala: '+c.id);
+   return {id:c.id,value:n,justification:value('justification:'+c.id),evidence:value('evidence:'+c.id)};
+  }),primaryVertical:value('primaryVertical'),secondaryVerticals:fields.getAll('secondaryVerticals').map(String),
+  verticalReason:value('verticalReason'),interviewDate:value('interviewDate'),participants:value('participants'),
+  strengths:value('strengths'),limitations:value('limitations')};
+}
+const analysisPath=id=>'/api/disec/analyses/'+encodeURIComponent(id);
+const disecStates={EM_TRIAGEM:'Triagem',EM_AUDITORIA:'Auditoria e DISEC',EM_REVISAO:'Em revisão',CONCLUIDA:'Concluída',PUBLICADA:'Publicada',REPROVADA_TRIAGEM:'Reprovada na triagem',SUBSTITUIDA:'Substituída'};
+const disecVerticals=[['V1','IFA'],['V2','Reativos de Diagnóstico'],['V3','Insumos Médico-Hospitalares'],['V4','Soluções Digitais'],['V5','Inovação Social'],['V6','Ciência de Fronteira']];
+const analysisText=(key,value='',max=2000)=>'<textarea class="control" name="'+esc(key)+'" maxlength="'+max+'" rows="2" style="width:100%;box-sizing:border-box;border:1px solid #cde1d6;border-radius:8px;padding:9px;font:inherit">'+esc(value)+'</textarea>';
+async function analysisAssign(company){
+ if(!company?.analysisId||!analysisCan(session,'role.grant',company.realId)){window.alert('Atribuição não autorizada para esta empresa.');return;}
+ try{
+  const data=await request('/api/workflow/startups/'+encodeURIComponent(company.realId)+'/people');
+  const people=list(data.items);
+  identityDialog('Direcionar análise · '+company.n,
+   identityField('Responsável',identitySelect('userId',identityOption('','Selecione')+people.map(u=>identityOption(u.id,u.name,u.id===company.assignedTo)).join('')))+
+   identityField('Justificativa',analysisText('reason'))+identityPassword(),async values=>{
+    const id=values.get('userId'),reason=String(values.get('reason')||'').trim();
+    if(!people.some(p=>p.id===id)||reason.length<10)throw Error('Selecione o responsável e informe uma justificativa de pelo menos 10 caracteres.');
+    await identityReauth(values.get('password'));
+    await request('/api/identity/analyses/'+encodeURIComponent(company.analysisId)+'/assign',{method:'POST',body:{userId:id,reason}});
+    window.alert('Responsável registrado no servidor.');
+   });
+ }catch(e){window.alert(e.message);}
+}
+async function openDisecEditor(company,row){
+ const method=row.method,p=row.payload||{},scores=list(p.scores);
+ if(!method?.criteria?.length){window.alert('Metodologia versionada não disponível.');return;}
+ const html='<p>Metodologia v'+esc(row.method_version)+' · revisão '+esc(row.revision)+'. Sem nota não significa zero.</p>'+
+ method.criteria.map(c=>{
+  const r=scores.find(x=>x.id===c.id)||{};
+  return '<section style="border:1px solid #e1eae6;border-radius:9px;padding:12px;display:grid;gap:8px"><strong>'+esc(c.name||c.id)+'</strong><small>'+esc(c.guidance||'')+'</small>'+
+   identityField('Nota',identitySelect('score:'+c.id,identityOption('','Pendente',r.value==null)+method.scale.map(v=>identityOption(v.value,v.value+' — '+v.label,r.value===v.value)).join('')))+
+   identityField('Justificativa',analysisText('justification:'+c.id,r.justification))+
+   identityField('Evidência',analysisText('evidence:'+c.id,r.evidence,4000))+'</section>';
+ }).join('')+
+ identityField('Vertical principal',identitySelect('primaryVertical',identityOption('','Selecione')+disecVerticals.map(([k,l])=>identityOption(k,l,k===p.primaryVertical)).join('')))+
+ '<fieldset><legend>Verticais secundárias</legend>'+disecVerticals.map(([k,l])=>'<label style="display:block"><input type="checkbox" name="secondaryVerticals" value="'+esc(k)+'"'+(list(p.secondaryVerticals).includes(k)?' checked':'')+'> '+esc(l)+'</label>').join('')+'</fieldset>'+
+ identityField('Justificativa das verticais',analysisText('verticalReason',p.verticalReason))+
+ identityField('Data da entrevista',identityInput('interviewDate',p.interviewDate||'','date',false))+
+ identityField('Participantes',analysisText('participants',p.participants,1000))+
+ identityField('Pontos fortes',analysisText('strengths',p.strengths,4000))+
+ identityField('Limitações',analysisText('limitations',p.limitations,4000))+
+ identityField('Operação',identitySelect('action',identityOption('save','Salvar rascunho')+identityOption('complete','Concluir avaliação DISEC')));
+ identityDialog('Avaliação DISEC · '+company.n,html,async values=>{
+  const action=values.get('action');
+  if(!['save','complete'].includes(action))throw Error('Operação inválida.');
+  const payload=disecPayload(method,values);
+  await request(analysisPath(company.analysisId),{method:'POST',body:{action,id:row.id,revision:row.revision,payload}});
+  window.alert(action==='save'?'Rascunho salvo no PostgreSQL.':'Avaliação concluída; a aprovação administrativa é uma operação separada.');
+ },'Salvar no servidor');
+}
+async function openAnalysisReal(company){
+ if(!company?.analysisId){window.alert('A empresa ainda não possui análise registrada.');return;}
+ try{
+  const history=await request(analysisPath(company.analysisId));
+  const rows=list(history.items),row=rows[0],ops=analysisOperations(company,history,session);
+  const labels={assign:'Atribuir responsável',create:'Iniciar avaliação DISEC',save:'Preencher / salvar / concluir avaliação',approve:'Aprovar avaliação concluída',publish:'Publicar resultado aprovado'};
+  const options=ops.filter(x=>x!=='complete').map(x=>identityOption(x,labels[x])).join('');
+  const html='<p><strong>'+esc(company.n)+'</strong> · '+esc(disecStates[company.analysisState]||company.analysisState||'Sem estado')+'</p>'+
+   '<p>Responsável: '+esc(company.ownerName||'Não informado')+'</p>'+
+   (rows.map(r=>'<section style="border:1px solid #e1eae6;border-radius:9px;padding:10px"><strong>DISEC v'+esc(r.method_version)+'</strong> · '+esc(r.approved_at?'Aprovada':r.completed_at?'Concluída':'Rascunho')+
+    '<p style="margin:5px 0">Avaliador: '+esc(r.evaluator_name||'Não informado')+' · Nota: '+esc(r.result?.complete?r.result.final??'Pendente':'Pendente')+'</p><small>'+esc(date(r.created_at))+' · revisão '+esc(r.revision)+'</small>'+
+    '<details><summary>Critérios e evidências registrados</summary>'+list(r.payload?.scores).map(sc=>'<p style="overflow-wrap:anywhere"><b>'+esc(list(r.method?.criteria).find(c=>c.id===sc.id)?.name||sc.id)+'</b> · '+esc(sc.value??'Pendente')+'<br>'+esc(sc.justification||'')+'<br>'+esc(sc.evidence||'')+'</p>').join('')+'</details></section>').join('')||'<p>Nenhuma avaliação DISEC registrada.</p>')+
+   (options?identityField('Operação disponível',identitySelect('operation',options)):'<p>Nenhuma alteração disponível para seu perfil ou estado da análise.</p>');
+  identityDialog('Central de Análises · '+company.n,html,async values=>{
+   const op=values.get('operation');
+   if(!options)return false;
+   if(!ops.includes(op))throw Error('Operação não autorizada.');
+   if(op==='assign'){setTimeout(()=>analysisAssign(company),100);return false;}
+   if(op==='save'){setTimeout(()=>openDisecEditor(company,row),100);return false;}
+   if(op==='create'){
+    await request(analysisPath(company.analysisId),{method:'POST',body:{action:'create',methodVersion:history.methods[0].version}});
+    window.alert('Avaliação criada no servidor. Reabra para preencher.');
+    return;
+   }
+   setTimeout(()=>identityDialog(op==='approve'?'Aprovar avaliação DISEC':'Publicar resultado DISEC',
+    '<p>Confirme a operação oficial referente à avaliação '+esc(row.id)+'.</p>'+
+    (op==='approve'?identityField('Justificativa da aprovação',analysisText('reason')):'')+identityPassword(),
+    async form=>{
+     const reason=String(form.get('reason')||'').trim();
+     if(op==='approve'&&reason.length<10)throw Error('Informe uma justificativa de pelo menos 10 caracteres.');
+     await identityReauth(form.get('password'));
+     await request('/api/disec/evaluations/'+encodeURIComponent(row.id)+'/'+(op==='approve'?'approve':'publish'),{method:'POST',body:op==='approve'?{revision:row.revision,justification:reason}:{}});
+     window.alert(op==='approve'?'Aprovação registrada.':'Resultado publicado no servidor.');
+    }),100);
+   return false;
+  },options?'Continuar':'Fechar');
+ }catch(e){window.alert(e.message);}
+}
+window.adtisOpenAnalysisReal=openAnalysisReal;
+window.adtisAssignAnalysisReal=analysisAssign;
+
 function applyRanking(companies,rows){
  if(typeof demoCompanies==='undefined')return;
  const catalog=rows?.length?rows:publishedRows(null,companies);
