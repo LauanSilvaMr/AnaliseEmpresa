@@ -194,7 +194,7 @@ function applyRanking(companies,rows){
    priority:p.severity==='HIGH'?'Alta':'Média',due:date(p.dueAt),reason:p.label||'',status:'Aguardando'
   }));
   return {
-   id:'EMP-'+String(i+1).padStart(4,'0'),realId:r.startupId,methodVersion:r.methodVersion??null,
+   id:r.startupId,realId:r.startupId,methodVersion:r.methodVersion??null,
    name:r.name||s.name||'Empresa',vertical:verticalOf(s,r),city:r.city||s.city||'Não informado',
    analyst:r.responsible||s.responsible||'Não atribuído',registered:date(r.createdAt||s.date)||'',
    evaluation:pub?'Publicada':r.resultStatus==='IN_REVIEW'?'Em revisão':r.resultStatus==='OFFICIAL'?'Aprovada':'Sem publicação',
@@ -246,13 +246,15 @@ function applyPeople(accounts,registrations,teams,audit){
 }
 function applyPortfolio(items){
  if(typeof SEED==='undefined'||typeof normalizeRecords!=='function')return;
+ if(typeof VERTICALS!=='undefined'&&!VERTICALS.V0)
+  VERTICALS.V0=['A classificar','Setor ainda sem classificação nas verticais DISEC.'];
  const models=items.map(s=>{
   const r=s.disecPublished?.result;
   const notes=r?.notes||{};
   const hasResult=isPublished(s);
   return {
    id:'CAD-'+s.id,realId:s.id,name:s.name,legal:s.name,cnpj:'',
-   vertical:verticalOf(s),city:s.city||'Não informado',rep:'Não informado',
+   vertical:verticalOf(s)||'V0',city:s.city||'Não informado',rep:'Não informado',
    analyst:s.responsible||'Não atribuído',joined:date(s.date)||date(s.created_at)||'',
    origin:s.campaignOrigin||'Cadastro no ADTIS',completeness:null,
    status:'Sem acompanhamento iniciado',evalStatus:hasResult?'Publicada':status(s.state),
