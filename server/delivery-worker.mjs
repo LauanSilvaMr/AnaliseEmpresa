@@ -1,4 +1,3 @@
-import { futureEmailApiTransport } from "./integrations/future-apis.mjs";
 import { createDeliveryWorker } from './delivery-secrets.mjs';
 import { createSmtpTransport } from './smtp.mjs';
 import { createResendTransport } from './integrations/resend.mjs';
@@ -39,7 +38,7 @@ export function configuredDeliveryWorker(query, environment = process.env) {
   }
   return persistentDeliveryWorker({
     query,
-    transport: futureEmailApiTransport ?? transport,
+    transport,
     key: environment.ADTIS_DELIVERY_KEY,
     origin: environment.APP_ORIGIN,
   });
