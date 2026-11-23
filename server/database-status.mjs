@@ -369,7 +369,7 @@ export async function databaseStatus(pool) {
       !!safeFunction &&
         safeFunction.owner === "app_migrator" &&
         (safeFunction.proconfig || []).some((x) =>
-          /^(?:search_path=adtis,\s*pg_catalog|search_path=pg_catalog,\s*pg_temp)$/.test(
+          /^(?:search_path=adtis,\s*pg_catalog(?:,\s*pg_temp)?|search_path=pg_catalog,\s*pg_temp)$/.test(
             x,
           ),
         ) &&
