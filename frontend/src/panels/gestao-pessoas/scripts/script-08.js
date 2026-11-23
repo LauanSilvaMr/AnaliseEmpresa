@@ -1,0 +1,1 @@
+(function(){const pt=document.getElementById('peopleTable');if(!pt)return;const paint=()=>pt.querySelectorAll('tr').forEach((tr,i)=>{const td=tr.firstElementChild,s=td&&td.querySelector('strong');if(s){td.dataset.ini=(s.textContent.trim()[0]||'?').toUpperCase();td.dataset.c=i%4}});new MutationObserver(paint).observe(pt,{childList:true});paint()})();

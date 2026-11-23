@@ -1,0 +1,289 @@
+/* ========================================================================
+   ADTIS 2.0 · Mapeamento para a paleta-adtis(2).css do usuário
+   Cada estilo adicionado usa o token correspondente à função sem cores soltas.
+   Paleta padrão: :root. Alternativa: <html data-paleta="verde-anterior">.
+   Botões: sólidos, sem sombras, gradientes e alterações visuais decorativas.
+   ======================================================================== */
+:root {
+  /* Aliases do layout legado para a fonte de verdade */
+  --adtis-green: var(--cor-primario);
+  --adtis-dark: var(--cor-escuro-1);
+  --adtis-ink: var(--cor-texto);
+  --adtis-medium: var(--cor-primario-2);
+  --adtis-mint: var(--cor-marca-teal-1);
+  --adtis-mint-light: var(--cor-trilha-conectar);
+  --adtis-page: var(--cor-fundo);
+  --adtis-card: var(--cor-superficie);
+  --adtis-border: var(--cor-borda);
+  --adtis-inner: var(--cor-superficie-suave);
+  --adtis-alternate: var(--cor-superficie-alt);
+  --adtis-tag: var(--cor-verde-claro-fundo);
+  --adtis-tag-light: var(--cor-superficie-alt);
+  --adtis-secondary: var(--cor-texto-suave);
+  --adtis-on-dark: var(--cor-texto-sobre-escuro);
+  --adtis-on-dark-muted: var(--cor-texto-sobre-escuro-suave);
+  --adtis-amber: var(--cor-alerta);
+  --adtis-amber-strong: var(--cor-alerta-forte);
+  --adtis-amber-light: var(--cor-meta-sobre-escuro);
+  --adtis-amber-bg: var(--cor-alerta-fundo);
+  --adtis-amber-ink: var(--cor-alerta-texto);
+  --adtis-amber-label: var(--cor-alerta-texto);
+  --adtis-nutrir: var(--cor-trilha-nutrir);
+  --adtis-primary-button: var(--cor-botao);
+  --adtis-button-ink: var(--cor-botao);
+  --adtis-button-line: var(--cor-borda-botao);
+  --adtis-button-secondary: var(--cor-superficie);
+
+  --bg: var(--cor-fundo);
+  --surface: var(--cor-superficie);
+  --ink: var(--cor-texto);
+  --muted: var(--cor-texto-suave);
+  --line: var(--cor-borda);
+  --forest: var(--cor-primario);
+  --forest2: var(--cor-primario-2);
+  --mint: var(--cor-verde-claro-fundo);
+  --blue: var(--cor-primario-2);
+  --bluebg: var(--cor-superficie-alt);
+  --orange: var(--cor-alerta-texto);
+  --orangebg: var(--cor-alerta-fundo);
+  --red: var(--cor-alerta-texto);
+  --redbg: var(--cor-alerta-fundo);
+  --shadow: var(--sombra-cartao);
+
+  --level-read: var(--cor-primario);
+  --level-read-light: var(--cor-verde-claro-fundo);
+  --level-read-line: var(--cor-borda);
+  --level-write: var(--cor-primario-2);
+  --level-write-light: var(--cor-superficie-alt);
+  --level-write-line: var(--cor-marca-teal-1);
+  --level-critical: var(--cor-alerta);
+  --level-critical-light: var(--cor-alerta-fundo);
+  --level-critical-line: var(--cor-meta-sobre-escuro);
+  --level-danger: var(--cor-alerta-texto);
+  --level-danger-light: var(--cor-alerta-fundo);
+  --level-danger-line: var(--cor-alerta);
+}
+
+html, body { background: var(--gradiente-fundo)!important; }
+body { color: var(--cor-texto)!important; }
+body, input, select, button, textarea { font-family: "Plus Jakarta Sans", Inter, system-ui, sans-serif!important; }
+.shell { background: transparent!important; }
+
+/* Surfaces, typography & separators shared across all seven tabs. */
+.panel,.n-panel,.n-stat,.pg-stat,.n-card,.team-card,.n-request,.pg-profilecard,
+.sv-step,.sv-demo-pane,.pg-group,.group,.audit-event,.n-dialog,
+.pg-editor-head,.pg-userbar,.n-directory-heading {
+  border-color:var(--cor-borda)!important;
+}
+.panel,.n-panel,.n-stat,.pg-stat,.n-card,.team-card,.n-request,
+.sv-step,.sv-demo-pane,.audit-event { background-color:var(--cor-superficie)!important; }
+.n-hero-panel,.permission-intro,.n-directory-heading {
+  background:var(--cor-superficie-alt)!important;
+  background-image:none!important;
+  border-color:var(--cor-borda)!important;
+}
+.n-hero-panel h2,.panel h2,.panel h3,.n-card h3,.n-request h3,
+.n-directory-heading h3,.pg-user-name,.pg-editor-head h3,.team-card h3 {
+  color:var(--cor-texto)!important;
+}
+.n-hero-panel p,.n-panel .n-sub,.n-stat small,.n-stat span,
+.n-card p,.n-table td small,.n-table th,.pg-caption,.hint,.subtitle,
+.n-sub,.n-help,.team-owner small,.team-card p,
+.audit-event>span,.audit-event time,.footer,.smallnote {
+  color:var(--cor-texto-suave)!important;
+}
+.n-table th,.n-option,.pg-access-row,.pg-diff,.team-owner,
+.preset-desc,.pg-statline,.pg-bars,.n-chip,.selected-list .chip {
+  background:var(--cor-superficie-suave)!important;
+  border-color:var(--cor-borda)!important;
+}
+.control,.searchbox,.n-dialog input,.n-dialog select,.n-dialog textarea {
+  background:var(--cor-superficie)!important;
+  color:var(--cor-texto)!important;
+  border-color:var(--cor-borda-botao)!important;
+}
+.control:focus,.searchbox:focus-within {
+  border-color:var(--cor-primario-2)!important;
+  outline-color:var(--cor-primario-2)!important;
+}
+
+/* Primary interactions use a flat, solid institutional color. */
+button.btn.primary,.btn.primary,
+button.btn.primary:hover,.btn.primary:hover,
+button.btn.primary:focus-visible,.btn.primary:focus-visible,
+.tabs #tabNew.tab.active,.tabs #tabPeople.tab.active,
+.tabs #tabGrants.tab.active,.tabs #tabSecurity.tab.active,
+.tabs #tabRequests.tab.active,.tabs #tabTeams.tab.active,
+.tabs #tabAudit.tab.active,.presets .preset.active,
+.presets .preset.active:hover {
+  background:var(--cor-botao)!important;
+  background-image:none!important;
+  border-color:var(--cor-botao)!important;
+  color:var(--cor-botao-texto)!important;
+  box-shadow:none!important;
+  filter:none!important;
+  text-shadow:none!important;
+  transform:none!important;
+}
+button.btn:not(.primary):not(.n-danger-outline),
+button.btn:not(.primary):not(.n-danger-outline):hover,
+.btn:not(.primary):not(.n-danger-outline),
+.btn:not(.primary):not(.n-danger-outline):hover,
+.presets .preset:not(.active),
+.presets .preset:not(.active):hover {
+  background:var(--cor-superficie)!important;
+  background-image:none!important;
+  border-color:var(--cor-borda-botao)!important;
+  color:var(--cor-botao)!important;
+  box-shadow:none!important;
+  filter:none!important;
+  transform:none!important;
+}
+.tabs .tab:not(.active),.tabs .tab:not(.active):hover {
+  background:transparent!important;
+  color:var(--cor-texto-suave)!important;
+  border-color:transparent!important;
+  box-shadow:none!important;
+}
+button:focus-visible,.btn:focus-visible,.tab:focus-visible,
+.preset:focus-visible,.linkbtn:focus-visible,.toggle:focus-visible {
+  outline:2px solid var(--cor-primario-2)!important;
+  outline-offset:2px!important;
+}
+.btn.n-danger-outline,.btn.n-danger-outline:hover,
+#pageTeams .team-card .n-danger-outline,
+#pageTeams .team-card .n-danger-outline:hover {
+  background:var(--cor-superficie)!important;
+  border-color:var(--cor-alerta)!important;
+  color:var(--cor-alerta-texto)!important;
+  box-shadow:none!important;
+}
+
+/* Positive, pending and risk states. */
+.n-state:not(.wait):not(.danger):not(.off),.pg-sync:not(.dirty),
+.n-chip,.pg-rolebadges span,.team-owner,.tag {
+  background:var(--cor-verde-claro-fundo)!important;
+  color:var(--cor-positivo-texto)!important;
+  border-color:var(--cor-borda)!important;
+}
+.n-state.wait,.n-state.off,.n-state.danger,.pg-sync.dirty,
+.request-status.pending,.warn,#riskWarn,.n-team-alert,
+.n-team-delete-confirm,.sv-demo-alert {
+  background:var(--cor-alerta-fundo)!important;
+  color:var(--cor-alerta-texto)!important;
+  border-color:var(--cor-alerta)!important;
+}
+.n-stat,.pg-stat { border-top-color:var(--cor-primario)!important; }
+.n-stat:nth-child(2),.pg-stat:nth-child(2) { border-top-color:var(--cor-primario-2)!important; }
+.n-stat:nth-child(3),.pg-stat:nth-child(3) { border-top-color:var(--cor-alerta)!important; }
+.n-stat:nth-child(4),.pg-stat:nth-child(4) { border-top-color:var(--cor-alerta-forte)!important; }
+.n-stat strong,.pg-stat strong { color:var(--cor-escuro-1)!important; }
+
+/* Status/role colors are different from module headers. */
+.pg-chip[data-kind="read"],.risk:not(.write):not(.critical):not(.danger){
+  background:var(--cor-verde-claro-fundo)!important;color:var(--cor-positivo-texto)!important;
+  border-color:var(--cor-borda)!important;
+}
+.pg-chip[data-kind="write"],.risk.write {
+  background:var(--cor-superficie-alt)!important;color:var(--cor-primario-2)!important;
+  border-color:var(--cor-marca-teal-1)!important;
+}
+.pg-chip[data-kind="critical"],.risk.critical,
+.pg-chip[data-kind="danger"],.risk.danger {
+  background:var(--cor-alerta-fundo)!important;color:var(--cor-alerta-texto)!important;
+  border-color:var(--cor-alerta)!important;
+}
+.permission-row[data-level="read"],.pg-right[data-level="read"] {
+  --row-color:var(--cor-primario);--row-bg:var(--cor-verde-claro-fundo);
+}
+.permission-row[data-level="write"],.pg-right[data-level="write"] {
+  --row-color:var(--cor-primario-2);--row-bg:var(--cor-superficie-alt);
+}
+.permission-row[data-level="critical"],.permission-row[data-level="danger"],
+.pg-right[data-level="critical"],.pg-right[data-level="danger"] {
+  --row-color:var(--cor-alerta);--row-bg:var(--cor-alerta-fundo);
+}
+.permission-row.selected,.pg-right.on {
+  background:var(--row-bg,var(--cor-verde-claro-fundo))!important;
+  border-left-color:var(--row-color,var(--cor-primario))!important;
+}
+.permission-row input,.pg-right input { accent-color:var(--row-color,var(--cor-primario))!important; }
+
+/* Module headers: six recognizable variations of the institution's palette.
+   Warm amber is reserved for high-risk actions and alerts, not routine modules. */
+#permissoes .group[data-module="plataforma"],#pageGrants .pg-group[data-module="plataforma"] {
+  --module-color:var(--cor-primario);--pg:var(--cor-primario);
+}
+#permissoes .group[data-module="triagem"],#pageGrants .pg-group[data-module="triagem"] {
+  --module-color:var(--cor-primario-2);--pg:var(--cor-primario-2);
+}
+#permissoes .group[data-module="disec"],#pageGrants .pg-group[data-module="disec"] {
+  --module-color:var(--cor-trilha-converter);--pg:var(--cor-trilha-converter);
+}
+#permissoes .group[data-module="questionarios"],#pageGrants .pg-group[data-module="questionarios"] {
+  --module-color:var(--cor-marca-teal-1);--pg:var(--cor-marca-teal-1);
+}
+#permissoes .group[data-module="documentos"],#pageGrants .pg-group[data-module="documentos"] {
+  --module-color:var(--cor-marca-teal-2);--pg:var(--cor-marca-teal-2);
+}
+#permissoes .group[data-module="gestao"],#pageGrants .pg-group[data-module="gestao"] {
+  --module-color:var(--cor-marca-verde-4);--pg:var(--cor-marca-verde-4);
+}
+#permissoes .group[data-module],#pageGrants .pg-group[data-module]{
+  --module-end:var(--module-color);
+  --module-line:var(--cor-borda);
+  --module-bg:var(--cor-verde-claro-fundo);
+  --pg-bg:var(--cor-superficie-alt);
+}
+#permissoes .group-header,#permissoes .group.is-open .group-header,
+#pageGrants .pg-group-head {
+  background:var(--module-color)!important;
+  background-image:none!important;
+  color:var(--cor-botao-texto)!important;
+  border-left-color:var(--module-color)!important;
+}
+#permissoes .group .gtext strong,#permissoes .group .gtext small,
+#pageGrants .pg-group-head strong,#pageGrants .pg-group-head small { color:inherit!important; }
+#permissoes .group .gcount,#pageGrants .pg-group-count,
+#permissoes .group .toggle,#permissoes .group .linkbtn,
+#pageGrants .pg-group .toggle,#pageGrants .pg-group .linkbtn,
+#permissoes .group .toggle:hover,#permissoes .group .linkbtn:hover,
+#pageGrants .pg-group .toggle:hover,#pageGrants .pg-group .linkbtn:hover {
+  background:var(--cor-superficie)!important;
+  color:var(--cor-botao)!important;
+  border-color:var(--cor-borda-botao)!important;
+  box-shadow:none!important;
+}
+
+/* No extra UI ornaments in team cards and on the security page. */
+.team-card::before { background:var(--cor-primario)!important; }
+.team-card:nth-child(3n+2)::before { background:var(--cor-primario-2)!important; }
+.team-card:nth-child(3n)::before { background:var(--cor-escuro-3)!important; }
+#pageRequests .n-request { border-left-color:var(--cor-alerta)!important; }
+#pageRequests .n-request.resolved { border-left-color:var(--cor-primario-2)!important; }
+#pageAudit .n-auditrow { --event-color:var(--cor-primario);--event-bg:var(--cor-verde-claro-fundo); }
+#pageAudit .n-auditrow[data-kind="conta"] { --event-color:var(--cor-primario-2);--event-bg:var(--cor-superficie-alt); }
+#pageAudit .n-auditrow[data-kind="solicitacao"] { --event-color:var(--cor-alerta-texto);--event-bg:var(--cor-alerta-fundo); }
+#pageAudit .n-auditrow[data-kind="equipe"] { --event-color:var(--cor-marca-teal-2);--event-bg:var(--cor-superficie-alt); }
+.audit-marker { border-color:var(--event-color)!important; }
+.audit-category { background:var(--event-bg)!important;color:var(--event-color)!important; }
+.sv-guard,#pageSecurity .sv-guard,#pageGrants>.pg-header,.pg-header,.selected-score {
+  background:var(--gradiente-destaque)!important;
+  color:var(--cor-botao-texto)!important;
+}
+#pageGrants>.pg-header .pg-header-intro p,
+#pageGrants .pg-header-intro p,.sv-guard p,
+#pageSecurity .sv-guard p { color:var(--cor-texto-sobre-escuro)!important; }
+#pageGrants .pg-admin-context,.sv-guard .sv-check {
+  background:var(--cor-escuro-1)!important;
+  border-color:var(--cor-escuro-3)!important;
+  color:var(--cor-texto-sobre-escuro)!important;
+}
+#pageGrants .pg-header-eyebrow { color:var(--cor-texto-sobre-escuro-suave)!important; }
+
+/* Flat buttons only. No motion/decorative shadows. */
+.btn,.preset,.tab,.toggle,.linkbtn,button { transition:none!important; }
+.btn:hover,.preset:hover,.tab:hover,.toggle:hover,.linkbtn:hover { transform:none!important;filter:none!important; }
+@media(max-width:690px){
+  .n-hero-panel,.n-stat,.pg-stat{box-shadow:none!important}
+}

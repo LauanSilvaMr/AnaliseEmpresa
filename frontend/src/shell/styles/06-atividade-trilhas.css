@@ -1,0 +1,167 @@
+/* 1) Atividade recente — aumentar leitura sem mexer na estrutura */
+section[aria-labelledby="atividade"] .h2{
+  font-size:19px!important;
+  line-height:1.2!important;
+}
+section[aria-labelledby="atividade"] .sub{
+  font-size:15px!important;
+  color:#506c65!important;
+}
+section[aria-labelledby="atividade"] > div:last-child{
+  gap:18px!important;
+}
+section[aria-labelledby="atividade"] .ev{
+  gap:16px!important;
+  align-items:flex-start!important;
+  padding:4px 0!important;
+}
+section[aria-labelledby="atividade"] .ev .dot{
+  width:12px!important;
+  height:12px!important;
+  flex:0 0 12px!important;
+  margin-top:8px!important;
+  box-shadow:0 0 0 5px #e8f2ee!important;
+}
+section[aria-labelledby="atividade"] .ev b{
+  font-size:18px!important;
+  line-height:1.28!important;
+  font-weight:750!important;
+  color:#173b33!important;
+  margin-bottom:4px!important;
+}
+section[aria-labelledby="atividade"] .ev div > span{
+  display:block!important;
+  font-size:16px!important;
+  line-height:1.42!important;
+  color:#567069!important;
+}
+section[aria-labelledby="atividade"] .ev .pill{
+  font-size:14px!important;
+  font-weight:800!important;
+  padding:6px 12px!important;
+  line-height:1.1!important;
+  color:#4a645d!important;
+}
+
+/* 2) Trilha por faixa de índice — esquema de cor mais claro e fácil de entender */
+.adtis-heat-simple .adtis-matrix-head .h2{
+  font-size:19px!important;
+  line-height:1.18!important;
+}
+.adtis-heat-simple .adtis-matrix-head .sub{
+  font-size:15px!important;
+  color:#506c65!important;
+}
+.adtis-heat-simple .adtis-matrix-highlight{
+  background:#ecf6f1!important;
+  border-color:#cde4db!important;
+  color:#165747!important;
+}
+.adtis-heat-simple .adtis-matrix-highlight strong{
+  color:#11483d!important;
+}
+.adtis-heat-simple .adtis-matrix-help{
+  background:#f3f8f6!important;
+  border-left:4px solid #2b8b76!important;
+  color:#34544b!important;
+  font-size:15px!important;
+  line-height:1.55!important;
+}
+.adtis-heat-simple .adtis-matrix-table thead th{
+  font-size:15px!important;
+  color:#355d53!important;
+}
+.adtis-heat-simple .adtis-matrix-table tbody th{
+  font-size:17px!important;
+  color:#153d34!important;
+}
+.adtis-heat-simple .adtis-matrix-table tfoot th,
+.adtis-heat-simple .adtis-matrix-table tfoot td{
+  font-size:16px!important;
+}
+.adtis-heat-simple .adtis-matrix-cell{
+  border-radius:11px!important;
+  border-width:1px!important;
+  font-size:20px!important;
+  font-weight:800!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55);
+}
+.adtis-heat-simple .adtis-matrix-cell.count-0,
+.adtis-heat-simple .adtis-matrix-legend i.count-0{
+  background:#f2f4f3!important;
+  color:#58716a!important;
+  border-color:#dde6e2!important;
+}
+.adtis-heat-simple .adtis-matrix-cell.count-1,
+.adtis-heat-simple .adtis-matrix-legend i.count-1{
+  background:#e3f0ea!important;
+  color:#1f6051!important;
+  border-color:#cfe3da!important;
+}
+.adtis-heat-simple .adtis-matrix-cell.count-2,
+.adtis-heat-simple .adtis-matrix-legend i.count-2{
+  background:#c8e6da!important;
+  color:#155749!important;
+  border-color:#b0d8c8!important;
+}
+.adtis-heat-simple .adtis-matrix-cell.count-3,
+.adtis-heat-simple .adtis-matrix-legend i.count-3{
+  background:#86ccb4!important;
+  color:#103f35!important;
+  border-color:#6abca2!important;
+}
+.adtis-heat-simple .adtis-matrix-cell.count-4,
+.adtis-heat-simple .adtis-matrix-legend i.count-4{
+  background:#237b67!important;
+  color:#ffffff!important;
+  border-color:#1b6555!important;
+}
+.adtis-heat-simple .adtis-matrix-table .adtis-matrix-total strong,
+.adtis-heat-simple .adtis-matrix-table tfoot td strong{
+  font-size:19px!important;
+}
+.adtis-heat-simple .adtis-matrix-legend b{
+  font-size:16px!important;
+  color:#173c33!important;
+}
+.adtis-heat-simple .adtis-matrix-legend-items{
+  gap:10px 18px!important;
+}
+.adtis-heat-simple .adtis-matrix-legend-items span{
+  font-size:15px!important;
+  line-height:1.45!important;
+  color:#385750!important;
+}
+.adtis-heat-simple .adtis-matrix-legend-items i{
+  width:18px!important;
+  height:18px!important;
+  border-radius:5px!important;
+}
+.adtis-heat-simple .adtis-matrix-legend p,
+.adtis-heat-simple .adtis-matrix-read{
+  font-size:15px!important;
+  line-height:1.55!important;
+  color:#47655d!important;
+}
+.adtis-heat-simple .adtis-matrix-read strong,
+.adtis-heat-simple .adtis-matrix-read b{
+  color:#145748!important;
+}
+
+/* 3) Distribuição por setor — reduzir donut e equilibrar com a legenda */
+svg[aria-label*="Distribuição por setor"]{
+  width:clamp(152px,12.2vw,176px)!important;
+  height:auto!important;
+  max-width:100%!important;
+  flex:0 0 auto!important;
+}
+/* Mantém boa leitura ao lado do donut */
+svg[aria-label*="Distribuição por setor"] + .adtis-sector-list,
+svg[aria-label*="Distribuição por setor"] ~ .adtis-sector-list{
+  min-width:210px!important;
+}
+@media (max-width:1180px){
+  svg[aria-label*="Distribuição por setor"]{
+    width:clamp(144px,25vw,168px)!important;
+  }
+}

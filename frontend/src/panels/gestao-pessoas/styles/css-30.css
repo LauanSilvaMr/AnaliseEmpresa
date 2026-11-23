@@ -1,0 +1,40 @@
+/* v15 | Componentes complementares, sem alterar o CSS/layout existente da v14. */
+#pagePeople .adtis-v15-queue{padding:18px 20px;border-radius:16px;border:1px solid #cfe4de;background:#fff}
+#pagePeople .adtis-v15-head{display:flex;align-items:start;justify-content:space-between;gap:16px;margin-bottom:13px}
+#pagePeople .adtis-v15-head h3{font-size:17px;margin:2px 0 5px;color:#0e3a34}
+#pagePeople .adtis-v15-head p{font-size:12px;color:#4a625d;margin:0}
+#pagePeople .adtis-v15-counter{background:#e6f3ee;border:1px solid #cfe4de;color:#14574b;border-radius:999px;padding:7px 11px;font-size:11px;font-weight:800;white-space:nowrap}
+#pagePeople .adtis-v15-tasks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#pagePeople .adtis-v15-task{border:1px solid #e1eae6;border-left:3px solid #2f9b83;border-radius:10px;padding:11px;display:flex;align-items:center;justify-content:space-between;gap:10px;background:#f8fbfa}
+#pagePeople .adtis-v15-task-info{display:grid;gap:3px;min-width:0}
+#pagePeople .adtis-v15-task strong{font-size:12px;color:#0e3a34}
+#pagePeople .adtis-v15-task small{font-size:11px;color:#4a625d;line-height:1.4}
+#pagePeople .adtis-v15-task .btn{font-size:11px;min-height:34px;padding:7px 10px;white-space:nowrap}
+#editModal .adtis-v15-detail{display:grid;gap:14px;margin-top:17px;border-top:1px solid #e1eae6;padding-top:17px}
+#editModal .adtis-v15-overview{background:#0e3a34;color:white;padding:16px;border-radius:12px;display:grid;gap:4px}
+#editModal .adtis-v15-overview strong{color:white;font-size:19px}
+#editModal .adtis-v15-overview span{color:#a9dfce;font-size:12px;font-weight:800}
+#editModal .adtis-v15-overview small{color:#d6e7e1;font-size:11px}
+#editModal .adtis-v15-indicators{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#editModal .adtis-v15-indicators>div{padding:10px;background:#f5f9f7;border:1px solid #cfe4de;border-radius:10px;display:grid;gap:5px}
+#editModal .adtis-v15-indicators span{font-size:10px;color:#4a625d}
+#editModal .adtis-v15-indicators strong{font-size:24px;color:#0e3a34}
+#editModal .adtis-v15-detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+#editModal .adtis-v15-detail-grid>div{display:grid;gap:4px;padding:11px;background:#f8fbfa;border:1px solid #e1eae6;border-radius:10px}
+#editModal .adtis-v15-detail-grid strong{font-size:11px;color:#2c7768}
+#editModal .adtis-v15-detail-grid small{font-size:12px;color:#0e3a34;line-height:1.45}
+#editModal .adtis-v15-subsection{border:1px solid #e1eae6;border-radius:11px;padding:12px 14px;display:grid;gap:8px}
+#editModal .adtis-v15-subsection h4{margin:0;font-size:13px;color:#14574b}
+#editModal .adtis-v15-subsection p{margin:0;font-size:12px;color:#4a625d;line-height:1.5}
+#editModal .adtis-v15-subsection p+p{padding-top:6px;border-top:1px solid #e1eae6}
+#editModal .adtis-v15-event{display:grid;grid-template-columns:122px minmax(0,1fr);gap:11px;border-top:1px solid #e1eae6;padding:9px 0}
+#editModal .adtis-v15-event time{color:#4a625d;font-size:10px}
+#editModal .adtis-v15-event div{display:grid;gap:2px}
+#editModal .adtis-v15-event strong{font-size:12px;color:#0e3a34}
+#editModal .adtis-v15-event small{font-size:11px;color:#4a625d;line-height:1.45}
+#editModal .adtis-v15-detail-actions{display:flex;gap:8px;flex-wrap:wrap}
+#editModal .adtis-v15-warning{color:#94560f!important;background:#fbead5;padding:10px;border-radius:8px}
+@media(max-width:880px){#pagePeople .adtis-v15-tasks{grid-template-columns:1fr}}
+@media(max-width:650px){#pagePeople .adtis-v15-head{display:block}#pagePeople .adtis-v15-counter{display:inline-flex;margin-top:8px}#pagePeople .adtis-v15-task{flex-wrap:wrap}#editModal .adtis-v15-detail-grid{grid-template-columns:1fr}#editModal .adtis-v15-event{grid-template-columns:1fr;gap:3px}}
+/* A seção dinâmica é adicionada após a inicialização das animações de entrada da v14. */
+#pagePeople #adtisPendencias{opacity:1!important;transform:none!important;filter:none!important;visibility:visible!important}

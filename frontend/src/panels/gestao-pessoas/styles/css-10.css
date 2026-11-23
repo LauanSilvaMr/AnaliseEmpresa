@@ -1,0 +1,11 @@
+/* v10 · legenda em grade, resumo sem rolagem interna */
+.perm-legend{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:16px 18px!important}
+.perm-legend .lg-t{grid-column:1/-1;font-size:14px}
+.perm-legend .lg{display:flex;flex-direction:column;align-items:flex-start;gap:7px;padding:11px 14px;border:1px solid var(--cor-borda);border-left:3px solid var(--lv);border-radius:10px;background:var(--cor-superficie-suave);font-size:13px;line-height:1.35;color:var(--cor-texto)}
+.perm-legend .lg i{display:none}
+@media(max-width:760px){.perm-legend{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#pageCreate .sidebar>.summary{max-height:none!important;overflow:visible!important}
+.sidebar{align-self:start}
+#pageCreate .sidebar{position:static}
+@media(min-height:1320px){#pageCreate .sidebar{position:sticky}}
+#pageCreate .selected-list,#selectedList{max-height:none!important;overflow:visible!important}

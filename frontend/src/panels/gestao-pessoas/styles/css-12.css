@@ -1,0 +1,9 @@
+/* v12 · cabeçalhos de grupo compactos, sem ícone */
+#permissoes .group[data-module],#pageGrants .pg-group[data-module]{margin-bottom:10px}
+.group-header::before,.pg-group-head::before{display:none!important}
+#permissoes .group[data-module] .group-header,#pageGrants .pg-group[data-module] .pg-group-head{min-height:0!important;gap:12px!important;padding:11px 16px 13px 14px!important;border-left-width:3px!important}
+.group-header::after,.pg-group-head::after{height:3px}
+#permissoes .group .gtext strong,#pageGrants .pg-group-head strong{font-size:16px!important;letter-spacing:-.3px}
+#permissoes .group .gtext small,#pageGrants .pg-group-head small{margin-top:1px;font-size:13px!important}
+#permissoes .group .gcount,#pageGrants .pg-group-count{min-width:44px;padding:4px 11px!important;font-size:13px!important}
+#permissoes .group .linkbtn,#permissoes .group .toggle,#pageGrants .pg-group .linkbtn,#pageGrants .pg-group .toggle{min-height:32px!important;padding:0 12px!important;font-size:13px!important;border-radius:10px!important}

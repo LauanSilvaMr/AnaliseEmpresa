@@ -1,0 +1,15 @@
+/* Alteração pontual: destaque do solicitante, sem afetar o restante do sistema. */
+#pageRequests .request-person-head {
+  background:#0E3A34;
+  border-bottom:1px solid #14574B;
+  color:#FFFFFF;
+}
+#pageRequests .request-eyebrow { color:#8FDCC6; }
+#pageRequests .request-person-name { color:#FFFFFF; }
+#pageRequests .request-person-affiliation { color:#CFE4DE; }
+#pageRequests .request-person-state .request-number {
+  color:#FFFFFF;
+  background:#14574B;
+  border-color:#4C8173;
+}
+/* Situação permanece com tonalidade própria para fácil identificação. */

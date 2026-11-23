@@ -1,0 +1,6 @@
+/* v7 · faixas de página em verde, inclusive no Novo convite */
+.pg-header,main .n-hero-panel{background:var(--gp-bg)!important;background-image:var(--gp-bg)!important}
+main .n-hero-panel .btn.primary{background:var(--cor-marca-verde-1)!important;border-color:var(--cor-marca-verde-1)!important;color:var(--cor-escuro-1)!important}
+main .n-hero-panel .btn.primary:hover{background:var(--cor-superficie)!important;border-color:var(--cor-superficie)!important}
+#heroCreate{margin:0 0 24px}
+#heroCreate[hidden]{display:none!important}

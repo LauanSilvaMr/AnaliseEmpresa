@@ -1,0 +1,20 @@
+/* v4 · cabeçalho "Gestão de pessoas" em verde institucional */
+:root{--gp-bg:radial-gradient(640px 300px at 100% 0%,color-mix(in srgb,var(--cor-primario-2) 80%,transparent) 0%,transparent 62%),var(--cor-botao)}
+.topbar.gp-banner{position:relative!important;top:auto!important;height:auto!important;min-height:142px;width:calc(100% - 76px);max-width:1444px;margin:22px auto 0;padding:30px 30px!important;display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap;border:0;border-radius:24px;background:var(--gp-bg);color:var(--cor-texto-sobre-escuro);overflow:hidden}
+.gp-banner::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px) 0 0/40px 40px,linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px) 0 0/40px 40px;mask-image:linear-gradient(90deg,transparent 25%,#000);-webkit-mask-image:linear-gradient(90deg,transparent 25%,#000)}
+.gp-banner>*{position:relative}
+.gp-text h1{margin:0;font-size:clamp(30px,3.4vw,42px);line-height:1.05;font-weight:800;letter-spacing:-1.6px;color:#fff}
+.gp-text p{margin:10px 0 0;font-size:14.5px;color:var(--cor-texto-sobre-escuro)}
+.gp-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.gp-chip{padding:11px 16px;border-radius:999px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);color:#fff;font-size:12.5px;font-weight:700}
+.gp-btn{display:inline-flex;align-items:center;gap:9px;min-height:44px;padding:0 20px;border-radius:12px;font:inherit;font-size:13.5px;font-weight:750;cursor:pointer;box-shadow:none;transition:background .18s,color .18s,border-color .18s}
+.gp-btn.ghost{background:transparent;border:1px solid rgba(255,255,255,.35);color:#fff}
+.gp-btn.ghost:hover{background:rgba(255,255,255,.12);border-color:#fff}
+.gp-btn.ghost i{width:16px;height:16px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z'/%3E%3C/svg%3E") center/contain no-repeat}
+.gp-btn.solid{background:var(--cor-superficie);border:1px solid var(--cor-superficie);color:var(--cor-botao)}
+.gp-btn.solid:hover{background:var(--cor-marca-verde-1);border-color:var(--cor-marca-verde-1)}
+.shell{padding-top:22px}
+.tabs{top:12px}.sidebar{top:84px}html{scroll-padding-top:90px}
+.tab.active,.sv-code,.toast,.n-dialog-head{background:var(--cor-botao)}
+main .panel.n-hero-panel{box-shadow:none!important}
+@media(max-width:940px){.topbar.gp-banner{width:calc(100% - 50px);padding:24px 22px!important}}

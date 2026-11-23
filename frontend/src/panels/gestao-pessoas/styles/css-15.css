@@ -1,0 +1,57 @@
+/* Apenas o modulo Gestão de Pessoas: expansão lateral e análise de equipes. */
+html,body{max-width:100%;overflow-x:hidden}
+body .shell{box-sizing:border-box;width:100%!important;max-width:none!important;margin-inline:0!important;padding:14px clamp(12px,1.55vw,28px) 30px!important}
+body .footer{width:100%!important;max-width:none!important;padding:15px clamp(12px,1.55vw,28px) 24px!important}
+#pageTeams{width:100%;min-width:0;gap:14px}
+#pageTeams>.n-hero-panel{width:100%;padding:20px 23px!important}
+#pageTeams #teamsList{grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;align-items:stretch}
+#pageTeams #teamsList .team-card{min-width:0;min-height:213px}
+#pageTeams #teamsList .team-card>p{min-height:38px}
+#pageTeams #teamsList .team-card .n-cardfoot{gap:8px;flex-wrap:wrap}
+#pageTeams #teamsList .team-card .n-cardfoot>small{margin-right:auto}
+#pageTeams .adtis-linked-badge{display:inline-flex;align-items:center;justify-content:center;margin-left:6px;padding:3px 8px;border-radius:8px;background:#dff1ea;color:#14574b;font-size:11px;font-weight:800}
+#pageTeams>.panel.n-panel:not(.adtis-team-intelligence){display:none!important}
+#pageTeams .adtis-team-intelligence{width:100%;min-width:0;display:grid;gap:16px;padding:17px 17px 16px;border:1px solid #cfe4de;border-radius:15px;background:white;box-shadow:0 6px 23px rgba(12,55,43,.055)}
+.adtis-ti-heading{display:flex;align-items:start;justify-content:space-between;gap:18px}
+.adtis-ti-heading h3{font-size:19px!important;line-height:1.25;margin:0 0 5px;color:#0e3a34;letter-spacing:-.035em}
+.adtis-ti-heading p{color:#4a625d;margin:0;font-size:12px;max-width:680px;line-height:1.5}
+.adtis-ti-demo{align-self:center;white-space:nowrap;padding:5px 10px;border-radius:100px;border:1px solid #cfe4de;background:#f5f9f7;font-weight:750;font-size:10px;color:#367065}
+.adtis-ti-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.adtis-ti-kpi{display:flex;align-items:center;gap:12px;padding:11px 13px;border:1px solid #cfe4de;background:linear-gradient(118deg,#f8fcfa,#e9f6f0);border-radius:11px;min-width:0}
+.adtis-ti-kpi-icon{width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;border-radius:10px;background:#dff1ea;color:#086e55;font-size:18px}
+.adtis-ti-kpi-body{min-width:0;display:grid;grid-template-columns:1fr;gap:2px}
+.adtis-ti-kpi small{font-size:11px;line-height:1.3;font-weight:650;color:#42655e}
+.adtis-ti-kpi strong{font-size:26px;line-height:1.1;color:#0e3a34;font-weight:850;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+.adtis-ti-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.adtis-ti-panel{min-width:0;min-height:220px;background:linear-gradient(160deg,#fff,#f6faf8);border:1px solid #dbeae4;border-radius:13px;padding:14px 13px 13px}
+.adtis-ti-panel h4{margin:0;color:#0e3a34;font-size:14px;line-height:1.3;font-weight:850;letter-spacing:-.018em}
+.adtis-ti-panel>p{font-size:10.5px;line-height:1.5;color:#5a736c;margin:4px 0 13px;min-height:31px}
+.adtis-ti-list{display:grid;gap:8px}
+.adtis-ti-list-row{display:flex;align-items:center;justify-content:space-between;gap:7px;padding:7px 8px;border:1px solid #e4efe9;background:rgba(255,255,255,.78);border-radius:9px;font-size:11px;color:#31564d}
+.adtis-ti-list-row span{min-width:0;overflow-wrap:anywhere}
+.adtis-ti-list-row strong{font-size:11px;flex:none;color:#0e634c;background:#dff1ea;padding:3px 7px;border-radius:7px}
+.adtis-ti-donut-wrap{display:flex;align-items:center;gap:11px;min-height:139px}
+.adtis-ti-donut{width:114px;height:114px;border-radius:50%;display:grid;place-items:center;flex:0 0 114px;background:#e6eeea;position:relative}
+.adtis-ti-donut::before{content:"";position:absolute;inset:23px;background:#fff;border-radius:50%}
+.adtis-ti-donut-inner{position:relative;text-align:center;display:grid;gap:0;z-index:1}
+.adtis-ti-donut-inner strong{font-size:24px;line-height:1.1;font-weight:850;color:#0e3a34}
+.adtis-ti-donut-inner span{font-size:10px;color:#53766b}
+.adtis-ti-legend{display:grid;gap:9px;min-width:0;flex:1}
+.adtis-ti-legend-item{display:grid;grid-template-columns:8px minmax(0,1fr) auto;align-items:center;gap:5px;color:#31554c;font-size:10px;line-height:1.3}
+.adtis-ti-legend-item .dot{width:8px;height:8px;border-radius:50%;background:var(--ring-color);box-shadow:none}
+.adtis-ti-legend-item .name{overflow-wrap:anywhere}
+.adtis-ti-legend-item .num{font-weight:850;color:#0e3a34;white-space:nowrap}
+.adtis-ti-bars{display:grid;gap:11px}
+.adtis-ti-bar-label{display:flex;justify-content:space-between;font-size:10px;font-weight:750;color:#335a50;gap:5px;margin-bottom:4px}
+.adtis-ti-bar-label span{overflow-wrap:anywhere}
+.adtis-ti-bar{height:10px;display:flex;overflow:hidden;background:#e3ebe8;border-radius:100px}
+.adtis-ti-bar>i{height:100%;display:block;min-width:0}
+.adtis-ti-bar .active{background:#0e8669}
+.adtis-ti-bar .pending{background:#e0a63f}
+.adtis-ti-bar-legend{margin-top:10px;display:flex;gap:10px;flex-wrap:wrap;font-size:10px;color:#526f66}
+.adtis-ti-bar-legend b{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px}
+.adtis-ti-foot{border-top:1px solid #e2ede7;padding-top:10px;font-size:10.5px;color:#577269;line-height:1.5}
+@media(min-width:1740px){.adtis-ti-panel{padding:17px 16px}.adtis-ti-donut{width:126px;height:126px;flex-basis:126px}.adtis-ti-donut::before{inset:25px}}
+@media(max-width:1250px){.adtis-ti-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.adtis-ti-panel{min-height:200px}}
+@media(max-width:940px){#pageTeams #teamsList{grid-template-columns:repeat(2,minmax(0,1fr))}.adtis-ti-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){body .shell{padding:11px 10px 25px!important}#pageTeams #teamsList{grid-template-columns:1fr}.adtis-ti-grid{grid-template-columns:1fr}.adtis-ti-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.adtis-ti-kpi{padding:9px;gap:6px}.adtis-ti-kpi strong{font-size:23px}.adtis-ti-kpi-icon{width:27px;height:27px;flex-basis:27px}.adtis-ti-heading{display:block}.adtis-ti-demo{display:inline-flex;margin-top:8px}.adtis-ti-donut-wrap{justify-content:space-around}}

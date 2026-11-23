@@ -1,0 +1,74 @@
+/* Acessibilidade visual e densidade equilibrada - apenas janela de cadastro */
+.adtis-add-dialog{width:min(1180px,calc(100vw - 40px));max-width:min(1180px,calc(100vw - 40px));height:min(94dvh,870px);max-height:94dvh;font-size:15px;line-height:1.48;border-color:#cbded6}
+.adtis-add-head{padding:20px 28px 17px}
+.adtis-add-head h2{font-size:27px;letter-spacing:-.03em;line-height:1.15}
+.adtis-add-head p{font-size:14px;color:#e1f1eb}
+.adtis-add-eyebrow{font-size:12px;color:#b5e5d6;letter-spacing:.08em}
+.adtis-add-head-step,.adtis-add-close{font-size:14px;min-height:43px}
+.adtis-wizard-nav{padding:13px 23px 12px}
+.adtis-wizard-step{padding:11px 13px;min-height:58px;gap:11px;border-radius:13px}
+.adtis-wizard-step:disabled{opacity:.83}
+.adtis-wizard-num{width:34px;height:34px;flex-basis:34px;font-size:13px}
+.adtis-wizard-steptxt b{font-size:14px;color:#21473e}
+.adtis-wizard-steptxt small{font-size:12px;color:#59776d}
+.adtis-wizard-step[data-active="true"] .adtis-wizard-steptxt b{color:#0b463b}
+.adtis-wizard-body{grid-template-columns:minmax(0,1fr) 270px}
+.adtis-wizard-main{padding:17px 22px 18px;background:#fbfdfc;overscroll-behavior:contain}
+.adtis-wizard-section-head{padding-bottom:13px;margin-bottom:15px;gap:13px}
+.adtis-wizard-section-head h3{font-size:23px;color:#113d34;margin:0 0 5px}
+.adtis-wizard-section-head p{font-size:14px;line-height:1.5;color:#4e6c61}
+.adtis-wizard-section-num{width:44px;height:44px;flex-basis:44px;font-size:18px;border-radius:13px}
+.adtis-step-block{border-radius:16px;padding:16px;background:#fff;border-color:#d3e2db}
+.adtis-step-block-title{padding-bottom:11px;margin-bottom:12px}
+.adtis-step-block-title strong{font-size:16px;color:#124b40}
+.adtis-step-block-title span{font-size:13px;color:#516f65}
+.adtis-wizard-grid,.adtis-company-fields{gap:13px 16px}
+.adtis-wizard-field{gap:7px}
+.adtis-wizard-field label,.adtis-wizard-field legend{font-size:14px;line-height:1.4;font-weight:750;color:#163e35}
+.adtis-wizard-field label em{color:#b24c22}
+.adtis-add-dialog .adtis-wizard-field input:not([type="radio"]),.adtis-add-dialog .adtis-wizard-field select,.adtis-add-dialog .adtis-wizard-field textarea{font-size:15px!important;color:#173c34!important;background:#fff;border-color:#b9d0c5;border-radius:11px}
+.adtis-add-dialog .adtis-wizard-field input:not([type="radio"]),.adtis-add-dialog .adtis-wizard-field select{height:48px;min-height:48px;padding:0 13px}
+.adtis-add-dialog .adtis-wizard-field textarea{min-height:83px!important;height:83px;line-height:1.5;padding:11px 13px}
+.adtis-add-dialog .adtis-wizard-field input::placeholder,.adtis-add-dialog .adtis-wizard-field textarea::placeholder{color:#698378!important;opacity:1}
+.adtis-wizard-field small{font-size:12px!important;color:#526e63!important}
+.adtis-company-lower{gap:14px;margin-top:14px;grid-template-columns:1fr 1fr;align-items:stretch}
+.adtis-brand-line{align-items:center;gap:13px}
+.adtis-logo-preview{width:88px;height:88px;flex-basis:88px;font-size:25px}
+.adtis-brand-options p{font-size:14px;line-height:1.35;margin:0 0 8px;color:#284e42}
+.adtis-logo-radios label{font-size:13px;padding:8px 11px}
+.adtis-logo-file-label{font-size:13px;padding:9px 12px}
+.adtis-brand-options small{font-size:12px;line-height:1.4;color:#536d63}
+.adtis-brand-audience{margin-top:15px}
+.adtis-presentation-block .adtis-wizard-field+.adtis-wizard-field{margin-top:13px}
+.adtis-presentation-block .adtis-wizard-field textarea{height:86px!important;min-height:86px!important}
+.adtis-wizard-choice{padding:13px 14px;border-color:#c8ded3;background:#fff}
+.adtis-wizard-choice span{font-size:14px;line-height:1.48;color:#37584e}
+.adtis-wizard-choice span b{font-size:15px;color:#14493d}
+.adtis-wizard-choice-grid{gap:12px}
+.adtis-extra-questions{margin-top:16px}
+.adtis-wizard-inline-hint{font-size:13px;line-height:1.55;margin-top:15px;padding:13px 15px;color:#365f51}
+.adtis-wizard-aside{padding:21px 18px;background:#f2f8f5}
+.adtis-wizard-aside-title{font-size:13px;color:#2c6555;letter-spacing:.055em;margin-bottom:13px}
+.adtis-aside-identity{padding:12px;border-color:#cfe3d8}
+.adtis-aside-logo{width:60px;height:60px;flex-basis:60px;font-size:21px}
+.adtis-aside-name-wrap strong{font-size:16px;color:#0e3a34}
+.adtis-aside-name-wrap span{font-size:13px;color:#4f6b60}
+.adtis-wizard-aside .adtis-wizard-detail{padding:12px 0;font-size:14px;color:#486a5d}
+.adtis-wizard-aside .adtis-wizard-detail b{font-size:14px;color:#16463b;max-width:145px}
+.adtis-aside-pill{font-size:12px!important}
+.adtis-aside-next{padding:14px;margin-top:16px}
+.adtis-aside-next strong{font-size:14px}
+.adtis-aside-next p{font-size:13px;line-height:1.55}
+.adtis-wizard-footer{min-height:79px;padding:14px 22px;gap:12px}
+.adtis-wizard-btn{min-height:46px;height:46px;padding:0 16px;font-size:14px;border-color:#b7cec4}
+.adtis-wizard-draft-state{font-size:13px;color:#526b61;max-width:200px}
+.adtis-wizard-review-block h4{font-size:14px;padding:13px 16px}
+.adtis-wizard-review-rows{gap:13px 20px;padding:16px}
+.adtis-wizard-review-rows small{font-size:13px;color:#536e63}
+.adtis-wizard-review-rows b{font-size:14px;color:#173e34}
+.adtis-wizard-reassure{font-size:14px;padding:15px;line-height:1.6}
+.adtis-wizard-error{font-size:14px}
+@media(max-width:1100px){.adtis-wizard-body{grid-template-columns:minmax(0,1fr) 242px}.adtis-company-lower{grid-template-columns:1fr 1fr}.adtis-wizard-aside{padding:16px 14px}.adtis-wizard-main{padding:15px}}
+@media(max-width:920px){.adtis-wizard-body{grid-template-columns:minmax(0,1fr)}.adtis-wizard-aside{display:none}.adtis-add-dialog{width:calc(100vw - 20px);max-width:calc(100vw - 20px)}}
+@media(max-width:720px){.adtis-company-lower{grid-template-columns:1fr}.adtis-wizard-steps{gap:4px}.adtis-wizard-step{padding:8px 5px}.adtis-wizard-steptxt small{display:none}.adtis-wizard-footer{flex-wrap:wrap}.adtis-wizard-draft-state{display:none}}
+@media(max-width:560px){.adtis-wizard-grid,.adtis-company-fields,.adtis-wizard-choice-grid,.adtis-wizard-review-rows{grid-template-columns:1fr}.adtis-wizard-field.wide{grid-column:auto}.adtis-wizard-main{padding:15px}.adtis-add-head h2{font-size:23px}.adtis-wizard-section-head h3{font-size:20px}.adtis-wizard-steptxt{display:none}.adtis-wizard-footer{gap:10px}.adtis-wizard-footer-actions{margin-left:auto}}

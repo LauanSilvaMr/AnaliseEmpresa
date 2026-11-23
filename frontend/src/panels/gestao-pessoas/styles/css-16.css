@@ -1,0 +1,25 @@
+/* Correção pontual: overflow-x:hidden criava um ancestral de rolagem
+   sem rolagem vertical, anulando o sticky do resumo. Clip não cria esse ancestral. */
+html, body { overflow-x:clip !important; overflow-y:visible !important; }
+/* Apenas o Resumo do acesso na tela de Novo convite acompanha a página. */
+#pageCreate > aside.sidebar {
+  position:sticky !important;
+  top:var(--adtis-resumo-sticky-top, 84px) !important;
+  align-self:start !important;
+  min-height:0 !important;
+}
+/* Uma rolagem só: a da própria página. Não há barra interna no resumo. */
+#pageCreate > aside.sidebar > .summary {
+  max-height:none !important;
+  overflow:visible !important;
+  overscroll-behavior:auto !important;
+  scrollbar-gutter:auto !important;
+}
+#pageCreate > aside.sidebar #selectedList {
+  max-height:none !important;
+  overflow:visible !important;
+}
+/* Em colunas empilhadas o resumo volta ao fluxo natural. */
+@media(max-width:940px) {
+  #pageCreate > aside.sidebar { position:static !important; top:auto !important; }
+}

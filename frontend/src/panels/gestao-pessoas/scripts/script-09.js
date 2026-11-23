@@ -1,0 +1,1 @@
+(function(){const go=(b,t)=>{const x=document.getElementById(b),y=document.getElementById(t);x&&y&&x.addEventListener('click',()=>{y.click();window.scrollTo({top:0,behavior:'smooth'})})};go('gpManage','tabGrants');go('gpNew','tabNew')})();

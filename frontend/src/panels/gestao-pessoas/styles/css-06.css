@@ -1,0 +1,50 @@
+/* v5 · legibilidade e contraste */
+:root{--cor-texto-suave:color-mix(in srgb,var(--cor-texto) 86%,var(--cor-superficie));--cor-borda:color-mix(in srgb,var(--cor-primario) 24%,var(--cor-superficie));--cor-borda-botao:color-mix(in srgb,var(--cor-primario) 42%,var(--cor-superficie))}
+body{font-size:15.5px;line-height:1.55}
+main ::placeholder{color:var(--cor-texto-suave);opacity:.8}
+main .tabs{border:1px solid var(--cor-borda-botao);padding:7px}
+main .tab{font-size:14.5px;color:var(--cor-texto);padding:12px 17px}
+main .tab:not(.active):hover{background:var(--cor-superficie-alt)}
+main .tab .count{font-size:11.5px;padding:3px 9px}
+main .tab::before{width:18px;height:18px;flex-basis:18px}
+main .panel{border:1px solid var(--cor-borda-botao);box-shadow:0 1px 0 #fff inset,0 14px 34px -14px rgba(11,35,41,.28)}
+main .panelhead{background:var(--cor-superficie-alt);border-bottom:1px solid var(--cor-borda-botao);padding:26px 30px 22px 36px}
+main .panelhead h2,main .permission-intro h2{font-size:22px;letter-spacing:-.7px}
+main .panelhead p{font-size:14px;color:var(--cor-texto-suave)}
+main .section{padding:28px 30px}
+main .tag{font-size:12.5px;padding:6px 13px}
+main .eyebrow,main .section-overline,main .team-card-label,main .request-type{font-size:12px;font-weight:800;color:var(--cor-primario)}
+main .n-section h3,main .n-panel h3,main .pg-choose h3,main .pg-editor-head h3,main .pg-savebox h3,main .pg-profile h3{font-size:18px}
+main .field label{font-size:14px;font-weight:800}
+main .hint,main .field small{font-size:13px;color:var(--cor-texto-suave)}
+main .control,main .searchbox{min-height:50px;font-size:15.5px;border:1px solid var(--cor-borda-botao);color:var(--cor-texto);font-weight:550}
+main .btn{min-height:46px;font-size:14.5px;border:1px solid var(--cor-borda-botao);color:var(--cor-texto)}
+main .btn.primary{color:var(--cor-botao-texto)}
+main .preset{font-size:14px;color:var(--cor-texto)}
+main .preset.active{color:#fff}
+main .n-option,main .n-choice,main .mini-line,main .n-callout{border:1px solid var(--cor-borda);font-size:14.5px;color:var(--cor-texto)}
+main .n-callout{border-left:3px solid var(--cor-primario-2)}
+main .pg-stat,main .n-stat{border:1px solid var(--cor-borda-botao);padding:22px 24px}
+main .pg-stat strong,main .n-stat strong{font-size:44px;color:var(--cor-texto)}
+main .pg-stat small,main .n-stat span,main .pg-stat span{font-size:13.5px;font-weight:700;color:var(--cor-texto)}
+main .pg-stat small:last-child,main .n-stat small{font-size:12.5px;color:var(--cor-texto-suave)}
+main .n-table-wrap{border:1px solid var(--cor-borda-botao)}
+main .n-table th{font-size:12.5px;color:var(--cor-texto);background:var(--cor-superficie-alt);border-bottom:1px solid var(--cor-borda-botao);padding:15px 18px}
+main .n-table td{font-size:14.5px;color:var(--cor-texto);padding:17px 18px;border-bottom:1px solid var(--cor-borda)}
+main .n-table td strong{font-size:15.5px}
+main .n-table td small{font-size:13px;color:var(--cor-texto-suave)}
+main .n-state{font-size:12.5px;padding:7px 13px}
+main .n-card,main .n-request{border:1px solid var(--cor-borda-botao);font-size:14.5px}
+main .n-card h3,main .n-request h3{font-size:19px}
+main .summary,main .guide{border:1px solid var(--cor-borda-botao);font-size:14.5px}
+main .summary small,main .guide small{font-size:13px;color:var(--cor-texto-suave)}
+main .pg-header p,main .gp-text p{font-size:16px;color:#fff;opacity:.92}
+.gp-text h1{font-size:clamp(34px,3.8vw,48px)}
+.gp-chip{font-size:13.5px}.gp-btn{font-size:14.5px;min-height:48px}
+main .n-dialog,.n-dialog{font-size:15px}
+.toast{font-size:15px}
+.footer{font-size:13.5px;color:var(--cor-texto-suave)}
+:focus-visible{outline:3px solid var(--cor-primario-2)!important;outline-offset:2px}
+main .summary :where(span,small,li,p,button,a){font-size:14px}
+main .summary :where(li,button,a){color:var(--cor-texto);font-weight:700}
+main .summary h2,main .summary h3{font-size:20px}

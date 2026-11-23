@@ -1,0 +1,42 @@
+/* Barras abertas: textos completos, com botões retangulares de cantos suaves. */
+.adtis-workspace:not(.adtis-is-collapsed) .adtis-sidebar .adtis-nav-dashboard-icon,
+.adtis-workspace:not(.adtis-is-collapsed) .adtis-sidebar .adtis-nav-analysis-icon {display:none!important}
+.adtis-workspace:not(.adtis-is-collapsed) .adtis-sidebar .adtis-nav-item {
+  justify-content:center!important;
+  padding-inline:8px!important;
+  height:42px!important;
+  min-height:42px!important;
+  border-radius:9px!important;
+}
+.adtis-workspace:not(.adtis-is-collapsed) .adtis-sidebar .adtis-nav-text {
+  display:block!important;
+  text-align:center!important;
+  width:auto!important;
+  font-size:12.5px!important;
+  letter-spacing:0!important;
+}
+.adtis-workspace:not(.adtis-is-collapsed) .adtis-sidebar .adtis-nav-analysis .adtis-nav-text {font-size:12.1px!important}
+/* Alterna exatamente um ícone no controle de recolher ou abrir. */
+.adtis-workspace:not(.adtis-is-collapsed) .adtis-sidebar .adtis-toggle-icon-close {display:block!important}
+.adtis-workspace:not(.adtis-is-collapsed) .adtis-sidebar .adtis-toggle-icon-open {display:none!important}
+.adtis-workspace.adtis-is-collapsed .adtis-sidebar .adtis-toggle-icon-close {display:none!important}
+.adtis-workspace.adtis-is-collapsed .adtis-sidebar .adtis-toggle-icon-open {display:block!important}
+/* Botão inferior visível e totalmente dentro do menu compacto. */
+.adtis-workspace.adtis-is-collapsed .adtis-sidebar .adtis-sidebar-toggle,
+.adtis-workspace.adtis-is-collapsed .adtis-sidebar .adtis-sidebar-toggle:hover {
+  left:10px!important;
+  right:10px!important;
+  width:calc(100% - 20px)!important;
+  min-width:0!important;
+  transform:none!important;
+  box-sizing:border-box!important;
+  justify-content:center!important;
+  padding:0!important;
+}
+.adtis-workspace.adtis-is-collapsed .adtis-sidebar .adtis-toggle-visual {
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  width:100%!important;
+  flex-basis:100%!important;
+}

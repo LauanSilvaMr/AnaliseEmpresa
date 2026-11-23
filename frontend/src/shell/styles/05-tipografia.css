@@ -1,0 +1,7 @@
+/* Exclusivamente o conteúdo da Visão Geral: fontes levemente maiores, sem ampliar sidebar ou cartões. */
+#visao-geral [style*="font-size: 11px"] { font-size:12px !important; }
+#visao-geral [style*="font-size: 12px"] { font-size:13px !important; }
+#visao-geral [style*="font-size: 13px"] { font-size:14px !important; }
+#visao-geral [style*="font-size: 14px"] { font-size:14.7px !important; }
+#visao-geral :is(input,select,button)[style*="font-size: 12px"] { font-size:13px !important; }
+#visao-geral :is(input,select,button)[style*="font-size: 13px"] { font-size:13.7px !important; }

@@ -1,0 +1,124 @@
+/* Paleta ADTIS — tokens de cor reutilizáveis em qualquer layout.
+   Uso:  <link rel="stylesheet" href="paleta-adtis.css">
+         e, nos estilos:  background: var(--cor-superficie);  color: var(--cor-texto);
+   Tema padrão = ADTIS institucional (o da tela Visão Geral). Para usar a paleta anterior:
+         <html data-paleta="verde-anterior">
+   Regra de uso: use SEMPRE o token pela função (ex.: --cor-alerta), nunca o código hexadecimal solto. */
+
+:root {
+  /* Fundos e superfícies */
+  --cor-fundo: #eff5f2;
+  --gradiente-fundo: radial-gradient(ellipse 1000px 520px at 110% -15%,rgba(105,164,160,.14),transparent 78%),linear-gradient(180deg,#f3f9f7 0%,#f7faf8 65%,#fafbf8 100%);
+  --cor-superficie: #ffffff;
+  --cor-superficie-suave: #f5faf8;
+  --cor-superficie-alt: #e8f1ee;
+  --cor-borda: #d3e3dd;
+  --cor-borda-botao: #cbdcd6;
+
+  /* Texto */
+  --cor-texto: #143630;
+  --cor-texto-suave: #536e66;
+  --cor-texto-sobre-escuro: #cfe0df;
+  --cor-texto-sobre-escuro-suave: #a9c6c4;
+
+  /* Primárias e botões */
+  --cor-primario: #005e49;
+  --cor-primario-2: #008269;
+  --cor-botao: #0e3a34;
+  --cor-botao-texto: #ffffff;
+  --cor-verde-claro-fundo: #e7f6ee;
+  --cor-positivo-texto: #054f33;
+
+  /* Superfícies escuras e gradientes */
+  --cor-escuro-1: #0b2329;
+  --cor-escuro-2: #19454c;
+  --cor-escuro-3: #2d6b72;
+  --gradiente-destaque: linear-gradient(115deg,#2d6b72 0%,#19454c 45%,#0b2329 100%);
+  --gradiente-painel-grafico: linear-gradient(160deg,#143a41 0%,#0b2329 75%);
+
+  /* Alerta e meta */
+  --cor-alerta: #d48822;
+  --cor-alerta-forte: #df6500;
+  --cor-alerta-fundo: #fff1e6;
+  --cor-alerta-texto: #8b3e13;
+  --cor-meta-sobre-escuro: #fbae3d;
+
+  /* Categorias (trilhas) */
+  --cor-trilha-converter: #163f46;
+  --cor-trilha-desenvolver: #2d6b72;
+  --cor-trilha-conectar: #69a4a0;
+  --cor-trilha-nutrir: #69b440;
+
+  /* Séries de gráfico */
+  --cor-serie-media-sobre-escuro: #b5db48;
+  --cor-serie-faixa-sobre-escuro: rgba(105,164,160,.34);
+  --cor-serie-anterior-sobre-escuro: #ef8aa0;
+  --cor-serie-anterior-radar: #3266b1;
+
+  /* Mapa de calor (do mais claro ao mais forte) */
+  --cor-calor-1: #d6e8e7;
+  --cor-calor-2: #a8cbc9;
+  --cor-calor-3: #69a4a0;
+  --cor-calor-4: #2d6b72;
+
+  /* Cores da marca ADTIS (do arquivo ADTIS2) */
+  --cor-marca-teal-1: #69a4a0;
+  --cor-marca-teal-2: #2d6b72;
+  --cor-marca-teal-3: #163f46;
+  --cor-marca-teal-4: #0b2329;
+  --cor-marca-laranja-1: #fbae3d;
+  --cor-marca-laranja-2: #d48822;
+  --cor-marca-laranja-3: #df6500;
+  --cor-marca-laranja-4: #8b3e13;
+  --cor-marca-verde-1: #b5db48;
+  --cor-marca-verde-2: #69b440;
+  --cor-marca-verde-3: #08a347;
+  --cor-marca-verde-4: #054f33;
+
+  /* Sombra */
+  --sombra-cartao: 0 9px 32px rgba(11,64,50,.065),0 2px 8px rgba(15,69,51,.035);
+}
+
+/* Paleta anterior (verde da primeira versão da tela). Mesmos nomes de token. */
+[data-paleta="verde-anterior"] {
+  --cor-fundo: #f1f5f3;
+  --gradiente-fundo: #f1f5f3;
+  --cor-superficie: #ffffff;
+  --cor-superficie-suave: #f5f9f7;
+  --cor-superficie-alt: #eef3f1;
+  --cor-borda: #e1eae6;
+  --cor-borda-botao: #d3e0db;
+  --cor-texto: #0d2925;
+  --cor-texto-suave: #4a625d;
+  --cor-texto-sobre-escuro: #cfe4de;
+  --cor-texto-sobre-escuro-suave: #a9c9bf;
+  --cor-primario: #14574b;
+  --cor-primario-2: #2f9b83;
+  --cor-botao: #14574b;
+  --cor-botao-texto: #ffffff;
+  --cor-verde-claro-fundo: #dff1ea;
+  --cor-positivo-texto: #0f4a3f;
+  --cor-escuro-1: #0e3a34;
+  --cor-escuro-2: #0e3a34;
+  --cor-escuro-3: #1f7a67;
+  --gradiente-destaque: radial-gradient(600px 300px at 100% 0%,#1f7a67 0%,rgba(31,122,103,0) 60%),#0e3a34;
+  --gradiente-painel-grafico: #0e3a34;
+  --cor-alerta: #c98a2b;
+  --cor-alerta-forte: #d99a38;
+  --cor-alerta-fundo: #fbead5;
+  --cor-alerta-texto: #7a4a0c;
+  --cor-meta-sobre-escuro: #f2c071;
+  --cor-trilha-converter: #14574b;
+  --cor-trilha-desenvolver: #2f9b83;
+  --cor-trilha-conectar: #8fdcc6;
+  --cor-trilha-nutrir: #e0a63f;
+  --cor-serie-media-sobre-escuro: #7fd4bd;
+  --cor-serie-faixa-sobre-escuro: rgba(106,168,255,.24);
+  --cor-serie-anterior-sobre-escuro: #ff8fab;
+  --cor-serie-anterior-radar: #5b8def;
+  --cor-calor-1: #d7ebe4;
+  --cor-calor-2: #a9d6c8;
+  --cor-calor-3: #5cb89f;
+  --cor-calor-4: #1f7a67;
+  --sombra-cartao: 0 1px 2px rgba(13,41,37,.04),0 12px 32px -12px rgba(13,41,37,.10);
+}
