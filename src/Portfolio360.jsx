@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Building2, ClipboardList, FileText, RefreshCw, S
 import { api } from './api.js';
 import StaffOperations from './StaffOperations.jsx';
 import CompanyProfile from './CompanyProfile.jsx';
+import CarteiraEmpresarialDashboard from './CarteiraEmpresarialDashboard.jsx';
 import { buildPortfolio, filterPortfolio } from '../shared/portfolio-360.mjs';
 import { portfolioTabs } from '../shared/portfolio-tabs.mjs';
 
@@ -131,18 +132,15 @@ export default function Portfolio360({ session, onNavigate }) {
       <div className="portfolio360-kpi"><span>Referências DISEC aprovadas</span><strong>{portfolio.summary.approvedReferences}</strong><small>Não significa publicação</small></div>
       <div className="portfolio360-kpi"><span>Sem referência aprovada</span><strong>{portfolio.summary.withoutApprovedReference}</strong><small>Sem classificação presumida</small></div>
     </div>
-    {!chosen ? <section className="portfolio360-list" aria-label="Carteira de empresas">
-      <div className="portfolio360-list-head">
-        <div><h3>Todas as empresas</h3><p>Selecione uma empresa para consultar seu perfil e suas operações.</p></div>
-        <label className="portfolio360-search"><Search size={18}/><span className="sr-only">Buscar empresas</span><input aria-label="Buscar empresas" value={query} placeholder="Buscar empresa, setor ou cidade" onChange={event => setQuery(event.target.value)} /></label>
-      </div>
-      {loading ? <EmptyState>Consultando carteira autorizada…</EmptyState> : !filtered.length ? <EmptyState>{query ? 'Nenhuma empresa corresponde à pesquisa.' : 'Nenhuma empresa cadastrada para este perfil.'}</EmptyState> :
-        <div className="portfolio360-company-grid">{filtered.map(company => <button type="button" className="portfolio360-company" key={company.id} onClick={() => { setSelected(company.id); setTab('resumo'); }}>
-          <span className="portfolio360-company-icon"><Building2 size={21}/></span>
-          <span className="portfolio360-company-main"><strong>{company.name}</strong><small>{company.sector}</small><span className="portfolio360-company-meta">{company.approvedReference ? 'Referência DISEC aprovada' : 'Sem avaliação DISEC aprovada'}</span></span>
-          <ArrowRight size={19} className="portfolio360-arrow" />
-        </button>)}</div>}
-    </section> : <section className="portfolio360-detail" aria-label={'Acompanhamento de ' + chosen.name}>
+    {!chosen ? <CarteiraEmpresarialDashboard
+      portfolio={portfolio}
+      query={query}
+      setQuery={setQuery}
+      loading={loading}
+      onOpen={id=>{setSelected(id);setTab('resumo');}}
+      onNavigate={onNavigate}
+      can={page=>permissions.has(({analyses:'evaluation.read',supervision:'workflow.read',documents:'document.read',reports:'reports.read'})[page])}
+    /> : <section className="portfolio360-detail" aria-label={'Acompanhamento de ' + chosen.name}>
       <div className="portfolio360-detail-head">
         <button type="button" className="button secondary" onClick={() => setSelected(null)}><ArrowLeft size={16}/> Voltar à carteira</button>
         <div><span className="portfolio360-eyebrow">PERFIL EMPRESARIAL</span><h3>{chosen.name}</h3><p>{chosen.sector}{chosen.city ? ' · ' + chosen.city : ''}</p></div>
