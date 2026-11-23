@@ -91,6 +91,7 @@ import "./adtis-visao-geral.css";
 import "./adtis-ranking-geral.css";
 import "./adtis-gestao-pessoas.css";
 import "./adtis-acompanhamento.css";
+import "./adtis-layout-regression-fixes.css";
 import Assessment from "./Assessment";
 import { api, startSession, staticPreview } from "./api";
 import EvaluationCharts, { DimensionSummary } from "./EvaluationCharts";
