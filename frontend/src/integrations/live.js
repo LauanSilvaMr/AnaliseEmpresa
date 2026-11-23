@@ -147,20 +147,22 @@ function applyOverview(companies,metrics,ranked){
  };
 }
 function applyAnalyses(companies,actor){
- if(!Array.isArray(window.Analises?.empresas))return;
- const owners=new Map();
- D.splice(0,D.length,...companies.map((s,i)=>{
+ if(typeof window.Analises?.atualizarEmpresasReais!=='function')
+  throw Error('Central de Análises não disponibilizou o adaptador de dados reais.');
+ const owners={};
+ const entries=companies.map((s,i)=>{
   const key=s.responsible?('u'+i):'';
-  if(key){OW[key]=[s.responsible,'#14574b'];owners.set(s.id,key);}
+  if(key)owners[key]=[s.responsible,'#14574b'];
   const progress=({EM_TRIAGEM:0,EM_AUDITORIA:1,EM_REVISAO:2,CONCLUIDA:2,PUBLICADA:3})[s.state]??0;
   const score=isPublished(s)?Number(s.disecPublished.result.final):null;
   return {id:i,realId:s.id,n:s.name,s:s.sector||'Não informado',
-   k:progress,o:key,dt:date(s.date)||date(s.created_at)||'2026-01-01',
+   k:progress,o:key,dt:date(s.date)||date(s.created_at)||'',
    f:[progress>0?1:0,progress>1?1:0,progress>2?1:0],
    lib:false,nota:score,dados:{cidade:s.city||'',contato:'',email:'',cnpj:''},_real:true};
- }));
- // Prevent a readonly presentation from assigning analysts or publishing a phantom evaluation.
- if(typeof render==='function')render();
+ });
+ // All demo-local data is overwritten; the real dashboard owns its internal
+ // private D and OW state. No external script relies on prototype globals.
+ window.Analises.atualizarEmpresasReais(entries,owners);
 }
 function applyRanking(companies,rows){
  if(typeof demoCompanies==='undefined')return;
