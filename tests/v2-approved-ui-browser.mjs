@@ -20,10 +20,23 @@ try {
    const page=await context.newPage();
    page.on('pageerror',error=>errors.push({page:path,error:String(error.message).slice(0,250)}));
    await page.goto(ctx.origin+path,{waitUntil:'domcontentloaded'});
-   await page.waitForFunction(()=>window.ADTIS_LIVE===true,{timeout:12000});
-   // A valid API session must not show the login or connection-failure veil.
-   const bad=await page.locator('#adtis-live-veil').count();
-   assert.equal(bad,0,path+' should not display authentication failure');
+   // Session establishment is NOT the same as completion of real data hydration.
+   // Previously the test passed while makeOverview() failed asynchronously, and
+   // the UI then showed "Dados reais indisponíveis".
+   await page.waitForFunction(
+     ()=>['ready','error','login','preview'].includes(window.ADTIS_BRIDGE_STATUS),
+     {timeout:12000}
+   );
+   const bridgeState=await page.evaluate(()=>window.ADTIS_BRIDGE_STATUS);
+   const failure=await page.locator('#adtis-live-veil').textContent().catch(()=>null);
+   assert.equal(bridgeState,'ready',path+' real-data hydration failed: '+(failure||bridgeState));
+   assert.equal(await page.locator('#adtis-live-veil').count(),0,path+' should not display connection failure');
+   if(path==='/'){
+     const real=await page.evaluate(()=>window.DISEC_DADOS);
+     assert.ok(real,'overview requires a real DISEC data projection');
+     assert.ok(Array.isArray(real.dimensoes),'overview requires a DISEC dimensions array, including on empty databases');
+     assert.equal(real.indicadores.startups.valor,0,'synthetic test database contains no real startups');
+   }
    assert.ok((await page.locator('body').innerText()).length>60);
    console.log('PASS_BROWSER_LIVE',path);
    await page.close();
