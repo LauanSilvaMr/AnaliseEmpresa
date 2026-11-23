@@ -10,6 +10,7 @@ import AccessManager from "./AccessManager.jsx";
 import StaffOperations from "./StaffOperations.jsx";
 import Portfolio360 from "./Portfolio360.jsx";
 import CentralAnalysesDashboard from "./CentralAnalysesDashboard.jsx";
+import VisaoGeralDashboard from "./VisaoGeralDashboard.jsx";
 import { loginAdmin, logoutAdmin, selectAccount, detachAccount } from "./api.js";
 /**
  * GUIA DE LEITURA — src/main.jsx
@@ -916,148 +917,28 @@ function App() {
           )}
           {page === "overview" && canAction("reports.read") && (
             <>
-              <FollowUp
+              <VisaoGeralDashboard
                 items={startups}
-                canEdit={canEdit}
-                favorites={
-                  ranked.filter((s) => favorites.includes(s.id)).length
-                }
-                onPending={() => go("pending")}
-                onRanking={(favoriteOnly = false) => {
-                  go("ranking");
-                  setAdvanced({
-                    ...defaultFilters,
-                    favoritesOnly: favoriteOnly === true,
-                  });
-                }}
+                metrics={metrics}
+                onNavigate={go}
+                canNavigate={target=>canOpenPage(sessionInfo,target)}
+                onNew={canAction("startup.analysis.create") ? () => setModal({type:"new"}) : undefined}
+                charts={<EvaluationCharts evaluation={metrics.evaluation} period={period} onPeriodChange={setPeriod} />}
+                ranking={<RankingTable items={ranked.slice(0,4)} onDetail={s=>setModal({type:"detail",startup:s})} compact />}
               />
-              <div className="stats-grid">
-                <Stat
-                  icon={Building2}
-                  label="Startups no ecossistema"
-                  value={startups.length.toString().padStart(2, "0")}
-                  foot={`${metrics.approved ?? 0} com DISEC aprovado · ${metrics.published} publicado(s)`}
-                  change="Ecossistema"
-                  tone="blue"
+              <details className="adtis-vg-legacy-tools">
+                <summary>Favoritos, acompanhamento e atalhos complementares</summary>
+                <FollowUp
+                  items={startups}
+                  canEdit={canEdit}
+                  favorites={ranked.filter(s=>favorites.includes(s.id)).length}
+                  onPending={()=>go("pending")}
+                  onRanking={(favoriteOnly=false)=>{
+                    go("ranking");
+                    setAdvanced({...defaultFilters,favoritesOnly:favoriteOnly===true});
+                  }}
                 />
-                <Stat
-                  icon={ClipboardCheck}
-                  label="Análises em andamento"
-                  value={metrics.inProgress.toString().padStart(2, "0")}
-                  foot={`${metrics.inReview} aguardando revisão humana`}
-                  change="Em acompanhamento"
-                  tone="purple"
-                />
-                <Stat
-                  icon={TrendingUp}
-                  label="Índice médio de maturidade"
-                  value={metrics.evaluation?.average ?? "—"}
-                  suffix="/ 100"
-                  foot={`${metrics.evaluation?.count || 0} avaliações calculadas no período`}
-                  change="Somente avaliações DISEC aprovadas"
-                  tone="teal"
-                />
-
-                <Stat
-                  icon={ClipboardCheck}
-                  label="Aguardando aprovação DISEC"
-                  value={String(metrics.pendingApprovals ?? 0).padStart(2, "0")}
-                  foot="Avaliações atuais concluídas sem aprovação administrativa"
-                  change="Decisão do administrador"
-                  tone="orange"
-                />
-              </div>
-
-              <EvaluationCharts
-                evaluation={metrics.evaluation}
-                period={period}
-                onPeriodChange={setPeriod}
-              />
-              <div className="lower-grid">
-                <section className="card ranking-card">
-                  <div className="card-heading">
-                    <div>
-                      <h2>
-                        <Trophy size={17} className="blue-text" /> Destaques do
-                        ranking
-                      </h2>
-                      <p>As startups que estão à frente em maturidade.</p>
-                    </div>
-                    <button
-                      className="text-button"
-                      onClick={() => go("ranking")}
-                    >
-                      Ver ranking completo <ArrowRight size={15} />
-                    </button>
-                  </div>
-                  <RankingTable
-                    items={ranked.slice(0, 4)}
-                    onDetail={(s) => setModal({ type: "detail", startup: s })}
-                    compact
-                  />
-                </section>
-                <section className="card pipeline-card">
-                  <div className="card-heading">
-                    <div>
-                      <h2>Jornada de avaliação</h2>
-                      <p>Da primeira análise à publicação.</p>
-                    </div>
-                    <button
-                      className="icon-button"
-                      aria-label="Ver jornada de avaliação"
-                      onClick={() =>
-                        canEdit ? go("analyses") : setModal({ type: "journey" })
-                      }
-                    >
-                      <ArrowUpRight size={17} />
-                    </button>
-                  </div>
-                  <div className="journey">
-                    {[
-                      [
-                        "Triagem",
-                        "Validação cadastral",
-                        startups.filter((s) => s.state === "EM_TRIAGEM").length,
-                        "blue",
-                      ],
-                      [
-                        "Auditoria",
-                        "Análise de evidências",
-                        startups.filter((s) => s.state === "EM_AUDITORIA")
-                          .length,
-                        "purple",
-                      ],
-                      [
-                        "Revisão humana",
-                        "Validação por especialistas",
-                        startups.filter((s) => s.state === "EM_REVISAO").length,
-                        "orange",
-                      ],
-                      [
-                        "Publicadas",
-                        "Maturidade disponível",
-                        metrics.published,
-                        "teal",
-                      ],
-                    ].map(([n, d, v, c], i) => (
-                      <div className="journey-step" key={n}>
-                        <span className={"step-icon " + c}>
-                          {i === 3 ? <Check size={14} /> : i + 1}
-                        </span>
-                        <div>
-                          <strong>{n}</strong>
-                          <span>{d}</span>
-                        </div>
-                        <b>{v.toString().padStart(2, "0")}</b>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="pipeline-note">
-                    <ShieldCheck size={15} /> Toda publicação passa por revisão
-                    humana.
-                  </div>
-                </section>
-              </div>
+              </details>
             </>
           )}
           {page === "ranking" && (
