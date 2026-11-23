@@ -63,10 +63,13 @@ try{
  await page.screenshot({path:resolve(images,'04-gestao-pessoas.png'),fullPage:false});
  await nav.getByRole('button',{name:'Acompanhamento Empresarial 360°'}).click();
  await page.getByRole('heading',{name:'Acompanhamento de ponta a ponta'}).waitFor();
+ assert.equal(await page.locator('.portfolio360-toolbar').count(),0,'Carteira não deve repetir cabeçalho e cartões executivos');
  await page.getByText(sample.name,{exact:true}).first().waitFor();
  await page.screenshot({path:resolve(images,'05-acompanhamento-carteira.png'),fullPage:false});
  await page.getByRole('button',{name:'Abrir perfil 360°'}).click();
  await page.getByRole('heading',{name:sample.name}).waitFor();
+ await page.waitForTimeout(120);
+ assert.ok(await page.evaluate(()=>window.scrollY)<35,'Abrir perfil 360° deve posicionar a página no início do perfil');
  await page.screenshot({path:resolve(images,'06-acompanhamento-perfil.png'),fullPage:false});
  assert.deepEqual(errors,[],'Erros de JavaScript na renderização das telas autenticadas');
  console.log('Browser smoke com API de leitura simulada: Pessoas, Carteira 360 e Perfil 360 OK');
