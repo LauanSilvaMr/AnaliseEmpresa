@@ -6,7 +6,7 @@ const records=[
  {id:"a",name:"Árvore",sector:"IVD",state:"EM_TRIAGEM",responsible:null,date:"2026-11-01"},
  {id:"b",name:"Beta",sector:"Saúde digital",state:"EM_AUDITORIA",responsible:"Lia"},
  {id:"c",name:"Cedar",sector:"IVD",state:"EM_REVISAO",analysisId:"ev1",disecApproved:null},
- {id:"d",name:"Digi",sector:"Social",state:"PUBLICADA",disecApproved:{result:{final:80},methodVersion:2,publishedAt:"2026-11-10"}}
+ {id:"d",name:"Digi",sector:"Social",state:"PUBLICADA",responsible:"Marcos",disecApproved:{result:{final:80},methodVersion:2,publishedAt:"2026-11-10"}}
 ];
 test("fila conserva todas empresas autorizadas, inclusive sem avaliação",()=>{
  const r=prepareAnalysisQueue(records,{});
