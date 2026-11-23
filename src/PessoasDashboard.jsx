@@ -50,12 +50,12 @@ export default function PessoasDashboard({session,onRefresh}) {
  const found=records.accounts.filter(u=>[u.name,u.login,u.teams?.map(t=>t.name).join(' ')].some(v=>String(v||'').toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR'))));
  const manage=['invites','grants','teams','audit'].includes(view);
  return <section className="adtis-pessoas" aria-label="Gestão de Pessoas">
-   <header className="adtis-pessoas-heading"><div><span>GOVERNANÇA DE ACESSOS</span><h2>Gestão de Pessoas</h2><p>Convites, permissões, equipes e solicitações em um único fluxo. Contas pendentes continuam sem acesso.</p></div>
+   <header className="adtis-pessoas-heading"><div><span>GOVERNANÇA DE ACESSOS</span><h2>Pessoas, convites e permissões</h2><p>Convites, permissões, equipes e solicitações em um único fluxo. Contas pendentes continuam sem acesso.</p></div>
      <button className="button secondary" type="button" onClick={()=>setRevision(v=>v+1)} disabled={loading}><RefreshCw size={17}/> Atualizar</button></header>
    {error&&<p className="adtis-pessoas-error" role="alert">{error}</p>}
    <div className="adtis-pessoas-stats">
      {[
-       ['Contas cadastradas',summary.accounts,Users,'Total autorizado'],
+       ['Contas na consulta',summary.accounts,Users,'Até 100 registros acessíveis'],
        ['Contas ativas',summary.active,CheckCircle2,'Acesso liberado'],
        ['Aguardando aprovação',summary.pending,Clock3,'Sem acesso à plataforma'],
        ['Convites em aberto',summary.invitationsPending,MailPlus,'Ainda não consumidos'],
