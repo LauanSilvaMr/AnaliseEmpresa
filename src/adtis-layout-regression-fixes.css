@@ -94,3 +94,23 @@
     width: 100%;
   }
 }
+
+/* A tabela do ranking pode ter muitas colunas; elas devem rolar dentro do
+   cartão, jamais ampliar o documento no tablet ou celular. */
+@media (max-width: 1100px) {
+  .adtis-dashboard-ranking .listing-card,
+  .adtis-dashboard-ranking .listing-card .table-scroll {
+    box-sizing: border-box;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .adtis-dashboard-ranking .listing-card {
+    width: 100%;
+  }
+  .adtis-dashboard-ranking .listing-card .table-scroll {
+    display: block;
+    width: 100%;
+    overflow-x: auto !important;
+    overflow-y: hidden;
+  }
+}
