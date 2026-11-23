@@ -7,7 +7,7 @@ const source = await readFile(new URL('../frontend/src/integrations/live.js', im
 const marker = /\nstart\(\);\s*\}\)\(\);\s*$/;
 assert.match(source, marker, 'test harness must not execute the HTTP bootstrap');
 const testSource = source.replace(marker, `
-window.__adtisBridgeTest = { optional, applyRanking, applyPortfolio, blockSyntheticWrites, verticalOf: typeof verticalOf === 'function' ? verticalOf : null, emptyReal };
+window.__adtisBridgeTest = { optional, applyRanking, applyPortfolio, blockSyntheticWrites, verticalOf: typeof verticalOf === 'function' ? verticalOf : null, sourcesFor: typeof sourcesFor === 'function' ? sourcesFor : null, emptyReal };
 })();`);
 
 function bridge({ status = 200, pathname = '/', onEvent } = {}) {
@@ -42,6 +42,15 @@ function bridge({ status = 200, pathname = '/', onEvent } = {}) {
   new Script(testSource, { filename: 'frontend/src/integrations/live.js' }).runInContext(state);
   return { api: state.window.__adtisBridgeTest, state, children, getAppendCount: () => appendCount };
 }
+
+test('cada dashboard consulta apenas as APIs de que necessita', () => {
+  const {api}=bridge();
+  assert.deepEqual(JSON.parse(JSON.stringify(api.sourcesFor('ranking'))), {metrics:false,ranking:true,people:false});
+  assert.deepEqual(JSON.parse(JSON.stringify(api.sourcesFor('people'))), {metrics:false,ranking:false,people:true});
+  assert.deepEqual(JSON.parse(JSON.stringify(api.sourcesFor('portfolio'))), {metrics:false,ranking:false,people:false});
+  assert.deepEqual(JSON.parse(JSON.stringify(api.sourcesFor('analyses'))), {metrics:false,ranking:false,people:false});
+  assert.deepEqual(JSON.parse(JSON.stringify(api.sourcesFor('overview'))), {metrics:true,ranking:true,people:false});
+});
 
 test('respostas opcionais 403 e 404 mantêm visibilidade por perfil', async () => {
   for (const status of [403, 404]) {
