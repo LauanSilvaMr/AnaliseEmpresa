@@ -455,7 +455,7 @@ const identityOption=(value,label,selected=false)=>'<option value="'+esc(value)+
 const identitySelect=(name,options)=>'<select class="control" name="'+esc(name)+'">'+options+'</select>';
 const identityPassword=()=>identityField('Confirme sua senha administrativa',identityInput('password','','password'));
 async function identityReauth(password){if(!password)throw Error('Confirme sua senha.');await request('/api/auth/reauthenticate',{method:'POST',body:{password}});}
-function identityDialog(title,html,onSubmit,caption='Confirmar no servidor'){
+function identityDialog(title,html,onSubmit,caption='Confirmar no servidor',refresh=()=>start(true)){
  const dlg=document.createElement('dialog');dlg.setAttribute('aria-label',title);
  dlg.style.cssText='border:1px solid #cde1d6;border-radius:15px;padding:0;max-width:660px;width:calc(100% - 30px);max-height:90vh;overflow:auto;box-shadow:0 18px 45px #0d292545;color:#0d2925;font:14px "Plus Jakarta Sans",system-ui';
  dlg.innerHTML='<form style="padding:24px;display:grid;gap:14px"><h2 style="margin:0;color:#14574b;font-size:21px">'+esc(title)+'</h2>'+html+
@@ -465,7 +465,7 @@ function identityDialog(title,html,onSubmit,caption='Confirmar no servidor'){
  dlg.querySelector('form').onsubmit=async ev=>{
   ev.preventDefault();const form=ev.currentTarget,btn=form.querySelector('[type=submit]'),err=form.querySelector('[role=alert]');
   if(btn.disabled)return;btn.disabled=true;err.textContent='';
-  try{const result=await onSubmit(new FormData(form));dlg.close();if(result!==false)await start(true);}
+  try{const result=await onSubmit(new FormData(form));dlg.close();if(result!==false)await refresh();}
   catch(e){err.textContent=e.message||'Operação recusada pelo servidor.';btn.disabled=false;}
  };
  dlg.showModal();return dlg;
@@ -736,10 +736,167 @@ function editRealRecord(title,fields,action){
   catch(ex){dlg.querySelector('.adtis-live-error').textContent=ex.message;b.disabled=false;}
  };
 }
+
+const portfolioPost=(path,body)=>request(path,{method:'POST',body});
+const portfolioDialog=(title,body,save,caption)=>identityDialog(title,body,save,caption,refreshSelected);
+const portfolioText=(f,k)=>String(f.get(k)||'').trim();
+function portfolioDate(value){
+ if(!value)return null;
+ const parsed=new Date(value.length===10?value+'T23:59:59-03:00':value+'-03:00');
+ if(!Number.isFinite(parsed.getTime()))throw Error('Data inválida.');
+ return parsed.toISOString();
+}
+const pField=(label,key,value='',type='text',required=true)=>identityField(label,identityInput(key,value,type,required));
+const pText=(label,key,value='',max=2000)=>identityField(label,analysisText(key,value,max));
+const pSelect=(label,key,items)=>identityField(label,identitySelect(key,items.map(([v,l,selected])=>identityOption(v,l,selected)).join('')));
+const pPlanPath=id=>'/api/workflow/plans/'+encodeURIComponent(id);
+const pDevelopment=id=>'/api/development/plans/'+encodeURIComponent(id);
+const pPlanSelect=c=>pSelect('Plano ativo','planId',list(c.plans).filter(p=>p.serverState==='ACTIVE').map(p=>[p.id,p.title]));
+const pReason=()=>pText('Justificativa (8 a 2.000 caracteres)','reason');
+const pRequired=(f,k,min=1,max=2000)=>{const t=portfolioText(f,k);if(t.length<min||t.length>max)throw Error('Confira o campo '+k+' ('+min+' a '+max+' caracteres).');return t;};
+function chooseActivePlan(c,id){
+ const p=list(c.plans).find(x=>x.id===id&&x.serverState==='ACTIVE');
+ if(!p)throw Error('Selecione um plano ativo.');
+ return p;
+}
+async function pTransition(kind,record,values){
+ const change=workflowChange(kind,record,values.get('state'),values.get('reason'));
+ return portfolioPost(change.path,change.body);
+}
+const pFiles=items=>list(items).map(a=>'<p><a href="/api/files/'+encodeURIComponent(a.id)+'" target="_blank" rel="noopener noreferrer">'+esc(a.name)+'</a></p>').join('')||'<p>Nenhum arquivo recebido.</p>';
+async function uploadEvidence(file,link){
+ if(!file?.size||file.size>10*1024*1024)throw Error('Selecione um arquivo de até 10 MB.');
+ if(!['application/pdf','image/png','image/jpeg'].includes(file.type))throw Error('Selecione PDF, PNG ou JPEG.');
+ const raw=new Uint8Array(await file.arrayBuffer());
+ let binary='';for(let i=0;i<raw.length;i+=32768)binary+=String.fromCharCode(...raw.subarray(i,i+32768));
+ await portfolioPost('/api/files',{...link,name:file.name,mime:file.type,data:btoa(binary)});
+}
+function portfolioTask(c,t){
+ const states=workflowStates('tasks',t.serverState);
+ const html='<p>'+esc(t.title)+' · '+esc(t.status)+' · revisão '+esc(t.revision)+'</p><p>'+esc(t.detail)+'</p><h3>Arquivos recebidos</h3>'+pFiles(t.evidence)+
+  (states.length?pSelect('Nova situação','state',states.map(v=>[v,taskLabels[v]]))+pReason():'<p>Tarefa finalizada; consulta disponível.</p>')+
+  (['OPEN','DOING','WAITING_EVIDENCE'].includes(t.serverState)?'<label>Anexar evidência em PDF, PNG ou JPEG<input type="file" name="file" accept=".pdf,.png,.jpg,.jpeg"></label>'+pSelect('Operação','operation',[['state','Alterar situação'],['upload','Anexar arquivo sem alterar situação']]):'');
+ portfolioDialog('Gerenciar atividade',html,async f=>{
+  if(f.get('operation')==='upload'){await uploadEvidence(f.get('file'),{taskId:t.id});return;}
+  if(!states.length)return false;
+  await pTransition('tasks',t,f);
+ },states.length?'Confirmar no servidor':'Fechar');
+}
+function portfolioDocument(c,d){
+ const states=workflowStates('documents',d.serverState);
+ const html='<p>'+esc(d.name)+' · '+esc(d.status)+' · '+esc(d.detail)+'</p><h3>Arquivos disponíveis</h3>'+pFiles(d.evidence)+
+ (states.length?pSelect('Decisão','state',states.map(v=>[v,docLabels[v]]))+pReason():'<p>Aguarde o envio pela empresa ou consulte o documento já validado.</p>');
+ portfolioDialog('Gerenciar documento',html,async f=>{if(!states.length)return false;await pTransition('documents',d,f);},states.length?'Registrar decisão':'Fechar');
+}
+function portfolioPlan(c,p){
+ const html='<p>Plano: <strong>'+esc(p.title)+'</strong> · '+esc(p.route)+'</p>'+
+ pSelect('Operação','operation',[['details','Editar objetivos e riscos'],['complete','Concluir plano']])+
+ pText('Objetivos','objectives',p.objective,10000)+pText('Riscos','risks',p.risks,10000)+pField('Próxima avaliação','date',p.due,'date',false)+pReason();
+ portfolioDialog('Gerenciar plano',html,async f=>{
+  if(f.get('operation')==='complete'){const change=workflowChange('plans',p,'COMPLETED',f.get('reason'));await portfolioPost(change.path,change.body);}
+  else await portfolioPost(pDevelopment(p.id)+'/details',{revision:p.revision,objectives:portfolioText(f,'objectives'),risks:portfolioText(f,'risks'),nextEvaluationAt:portfolioDate(portfolioText(f,'date'))});
+ });
+}
+function portfolioGoal(c,p,g){
+ const html=g?'<p>'+esc(g.title)+' · '+esc(g.indicator)+' · '+esc(g.unit)+' | Meta: '+esc(g.target)+'</p>'+
+ pField('Valor atual','value',g.currentValue,'number')+
+ pSelect('Situação','state',[['ACTIVE','Em andamento'],['COMPLETED','Concluído'],['CANCELLED','Cancelado']])+pReason():
+ pField('Título da meta','title')+pField('Indicador','indicator')+pField('Unidade de medida','unit')+
+ pField('Valor inicial','baseline','','number')+pField('Valor pretendido','target','','number')+pField('Prazo','due','','date',false);
+ portfolioDialog(g?'Atualizar meta':'Criar meta mensurável',html,async f=>{
+  if(g){
+   const raw=pRequired(f,'value'),value=Number(raw);if(!Number.isFinite(value))throw Error('Informe um valor numérico.');
+   if(g.serverState!=='ACTIVE')throw Error('Meta finalizada.');
+   await portfolioPost('/api/development/goals/'+encodeURIComponent(g.id)+'/update',{revision:g.revision,value,state:f.get('state'),reason:pRequired(f,'reason',8)});
+  }else{
+   const baseline=Number(pRequired(f,'baseline')),target=Number(pRequired(f,'target'));
+   if(!Number.isFinite(baseline)||!Number.isFinite(target))throw Error('Valores inválidos.');
+   await portfolioPost(pDevelopment(p.id)+'/goals',{title:pRequired(f,'title',1,200),indicator:pRequired(f,'indicator',1,200),unit:pRequired(f,'unit',1,40),baseline,target,dueAt:portfolioDate(portfolioText(f,'due'))});
+  }
+ });
+}
+function portfolioMeeting(c,m){
+ const html=m?'<p>'+esc(m.subject)+' · '+esc(m.status)+'</p>'+
+ pSelect('Decisão','state',[['COMPLETED','Registrar realização'],['CANCELLED','Cancelar']])+pText('Ata','minutes',m.notes)+pText('Recomendações','recommendations',m.recommendations)+pText('Entregas','deliverables',m.deliverables):
+ pPlanSelect(c)+pField('Assunto','title')+pField('Início','startsAt','','datetime-local')+pField('Término','endsAt','','datetime-local')+pText('Objetivos','objectives')+pText('Participantes','participants');
+ portfolioDialog(m?'Registrar reunião realizada ou cancelada':'Agendar reunião real',html,async f=>{
+  if(m){if(m.serverState!=='SCHEDULED')throw Error('Reunião já finalizada.');await portfolioPost('/api/development/meetings/'+encodeURIComponent(m.id)+'/update',{revision:m.revision,state:f.get('state'),minutes:portfolioText(f,'minutes'),recommendations:portfolioText(f,'recommendations'),deliverables:portfolioText(f,'deliverables')});}
+  else{
+   const p=chooseActivePlan(c,f.get('planId')),startsAt=portfolioDate(pRequired(f,'startsAt')),endsAt=portfolioDate(pRequired(f,'endsAt'));
+   if(endsAt<=startsAt)throw Error('O término deve ser posterior ao início.');
+   await portfolioPost(pDevelopment(p.id)+'/meetings',{title:pRequired(f,'title',1,200),startsAt,endsAt,objectives:pRequired(f,'objectives',8),participants:pRequired(f,'participants',3)});
+  }
+ });
+}
+function portfolioWorkflowAction(target,c){
+ const d=target.dataset,base='/api/workflow/startups/'+encodeURIComponent(c.realId),modal=d.modal,ext=d.ext;
+ const noPlan=()=>{if(!list(c.plans).some(p=>p.serverState==='ACTIVE')){toast('Crie um plano ativo para esta empresa antes de continuar.','warn');return true;}return false;};
+ if(d.complete||d.editTask){const t=list(c.tasks).find(t=>t.id===(d.complete||d.editTask));if(t)portfolioTask(c,t);return true;}
+ if(d.doc||ext==='review-evidence'){
+  const id=d.doc||String(d.id||'').split('|')[1],record=list(c.docs).find(x=>x.id===id);
+  if(record)portfolioDocument(c,record);else toast('Abra a solicitação documental vinculada.','warn');return true;
+ }
+ if(ext==='edit-meeting'){const m=list(c.meetings).find(x=>x.id===d.id);if(m)portfolioMeeting(c,m);return true;}
+ if(modal==='new-plan'){
+  portfolioDialog('Criar plano de desenvolvimento',pField('Título do plano','title')+
+   pSelect('Trilha operacional do plano','route',['Converter','Desenvolver','Conectar','Nutrir'].map(x=>[x,x,x===c.evals?.find(e=>e.status==='Publicada')?.route]))+
+   pReason(),async f=>{await portfolioPost(base+'/plans',{title:pRequired(f,'title',1,200),route:f.get('route'),reason:pRequired(f,'reason',8)});});return true;
+ }
+ if(modal==='archive-plan'||modal==='edit-plan'){
+  const p=list(c.plans).find(x=>x.id===d.planId);if(p)portfolioPlan(c,p);return true;
+ }
+ if(modal==='new-milestone'||modal==='edit-milestone'){
+  const p=list(c.plans).find(x=>x.id===d.planId),g=p?.milestones.find(x=>x.id===d.milestoneId);
+  if(p&&(!d.milestoneId||g))portfolioGoal(c,p,g);return true;
+ }
+ if(modal==='activity'||modal==='issue'){
+  if(noPlan())return true;
+  const users=list(c._people);
+  portfolioDialog(modal==='issue'?'Registrar pendência como atividade':'Criar atividade',pPlanSelect(c)+pField('Título','title')+
+   pSelect('Responsável','assignedTo',users.map(u=>[u.id,u.name]))+pField('Prazo','due','','date',false)+
+   pSelect('Visibilidade','visibility',[['INTERNAL','Interna'],['ENTERPRISE','Compartilhada com empresa']])+
+   pText('Descrição','description')+'<label><input type="checkbox" name="requiresEvidence"> Exigir evidência antes da conclusão</label>',async f=>{
+    const p=chooseActivePlan(c,f.get('planId')),assignedTo=f.get('assignedTo');
+    if(!users.some(u=>u.id===assignedTo))throw Error('Selecione uma pessoa vinculada à empresa.');
+    await portfolioPost(pPlanPath(p.id)+'/tasks',{title:pRequired(f,'title',1,200),assignedTo,dueAt:portfolioDate(portfolioText(f,'due')),visibility:f.get('visibility'),description:portfolioText(f,'description'),requiresEvidence:f.has('requiresEvidence')});
+   });return true;
+ }
+ if(modal==='document'){
+  portfolioDialog('Solicitar documento',pField('Nome','title')+pField('Prazo','due','','date',false)+pText('Orientações e motivo','reason'),async f=>{
+   await portfolioPost(base+'/documents',{title:pRequired(f,'title',1,200),dueAt:portfolioDate(portfolioText(f,'due')),reason:pRequired(f,'reason',8),analysisId:c.analysisId||null});
+  });return true;
+ }
+ if(modal==='meeting'){if(!noPlan())portfolioMeeting(c,null);return true;}
+ if(modal==='note'||modal==='contact'){
+  if(noPlan())return true;
+  portfolioDialog(modal==='note'?'Registrar anotação interna':'Registrar atendimento',pPlanSelect(c)+
+   pSelect('Tipo de registro','kind',[['NOTE','Observação'],['RECOMMENDATION','Recomendação'],['REFERRAL','Encaminhamento'],['MEETING','Registro de atendimento']])+
+   pText('Descrição','body'),async f=>{
+    const p=chooseActivePlan(c,f.get('planId'));
+    await portfolioPost(pPlanPath(p.id)+'/interactions',{kind:f.get('kind'),body:pRequired(f,'body',1,2000),visibility:'INTERNAL'});
+   });return true;
+ }
+ if(modal==='assign-owner'){
+  portfolioDialog('Transferir acompanhamento',pSelect('Responsável','userId',list(c._people).map(u=>[u.id,u.name]))+pReason()+identityPassword(),async f=>{
+   const id=f.get('userId');if(!list(c._people).some(u=>u.id===id))throw Error('Selecione um responsável.');
+   await identityReauth(f.get('password'));await portfolioPost('/api/identity/startups/'+encodeURIComponent(c.realId)+'/portfolio',{userId:id,reason:pRequired(f,'reason',8)});await start(true);
+  });return true;
+ }
+ if(ext==='new-evidence'){
+  const eligible=list(c.tasks).filter(t=>['OPEN','DOING','WAITING_EVIDENCE'].includes(t.serverState));
+  portfolioDialog('Adicionar evidência a uma atividade',pSelect('Atividade','taskId',eligible.map(t=>[t.id,t.title]))+'<label>Arquivo<input required type="file" name="file" accept=".pdf,.png,.jpg,.jpeg"></label>',async f=>{
+   const id=f.get('taskId');if(!eligible.some(t=>t.id===id))throw Error('Selecione uma atividade em aberto.');
+   await uploadEvidence(f.get('file'),{taskId:id});
+  });return true;
+ }
+ return false;
+}
+
 function onPortfolioAction(target){
  if(typeof company!=='function')return;
  const selected=company(),base=selected?.realId&&'/api/workflow/startups/'+encodeURIComponent(selected.realId);
  if(!base)return;
+ if(portfolioWorkflowAction(target,selected))return true;
  const ext=target.dataset.ext,modal=target.dataset.modal;
  if(ext==='new-message'||ext==='reply-message'){
   editRealRecord('Enviar mensagem real à empresa',
@@ -858,8 +1015,10 @@ function blockSyntheticWrites(){
     if(gb){grantManager(USERS.find(x=>String(x.id)===String(gb.dataset.grantsUser)));return;}
    }
   }
-  if(section==='portfolio' && ((['new-message','reply-message','edit-project'].includes(target.dataset.ext))||target.dataset.modal==='project')){
-    onPortfolioAction(target);return;
+  if(section==='portfolio'){
+   const c=typeof company==='function'?company():null;
+   if(c?._real&&portfolioWorkflowAction(target,c))return;
+   if((['new-message','reply-message','edit-project'].includes(target.dataset.ext))||target.dataset.modal==='project'){onPortfolioAction(target);return;}
   }
   const m='Esta ação visual pertence ao protótipo do ZIP. Nenhuma alteração foi gravada. Use somente operações reais disponibilizadas pela API.';
   if(typeof toast==='function')try{toast(m,'warn');return;}catch{}
