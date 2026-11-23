@@ -116,7 +116,7 @@ function makeOverview(companies,metrics,ranked){
    publicadas:n(metrics?.published),metaPublicadas:null,
    indiceMedio:{valor:number(metrics?.evaluation?.average),variacao:null}
   },
-  serie,trilhas,trilhaSerie,dimensoes,etapas:[],avaliacoesPendentes:pend,ranking,
+  serie,trilhas,trilhaSerie,dimensoes:dim,etapas:[],avaliacoesPendentes:pend,ranking,
   atividades:companies.filter(c=>date(c.date)).sort((a,b)=>date(b.date).localeCompare(date(a.date))).slice(0,6)
   .map(c=>({titulo:c.name,detalhe:c.evaluationLabel||status(c.state),quando:date(c.date),tipo:'ok'})),
   configuracao:{regras:{},dispensadas:[]}
