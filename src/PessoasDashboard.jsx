@@ -24,7 +24,7 @@ export default function PessoasDashboard({session,onRefresh}) {
  const [revision,setRevision]=useState(0);
  const [focusName,setFocusName]=useState('');
  const rights=useMemo(()=>new Set((session.capabilities||[]).filter(c=>c.context==='INTERNAL').map(c=>c.action)),[session.capabilities]);
- const tabs=sections.filter(([, , ,permission])=>rights.has(permission));
+ const tabs=sections.filter(([id, , ,permission])=>id==='grants' ? ['role.grant','account.status','account.sessions.revoke'].some(right=>rights.has(right)) : rights.has(permission));
  const view=tabs.some(([id])=>id===tab)?tab:tabs[0]?.[0];
  const can=key=>rights.has(key);
  useEffect(()=>{
