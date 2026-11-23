@@ -602,7 +602,7 @@ function applyPortfolio(items){
    vertical:verticalOf(s)||'V0',city:s.city||'Não informado',rep:'Não informado',
    analyst:s.responsible||'Não atribuído',joined:date(s.date)||date(s.created_at)||'',
    origin:s.campaignOrigin||'Cadastro no ADTIS',completeness:null,
-   status:'Sem acompanhamento iniciado',evalStatus:hasResult?'Publicada':status(s.state),
+   status:'Não informado',evalStatus:hasResult?'Publicada':status(s.state),
    evals:hasResult&&[notes.maturity,notes.alignment,notes.readiness].every(Number.isFinite)
     ?[{date:date(s.disecPublished.publishedAt),maturity:notes.maturity,
        align:notes.alignment,ready:notes.readiness,score:number(r.final),route:r.status,version:'DISEC v'+s.disecPublished.methodVersion,status:'Publicada'}]:[],
@@ -666,7 +666,7 @@ function projectWorkflow(planData,docData,timelineData,people){
  for(const p of source)if(p.created_at)events.push({id:'plan:'+p.id,date:date(p.created_at),title:p.title,type:'Plano',detail:p.reason||'',author:owner(p.owner_id),source:'Plano registrado',status:planLabels[p.state]||p.state,_real:true});
  for(const i of interactions)if(i.created_at)events.push({id:'interaction:'+i.id,date:date(i.created_at),title:i.kind,type:'Interação',detail:i.body,author:owner(i.actor_id),source:'Registro de relacionamento',status:'Registrada',_real:true});
  const evidenceRecords=[...docs.flatMap(d=>d.evidence.map(a=>({id:a.id,name:a.name,category:'Documento',status:d.status,date:date(a.created_at)||d.date,version:d.version,parentId:d.id,_real:true}))),...tasks.flatMap(t=>t.evidence.map(a=>({id:a.id,name:a.name,category:'Atividade',status:t.status,date:t.created,version:'Arquivo registrado',parentId:t.id,_real:true})))];
- return {plans,tasks,docs,meetings,notes,events,evidenceRecords,status:source.some(p=>p.state==='ACTIVE')?'Ativo':source.length?'Encerrado':'Sem acompanhamento iniciado'};
+ return {plans,tasks,docs,meetings,notes,events,evidenceRecords,status:!planData?'Não informado':source.some(p=>p.state==='ACTIVE')?'Ativo':source.length?'Encerrado':'Sem acompanhamento iniciado'};
 }
 function projectPublishedHistory(rows){
  return list(rows).filter(r=>r.published_at&&r.result?.complete===true&&number(r.result.final)!==null&&['maturity','alignment','readiness'].every(k=>number(r.result.notes?.[k])!==null)).map(r=>({
@@ -714,14 +714,14 @@ async function loadCompanyRelationship(){
  Object.assign(selected,model);
  selected._people=list(people?.items);
  selected._engagement=engagement||null;
- selected._workflowLoaded=true;
+ selected._workflowLoaded=true;selected._workflowError=null;
  selected._readAccess={plans:Boolean(plans),docs:Boolean(docs),timeline:Boolean(timeline),history:Boolean(history),messages:Boolean(messages),projects:Boolean(opportunities),engagement:Boolean(engagement)};
  if(history)selected.evals=projectPublishedHistory(history.items);
  if(typeof renderDetail==='function')renderDetail();else if(typeof renderTab==='function')renderTab();
 }
 async function refreshSelected(){
  try{await loadCompanyRelationship();}
- catch(ex){if(typeof toast==='function')toast(ex.message,'warn');}
+ catch(ex){const c=typeof company==='function'?company():null;if(c?._real){c._workflowError=ex.message;if(typeof renderTab==='function')renderTab();}if(typeof toast==='function')toast(ex.message,'warn');}
 }
 function editRealRecord(title,fields,action){
  const dlg=document.createElement('dialog');dlg.setAttribute('aria-label',title);
@@ -833,8 +833,8 @@ function portfolioWorkflowAction(target,c){
  const noPlan=()=>{if(!list(c.plans).some(p=>p.serverState==='ACTIVE')){toast('Crie um plano ativo para esta empresa antes de continuar.','warn');return true;}return false;};
  if(d.complete||d.editTask){const t=list(c.tasks).find(t=>t.id===(d.complete||d.editTask));if(t)portfolioTask(c,t);return true;}
  if(d.doc||ext==='review-evidence'){
-  const id=d.doc||String(d.id||'').split('|')[1],record=list(c.docs).find(x=>x.id===id);
-  if(record)portfolioDocument(c,record);else toast('Abra a solicitação documental vinculada.','warn');return true;
+  const id=d.doc||d.id,evidence=list(c.evidenceRecords).find(x=>x.id===id),record=list(c.docs).find(x=>x.id===id||x.id===evidence?.parentId);
+  if(record)portfolioDocument(c,record);else {const task=list(c.tasks).find(x=>x.id===evidence?.parentId);if(task)portfolioTask(c,task);else toast('Abra a solicitação documental vinculada.','warn');}return true;
  }
  if(ext==='edit-meeting'){const m=list(c.meetings).find(x=>x.id===d.id);if(m)portfolioMeeting(c,m);return true;}
  if(modal==='new-plan'){
@@ -980,6 +980,8 @@ function peopleLiveAction(target){
 
 }
 
+window.adtisPortfolioActionReal=dataset=>{const c=typeof company==='function'?company():null;if(!c?._real)return false;return Boolean(portfolioWorkflowAction({dataset},c));};
+window.adtisRefreshPortfolioReal=refreshSelected;
 function blockSyntheticWrites(){
  if(section==='overview'||syntheticEventsRegistered)return;
  syntheticEventsRegistered=true;
@@ -1065,10 +1067,10 @@ async function start(reload){
    if(!portfolioEventsRegistered){
     portfolioEventsRegistered=true;
     document.addEventListener('click',event=>{
-     if(event.target.closest('[data-open-company],[data-tab]'))setTimeout(refreshSelected,30);
+     if(event.target.closest('[data-open-company]'))setTimeout(refreshSelected,30);
     });
    }
-   if(location.hash.startsWith('#empresa/'))setTimeout(refreshSelected,30);
+   if(location.hash.startsWith('#empresa/')){const id=decodeURIComponent(location.hash.slice(9));if(typeof openCompany==='function'&&typeof company==='function'&&!company()?._real){openCompany(id);}else setTimeout(refreshSelected,30);}
   }
   document.getElementById('adtis-live-veil')?.remove();
   if(!companies.length && !root && section!=='people')emptyReal('Nenhuma empresa cadastrada neste ambiente.');
