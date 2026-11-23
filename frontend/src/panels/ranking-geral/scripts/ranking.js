@@ -372,8 +372,8 @@ function exportCSV(){
  const arr=filtered();
  const heading=['ID','Empresa','Vertical','Cidade','Responsável','Situação avaliação','Classificação DISEC','Maturidade','Alinhamento','Prontidão','Nota composta','Completude cadastral (%)','Documentos recebidos','Documentos pendentes','Pendências registradas','Atividades atrasadas','Acompanhamento','Última atualização','Próximo encaminhamento'];
  const rows=arr.map(c=>[c.id,c.name,verticalText(c.vertical),c.city,c.analyst,c.evaluation,c.classification||'Sem classificação publicada',c.mat??'Não avaliado',c.align??'Não avaliado',c.ready??'Não avaliado',c.score??'Não avaliado',c.completeness,c.documents,c.docPending,c.pendingCount,c.overdue,c.follow,dateBR(c.last),c.next]);
- const cell=x=>{const value=String(x??'');const safe=/^(?:\\s*[=+\\-@]|[\\t\\r\\n])/.test(value)?"'"+value:value;return '"'+safe.replace(/"/g,'""')+'"'};
- const csv='\\ufeff'+[heading,...rows].map(row=>row.map(cell).join(';')).join('\\r\\n');
+ const cell=x=>{const value=String(x??'');const safe=/^(?:\s*[=+\-@]|[\t\r\n])/.test(value)?"'"+value:value;return '"'+safe.replace(/"/g,'""')+'"'};
+ const csv='\ufeff'+[heading,...rows].map(row=>row.map(cell).join(';')).join('\r\n');
  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});const url=URL.createObjectURL(blob);
  const a=document.createElement('a');a.href=url;a.download='ADTIS2_Ranking_Geral_Dados_Ficticios.csv';a.click();
  setTimeout(()=>URL.revokeObjectURL(url),1000);
