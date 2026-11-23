@@ -66,6 +66,7 @@ test('ranking recupera uma vertical explícita, sem fixar V6 em toda empresa', (
   assert.equal(state.demoCompanies.length, 1);
   assert.equal(state.demoCompanies[0].vertical, 'V4');
   assert.equal(state.demoCompanies[0].realId, 'startup-1');
+  assert.equal(state.demoCompanies[0].id, 'startup-1', 'avoid a fabricated EMP-0001 identifier');
 });
 
 test('setor não reconhecido não vira classificação vertical fictícia', () => {
@@ -88,6 +89,17 @@ test('acompanhamento usa a mesma vertical real do registro empresarial', () => {
   api.applyPortfolio([{ id: 'startup-3', name: 'Inovação Social', vertical: 'V5', sector: 'Social' }]);
   assert.equal(state.companies.length, 1);
   assert.equal(state.companies[0].vertical, 'V5');
+});
+
+test('empresa sem vertical possui estado a classificar suportado pelo Acompanhamento', () => {
+  const { api, state } = bridge({ pathname: '/pages/acompanhamento-360.html' });
+  state.SEED = {};
+  state.companies = [];
+  state.VERTICALS = { V1: ['IFA'] };
+  state.normalizeRecords = rows => rows;
+  api.applyPortfolio([{ id: 'startup-4', name: 'Empresa a classificar', sector: 'Sem classificação' }]);
+  assert.equal(state.companies[0].vertical, 'V0');
+  assert.equal(state.VERTICALS.V0[0], 'A classificar');
 });
 
 test('eventos de bloqueio são registrados somente uma vez por página', () => {
