@@ -297,6 +297,122 @@ function teamChange(id,fields){
  return {path:id?'/api/identity/teams/'+encodeURIComponent(id)+'/members':'/api/identity/teams',body};
 }
 
+
+const identityField=(label,html)=>'<label style="display:grid;gap:5px;font-weight:650">'+esc(label)+html+'</label>';
+const identityInput=(name,value='',type='text',required=true)=>'<input class="control" name="'+esc(name)+'" type="'+esc(type)+'" '+(type==='password'?'autocomplete="'+(name==='password'?'current-password':'new-password')+'"':'value="'+esc(value)+'"')+(required?' required':'')+'>';
+const identityOption=(value,label,selected=false)=>'<option value="'+esc(value)+'"'+(selected?' selected':'')+'>'+esc(label)+'</option>';
+const identitySelect=(name,options)=>'<select class="control" name="'+esc(name)+'">'+options+'</select>';
+const identityPassword=()=>identityField('Confirme sua senha administrativa',identityInput('password','','password'));
+async function identityReauth(password){if(!password)throw Error('Confirme sua senha.');await request('/api/auth/reauthenticate',{method:'POST',body:{password}});}
+function identityDialog(title,html,onSubmit,caption='Confirmar no servidor'){
+ const dlg=document.createElement('dialog');dlg.setAttribute('aria-label',title);
+ dlg.style.cssText='border:1px solid #cde1d6;border-radius:15px;padding:0;max-width:660px;width:calc(100% - 30px);max-height:90vh;overflow:auto;box-shadow:0 18px 45px #0d292545;color:#0d2925;font:14px "Plus Jakarta Sans",system-ui';
+ dlg.innerHTML='<form style="padding:24px;display:grid;gap:14px"><h2 style="margin:0;color:#14574b;font-size:21px">'+esc(title)+'</h2>'+html+
+ '<p role="alert" class="adtis-identity-error" style="color:#a12e2e;margin:0"></p><div style="display:flex;justify-content:flex-end;gap:10px"><button class="btn" type="button" data-identity-cancel>Cancelar</button><button class="btn primary" type="submit">'+esc(caption)+'</button></div></form>';
+ document.body.append(dlg);dlg.addEventListener('close',()=>dlg.remove(),{once:true});
+ dlg.querySelector('[data-identity-cancel]').onclick=()=>dlg.close();
+ dlg.querySelector('form').onsubmit=async ev=>{
+  ev.preventDefault();const form=ev.currentTarget,btn=form.querySelector('[type=submit]'),err=form.querySelector('[role=alert]');
+  if(btn.disabled)return;btn.disabled=true;err.textContent='';
+  try{const result=await onSubmit(new FormData(form));dlg.close();if(result!==false)await start(true);}
+  catch(e){err.textContent=e.message||'Operação recusada pelo servidor.';btn.disabled=false;}
+ };
+ dlg.showModal();return dlg;
+}
+function identityForm(person){
+ const invite=!person;
+ if(!session)return;
+ if(person?.id==='lsnADMIN'){toast('A conta original do Superadmin é protegida.');return;}
+ const draft=invite&&typeof data==='function'?data():{};
+ const roleMap={analista:'ANALISTA',admin:'ADMIN_DELEGADO',gestor:'GESTOR_STARTUP',colaborador:'COLABORADOR'};
+ const role=roleMap[draft.perfil]||'ANALISTA';
+ const team=typeof TEAMS!=='undefined'?TEAMS.find(t=>t.name===draft.equipe&&t.active):null;
+ const info='<p style="color:#4a625d;margin:0">Selecione as permissões oficiais. As escolhas demonstrativas anteriores não serão convertidas automaticamente. '+(invite?'A conta exige aprovação administrativa após a verificação. MFA por aplicativo e inatividade não são configurados por este formulário.':'Esta operação acrescenta uma atribuição; não revoga as anteriores.')+'</p>';
+ const html=info+(invite?identityField('Nome completo',identityInput('fullName',draft.nome||''))+identityField('E-mail',identityInput('login',draft.email||'','email')):'<p>Conta: <strong>'+esc(person.name)+'</strong></p>')+
+ identityField('Perfil',identitySelect('role',Object.entries(identityRoles).map(([v,l])=>identityOption(v,l,v===role)).join('')))+
+ identityField('Empresa do escopo',identitySelect('startupId',identityOption('','ADTIS — contexto interno global')+identityCompanies.map(c=>identityOption(c.id,c.name)).join('')))+
+ identityField('Validade do acesso',identityInput('expiresAt',draft.fim||'','date'))+
+ '<fieldset style="border:1px solid #e1eae6;padding:12px;border-radius:9px"><legend>Permissões oficiais delegáveis</legend><div data-identity-rights style="max-height:210px;overflow:auto;display:grid;gap:6px"></div></fieldset>'+
+ (invite?identityField('Equipe',identitySelect('teamId',identityOption('','Sem equipe')+list(typeof TEAMS!=='undefined'?TEAMS:[]).filter(t=>t.active).map(t=>identityOption(t.id,t.name,t.id===team?.id)).join('')))+
+ identityField('Validade do convite',identitySelect('invitationHours',[[24,'24 horas'],[48,'48 horas'],[72,'3 dias'],[168,'7 dias'],[336,'14 dias']].map(([h,l])=>identityOption(h,l,h===24)).join('')))+
+ identityField('Justificativa administrativa',identityInput('reason',draft.motivo||''))+
+ '<details><summary>Palavra-chave adicional (opcional)</summary>'+identityField('Palavra-chave',identityInput('phrase','','password',false))+identityField('Confirmação',identityInput('confirmation','','password',false))+'</details>':'')+identityPassword();
+ const dlg=identityDialog(invite?'Emitir convite real':'Conceder permissões reais',html,async values=>{
+  const args=Object.fromEntries(values.entries());args.actions=values.getAll('actions');
+  args.expiresAt=args.expiresAt?args.expiresAt+'T23:59:59-03:00':'';
+  args.userId=person?.id;
+  const body=identityPayload(args,session,Date.now(),invite?'invite':'grant');
+  await identityReauth(args.password);
+  const result=await request(invite?'/api/identity/invitations':'/api/identity/grants',{method:'POST',body});
+  if(invite&&result.queued!==true)throw Error('O servidor não confirmou o enfileiramento.');
+  toast(invite?'Convite registrado na fila. A entrega depende do serviço de e-mail.':'Concessão registrada no servidor.');
+ },invite?'Enviar convite':'Conceder acesso');
+ const form=dlg.querySelector('form'),rights=form.querySelector('[data-identity-rights]');
+ function draw(){
+  const context=['GESTOR_STARTUP','COLABORADOR'].includes(form.elements.role.value)?'ENTERPRISE':'INTERNAL',sid=form.elements.startupId.value||null;
+  const eligible=identityCatalog.filter(p=>p[1]===context&&(!sid||p[2]!=='GLOBAL')&&list(session.assignments).some(a=>
+    (a.context===context||a.role==='SUPERADMIN')&&(!a.startupId||a.startupId===sid)&&a.role!=='COLABORADOR'&&list(a.actions).includes(p[0])));
+  rights.innerHTML=eligible.map(p=>'<label style="display:flex;align-items:center;gap:7px"><input type="checkbox" name="actions" value="'+esc(p[0])+'"> <span>'+esc(p[0])+(p[3]?' · sensível':'')+'</span></label>').join('')||'<span>Nenhuma permissão disponível neste contexto.</span>';
+ }
+ form.elements.role.onchange=draw;form.elements.startupId.onchange=draw;draw();
+}
+function grantManager(person){
+ if(!person?._real)return;
+ if(person.id==='lsnADMIN'){toast('A conta original do Superadmin é protegida.');return;}
+ const rows=list(person.assignments);
+ const html='<p>Conta: <strong>'+esc(person.name)+'</strong>. Atribuições registradas, inclusive históricas. O servidor determina a efetividade.</p>'+
+ rows.map(a=>'<div style="border:1px solid #e1eae6;border-radius:8px;padding:9px"><strong>'+esc(a.role)+'</strong> · '+esc(a.context)+'<p style="margin:6px 0;overflow-wrap:anywhere">'+esc(list(a.actions).join(', '))+'</p><small>'+esc(a.revokedAt?'Revogada':identityEnd(a.expiresAt)<=Date.now()?'Expirada':'Registrada')+' · '+esc(a.expiresAt||'Sem prazo')+'</small></div>').join('')+
+ identityField('Operação',identitySelect('operation',identityOption('grant','Adicionar nova concessão')+rows.filter(a=>!a.revokedAt&&a.role!=='SUPERADMIN').map(a=>identityOption(a.id,'Revogar '+a.role+' · '+a.id)).join('')))+identityPassword();
+ identityDialog('Gerenciar permissões reais',html,async values=>{
+  const op=values.get('operation');
+  if(op==='grant'){setTimeout(()=>identityForm(person),100);return false;}
+  if(!rows.some(a=>a.id===op&&!a.revokedAt&&a.role!=='SUPERADMIN'))throw Error('Concessão inválida.');
+  await identityReauth(values.get('password'));await request('/api/identity/grants/'+encodeURIComponent(op)+'/revoke',{method:'POST',body:{}});
+  toast('Concessão revogada no servidor.');
+ });
+}
+function teamDialog(team,mode){
+ const members=list(team?.members),eligible=list(typeof USERS!=='undefined'?USERS:[]).filter(u=>u.status==='Ativo'&&!members.some(m=>m.id===u.id));
+ const html=mode==='create'?identityField('Nome da equipe',identityInput('name')):mode==='status'?
+  '<p>Confirme '+(team.active?'a desativação':'a reativação')+' da equipe <strong>'+esc(team.name)+'</strong>. Nenhuma pessoa será excluída; vínculos e permissões não serão automaticamente revogados.</p>':
+  '<p>Equipe: <strong>'+esc(team.name)+'</strong>. Membros: '+esc(members.map(m=>m.name).join(', ')||'Nenhum')+'</p>'+
+  identityField('Operação',identitySelect('operation',identityOption('rename','Renomear equipe')+(team.active?identityOption('add','Incluir membro')+identityOption('remove','Remover membro'):'')))+
+  identityField('Nome',identityInput('name',team.name,'text',false))+
+  identityField('Pessoa a incluir',identitySelect('add',identityOption('','Selecione')+eligible.map(u=>identityOption(u.id,u.name)).join('')))+
+  identityField('Pessoa a remover',identitySelect('remove',identityOption('','Selecione')+members.map(m=>identityOption(m.id,m.name)).join('')));
+ identityDialog(mode==='create'?'Criar equipe real':mode==='status'?'Alterar situação da equipe':'Gerenciar equipe real',html+identityPassword(),async values=>{
+  let change;
+  if(mode==='create')change=teamChange(null,{name:values.get('name')});
+  else if(mode==='status')change=teamChange(team.id,{active:!team.active});
+  else if(values.get('operation')==='rename')change=teamChange(team.id,{name:values.get('name'),active:team.active});
+  else {const add=values.get('operation')==='add',id=values.get(add?'add':'remove');if(!(add?eligible:members).some(m=>m.id===id))throw Error('Selecione um membro válido.');change=teamChange(team.id,{userId:id,active:add});}
+  await identityReauth(values.get('password'));await request(change.path,{method:'POST',body:change.body});
+  toast('Equipe atualizada no servidor.');
+ });
+}
+function inviteManager(){
+ const items=identityInvitations;
+ const html='<p>Convites emitidos no servidor. Enfileirado não significa entregue.</p>'+
+ (items.map(i=>'<div style="padding:10px;border:1px solid #e1eae6;border-radius:8px"><strong>'+esc(i.login)+'</strong><p style="margin:4px 0">'+esc(i.revoked_at?'Revogado':i.consumed_at?'Aceito':Date.parse(i.expires_at)<=Date.now()?'Expirado':i.deliveryState||'Aguardando envio')+' · '+esc(i.expires_at||'')+'</p></div>').join('')||'<p>Nenhum convite disponível.</p>')+
+ identityField('Convite a revogar',identitySelect('id',identityOption('','Selecione')+items.filter(i=>!i.revoked_at&&!i.consumed_at&&Date.parse(i.expires_at)>Date.now()).map(i=>identityOption(i.id,i.login)).join('')))+identityPassword();
+ identityDialog('Convites registrados',html,async values=>{
+  const id=values.get('id');if(!items.some(i=>i.id===id&&!i.revoked_at&&!i.consumed_at&&Date.parse(i.expires_at)>Date.now()))throw Error('Selecione um convite válido.');
+  await identityReauth(values.get('password'));await request('/api/identity/invitations/'+encodeURIComponent(id)+'/revoke',{method:'POST',body:{}});
+  toast('Convite revogado no servidor.');
+ },'Revogar convite');
+}
+function preparePeopleLive(){
+ if(typeof syncTeamChoices==='function')syncTeamChoices();
+ const b=document.getElementById('makeInvite');if(b)b.textContent='Criar convite real';
+ const note=document.querySelector('#pageCreate .summary .smallnote');if(note)note.textContent='A emissão abre revisão com permissões oficiais, aprovação administrativa e confirmação de senha.';
+ const hero=document.querySelector('#pagePeople .n-actions');
+ if(hero&&!document.getElementById('adtis-invites-list')){
+  const button=document.createElement('button');button.id='adtis-invites-list';button.type='button';button.className='btn';button.textContent='Convites registrados';button.onclick=inviteManager;hero.prepend(button);
+ }
+ const desc=document.querySelector('#pagePeople .n-directory-heading .n-sub');if(desc)desc.textContent='Consulte contas reais, vínculos e situações retornadas pelo servidor.';
+ const hint=document.querySelector('#pagePeople .n-callout');if(hint)hint.textContent='Segurança de acesso: alterações de estado e permissões são validadas pelo servidor.';
+}
+
 function applyPeople(accounts,registrations,teams,audit){
  if(typeof USERS==='undefined')return;
  USERS.splice(0,USERS.length,...list(accounts?.items).map(a=>({
@@ -495,7 +611,7 @@ function blockSyntheticWrites(){
   let block=false;
   if(section==='analyses')block=Boolean(target.closest('[data-dir],[data-act],#sv,#cc,#bperm,#bacc,#bout'));
   else if(section==='people'){
-   block=Boolean(target.closest('[data-request],[data-account-action],[data-grants-user],[data-adtis-create-invite],#dialogConfirm,#teamNew,#downloadPeople,#downloadAudit,#teamDelete,#inviteSend,#sendInvite,#makeInvite'))
+   block=Boolean(target.closest('[data-request],[data-account-action],[data-grants-user],[data-adtis-create-invite],#dialogConfirm,#teamNew,#downloadPeople,#downloadAudit,#teamDelete,#inviteSend,#sendInvite,#makeInvite,[data-team],[data-delete-team],#actGrant'))
     ||/(approve|reject|delete|send|create|edit|change|revoke|permission|grant|state)/i.test(action);
   }
   else if(section==='portfolio'){
@@ -509,7 +625,17 @@ function blockSyntheticWrites(){
   }
   if(!block)return;
   event.preventDefault();event.stopImmediatePropagation();
-  if(section==='people' && target.closest('[data-request]')){peopleLiveAction(target);return;}
+  if(section==='people'){
+   if(target.closest('[data-request]')){peopleLiveAction(target);return;}
+   if(session){
+    if(target.id==='makeInvite'){identityForm();return;}
+    if(target.id==='teamNew'){teamDialog(null,'create');return;}
+    const tb=target.closest('[data-team],[data-delete-team]');
+    if(tb){const id=tb.dataset.team||tb.dataset.deleteTeam,t=TEAMS.find(x=>String(x.id)===String(id)&&x._real);if(t)teamDialog(t,tb.dataset.deleteTeam?'status':'manage');return;}
+    const gb=target.closest('[data-grants-user]');
+    if(gb){grantManager(USERS.find(x=>String(x.id)===String(gb.dataset.grantsUser)));return;}
+   }
+  }
   if(section==='portfolio' && ((['new-message','reply-message','edit-project'].includes(target.dataset.ext))||target.dataset.modal==='project')){
     onPortfolioAction(target);return;
   }
@@ -526,14 +652,15 @@ async function start(reload){
   session=s;live=true;window.ADTIS_LIVE=true;
   // Fatal failures do not fall back to fictional records.
   const reads=sourcesFor(section);
-  const [st,met,rank,acct,reg,teams,audit]=await Promise.all([
+  const [st,met,rank,acct,reg,teams,audit,invites]=await Promise.all([
    request('/api/startups'),
    reads.metrics?optional('/api/metrics'):null,
    reads.ranking?optional('/api/v2/ranking'):null,
-   reads.people?optional('/api/identity/accounts?limit=100'):null,
+   reads.people?loadAccounts():null,
    reads.people?optional('/api/identity/registrations'):null,
    reads.people?optional('/api/identity/teams'):null,
-   reads.people?optional('/api/audit-events'):null
+   reads.people?optional('/api/audit-events'):null,
+   reads.people?optional('/api/identity/invitations'):null
   ]);
   const companies=list(st.items);
   document.getElementById('adtis-real-empty')?.remove();
@@ -550,7 +677,7 @@ async function start(reload){
   }
   else if(section==='people'){
    if(!acct)throw Error('Gestão de Pessoas requer permissão de leitura de contas.');
-   applyPeople(acct,reg,teams,audit);
+   identityCompanies=companies;identityInvitations=list(invites?.items);applyPeople(acct,reg,teams,audit);preparePeopleLive();
   }
   else if(section==='portfolio'){
    applyPortfolio(companies);
