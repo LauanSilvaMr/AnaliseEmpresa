@@ -1,6 +1,7 @@
 import { createDeliveryWorker } from './delivery-secrets.mjs';
 import { createSmtpTransport } from './smtp.mjs';
 import { createResendTransport } from './integrations/resend.mjs';
+import { createBrevoTransport } from './integrations/brevo.mjs';
 export function persistentDeliveryWorker({query,key,origin,transport}) {
   return async () => {
   let claimed;
@@ -22,6 +23,8 @@ export function configuredDeliveryWorker(query, environment = process.env) {
       apiKey: environment.RESEND_API_KEY,
       from: environment.RESEND_FROM,
     });
+  } else if (provider === 'brevo') {
+    transport = createBrevoTransport({apiKey:environment.BREVO_API_KEY,fromEmail:environment.BREVO_FROM_EMAIL,fromName:environment.BREVO_FROM_NAME||'ADTIS'});
   } else if (provider === 'smtp') {
     transport = createSmtpTransport({
       host: environment.SMTP_HOST,

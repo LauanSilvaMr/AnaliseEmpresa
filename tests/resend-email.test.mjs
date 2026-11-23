@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createResendTransport } from "../server/integrations/resend.mjs";
+import { createBrevoTransport, brevoIdempotencyKey } from "../server/integrations/brevo.mjs";
 import { configuredDeliveryWorker } from "../server/delivery-worker.mjs";
 
 const key = "re_" + "a".repeat(32);
@@ -36,6 +37,8 @@ test("transport calls the real Resend API contract with provider deduplication",
   assert.match(payload.text,/00412837/);
   assert.ok(payload.text.includes(details.url));
   assert.equal(payload.subject,details.subject);
+  assert.match(payload.html,/ADTIS 2\.0/);
+  assert.match(payload.html,/00412837/);
 });
 
 test("rejects missing credentials, unverified address shape and malicious input", async () => {
@@ -72,4 +75,33 @@ test("real delivery worker refuses missing API key and unsupported providers", (
     APP_ORIGIN:"https://adtis.example.org",ADTIS_DELIVERY_KEY:"1".repeat(64),
   });
   assert.equal(typeof worker,"function");
+});
+
+test('Brevo sends branded verification mail with stable provider idempotency key',async()=>{
+ const calls=[],apiKey='synthetic-test-key-no-network';
+ const send=createBrevoTransport({apiKey,fromEmail:'acesso@example.com',fromName:'ADTIS',fetchImpl:async(url,options)=>{calls.push({url,options});return {ok:true,status:201,json:async()=>({messageId:'<synthetic@example.com>'})};}});
+ assert.deepEqual(await send(details),{accepted:true});assert.deepEqual(await send(details),{accepted:true});
+ assert.equal(calls[0].url,'https://api.brevo.com/v3/smtp/email');assert.equal(calls[0].options.headers['api-key'],apiKey);assert.equal(calls[0].options.redirect,'error');
+ const body=JSON.parse(calls[0].options.body),second=JSON.parse(calls[1].options.body);
+ assert.deepEqual(body.sender,{email:'acesso@example.com',name:'ADTIS'});assert.deepEqual(body.to,[{email:details.to}]);assert.equal(body.subject,details.subject);
+ assert.match(body.htmlContent,/00412837/);assert.match(body.headers.idempotencyKey,/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/);
+ assert.equal(body.headers.idempotencyKey,second.headers.idempotencyKey);assert.notEqual(brevoIdempotencyKey(dedupe),brevoIdempotencyKey('b'.repeat(64)));
+});
+test('Brevo does not leak secrets or mark malformed or rejected requests accepted',async()=>{
+ const apiKey='synthetic-test-key-no-network',fromEmail='acesso@example.com';
+ assert.throws(()=>createBrevoTransport({apiKey:'',fromEmail}),/BREVO_API_KEY_REQUIRED/);
+ assert.throws(()=>createBrevoTransport({apiKey,fromEmail:'localhost'}),/BREVO_FROM_REQUIRED/);
+ const fake=result=>createBrevoTransport({apiKey,fromEmail,fetchImpl:async()=>result});
+ await assert.rejects(fake({ok:false,json:async()=>({code:'unauthorized',message:apiKey})})(details),e=>e.message==='BREVO_DELIVERY_REJECTED');
+ await assert.rejects(fake({ok:true,json:async()=>({})})(details),/BREVO_RESPONSE_INVALID/);
+ await assert.rejects(fake({ok:false,json:async()=>({code:'duplicate_parameter',message:'duplicate contact'})})(details),/BREVO_DELIVERY_REJECTED/);
+ assert.deepEqual(await fake({ok:false,json:async()=>({code:'duplicate_parameter',message:'idempotency key already processed'})})(details),{accepted:true});
+ const network=createBrevoTransport({apiKey,fromEmail,fetchImpl:async()=>{throw Error(apiKey);}});
+ await assert.rejects(network(details),e=>e.message==='BREVO_NETWORK_FAILURE');
+ await assert.rejects(network({...details,url:'http://evil.example.org/x'}),/INVALID_VERIFICATION_EMAIL/);
+});
+test('Brevo is an explicitly selectable real delivery provider',async()=>{
+ assert.throws(()=>configuredDeliveryWorker(async()=>{},{EMAIL_PROVIDER:'brevo',BREVO_FROM_EMAIL:'acesso@example.com'}),/BREVO_API_KEY_REQUIRED/);
+ const worker=configuredDeliveryWorker(async()=>({rows:[{item:null}]}),{EMAIL_PROVIDER:'brevo',BREVO_API_KEY:'synthetic-test-key-no-network',BREVO_FROM_EMAIL:'acesso@example.com',APP_ORIGIN:'https://adtis.example.org',ADTIS_DELIVERY_KEY:'1'.repeat(64)});
+ assert.equal(await worker(),false);
 });
