@@ -6,9 +6,9 @@
  */
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { cp, mkdir, mkdtemp, readdir, rename, rm, stat } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, readFile, rename, rm, stat } from "node:fs/promises";
 import { resolve, join, sep } from "node:path";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 const repo = resolve(import.meta.dirname, "..");
 const archive = process.argv[2] && resolve(process.argv[2]);
@@ -30,6 +30,9 @@ try {
         name.split("/").some(part => part === ".." || part === ".")) ||
       !names.includes(rootPrefix + "index.html"))
     throw Error("Arquivo ZIP não corresponde ao pacote ADTIS 2.0 aprovado.");
+  const checksum = createHash("sha256").update(await readFile(archive)).digest("hex");
+  if (checksum !== "600a41ef680c89497f05753fb1b05ec247e39160b144cce55f5634c4665a5629")
+    throw Error("O ZIP enviado difere da versão corrigida que foi aprovada neste chat.");
   const zipStats = await stat(archive);
   if (zipStats.size > 20 * 1024 * 1024)
     throw Error("Arquivo ZIP acima do limite de 20 MB.");
