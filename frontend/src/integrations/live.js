@@ -72,7 +72,7 @@ function verticalOf(...records){
   if(!record||typeof record!=='object')continue;
   for(const value of [record.vertical,record.verticalCode,record.profile?.vertical,record.sector]){
    if(typeof value!=='string')continue;
-   const text=value.trim().toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'');
+   const text=value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
    if(/^v[1-6]$/.test(text))return text.toUpperCase();
    if(Object.hasOwn(verticalAliases,text))return verticalAliases[text];
   }
