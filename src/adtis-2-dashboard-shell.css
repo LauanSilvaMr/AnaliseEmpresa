@@ -1,0 +1,191 @@
+/* ADTIS 2.0 — substituição da composição dos dashboards, mantendo controles React.
+ * Referência: os cinco dashboards integrados do novo layout aprovado.
+ * A navegação e todas as ações continuam delegadas aos componentes originais. */
+
+.adtis-new-dashboard-shell {
+  --adtis-sidebar-width: 266px;
+  --adtis-bg: #f1f5f3;
+  --adtis-line: #e1eae6;
+  --adtis-green: #14574b;
+  --adtis-ink: #0d2925;
+  --adtis-muted: #4a625d;
+  background: var(--adtis-bg);
+  min-height: 100vh;
+}
+
+.adtis-new-dashboard-shell .sidebar {
+  width: var(--adtis-sidebar-width);
+  padding: 24px 15px 16px;
+  background: #fff;
+  border-right: 1px solid var(--adtis-line);
+  box-shadow: 4px 0 20px rgba(7, 48, 39, .025);
+}
+.adtis-new-dashboard-shell .main-shell { margin-left: var(--adtis-sidebar-width); min-width: 0; }
+.adtis-new-dashboard-shell .adtis-sidebar-brand {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 5px 5px 17px; margin-bottom: 18px; border-bottom: 1px solid var(--adtis-line);
+}
+.adtis-new-dashboard-shell .adtis-sidebar-brand .brand { min-width: 0; overflow: hidden; }
+.adtis-new-dashboard-shell .adtis-sidebar-collapse {
+  width: 36px; min-width: 36px; height: 36px; border: 1px solid #d2e2da;
+  display: grid; place-items: center; color: var(--adtis-green); border-radius: 10px;
+  background: #f6faf8;
+}
+.adtis-new-dashboard-shell .adtis-sidebar-collapse:hover { background: #e5f2eb; }
+.adtis-new-dashboard-shell .sidebar > nav {
+  flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden;
+  scrollbar-color: #b8d2c5 transparent; scrollbar-width: thin;
+  padding-right: 2px; padding-bottom: 15px;
+}
+.adtis-new-dashboard-shell .nav-group { margin-bottom: 22px; }
+.adtis-new-dashboard-shell .nav-group > p { margin: 0 0 9px; padding: 0 14px; font-weight: 800; }
+.adtis-new-dashboard-shell .nav-item {
+  min-height: 44px; gap: 11px; border-radius: 11px; font-size: 13.1px; font-weight: 650;
+  color: #365b53; padding: 10px 12px; white-space: normal;
+}
+.adtis-new-dashboard-shell .nav-item.active {
+  color: #14574b; background: #e0f1e8; box-shadow: inset 3px 0 #14574b;
+  font-weight: 800;
+}
+.adtis-new-dashboard-shell .nav-item:hover:not(.active) { background: #f1f7f3; }
+.adtis-new-dashboard-shell .nav-item svg { width: 19px; height: 19px; }
+.adtis-new-dashboard-shell .sidebar-bottom {
+  padding: 10px 0 0; background: #fff; border-top: 1px solid var(--adtis-line);
+}
+.adtis-new-dashboard-shell .sidebar-user { padding: 14px 4px 3px; }
+.adtis-new-dashboard-shell .sidebar-user strong { font-size: 12.5px; }
+.adtis-new-dashboard-shell .sidebar-user > div > span { font-size: 11.5px; }
+
+.adtis-new-dashboard-shell.adtis-is-collapsed { --adtis-sidebar-width: 79px; }
+.adtis-new-dashboard-shell.adtis-is-collapsed .sidebar { padding-inline: 10px; }
+.adtis-new-dashboard-shell.adtis-is-collapsed .adtis-sidebar-brand { flex-direction: column; padding-bottom: 14px; }
+.adtis-new-dashboard-shell.adtis-is-collapsed .brand { height: 32px; width: 48px; justify-content: center; }
+.adtis-new-dashboard-shell.adtis-is-collapsed .brand-logo-wordmark,
+.adtis-new-dashboard-shell.adtis-is-collapsed .nav-group > p,
+.adtis-new-dashboard-shell.adtis-is-collapsed .nav-item > span:not(.active-dot),
+.adtis-new-dashboard-shell.adtis-is-collapsed .nav-item > b,
+.adtis-new-dashboard-shell.adtis-is-collapsed .sidebar-bottom .help-link,
+.adtis-new-dashboard-shell.adtis-is-collapsed .sidebar-user > div,
+.adtis-new-dashboard-shell.adtis-is-collapsed .sidebar-user > .online-dot { display: none !important; }
+.adtis-new-dashboard-shell.adtis-is-collapsed .nav-group { border-bottom: 1px solid var(--adtis-line); padding-bottom: 11px; margin-bottom: 12px; }
+.adtis-new-dashboard-shell.adtis-is-collapsed .nav-item { display: flex; justify-content: center; min-height: 48px; padding: 11px; }
+.adtis-new-dashboard-shell.adtis-is-collapsed .sidebar-user { justify-content: center; }
+.adtis-new-dashboard-shell.adtis-is-collapsed .nav-item.active { box-shadow: inset 0 -3px #14574b; }
+
+.adtis-new-dashboard-shell .topbar {
+  position: sticky; top: 0; z-index: 25; min-height: 72px; height: auto;
+  background: #fff; border-bottom: 1px solid var(--adtis-line);
+  padding: 12px clamp(20px, 2.5vw, 46px); flex-wrap: wrap;
+}
+.adtis-new-dashboard-shell .breadcrumb { font-size: 13px; gap: 11px; }
+.adtis-new-dashboard-shell .breadcrumb > strong { font-size: 13px; font-weight: 800; }
+.adtis-new-dashboard-shell .top-actions { gap: 11px; flex-wrap: wrap; }
+
+.adtis-new-dashboard-shell .adtis-premium-content {
+  max-width: none; width: 100%; margin: 0; min-width: 0;
+  padding: clamp(24px, 2.5vw, 38px) clamp(20px, 3vw, 52px) 42px;
+}
+.adtis-new-dashboard-shell .adtis-premium-heading {
+  display: flex; align-items: center; justify-content: space-between; gap: 18px;
+  border-bottom: 1px solid var(--adtis-line); padding-bottom: 22px; margin-bottom: 23px;
+}
+.adtis-new-dashboard-shell .adtis-premium-heading h1 {
+  font-size: clamp(26px, 2.4vw, 37px); font-weight: 800; letter-spacing: -.045em;
+  color: var(--adtis-ink); line-height: 1.13; margin-top: 7px;
+}
+.adtis-new-dashboard-shell .adtis-premium-heading p {
+  font-size: 14px; max-width: 780px; line-height: 1.7; margin-top: 9px;
+}
+.adtis-new-dashboard-shell .heading-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; }
+.adtis-new-dashboard-shell .connection-banner {
+  display: inline-flex; border-radius: 10px; border: 1px solid #d4e8de;
+  margin-bottom: 23px; padding: 10px 14px; font-size: 12px;
+}
+.adtis-new-dashboard-shell .publication-bar { margin-bottom: 21px; background: #f9fcfa; border: 1px solid #dce9e2; border-radius: 11px; }
+.adtis-new-dashboard-shell .card { border: 1px solid #dce9e2; border-radius: 15px; box-shadow: 0 8px 26px rgba(6, 57, 43, .045); }
+
+/* Visão Geral */
+.adtis-dashboard-overview .stats-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.adtis-dashboard-overview .stat { border-radius: 15px; padding: 21px; border: 1px solid #dce8e1; background: #fff; box-shadow: 0 5px 19px rgba(8, 64, 48, .045); }
+.adtis-dashboard-overview .stat-value { font-size: clamp(25px, 2.4vw, 40px); color: var(--adtis-ink); }
+.adtis-dashboard-overview .charts-grid { gap: 16px; }
+.adtis-dashboard-overview .lower-grid { gap: 18px; }
+.adtis-dashboard-overview .journey-step { border-radius: 10px; }
+
+/* Central de Análises */
+.adtis-dashboard-analyses .kanban {
+  display: grid; grid-template-columns: repeat(3, minmax(230px, 1fr)); gap: 15px; align-items: stretch;
+}
+.adtis-dashboard-analyses .kanban-column {
+  background: #fff; border: 1px solid #dce9e2; border-radius: 14px; padding: 16px;
+  box-shadow: 0 5px 18px rgba(8, 64, 48, .04);
+}
+.adtis-dashboard-analyses .kanban-card {
+  background: #f8fbf9; border: 1px solid #e0eae4; border-radius: 10px;
+  padding: 16px; margin-top: 12px; transition: border-color .16s,transform .16s;
+}
+.adtis-dashboard-analyses .kanban-card:hover { border-color: #79b69e; transform: translateY(-1px); }
+.adtis-dashboard-analyses .kanban-card h3 { font-size: 14px; }
+.adtis-dashboard-analyses .workbench-toolbar { background: #fff; border-radius: 12px; padding: 15px; border: 1px solid var(--adtis-line); }
+
+/* Ranking Geral */
+.adtis-dashboard-ranking .listing-card {
+  overflow: visible; background: #fff; border: 1px solid #d6e6de; border-radius: 16px;
+}
+.adtis-dashboard-ranking .listing-title { padding: 23px 24px 16px; border-bottom: 1px solid #e1eae6; }
+.adtis-dashboard-ranking .listing-title h2 { font-size: 21px; }
+.adtis-dashboard-ranking .listing-card :is(.workbench-toolbar,.ranking-tools) { padding: 15px; }
+.adtis-dashboard-ranking table { width: 100%; }
+.adtis-dashboard-ranking th { background: #f5f9f7; font-size: 12px; color: #365b53; padding: 16px; }
+.adtis-dashboard-ranking td { padding: 16px; vertical-align: middle; }
+.adtis-dashboard-ranking tr:hover td { background: #f7fbf9; }
+.adtis-dashboard-ranking .comparison-tray { border-radius: 12px; box-shadow: 0 8px 23px #124f4110; }
+
+/* Gestão de Pessoas — manutenção integral dos formulários, tabelas e permissões. */
+.adtis-dashboard-people .criterion-editor > .card-heading { padding: 23px 24px; background: #f9fcfa; border-bottom: 1px solid var(--adtis-line); }
+.adtis-dashboard-people .criterion-editor > .card-heading h2 { font-size: 20px; }
+.adtis-dashboard-people .criterion-editor { padding-bottom: 22px; }
+.adtis-dashboard-people .criterion-editor > :is(form, section, .table-scroll, details, label) {
+  margin-inline: 22px; margin-block: 14px;
+}
+.adtis-dashboard-people .criterion-editor > form {
+  padding: 20px; border: 1px solid #dce9e2; border-radius: 13px; background: #fbfdfc;
+}
+.adtis-dashboard-people .criterion-editor > form h3 { color: var(--adtis-green); font-size: 16px; margin-bottom: 12px; }
+.adtis-dashboard-people .criterion-editor > .table-scroll { border: 1px solid var(--adtis-line); border-radius: 12px; }
+.adtis-dashboard-people .criterion-editor > .table-scroll table { min-width: 780px; }
+
+/* Scope and response: never rely on visibility to grant a permission. */
+@media (max-width: 1480px) {
+  .adtis-dashboard-overview .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .adtis-dashboard-analyses .kanban { grid-template-columns: repeat(2, minmax(260px, 1fr)); }
+}
+@media (max-width: 1000px) {
+  .adtis-new-dashboard-shell { --adtis-sidebar-width: 224px; }
+  .adtis-new-dashboard-shell .topbar { padding-inline: 22px; }
+  .adtis-dashboard-analyses .kanban { grid-template-columns: 1fr; }
+}
+@media (max-width: 768px) {
+  .adtis-new-dashboard-shell, .adtis-new-dashboard-shell.adtis-is-collapsed { --adtis-sidebar-width: 0px; }
+  .adtis-new-dashboard-shell .main-shell { margin-left: 0; }
+  .adtis-new-dashboard-shell .sidebar { width: min(300px, 88vw); padding: 20px 14px; }
+  .adtis-new-dashboard-shell.adtis-is-collapsed .sidebar { width: min(300px, 88vw); }
+  .adtis-new-dashboard-shell.adtis-is-collapsed .nav-group > p,
+  .adtis-new-dashboard-shell.adtis-is-collapsed .nav-item > span:not(.active-dot),
+  .adtis-new-dashboard-shell.adtis-is-collapsed .sidebar-user > div { display: block !important; }
+  .adtis-new-dashboard-shell.adtis-is-collapsed .nav-item { justify-content: flex-start; }
+  .adtis-new-dashboard-shell .adtis-sidebar-collapse { display: none; }
+  .adtis-new-dashboard-shell .adtis-premium-content { padding: 21px 15px 36px; }
+  .adtis-new-dashboard-shell .adtis-premium-heading { align-items: start; flex-direction: column; }
+  .adtis-new-dashboard-shell .heading-actions { width: 100%; }
+  .adtis-dashboard-people .criterion-editor > :is(form, section, .table-scroll, details, label) { margin-inline: 12px; }
+}
+@media (max-width: 560px) {
+  .adtis-dashboard-overview .stats-grid { grid-template-columns: 1fr; }
+  .adtis-new-dashboard-shell .top-actions .demo-indicator { display: none; }
+  .adtis-new-dashboard-shell .adtis-premium-heading h1 { font-size: 25px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .adtis-new-dashboard-shell *, .adtis-new-dashboard-shell *::before,
+  .adtis-new-dashboard-shell *::after { animation-duration: .01ms !important; scroll-behavior: auto !important; }
+}
