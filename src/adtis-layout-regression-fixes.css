@@ -66,3 +66,31 @@
     z-index: 35;
   }
 }
+
+/* Em telas móveis a navegação fica fora do fluxo; não usamos grid de colunas
+   do layout legado, pois seus tracks implícitos reduzem o main a largura zero. */
+@media(max-width:768px) {
+  .adtis-new-dashboard-shell {
+    display: block !important;
+    width: 100%;
+    max-width: 100vw;
+  }
+  .adtis-new-dashboard-shell .sidebar-column {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 0 !important;
+    height: 0;
+    z-index: 40;
+  }
+  .adtis-new-dashboard-shell .main-shell {
+    display: flex;
+    flex-direction: column;
+    width: 100% !important;
+    min-width: 0;
+    margin-left: 0 !important;
+  }
+  .adtis-new-dashboard-shell .unified-footer {
+    width: 100%;
+  }
+}
