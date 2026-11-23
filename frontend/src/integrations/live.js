@@ -424,7 +424,7 @@ function blockSyntheticWrites(){
   let block=false;
   if(section==='analyses')block=Boolean(target.closest('[data-dir],[data-act],#sv,#cc,#bperm,#bacc,#bout'));
   else if(section==='people'){
-   block=Boolean(target.closest('[data-request],[data-account-action],[data-grants-user],[data-adtis-create-invite],#dialogConfirm,#teamNew,#downloadPeople,#downloadAudit,#teamDelete,#inviteSend,#sendInvite'))
+   block=Boolean(target.closest('[data-request],[data-account-action],[data-grants-user],[data-adtis-create-invite],#dialogConfirm,#teamNew,#downloadPeople,#downloadAudit,#teamDelete,#inviteSend,#sendInvite,#makeInvite'))
     ||/(approve|reject|delete|send|create|edit|change|revoke|permission|grant|state)/i.test(action);
   }
   else if(section==='portfolio'){
