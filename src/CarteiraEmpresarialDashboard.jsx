@@ -1,9 +1,9 @@
 import React,{useMemo,useState} from 'react';
-import {ArrowRight,BarChart3,Building2,CalendarClock,CheckCircle2,ChevronLeft,ChevronRight,ClipboardList,Download,FileText,Filter,Search,ShieldCheck,SlidersHorizontal} from 'lucide-react';
+import {ArrowRight,BarChart3,Building2,CalendarClock,CheckCircle2,ChevronLeft,ChevronRight,ClipboardList,Download,FileText,Filter,Search,ShieldCheck,SlidersHorizontal,RefreshCw} from 'lucide-react';
 import {downloadCsv} from './csv.js';
 
 const names={EM_TRIAGEM:'Triagem',EM_AUDITORIA:'Auditoria',EM_REVISAO:'Revisão humana',CONCLUIDA:'Concluída',PUBLICADA:'Publicada',REPROVADA_TRIAGEM:'Reprovada em triagem'};
-export default function CarteiraEmpresarialDashboard({portfolio,query,setQuery,loading,onOpen,onNavigate,can=()=>false}){
+export default function CarteiraEmpresarialDashboard({portfolio,query,setQuery,loading,onOpen,onNavigate,onRefresh,refreshing=false,can=()=>false}){
  const [stage,setStage]=useState('');
  const [classification,setClassification]=useState('all');
  const [sort,setSort]=useState('name');
@@ -40,7 +40,7 @@ export default function CarteiraEmpresarialDashboard({portfolio,query,setQuery,l
      <article><span><ShieldCheck size={18}/>Sem responsável informado</span><strong>{unassigned}</strong><small>Verificar atribuição da carteira</small></article>
    </section>
    <section className="adtis-carteira-section" id="adtis-companies">
-     <div className="adtis-carteira-heading"><div><span>VISÃO COMPLETA</span><h3>Carteira de empresas</h3><p>Encontre, filtre e abra o diagnóstico individual de qualquer empresa autorizada.</p></div><button type="button" className="button secondary" onClick={csv} disabled={!rows.length}><Download size={16}/> Exportar seleção CSV</button></div>
+     <div className="adtis-carteira-heading"><div><span>VISÃO COMPLETA</span><h3>Carteira de empresas</h3><p>Encontre, filtre e abra o diagnóstico individual de qualquer empresa autorizada.</p></div><div className="adtis-carteira-header-actions">{onRefresh&&<button type="button" className="button secondary" onClick={onRefresh} disabled={refreshing}><RefreshCw size={16}/> Atualizar carteira</button>}<button type="button" className="button secondary" onClick={csv} disabled={!rows.length}><Download size={16}/> Exportar seleção CSV</button></div></div>
      <div className="adtis-carteira-filters">
        <label><Search size={18}/><input value={query} onChange={e=>{setQuery(e.target.value);setPage(1);}} aria-label="Pesquisar empresas" placeholder="Buscar empresa, setor ou responsável..."/></label>
        <label><Filter size={17}/><select value={stage} onChange={e=>{setStage(e.target.value);setPage(1);}} aria-label="Filtrar etapa"><option value="">Todas as etapas</option>{stageList.map(st=><option key={st} value={st}>{names[st]||st}</option>)}</select></label>
