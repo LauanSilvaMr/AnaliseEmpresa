@@ -1,0 +1,27 @@
+.adtis-workspace.adtis-is-collapsed .adtis-sidebar .adtis-nav-item{
+  width:100%!important;
+  height:46px!important;
+  min-height:46px!important;
+  border-radius:11px!important;
+  padding:0!important;
+}
+.adtis-workspace.adtis-is-collapsed .adtis-sidebar .adtis-nav-dashboard-icon,
+.adtis-workspace.adtis-is-collapsed .adtis-sidebar .adtis-nav-analysis-icon{
+  width:25px!important;
+  height:25px!important;
+  flex:0 0 25px!important;
+  opacity:1!important;
+}
+.adtis-workspace.adtis-is-collapsed .adtis-sidebar .adtis-sidebar-toggle{
+  width:100%!important;min-width:0!important;height:46px!important;min-height:46px!important;
+  left:auto!important;right:auto!important;transform:none!important;
+  border-radius:11px!important;
+}
+.adtis-workspace.adtis-is-collapsed .adtis-sidebar .adtis-sidebar-toggle:hover{
+  transform:none!important;
+}
+.adtis-sidebar .adtis-nav-item .adtis-nav-dashboard-icon,
+.adtis-sidebar .adtis-nav-item .adtis-nav-analysis-icon{
+  color:currentColor!important;
+  stroke:currentColor!important;
+}

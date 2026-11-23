@@ -1,0 +1,119 @@
+/* Somente os gráficos indicados: ampliação discreta do setor e separação visual dos valores do funil. */
+.adtis-sector-panel > div:nth-child(2){
+  gap:12px!important;
+  justify-content:space-around!important;
+  align-items:center!important;
+}
+.adtis-sector-panel svg[aria-label*="Distribuição por setor"]{
+  width:clamp(166px,14.4vw,190px)!important;
+  height:auto!important;
+  flex:0 0 auto!important;
+  max-width:100%!important;
+}
+.adtis-sector-panel ul{
+  gap:10px!important;
+  min-width:218px!important;
+}
+.adtis-sector-panel li{
+  grid-template-columns:10px minmax(105px,1.12fr) minmax(26px,.8fr) 30px 39px!important;
+  gap:7px!important;
+  font-size:14.5px!important;
+  min-height:32px!important;
+}
+.adtis-sector-panel li > b{font-size:15px!important;color:#133e35!important}
+.adtis-sector-panel li > span:nth-child(2){white-space:nowrap!important;font-size:14px!important}
+.adtis-sector-panel li .dot{width:10px!important;height:10px!important}
+.adtis-sector-panel li i{min-height:8px!important}
+
+.adtis-publication-card{justify-content:center!important;gap:13px!important}
+.adtis-funnel-list{
+  flex:1 1 480px;
+  min-width:0;
+  display:grid;
+  gap:9px;
+  align-content:start;
+}
+.adtis-funnel-column-head{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 92px 96px;
+  gap:8px;
+  padding:0 12px 1px;
+  font-size:11px;
+  color:#627972;
+  font-weight:800;
+  text-transform:uppercase;
+  letter-spacing:.045em;
+}
+.adtis-funnel-column-head span:nth-child(n+2){text-align:center}
+.adtis-funnel-row{
+  padding:10px 12px 11px;
+  background:#f7faf8;
+  border:1px solid #e0ebe6;
+  border-left:4px solid var(--step-color);
+  border-radius:11px;
+  min-width:0;
+}
+.adtis-funnel-rowtop{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 92px 96px;
+  align-items:center;
+  gap:8px;
+  margin-bottom:9px;
+}
+.adtis-funnel-stage{display:flex;align-items:center;gap:9px;min-width:0}
+.adtis-funnel-stage strong{
+  font-size:15px;
+  color:#173d35;
+  font-weight:800;
+  line-height:1.3;
+}
+.adtis-funnel-dot{
+  display:block;
+  width:10px;
+  height:10px;
+  flex:0 0 10px;
+  background:var(--step-color);
+  border-radius:50%;
+  box-shadow:0 0 0 4px color-mix(in srgb,var(--step-color) 12%,white);
+}
+.adtis-funnel-count,.adtis-funnel-rate{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:1px;
+  border-left:1px solid #dbe6e1;
+  min-width:0;
+}
+.adtis-funnel-count strong{font-size:18px;line-height:1.12;font-weight:800;color:#143b32}
+.adtis-funnel-rate strong{font-size:17px;line-height:1.12;font-weight:800;color:var(--step-color)}
+.adtis-funnel-count small,.adtis-funnel-rate small{font-size:10.5px;font-weight:600;color:#637b72}
+.adtis-funnel-track{
+  background:#e4ece8;
+  height:10px;
+  border-radius:999px;
+  overflow:hidden;
+}
+.adtis-funnel-track span{
+  display:block;
+  height:100%;
+  border-radius:999px;
+  background:var(--step-color);
+}
+.adtis-funnel-note{
+  font-size:12px;
+  color:#55716a;
+  margin:2px 0 0;
+  line-height:1.45;
+}
+.adtis-funnel-note b{color:#204c41}
+@media(max-width:1250px){
+ .adtis-sector-panel > div:nth-child(2){gap:10px!important}
+ .adtis-sector-panel svg[aria-label*="Distribuição por setor"]{width:clamp(152px,16.4vw,173px)!important}
+ .adtis-sector-panel ul{min-width:205px!important}
+ .adtis-sector-panel li{gap:5px!important;grid-template-columns:10px minmax(103px,1.12fr) minmax(24px,.8fr) 29px 36px!important}
+}
+@media(max-width:1050px){
+ .adtis-funnel-list{flex-basis:100%}
+ .adtis-publication-card{flex:1 1 100%!important;min-height:180px!important}
+ .adtis-funnel-column-head,.adtis-funnel-rowtop{grid-template-columns:minmax(0,1fr) 82px 84px}
+}

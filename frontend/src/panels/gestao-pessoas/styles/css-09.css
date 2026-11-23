@@ -1,0 +1,13 @@
+/* v8 · Central do Superadmin em verde e texto do Novo convite em uma linha */
+#pageGrants>.pg-header,#pageGrants .pg-header,.pg-header,.selected-score,.sv-guard,#pageSecurity .sv-guard{background:var(--gp-bg)!important;background-image:var(--gp-bg)!important}
+#pageGrants .pg-header-eyebrow{color:var(--cor-marca-verde-1)!important}
+#heroCreate>div:first-child{min-width:0;flex:1}
+#heroCreate p{max-width:none!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:700px){#heroCreate p{white-space:normal}}
+
+/* v9 · traços finos */
+#permissoes .permission-level-icon,#pageGrants .permission-level-icon{stroke-width:1.6!important}
+.perm-legend{margin:0 18px 16px}
+#permissoes .permission-row,#pageGrants .permission-row{border-width:1px!important;border-left-width:3px!important}
+#permissoes .group[data-module],#pageGrants .pg-group[data-module]{border-width:1px!important}
+.group-header::before,.pg-group-head::before{flex-basis:46px;width:46px;height:46px;border-radius:14px;background-size:24px,auto}

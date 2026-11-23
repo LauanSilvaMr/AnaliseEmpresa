@@ -1,0 +1,21 @@
+.adtis-superadmin-view[hidden]{display:none!important}
+.adtis-superadmin-view{
+  flex:1 1 0;min-width:0;width:100%;max-width:100%;
+  background:#eff5f2;overflow:hidden;
+}
+.adtis-superadmin-view > iframe{
+  display:block;width:100%;height:100dvh;min-height:420px;
+  border:0;background:#eff5f2;
+}
+.adtis-sidebar .adtis-nav-superadmin-icon{
+  display:none!important;width:20px;height:20px;flex:0 0 20px;stroke:currentColor;
+}
+.adtis-workspace.adtis-is-collapsed .adtis-sidebar .adtis-nav-superadmin-icon{
+  display:block!important;width:24px;height:24px;flex:0 0 24px;
+}
+.adtis-workspace.adtis-is-collapsed .adtis-sidebar .adtis-nav-superadmin .adtis-nav-text{
+  display:none!important;
+}
+.adtis-sidebar .adtis-nav-superadmin .adtis-nav-text{
+  font-size:13.2px!important;
+}

@@ -1,0 +1,472 @@
+/* ADTIS 2.0 — live adapter for the user's approved ZIP layout.
+ * Reuses the existing authorized PostgreSQL API; never uses demo state in live mode.
+ * The ZIP's shapes are presentation-only; all writes go through the backend.
+ */
+(function(){
+'use strict';
+const page=location.pathname;
+const root=page==='/' || page.endsWith('/index.html');
+const section=root?'overview':page.includes('analises')?'analyses':page.includes('ranking')?'ranking':page.includes('gestao-pessoas')?'people':page.includes('acompanhamento-360')?'portfolio':'unknown';
+let session=null,live=false,loading=false;
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const date=v=>v?String(v).slice(0,10):'';
+const number=v=>v===null||v===undefined||!Number.isFinite(Number(v))?null:Number(v);
+const list=v=>Array.isArray(v)?v:[];
+const isPublished=v=>v?.disecPublished?.result?.complete===true && number(v.disecPublished.result.final)!==null;
+const status=s=>s==='PUBLICADA'?'Publicada':s==='EM_REVISAO'?'Em revisão':s==='EM_AUDITORIA'?'Em análise':s==='EM_TRIAGEM'?'Triagem':s==='CONCLUIDA'?'Aguardando publicação':'Sem avaliação';
+function label(message,type='info'){
+ if(!root)return;
+ let el=document.getElementById('adtis-live-status');
+ if(!el){el=document.createElement('div');el.id='adtis-live-status';
+ el.style.cssText='position:fixed;right:18px;bottom:18px;z-index:99997;border:1px solid #cce2d7;border-radius:10px;padding:9px 13px;background:#fff;color:#14574b;font:700 12px system-ui;box-shadow:0 4px 16px #102f2920';
+ document.body.append(el);}
+ el.textContent=message;el.style.color=type==='error'?'#9a2e2e':'#14574b';
+}
+function veil(title,detail,signIn=false){
+ let el=document.getElementById('adtis-live-veil');
+ if(!el){el=document.createElement('section');el.id='adtis-live-veil';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');
+ el.style.cssText='position:fixed;inset:0;background:#f1f5f3;z-index:2147483640;display:flex;align-items:center;justify-content:center;padding:20px;font:15px "Plus Jakarta Sans",system-ui;color:#0d2925';
+ document.body.append(el);}
+ el.innerHTML='<div style="background:white;border:1px solid #dce9e1;box-shadow:0 14px 35px #0e3a3421;border-radius:18px;max-width:460px;width:100%;padding:30px"><strong style="font-size:13px;color:#14574b">ADTIS 2.0 · Acesso protegido</strong><h2 style="font-size:25px;margin:12px 0">'+esc(title)+'</h2><p style="line-height:1.6;color:#4a625d">'+esc(detail)+'</p>'+(
+ signIn?'<form id="adtis-live-login" style="display:grid;gap:12px;margin-top:20px"><label>Usuário ou e-mail<input name="username" autocomplete="username" required style="display:block;width:100%;box-sizing:border-box;padding:12px;border:1px solid #c6ddd3;border-radius:9px"></label><label>Senha<input type="password" name="password" autocomplete="current-password" required style="display:block;width:100%;box-sizing:border-box;padding:12px;border:1px solid #c6ddd3;border-radius:9px"></label><button style="background:#14574b;color:white;padding:13px;border:0;border-radius:9px;cursor:pointer">Entrar no sistema</button><p role="alert" id="adtis-login-error" style="color:#9a2e2e;margin:0"></p></form>':'')+'</div>';
+ if(signIn){
+  el.querySelector('form').onsubmit=async e=>{
+   e.preventDefault();const form=e.currentTarget;
+   const button=form.querySelector('button'),error=form.querySelector('#adtis-login-error');
+   button.disabled=true;error.textContent='';
+   try {
+    await request('/api/auth/login',{method:'POST',body:{username:form.username.value,password:form.password.value}});
+    location.reload();
+   } catch(ex){error.textContent=ex.message;button.disabled=false;}
+  };
+ }
+ return el;
+}
+async function request(path, options={}){
+ const opts={credentials:'same-origin',cache:'no-store',...options};
+ if(options.body!==undefined && typeof options.body!=='string'){
+  opts.body=JSON.stringify(options.body);
+  opts.headers={...options.headers,'Content-Type':'application/json'};
+ }
+ if(opts.method && !['GET','HEAD'].includes(opts.method.toUpperCase())){
+  opts.headers={...opts.headers,'Idempotency-Key':opts.headers?.['Idempotency-Key']||crypto.randomUUID()};
+ }
+ let res;
+ try{res=await fetch(path,opts);}catch{throw Error('Não foi possível conectar à API do ADTIS.');}
+ let value;try{value=await res.json();}catch{value={};}
+ if(!res.ok){
+  const error=new Error(value.message || value.error || 'A API retornou HTTP '+res.status);
+  error.status=res.status;throw error;
+ }
+ return value;
+}
+window.adtisApiReal={request,getSession:()=>session,refresh:()=>start(true)};
+async function optional(path){try{return await request(path);}catch(e){if(e.status===401)throw e;return null;}}
+const n=v=>number(v)??0;
+function approved(r){return r?.resultStatus==='PUBLISHED' && number(r.score)!==null;}
+function publishedRows(rows,companies){
+ if(rows?.length)return rows.filter(approved);
+ return companies.filter(isPublished).map(s=>({
+  startupId:s.id,name:s.name,sector:s.sector,city:s.city,
+  score:s.disecPublished.result.final,
+  pillars:s.disecPublished.result.notes,route:s.disecPublished.result.status,
+  resultStatus:'PUBLISHED',publicationAt:s.disecPublished.publishedAt,
+  responsible:s.responsible
+ }));
+}
+function makeOverview(companies,metrics,ranked){
+ const pub=publishedRows(ranked,companies), points=list(metrics?.evaluation?.points);
+ const months=new Map();
+ for(const p of points){
+  const month=date(p.approvedAt||p.updatedAt).slice(0,7),val=number(p.index);
+  if(month.length===7 && val!==null){if(!months.has(month))months.set(month,[]);months.get(month).push(val);}
+ }
+ let previous=null;
+ const serie=[...months.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([mes,values])=>{
+  const sorted=[...values].sort((a,b)=>a-b);
+  const mean=values.reduce((a,b)=>a+b,0)/values.length;
+  const result={mes,media:mean,p25:sorted[Math.floor((sorted.length-1)*.25)],p75:sorted[Math.floor((sorted.length-1)*.75)],anterior:previous??mean};
+  previous=mean;return result;
+ });
+ const dim=list(metrics?.evaluation?.dimensions).filter(d=>number(d.index)!==null).map((d,i)=>({
+  id:String(d.name||i).toLowerCase(),nome:d.name||'Dimensão',valor:Number(d.index)
+ }));
+ const trailNames=['Converter','Desenvolver','Conectar','Nutrir'];
+ const trailColors=['#14574b','#2f9b83','#8fdcc6','#e0a63f'];
+ const trilhas=trailNames.map((nome,i)=>({id:nome.toLowerCase(),nome,cor:trailColors[i]}));
+ const trailMonths=new Map();
+ for(const r of pub){
+  const month=date(r.publicationAt).slice(0,7);
+  const name=trailNames.indexOf(r.route);
+  if(month.length!==7||name<0)continue;
+  if(!trailMonths.has(month))trailMonths.set(month,{converter:0,desenvolver:0,conectar:0,nutrir:0});
+  trailMonths.get(month)[trilhas[name].id]++;
+ }
+ const trilhaSerie=[...trailMonths.entries()].sort((a,b)=>a[0].localeCompare(b[0]))
+  .map(([mes,val])=>({mes,valores:val}));
+ const pend=companies.flatMap(s=>list(s.pendingItems)
+  .filter(p=>p.type==='APPROVAL').map(p=>({id:p.id,startup:s.name,concluidaEm:s.date})));
+ const ranking=pub.slice().sort((a,b)=>n(b.score)-n(a.score)).slice(0,8).map(r=>({
+  startupId:r.startupId,nome:r.name,indice:Number(r.score),variacao6m:null,
+  trilhaId:(r.route||'').toLowerCase()
+ }));
+ return {
+  versao:'1.0',meta:70,indicadores:{
+   startups:{valor:companies.length,variacao:null},emAnalise:n(metrics?.inProgress),
+   publicadas:n(metrics?.published),metaPublicadas:null,
+   indiceMedio:{valor:number(metrics?.evaluation?.average),variacao:null}
+  },
+  serie,trilhas,trilhaSerie,dimensoes:dim,etapas:[],avaliacoesPendentes:pend,ranking,
+  atividades:companies.filter(c=>date(c.date)).sort((a,b)=>date(b.date).localeCompare(date(a.date))).slice(0,6)
+  .map(c=>({titulo:c.name,detalhe:c.evaluationLabel||status(c.state),quando:date(c.date),tipo:'ok'})),
+  configuracao:{regras:{},dispensadas:[]}
+ };
+}
+function applyOverview(companies,metrics,ranked){
+ const source=makeOverview(companies,metrics,ranked);
+ window.DISEC_DADOS=source;
+ const update=()=>{if(window.DISEC?.setDados){window.DISEC.setDados(source);return true;}return false;};
+ if(!update()){let times=0;const timer=setInterval(()=>{if(update()||++times>70)clearInterval(timer)},100);}
+ // The original wizard calls the live API directly instead of synthetic iframe registration.
+ window.adtisCriarStartupReal=async v=>{
+  const cnpj=String(v.cnpj||'').replace(/\D/g,'');
+  if(cnpj.length!==14)throw Error('Informe o CNPJ válido para o cadastro real da empresa.');
+  if(!v.nome?.trim() || !v.setor?.trim() || !v.cidade?.trim())throw Error('Nome, setor e cidade são obrigatórios.');
+  if(!v.contato?.trim()||!v.email?.trim()||!v.estagio?.trim())throw Error('Informe responsável, e-mail e estágio.');
+  const summary=String(v.resumo||'').trim();
+  if(summary.length>0 && summary.length<30)throw Error('Descreva a solução com pelo menos 30 caracteres ou deixe a descrição em branco.');
+  const payload={
+   name:v.nome.trim(),sector:v.setor.trim(),city:v.cidade.trim(),documentType:'CNPJ',document:cnpj,
+   profile:{
+    contactName:v.contato.trim(),email:v.email.trim(),phone:v.telefone||'',
+    website:v.site||'',summary:summary,stage:v.estagio.trim(),
+    ...(summary?{summaryMode:'DESCRIBED'}:{summaryMode:'OMITTED'})
+   }
+  };
+  return request('/api/startups',{method:'POST',body:payload});
+ };
+}
+function applyAnalyses(companies,actor){
+ if(typeof window.Analises?.atualizarEmpresasReais!=='function')
+  throw Error('Central de Análises não disponibilizou o adaptador de dados reais.');
+ const owners={};
+ const entries=companies.map((s,i)=>{
+  const key=s.responsible?('u'+i):'';
+  if(key)owners[key]=[s.responsible,'#14574b'];
+  const progress=({EM_TRIAGEM:0,EM_AUDITORIA:1,EM_REVISAO:2,CONCLUIDA:2,PUBLICADA:3})[s.state]??0;
+  const score=isPublished(s)?Number(s.disecPublished.result.final):null;
+  return {id:i,realId:s.id,n:s.name,s:s.sector||'Não informado',
+   k:progress,o:key,dt:date(s.date)||date(s.created_at)||'',
+   f:[progress>0?1:0,progress>1?1:0,progress>2?1:0],
+   lib:false,nota:score,dados:{cidade:s.city||'',contato:'',email:'',cnpj:''},_real:true};
+ });
+ // All demo-local data is overwritten; the real dashboard owns its internal
+ // private D and OW state. No external script relies on prototype globals.
+ window.Analises.atualizarEmpresasReais(entries,owners);
+}
+function applyRanking(companies,rows){
+ if(typeof demoCompanies==='undefined')return;
+ const catalog=rows?.length?rows:publishedRows(null,companies);
+ const byId=new Map(companies.map(s=>[s.id,s]));
+ const models=catalog.map((r,i)=>{
+  const s=byId.get(r.startupId)||{};
+  const notes=r.pillars||{};
+  const pub=approved(r);
+  const pend=list(s.pendingItems).map(p=>({
+   category:p.type||'Pendente',title:p.label||'Pendência',owner:p.responsible||'Equipe',
+   priority:p.severity==='HIGH'?'Alta':'Média',due:date(p.dueAt),reason:p.label||'',status:'Aguardando'
+  }));
+  return {
+   id:'EMP-'+String(i+1).padStart(4,'0'),realId:r.startupId,
+   name:r.name||s.name||'Empresa',vertical:'V6',city:r.city||s.city||'Não informado',
+   analyst:r.responsible||s.responsible||'Não atribuído',registered:date(r.createdAt||s.date)||'',
+   evaluation:pub?'Publicada':r.resultStatus==='IN_REVIEW'?'Em revisão':r.resultStatus==='OFFICIAL'?'Aprovada':'Sem publicação',
+   mat:number(notes.maturity),align:number(notes.alignment),ready:number(notes.readiness),
+   trl:null,coverage:null,documents:0,docPending:pend.filter(p=>p.category==='DOCUMENT').length,
+   evidence:0,overdue:pend.filter(p=>p.priority==='Alta').length,activities:0,
+   follow:'Sem acompanhamento iniciado',last:date(s.date),next:s.nextAction||'Não informado',
+   projects:0,history:[],pendings:pend,
+   published:pub,classification:pub?(r.route||null):null,
+   score:pub?Number(r.score):null,rank:pub?(r.position??null):null,
+   evaluatedAt:date(r.publicationAt),_real:true
+  };
+ });
+ demoCompanies.splice(0,demoCompanies.length,...models);
+ if(!models.length){emptyReal('Nenhuma empresa disponível no ranking autorizado.');return;}
+ // All dimensions not explicitly evaluated remain unknown; never fabricate radar/matrix scores.
+ if(typeof buildKpis==='function')buildKpis();
+ if(typeof renderCharts==='function')renderCharts();
+ if(typeof switchTab==='function')switchTab(state.tab);
+}
+function applyPeople(accounts,registrations,teams,audit){
+ if(typeof USERS==='undefined')return;
+ USERS.splice(0,USERS.length,...list(accounts?.items).map(a=>({
+  id:a.id,name:a.name||'Sem nome',email:a.login||'',role:a.role||'Usuário',
+  team:list(a.teams).map(t=>t.name).join(', ')||'Sem equipe',
+  org:'ADTIS',status:a.state==='ACTIVE'?'Ativo':a.state==='SUSPENDED'?'Suspenso':'Pendente',
+  expires:date(a.accessExpiresAt)||'Sem prazo',rights:list(a.assignments).length,
+  permissions:[],accountApproved:a.registrationState==='APPROVED',accessReleased:a.state==='ACTIVE',
+  scope:'Conforme permissões no servidor',revision:a.revision,_real:true
+ })));
+ REQUESTS.splice(0,REQUESTS.length,...list(registrations?.items).filter(r=>r.state==='PENDING_REVIEW').map(r=>({
+  id:r.id,person:r.full_name||r.login,team:'Cadastro público',ask:'Solicitação de cadastro',
+  reason:'Aguardando decisão administrativa',level:'Conta de usuário',
+  requestedPermissionIds:[],requestKind:'registration',status:'Pendente',revision:r.revision,_real:true
+ })));
+ TEAMS.splice(0,TEAMS.length,...list(teams?.items).map((t,i)=>({
+  id:t.id||i,name:t.name||'Equipe',leader:t.leader||'Não informado',desc:'Equipe cadastrada no servidor',icon:'◈',_real:true
+ })));
+ AUDIT.splice(0,AUDIT.length,...list(audit?.items).map(x=>({
+  kind:'conta',title:x.action||'Evento',detail:String(x.target||''),
+  who:x.actor_name||x.actor_id||'Sistema',
+  at:date(x.created_at),_real:true
+ })));
+ for(const fn of ['renderPeople','renderRequests','renderTeams','renderAudit']){
+  if(typeof window[fn]==='function')try{window[fn]();}catch{}
+ }
+ // The global functions are top-level declarations, not always window properties.
+ try{renderPeople();renderRequests();renderTeams();renderAudit();}catch{}
+}
+function applyPortfolio(items){
+ if(typeof SEED==='undefined'||typeof normalizeRecords!=='function')return;
+ const models=items.map(s=>{
+  const r=s.disecPublished?.result;
+  const notes=r?.notes||{};
+  const hasResult=isPublished(s);
+  return {
+   id:'CAD-'+s.id,realId:s.id,name:s.name,legal:s.name,cnpj:'',
+   vertical:'V0',city:s.city||'Não informado',rep:'Não informado',
+   analyst:s.responsible||'Não atribuído',joined:date(s.date)||date(s.created_at)||'',
+   origin:s.campaignOrigin||'Cadastro no ADTIS',completeness:null,
+   status:'Sem acompanhamento iniciado',evalStatus:hasResult?'Publicada':status(s.state),
+   evals:hasResult&&[notes.maturity,notes.alignment,notes.readiness].every(Number.isFinite)
+    ?[{date:date(s.disecPublished.publishedAt),maturity:notes.maturity,
+       align:notes.alignment,ready:notes.readiness,version:'DISEC',status:'Publicada'}]:[],
+   tasks:[],docs:[],meetings:[],projects:[],issues:list(s.pendingItems).map(p=>({
+    id:p.id,title:p.label,category:p.type,priority:p.severity==='HIGH'?'Alta':'Média',
+    owner:p.responsible||'Equipe ADTIS',due:date(p.dueAt),mandatory:p.blocking===true,resolved:false
+   })),notes:[],access:[],events:[],messages:[],auditTrail:[],
+   plans:[],statusHistory:[],analystHistory:[],evidenceRecords:[],_real:true
+  };
+ });
+ companies.splice(0,companies.length,...normalizeRecords(models));
+ if(!models.length){emptyReal('Nenhuma empresa cadastrada disponível para o acompanhamento.');return;}
+ if(typeof renderGeneral==='function')renderGeneral();
+}
+
+/** Company-specific screens use server-side PostgreSQL permissions and never local mock writes. */
+const stageLabel={IDENTIFIED:'Apresentado',CONTACT:'Encaminhado',NEGOTIATION:'Em negociação',WON:'Formalizado',LOST:'Encerrado'};
+const stageValue=Object.fromEntries(Object.entries(stageLabel).map(([k,v])=>[v,k]));
+async function loadCompanyRelationship(){
+ if(section!=='portfolio'||typeof company!=='function')return;
+ const selected=company();
+ if(!selected?._real||!selected.realId)return;
+ const base='/api/workflow/startups/'+encodeURIComponent(selected.realId);
+ const [messages,opportunities,engagement]=await Promise.all([
+  optional(base+'/messages'),optional(base+'/opportunities'),optional(base+'/engagement')
+ ]);
+ if(messages) selected.messages=list(messages.items).map(m=>({
+  id:m.id,date:date(m.created_at),author:m.author_name||'Usuário',
+  visibility:'Compartilhada com empresa',subject:'Mensagem da empresa',
+  text:m.body,status:'Registrada',recipient:'Representantes autorizados',replies:[],_real:true
+ }));
+ else selected.messages=[];
+ if(opportunities)selected.projects=list(opportunities.items).map(o=>({
+  id:o.id,realId:o.id,revision:o.revision,
+  name:o.title,detail:o.description||'',partner:o.partner||'',
+  status:stageLabel[o.stage]||'Apresentado',
+  owner:selected.analyst,date:date(o.created_at),due:date(o.due_on),_real:true
+ }));
+ else selected.projects=[];
+ selected._engagement=engagement||null;
+ if(typeof renderTab==='function')renderTab();
+}
+let loadingRelationship=false;
+async function refreshSelected(){
+ if(loadingRelationship)return;loadingRelationship=true;
+ try{await loadCompanyRelationship();}
+ catch(ex){if(typeof toast==='function')toast(ex.message,'warn');}
+ finally{loadingRelationship=false;}
+}
+function editRealRecord(title,fields,action){
+ const dlg=document.createElement('dialog');dlg.setAttribute('aria-label',title);
+ dlg.style.cssText='border:1px solid #cde1d6;border-radius:15px;padding:0;max-width:520px;width:calc(100% - 30px);box-shadow:0 18px 45px #0d292545;color:#0d2925;font:14px system-ui';
+ const inputs=fields.map(({key,label,value='',kind='input',required=true,max=2000})=>'<label style="display:grid;gap:6px;color:#34554a;font-weight:700">'+esc(label)+(kind==='textarea'?'<textarea name="'+esc(key)+'" maxlength="'+max+'" '+(required?'required':'')+' style="min-height:105px;box-sizing:border-box;width:100%;padding:10px;border:1px solid #cde1d6;border-radius:8px;font:inherit">'+esc(value)+'</textarea>':'<input name="'+esc(key)+'" value="'+esc(value)+'" maxlength="'+max+'" '+(required?'required':'')+' style="box-sizing:border-box;width:100%;padding:10px;border:1px solid #cde1d6;border-radius:8px;font:inherit">')+'</label>').join('');
+ dlg.innerHTML='<form style="padding:24px;display:grid;gap:15px"><h2 style="font-size:20px;margin:0">'+esc(title)+'</h2>'+inputs+'<p class="adtis-live-error" role="alert" style="color:#a12e2e;margin:0"></p><div style="display:flex;gap:12px;justify-content:flex-end"><button type="button" class="cancel" style="padding:10px 15px;border:1px solid #cde1d6;border-radius:8px;background:white">Cancelar</button><button type="submit" style="padding:10px 15px;border:0;border-radius:8px;background:#14574b;color:white">Salvar no servidor</button></div></form>';
+ document.body.append(dlg);dlg.showModal();
+ dlg.querySelector('button.cancel').onclick=()=>{dlg.close();dlg.remove()};
+ dlg.querySelector('form').onsubmit=async ev=>{
+  ev.preventDefault();const data=new FormData(ev.currentTarget),values=Object.fromEntries(data.entries()),b=dlg.querySelector('button[type="submit"]');b.disabled=true;
+  try{await action(values);dlg.close();dlg.remove();await refreshSelected();}
+  catch(ex){dlg.querySelector('.adtis-live-error').textContent=ex.message;b.disabled=false;}
+ };
+}
+function onPortfolioAction(target){
+ if(typeof company!=='function')return;
+ const selected=company(),base=selected?.realId&&'/api/workflow/startups/'+encodeURIComponent(selected.realId);
+ if(!base)return;
+ const ext=target.dataset.ext,modal=target.dataset.modal;
+ if(ext==='new-message'||ext==='reply-message'){
+  editRealRecord('Enviar mensagem real à empresa',
+   [{key:'body',label:'Mensagem compartilhada com a empresa (até 3.000 caracteres)',kind:'textarea',max:3000}],
+   async values=>{if(!values.body.trim()||values.body.length>3000)throw Error('Informe até 3.000 caracteres.');
+    await request(base+'/messages',{method:'POST',body:{body:values.body.trim()}});});
+ }else if(modal==='project'){
+  editRealRecord('Criar oportunidade real',[
+   {key:'title',label:'Título (3 a 180 caracteres)',max:180},
+   {key:'partner',label:'Parceiro (opcional)',required:false,max:140},
+   {key:'description',label:'Descrição',kind:'textarea',required:false,max:2000}
+  ], async values=>{
+   if(values.title.trim().length<3)throw Error('Informe título com pelo menos três caracteres.');
+   await request(base+'/opportunities',{method:'POST',body:{title:values.title.trim(),partner:values.partner.trim(),description:values.description.trim()}});
+  });
+ }else if(ext==='edit-project'){
+  const o=selected.projects[Number(target.dataset.id)];
+  if(!o?._real)return;
+  editRealRecord('Avançar oportunidade (com auditoria)',[
+   {key:'stage',label:'Nova etapa: IDENTIFIED, CONTACT, NEGOTIATION, WON ou LOST',value:stageValue[o.status]||'CONTACT',max:15},
+   {key:'reason',label:'Justificativa para alteração',kind:'textarea',max:1000},
+  ],async values=>{
+   const stage=values.stage.trim().toUpperCase();
+   if(!Object.hasOwn(stageLabel,stage))throw Error('Informe uma das etapas permitidas.');
+   if(values.reason.trim().length<8)throw Error('Justificativa precisa de pelo menos oito caracteres.');
+   await request(base+'/opportunities/'+encodeURIComponent(o.realId)+'/state',{method:'POST',
+    body:{stage,revision:o.revision,reason:values.reason.trim()}});
+  });
+ }
+}
+
+function emptyReal(message){
+ // Hide only the mock data area when the real collection is empty.
+ const box=document.createElement('div');
+ box.id='adtis-real-empty';box.style.cssText='position:fixed;inset:0;z-index:99998;background:#f1f5f3;display:grid;place-items:center;padding:25px;font:15px system-ui;color:#14574b;text-align:center';
+ box.innerHTML='<div style="background:white;border:1px solid #dce9e1;padding:30px;border-radius:14px;max-width:500px"><h2 style="margin:0 0 12px">ADTIS 2.0 · Dados reais</h2><p>'+esc(message)+'</p><p style="color:#6a7a73;font-size:12px">Não serão exibidas empresas fictícias em ambiente autenticado.</p></div>';
+ document.body.append(box);
+}
+
+function liveDialog(title,description,onSave,labelText='Confirmar no servidor'){
+ const dlg=document.createElement('dialog');dlg.setAttribute('aria-label',title);
+ dlg.style.cssText='border:1px solid #cde1d6;border-radius:15px;padding:0;max-width:470px;width:calc(100% - 30px);box-shadow:0 18px 45px #0d292545;color:#0d2925;font:14px system-ui';
+ dlg.innerHTML='<form method="dialog" style="padding:26px;display:grid;gap:14px"><h2 style="font-size:21px;margin:0">'+esc(title)+'</h2><p style="color:#4a625d;line-height:1.55;margin:0">'+esc(description)+'</p><label>Justificativa obrigatória (8 a 500 caracteres)<textarea name="reason" minlength="8" maxlength="500" required style="width:100%;min-height:95px;box-sizing:border-box;display:block;padding:12px;border:1px solid #cde1d6;border-radius:9px;margin-top:7px;font:inherit"></textarea></label><p role="alert" style="margin:0;color:#a22c2c" class="adtis-real-dialog-error"></p><div style="display:flex;gap:10px;justify-content:flex-end"><button value="cancel" type="button" style="padding:10px 15px;border:1px solid #cde1d6;background:white;border-radius:8px;cursor:pointer">Cancelar</button><button type="submit" style="padding:10px 15px;border:0;background:#14574b;color:white;border-radius:8px;cursor:pointer">'+esc(labelText)+'</button></div></form>';
+ document.body.append(dlg);dlg.showModal();
+ dlg.querySelector('button[value="cancel"]').onclick=()=>{dlg.close();dlg.remove()};
+ dlg.querySelector('form').onsubmit=async ev=>{
+  ev.preventDefault();
+  const reason=dlg.querySelector('textarea').value.trim();
+  const error=dlg.querySelector('.adtis-real-dialog-error');
+  if(reason.length<8){error.textContent='Escreva uma justificativa de pelo menos 8 caracteres.';return;}
+  const btn=dlg.querySelector('button[type="submit"]');btn.disabled=true;
+  try{await onSave(reason);dlg.close();dlg.remove();await start(true);}
+  catch(e){error.textContent=e.message;btn.disabled=false;}
+ };
+}
+window.adtisChangeUserStateReal=function(person){
+ if(!window.ADTIS_LIVE || !person?._real)return;
+ const next=person.status==='Ativo'?'SUSPENDED':person.status==='Suspenso'?'ACTIVE':null;
+ if(!next){window.alert('Esta conta ainda não passou pelas etapas obrigatórias de aprovação.');return;}
+ liveDialog(next==='SUSPENDED'?'Suspender acesso':'Reativar acesso',
+  person.name+' ('+person.email+'). A operação é auditada e exige permissão no PostgreSQL.',
+  reason=>request('/api/identity/accounts/'+encodeURIComponent(person.id)+'/state',{
+   method:'POST',body:{state:next,revision:person.revision,reason}
+  }),next==='SUSPENDED'?'Suspender conta':'Reativar conta');
+};
+function peopleLiveAction(target){
+ const requestButton=target.closest('[data-request]');
+ if(requestButton){
+  const row=REQUESTS.find(item=>String(item.id)===String(requestButton.dataset.request));
+  if(!row || !row._real)return;
+  const decision=requestButton.dataset.decision==='Aprovada'?'APPROVED':'REJECTED';
+  liveDialog(decision==='APPROVED'?'Aprovar cadastro':'Recusar cadastro',
+   'Solicitante: '+row.person+'. A decisão será registrada no PostgreSQL com auditoria.',
+   reason=>request('/api/identity/registrations/'+encodeURIComponent(row.id)+'/review',{
+    method:'POST',body:{decision,revision:row.revision,reason}
+   }),decision==='APPROVED'?'Aprovar conta':'Recusar conta');
+  return;
+ }
+
+}
+
+function blockSyntheticWrites(){
+ if(section==='overview')return;
+ document.addEventListener('click',event=>{
+  const target=event.target instanceof Element?event.target.closest('button,[data-action],[data-dir],[data-act],[data-ext],[data-modal],[data-complete],[data-resolve-issue],[data-edit-task],[data-doc],[data-report],[data-account-action]'):null;
+  if(!target)return;
+  const action=String(target.dataset.action||target.dataset.act||'');
+  let block=false;
+  if(section==='analyses')block=Boolean(target.closest('[data-dir],[data-act],#sv,#cc,#bperm,#bacc,#bout'));
+  else if(section==='people'){
+   block=Boolean(target.closest('[data-request],[data-account-action],[data-grants-user],[data-adtis-create-invite],#dialogConfirm,#teamNew,#downloadPeople,#downloadAudit,#teamDelete,#inviteSend,#sendInvite'))
+    ||/(approve|reject|delete|send|create|edit|change|revoke|permission|grant|state)/i.test(action);
+  }
+  else if(section==='portfolio'){
+   const ext=target.dataset.ext,modal=target.dataset.modal;
+   const safeExt=/^(hub|filter-message|filter-portfolio|filter-notifications|alert-severity|toggle-alerts|filter-view)$/;
+   const safeModal=/^(undefined|)$/;
+   block=Boolean((ext&&!safeExt.test(ext))||(modal&&!safeModal.test(modal))||
+     target.hasAttribute('data-complete')||target.hasAttribute('data-resolve-issue')||
+     target.hasAttribute('data-edit-task')||target.hasAttribute('data-doc')||target.hasAttribute('data-report')||
+     (action&&!/^(go-general|jump-list|refresh|queue-more|extra-filters|reset-filters|clear-filters|page-prev|page-next|class-help|vertical-help|source|show-evaluations|show-reports|go-back|close-modal|filter-message|filter)$/i.test(action)));
+  }
+  if(!block)return;
+  event.preventDefault();event.stopImmediatePropagation();
+  if(section==='people' && target.closest('[data-request]')){peopleLiveAction(target);return;}
+  if(section==='portfolio' && ((['new-message','reply-message','edit-project'].includes(target.dataset.ext))||target.dataset.modal==='project')){
+    onPortfolioAction(target);return;
+  }
+  const m='Esta ação visual pertence ao protótipo do ZIP. Nenhuma alteração foi gravada. Use somente operações reais disponibilizadas pela API.';
+  if(typeof toast==='function')try{toast(m,'warn');return;}catch{}
+  window.alert(m);
+ },true);
+}
+async function start(reload){
+ if(loading)return;loading=true;window.ADTIS_BRIDGE_STATUS='loading';
+ try {
+  const s=await request('/api/session');
+  if(!s?.actor)throw Error('Sessão inválida.');
+  session=s;live=true;window.ADTIS_LIVE=true;
+  // Fatal failures do not fall back to fictional records.
+  const [st,met,rank,acct,reg,teams,audit]=await Promise.all([
+   request('/api/startups'),optional('/api/metrics'),optional('/api/v2/ranking'),
+   optional('/api/identity/accounts?limit=100'),optional('/api/identity/registrations'),
+   optional('/api/identity/teams'),optional('/api/audit-events')
+  ]);
+  const companies=list(st.items);
+  // Reload the only legitimate capture permission from the authenticated session.
+  if(root) setTimeout(()=>{
+    const frame=document.getElementById('adtis-analises-frame');
+    frame?.contentWindow?.postMessage({tipo:'adtis:consultar-permissao'},location.origin);
+  },70);
+  if(root)applyOverview(companies,met,rank?.items);
+  else if(section==='analyses')applyAnalyses(companies,s.actor);
+  else if(section==='ranking'){
+   if(!rank)throw Error('Ranking DISEC indisponível ou não autorizado neste perfil.');
+   applyRanking(companies,rank.items);
+  }
+  else if(section==='people'){
+   if(!acct)throw Error('Gestão de Pessoas requer permissão de leitura de contas.');
+   applyPeople(acct,reg,teams,audit);
+  }
+  else if(section==='portfolio'){applyPortfolio(companies);document.addEventListener('click',event=>{
+   if(event.target.closest('[data-open-company],[data-tab]'))setTimeout(refreshSelected,30);
+  });if(location.hash.startsWith('#empresa/'))setTimeout(refreshSelected,30);}
+  document.getElementById('adtis-live-veil')?.remove();
+  if(!companies.length && !root && section!=='people')emptyReal('Nenhuma empresa cadastrada neste ambiente.');
+  blockSyntheticWrites();
+  if(root)label('PostgreSQL conectado · '+(s.actor.name||'Sessão autenticada'));
+  window.ADTIS_BRIDGE_STATUS='ready';
+ } catch(e){
+  window.ADTIS_BRIDGE_STATUS='error';
+  if(e.status===401){
+   window.ADTIS_BRIDGE_STATUS='login';
+   veil('Identifique-se',root?'Entre com a sua conta autorizada para acessar dados reais.':'Entre pela página principal do ADTIS 2.0.',root);
+  } else if(e.status===404 && !live && (page==='/'||section!=='unknown')) {
+   // Only the independent static review server returns 404 for /api/session.
+   window.ADTIS_BRIDGE_STATUS='preview';
+   label('Prévia visual · dados demonstrativos');
+  } else {
+   veil('Dados reais indisponíveis',e.message||'Falha na conexão. Nenhum dado fictício será usado como substituto.',false);
+  }
+ } finally {loading=false;}
+}
+start();
+})();

@@ -1,0 +1,1 @@
+(function(){const sb=document.querySelector('#pageCreate .sidebar');if(!sb)return;const fit=()=>{sb.style.top=Math.min(84,innerHeight-sb.offsetHeight-16)+'px'};new ResizeObserver(fit).observe(sb);addEventListener('resize',fit);fit()})();

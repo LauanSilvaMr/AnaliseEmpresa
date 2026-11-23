@@ -1,21 +1,30 @@
 /**
- * The React/Vite frontend has been intentionally deleted.
- * The Node.js ESM backend runs without compilation. This command now validates
- * server and shared syntax instead of creating a placeholder or demo frontend.
+ * Integrates the approved ZIP frontend with the PostgreSQL-backed API.
+ * No demo-data generation, no backend credentials in browser assets.
  */
-import { readdir } from "node:fs/promises";
+import { readdir, cp, rm, writeFile, stat } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { execFileSync } from "node:child_process";
 process.chdir(resolve(import.meta.dirname, ".."));
-async function collect(dir) {
-  const files = [];
-  for (const entry of await readdir(dir, { withFileTypes: true })) {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) files.push(...await collect(path));
-    else if (entry.isFile() && path.endsWith(".mjs")) files.push(path);
+async function files(dir) {
+  const out=[];
+  for (const entry of await readdir(dir,{withFileTypes:true})) {
+    const path=join(dir,entry.name);
+    if(entry.isDirectory())out.push(...await files(path));
+    else if(entry.isFile()&&path.endsWith(".mjs"))out.push(path);
   }
-  return files;
+  return out;
 }
-const files = [...await collect("server"), ...await collect("shared")];
-for (const file of files) execFileSync(process.execPath, ["--check", file], { stdio: "pipe" });
-console.log("Backend-only: " + files.length + " arquivos verificados. Frontend aguardando substituição.");
+for(const f of [...await files("server"),...await files("shared")]) {
+  execFileSync(process.execPath,["--check",f],{stdio:"inherit"});
+}
+for(const f of [...await files("frontend/tools")]) {
+  execFileSync(process.execPath,["--check",f],{stdio:"inherit"});
+}
+await stat("frontend/index.html");
+execFileSync(process.execPath,["tools/verify.mjs"],{cwd:"frontend",stdio:"inherit"});
+execFileSync(process.execPath,["tools/build.mjs"],{cwd:"frontend",stdio:"inherit"});
+await rm("dist",{recursive:true,force:true});
+await cp("frontend/dist","dist",{recursive:true});
+await writeFile("dist/.adtis-build.json",JSON.stringify({mode:"integrated",source:"approved-zip",api:"same-origin"}));
+console.log("ADTIS 2.0 integrado: frontend oficial + API autenticada (dist/).");

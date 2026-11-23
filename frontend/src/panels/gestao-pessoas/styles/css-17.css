@@ -1,0 +1,26 @@
+/* ADTIS 2.0 | Ajuste solicitado: centralizar APENAS abas da Gestão de Pessoas.
+   Mantém IDs, textos, estilo dos botões, cliques e contadores existentes. */
+.tabs[role="tablist"] {
+  display: flex !important;
+  justify-content: safe center !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+  gap: clamp(4px, .65vw, 10px) !important;
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto !important;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #d2e5de transparent;
+}
+.tabs[role="tablist"] > .tab {
+  flex: 0 0 auto !important;
+  justify-content: center;
+  min-width: 0;
+}
+@media (max-width: 760px) {
+  .tabs[role="tablist"] {
+    justify-content: flex-start !important;
+    scroll-padding-inline: 12px;
+  }
+}

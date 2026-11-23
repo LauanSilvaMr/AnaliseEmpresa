@@ -1,0 +1,142 @@
+/* v11: apenas Pessoas e convites. Preserva demais abas e permissões. */
+#inicio:has(#pagePeople:not([hidden])) > .tabs{
+  position:relative!important;top:auto!important;z-index:1!important;
+  margin-bottom:22px!important;backdrop-filter:none!important;
+}
+#pagePeople{--p-ink:#0E3A34;--p-green:#14574B;--p-mid:#2F9B83;--p-muted:#506B63;--p-edge:#D5E5DF;--p-bg:#F6FAF8;gap:18px}
+#pagePeople .n-hero-panel{min-height:124px;padding:25px 30px!important}
+#pagePeople .n-hero-panel h2{font-size:27px!important;letter-spacing:-.75px}
+#pagePeople .n-hero-panel p{font-size:14px!important;line-height:1.6;max-width:650px}
+#pagePeople .n-hero-panel .n-actions{gap:8px}
+#pagePeople .n-hero-panel .btn{min-height:42px;padding-inline:15px;font-size:12px}
+#pagePeople #peopleStats{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+#pagePeople #peopleStats .n-stat{border:1px solid #D6E7E0!important;border-radius:15px!important;
+  box-shadow:0 5px 17px #0e3a340b!important;padding:20px 21px!important;min-height:135px;background:#fff!important}
+#pagePeople #peopleStats .n-stat:before{width:3px!important;opacity:1!important}
+#pagePeople #peopleStats .n-stat span{margin:0 0 10px;font-size:12px;font-weight:780;color:#49675e}
+#pagePeople #peopleStats .n-stat strong{font-size:37px!important;line-height:1.05;color:var(--p-ink);margin:0 0 10px}
+#pagePeople #peopleStats .n-stat small{font-size:12px;line-height:1.45;color:#506B63;font-weight:500}
+#pagePeople .adtis-flow-note{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;
+  border:1px solid #BFD9CF;border-radius:14px;background:#F0F7F4;padding:15px 20px}
+#pagePeople .adtis-flow-note>div{display:grid;gap:4px;min-width:250px}
+#pagePeople .adtis-flow-note strong{font-size:13px;color:var(--p-ink)}
+#pagePeople .adtis-flow-note p{font-size:12.5px;line-height:1.55;color:#4b655d;margin:0;max-width:900px}
+#pagePeople .adtis-flow-note .adtis-flow-state{color:#14574b;border:1px solid #c8e0d6;padding:7px 11px;border-radius:999px;background:#fff;font-size:12px;font-weight:800}
+#pagePeople .adtis-approved-people{border:1px solid #CADFD6!important;background:#fff!important;border-radius:16px!important;
+  padding:18px 21px!important;box-shadow:0 4px 14px #0e3a3408!important}
+#pagePeople .adtis-approved-people-head{margin:0 0 12px!important}
+#pagePeople .adtis-approved-people-head h3{font-size:17px!important;line-height:1.3;margin-bottom:3px}
+#pagePeople .adtis-approved-people-head p{font-size:12.5px!important;max-width:850px}
+#pagePeople .adtis-approved-count{background:#E5F3EC!important;padding:7px 11px!important}
+#pagePeople .adtis-approved-none{padding:10px 13px;border-radius:10px;background:#F5F9F7;
+ border:1px solid #E0ECE7;color:#527067;font-size:12px;line-height:1.5}
+#pagePeople .adtis-approved-items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#pagePeople .adtis-approved-item{display:grid!important;grid-template-columns:minmax(0,1fr)!important;
+  gap:11px!important;align-items:start!important;padding:17px!important;border:1px solid #CFE3DA!important;
+  background:#F8FCFA!important;border-left:3px solid var(--p-green)!important;box-shadow:none!important}
+#pagePeople .adtis-approved-person{font-size:20px!important;line-height:1.2;color:var(--p-ink)}
+#pagePeople .adtis-approved-item-top{display:grid;gap:6px}
+#pagePeople .adtis-approved-item-top .adtis-approved-tag{margin-bottom:3px}
+#pagePeople .adtis-approved-request{font-size:13px!important;margin:0!important}
+#pagePeople .adtis-approved-meta{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#fff!important;padding:12px!important;border-radius:10px}
+#pagePeople .adtis-approved-meta div:last-child{grid-column:1/-1;border-top:1px solid #e1ece7;padding-top:9px}
+#pagePeople .adtis-approved-meta span{font-size:10px}
+#pagePeople .adtis-approved-meta strong{font-size:12px}
+#pagePeople .adtis-approved-actions{flex-direction:row!important;justify-content:flex-start;align-self:auto;flex-wrap:wrap}
+#pagePeople .adtis-approved-actions .btn{min-width:0;min-height:38px;border-radius:9px;font-size:12px}
+#pagePeople .adtis-approved-actions .btn:last-child{background:#0e3a34;color:#fff;border-color:#0e3a34}
+#pagePeople .people-directory{padding:23px 24px!important;border:1px solid #CFDFD8!important;border-radius:17px!important;
+  box-shadow:0 6px 22px #0e3a340b!important;background:#fff}
+#pagePeople .n-directory-heading h3{font-size:20px!important}
+#pagePeople .n-directory-heading p{font-size:13px!important}
+#pagePeople .n-record-count{font-size:12px;padding:8px 13px;border-radius:9px}
+#pagePeople .adtis-request-directory-note{padding:11px 15px!important;font-size:12.5px!important;margin-bottom:12px!important;
+ background:#F3F8F5!important;border:1px solid #D4E8DE!important;border-left:3px solid #2F9B83!important}
+#pagePeople .adtis-people-quick{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:0 0 13px}
+#pagePeople .adtis-people-quick button{appearance:none;border:1px solid #CADFD6;background:#fff;color:#3D6156;border-radius:9px;
+ padding:9px 12px;min-height:37px;font:750 12px/1.2 inherit;cursor:pointer}
+#pagePeople .adtis-people-quick button:hover{background:#eef7f2}
+#pagePeople .adtis-people-quick button.is-active{background:var(--p-ink);border-color:var(--p-ink);color:#fff}
+#pagePeople .adtis-people-quick .filter-number{font-weight:850;margin-left:4px;opacity:.85}
+#pagePeople .n-tools{gap:10px!important;margin-bottom:13px!important}
+#pagePeople .n-tools .searchbox,#pagePeople .n-tools select{min-height:44px!important;border-radius:10px!important}
+#pagePeople .n-tools .searchbox input{font-size:13px}
+#pagePeople .n-table-wrap{border:1px solid #D8E5E0!important;border-radius:13px!important;overflow-x:auto}
+#pagePeople .n-table{border-collapse:collapse!important;table-layout:fixed!important;min-width:850px}
+#pagePeople .n-table thead th{padding:14px 14px!important;color:var(--p-ink)!important;
+ background:#EFF6F2!important;font-size:11.5px!important;letter-spacing:0!important;text-transform:none}
+#pagePeople .n-table thead th:nth-child(1){width:24%}
+#pagePeople .n-table thead th:nth-child(2){width:23%}
+#pagePeople .n-table thead th:nth-child(3){width:16%}
+#pagePeople .n-table thead th:nth-child(4){width:22%}
+#pagePeople .n-table thead th:nth-child(5){width:15%}
+#pagePeople .n-table tbody td{padding:17px 14px!important;border-bottom:1px solid #E2EDE8!important;vertical-align:middle!important;background:#fff!important}
+#pagePeople .n-table tbody tr:nth-child(even) td{background:#FBFDFC!important}
+#pagePeople .n-table tbody tr:hover td{background:#F5FAF7!important}
+#pagePeople .n-table tbody tr:last-child td{border-bottom:0!important}
+/* O CSS legado desenhava uma segunda inicial usando ::before. */
+#pagePeople .n-table td[data-ini]::before{content:none!important;display:none!important}
+#pagePeople .n-table td[data-ini],#pagePeople .n-table td:first-child{padding-left:14px!important;border-left:0!important}
+#pagePeople .people-person{display:grid;grid-template-columns:40px minmax(0,1fr);gap:11px;align-items:center}
+#pagePeople .people-avatar{width:40px!important;height:40px!important;border-radius:12px!important;
+ background:#14574B!important;color:#fff!important;font-size:16px!important;letter-spacing:-.3px}
+#pagePeople .person-name{display:block;font-size:15px!important;color:var(--p-ink)!important;line-height:1.35;white-space:normal}
+#pagePeople .person-mail{display:block;font-size:12px!important;line-height:1.4;overflow-wrap:anywhere}
+#pagePeople .people-role{gap:4px}
+#pagePeople .people-role strong{font-size:13px;font-weight:800;color:#123c34}
+#pagePeople .people-role small{font-size:12px!important;color:#576f67}
+#pagePeople .people-role .people-org{font-size:11px;color:#3b655a}
+#pagePeople .people-role .people-expiry{font-size:11.5px;color:#6a8179;font-weight:500}
+#pagePeople .people-status-description{display:block;color:#587067;font-size:11px;line-height:1.4;margin-top:5px;white-space:normal}
+#pagePeople .people-request-summary{display:grid;gap:6px;align-content:start}
+#pagePeople .people-request-chip{display:inline-flex;width:max-content;max-width:100%;align-items:center;
+ padding:5px 9px;border-radius:999px;font-size:11px;font-weight:800;white-space:normal;line-height:1.35}
+#pagePeople .people-request-chip.pending{background:#FFF1DE;border:1px solid #EAC696;color:#905515}
+#pagePeople .people-request-chip.approved{background:#E6F3EE;border:1px solid #C5DED3;color:#14574B}
+#pagePeople .people-request-chip.rejected{background:#FCEAE7;border:1px solid #F0C0BA;color:#AD4035}
+#pagePeople .people-request-detail{color:#536C64;font-size:11.5px;line-height:1.45;white-space:normal;overflow-wrap:anywhere}
+#pagePeople .people-request-action{border:0;background:transparent;color:#0E5A4D;text-decoration:underline;text-underline-offset:3px;
+ font-size:11.5px;font-weight:800;padding:0;cursor:pointer;width:max-content}
+#pagePeople .people-no-requests{font-size:12px;color:#7b8d87;font-weight:500}
+#pagePeople .n-row-actions{display:grid!important;gap:7px!important;justify-items:stretch!important}
+#pagePeople .n-row-actions .btn{min-height:37px!important;padding:8px 10px!important;font-size:11.5px!important;
+ border:1px solid #B8D4C9!important;border-radius:9px!important;background:#fff!important;color:#14574b!important}
+#pagePeople .n-row-actions .btn:last-child{background:#0e3a34!important;color:#fff!important;border-color:#0e3a34!important}
+#pagePeople .people-directory .n-table tbody td .n-state{font-size:11px!important}
+#pagePeople .n-callout{margin-top:0!important;padding:13px 17px!important;border-radius:12px!important;font-size:12.5px!important}
+@media(max-width:1140px){
+ #pagePeople .n-table{min-width:920px!important}
+ #pagePeople #peopleStats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #pagePeople .adtis-approved-items{grid-template-columns:1fr}
+}
+@media(max-width:700px){
+ #pagePeople .n-hero-panel{padding:20px 17px!important}
+ #pagePeople .n-hero-panel h2{font-size:23px!important}
+ #pagePeople #peopleStats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #pagePeople #peopleStats .n-stat{min-height:113px;padding:15px!important}
+ #pagePeople #peopleStats .n-stat strong{font-size:31px!important}
+ #pagePeople .people-directory{padding:16px!important}
+ #pagePeople .n-table{min-width:0!important;table-layout:auto!important}
+ #pagePeople .n-table-wrap{overflow:visible!important;border:0!important;background:transparent}
+ #pagePeople .n-table thead{display:none!important}
+ #pagePeople .n-table,#pagePeople .n-table tbody{display:block!important}
+ #pagePeople .n-table tbody tr{display:grid!important;gap:11px;border:1px solid #DBE9E3!important;
+ border-radius:13px!important;padding:14px!important;margin-bottom:11px!important;background:#fff!important}
+ #pagePeople .n-table tbody td{display:block!important;padding:0!important;border:0!important;background:transparent!important}
+ #pagePeople .n-table tbody td::before{display:none!important;content:none!important}
+ #pagePeople .n-table tbody td[data-label="Perfil e vínculo"],
+ #pagePeople .n-table tbody td[data-label="Situação da conta"],
+ #pagePeople .n-table tbody td[data-label="Solicitações"],
+ #pagePeople .n-table tbody td[data-label="Ações"]{border-top:1px solid #E6EFEA!important;padding-top:10px!important}
+ #pagePeople .n-table tbody td[data-label]:not(:first-child)::after{content:none}
+ #pagePeople .n-table tbody td[data-label="Perfil e vínculo"]::before,
+ #pagePeople .n-table tbody td[data-label="Situação da conta"]::before,
+ #pagePeople .n-table tbody td[data-label="Solicitações"]::before{content:attr(data-label)!important;display:block!important;
+ font-size:10px!important;text-transform:uppercase;font-weight:800;color:#2B7B68;margin-bottom:7px;letter-spacing:.5px}
+ #pagePeople .n-row-actions{display:flex!important;justify-content:stretch!important}
+ #pagePeople .n-row-actions .btn{flex:1}
+}
+@media(max-width:430px){#pagePeople #peopleStats{grid-template-columns:1fr}
+ #pagePeople .adtis-people-quick{display:grid;grid-template-columns:1fr 1fr}
+ #pagePeople .adtis-people-quick button{font-size:11.5px;padding:8px 7px}
+}

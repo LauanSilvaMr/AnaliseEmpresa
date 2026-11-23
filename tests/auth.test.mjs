@@ -108,7 +108,7 @@ test("HTTP Railway: demo denied, private routes require session, login origin en
     process.env.DB_AUTH_PASSWORD = randomBytes(32).toString("hex");
     const { createApp } = await import("../server/app.mjs");
     const { Readable } = await import("node:stream");
-    const server = createApp({ authQuery: async () => ({ rows: [] }) });
+    const server = createApp({ authQuery: async () => ({ rows: [] }), clock: () => Date.parse('2026-11-23T12:00:00Z') });
     async function request(
       path,
       method = "GET",

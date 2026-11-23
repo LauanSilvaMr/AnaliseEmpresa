@@ -1,0 +1,42 @@
+/* v10 — Diferenciar o estado da conta do estado do pedido, sem modificar autorização. */
+#pageRequests .request-lifecycle{
+  display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+  border:1px solid #cfe4de;border-radius:12px;background:#f5faf8;
+  padding:12px 14px;margin-bottom:4px;
+}
+#pageRequests .request-lifecycle-side{display:flex;flex-direction:column;gap:5px;min-width:140px}
+#pageRequests .request-lifecycle-label{font-weight:800;text-transform:uppercase;letter-spacing:.6px;font-size:10px;color:#497369}
+#pageRequests .request-lifecycle-status{font-size:13px;font-weight:850;color:#0e3a34}
+#pageRequests .request-lifecycle-status.is-active{color:#11644c}
+#pageRequests .request-lifecycle-status.is-pending{color:#8b5106}
+#pageRequests .request-lifecycle-status.is-off{color:#81511c}
+#pageRequests .request-lifecycle-sep{height:30px;width:1px;background:#c6ddd4}
+#pageRequests .request-lifecycle-help{flex:1 1 250px;font-size:12px;line-height:1.5;color:#4a625d;padding-left:12px;border-left:1px solid #c6ddd4}
+#pageRequests .request-lifecycle-help strong{color:#0e3a34}
+#pageRequests .request-person-affiliation{max-width:780px}
+#pagePeople .adtis-request-directory-note{
+  margin:0 0 14px;padding:12px 15px;border:1px solid #cfe4de;
+  border-left:3px solid #14574b;background:#f5faf8;border-radius:11px;
+  color:#4a625d;font-size:12.5px;line-height:1.55;
+}
+#pagePeople .adtis-request-directory-note strong{color:#0e3a34}
+#pagePeople .adtis-request-status-stack{display:grid;gap:5px;justify-items:start}
+#pagePeople .adtis-request-chip{
+  display:inline-flex;align-items:center;gap:7px;border-radius:8px;
+  padding:6px 9px;font-size:11px;font-weight:800;line-height:1.2;
+}
+#pagePeople .adtis-request-chip.pending{background:#fff2de;color:#87520d;border:1px solid #eec896}
+#pagePeople .adtis-request-chip.approved{background:#e6f3ee;color:#14574b;border:1px solid #b7dacc}
+#pagePeople .adtis-request-summary{font-size:11.5px;color:#4a625d;line-height:1.55;max-width:240px}
+#pagePeople .adtis-request-person-badge{
+  display:inline-flex;width:max-content;margin-top:7px;border:1px solid #eec896;
+  border-radius:7px;padding:4px 8px;font-size:10px;font-weight:800;
+  color:#87520d;background:#fff2de;
+}
+#pagePeople .n-table thead .adtis-request-head{min-width:195px}
+@media (max-width:650px){
+  #pageRequests .request-lifecycle{gap:9px;padding:11px}
+  #pageRequests .request-lifecycle-side{min-width:110px}
+  #pageRequests .request-lifecycle-help{border-left:0;border-top:1px solid #cfe4de;padding:10px 0 0;flex-basis:100%}
+  #pagePeople .adtis-request-directory-note{font-size:12px}
+}

@@ -1,0 +1,17 @@
+/* v8 — vínculo entre decisão aprovada e diretório de pessoas; sem concessão de privilégios */
+#pagePeople .adtis-approved-directory-heading {display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin:0 0 12px}
+#pagePeople .adtis-approved-legend {color:#4a625d;font-size:12px;line-height:1.5}
+#pagePeople .adtis-approval-head {min-width:190px}
+#pagePeople .adtis-approval-cell {min-width:220px;white-space:normal}
+#pagePeople .adtis-approval-summary {display:grid;gap:5px;justify-items:start}
+#pagePeople .adtis-approval-chip {display:inline-block;padding:5px 9px;font-size:11px;font-weight:800;color:#14574b;background:#e6f3ee;border:1px solid #b7dacc;border-radius:8px;white-space:nowrap}
+#pagePeople .adtis-approval-next {font-size:11px;line-height:1.4;color:#586f68}
+#pagePeople .adtis-approval-none {font-size:11px;color:#81938d}
+#pagePeople .adtis-user-name-badge {display:inline-flex;margin-top:5px;border:1px solid #b7dacc;background:#e6f3ee;border-radius:7px;color:#14574b;padding:3px 7px;font-size:10px;font-weight:800}
+#pagePeople .adtis-pending-invite {font-size:11px;color:#94560f}
+#pagePeople .adtis-approved-people{border-color:#cfe4de;background:#f8fbfa}
+#pagePeople .adtis-approved-item .adtis-approved-warning{color:#4a625d}
+.adtis-new-account-notice{padding:11px 13px;border:1px solid #cfe4de;background:#f5faf8;border-radius:10px;color:#35554f;font-size:12px;line-height:1.55}
+#editModal .adtis-new-person-details[hidden]{display:none!important}
+#editModal .adtis-new-person-details{display:grid;gap:12px;padding:12px 14px;border:1px solid #d7e8e1;border-radius:11px;background:#f8fbfa}
+@media(max-width:650px){#pagePeople .adtis-approval-cell{min-width:170px}}

@@ -1,0 +1,5 @@
+.adtis-acompanhamento-view{flex:1 1 0;min-width:0;width:100%;max-width:100%;background:#fff;overflow:hidden}
+.adtis-acompanhamento-view[hidden]{display:none!important}
+.adtis-acompanhamento-view>iframe{display:block;width:100%;height:100dvh;min-height:420px;border:0;background:#fff}
+.adtis-sidebar .adtis-nav-acompanhamento-icon{display:block!important;flex:0 0 20px;width:20px;height:20px;stroke:currentColor}
+.adtis-workspace.adtis-is-collapsed .adtis-sidebar .adtis-nav-acompanhamento .adtis-nav-text{display:none!important}

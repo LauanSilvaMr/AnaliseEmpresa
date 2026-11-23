@@ -1,0 +1,62 @@
+/* ADTIS 2.0 — ajuste exclusivo do modal Revisar solicitação */
+#editModal[open]:has(.req-review){display:flex;flex-direction:column;width:min(790px,calc(100% - 28px));max-height:min(91vh,900px);border:1px solid #b9d4ca;border-radius:18px;overflow:hidden;box-shadow:0 24px 70px #0b26283d}
+#editModal:has(.req-review) .n-dialog-head{flex:0 0 auto;padding:19px 23px;background:#0e3a34;border-bottom:0}
+#editModal:has(.req-review) .n-dialog-head h2{font-size:19px;letter-spacing:-.35px;color:#fff}
+#editModal:has(.req-review) .n-dialog-head #closeDialog{border:1px solid #b5d9cb;background:#fff;color:#0e3a34;width:38px;height:38px;border-radius:9px;padding:0;font-size:18px}
+#editModal:has(.req-review) .n-dialog-body{min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;padding:20px 23px 16px;background:#fff}
+#editModal:has(.req-review) .n-dialog-foot{flex:0 0 auto;gap:10px;background:#fff;border-top:1px solid #d7e8e1;padding:14px 23px}
+#editModal:has(.req-review) .n-dialog-foot .btn{font-size:13px;font-weight:800;min-height:41px;padding:10px 16px;border-radius:9px;box-shadow:none}
+#editModal:has(.req-review) .n-dialog-foot .btn.primary{background:#0e3a34;border-color:#0e3a34;color:#fff}
+#editModal .req-review{display:grid;gap:15px;color:#0e3a34;font-size:13px}
+.req-review .req-review-subhead{display:flex;justify-content:space-between;align-items:center;gap:10px;color:#4a625d;font-size:10px;font-weight:850;letter-spacing:.8px}
+.req-review .req-review-decision{font-size:11px;font-weight:800;letter-spacing:0;padding:6px 11px;border-radius:999px}
+.req-review .req-review-decision.accept{background:#dff1ea;color:#14574b;border:1px solid #b7dccf}
+.req-review .req-review-decision.reject{background:#fff0e6;color:#94560f;border:1px solid #ecc7a1}
+.req-review .req-review-block{border:1px solid #d7e8e1;border-radius:13px;padding:17px;display:grid;gap:13px;background:#fff}
+.req-review .req-review-identity{border-left:3px solid #2f9b83}
+.req-review .req-review-topline{display:flex;justify-content:space-between;gap:10px;color:#4a625d;font-size:11px}
+.req-review .req-review-topline span:first-child{font-weight:850;color:#14574b;font-size:13px}
+.req-review .req-review-kicker{font-size:10px;font-weight:850;letter-spacing:.6px;color:#397b6e;display:block}
+.req-review .req-review-person{border:1px solid #c6e1d6;border-radius:10px;background:#edf7f3;padding:13px 15px;display:grid;gap:2px}
+.req-review .req-review-person strong{font-size:23px;line-height:1.25;letter-spacing:-.6px;color:#0e3a34}
+.req-review .req-review-person>span:last-child{font-size:12px;color:#4a625d}
+.req-review .req-review-request{display:grid;gap:4px}
+.req-review .req-review-request strong{font-size:15px;color:#0e3a34}
+.req-review .req-review-details{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.req-review .req-review-details>div{padding:10px 12px;background:#f7faf9;border:1px solid #e0ebe6;border-radius:9px;display:grid;gap:3px}
+.req-review .req-review-details small{font-size:11px;color:#537069}
+.req-review .req-review-details strong{font-size:12px;color:#0e3a34;overflow-wrap:anywhere}
+.req-review .req-review-original{border-top:1px solid #e0ebe6;padding-top:12px}
+.req-review .req-review-original p{font-size:13px;line-height:1.55;margin:6px 0 0;color:#3d5d56}
+.req-review .req-review-step-title strong{font-size:15px;color:#0e3a34}
+.req-review .req-review-step-title p{font-size:12px;color:#4a625d;margin:4px 0 0}
+.req-review .req-review-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.req-review .field{gap:6px}
+.req-review .field label{font-size:12px;color:#14574b;font-weight:800}
+.req-review .field label em{color:#b35027;font-style:normal}
+.req-review .control{font-size:13px;min-height:42px;background:#fff;border:1px solid #abc9bd;border-radius:9px;padding:11px 12px;color:#0e3a34;box-shadow:none}
+.req-review textarea.control{display:block;width:100%;min-height:84px;resize:vertical;line-height:1.55}
+.req-review .req-review-mainfield textarea{min-height:125px}
+.req-review .control::placeholder{color:#66877e}
+.req-review .req-review-helper{display:flex;justify-content:space-between;flex-wrap:wrap;gap:5px 12px;font-size:10.5px;color:#62776f}
+.req-review #reqCharCount{white-space:nowrap;font-weight:750;color:#94560f}
+.req-review #reqCharCount.valid{color:#14574b}
+.req-review .req-review-optional{color:#77948b;font-weight:600}
+.req-review .req-review-confirm{border:1px solid #bcd9cd;border-radius:10px;padding:12px 14px;background:#f1f7f4}
+.req-review .req-review-confirm label{display:flex;gap:10px;align-items:flex-start;line-height:1.5;font-size:12px;color:#284d43;cursor:pointer}
+.req-review .req-review-confirm input{margin:2px 0 0;accent-color:#14574b;width:17px;height:17px;flex:0 0 17px}
+.req-review .req-review-validation{font-size:12px;font-weight:700;color:#a14618;margin:0;min-height:0}
+.req-review .req-review-validation:empty{display:none}
+.req-review .req-review-notice{font-size:11.5px;color:#4a625d;line-height:1.5;padding:11px 13px;border-radius:10px;background:#f5f9f7;border:1px solid #e1eae6}
+.req-review .req-review-notice strong{color:#14574b}
+@media(max-width:600px){
+ #editModal[open]:has(.req-review){width:calc(100% - 16px);max-height:95vh;border-radius:13px}
+ #editModal:has(.req-review) .n-dialog-head{padding:13px 15px}
+ #editModal:has(.req-review) .n-dialog-body{padding:14px}
+ #editModal:has(.req-review) .n-dialog-foot{padding:11px 14px}
+ .req-review .req-review-fields,.req-review .req-review-details{grid-template-columns:1fr}
+ .req-review .req-review-block{padding:13px}
+ .req-review .req-review-person strong{font-size:20px}
+ .req-review .req-review-topline{flex-wrap:wrap}
+ .req-review .req-review-helper{display:grid}
+}

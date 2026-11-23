@@ -1,0 +1,4 @@
+/* v13 · correção: avatar sobrepondo o nome na tabela de pessoas */
+main .n-table td:first-child:not([data-ini]){padding-left:18px}
+main .n-table td[data-ini],main .people-directory .n-table td[data-ini]{position:relative;padding-left:66px!important}
+main .n-table td[data-ini]::before{left:14px}

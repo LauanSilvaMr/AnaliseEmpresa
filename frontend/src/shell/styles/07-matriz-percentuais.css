@@ -1,0 +1,77 @@
+/* Matriz: menores dimensões, percentuais por linha e cor individual por trilha. */
+.adtis-heat-simple.adtis-matrix-percent{gap:8px!important;padding:16px 18px!important}
+.adtis-matrix-percent .adtis-matrix-head{gap:8px!important;align-items:center!important}
+.adtis-matrix-percent .adtis-matrix-head .h2{font-size:18px!important;line-height:1.25!important;margin:0}
+.adtis-matrix-percent .adtis-matrix-head .sub{font-size:13.5px!important;margin:3px 0 0!important;line-height:1.35!important}
+.adtis-matrix-percent .adtis-matrix-highlight{padding:5px 8px!important;font-size:12.5px!important;gap:5px!important}
+.adtis-matrix-percent .adtis-matrix-highlight strong{font-size:17px!important}
+.adtis-matrix-percent .adtis-matrix-help{padding:7px 10px!important;line-height:1.4!important;font-size:13.5px!important;margin:0!important;border-left-width:3px!important}
+.adtis-matrix-percent .adtis-matrix-table{min-width:455px!important;border-spacing:3px!important}
+.adtis-matrix-percent .adtis-matrix-table tr>*:first-child{width:127px!important}
+.adtis-matrix-percent .adtis-matrix-table tr>*:last-child{width:58px!important}
+.adtis-matrix-percent .adtis-matrix-table thead th{font-size:13.5px!important;padding:4px 0 6px!important}
+.adtis-matrix-percent .adtis-matrix-table tbody th{font-size:14px!important;white-space:nowrap!important}
+.adtis-matrix-percent .adtis-matrix-table tbody td{height:40px!important}
+.adtis-matrix-percent .adtis-matrix-cell{
+ width:100%!important;height:40px!important;min-height:40px!important;border-radius:8px!important;
+ font-size:17px!important;font-weight:800!important;letter-spacing:-.02em!important;
+ border:1px solid color-mix(in srgb,var(--row-accent) 22%,white)!important;
+ background:color-mix(in srgb,var(--row-accent) var(--intensity),white)!important;
+ color:var(--row-ink)!important;box-shadow:none!important;
+}
+.adtis-matrix-percent .adtis-matrix-cell.pct-shade-0{
+ background:#f0f3f2!important;border-color:#e0e8e3!important;color:#6b7f78!important;
+}
+.adtis-matrix-percent tbody tr{--row-accent:#19785f;--row-ink:#145a4b}
+.adtis-matrix-percent .adtis-row-converter{--row-accent:#18866c;--row-ink:#0e5947}
+.adtis-matrix-percent .adtis-row-desenvolver{--row-accent:#8055b5;--row-ink:#54318b}
+.adtis-matrix-percent .adtis-row-conectar{--row-accent:#317cc1;--row-ink:#215a97}
+.adtis-matrix-percent .adtis-row-nutrir{--row-accent:#79a13d;--row-ink:#42671d}
+.adtis-matrix-percent .adtis-row-label{display:flex;align-items:center;gap:8px!important;min-width:0}
+.adtis-matrix-percent .adtis-row-label .adtis-row-color{display:block;width:9px;height:23px;border-radius:5px;background:var(--row-accent);flex:0 0 9px}
+.adtis-matrix-percent .adtis-matrix-table .adtis-matrix-total strong{font-size:17px!important;color:#173e35!important}
+.adtis-matrix-percent .adtis-matrix-table tfoot th,.adtis-matrix-percent .adtis-matrix-table tfoot td{padding-top:7px!important;font-size:14px!important}
+.adtis-matrix-percent .adtis-matrix-table tfoot td strong{font-size:16px!important}
+.adtis-matrix-percent .adtis-matrix-legend{gap:4px!important;padding:7px 0 0!important}
+.adtis-matrix-percent .adtis-matrix-legend > b{font-size:13.5px!important}
+.adtis-matrix-percent .adtis-matrix-legend-items{gap:7px 16px!important}
+.adtis-matrix-percent .adtis-matrix-legend-items span{font-size:13.5px!important;gap:6px!important}
+.adtis-matrix-percent .adtis-matrix-legend-items i{width:13px!important;height:13px!important;border:0!important;border-radius:4px!important}
+.adtis-matrix-percent .legend-converter i{background:#18866c!important}
+.adtis-matrix-percent .legend-desenvolver i{background:#8055b5!important}
+.adtis-matrix-percent .legend-conectar i{background:#317cc1!important}
+.adtis-matrix-percent .legend-nutrir i{background:#79a13d!important}
+.adtis-matrix-percent .adtis-matrix-read{padding-top:7px!important;font-size:13.3px!important;line-height:1.4!important}
+
+/* Atividade recente: tipografia maior, eventos próximos e sem espaços verticais excessivos. */
+section[aria-labelledby="atividade"]{padding:17px 20px!important}
+section[aria-labelledby="atividade"] .hd{margin-bottom:10px!important}
+section[aria-labelledby="atividade"] .h2{font-size:20px!important;line-height:1.22!important}
+section[aria-labelledby="atividade"] .hd .sub{font-size:14px!important}
+section[aria-labelledby="atividade"] > div:last-child{
+ justify-content:flex-start!important;gap:0!important;flex:1!important;
+}
+section[aria-labelledby="atividade"] .ev{
+ display:flex!important;align-items:flex-start!important;
+ gap:14px!important;padding:10px 0!important;margin:0!important;
+ border-bottom:1px solid #e7efeb;
+}
+section[aria-labelledby="atividade"] .ev:last-child{border-bottom:0}
+section[aria-labelledby="atividade"] .ev .dot{width:12px!important;height:12px!important;flex:0 0 12px!important;margin-top:7px!important}
+section[aria-labelledby="atividade"] .ev > div{min-width:0!important}
+section[aria-labelledby="atividade"] .ev b{
+ font-size:18px!important;font-weight:800!important;line-height:1.28!important;
+ color:#173a32!important;margin:0 0 4px!important;
+}
+section[aria-labelledby="atividade"] .ev div > span{
+ font-size:16px!important;line-height:1.4!important;color:#4e695f!important;
+}
+section[aria-labelledby="atividade"] .ev .pill{
+ font-size:13.5px!important;line-height:1.1!important;font-weight:750!important;
+ padding:5px 9px!important;margin-top:0!important;
+}
+@media(max-width:1050px){
+ .adtis-matrix-percent .adtis-matrix-table{min-width:460px!important}
+ section[aria-labelledby="atividade"] .ev b{font-size:16px!important}
+ section[aria-labelledby="atividade"] .ev div > span{font-size:15px!important}
+}

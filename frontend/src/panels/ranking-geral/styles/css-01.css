@@ -1,0 +1,42 @@
+/* ADTIS 2.0 — ajustes isolados: movimentação recente / cores por vertical */
+#analytics .analytics-activity .spark-wrap.activity{
+  height:175px!important;min-height:175px!important;max-height:175px!important;
+  flex:0 0 175px!important;margin-top:3px!important;
+  border:0!important;padding:0!important;background:transparent!important;
+}
+#analytics .analytics-activity .spark-wrap.activity svg{
+  display:block!important;width:100%!important;height:100%!important;
+  min-height:0!important;overflow:hidden!important;
+}
+#analytics .analytics-activity .spark-xlabels{
+  margin-top:8px!important;font-size:12px!important;
+  font-weight:650!important;color:#567b6e!important;
+}
+#analytics .analytics-activity .activity-hero{margin-bottom:8px!important}
+#analytics .analytics-activity .activity-label{font-size:12px!important;color:#42695b!important}
+#analytics .analytics-activity .activity-chip{
+  background:#dff3e8!important;color:#106548!important;
+  font-size:12px!important;font-weight:850!important;
+}
+#analytics .analytics-vertical .vertical-progress{
+  height:11px!important;border-radius:99px!important;
+  background:#e3ece9!important;overflow:hidden!important;
+}
+#analytics .analytics-vertical .vertical-progress span{
+  display:block!important;height:11px!important;border-radius:99px!important;
+  background:var(--adtis-vertical-color,#09896a)!important;
+  transition:width .2s ease!important;
+}
+#analytics .analytics-vertical .vertical-row{min-height:37px!important;gap:9px!important}
+#analytics .analytics-vertical .vertical-name strong{font-weight:750!important}
+#analytics .analytics-vertical .vertical-quant strong{font-weight:900!important}
+#analytics .analytics-vertical .vertical-row:focus-visible{outline:2px solid #2f9b83!important;outline-offset:2px!important}
+@media(max-width:720px){
+  #analytics .analytics-activity .spark-wrap.activity{
+    height:164px!important;min-height:164px!important;max-height:164px!important;
+  }
+  #analytics .analytics-activity .spark-wrap.activity svg{
+    height:100%!important;min-height:0!important;max-height:100%!important;
+  }
+  #analytics .analytics-vertical .vertical-row{min-height:34px!important}
+}

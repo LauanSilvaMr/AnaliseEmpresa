@@ -1,0 +1,15 @@
+/* v11 · resumo compacto que acompanha a rolagem */
+#pageCreate .sidebar{position:sticky!important;top:84px;align-self:start}
+#pageCreate .summary{padding-block:18px 16px}
+#pageCreate .summary h3{font-size:18px}
+#pageCreate .summary .subtitle{margin-bottom:8px;font-size:12.5px;line-height:1.4}
+#pageCreate .summary .level-explainer{margin:8px 0;font-size:12.5px;line-height:1.45}
+#pageCreate .summary .statrows{gap:4px}
+#pageCreate .summary .statrows>div{min-height:0;padding:6px 12px}
+#pageCreate .summary #selectedList{display:grid!important;grid-template-columns:1fr 1fr;gap:5px}
+#pageCreate .summary #selectedList .chip{display:block;min-width:0;min-height:0;padding:6px 9px;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pageCreate .summary #selectedList .chip svg{display:inline-block;width:12px;height:12px;margin-right:5px;vertical-align:-2px}
+#pageCreate .summary .btn{min-height:36px}
+#pageCreate .summary .btn{font-size:13.5px}
+@media(min-width:1180px){#pageCreate.layout{grid-template-columns:minmax(0,1fr) 400px!important}}
+#pageCreate .summary .smallnote{margin:6px 0 0;font-size:11.5px;line-height:1.4}

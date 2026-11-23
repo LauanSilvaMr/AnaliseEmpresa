@@ -1,0 +1,23 @@
+#pagePeople .adtis-no-permissions-tag{display:block;margin-top:8px;font-size:11px;font-weight:800;color:#97570d}
+#pagePeople .adtis-flow-primary{background:#0E3A34!important;border-color:#0E3A34!important;color:#fff!important;white-space:nowrap}
+#pagePeople .adtis-flow-primary:hover{background:#14574b!important}
+#pagePeople .people-status-description{line-height:1.5}
+#pagePeople .adtis-flow-note{border-left:3px solid #2f9b83}
+#pagePeople .adtis-flow-note strong{color:#0e3a34}
+#pagePeople .adtis-approved-item .adtis-approved-actions button{white-space:nowrap}
+#pageGrants .adtis-permission-lock{background:#fff6e9;border:1px solid #eed2a6;border-left:3px solid #c98a2b;color:#7a4a0c;font-size:12px;font-weight:720;line-height:1.55;border-radius:10px;padding:11px 14px;margin:8px 18px 0}
+#editModal .adtis-gate-info{display:grid;gap:5px;margin-bottom:16px;border:1px solid #cfe4de;background:#f5faf8;border-radius:12px;padding:14px}
+#editModal .adtis-gate-info strong{font-size:17px;color:#0E3A34}
+#editModal .adtis-gate-info p{font-size:12px;line-height:1.5;color:#4a625d;margin:0}
+#editModal .adtis-gate-note{font-size:12px;line-height:1.6;margin:12px 0;color:#4a625d}
+#editModal .adtis-gate-check{display:flex;gap:8px;align-items:start;margin-top:12px;padding:12px;background:#f5f9f7;border:1px solid #d7e8e1;border-radius:11px;font-size:12px;color:#0e3a34}
+#editModal .adtis-gate-check input{margin-top:4px;accent-color:#14574b}
+#editModal .adtis-grant-groups{max-height:330px;overflow-y:auto;display:grid;gap:9px;margin-top:13px}
+#editModal .adtis-grant-groups details{border:1px solid #d7e8e1;border-radius:11px;background:#fff;overflow:hidden}
+#editModal .adtis-grant-groups summary{cursor:pointer;padding:12px 14px;font-size:13px;font-weight:800;color:#0e3a34;background:#f5f9f7}
+#editModal .adtis-release-right{display:flex;gap:10px;align-items:start;padding:10px 14px;border-top:1px solid #edf3f0;cursor:pointer}
+#editModal .adtis-release-right input{accent-color:#14574b;margin-top:4px}
+#editModal .adtis-release-right strong{display:block;font-size:12px;color:#0e3a34}
+#editModal .adtis-release-right small{display:block;font-size:11px;line-height:1.4;color:#4a625d;margin-top:2px}
+#editModal .adtis-gate-reason{width:100%;min-height:84px;margin-top:6px}
+@media(max-width:760px){#pagePeople .adtis-flow-primary{white-space:normal}}

@@ -1,0 +1,1 @@
+(function(){const l=document.getElementById('selectedList');if(!l)return;const tt=()=>l.querySelectorAll('.chip').forEach(c=>{c.title=c.textContent.trim()});new MutationObserver(tt).observe(l,{childList:true});tt()})();

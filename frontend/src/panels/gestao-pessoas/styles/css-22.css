@@ -1,0 +1,68 @@
+/* ADTIS 2.0 — v6 | Refino visual do cartão de solicitação */
+#pageRequests .request-person-card{
+  border:1px solid #c7ddd5 !important;
+  border-left:4px solid #d99a38 !important;
+  border-radius:18px !important;
+  overflow:hidden;
+  background:#ffffff !important;
+  box-shadow:0 12px 28px rgba(14,58,52,.08) !important;
+}
+#pageRequests .request-person-card.resolved{border-left-color:#2f9b83 !important}
+#pageRequests .request-person-head{
+  background:#0E3A34 !important;
+  padding:18px 22px !important;
+  align-items:flex-start !important;
+  border-bottom:1px solid rgba(255,255,255,.06);
+}
+#pageRequests .request-eyebrow{color:#8fdcc6 !important;font-size:11px !important;letter-spacing:1.1px !important;font-weight:800 !important;text-transform:uppercase}
+#pageRequests .request-person-name{color:#ffffff !important;font-size:26px !important;line-height:1.05 !important;letter-spacing:-.7px !important;margin-top:4px}
+#pageRequests .request-person-affiliation{color:#d8ebe4 !important;font-size:13px !important;margin-top:5px !important}
+#pageRequests .request-person-state{gap:10px !important}
+#pageRequests .request-number{background:#14574b !important;border:1px solid #3a7a6d !important;color:#f5fbf8 !important;padding:8px 14px !important;border-radius:10px !important;font-size:12px !important;font-weight:800 !important}
+#pageRequests .request-person-state .n-state{padding:8px 14px !important;border-radius:10px !important;font-size:12px !important;font-weight:800 !important}
+#pageRequests .request-person-state .n-state.wait{background:#fff4e7 !important;border:1px solid #e9b46a !important;color:#9c5e09 !important}
+#pageRequests .request-person-body{padding:20px 22px 16px !important;display:grid !important;gap:16px !important;background:#ffffff}
+#pageRequests .request-main-title{display:grid !important;gap:8px !important}
+#pageRequests .request-title-tag{display:inline-flex !important;align-items:center !important;justify-content:center !important;width:max-content !important;padding:7px 12px !important;border-radius:999px !important;background:#e8f4ef !important;color:#14574b !important;font-size:11px !important;font-weight:800 !important;text-transform:uppercase !important;letter-spacing:.7px !important}
+#pageRequests .request-main-title h3{font-size:20px !important;line-height:1.25 !important;letter-spacing:-.45px !important;color:#0e3a34 !important;margin:0 !important}
+#pageRequests .request-description{font-size:15px !important;line-height:1.55 !important;color:#4a625d !important;margin:0 !important}
+#pageRequests .request-support{font-size:15px !important;line-height:1.55 !important;color:#35554f !important;margin:0 !important;padding:14px 16px !important;border:1px solid #dceae4 !important;background:#f5faf8 !important;border-radius:13px !important}
+#pageRequests .request-detail-grid{display:grid !important;grid-template-columns:repeat(4,minmax(0,1fr)) !important;gap:12px !important}
+#pageRequests .request-detail,#pageRequests .request-detail.wide{
+  grid-column:span 1 !important;
+  min-height:88px;
+  border:1px solid #d7e8e1 !important;
+  background:#fbfdfc !important;
+  border-radius:14px !important;
+  padding:14px 14px 13px !important;
+  box-shadow:none !important;
+}
+#pageRequests .request-detail.wide{grid-column:span 2 !important}
+#pageRequests .detail-label{font-size:11px !important;letter-spacing:.55px !important;color:#2f7d6f !important;text-transform:uppercase !important;font-weight:800 !important;margin-bottom:8px !important}
+#pageRequests .detail-value{font-size:15px !important;line-height:1.4 !important;color:#103f38 !important;font-weight:700 !important}
+#pageRequests .priority-pill{display:inline-flex !important;align-items:center !important;justify-content:center !important;min-width:72px !important;padding:6px 12px !important;border-radius:10px !important;font-size:13px !important;font-weight:800 !important}
+#pageRequests .priority-pill.priority-medium{background:#fff4e7 !important;color:#9c5e09 !important;border:1px solid #e9b46a !important}
+#pageRequests .priority-pill.priority-high{background:#fee8e6 !important;color:#b5362f !important;border:1px solid #efb0a9 !important}
+#pageRequests .request-bottom{padding:16px 22px !important;border-top:1px solid #e5efeb !important;background:#fcfdfd !important;align-items:center !important}
+#pageRequests .request-safety{font-size:13px !important;line-height:1.55 !important;color:#4a625d !important;max-width:760px !important}
+#pageRequests .request-safety strong{display:block !important;font-size:15px !important;margin-bottom:2px !important;color:#14574b !important}
+#pageRequests .request-bottom .n-actions{gap:10px !important}
+#pageRequests .request-bottom .btn{min-height:44px !important;padding:10px 20px !important;border-radius:12px !important;font-size:13px !important;font-weight:800 !important}
+#pageRequests .request-bottom .btn.primary{min-width:126px !important;background:#0E3A34 !important;border-color:#0E3A34 !important}
+#pageRequests .request-bottom .btn:not(.primary){background:#ffffff !important;border:1px solid #9ec3b7 !important;color:#0E3A34 !important}
+@media(max-width:1100px){
+  #pageRequests .request-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr)) !important}
+  #pageRequests .request-detail.wide{grid-column:span 2 !important}
+}
+@media(max-width:700px){
+  #pageRequests .request-person-head{padding:16px !important}
+  #pageRequests .request-person-name{font-size:22px !important}
+  #pageRequests .request-person-state{justify-content:flex-start !important;flex-wrap:wrap !important;margin-top:12px !important}
+  #pageRequests .request-person-body{padding:16px !important}
+  #pageRequests .request-main-title h3{font-size:18px !important}
+  #pageRequests .request-detail-grid{grid-template-columns:1fr !important}
+  #pageRequests .request-detail,#pageRequests .request-detail.wide{grid-column:span 1 !important;min-height:auto}
+  #pageRequests .request-bottom{padding:14px 16px !important;align-items:stretch !important}
+  #pageRequests .request-bottom .n-actions{width:100% !important;justify-content:stretch !important}
+  #pageRequests .request-bottom .btn{flex:1}
+}

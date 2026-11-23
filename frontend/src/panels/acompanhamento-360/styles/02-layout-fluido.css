@@ -1,0 +1,19 @@
+/* ADTIS 2.0 — aproveitamento horizontal do Acompanhamento Empresarial.
+   Substitui somente a largura máxima fixa e as margens exageradas,
+   preservando tipografia, paleta, conteúdos e interações existentes. */
+html,body,#app.app,#app .workspace{width:100%;max-width:none;min-width:0}
+#main.main{
+  box-sizing:border-box;
+  width:100%!important;
+  max-width:none!important;
+  margin:0!important;
+  padding:20px clamp(14px,1.6vw,30px) 46px!important;
+}
+#generalView,#detailView{min-width:0;width:100%;max-width:none}
+#detailView .company-dashboard{max-width:none!important;width:100%}
+@media (max-width:900px){
+  #main.main{padding:16px 16px 38px!important}
+}
+@media (max-width:600px){
+  #main.main{padding:11px 10px 30px!important}
+}

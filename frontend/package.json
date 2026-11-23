@@ -1,0 +1,16 @@
+{
+  "name": "adtis-2-codigo-fonte",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Painéis ADTIS 2.0 separados do HTML monolítico com fidelidade de layout",
+  "type": "module",
+  "scripts": {
+    "dev": "node tools/dev-server.mjs",
+    "start": "node tools/dev-server.mjs",
+    "build": "node tools/build.mjs",
+    "verify": "node tools/verify.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
