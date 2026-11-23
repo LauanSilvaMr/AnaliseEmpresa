@@ -12,6 +12,7 @@ import Portfolio360 from "./Portfolio360.jsx";
 import CentralAnalysesDashboard from "./CentralAnalysesDashboard.jsx";
 import VisaoGeralDashboard from "./VisaoGeralDashboard.jsx";
 import RankingPanoramaDashboard from "./RankingPanoramaDashboard.jsx";
+import PessoasDashboard from "./PessoasDashboard.jsx";
 import { loginAdmin, logoutAdmin, selectAccount, detachAccount } from "./api.js";
 /**
  * GUIA DE LEITURA — src/main.jsx
@@ -1318,20 +1319,15 @@ function App() {
             <CriteriaManager onDirtyChange={setAnalysisDirty} />
           )}
           {page === "people" && sessionInfo?.capabilities && (
-            <section className="adtis-people-dashboard-intro" aria-label="Navegação da gestão de pessoas">
-              <div className="adtis-dashboard-section-title"><div><span className="section-kicker">GESTÃO DE ACESSOS</span><h2>Gestão de Pessoas</h2><p>Convites, contas, aprovação, permissões e equipes preservados no mesmo módulo autorizado.</p></div></div>
-              <nav className="adtis-people-quicknav" aria-label="Áreas da gestão de pessoas">
-                <a href="#adtis-people-registration">Solicitações</a>
-                <a href="#adtis-people-accounts">Pessoas e convites</a>
-                <a href="#adtis-people-invites">Novo convite</a>
-                <a href="#adtis-people-teams">Equipes e vínculos</a>
-                <a href="#adtis-people-audit">Auditoria da conta</a>
-              </nav>
-            </section>
-          )}
-          {(page === "people" || page === "team") && sessionInfo?.capabilities && (
-            <AccessManager
+            <PessoasDashboard
               key={actor?.id+":"+sessionInfo.authorizationVersion+":"+JSON.stringify(sessionInfo.activeContext)}
+              session={sessionInfo}
+              onRefresh={refreshWorkspace}
+            />
+          )}
+          {page === "team" && sessionInfo?.capabilities && (
+            <AccessManager
+              key={actor?.id+":team:"+sessionInfo.authorizationVersion}
               session={sessionInfo}
               onRefresh={refreshWorkspace}
             />
