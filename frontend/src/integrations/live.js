@@ -358,6 +358,16 @@ function liveDialog(title,description,onSave,labelText='Confirmar no servidor'){
   catch(e){error.textContent=e.message;btn.disabled=false;}
  };
 }
+window.adtisChangeUserStateReal=function(person){
+ if(!window.ADTIS_LIVE || !person?._real)return;
+ const next=person.status==='Ativo'?'SUSPENDED':person.status==='Suspenso'?'ACTIVE':null;
+ if(!next){window.alert('Esta conta ainda não passou pelas etapas obrigatórias de aprovação.');return;}
+ liveDialog(next==='SUSPENDED'?'Suspender acesso':'Reativar acesso',
+  person.name+' ('+person.email+'). A operação é auditada e exige permissão no PostgreSQL.',
+  reason=>request('/api/identity/accounts/'+encodeURIComponent(person.id)+'/state',{
+   method:'POST',body:{state:next,revision:person.revision,reason}
+  }),next==='SUSPENDED'?'Suspender conta':'Reativar conta');
+};
 function peopleLiveAction(target){
  const requestButton=target.closest('[data-request]');
  if(requestButton){
@@ -371,30 +381,19 @@ function peopleLiveAction(target){
    }),decision==='APPROVED'?'Aprovar conta':'Recusar conta');
   return;
  }
- const detail=target.closest('[data-detail-user]');
- if(detail){
-  const person=USERS.find(row=>String(row.id)===String(detail.dataset.detailUser));
-  if(!person || !person._real)return;
-  const next=person.status==='Ativo'?'SUSPENDED':person.status==='Suspenso'?'ACTIVE':null;
-  if(!next){window.alert('Esta conta precisa concluir a verificação e aprovação antes de receber acesso.');return;}
-  liveDialog(next==='SUSPENDED'?'Suspender conta':'Reativar conta',
-   person.name+' ('+person.email+'). O backend verificará permissões e revisão.',
-   reason=>request('/api/identity/accounts/'+encodeURIComponent(person.id)+'/state',{
-    method:'POST',body:{state:next,revision:person.revision,reason}
-   }),next==='SUSPENDED'?'Suspender acesso':'Reativar acesso');
- }
+
 }
 
 function blockSyntheticWrites(){
  if(section==='overview')return;
  document.addEventListener('click',event=>{
-  const target=event.target instanceof Element?event.target.closest('button,[data-action],[data-dir],[data-act],[data-ext],[data-modal],[data-complete],[data-resolve-issue],[data-edit-task],[data-doc],[data-report]'):null;
+  const target=event.target instanceof Element?event.target.closest('button,[data-action],[data-dir],[data-act],[data-ext],[data-modal],[data-complete],[data-resolve-issue],[data-edit-task],[data-doc],[data-report],[data-account-action]'):null;
   if(!target)return;
   const action=String(target.dataset.action||target.dataset.act||'');
   let block=false;
   if(section==='analyses')block=Boolean(target.closest('[data-dir],[data-act],#sv,#cc,#bperm,#bacc,#bout'));
   else if(section==='people'){
-   block=Boolean(target.closest('[data-request],[data-detail-user],[data-grants-user],#dialogConfirm,#teamNew,#downloadPeople,#downloadAudit,#teamDelete,#inviteSend,#sendInvite'))
+   block=Boolean(target.closest('[data-request],[data-account-action],[data-grants-user],[data-adtis-create-invite],#dialogConfirm,#teamNew,#downloadPeople,#downloadAudit,#teamDelete,#inviteSend,#sendInvite'))
     ||/(approve|reject|delete|send|create|edit|change|revoke|permission|grant|state)/i.test(action);
   }
   else if(section==='portfolio'){
@@ -408,7 +407,7 @@ function blockSyntheticWrites(){
   }
   if(!block)return;
   event.preventDefault();event.stopImmediatePropagation();
-  if(section==='people' && (target.closest('[data-request]')||target.closest('[data-detail-user]'))){peopleLiveAction(target);return;}
+  if(section==='people' && target.closest('[data-request]')){peopleLiveAction(target);return;}
   if(section==='portfolio' && ((['new-message','reply-message','edit-project'].includes(target.dataset.ext))||target.dataset.modal==='project')){
     onPortfolioAction(target);return;
   }
