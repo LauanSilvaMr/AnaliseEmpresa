@@ -1,7 +1,7 @@
 import {transaction} from './repository.mjs';
 import {internalRanking} from '../shared/ranking.mjs';
 import {filterRanking,rankingSummary} from '../shared/ranking-filters.mjs';
-import {csvCell} from '../src/csv.js';
+import {csvCell} from '../shared/csv-cell.mjs';
 import {DomainError} from './domain.mjs';
 export async function handleRanking({path,req,res,actor,reply}) {
  if(!actor.v2||req.method!=='GET'||!['/api/v2/ranking','/api/v2/ranking/export','/api/v2/reports'].includes(path))return false;
