@@ -15,7 +15,7 @@ export function buildPortfolio(items = []) {
       state: item.state == null ? null : String(item.state),
       city: item.city == null ? null : String(item.city),
       approvedReference: Boolean(approved?.evaluationId),
-      methodVersion: approved?.evaluationId && Number.isFinite(Number(approved.methodVersion)) ? Number(approved.methodVersion) : null,
+      methodVersion: approved?.evaluationId && approved.methodVersion != null && Number.isInteger(Number(approved.methodVersion)) && Number(approved.methodVersion) > 0 ? Number(approved.methodVersion) : null,
       score: null,
       route: null,
     });
