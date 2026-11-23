@@ -189,3 +189,54 @@
   .adtis-new-dashboard-shell *, .adtis-new-dashboard-shell *::before,
   .adtis-new-dashboard-shell *::after { animation-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+
+/* New dashboard sections map to the layout hierarchy in the approved HTML. */
+.adtis-dashboard-section-title {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+.adtis-dashboard-section-title h2 { margin: 5px 0 7px; font-size: clamp(20px, 2.15vw, 26px); color: #0d2925; letter-spacing: -.035em; }
+.adtis-dashboard-section-title p { margin: 0; font-size: 13.5px; color: #4a625d; line-height: 1.65; max-width: 740px; }
+.adtis-dashboard-section-title .section-kicker { display: inline-block; color: #14574b; font-size: 11px; font-weight: 800; letter-spacing: .12em; }
+.adtis-dashboard-section-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.adtis-ranking-panorama, .adtis-analyses-panorama, .adtis-people-dashboard-intro { margin-bottom: 23px; }
+.adtis-dashboard-metrics { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 14px; margin-bottom: 18px; }
+.adtis-dashboard-metrics > div {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
+  background: #fff; border: 1px solid #dfeae4; border-top: 3px solid #8dc7b2;
+  border-radius: 14px; padding: 19px 21px; min-width: 0;
+  box-shadow: 0 5px 20px rgba(5,56,42,.045);
+}
+.adtis-dashboard-metrics > div:nth-child(2) { border-top-color: #2f9b83; }
+.adtis-dashboard-metrics > div:nth-child(3) { border-top-color: #c98a2b; }
+.adtis-dashboard-metrics > div:nth-child(4) { border-top-color: #14574b; }
+.adtis-dashboard-metrics small { color: #4a625d; font-size: 12.5px; font-weight: 700; line-height: 1.45; }
+.adtis-dashboard-metrics strong { color: #0d2925; font-size: clamp(27px,2.8vw,40px); font-weight: 800; line-height: 1.05; letter-spacing: -.055em; }
+.adtis-dashboard-metrics span { color: #4a625d; font-size: 11.5px; line-height: 1.5; }
+.adtis-dashboard-chart-wrap {
+  border: 1px solid #e0ebe5; border-radius: 15px; background: #fff;
+  padding: 19px; box-shadow: 0 4px 18px rgba(5,56,42,.04); margin-bottom: 22px;
+}
+.adtis-dashboard-chart-title { margin-bottom: 17px; }
+.adtis-dashboard-chart-title h3 { color: #0d2925; font-size: 19px; margin-bottom: 5px; }
+.adtis-dashboard-chart-title p { color: #4a625d; font-size: 12.5px; }
+.adtis-dashboard-chart-wrap .charts-grid { margin-top: 0; }
+.adtis-dashboard-chart-wrap .charts-grid > section { background: #fafdfa; }
+.adtis-people-dashboard-intro { border: 1px solid #dfebe4; border-radius: 15px; padding: 21px 24px; background: #fff; }
+.adtis-people-quicknav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.adtis-people-quicknav a {
+  display: inline-flex; align-items: center; min-height: 41px; border: 1px solid #cae2d6;
+  border-radius: 10px; padding: 10px 13px; color: #14574b; text-decoration: none;
+  font-size: 12.5px; font-weight: 800; background: #f6faf8;
+}
+.adtis-people-quicknav a:hover, .adtis-people-quicknav a:focus-visible { background: #e3f2e9; border-color: #9ccbb7; }
+.adtis-people-anchor, .adtis-scroll-anchor, #adtis-people-accounts, #adtis-people-invites, #adtis-people-teams { scroll-margin-top: 95px; }
+.adtis-scroll-anchor { display: block; }
+@media(max-width: 1150px) { .adtis-dashboard-metrics { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+@media(max-width: 590px) {
+  .adtis-dashboard-metrics { grid-template-columns: 1fr; }
+  .adtis-dashboard-chart-wrap { padding: 13px; }
+  .adtis-people-dashboard-intro { padding: 16px; }
+  .adtis-people-quicknav a { flex: 1 1 auto; justify-content: center; }
+}
