@@ -39,5 +39,6 @@ export const migrationNames = [
   "038_administrative_ranking_source",
   "039_registration_supervision",
   "040_company_relationships",
+  "041_verified_self_registration",
 ];
 export const latestMigration = migrationNames.length;

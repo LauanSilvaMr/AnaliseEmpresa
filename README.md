@@ -1,3 +1,5 @@
+> **ESTADO DESTA BRANCH (23/11/2026): BACKEND-ONLY.** O frontend anterior do ADTIS 2.0 foi removido por solicitação do responsável pelo projeto. Não há dashboard, páginas React, CSS ou prévia visual nesta branch. O PostgreSQL, a API, a autenticação e o DISEC foram preservados. O envio de códigos por e-mail utiliza a API Resend (ou SMTP), com configuração externa de remetente, segredo e worker. Acesse [instruções e limitações](docs/BACKEND-EMAIL.md). **Não publicar esta branch como site nem mesclar à main até instalar o novo frontend.**
+
 # ADTIS — Maturidade de startups
 
 Aplicação web responsiva em React com API Node.js e PostgreSQL 16. A interface segue a referência visual fornecida: navegação lateral, indicadores, gráficos, ranking e painéis por perfil.

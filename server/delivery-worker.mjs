@@ -1,6 +1,6 @@
-import { futureEmailApiTransport } from "./integrations/future-apis.mjs";
 import { createDeliveryWorker } from './delivery-secrets.mjs';
 import { createSmtpTransport } from './smtp.mjs';
+import { createResendTransport } from './integrations/resend.mjs';
 export function persistentDeliveryWorker({query,key,origin,transport}) {
   return async () => {
   let claimed;
@@ -11,9 +11,35 @@ export function persistentDeliveryWorker({query,key,origin,transport}) {
   })();
   };
 }
-export function configuredDeliveryWorker(query) {
-  const transport=futureEmailApiTransport ?? createSmtpTransport({host:process.env.SMTP_HOST,port:Number(process.env.SMTP_PORT||465),
-    secure:process.env.SMTP_SECURE!=='false',starttls:process.env.SMTP_STARTTLS==='true',
-    user:process.env.SMTP_USER,password:process.env.SMTP_PASSWORD,from:process.env.SMTP_FROM,ca:process.env.SMTP_CA_CERT?.replaceAll("\\n","\n")});
-  return persistentDeliveryWorker({query,transport,key:process.env.ADTIS_DELIVERY_KEY,origin:process.env.APP_ORIGIN});
+export function configuredDeliveryWorker(query, environment = process.env) {
+  // Choose a real transport explicitly. SMTP remains available for existing deployments.
+  // No fallback to simulated delivery in a non-synthetic environment.
+  const provider = (environment.EMAIL_PROVIDER ||
+    (environment.RESEND_API_KEY ? 'resend' : 'smtp')).toLowerCase();
+  let transport;
+  if (provider === 'resend') {
+    transport = createResendTransport({
+      apiKey: environment.RESEND_API_KEY,
+      from: environment.RESEND_FROM,
+    });
+  } else if (provider === 'smtp') {
+    transport = createSmtpTransport({
+      host: environment.SMTP_HOST,
+      port: Number(environment.SMTP_PORT || 465),
+      secure: environment.SMTP_SECURE !== 'false',
+      starttls: environment.SMTP_STARTTLS === 'true',
+      user: environment.SMTP_USER,
+      password: environment.SMTP_PASSWORD,
+      from: environment.SMTP_FROM,
+      ca: environment.SMTP_CA_CERT?.replaceAll("\\n", "\n"),
+    });
+  } else {
+    throw Error('EMAIL_PROVIDER_UNSUPPORTED');
+  }
+  return persistentDeliveryWorker({
+    query,
+    transport,
+    key: environment.ADTIS_DELIVERY_KEY,
+    origin: environment.APP_ORIGIN,
+  });
 }

@@ -1,20 +1,21 @@
 /**
- * GUIA DE LEITURA — scripts/build.mjs
- * Função: Compilação da aplicação integrada usada na instalação real.
- * Efeitos: Recria dist e registra o modo integrado, forçando o uso da API real.
- * Manutenção: Opções de build com compatibilidade de hospedagem; não remover o marcador nem habilitar
- *   dados estáticos por engano.
- * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
+ * The React/Vite frontend has been intentionally deleted.
+ * The Node.js ESM backend runs without compilation. This command now validates
+ * server and shared syntax instead of creating a placeholder or demo frontend.
  */
-import { build } from "vite";
-import { writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
-
+import { readdir } from "node:fs/promises";
+import { resolve, join } from "node:path";
+import { execFileSync } from "node:child_process";
 process.chdir(resolve(import.meta.dirname, ".."));
-// Always use the real API, even after a build of the static demonstration.
-process.env.VITE_STATIC_DEMO = "false";
-await build({ build: { emptyOutDir: false } });
-await writeFile(
-  "dist/.adtis-build.json",
-  JSON.stringify({ mode: "integrated" }),
-);
+async function collect(dir) {
+  const files = [];
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) files.push(...await collect(path));
+    else if (entry.isFile() && path.endsWith(".mjs")) files.push(path);
+  }
+  return files;
+}
+const files = [...await collect("server"), ...await collect("shared")];
+for (const file of files) execFileSync(process.execPath, ["--check", file], { stdio: "pipe" });
+console.log("Backend-only: " + files.length + " arquivos verificados. Frontend aguardando substituição.");

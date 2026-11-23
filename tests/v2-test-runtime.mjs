@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID, createHash } from "node:crypto";
 import { resolve } from "node:path";
+import { existsSync } from "node:fs";
 import { disposableTarget } from "./disposable-target.mjs";
 export async function testRuntime(
   id,
@@ -49,7 +50,7 @@ export async function testRuntime(
     authQuery,
     services: testServices,
     clock: realtime ? undefined : () => clock,
-    frontendDirectory: resolve("dist"),
+    frontendDirectory: existsSync(resolve("dist/index.html")) ? resolve("dist") : undefined,
   });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   const origin = "http://127.0.0.1:" + server.address().port;

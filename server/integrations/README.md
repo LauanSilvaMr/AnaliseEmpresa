@@ -1,9 +1,5 @@
-# Integrações futuras de acesso
+# Integrações do backend ADTIS
 
-`future-apis.mjs` reserva dois pontos, ambos `null`: `futureEmailApiTransport` e `futureAuthenticationApi`.
+A entrega de e-mails transacionais está integrada em `server/integrations/resend.mjs`, selecionada por `EMAIL_PROVIDER=resend` e executada pelo worker `npm run worker:delivery`. A alternativa SMTP TLS continua disponível. O provedor confirma a aceitação da mensagem, não sua chegada à caixa do destinatário.
 
-O transporte de e-mail poderá implementar `async transport(message)`, seguindo `server/smtp.mjs`. O worker continuará responsável por fila, lease, retry e confirmação. Hoje, `null` mantém SMTP; o ambiente sintético continua com sua caixa local explícita. Não preencher credenciais neste arquivo nem no frontend.
-
-A autenticação externa está reservada e NÃO é chamada pelo login atual. Sua implementação futura deverá validar a identidade no servidor e vinculá-la ao principal existente. Permissões, aprovação, vigência, contexto e conta protegida continuam sob os controles locais. Não há bypass, login externo de exemplo ou chamada remota implícita.
-
-Este módulo não é uma nova API pública nem uma configuração de produção. Não define provedor, URL ou segredo. Ambos os espaços podem ser implementados posteriormente sem substituir o fluxo atual.
+A configuração e os testes estão documentados em [BACKEND-EMAIL.md](../../docs/BACKEND-EMAIL.md). Nunca adicionar chaves no Git ou no navegador. O módulo `future-apis.mjs` permanece reservado exclusivamente à possível integração de identidade externa, sem permissão para conceder funções.
