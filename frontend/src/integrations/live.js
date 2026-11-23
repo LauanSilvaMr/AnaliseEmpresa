@@ -598,14 +598,14 @@ function applyPortfolio(items){
   const notes=r?.notes||{};
   const hasResult=isPublished(s);
   return {
-   id:'CAD-'+s.id,realId:s.id,name:s.name,legal:s.name,cnpj:'',
+   id:'CAD-'+s.id,realId:s.id,analysisId:s.analysisId||null,name:s.name,legal:s.name,cnpj:'',
    vertical:verticalOf(s)||'V0',city:s.city||'Não informado',rep:'Não informado',
    analyst:s.responsible||'Não atribuído',joined:date(s.date)||date(s.created_at)||'',
    origin:s.campaignOrigin||'Cadastro no ADTIS',completeness:null,
    status:'Sem acompanhamento iniciado',evalStatus:hasResult?'Publicada':status(s.state),
    evals:hasResult&&[notes.maturity,notes.alignment,notes.readiness].every(Number.isFinite)
     ?[{date:date(s.disecPublished.publishedAt),maturity:notes.maturity,
-       align:notes.alignment,ready:notes.readiness,version:'DISEC',status:'Publicada'}]:[],
+       align:notes.alignment,ready:notes.readiness,score:number(r.final),route:r.status,version:'DISEC v'+s.disecPublished.methodVersion,status:'Publicada'}]:[],
    tasks:[],docs:[],meetings:[],projects:[],issues:list(s.pendingItems).map(p=>({
     id:p.id,title:p.label,category:p.type,priority:p.severity==='HIGH'?'Alta':'Média',
     owner:p.responsible||'Equipe ADTIS',due:date(p.dueAt),mandatory:p.blocking===true,resolved:false
@@ -618,39 +618,110 @@ function applyPortfolio(items){
  if(typeof renderGeneral==='function')renderGeneral();
 }
 
+
+const taskLabels={OPEN:'Pendente',DOING:'Em andamento',WAITING_EVIDENCE:'Aguardando evidência',REVIEW:'Em validação',DONE:'Concluída',CANCELLED:'Cancelada'};
+const docLabels={REQUESTED:'Solicitado',SENT:'Recebido',REVIEWING:'Em análise',APPROVED:'Validado',REJECTED:'Recusado',CORRECTION:'Correção solicitada',UNLINKED:'Desvinculado'};
+const goalLabels={ACTIVE:'Em andamento',COMPLETED:'Concluído',CANCELLED:'Cancelado'};
+const meetingLabels={SCHEDULED:'Agendada',COMPLETED:'Realizada',CANCELLED:'Cancelada'};
+const planLabels={ACTIVE:'Ativo',COMPLETED:'Concluído',UNLINKED:'Desvinculado'};
+const workflowLabels={...taskLabels,...docLabels,...goalLabels,...meetingLabels,...planLabels};
+function projectWorkflow(planData,docData,timelineData,people){
+ const source=list(planData?.items),byId=new Map(list(people).map(p=>[p.id,p.name]));
+ const owner=id=>byId.get(id)||id||'Não informado';
+ const tasks=source.flatMap(p=>list(p.tasks).map(t=>({
+  id:t.id,planId:p.id,revision:t.revision,serverState:t.state,title:t.title,owner:owner(t.assigned_to),ownerId:t.assigned_to,
+  due:date(t.due_at),status:taskLabels[t.state]||t.state,detail:t.description||'',evidence:list(t.evidence),
+  requiresEvidence:t.requires_evidence===true,visibility:t.visibility,created:date(t.created_at),_real:true
+ })));
+ const plans=source.map(p=>({
+  id:p.id,title:p.title,objective:p.objectives||p.reason||'',owner:owner(p.owner_id),ownerId:p.owner_id,
+  revision:p.revision,serverState:p.state,route:p.route,risks:p.risks||'',created:date(p.created_at),due:date(p.next_evaluation_at),
+  origin:'Plano registrado no ADTIS',archived:p.state!=='ACTIVE',_real:true,
+  milestones:list(p.goals).map(g=>({
+   id:g.id,revision:g.revision,serverState:g.state,title:g.title,owner:owner(g.created_by),due:date(g.due_at),
+   status:goalLabels[g.state]||g.state,indicator:g.indicator,unit:g.unit,baseline:number(g.baseline),target:number(g.target),currentValue:number(g.current_value),
+   evidence:'',_real:true
+  }))
+ }));
+ const docs=list(docData?.items).map(d=>({
+  id:d.id,name:d.title,category:'Solicitação documental',date:date(d.created_at),due:date(d.due_at),
+  revision:d.revision,serverState:d.state,status:docLabels[d.state]||d.state,version:'Rev. '+d.revision,
+  detail:d.reason||'',evidence:list(d.evidence),_real:true
+ }));
+ const meetings=source.flatMap(p=>list(p.meetings).map(m=>({
+  id:m.id,planId:p.id,revision:m.revision,serverState:m.state,date:date(m.starts_at),startsAt:m.starts_at,endsAt:m.ends_at,
+  type:m.kind==='MENTORING'?'Mentoria':'Reunião',subject:m.title,people:m.participants||'',notes:m.minutes||m.objectives||'',
+  recommendations:m.recommendations||'',deliverables:m.deliverables||'',status:meetingLabels[m.state]||m.state,_real:true
+ })));
+ const interactions=source.flatMap(p=>list(p.interactions));
+ const notes=interactions.filter(i=>['NOTE','RECOMMENDATION','REFERRAL'].includes(i.kind)).map(i=>({
+  id:i.id,date:date(i.created_at),category:({NOTE:'Observação',RECOMMENDATION:'Recomendação',REFERRAL:'Encaminhamento'})[i.kind],
+  text:i.body,author:owner(i.actor_id),_real:true
+ }));
+ const events=list(timelineData?.items).map(t=>({
+  id:String(t.id),date:date(t.created_at),title:({task:'Atividade',plan:'Plano',document:'Documento',revision:'Reavaliação',goal:'Meta'})[t.kind]||t.kind,
+  type:t.kind,detail:t.reason,author:owner(t.actor_id),source:'PostgreSQL · transição',status:workflowLabels[t.next_state]||t.next_state,_real:true
+ }));
+ // Include only actual creation timestamps and events; don't synthesize historical activity.
+ for(const p of source)if(p.created_at)events.push({id:'plan:'+p.id,date:date(p.created_at),title:p.title,type:'Plano',detail:p.reason||'',author:owner(p.owner_id),source:'Plano registrado',status:planLabels[p.state]||p.state,_real:true});
+ for(const i of interactions)if(i.created_at)events.push({id:'interaction:'+i.id,date:date(i.created_at),title:i.kind,type:'Interação',detail:i.body,author:owner(i.actor_id),source:'Registro de relacionamento',status:'Registrada',_real:true});
+ const evidenceRecords=[...docs.flatMap(d=>d.evidence.map(a=>({id:a.id,name:a.name,category:'Documento',status:d.status,date:date(a.created_at)||d.date,version:d.version,parentId:d.id,_real:true}))),...tasks.flatMap(t=>t.evidence.map(a=>({id:a.id,name:a.name,category:'Atividade',status:t.status,date:t.created,version:'Arquivo registrado',parentId:t.id,_real:true})))];
+ return {plans,tasks,docs,meetings,notes,events,evidenceRecords,status:source.some(p=>p.state==='ACTIVE')?'Ativo':source.length?'Encerrado':'Sem acompanhamento iniciado'};
+}
+function projectPublishedHistory(rows){
+ return list(rows).filter(r=>r.published_at&&r.result?.complete===true&&number(r.result.final)!==null&&['maturity','alignment','readiness'].every(k=>number(r.result.notes?.[k])!==null)).map(r=>({
+  id:r.id,date:date(r.published_at),maturity:number(r.result.notes.maturity),align:number(r.result.notes.alignment),ready:number(r.result.notes.readiness),
+  score:number(r.result.final),route:r.result.status,version:'DISEC v'+r.method_version,status:'Publicada'
+ }));
+}
+function workflowStates(kind,current){
+ if(kind==='tasks')return ({OPEN:['DOING','WAITING_EVIDENCE','REVIEW','DONE','CANCELLED'],DOING:['WAITING_EVIDENCE','REVIEW','DONE','CANCELLED'],WAITING_EVIDENCE:['DOING','REVIEW','DONE','CANCELLED'],REVIEW:['DONE','WAITING_EVIDENCE','CANCELLED']})[current]||[];
+ if(kind==='documents')return ({SENT:['REVIEWING'],REVIEWING:['APPROVED','REJECTED','CORRECTION']})[current]||[];
+ if(kind==='plans')return current==='ACTIVE'?['COMPLETED']:[];
+ return [];
+}
+function workflowChange(kind,record,next,reason){
+ if(!record?.id||!Number.isInteger(record.revision)||!workflowStates(kind,record.serverState).includes(next))throw Error('Transição inválida para o estado atual.');
+ const why=String(reason||'').trim();
+ if(why.length<8||why.length>2000)throw Error('Informe justificativa de 8 a 2.000 caracteres.');
+ return {path:'/api/workflow/'+kind+'/'+encodeURIComponent(record.id)+'/transition',body:{state:next,revision:record.revision,reason:why}};
+}
+
 /** Company-specific screens use server-side PostgreSQL permissions and never local mock writes. */
 const stageLabel={IDENTIFIED:'Apresentado',CONTACT:'Encaminhado',NEGOTIATION:'Em negociação',WON:'Formalizado',LOST:'Encerrado'};
 const stageValue=Object.fromEntries(Object.entries(stageLabel).map(([k,v])=>[v,k]));
+let selectedGeneration=0;
 async function loadCompanyRelationship(){
  if(section!=='portfolio'||typeof company!=='function')return;
- const selected=company();
+ const selected=company(),generation=++selectedGeneration;
  if(!selected?._real||!selected.realId)return;
  const base='/api/workflow/startups/'+encodeURIComponent(selected.realId);
- const [messages,opportunities,engagement]=await Promise.all([
-  optional(base+'/messages'),optional(base+'/opportunities'),optional(base+'/engagement')
+ const [messages,opportunities,engagement,plans,docs,timeline,people,history]=await Promise.all([
+  optional(base+'/messages'),optional(base+'/opportunities'),optional(base+'/engagement'),
+  optional(base+'/plans'),optional(base+'/documents'),optional(base+'/timeline'),optional(base+'/people'),
+  selected.analysisId?optional(analysisPath(selected.analysisId)):null
  ]);
- if(messages) selected.messages=list(messages.items).map(m=>({
-  id:m.id,date:date(m.created_at),author:m.author_name||'Usuário',
-  visibility:'Compartilhada com empresa',subject:'Mensagem da empresa',
-  text:m.body,status:'Registrada',recipient:'Representantes autorizados',replies:[],_real:true
+ if(generation!==selectedGeneration||company()!==selected)return;
+ selected.messages=list(messages?.items).map(m=>({
+  id:m.id,date:date(m.created_at),author:m.author_name||'Usuário',visibility:'Compartilhada com empresa',
+  subject:'Mensagem da empresa',text:m.body,status:'Registrada',recipient:'Representantes autorizados',replies:[],_real:true
  }));
- else selected.messages=[];
- if(opportunities)selected.projects=list(opportunities.items).map(o=>({
-  id:o.id,realId:o.id,revision:o.revision,
-  name:o.title,detail:o.description||'',partner:o.partner||'',
-  status:stageLabel[o.stage]||'Apresentado',
-  owner:selected.analyst,date:date(o.created_at),due:date(o.due_on),_real:true
+ selected.projects=list(opportunities?.items).map(o=>({
+  id:o.id,realId:o.id,revision:o.revision,name:o.title,detail:o.description||'',partner:o.partner||'',
+  status:stageLabel[o.stage]||o.stage,owner:selected.analyst,date:date(o.created_at),due:date(o.due_on),_real:true
  }));
- else selected.projects=[];
+ const model=projectWorkflow(plans,docs,timeline,people?.items);
+ Object.assign(selected,model);
+ selected._people=list(people?.items);
  selected._engagement=engagement||null;
- if(typeof renderTab==='function')renderTab();
+ selected._workflowLoaded=true;
+ selected._readAccess={plans:Boolean(plans),docs:Boolean(docs),timeline:Boolean(timeline),history:Boolean(history),messages:Boolean(messages),projects:Boolean(opportunities),engagement:Boolean(engagement)};
+ if(history)selected.evals=projectPublishedHistory(history.items);
+ if(typeof renderDetail==='function')renderDetail();else if(typeof renderTab==='function')renderTab();
 }
-let loadingRelationship=false;
 async function refreshSelected(){
- if(loadingRelationship)return;loadingRelationship=true;
  try{await loadCompanyRelationship();}
  catch(ex){if(typeof toast==='function')toast(ex.message,'warn');}
- finally{loadingRelationship=false;}
 }
 function editRealRecord(title,fields,action){
  const dlg=document.createElement('dialog');dlg.setAttribute('aria-label',title);
