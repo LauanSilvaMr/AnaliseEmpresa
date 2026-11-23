@@ -185,11 +185,6 @@ function App() {
     [sidebarCollapsed, setSidebarCollapsed] = useState(false),
     [read, setRead] = useState(false);
   const [advanced, setAdvanced] = useState({ ...defaultFilters });
-  const [purposeDismissed, setPurposeDismissed] = usePreference(
-    preferenceKey("adtis-purpose-dismissed-v1"),
-    false,
-    (v) => v === true,
-  );
   const [favorites, setFavorites] = usePreference(
     preferenceKey("adtis-favorites-v2"),
     [],
@@ -1475,7 +1470,7 @@ function App() {
           <span>Inovação em saúde, com evidências.</span>
         </div>
         <div className="footer-links">
-          <button onClick={() => setPurposeDismissed(false)}>
+          <button onClick={() => setModal({ type: "help" })}>
             <Sparkles size={14} /> Sobre a plataforma
           </button>
           <button onClick={() => setModal({ type: "privacy" })}>
@@ -1483,31 +1478,6 @@ function App() {
           </button>
         </div>
       </footer>
-      {!purposeDismissed && (
-        <aside className="purpose-popup" aria-labelledby="purpose-title">
-          <button
-            className="icon-button purpose-close"
-            aria-label="Fechar mensagem de inovação"
-            onClick={() => setPurposeDismissed(true)}
-          >
-            <X size={18} />
-          </button>
-          <span className="purpose-symbol">
-            <Sparkles size={22} />
-          </span>
-          <h2 id="purpose-title">Inovação com propósito.</h2>
-          <p>Dados que conectam potencial a novas possibilidades.</p>
-          <button
-            className="text-button"
-            onClick={() => {
-              setPurposeDismissed(true);
-              setModal({ type: "help" });
-            }}
-          >
-            Conheça a plataforma <ArrowUpRight size={14} />
-          </button>
-        </aside>
-      )}
       {toast && (
         <div className="toast" role="status">
           <Check size={18} />
