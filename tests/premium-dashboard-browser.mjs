@@ -1,0 +1,50 @@
+/** Browser smoke of the real React dashboards using STATIC PREVIEW only.
+ * No database, networked API or real account credentials are touched.
+ */
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {readFile} from 'node:fs/promises';
+import {resolve,extname,sep} from 'node:path';
+import {chromium} from 'playwright';
+import {mkdirSync} from 'node:fs';
+const dir=resolve('dist');
+const output=resolve('docs/testes-visuais/premium-dashboard');
+mkdirSync(output,{recursive:true});
+const types={'.html':'text/html;charset=utf-8','.js':'text/javascript;charset=utf-8','.css':'text/css;charset=utf-8','.json':'application/json;charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'};
+const server=createServer(async(req,res)=>{
+  const pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
+  const absolute=resolve(dir,'.'+pathname);
+  if(absolute!==dir && !absolute.startsWith(dir+sep)){res.writeHead(403).end();return;}
+  try {
+    const file=pathname==='/'?resolve(dir,'index.html'):absolute;
+    const bytes=await readFile(file);
+    res.writeHead(200,{'Content-Type':types[extname(file)]||'application/octet-stream'}).end(bytes);
+  } catch {
+    if(pathname.startsWith('/api/')){res.writeHead(404).end('Not found');return;}
+    try{res.writeHead(200,{'Content-Type':types['.html']}).end(await readFile(resolve(dir,'index.html')));}catch{res.writeHead(404).end('Not found');}
+  }
+});
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+let browser;
+try{
+  const url='http://127.0.0.1:'+server.address().port;
+  browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+  const errors=[];
+  const page=await browser.newPage({viewport:{width:1366,height:768},deviceScaleFactor:1});
+  page.on('pageerror',error=>errors.push(error.message));
+  await page.goto(url,{waitUntil:'domcontentloaded'});
+  const nav=page.getByRole('navigation',{name:'Navegação principal ADTIS 2.0'});
+  await page.getByRole('heading',{name:'Panorama da inovação em saúde'}).waitFor({timeout:20000});
+  await page.screenshot({path:resolve(output,'01-visao-geral.png'),fullPage:false});
+  await nav.getByRole('button',{name:'Central de Análises'}).click();
+  await page.getByRole('heading',{name:'Fila de análises'}).waitFor();
+  await page.screenshot({path:resolve(output,'02-central-analises.png'),fullPage:false});
+  await nav.getByRole('button',{name:'Ranking Geral'}).click();
+  await page.getByRole('heading',{name:'Panorama do ecossistema'}).waitFor();
+  await page.screenshot({path:resolve(output,'03-ranking-geral.png'),fullPage:false});
+  assert.deepEqual(errors,[],'Exceções de JavaScript na prévia');
+  console.log('Visual smoke: Visão Geral, Central de Análises, Ranking Geral — sem erros em viewport 1366×768');
+}finally{
+  await browser?.close();
+  await new Promise(resolve=>server.close(resolve));
+}
