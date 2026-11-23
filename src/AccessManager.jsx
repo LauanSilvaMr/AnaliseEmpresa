@@ -415,7 +415,7 @@ export default function AccessManager({ session, onRefresh }) {
           Atualizar
         </button>
       </div>
-      <RegistrationReview session={session} onChange={()=>load()} />
+      <div id="adtis-people-registration" className="adtis-people-anchor"><RegistrationReview session={session} onChange={()=>load()} /></div>
       {session.syntheticMailboxUrl && <p>Ambiente sintético: <a href={session.syntheticMailboxUrl} target="_blank" rel="noopener noreferrer">Caixa de e-mail de testes</a>. Abra o convite e copie o código de oito dígitos. A caixa existe somente durante esta sessão local.</p>}
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
@@ -477,7 +477,7 @@ export default function AccessManager({ session, onRefresh }) {
         />
       </label>
       {can("account.read") && <>
-      <div className="table-scroll">
+      <div className="table-scroll" id="adtis-people-accounts">
         <table>
           <thead>
             <tr>
@@ -710,6 +710,7 @@ export default function AccessManager({ session, onRefresh }) {
           </button>
         </form>
       )}
+      <span id="adtis-people-audit" className="adtis-scroll-anchor" />
       {accountAudit.length > 0 && (
         <section aria-label="Auditoria da conta">
           <h3>Auditoria da conta selecionada</h3>
@@ -719,7 +720,7 @@ export default function AccessManager({ session, onRefresh }) {
         </section>
       )}
       {(can("invitation.create") || can("role.grant")) && (
-        <form onSubmit={submit}>
+        <form onSubmit={submit} id="adtis-people-invites">
           <h3>
             {grantMode
               ? "Delegar autoridade a uma conta"
@@ -1038,7 +1039,7 @@ export default function AccessManager({ session, onRefresh }) {
       )}
       {can("team.manage") && (
         <>
-          <h3>Equipes</h3>
+          <h3 id="adtis-people-teams">Equipes</h3>
           <form
             onSubmit={(e) => {
               e.preventDefault();
