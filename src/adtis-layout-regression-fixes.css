@@ -1,0 +1,33 @@
+/* Correções confirmadas na revisão visual 1366×768 do app React */
+.adtis-new-dashboard-shell {
+  grid-template-columns: var(--adtis-sidebar-width, 266px) minmax(0, 1fr) !important;
+}
+.adtis-new-dashboard-shell .main-shell {
+  margin-left: 0 !important;
+  min-width: 0;
+}
+.adtis-new-dashboard-shell .sidebar-column .sidebar {
+  width: 100%;
+}
+.adtis-new-dashboard-shell .sidebar .nav-item.active,
+.adtis-new-dashboard-shell .sidebar .nav-item.active:hover {
+  color: #14574b !important;
+  background: #dff0e7 !important;
+}
+.adtis-new-dashboard-shell .sidebar .nav-item.active :is(span,svg,b) {
+  color: #14574b !important;
+  stroke: #14574b;
+}
+.adtis-new-dashboard-shell .sidebar .nav-item.active b {
+  background: #f2faf5 !important;
+}
+.adtis-vg-action h3 { color: #fff !important; }
+@media(max-width: 760px) {
+  .adtis-new-dashboard-shell, .adtis-new-dashboard-shell.adtis-is-collapsed {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .adtis-new-dashboard-shell .sidebar-column .sidebar {
+    position: fixed;
+    width: min(300px, 88vw) !important;
+  }
+}
