@@ -225,9 +225,9 @@ function applyPeople(accounts,registrations,teams,audit){
  // The global functions are top-level declarations, not always window properties.
  try{renderPeople();renderRequests();renderTeams();renderAudit();}catch{}
 }
-function applyPortfolio(companies){
+function applyPortfolio(items){
  if(typeof SEED==='undefined'||typeof normalizeRecords!=='function')return;
- const models=companies.map(s=>{
+ const models=items.map(s=>{
   const r=s.disecPublished?.result;
   const notes=r?.notes||{};
   const hasResult=isPublished(s);
