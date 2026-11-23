@@ -6,6 +6,7 @@ import CompanyProfile from './CompanyProfile.jsx';
 import CarteiraEmpresarialDashboard from './CarteiraEmpresarialDashboard.jsx';
 import { buildPortfolio, filterPortfolio } from '../shared/portfolio-360.mjs';
 import { portfolioTabs } from '../shared/portfolio-tabs.mjs';
+import { CompanyMessages, CompanyEngagement, CompanyOpportunities } from './CompanyRelationshipPanels.jsx';
 
 const operations = {
   plans: 'workflow.read',
@@ -116,6 +117,12 @@ export default function Portfolio360({ session, onNavigate }) {
       return <DataRows items={interactions} heading={activeTab.label} description="Interações registradas nos planos de desenvolvimento da empresa." />;
     if (activeTab.id === 'pendencias')
       return <DataRows items={[...tasks.filter(x => !['DONE','CANCELLED'].includes(x.state)),...details.documents.filter(x => !['APPROVED','CANCELLED'].includes(x.state))]} heading="Pendências e próximos passos" description="Tarefas e solicitações documentais em aberto." />;
+    if (activeTab.id === 'mensagens')
+      return <CompanyMessages key={chosen.id} startupId={chosen.id} session={session} refreshKey={revision}/>;
+    if (activeTab.id === 'engajamento')
+      return <CompanyEngagement key={chosen.id} startupId={chosen.id} refreshKey={revision}/>;
+    if (activeTab.id === 'projetos')
+      return <CompanyOpportunities key={chosen.id} startupId={chosen.id} session={session} refreshKey={revision}/>;
     if (activeTab.id === 'relatorios')
       return <section className="portfolio360-report"><h4>Relatórios DISEC</h4><p>Consulte os resultados disponíveis conforme sua permissão de acesso.</p><button type="button" className="button primary" onClick={() => onNavigate?.('reports')}>Abrir relatórios <ArrowRight size={16}/></button></section>;
     return <EmptyState>Este serviço ainda não possui integração operacional com o backend. Nenhum dado demonstrativo é exibido.</EmptyState>;
