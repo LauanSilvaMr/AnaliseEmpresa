@@ -59,8 +59,14 @@ try{
       viewport:innerWidth,
       scroll:document.documentElement.scrollWidth,
       mainX:document.querySelector('.main-shell')?.getBoundingClientRect().left,
-      mainWidth:document.querySelector('.main-shell')?.getBoundingClientRect().width
+      mainWidth:document.querySelector('.main-shell')?.getBoundingClientRect().width,
+      outliers:[...document.querySelectorAll('body *')].flatMap(el=>{
+        const rect=el.getBoundingClientRect();
+        if(rect.right<=innerWidth+5 || rect.width<=10 || rect.left<0 || getComputedStyle(el).display==='none')return [];
+        return [{tag:el.tagName,cls:typeof el.className==='string'?el.className.slice(0,90):'',left:Math.round(rect.left),right:Math.round(rect.right),width:Math.round(rect.width)}];
+      }).slice(0,12)
     }));
+    await page.screenshot({path:resolve(output,'responsive-'+width+'.png'),fullPage:false});
     assert.ok(geometry.mainWidth > width * .60,'Conteúdo principal não pode ficar espremido em '+width+'px: '+JSON.stringify(geometry));
     assert.ok(geometry.scroll <= width + 3,'Rolagem horizontal inesperada na página de '+width+'px: '+JSON.stringify(geometry));
   }
