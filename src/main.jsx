@@ -9,6 +9,7 @@ import V2Workspace, { AccessAcceptance, QuestionnaireBuilder } from "./V2Workspa
 import AccessManager from "./AccessManager.jsx";
 import StaffOperations from "./StaffOperations.jsx";
 import Portfolio360 from "./Portfolio360.jsx";
+import CentralAnalysesDashboard from "./CentralAnalysesDashboard.jsx";
 import { loginAdmin, logoutAdmin, selectAccount, detachAccount } from "./api.js";
 /**
  * GUIA DE LEITURA — src/main.jsx
@@ -1315,20 +1316,6 @@ function App() {
                 )}
             </section>
           )}
-          {page === "analyses" && !activeAnalysis && (
-            <section className="adtis-analyses-panorama" aria-label="Situação da central de análises">
-              <div className="adtis-dashboard-section-title">
-                <div><span className="section-kicker">OPERAÇÃO E VALIDAÇÃO</span><h2>Fila de Análises</h2><p>Triagem, auditoria, revisão e encaminhamento DISEC, com atualização a partir da API.</p></div>
-                {canOpenPage(sessionInfo, "pending") && <button type="button" className="button secondary" onClick={() => go("pending")}><Clock3 size={16}/> Ver pendências</button>}
-              </div>
-              <div className="adtis-dashboard-metrics">
-                <div><small>Em triagem</small><strong>{startups.filter(s => s.state === "EM_TRIAGEM").length}</strong><span>Verificação inicial</span></div>
-                <div><small>Em auditoria</small><strong>{startups.filter(s => s.state === "EM_AUDITORIA").length}</strong><span>Conferência de evidências</span></div>
-                <div><small>Aguardando revisão</small><strong>{metrics.inReview ?? 0}</strong><span>Decisão humana</span></div>
-                <div><small>DISEC pendente de aprovação</small><strong>{metrics.pendingApprovals ?? 0}</strong><span>Liberação administrativa</span></div>
-              </div>
-            </section>
-          )}
           {page === "analyses" && activeAnalysis && actor && (
             <Assessment
               key={activeAnalysis + actor.id}
@@ -1342,98 +1329,21 @@ function App() {
               onUpdated={loadWorkspace}
             />
           )}
-          {page === "analyses" && !activeAnalysis && <DisecApproach />}
           {page === "analyses" && !activeAnalysis && (
             <>
-              <div className="section-note">
-                <ShieldCheck size={18} />
-                <div>
-                  <strong>
-                    A avaliação é um processo humano, apoiado por evidências.
-                  </strong>
-                  <span>
-                    O motor sugere. O analista revisa. O comitê decide.
-                  </span>
-                </div>
-              </div>
-              <div className="workbench-toolbar">
-                <label>
-                  <Search size={16} />
-                  <input
-                    aria-label="Buscar análises por startup ou setor"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Buscar análise por startup ou setor…"
-                  />
-                </label>
-                <span>{basicFiltered.length} startups encontradas</span>
-              </div>
-              <div className="kanban">
-                {[
-                  "EM_TRIAGEM",
-                  "EM_AUDITORIA",
-                  "EM_REVISAO",
-                  "CONCLUIDA",
-                  "PUBLICADA",
-                  "REPROVADA_TRIAGEM",
-                ]
-                  .filter(
-                    (state) =>
-                      !["CONCLUIDA", "REPROVADA_TRIAGEM"].includes(state) ||
-                      startups.some((s) => s.state === state),
-                  )
-                  .map((state, i) => (
-                    <section className="kanban-column" key={state}>
-                      <h2>
-                        <i
-                          style={{
-                            background: [
-                              "#246660",
-                              "#69a4a0",
-                              "#e4b66c",
-                              "#45bba7",
-                            ][i],
-                          }}
-                        />
-                        {stateNames[state] ||
-                          {
-                            CONCLUIDA: "Concluída",
-                            REPROVADA_TRIAGEM: "Reprovada",
-                          }[state]}
-                        <span>
-                          {
-                            basicFiltered.filter((s) => s.state === state)
-                              .length
-                          }
-                        </span>
-                      </h2>
-                      {basicFiltered
-                        .filter((s) => s.state === state)
-                        .map((s) => (
-                          <button
-                            className="kanban-card"
-                            key={s.id}
-                            onClick={() => openStartup(s)}
-                          >
-                            <CompanyAvatar s={s} />
-                            <h3>{s.name}</h3>
-                            <p>{s.sector}</p>
-                            <p>{s.evaluationLabel || stateNames[s.state]}</p>
-                            {s.disecApproved && !s.disecApproved.currentAnalysis && <small>Referência aprovada anterior · método v{s.disecApproved.methodVersion}</small>}
-                            <div>
-                              <span>
-                                <Clock3 size={12} /> {dateBR(s.date)}
-                              </span>
-                              <ArrowUpRight size={14} />
-                            </div>
-                          </button>
-                        ))}
-                    </section>
-                  ))}
-              </div>
-              {sessionInfo?.capabilities && (
-                <StaffOperations session={sessionInfo} focus="disec" />
-              )}
+              <CentralAnalysesDashboard
+                items={startups}
+                metrics={metrics}
+                onOpen={openStartup}
+                onPending={canOpenPage(sessionInfo,"pending") ? () => go("pending") : undefined}
+                onSupervision={canOpenPage(sessionInfo,"supervision") ? () => go("supervision") : undefined}
+                canSupervise={Boolean(sessionInfo?.capabilities && canOpenPage(sessionInfo,"supervision"))}
+              />
+              <details className="adtis-ca-support">
+                <summary>Metodologia de avaliação e operações especializadas</summary>
+                <DisecApproach />
+                {sessionInfo?.capabilities && <StaffOperations session={sessionInfo} focus="disec" />}
+              </details>
             </>
           )}
           {page === "acompanhamento" && (
