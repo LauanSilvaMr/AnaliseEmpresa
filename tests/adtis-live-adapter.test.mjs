@@ -7,7 +7,7 @@ const source = await readFile(new URL('../frontend/src/integrations/live.js', im
 const marker = /\nstart\(\);\s*\}\)\(\);\s*$/;
 assert.match(source, marker, 'test harness must not execute the HTTP bootstrap');
 const testSource = source.replace(marker, `
-window.__adtisBridgeTest = { optional, applyRanking, applyPortfolio, blockSyntheticWrites, verticalOf: typeof verticalOf === 'function' ? verticalOf : null, sourcesFor: typeof sourcesFor === 'function' ? sourcesFor : null, emptyReal, projectRegistrations: typeof projectRegistrations === 'function' ? projectRegistrations : null, identityPayload: typeof identityPayload === 'function' ? identityPayload : null, teamChange: typeof teamChange === 'function' ? teamChange : null, loadAccounts: typeof loadAccounts === 'function' ? loadAccounts : null, disecPayload: typeof disecPayload === 'function' ? disecPayload : null, analysisProjection: typeof analysisProjection === 'function' ? analysisProjection : null, analysisOperations: typeof analysisOperations === 'function' ? analysisOperations : null };
+window.__adtisBridgeTest = { optional, applyRanking, applyPortfolio, blockSyntheticWrites, verticalOf: typeof verticalOf === 'function' ? verticalOf : null, sourcesFor: typeof sourcesFor === 'function' ? sourcesFor : null, emptyReal, projectRegistrations: typeof projectRegistrations === 'function' ? projectRegistrations : null, identityPayload: typeof identityPayload === 'function' ? identityPayload : null, teamChange: typeof teamChange === 'function' ? teamChange : null, loadAccounts: typeof loadAccounts === 'function' ? loadAccounts : null, disecPayload: typeof disecPayload === 'function' ? disecPayload : null, analysisProjection: typeof analysisProjection === 'function' ? analysisProjection : null, analysisOperations: typeof analysisOperations === 'function' ? analysisOperations : null, projectWorkflow: typeof projectWorkflow === 'function' ? projectWorkflow : null, workflowChange: typeof workflowChange === 'function' ? workflowChange : null, projectPublishedHistory: typeof projectPublishedHistory === 'function' ? projectPublishedHistory : null };
 })();`);
 
 function bridge({ status = 200, pathname = '/', onEvent } = {}) {
@@ -330,4 +330,28 @@ test('operações DISEC respeitam autoria, conclusão, aprovação e publicaçã
  ops=api.analysisOperations(company,{items:[{...row,completed_at:'2026-11-23',approved_at:'2026-11-23',result:{complete:true}}]},session);
  assert.ok(ops.includes('publish'));assert.ok(!ops.includes('approve'));
  assert.ok(!api.analysisOperations({...company,assignedTo:'u2'},{items:[row]},session).includes('save'));
+});
+
+test('Acompanhamento 360 projeta planos, tarefas, metas, documentos, reuniões e histórico do PostgreSQL',()=>{
+ const {api}=bridge();
+ assert.equal(typeof api.projectWorkflow,'function');
+ const p={id:'p1',title:'Plano',route:'Converter',state:'ACTIVE',owner_id:'u1',revision:4,objectives:'Objetivo real',created_at:'2026-11-01',tasks:[{id:'t1',title:'Tarefa',assigned_to:'u1',state:'REVIEW',revision:2,due_at:'2026-11-30',description:'Evidência',requires_evidence:true,evidence:[{id:'f1',name:'a.pdf'}]}],goals:[{id:'g1',title:'Meta',indicator:'Acessos',unit:'unidades',baseline:'0',target:'5',current_value:'0',state:'ACTIVE',revision:2}],meetings:[{id:'m1',title:'Reunião',state:'SCHEDULED',kind:'MEETING',starts_at:'2026-11-25T14:00:00Z',participants:'Equipe',revision:1}],interactions:[{id:'i1',kind:'NOTE',body:'Nota registrada',actor_id:'u1',created_at:'2026-11-22'}]};
+ const c=api.projectWorkflow({items:[p]},{items:[{id:'d1',title:'Documento',reason:'Motivo',state:'CORRECTION',revision:3,created_at:'2026-11-01',evidence:[{id:'f2',name:'b.pdf'}]}]},{items:[{id:7,kind:'task',target:'t1',previous_state:'DOING',next_state:'REVIEW',reason:'Enviado para revisão',actor_id:'u1',created_at:'2026-11-23'}]},[{id:'u1',name:'Responsável'}]);
+ assert.equal(c.plans[0].id,'p1');assert.equal(c.plans[0].revision,4);assert.equal(c.tasks[0].status,'Em validação');assert.equal(c.tasks[0].owner,'Responsável');assert.equal(c.tasks[0].evidence[0].id,'f1');assert.equal(c.plans[0].milestones[0].id,'g1');assert.equal(c.plans[0].milestones[0].currentValue,0);assert.equal(c.docs[0].status,'Correção solicitada');assert.equal(c.meetings[0].id,'m1');assert.equal(c.notes[0].text,'Nota registrada');assert.ok(c.events.some(e=>e.detail==='Enviado para revisão'));
+});
+test('transições reais preservam revisões e não permitem editar tarefas concluídas ou aprovar documentos sem revisão',()=>{
+ const {api}=bridge();
+ assert.equal(typeof api.workflowChange,'function');
+ const change=api.workflowChange('tasks',{id:'t1',serverState:'DOING',revision:3},'DONE','Tarefa executada e conferida');
+ assert.equal(change.path,'/api/workflow/tasks/t1/transition');assert.equal(change.body.revision,3);assert.equal(change.body.state,'DONE');
+ assert.throws(()=>api.workflowChange('tasks',{id:'t1',serverState:'DONE',revision:4},'OPEN','Reabrir tarefa finalizada'));
+ assert.throws(()=>api.workflowChange('documents',{id:'d1',serverState:'REQUESTED',revision:1},'APPROVED','Aprovação indevida'));
+ assert.throws(()=>api.workflowChange('plans',{id:'p1',serverState:'ACTIVE',revision:1},'COMPLETED','curto'));
+});
+test('comparador histórico inclui somente resultados oficialmente publicados',()=>{
+ const {api}=bridge();
+ assert.equal(typeof api.projectPublishedHistory,'function');
+ const base={method_version:2,result:{complete:true,final:60,notes:{maturity:60,alignment:60,readiness:60},status:'Converter'},completed_at:'2026-11-01'};
+ const history=api.projectPublishedHistory([{...base,id:'published',published_at:'2026-11-02'},{...base,id:'approved',approved_at:'2026-11-03'},{...base,id:'pending',published_at:'2026-11-04',result:{complete:false}}]);
+ assert.equal(history.length,1);assert.equal(history[0].id,'published');assert.equal(history[0].score,60);assert.equal(history[0].route,'Converter');
 });
