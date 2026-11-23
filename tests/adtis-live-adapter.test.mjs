@@ -7,11 +7,12 @@ const source = await readFile(new URL('../frontend/src/integrations/live.js', im
 const marker = /\nstart\(\);\s*\}\)\(\);\s*$/;
 assert.match(source, marker, 'test harness must not execute the HTTP bootstrap');
 const testSource = source.replace(marker, `
-window.__adtisBridgeTest = { optional, applyRanking, applyPortfolio, blockSyntheticWrites, verticalOf, emptyReal };
+window.__adtisBridgeTest = { optional, applyRanking, applyPortfolio, blockSyntheticWrites, verticalOf: typeof verticalOf === 'function' ? verticalOf : null, emptyReal };
 })();`);
 
 function bridge({ status = 200, pathname = '/', onEvent } = {}) {
   const children = new Map();
+  let appendCount = 0;
   const dom = {
     createElement() {
       return {
@@ -23,7 +24,7 @@ function bridge({ status = 200, pathname = '/', onEvent } = {}) {
       };
     },
     getElementById(id) { return children.get(id) || null; },
-    body: { append(el) { if (el.id) children.set(el.id, el); } },
+    body: { append(el) { appendCount++; if (el.id) children.set(el.id, el); } },
     addEventListener(event, cb, capture) { onEvent?.(event, cb, capture); }
   };
   const state = {
@@ -39,7 +40,7 @@ function bridge({ status = 200, pathname = '/', onEvent } = {}) {
   };
   createContext(state);
   new Script(testSource, { filename: 'frontend/src/integrations/live.js' }).runInContext(state);
-  return { api: state.window.__adtisBridgeTest, state, children };
+  return { api: state.window.__adtisBridgeTest, state, children, getAppendCount: () => appendCount };
 }
 
 test('respostas opcionais 403 e 404 mantêm visibilidade por perfil', async () => {
@@ -97,9 +98,10 @@ test('eventos de bloqueio são registrados somente uma vez por página', () => {
 });
 
 test('o estado vazio não cria camadas sobrepostas', () => {
-  const { api, children } = bridge({ pathname: '/pages/ranking-geral.html' });
+  const { api, children, getAppendCount } = bridge({ pathname: '/pages/ranking-geral.html' });
   api.emptyReal('Sem empresas');
   api.emptyReal('Sem empresas');
   assert.equal(children.size, 1);
+  assert.equal(getAppendCount(), 1, 'avoid adding a second full-screen layer');
   assert.ok(children.has('adtis-real-empty'));
 });
