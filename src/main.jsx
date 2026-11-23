@@ -172,6 +172,7 @@ function App() {
     [toast, setToast] = useState(""),
     [notifications, setNotifications] = useState(false),
     [menu, setMenu] = useState(false),
+    [sidebarCollapsed, setSidebarCollapsed] = useState(false),
     [read, setRead] = useState(false);
   const [advanced, setAdvanced] = useState({ ...defaultFilters });
   const [purposeDismissed, setPurposeDismissed] = usePreference(
@@ -637,7 +638,7 @@ function App() {
     );
   return (
     <div
-      className={`app-shell density-${preferences.density} ${preferences.contrast ? "contrast-strong" : ""}`}
+      className={`app-shell adtis-new-dashboard-shell ${sidebarCollapsed ? "adtis-is-collapsed" : ""} density-${preferences.density} ${preferences.contrast ? "contrast-strong" : ""}`}
     >
       <a className="skip-link" href="#workspace-content">
         Ir para o conteúdo
@@ -651,8 +652,8 @@ function App() {
       )}
       <div className="sidebar-column">
         <aside className={"sidebar " + (menu ? "open" : "")}>
-          <Logo />
-          <nav>
+          <div className="adtis-sidebar-brand"><Logo /><button type="button" className="adtis-sidebar-collapse" aria-label={sidebarCollapsed ? "Expandir menu" : "Recolher menu"} title={sidebarCollapsed ? "Expandir menu" : "Recolher menu"} aria-pressed={sidebarCollapsed} onClick={() => setSidebarCollapsed(value => !value)}><Menu size={19} /></button></div>
+          <nav aria-label="Navegação principal ADTIS 2.0">
             {navGroups.map(([label, items]) => (
               <div className="nav-group" key={label}>
                 <p>{label}</p>
@@ -663,10 +664,11 @@ function App() {
                       key={p}
                       aria-current={page === p ? "page" : undefined}
                       className={"nav-item " + (page === p ? "active" : "")}
+                      title={names[p]}
                       onClick={() => go(p)}
                     >
                       <Icon size={18} />
-                      <span>{p === "ranking" ? "Ranking" : names[p]}</span>
+                      <span>{names[p]}</span>
                       {p === "analyses" && <b>{metrics.inProgress}</b>}
                       {p === "overview" && page === p && (
                         <span className="active-dot" />
@@ -772,13 +774,13 @@ function App() {
             <span className="avatar small">{userInitial(actor?.name)}</span>
           </div>
         </header>
-        <main>
-          <div className="page-heading" id="workspace-content" tabIndex={-1}>
+        <main className={"adtis-premium-content adtis-dashboard-" + (page || "none")}>
+          <div className="page-heading adtis-premium-heading" id="workspace-content" tabIndex={-1}>
             <div>
-              <div className="eyebrow">INTELIGÊNCIA DO ECOSSISTEMA</div>
+              <div className="eyebrow">ADTIS 2.0 · PAINEL DE GESTÃO</div>
               <h1>
                 {page === "overview"
-                  ? "Uma visão clara da inovação."
+                  ? "Visão Geral"
                   : names[page]}
               </h1>
               <p>
