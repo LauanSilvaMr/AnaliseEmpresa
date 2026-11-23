@@ -1,6 +1,7 @@
 import BrowserAccounts from "./BrowserAccounts.jsx";
 import RegistrationRequest from "./RegistrationRequest.jsx";
 import { accountRoleLabel, contextLabel, canOpenPage, firstAvailablePage, loginGuidance } from "../shared/access-experience.mjs";
+import { buildDashboardNavigation } from "../shared/dashboard-navigation.mjs";
 import {NotificationBell, CampaignManager} from './GovernancePanels.jsx';
 import SecurityDialogs from "./SecurityDialogs.jsx";
 import CaptureEntry from "./CaptureEntry.jsx";
@@ -122,10 +123,10 @@ const names = {
   overview: "Visão Geral",
   triage: "Triagem Automatizada",
   pending: "Pendências",
-  ranking: "Ranking de maturidade",
+  ranking: "Ranking Geral",
   startups: "Startups",
   acompanhamento: "Acompanhamento Empresarial 360°",
-  analyses: "Análises",
+  analyses: "Central de Análises",
   documents: "Documentos",
   reports: "Relatórios",
   criteria: "Critérios e Versões",
@@ -133,7 +134,7 @@ const names = {
   audit: "Auditoria",
   settings: "Configurações",
   data: "Gerenciar Dados",
-  people: "Gestão de pessoas",
+  people: "Gestão de Pessoas",
   campaigns: "Campanhas e questionários",
   supervision: "Supervisão e autorizações",
 };
@@ -553,28 +554,13 @@ function App() {
       if (go("analyses")) setActiveAnalysis(s.analysisId);
     } else setModal({ type: "detail", startup: s });
   }
-  const navGroups = [
-    [
-      "PLATAFORMA",
-      [
-        ...(canAction("reports.read")?["overview"]:[]),
-        ...(canAction("ranking.read")?["ranking"]:[]),
-        ...(canAction("startup.read")?["startups","acompanhamento"]:[]),
-        ...["triage", "pending", "analyses", "documents"].filter(p => canOpenPage(sessionInfo, p)),
-        ...(canAction("reports.read")?["reports"]:[]),
-      ],
-    ],
-    ...(profile === "ADMIN" || sessionInfo?.capabilities
-      ? [["GESTÃO", ["data", "criteria", "audit", "settings"].filter(p=>({data:canAction("retention.read"),criteria:canAction("criteria.manage"),audit:canAction("audit.read"),settings:canAction("environment.read")})[p])]]
-      : []),
-    ...(sessionInfo?.capabilities
-      ? [[canAction("superadmin.manage") ? "SUPER ADMIN" : "GESTÃO DE ACESSOS", [
-          ...(canOpenPage(sessionInfo, "people") ? ["people"] : []),
-          ...(canAction("questionnaire.manage") || canAction("questionnaire.publish") ? ["campaigns"] : []),
-          ...(canOpenPage(sessionInfo, "supervision") ? ["supervision"] : []),
-        ]]].filter(([, items]) => items.length)
-      : []),
-  ].map(([label, items]) => [label, items.filter(p => canOpenPage(sessionInfo, p))]).filter(([, items]) => items.length);
+  const navGroups = buildDashboardNavigation({
+    canAction,
+    canOpenPage,
+    session: sessionInfo,
+    hasCapabilities: Boolean(sessionInfo?.capabilities),
+    profile,
+  });
   if (accessToken)
     return (
       <main className="auth-page">
