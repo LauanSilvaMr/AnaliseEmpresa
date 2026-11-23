@@ -9,6 +9,10 @@ on:
       - "src/**"
       - "shared/**"
       - "tests/**"
+      - "db/**"
+      - "server/**"
+      - "scripts/**"
+      - ".github/workflows/adtis-v2-integration.yml"
       - "package.json"
       - "package-lock.json"
 
@@ -45,3 +49,20 @@ jobs:
           name: adtis-dashboards-1366
           path: docs/testes-visuais/premium-dashboard/*.png
           if-no-files-found: ignore
+
+  company-database:
+    name: Banco descartável — mensagens, engajamento e oportunidades
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Instalar dependências
+        run: npm ci
+      - name: Preparar PostgreSQL de teste isolado
+        run: docker pull postgres:18-bookworm
+      - name: Testar migração, autorização, mensagens e oportunidades via HTTP/SQL
+        run: node scripts/test-v2-disposable.mjs --company-only
