@@ -48,6 +48,13 @@ try {
        return sessionStorage.getItem(key);
      });
      assert.equal(result,null,'authenticated directory must not persist to sessionStorage');
+     await page.locator('#tabPeople').click();
+     await page.locator('[data-detail-user="lsnADMIN"]').click();
+     assert.equal(await page.locator('[data-identity-account="state"]').count(),0,'original administrator protected');
+     await page.locator('[data-identity-account="sessions"]').click();
+     await page.waitForFunction(()=>document.getElementById('editTitle')?.textContent.includes('Sessões da conta'));
+     assert.match(await page.locator('#editBody').innerText(),/Contexto|Nenhum registro/);
+     await page.locator('#closeDialog').click();
    }
    assert.ok((await page.locator('body').innerText()).length>60);
    console.log('PASS_BROWSER_LIVE',path);

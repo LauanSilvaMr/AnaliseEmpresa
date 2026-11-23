@@ -375,7 +375,7 @@ function applyRanking(companies,rows){
 }
 
 const identityCatalog=[["startup.read","INTERNAL","STARTUP",false],["startup.create","INTERNAL","STARTUP",false],["evaluation.create","INTERNAL","STARTUP",false],["evaluation.read","INTERNAL","STARTUP",false],["evaluation.triage","INTERNAL","STARTUP",false],["evaluation.edit","INTERNAL","STARTUP",false],["evaluation.flag","INTERNAL","STARTUP",false],["evaluation.comment","INTERNAL","STARTUP",false],["evaluation.disec.edit","INTERNAL","STARTUP",false],["evaluation.submit_review","INTERNAL","STARTUP",false],["evaluation.review","INTERNAL","STARTUP",false],["evaluation.reopen","INTERNAL","STARTUP",false],["ranking.read","INTERNAL","STARTUP",false],["reports.read","INTERNAL","STARTUP",false],["retention.read","INTERNAL","STARTUP",false],["retention.archive","INTERNAL","STARTUP",false],["retention.delete","INTERNAL","STARTUP",false],["retention.restore","INTERNAL","STARTUP",false],["workflow.read","INTERNAL","STARTUP",false],["workflow.manage","INTERNAL","STARTUP",false],["document.read","INTERNAL","STARTUP",false],["document.request","INTERNAL","STARTUP",false],["document.review","INTERNAL","STARTUP",false],["startup.analysis.create","INTERNAL","GLOBAL",false],["registry.lookup","INTERNAL","STARTUP",false],["criteria.read","INTERNAL","STARTUP",false],["methodology.read","INTERNAL","STARTUP",false],["methodology.simulate","INTERNAL","GLOBAL",false],["evaluation.approve","INTERNAL","STARTUP",true],["retention.purge","INTERNAL","STARTUP",true],["criteria.manage","INTERNAL","GLOBAL",true],["methodology.manage","INTERNAL","GLOBAL",true],["audit.export","INTERNAL","GLOBAL",true],["audit.read","INTERNAL","GLOBAL",false],["environment.read","INTERNAL","GLOBAL",false],["account.read","INTERNAL","GLOBAL",false],["team.manage","INTERNAL","GLOBAL",false],["account.status","INTERNAL","STARTUP",true],["account.sessions.revoke","INTERNAL","STARTUP",true],["invitation.create","INTERNAL","STARTUP",true],["invitation.resend","INTERNAL","STARTUP",true],["invitation.revoke","INTERNAL","STARTUP",true],["role.grant","INTERNAL","STARTUP",true],["role.revoke","INTERNAL","STARTUP",true],["membership.manage","INTERNAL","STARTUP",true],["enterprise.profile.read","ENTERPRISE","STARTUP",false],["enterprise.profile.write","ENTERPRISE","STARTUP",false],["enterprise.document.read","ENTERPRISE","STARTUP",false],["enterprise.document.write","ENTERPRISE","STARTUP",false],["enterprise.workflow.read","ENTERPRISE","STARTUP",false],["enterprise.workflow.write","ENTERPRISE","STARTUP",false],["enterprise.results.read","ENTERPRISE","STARTUP",false],["enterprise.collaborator.manage","ENTERPRISE","STARTUP",true],["evaluation.publish","INTERNAL","STARTUP",true],["enterprise.evaluation.request","ENTERPRISE","STARTUP",false],["enterprise.meeting.schedule","ENTERPRISE","STARTUP",false],["startup.profile.write","INTERNAL","STARTUP",false],["enterprise.fields.read","ENTERPRISE","STARTUP",false],["enterprise.fields.write","ENTERPRISE","STARTUP",false],["account.recovery.request","INTERNAL","GLOBAL",true]];
-const identityRoles={ANALISTA:'Analista Geral',ADMIN_DELEGADO:'Administrador',GESTOR_STARTUP:'Usuário Empresa/Startup',COLABORADOR:'Colaborador empresarial'};
+const identityRoles={ANALISTA:'Analista Geral',ADMIN_DELEGADO:'Administrador',GESTOR_STARTUP:'Usuário Empresa/Startup',COLABORADOR:'Usuário Empresa/Startup (colaborador)'};
 const identityUuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const identityEnd=v=>v==='infinity'?Infinity:Date.parse(v);
 let identityCompanies=[],identityInvitations=[];
@@ -567,11 +567,12 @@ function preparePeopleLive(){
 function applyPeople(accounts,registrations,teams,audit){
  if(typeof USERS==='undefined')return;
  USERS.splice(0,USERS.length,...list(accounts?.items).map(a=>({
-  id:a.id,name:a.name||'Sem nome',email:a.login||'',role:a.role||'Usuário',
+  id:a.id,name:a.name||'Sem nome',email:a.login||'',role:identityRoles[a.role]||(a.role==='SUPERADMIN'?'Super Administrador':a.role||'Usuário'),
   team:list(a.teams).map(t=>t.name).join(', ')||'Sem equipe',
   org:list(a.assignments).some(x=>x.context==='ENTERPRISE')?'Empresa vinculada':'ADTIS',status:a.activationPending?'Pendente':a.state==='ACTIVE'?'Ativo':a.state==='SUSPENDED'?'Suspenso':a.state==='DISABLED'?'Revogado':'Pendente',
   expires:date(a.accessExpiresAt)||'Sem prazo',expiryAt:a.accessExpiresAt||null,rights:a.activationPending||a.state!=='ACTIVE'||a.active===false?0:list(a.assignments).length,
-  permissions:[],assignments:list(a.assignments),accountApproved:a.registrationState==='APPROVED',accessReleased:a.state==='ACTIVE'&&a.active!==false,
+  permissions:[],assignments:list(a.assignments),accountApproved:a.registrationState==='APPROVED'||(!a.registrationState&&a.state==='ACTIVE'),accessReleased:a.state==='ACTIVE'&&a.active!==false,
+  teamRecords:list(a.teams),startsAt:a.startsAt||null,lastAccessAt:a.lastAccessAt||null,activeSessionCount:a.activeSessionCount??null,
   scope:'Conforme permissões no servidor',revision:a.revision,_real:true
  })));
  REQUESTS.splice(0,REQUESTS.length,...projectRegistrations(registrations?.items));
@@ -954,30 +955,100 @@ function liveDialog(title,description,onSave,labelText='Confirmar no servidor'){
   catch(e){error.textContent=e.message;btn.disabled=false;}
  };
 }
-window.adtisChangeUserStateReal=function(person){
- if(!window.ADTIS_LIVE || !person?._real)return;
- const next=person.status==='Ativo'?'SUSPENDED':person.status==='Suspenso'?'ACTIVE':null;
- if(!next){window.alert('Esta conta ainda não passou pelas etapas obrigatórias de aprovação.');return;}
- liveDialog(next==='SUSPENDED'?'Suspender acesso':'Reativar acesso',
-  person.name+' ('+person.email+'). A operação é auditada e exige permissão no PostgreSQL.',
-  reason=>request('/api/identity/accounts/'+encodeURIComponent(person.id)+'/state',{
-   method:'POST',body:{state:next,revision:person.revision,reason}
-  }),next==='SUSPENDED'?'Suspender conta':'Reativar conta');
+function accountActionRequest(person,operation,input={},now=Date.now()){
+ if(!person?._real||!person.id||person.id==='lsnADMIN')throw Error('Conta protegida ou indisponível.');
+ const base='/api/identity/accounts/'+encodeURIComponent(person.id);
+ const reason=String(input.reason||'').trim();
+ const needReason=()=>{if(reason.length<8||reason.length>500)throw Error('Informe uma justificativa de 8 a 500 caracteres.');};
+ if(operation==='edit'){
+  const name=String(input.name||'').trim();if(!name||name.length>100)throw Error('Informe o nome (até 100 caracteres).');
+  return {path:base+'/edit',body:{name}};
+ }
+ if(operation==='state'){
+  needReason();
+  const state=person.status==='Ativo'?'SUSPENDED':person.status==='Suspenso'&&person.accountApproved?'ACTIVE':null;
+  if(!state||!Number.isInteger(Number(person.revision)))throw Error('A conta ainda não está disponível para esta alteração.');
+  return {path:base+'/state',body:{state,revision:person.revision,reason}};
+ }
+ if(operation==='recovery'){
+  needReason();if(person.status!=='Ativo')throw Error('A recuperação exige conta ativa.');
+  return {path:base+'/recovery',body:{reason}};
+ }
+ if(operation==='revokeSessions')return {path:base+'/sessions',body:{}};
+ if(operation==='validity'){
+  needReason();
+  const teams=list(person.teamRecords);
+  if(teams.length>1)throw Error('Esta conta tem vários vínculos. A validade precisa de revisão administrativa específica para preservar as equipes.');
+  const expiry=Date.parse(input.expiresAt),start=Date.parse(person.startsAt);
+  if(!Number.isFinite(expiry)||expiry<=now||(Number.isFinite(start)&&expiry<=start))throw Error('Informe uma validade futura, posterior ao início do acesso.');
+  const grants=list(person.assignments).filter(a=>!a.revokedAt);
+  if(grants.some(a=>identityEnd(a.expiresAt)<expiry))throw Error('O prazo solicitado ampliaria uma autorização individual. Revise as concessões separadamente.');
+  return {path:base+'/access',body:{name:person.name,teamId:teams[0]?.id||null,expiresAt:new Date(expiry).toISOString(),reason}};
+ }
+ throw Error('Operação administrativa inválida.');
+}
+function registrationDecision(value){
+ if(value==='Aprovada')return 'APPROVED';
+ if(value==='Rejeitada')return 'REJECTED';
+ throw Error('Selecione uma decisão válida.');
+}
+const accountReasonField=()=>identityField('Justificativa administrativa','<textarea class="control" name="reason" rows="3" minlength="8" maxlength="500" required></textarea>');
+const accountDateTime=v=>{const d=new Date(v);return v&&Number.isFinite(d.getTime())?d.toLocaleString('pt-BR'):v==='infinity'?'Sem prazo':'Não registrado';};
+function accountMutation(person,operation){
+ if(!person?._real||person.id==='lsnADMIN'){toast('A conta original do Superadmin é protegida.');return;}
+ const names={edit:'Editar nome',state:person.status==='Ativo'?'Suspender acesso':'Reativar acesso',recovery:'Solicitar recuperação',revokeSessions:'Revogar sessões',validity:'Alterar validade'};
+ if(!Object.hasOwn(names,operation))return;
+ const info='<p style="margin:0;overflow-wrap:anywhere">Conta: <strong>'+esc(person.name)+'</strong> · '+esc(person.email)+'</p>';
+ let fields='';
+ if(operation==='edit')fields=identityField('Nome completo',identityInput('name',person.name));
+ else if(operation==='validity')fields='<p>O prazo também limita as concessões registradas. Uma ampliação de permissão individual não será feita nesta operação.</p>'+identityField('Nova validade (horário local)',identityInput('expiresAt','','datetime-local'))+accountReasonField();
+ else if(operation==='state')fields='<p>A mudança será registrada e poderá interromper sessões. A reativação não concede novas permissões.</p>'+accountReasonField();
+ else if(operation==='recovery')fields='<p>Será solicitada recuperação por e-mail pela fila de entrega. Enfileiramento não confirma envio.</p>'+accountReasonField();
+ else fields='<p>Todas as sessões desta identidade serão revogadas. A pessoa precisará entrar novamente.</p>';
+ identityDialog(names[operation],info+fields+identityPassword(),async values=>{
+  const input=Object.fromEntries(values);
+  const spec=accountActionRequest(person,operation,input);
+  await identityReauth(input.password);
+  const result=await request(spec.path,{method:'POST',body:spec.body});
+  toast(operation==='recovery'?(result?.queued?'Recuperação enfileirada.':'Solicitação registrada.'):'Operação registrada no servidor.');
+ },names[operation]);
+}
+async function accountRead(person,operation){
+ const suffix=operation==='sessions'?'sessions':'audit';
+ const heading=operation==='sessions'?'Sessões da conta':'Histórico administrativo';
+ try{
+  const result=await request('/api/identity/accounts/'+encodeURIComponent(person.id)+'/'+suffix);
+  const rows=list(result?.items);
+  const content=rows.map(r=>'<div class="n-viewgrid" style="margin-bottom:10px"><div><strong>'+esc(operation==='sessions'?'Contexto':'Evento')+'</strong><span style="overflow-wrap:anywhere">'+esc(operation==='sessions'?r.context:r.action)+'</span></div><div><strong>'+esc(operation==='sessions'?'Situação':'Responsável')+'</strong><span>'+esc(operation==='sessions'?(r.active?'Ativa':r.revoked_at?'Revogada':'Encerrada'):r.actor_id||'Sistema')+'</span></div><div><strong>Registro</strong><span>'+esc(accountDateTime(r.created_at))+'</span></div><div><strong>'+esc(operation==='sessions'?'Validade':'Alvo')+'</strong><span style="overflow-wrap:anywhere">'+esc(operation==='sessions'?accountDateTime(r.expires_at):r.target||'Não informado')+'</span></div></div>').join('');
+  modal(heading+' · '+person.name,content||'<p class="n-sub">Nenhum registro disponível.</p>',null);
+ }catch(e){modal(heading,'<p role="alert" class="n-sub">'+esc(e.message||'Não foi possível consultar os registros.')+'</p>',null);}
+}
+window.adtisOpenAccountReal=function(person){
+ if(!person?._real)return;
+ const protectedAccount=person.id==='lsnADMIN';
+ const can=action=>session?.actor?.id==='lsnADMIN'||list(session?.capabilities).some(c=>c.action===action);
+ const button=(op,label)=>'<button type="button" class="btn" data-identity-account="'+op+'">'+esc(label)+'</button>';
+ const fields=[['Nome',person.name],['Perfil',person.role],['E-mail',person.email],['Situação',person.status],['Equipe',person.team],['Vínculo',person.org],['Validade',accountDateTime(person.expiryAt)],['Sessões ativas',person.activeSessionCount??'Não informado'],['Atribuições registradas',list(person.assignments).length],['Último acesso',accountDateTime(person.lastAccessAt)]];
+ const controls=button('sessions','Consultar sessões')+(can('audit.read')?button('audit','Consultar histórico'):'')+(!protectedAccount?((can('account.status')?button('edit','Editar nome')+(['Ativo','Suspenso'].includes(person.status)?button('state',person.status==='Ativo'?'Suspender acesso':'Reativar acesso'):'')+button('validity','Alterar validade'):'')+(can('role.grant')&&person.status==='Ativo'?button('grants','Editar permissões'):'')+(can('account.sessions.revoke')?button('revokeSessions','Revogar sessões'):'')+(can('account.recovery.request')&&person.status==='Ativo'?button('recovery','Solicitar recuperação'):'')):'');
+ modal('Conta e permissões', '<div class="n-viewgrid">'+fields.map(([label,value])=>'<div><strong>'+esc(label)+'</strong><span style="overflow-wrap:anywhere">'+esc(value)+'</span></div>').join('')+'</div><div class="n-inline-actions" style="flex-wrap:wrap">'+controls+'</div><p class="n-help">'+(protectedAccount?'A conta original do Superadmin é protegida contra alterações administrativas.':'Ações administrativas exigem autorização e confirmação da senha. Atribuições registradas não significam permissões efetivas.')+'</p>',null);
+ document.getElementById('editBody').querySelectorAll('[data-identity-account]').forEach(button=>{
+  button.onclick=()=>{const op=button.dataset.identityAccount;closeModal();if(op==='sessions'||op==='audit')accountRead(person,op);else if(op==='grants')grantManager(person);else accountMutation(person,op);};
+ });
 };
+window.adtisChangeUserStateReal=person=>accountMutation(person,'state');
 function peopleLiveAction(target){
  const requestButton=target.closest('[data-request]');
- if(requestButton){
-  const row=REQUESTS.find(item=>String(item.id)===String(requestButton.dataset.request));
-  if(!row || !row._real || row.status!=='Pendente')return;
-  const decision=requestButton.dataset.decision==='Aprovada'?'APPROVED':'REJECTED';
-  liveDialog(decision==='APPROVED'?'Aprovar cadastro':'Recusar cadastro',
-   'Solicitante: '+row.person+'. A decisão será registrada no PostgreSQL com auditoria.',
-   reason=>request('/api/identity/registrations/'+encodeURIComponent(row.id)+'/review',{
-    method:'POST',body:{decision,revision:row.revision,reason}
-   }),decision==='APPROVED'?'Aprovar conta':'Recusar conta');
-  return;
- }
-
+ if(!requestButton)return;
+ const row=REQUESTS.find(item=>String(item.id)===String(requestButton.dataset.request));
+ if(!row||!row._real||row.status!=='Pendente')return;
+ let decision;try{decision=registrationDecision(requestButton.dataset.decision);}catch(e){toast(e.message);return;}
+ const title=decision==='APPROVED'?'Aprovar cadastro':'Recusar cadastro';
+ identityDialog(title,'<p>Solicitante: <strong>'+esc(row.person)+'</strong>. A decisão será registrada no PostgreSQL com auditoria.</p>'+accountReasonField()+identityPassword(),async values=>{
+  const reason=String(values.get('reason')||'').trim();if(reason.length<8||reason.length>500)throw Error('Informe uma justificativa de 8 a 500 caracteres.');
+  await identityReauth(values.get('password'));
+  await request('/api/identity/registrations/'+encodeURIComponent(row.id)+'/review',{method:'POST',body:{decision,revision:row.revision,reason}});
+  toast('Decisão registrada no servidor.');
+ },title);
 }
 
 window.adtisPortfolioActionReal=dataset=>{const c=typeof company==='function'?company():null;if(!c?._real)return false;return Boolean(portfolioWorkflowAction({dataset},c));};
@@ -992,7 +1063,7 @@ function blockSyntheticWrites(){
   let block=false;
   if(section==='analyses')block=Boolean(target.closest('[data-act],#sv,#cc,#bperm,#bacc,#bout'));
   else if(section==='people'){
-   block=Boolean(target.closest('[data-request],[data-account-action],[data-grants-user],[data-adtis-create-invite],#dialogConfirm,#teamNew,#downloadPeople,#downloadAudit,#teamDelete,#inviteSend,#sendInvite,#makeInvite,[data-team],[data-delete-team],#actGrant'))
+   block=Boolean(target.closest('[data-request],[data-account-action],[data-grants-user],[data-adtis-create-invite],#dialogConfirm,#teamNew,#downloadPeople,#downloadAudit,#teamDelete,#inviteSend,#sendInvite,#makeInvite,[data-team],[data-delete-team],#actGrant,#requestNew,#pgSave'))
     ||/(approve|reject|delete|send|create|edit|change|revoke|permission|grant|state)/i.test(action);
   }
   else if(section==='portfolio'){

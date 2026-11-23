@@ -7,7 +7,7 @@ const source = await readFile(new URL('../frontend/src/integrations/live.js', im
 const marker = /\nstart\(\);\s*\}\)\(\);\s*$/;
 assert.match(source, marker, 'test harness must not execute the HTTP bootstrap');
 const testSource = source.replace(marker, `
-window.__adtisBridgeTest = { optional, applyRanking, applyPortfolio, blockSyntheticWrites, verticalOf: typeof verticalOf === 'function' ? verticalOf : null, sourcesFor: typeof sourcesFor === 'function' ? sourcesFor : null, emptyReal, projectRegistrations: typeof projectRegistrations === 'function' ? projectRegistrations : null, identityPayload: typeof identityPayload === 'function' ? identityPayload : null, teamChange: typeof teamChange === 'function' ? teamChange : null, loadAccounts: typeof loadAccounts === 'function' ? loadAccounts : null, disecPayload: typeof disecPayload === 'function' ? disecPayload : null, analysisProjection: typeof analysisProjection === 'function' ? analysisProjection : null, analysisOperations: typeof analysisOperations === 'function' ? analysisOperations : null, projectWorkflow: typeof projectWorkflow === 'function' ? projectWorkflow : null, workflowChange: typeof workflowChange === 'function' ? workflowChange : null, projectPublishedHistory: typeof projectPublishedHistory === 'function' ? projectPublishedHistory : null };
+window.__adtisBridgeTest = { optional, applyRanking, applyPortfolio, blockSyntheticWrites, verticalOf: typeof verticalOf === 'function' ? verticalOf : null, sourcesFor: typeof sourcesFor === 'function' ? sourcesFor : null, emptyReal, projectRegistrations: typeof projectRegistrations === 'function' ? projectRegistrations : null, identityPayload: typeof identityPayload === 'function' ? identityPayload : null, teamChange: typeof teamChange === 'function' ? teamChange : null, loadAccounts: typeof loadAccounts === 'function' ? loadAccounts : null, disecPayload: typeof disecPayload === 'function' ? disecPayload : null, analysisProjection: typeof analysisProjection === 'function' ? analysisProjection : null, analysisOperations: typeof analysisOperations === 'function' ? analysisOperations : null, projectWorkflow: typeof projectWorkflow === 'function' ? projectWorkflow : null, workflowChange: typeof workflowChange === 'function' ? workflowChange : null, projectPublishedHistory: typeof projectPublishedHistory === 'function' ? projectPublishedHistory : null, accountActionRequest, registrationDecision };
 })();`);
 
 function bridge({ status = 200, pathname = '/', onEvent } = {}) {
@@ -382,4 +382,28 @@ test('old cache containing real records is discarded before rendering',()=>{
 test('static preview still retains its own demo snapshot',()=>{
  const f=storageFixture({users:[{id:1,name:'Demo'}]});
  f.api.persist();assert.equal(JSON.parse(f.data.get(f.key)).users[0].name,'Demo');
+});
+
+test('identity state operations preserve server revision, reject pending accounts and protect original admin',()=>{
+ const {api}=bridge();
+ const p={id:'test-user',_real:true,status:'Ativo',revision:3,accountApproved:true};
+ const suspend=api.accountActionRequest(p,'state',{reason:'Revisão de segurança'});
+ assert.equal(suspend.path,'/api/identity/accounts/test-user/state');
+ assert.equal(suspend.body.state,'SUSPENDED');assert.equal(suspend.body.revision,3);
+ assert.throws(()=>api.accountActionRequest({...p,status:'Pendente'},'state',{reason:'Revisão de segurança'}));
+ assert.throws(()=>api.accountActionRequest({...p,id:'lsnADMIN'},'edit',{name:'Outro'}));
+});
+test('validity change preserves team and never extends narrower grants',()=>{
+ const {api}=bridge(),now=Date.parse('2026-11-23T00:00:00Z');
+ const p={id:'test-user',_real:true,name:'Synthetic',startsAt:'2026-10-01T00:00:00Z',teamRecords:[{id:'team-id'}],assignments:[{expiresAt:'2026-12-30T00:00:00Z'}]};
+ const request=api.accountActionRequest(p,'validity',{expiresAt:'2026-12-01T00:00:00Z',reason:'Revisão de validade'},now);
+ assert.equal(request.body.teamId,'team-id');assert.equal(request.body.expiresAt,'2026-12-01T00:00:00.000Z');
+ assert.throws(()=>api.accountActionRequest(p,'validity',{expiresAt:'2027-01-01T00:00:00Z',reason:'Revisão de validade'},now));
+ assert.throws(()=>api.accountActionRequest({...p,teamRecords:[{id:'a'},{id:'b'}]},'validity',{expiresAt:'2026-12-01T00:00:00Z',reason:'Revisão de validade'},now));
+});
+test('registration review accepts explicit decisions only',()=>{
+ const {api}=bridge();
+ assert.equal(api.registrationDecision('Aprovada'),'APPROVED');assert.equal(api.registrationDecision('Rejeitada'),'REJECTED');
+ assert.throws(()=>api.registrationDecision(''));
+ assert.throws(()=>api.registrationDecision('unknown'));
 });
