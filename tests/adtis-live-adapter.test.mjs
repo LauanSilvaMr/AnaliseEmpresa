@@ -7,7 +7,7 @@ const source = await readFile(new URL('../frontend/src/integrations/live.js', im
 const marker = /\nstart\(\);\s*\}\)\(\);\s*$/;
 assert.match(source, marker, 'test harness must not execute the HTTP bootstrap');
 const testSource = source.replace(marker, `
-window.__adtisBridgeTest = { optional, applyRanking, applyPortfolio, blockSyntheticWrites, verticalOf: typeof verticalOf === 'function' ? verticalOf : null, sourcesFor: typeof sourcesFor === 'function' ? sourcesFor : null, emptyReal, projectRegistrations: typeof projectRegistrations === 'function' ? projectRegistrations : null, identityPayload: typeof identityPayload === 'function' ? identityPayload : null, teamChange: typeof teamChange === 'function' ? teamChange : null, loadAccounts: typeof loadAccounts === 'function' ? loadAccounts : null };
+window.__adtisBridgeTest = { optional, applyRanking, applyPortfolio, blockSyntheticWrites, verticalOf: typeof verticalOf === 'function' ? verticalOf : null, sourcesFor: typeof sourcesFor === 'function' ? sourcesFor : null, emptyReal, projectRegistrations: typeof projectRegistrations === 'function' ? projectRegistrations : null, identityPayload: typeof identityPayload === 'function' ? identityPayload : null, teamChange: typeof teamChange === 'function' ? teamChange : null, loadAccounts: typeof loadAccounts === 'function' ? loadAccounts : null, disecPayload: typeof disecPayload === 'function' ? disecPayload : null, analysisProjection: typeof analysisProjection === 'function' ? analysisProjection : null, analysisOperations: typeof analysisOperations === 'function' ? analysisOperations : null };
 })();`);
 
 function bridge({ status = 200, pathname = '/', onEvent } = {}) {
@@ -294,4 +294,40 @@ test('equipes utilizam operações de criação, atualização e vínculo sem ex
  assert.deepEqual(JSON.parse(JSON.stringify(api.teamChange(null,{name:'Equipe Técnica'}))),{path:'/api/identity/teams',body:{name:'Equipe Técnica'}});
  assert.deepEqual(JSON.parse(JSON.stringify(api.teamChange(id,{active:false}))),{path:'/api/identity/teams/'+id+'/members',body:{active:false}});
  assert.deepEqual(JSON.parse(JSON.stringify(api.teamChange(id,{userId:'user-1',active:true}))),{path:'/api/identity/teams/'+id+'/members',body:{userId:'user-1',active:true}});
+});
+
+test('Central de Análises usa o identificador real da análise e o estado corrente, não o cadastro',()=>{
+ const {api}=bridge();
+ assert.equal(typeof api.analysisProjection,'function');
+ const p=api.analysisProjection({id:'empresa-1',analysisId:'analise-1',name:'Empresa',sector:'Saúde',state:'ACTIVE',currentAnalysisState:'EM_AUDITORIA',assignedTo:'analista-1',responsible:'Analista',revision:4,date:'2026-11-23'},0);
+ assert.equal(p.realId,'empresa-1');assert.equal(p.analysisId,'analise-1');assert.equal(p.analysisState,'EM_AUDITORIA');assert.equal(p.assignedTo,'analista-1');assert.equal(p.k,1);assert.equal(p.nota,null);
+});
+test('DISEC não converte nota pendente em zero e mantém o zero explicitamente informado',()=>{
+ const {api}=bridge();
+ assert.equal(typeof api.disecPayload,'function');
+ const fields={get:k=>({'score:technology':'','score:team':'0','justification:team':'Ausência confirmada','evidence:team':'Entrevista documentada','primaryVertical':'V4','interviewDate':'2026-11-23','participants':'Analista e responsável','verticalReason':'Solução digital'})[k]??'',getAll:k=>k==='secondaryVerticals'?['V5']:[]};
+ const method={criteria:[{id:'technology'},{id:'team'}],scale:[{value:0},{value:5}]};
+ const p=api.disecPayload(method,fields);
+ assert.equal(p.scores[0].value,null);assert.equal(p.scores[1].value,0);
+ assert.equal(p.scores[1].evidence,'Entrevista documentada');
+ assert.deepEqual(JSON.parse(JSON.stringify(p.secondaryVerticals)),['V5']);
+});
+test('DISEC rejeita notas que não existem na escala versionada',()=>{
+ const {api}=bridge();
+ assert.equal(typeof api.disecPayload,'function');
+ assert.throws(()=>api.disecPayload({criteria:[{id:'technology'}],scale:[{value:0},{value:5}]},{get:k=>k==='score:technology'?'3':'',getAll:()=>[]}));
+});
+test('operações DISEC respeitam autoria, conclusão, aprovação e publicação',()=>{
+ const {api}=bridge();
+ assert.equal(typeof api.analysisOperations,'function');
+ const company={analysisId:'a1',realId:'s1',analysisState:'EM_AUDITORIA',assignedTo:'u1',publicationStatus:'NOT_PUBLISHED'};
+ const session={actor:{id:'u1'},capabilities:['evaluation.read','evaluation.disec.edit','evaluation.approve','evaluation.publish'].map(action=>({action,scope:{type:'GLOBAL',id:null}}))};
+ const row={id:'e1',analysis_id:'a1',evaluator:'u1',completed_at:null,approved_at:null,result:{complete:false}};
+ let ops=api.analysisOperations(company,{items:[row],canCreate:true,methods:[{version:1}]},session);
+ assert.ok(ops.includes('save'));assert.ok(ops.includes('complete'));assert.ok(!ops.includes('approve'));assert.ok(!ops.includes('publish'));
+ ops=api.analysisOperations(company,{items:[{...row,completed_at:'2026-11-23',result:{complete:true}}]},session);
+ assert.ok(ops.includes('approve'));assert.ok(!ops.includes('save'));assert.ok(!ops.includes('publish'));
+ ops=api.analysisOperations(company,{items:[{...row,completed_at:'2026-11-23',approved_at:'2026-11-23',result:{complete:true}}]},session);
+ assert.ok(ops.includes('publish'));assert.ok(!ops.includes('approve'));
+ assert.ok(!api.analysisOperations({...company,assignedTo:'u2'},{items:[row]},session).includes('save'));
 });
