@@ -4,7 +4,7 @@ import {deriveOverview} from '../shared/overview-projection.mjs';
 
 const humanDate=value=>{const d=new Date(value||"");return Number.isNaN(d.getTime())?"Sem data":d.toLocaleDateString('pt-BR');};
 const stageColors=['#2f9b83','#8abbac','#e0a63f','#7fd4bd','#14574b'];
-export default function VisaoGeralDashboard({items=[],metrics={},onNavigate,onNew,charts,ranking,canNavigate=()=>true}) {
+export default function VisaoGeralDashboard({items=[],metrics={},onNavigate,onNew,charts,dimensions,ranking,canNavigate=()=>true}) {
  const summary=useMemo(()=>deriveOverview(items,metrics),[items,metrics]);
  const [dimension,setDimension]=useState('all');
  const allPriorities=summary.priorities.filter(p=>canNavigate(p.page));
@@ -51,6 +51,10 @@ export default function VisaoGeralDashboard({items=[],metrics={},onNavigate,onNe
          <div className="adtis-vg-mini-summary"><Layers3 size={17}/> Publicações e avaliações são informações distintas.</div>
        </div>
      </div>
+   </section>
+   <section className="adtis-vg-pane adtis-vg-dimensions">
+     <div className="adtis-vg-section-head"><div><span className="adtis-vg-eyebrow">AVALIAÇÃO DISEC</span><h3>Maturidade por dimensão</h3><p>Distribuição somente das dimensões calculadas e registradas. Dados pendentes não recebem nota zero.</p></div></div>
+     {dimensions||<p className="adtis-vg-no-data">Nenhuma dimensão calculada disponível para este perfil.</p>}
    </section>
    <div className="adtis-vg-bottom-grid">
      <section className="adtis-vg-pane">
