@@ -32,7 +32,7 @@ export async function startApplication(options = {}) {
   console.log(
     options.frontendDirectory
       ? `Sistema e API integrados na porta ${server.address().port}. Origem: ${process.env.APP_ORIGIN}`
-      : `API demonstrativa ADTIS em 127.0.0.1:${server.address().port}`,
+      : `API ADTIS (frontend removido) em 127.0.0.1:${server.address().port}`,
   );
   for (const signal of ["SIGINT", "SIGTERM"])
     process.once(signal, () => {
