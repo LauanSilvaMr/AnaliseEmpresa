@@ -166,7 +166,14 @@ $('bacc').onclick=function(ev){ev.stopPropagation();hideAll();pop(this,'<b style
 $('bperm').onclick=permModal;
 document.addEventListener('change',function(ev){var t=ev.target;if(t.dataset&&t.dataset.perm){var a=t.dataset.perm.split('|');MX[a[0]][a[1]]=t.checked?1:0;$('hierw').innerHTML=hierHtml();render();toast('Permissão atualizada para '+papel(a[0]).n)}else if(t.dataset&&t.dataset.user){var u=USR.filter(function(x){return x.id==t.dataset.user})[0];u.papel=t.value;aplicaSessao();render();toast(u.n+' agora é '+papel(u.papel).n)}});
 $('bview').onclick=function(ev){ev.stopPropagation();hideAll();var cm=document.body.classList.contains('cmp');pop(this,'<b style="font-size:14px">Visualização</b><label class="op"><input type="checkbox" id="vc"'+(cm?' checked':'')+'> Linhas compactas</label>'+(can('ver_analitico')?'<label class="op"><input type="checkbox" id="va"'+(showAn?' checked':'')+'> Mostrar panorama analítico</label>':''));$('vc').onchange=function(){document.body.classList.toggle('cmp',this.checked)};if($('va'))$('va').onchange=function(){showAn=this.checked;aplicaAn()}};
-window.Analises={empresas:D,regras:Regras,etapas:ST,liberarDisec:function(id){liberar(id,1)},direcionar:function(id,k){atribui(D[id],k,1)},pode:can,matriz:MX,definirSessao:function(o){var u=USR.filter(function(x){return x.id==o.id})[0];if(!u){u={id:o.id,n:o.nome||o.id,papel:o.papel,i:(o.nome||o.id).slice(0,2).toUpperCase()};USR.push(u)}u.papel=o.papel;if(o.permissoes)u.permissoes=o.permissoes;SES=o.id;aplicaSessao();render()},atualizar:render};
+window.Analises={empresas:D,regras:Regras,etapas:ST,liberarDisec:function(id){liberar(id,1)},direcionar:function(id,k){atribui(D[id],k,1)},pode:can,matriz:MX,definirSessao:function(o){var u=USR.filter(function(x){return x.id==o.id})[0];if(!u){u={id:o.id,n:o.nome||o.id,papel:o.papel,i:(o.nome||o.id).slice(0,2).toUpperCase()};USR.push(u)}u.papel=o.papel;if(o.permissoes)u.permissoes=o.permissoes;SES=o.id;aplicaSessao();render()},atualizar:render,
+ atualizarEmpresasReais:function(items,owners){
+  if(!Array.isArray(items))return;
+  D.splice(0,D.length,...items);
+  if(owners&&typeof owners==='object')Object.assign(OW,owners);
+  S.pg=1;
+  render();
+ }};
 
 
 /* A criação parte exclusivamente do botão Nova startup, na Visão Geral.
