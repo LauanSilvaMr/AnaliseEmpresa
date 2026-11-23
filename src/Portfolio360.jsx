@@ -89,7 +89,7 @@ export default function Portfolio360({ session }) {
       </div>
       <div className="portfolio360-tab-panel" role="tabpanel">
         {activeTab?.id === 'resumo' ? <><p className="portfolio360-note">Informações cadastradas e autorizadas. Nenhuma nota ou trilha é inferida.</p><CompanyProfile key={chosen.id} startupId={chosen.id}/></> : activeTab &&
-          <StaffOperations key={chosen.id + ':' + activeTab.focus} session={session} target={{startup_reference: chosen.id}} focus={activeTab.focus} />}
+          <StaffOperations key={chosen.id + ':' + activeTab.focus} session={session} target={{startup_reference: chosen.id}} lockedStartupId={chosen.id} focus={activeTab.focus} />}
       </div>
     </section>}
   </section>;
