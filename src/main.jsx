@@ -79,6 +79,7 @@ import {
 import "./styles.css";
 import "./onboarding.css";
 import "./readability.css";
+import "./adtis-2-premium.css";
 import Assessment from "./Assessment";
 import { api, startSession, staticPreview } from "./api";
 import EvaluationCharts, { DimensionSummary } from "./EvaluationCharts";
