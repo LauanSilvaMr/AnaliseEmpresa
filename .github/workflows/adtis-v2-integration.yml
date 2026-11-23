@@ -86,3 +86,18 @@ jobs:
           for path in / /pages/analises.html /pages/ranking-geral.html /pages/gestao-pessoas.html /pages/acompanhamento-360.html /src/shell/overview-controller.js; do
             curl --fail --silent --show-error --output /dev/null "http://127.0.0.1:4173$path"
           done
+
+  ui-postgres:
+    name: ADTIS 2.0 — frontend ZIP integrado com API real
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: docker pull postgres:18-bookworm
+      - name: UI e APIs autenticadas com PostgreSQL descartável
+        run: npm run test:ui:isolated
