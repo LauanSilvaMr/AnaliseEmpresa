@@ -45,3 +45,16 @@ test('versão desconhecida não vira método v0 por conversão numérica', () =>
   const { rows } = buildPortfolio([{ id:'a', name:'Empresa', disecApproved: {evaluationId: 'e1', methodVersion: null} }]);
   assert.equal(rows[0].methodVersion, null);
 });
+
+
+test('perfil 360 apresenta apenas pontuação e trilha que foram aprovadas pela API',()=>{
+ const rows=buildPortfolio([
+  {id:'a',name:'Alfa',responsible:'Lia',disecApproved:{evaluationId:'ev1',methodVersion:2,result:{final:72.5,route:'Converter'}}},
+  {id:'b',name:'Beta',disecApproved:{result:{final:99,route:'Converter'}}}
+ ]).rows;
+ assert.equal(rows[0].responsible,'Lia');
+ assert.equal(rows[0].score,72.5);
+ assert.equal(rows[0].route,'Converter');
+ assert.equal(rows[1].score,null);
+ assert.equal(rows[1].route,null);
+});
