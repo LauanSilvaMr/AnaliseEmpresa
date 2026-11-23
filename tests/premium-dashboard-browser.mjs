@@ -75,6 +75,15 @@ try{
       }).slice(0,12)
     }));
     await page.screenshot({path:resolve(output,'responsive-'+width+'.png'),fullPage:false});
+    if (width <= 768) {
+      const table=await page.locator('.listing-card>.table-scroll').evaluate(el=>({
+        overflow:getComputedStyle(el).overflowX,
+        visible:el.clientWidth,
+        content:el.scrollWidth
+      }));
+      assert.ok(table.content > table.visible && ['auto','scroll'].includes(table.overflow),
+        'Todas as colunas da classificação precisam permanecer disponíveis na rolagem interna: '+JSON.stringify(table));
+    }
     assert.ok(geometry.mainWidth > width * .60,'Conteúdo principal não pode ficar espremido em '+width+'px: '+JSON.stringify(geometry));
     assert.ok(geometry.scroll <= width + 3,'Rolagem horizontal inesperada na página de '+width+'px: '+JSON.stringify(geometry));
   }
