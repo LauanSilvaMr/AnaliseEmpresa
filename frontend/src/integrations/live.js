@@ -430,10 +430,21 @@ async function start(reload){
    optional('/api/identity/teams'),optional('/api/audit-events')
   ]);
   const companies=list(st.items);
+  // Reload the only legitimate capture permission from the authenticated session.
+  if(root) setTimeout(()=>{
+    const frame=document.getElementById('adtis-analises-frame');
+    frame?.contentWindow?.postMessage({tipo:'adtis:consultar-permissao'},location.origin);
+  },70);
   if(root)applyOverview(companies,met,rank?.items);
   else if(section==='analyses')applyAnalyses(companies,s.actor);
-  else if(section==='ranking')applyRanking(companies,rank?.items);
-  else if(section==='people')applyPeople(acct,reg,teams,audit);
+  else if(section==='ranking'){
+   if(!rank)throw Error('Ranking DISEC indisponível ou não autorizado neste perfil.');
+   applyRanking(companies,rank.items);
+  }
+  else if(section==='people'){
+   if(!acct)throw Error('Gestão de Pessoas requer permissão de leitura de contas.');
+   applyPeople(acct,reg,teams,audit);
+  }
   else if(section==='portfolio'){applyPortfolio(companies);document.addEventListener('click',event=>{
    if(event.target.closest('[data-open-company],[data-tab]'))setTimeout(refreshSelected,30);
   });if(location.hash.startsWith('#empresa/'))setTimeout(refreshSelected,30);}
