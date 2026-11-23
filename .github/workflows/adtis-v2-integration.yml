@@ -30,3 +30,17 @@ jobs:
         run: npm test
       - name: Compilar aplicativo
         run: npm run build
+
+      - name: Compilar prévia isolada
+        run: npm run build:preview
+      - name: Preparar navegador de teste
+        run: npx playwright install --with-deps chromium
+      - name: Verificar dashboards no navegador
+        run: node tests/premium-dashboard-browser.mjs
+      - name: Publicar capturas para revisão visual
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: adtis-dashboards-1366
+          path: docs/testes-visuais/premium-dashboard/*.png
+          if-no-files-found: ignore
