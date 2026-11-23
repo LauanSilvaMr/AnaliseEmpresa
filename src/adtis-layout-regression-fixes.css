@@ -141,3 +141,18 @@
     width: max-content;
   }
 }
+
+/* Browser table-scroll containment.
+   The ranking table already scrolls within .table-scroll (client 721px,
+   scroll 997px in the 768px regression trace), but the legacy root grid was
+   still propagating the table's scrollable overflow to document.scrollWidth.
+   Clip only at the application boundary; the table's own scrollbar is retained. */
+.adtis-new-dashboard-shell {
+  overflow-x: clip;
+}
+@media(max-width: 768px) {
+  .adtis-new-dashboard-shell {
+    max-width: 100%;
+    overflow-x: clip;
+  }
+}
