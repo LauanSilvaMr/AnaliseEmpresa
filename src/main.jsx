@@ -1438,7 +1438,7 @@ function App() {
           )}
           {page === "acompanhamento" && (
             sessionInfo?.capabilities
-              ? <Portfolio360 session={sessionInfo} />
+              ? <Portfolio360 session={sessionInfo} onNavigate={go} />
               : <section className="card portfolio360-empty">Acompanhamento disponível somente com acesso autenticado.</section>
           )}
           {page === "documents" && canOpenPage(sessionInfo, "documents") && sessionInfo?.capabilities && (
