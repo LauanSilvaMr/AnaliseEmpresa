@@ -99,5 +99,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: docker pull postgres:18-bookworm
+      - name: Instalar Chromium para validar carregamento real
+        run: npx playwright install --with-deps chromium
       - name: UI e APIs autenticadas com PostgreSQL descartável
         run: npm run test:ui:isolated
