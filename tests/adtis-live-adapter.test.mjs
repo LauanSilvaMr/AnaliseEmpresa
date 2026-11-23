@@ -207,3 +207,24 @@ test('Gestão de Pessoas não rotula registros reais como fictícios', async () 
     assert.doesNotMatch(elements[id].innerHTML,/fict[ií]ci|demonstraç[ãa]o/i,id+' não deve indicar simulação');
   }
 });
+
+
+test('Gestão de Pessoas impede convite simulado no modo autenticado', () => {
+  let handler;
+  const {api,state}=bridge({pathname:'/pages/gestao-pessoas.html',onEvent:(type,fn)=>{if(type==='click')handler=fn;}});
+  class MockElement {
+    constructor(){this.id='makeInvite';this.dataset={};}
+    closest(selector){return selector.includes('button')||selector.includes('#makeInvite')?this:null;}
+  }
+  state.Element=MockElement;
+  state.window.alert=()=>{};
+  api.blockSyntheticWrites();
+  let prevented=0,stopped=0;
+  handler({
+    target:new MockElement(),
+    preventDefault:()=>prevented++,
+    stopImmediatePropagation:()=>stopped++
+  });
+  assert.equal(prevented,1,'convite local não deve substituir chamada autorizada à API');
+  assert.equal(stopped,1,'handlers demonstrativos não devem executar após o bloqueio');
+});
