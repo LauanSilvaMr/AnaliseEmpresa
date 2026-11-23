@@ -4,7 +4,7 @@
   'use strict';
   var model=window.ADTIS_AcompanhamentoModel;
   if(!model || typeof companies==='undefined')return;
-  function sync(items){
+  function sync(items){if(window.ADTIS_LIVE)return;
     if(!Array.isArray(items))return;
     var before=companies.length;
     var newer=model.mesclar(companies,items);
