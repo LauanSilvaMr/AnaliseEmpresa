@@ -567,6 +567,7 @@ export async function startups(c, state = "ACTIVE") {
     analysisId: row.analysis_id,
     revision: row.revision,
     assignedTo: row.assigned_to,
+    assignedName: row.assigned_name || null,
     archivedAt: row.archived_at,
     vaultAt: row.vault_at,
     storageState: row.storage_state,

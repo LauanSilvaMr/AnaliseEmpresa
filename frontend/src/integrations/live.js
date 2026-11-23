@@ -179,7 +179,7 @@ function analysisProjection(s,i){
  const assignedTo=s.assignedTo||null;
  return {id:i,realId:s.id,analysisId:s.analysisId||null,analysisState,assignedTo,
   publicationStatus:s.publicationStatus||'NOT_PUBLISHED',currentEvaluationId:s.currentEvaluationId||null,
-  n:s.name,s:s.sector||'Não informado',k:progress,o:assignedTo?'u'+i:'',ownerName:s.responsible||assignedTo||'',
+  n:s.name,s:s.sector||'Não informado',k:progress,o:assignedTo?'u'+i:'',ownerName:s.assignedName||(s.responsibleId===assignedTo?s.responsible:null)||assignedTo||'',evaluationLabel:s.evaluationLabel||'',
   dt:date(s.date)||date(s.created_at)||'',f:[progress>0?1:0,progress>1?1:0,progress>2?1:0],
   lib:analysisState==='EM_AUDITORIA'||analysisState==='EM_REVISAO'||analysisState==='CONCLUIDA',nota:score,
   dados:{cidade:s.city||'',contato:'',email:'',cnpj:''},_real:true};
@@ -189,6 +189,10 @@ function applyAnalyses(companies,actor){
  const owners={},entries=companies.map((s,i)=>analysisProjection(s,i));
  for(const e of entries)if(e.o)owners[e.o]=[e.ownerName,'#14574b'];
  window.Analises.atualizarEmpresasReais(entries,owners);
+ const caps=list(session?.capabilities),can=a=>caps.some(c=>c.action===a);
+ const role=can('superadmin.manage')?'sa':can('role.grant')?'admin':can('evaluation.disec.edit')?'analista':'leitor';
+ const rights=[...(can('evaluation.read')?['ver_analitico']:[]),...(can('role.grant')?['direcionar']:[])];
+ window.Analises.definirSessao?.({id:actor.id,nome:actor.name||actor.id,papel:role,permissoes:rights});
 }
 function analysisCan(snapshot,action,startupId){
  return list(snapshot?.capabilities).some(c=>c.action===action&&(c.scope?.type==='GLOBAL'||c.scope?.id===startupId));
@@ -331,6 +335,7 @@ async function openAnalysisReal(company){
   },options?'Continuar':'Fechar');
  }catch(e){window.alert(e.message);}
 }
+window.adtisCanAssignAnalysis=e=>analysisCan(session,'role.grant',e.realId);
 window.adtisOpenAnalysisReal=openAnalysisReal;
 window.adtisAssignAnalysisReal=analysisAssign;
 
