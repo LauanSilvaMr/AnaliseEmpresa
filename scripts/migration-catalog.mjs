@@ -38,5 +38,6 @@ export const migrationNames = [
   "037_optional_company_description",
   "038_administrative_ranking_source",
   "039_registration_supervision",
+  "040_company_relationships",
 ];
 export const latestMigration = migrationNames.length;
