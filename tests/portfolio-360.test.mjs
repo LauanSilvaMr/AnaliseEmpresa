@@ -39,3 +39,9 @@ test('não atribui trilha, índice ou publicação quando a API não informa', (
   assert.equal(rows[0].methodVersion, null);
   assert.equal(rows[0].approvedReference, false);
 });
+
+
+test('versão desconhecida não vira método v0 por conversão numérica', () => {
+  const { rows } = buildPortfolio([{ id:'a', name:'Empresa', disecApproved: {evaluationId: 'e1', methodVersion: null} }]);
+  assert.equal(rows[0].methodVersion, null);
+});
