@@ -481,6 +481,7 @@ function App() {
     setMenu(false);
     setSelected([]);
     setActiveAnalysis(null);
+    window.scrollTo(0,0);
     return true;
   }
   // Escolhe o endpoint de arquivar, excluir ou recuperar conforme o estado recebido e atualiza as listas
