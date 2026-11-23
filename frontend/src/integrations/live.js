@@ -199,6 +199,7 @@ function analysisOperations(company,history,snapshot){
  const latest=list(history?.items)[0],same=latest?.analysis_id===company.analysisId;
  const owns=company.assignedTo===snapshot?.actor?.id&&company.analysisState==='EM_AUDITORIA';
  if(can('role.grant'))out.push('assign');
+ if(company.analysisState==='EM_TRIAGEM'&&company.assignedTo===snapshot?.actor?.id&&can('evaluation.triage'))out.push('triage');
  if(owns&&can('evaluation.disec.edit')){
   if(!same||latest.completed_at){
    if(history?.canCreate&&list(history.methods).length&&(!latest||latest.completed_at))out.push('create');
@@ -268,12 +269,35 @@ async function openDisecEditor(company,row){
   window.alert(action==='save'?'Rascunho salvo no PostgreSQL.':'Avaliação concluída; a aprovação administrativa é uma operação separada.');
  },'Salvar no servidor');
 }
+
+async function openTriage(company){
+ try{
+  const a=await request('/api/analyses/'+encodeURIComponent(company.analysisId));
+  if(a.state!=='EM_TRIAGEM'||a.assigned_to!==session.actor.id)throw Error('A triagem não está editável por esta conta.');
+  const profile=a.onboarding||{},triage=a.triage||{},reg=profile.registry||{};
+  const html='<p>Identidade cadastrada: '+esc(a.legalIdentity?.registered?'Sim':'Não')+'. O servidor valida os dados e eventuais impedimentos cadastrais.</p>'+
+   identityField('Situação cadastral',identitySelect('companyStatus',['ATIVA','BAIXADA','INAPTA','SUSPENSA','NULA','NÃO INFORMADA'].map(x=>identityOption(x,x,x===(triage.companyStatus||reg.status))).join('')))+
+   identityField('Razão social',identityInput('legalName',triage.legalName||profile.legalName||reg.legalName||''))+
+   identityField('CNAE',identityInput('cnae',triage.cnae||reg.cnae||profile.cnae||''))+
+   identityField('Decisão',identitySelect('state',identityOption('EM_AUDITORIA','Aprovar triagem e iniciar auditoria')+identityOption('REPROVADA_TRIAGEM','Reprovar triagem')))+
+   identityField('Justificativa',analysisText('reason'));
+  identityDialog('Triagem · '+company.n,html,async values=>{
+   const reason=String(values.get('reason')||'').trim();
+   if(reason.length<10)throw Error('Informe justificativa de pelo menos 10 caracteres.');
+   await request('/api/analyses/'+encodeURIComponent(company.analysisId)+'/transition',{method:'POST',body:{
+    revision:a.revision,state:values.get('state'),justification:reason,
+    triage:{companyStatus:values.get('companyStatus'),legalName:values.get('legalName'),cnae:values.get('cnae')}
+   }});
+   window.alert('Decisão de triagem registrada no servidor.');
+  });
+ }catch(e){window.alert(e.message);}
+}
 async function openAnalysisReal(company){
  if(!company?.analysisId){window.alert('A empresa ainda não possui análise registrada.');return;}
  try{
   const history=await request(analysisPath(company.analysisId));
   const rows=list(history.items),row=rows[0],ops=analysisOperations(company,history,session);
-  const labels={assign:'Atribuir responsável',create:'Iniciar avaliação DISEC',save:'Preencher / salvar / concluir avaliação',approve:'Aprovar avaliação concluída',publish:'Publicar resultado aprovado'};
+  const labels={triage:'Decidir triagem cadastral',assign:'Atribuir responsável',create:'Iniciar avaliação DISEC',save:'Preencher / salvar / concluir avaliação',approve:'Aprovar avaliação concluída',publish:'Publicar resultado aprovado'};
   const options=ops.filter(x=>x!=='complete').map(x=>identityOption(x,labels[x])).join('');
   const html='<p><strong>'+esc(company.n)+'</strong> · '+esc(disecStates[company.analysisState]||company.analysisState||'Sem estado')+'</p>'+
    '<p>Responsável: '+esc(company.ownerName||'Não informado')+'</p>'+
@@ -285,6 +309,7 @@ async function openAnalysisReal(company){
    const op=values.get('operation');
    if(!options)return false;
    if(!ops.includes(op))throw Error('Operação não autorizada.');
+   if(op==='triage'){setTimeout(()=>openTriage(company),100);return false;}
    if(op==='assign'){setTimeout(()=>analysisAssign(company),100);return false;}
    if(op==='save'){setTimeout(()=>openDisecEditor(company,row),100);return false;}
    if(op==='create'){
@@ -730,7 +755,7 @@ function blockSyntheticWrites(){
   if(!target)return;
   const action=String(target.dataset.action||target.dataset.act||'');
   let block=false;
-  if(section==='analyses')block=Boolean(target.closest('[data-dir],[data-act],#sv,#cc,#bperm,#bacc,#bout'));
+  if(section==='analyses')block=Boolean(target.closest('[data-act],#sv,#cc,#bperm,#bacc,#bout'));
   else if(section==='people'){
    block=Boolean(target.closest('[data-request],[data-account-action],[data-grants-user],[data-adtis-create-invite],#dialogConfirm,#teamNew,#downloadPeople,#downloadAudit,#teamDelete,#inviteSend,#sendInvite,#makeInvite,[data-team],[data-delete-team],#actGrant'))
     ||/(approve|reject|delete|send|create|edit|change|revoke|permission|grant|state)/i.test(action);
