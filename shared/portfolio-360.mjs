@@ -14,10 +14,11 @@ export function buildPortfolio(items = []) {
       sector: String(item.sector || 'Setor não informado'),
       state: item.state == null ? null : String(item.state),
       city: item.city == null ? null : String(item.city),
+      responsible: item.responsible == null ? null : String(item.responsible),
       approvedReference: Boolean(approved?.evaluationId),
       methodVersion: approved?.evaluationId && approved.methodVersion != null && Number.isInteger(Number(approved.methodVersion)) && Number(approved.methodVersion) > 0 ? Number(approved.methodVersion) : null,
-      score: null,
-      route: null,
+      score: approved?.evaluationId && approved.result?.final != null && Number.isFinite(Number(approved.result.final)) ? Number(approved.result.final) : null,
+      route: approved?.evaluationId && typeof approved.result?.route === 'string' && approved.result.route.trim() ? approved.result.route : null,
     });
   }
   rows.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
