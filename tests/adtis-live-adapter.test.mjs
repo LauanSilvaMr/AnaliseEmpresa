@@ -7,7 +7,7 @@ const source = await readFile(new URL('../frontend/src/integrations/live.js', im
 const marker = /\nstart\(\);\s*\}\)\(\);\s*$/;
 assert.match(source, marker, 'test harness must not execute the HTTP bootstrap');
 const testSource = source.replace(marker, `
-window.__adtisBridgeTest = { optional, applyRanking, applyPortfolio, blockSyntheticWrites, verticalOf: typeof verticalOf === 'function' ? verticalOf : null, sourcesFor: typeof sourcesFor === 'function' ? sourcesFor : null, emptyReal };
+window.__adtisBridgeTest = { optional, applyRanking, applyPortfolio, blockSyntheticWrites, verticalOf: typeof verticalOf === 'function' ? verticalOf : null, sourcesFor: typeof sourcesFor === 'function' ? sourcesFor : null, emptyReal, projectRegistrations: typeof projectRegistrations === 'function' ? projectRegistrations : null, identityPayload: typeof identityPayload === 'function' ? identityPayload : null, teamChange: typeof teamChange === 'function' ? teamChange : null, loadAccounts: typeof loadAccounts === 'function' ? loadAccounts : null };
 })();`);
 
 function bridge({ status = 200, pathname = '/', onEvent } = {}) {
@@ -227,4 +227,71 @@ test('Gestão de Pessoas impede convite simulado no modo autenticado', () => {
   });
   assert.equal(prevented,1,'convite local não deve substituir chamada autorizada à API');
   assert.equal(stopped,1,'handlers demonstrativos não devem executar após o bloqueio');
+});
+
+test('solicitações resolvidas permanecem no histórico sem voltar à fila pendente',()=>{
+ const {api}=bridge();
+ assert.equal(typeof api.projectRegistrations,'function');
+ const rows=api.projectRegistrations([
+  {id:'r1',login:'a@test.invalid',state:'PENDING_REVIEW',revision:2},
+  {id:'r2',login:'b@test.invalid',state:'APPROVED',revision:3},
+  {id:'r3',login:'c@test.invalid',state:'REJECTED',revision:4},
+  {id:'r4',login:'d@test.invalid',state:'EMAIL_PENDING',revision:1}
+ ]);
+ assert.deepEqual(JSON.parse(JSON.stringify(rows.map(r=>[r.id,r.status,r.revision]))),[['r1','Pendente',2],['r2','Aprovada',3],['r3','Rejeitada',4],['r4','E-mail pendente',1]]);
+});
+
+test('listagem de contas segue nextCursor sem perder registros',async()=>{
+ const {api,state}=bridge();
+ assert.equal(typeof api.loadAccounts,'function');
+ const calls=[];
+ state.fetch=async path=>{
+  calls.push(path);
+  return {ok:true,json:async()=>calls.length===1?{items:[{id:'a'}],nextCursor:'a'}:{items:[{id:'b'}],nextCursor:null}};
+ };
+ const result=await api.loadAccounts();
+ assert.deepEqual(JSON.parse(JSON.stringify(result.items.map(r=>r.id))),['a','b']);
+ assert.equal(calls.length,2);
+ assert.ok(calls[1].includes('after=a'));
+});
+
+const identityNow=Date.parse('2026-11-23T12:00:00Z');
+const parent={id:'parent',role:'SUPERADMIN',context:'INTERNAL',startupId:null,expiresAt:'2027-11-23T12:00:00Z',actions:['startup.read','evaluation.read','enterprise.profile.read','superadmin.manage']};
+const identityInput={fullName:'Pessoa Teste',login:'pessoa@example.invalid',role:'ANALISTA',actions:['startup.read'],startupId:'',expiresAt:'2027-01-01T12:00:00Z',invitationHours:24,teamId:'',reason:'Atendimento institucional'};
+test('convite real usa somente permissões explícitas e exige aprovação administrativa',()=>{
+ const {api}=bridge();
+ assert.equal(typeof api.identityPayload,'function');
+ const body=api.identityPayload(identityInput,{assignments:[parent]},identityNow,'invite');
+ assert.equal(body.parentId,'parent');
+ assert.equal(body.activationPolicy,'ADMIN_APPROVAL');
+ assert.equal(body.context,'INTERNAL');
+ assert.equal(body.startupId,null);
+ assert.deepEqual(JSON.parse(JSON.stringify(body.actions)),['startup.read']);
+ assert.equal(body.invitationExpiresAt,'2026-11-24T12:00:00.000Z');
+ assert.equal(body.login,'pessoa@example.invalid');
+});
+test('convites e concessões rejeitam ações inventadas, acesso elevado e escopos incompatíveis',()=>{
+ const {api}=bridge();
+ assert.equal(typeof api.identityPayload,'function');
+ for(const changes of [{actions:['dashboard.read']},{actions:['superadmin.manage']},{actions:['enterprise.profile.read']},{actions:['evaluation.approve']},{expiresAt:'2028-01-01T00:00:00Z'},{role:'GESTOR_STARTUP',actions:['enterprise.profile.read']}]) {
+  assert.throws(()=>api.identityPayload({...identityInput,...changes},{assignments:[parent]},identityNow,'invite'));
+ }
+ assert.throws(()=>api.identityPayload(identityInput,{assignments:[]},identityNow,'invite'));
+});
+test('concessão empresarial exige empresa vinculada e ação do contexto correto',()=>{
+ const {api}=bridge();
+ assert.equal(typeof api.identityPayload,'function');
+ const body=api.identityPayload({...identityInput,userId:'user-1',role:'GESTOR_STARTUP',startupId:'11111111-1111-4111-8111-111111111111',actions:['enterprise.profile.read']},{assignments:[parent]},identityNow,'grant');
+ assert.equal(body.userId,'user-1');
+ assert.equal(body.context,'ENTERPRISE');
+ assert.equal(body.startupId,'11111111-1111-4111-8111-111111111111');
+ assert.deepEqual(JSON.parse(JSON.stringify(body.actions)),['enterprise.profile.read']);
+});
+test('equipes utilizam operações de criação, atualização e vínculo sem exclusão física',()=>{
+ const {api}=bridge();
+ assert.equal(typeof api.teamChange,'function');
+ const id='11111111-1111-4111-8111-111111111111';
+ assert.deepEqual(JSON.parse(JSON.stringify(api.teamChange(null,{name:'Equipe Técnica'}))),{path:'/api/identity/teams',body:{name:'Equipe Técnica'}});
+ assert.deepEqual(JSON.parse(JSON.stringify(api.teamChange(id,{active:false}))),{path:'/api/identity/teams/'+id+'/members',body:{active:false}});
+ assert.deepEqual(JSON.parse(JSON.stringify(api.teamChange(id,{userId:'user-1',active:true}))),{path:'/api/identity/teams/'+id+'/members',body:{userId:'user-1',active:true}});
 });
