@@ -7,7 +7,7 @@
     "dev": "node scripts/dev.mjs",
     "build": "node scripts/build.mjs",
     "start": "node server/start.mjs",
-    "test": "node --test tests/auth.test.mjs tests/account-slots.test.mjs tests/database-status.test.mjs tests/v2-domain.test.mjs tests/resend-email.test.mjs tests/company-relationships.test.mjs tests/adtis-live-adapter.test.mjs",
+    "test": "node --test tests/auth.test.mjs tests/account-slots.test.mjs tests/database-status.test.mjs tests/v2-domain.test.mjs tests/resend-email.test.mjs tests/company-relationships.test.mjs tests/adtis-live-adapter.test.mjs tests/access-ui.test.mjs",
     "api": "node server/index.mjs",
     "db:up": "node scripts/dev-db.mjs",
     "db:migrate": "node scripts/migrate.mjs",

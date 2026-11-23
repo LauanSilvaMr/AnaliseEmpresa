@@ -29,7 +29,7 @@ function veil(title,detail,signIn=false){
  el.style.cssText='position:fixed;inset:0;background:#f1f5f3;z-index:2147483640;display:flex;align-items:center;justify-content:center;padding:20px;font:15px "Plus Jakarta Sans",system-ui;color:#0d2925';
  document.body.append(el);}
  el.innerHTML='<div style="background:white;border:1px solid #dce9e1;box-shadow:0 14px 35px #0e3a3421;border-radius:18px;max-width:460px;width:100%;padding:30px"><strong style="font-size:13px;color:#14574b">ADTIS 2.0 · Acesso protegido</strong><h2 style="font-size:25px;margin:12px 0">'+esc(title)+'</h2><p style="line-height:1.6;color:#4a625d">'+esc(detail)+'</p>'+(
- signIn?'<form id="adtis-live-login" style="display:grid;gap:12px;margin-top:20px"><label>Usuário ou e-mail<input name="username" autocomplete="username" required style="display:block;width:100%;box-sizing:border-box;padding:12px;border:1px solid #c6ddd3;border-radius:9px"></label><label>Senha<input type="password" name="password" autocomplete="current-password" required style="display:block;width:100%;box-sizing:border-box;padding:12px;border:1px solid #c6ddd3;border-radius:9px"></label><button style="background:#14574b;color:white;padding:13px;border:0;border-radius:9px;cursor:pointer">Entrar no sistema</button><p role="alert" id="adtis-login-error" style="color:#9a2e2e;margin:0"></p></form>':'')+'</div>';
+ signIn?'<form id="adtis-live-login" style="display:grid;gap:12px;margin-top:20px"><label>Usuário ou e-mail<input name="username" autocomplete="username" required style="display:block;width:100%;box-sizing:border-box;padding:12px;border:1px solid #c6ddd3;border-radius:9px"></label><label>Senha<input type="password" name="password" autocomplete="current-password" required style="display:block;width:100%;box-sizing:border-box;padding:12px;border:1px solid #c6ddd3;border-radius:9px"></label><button style="background:#14574b;color:white;padding:13px;border:0;border-radius:9px;cursor:pointer">Entrar no sistema</button><p role="alert" id="adtis-login-error" style="color:#9a2e2e;margin:0"></p></form><nav style="display:flex;flex-wrap:wrap;gap:16px;margin-top:16px"><a style="color:#14574b" href="/pages/acesso.html?mode=register">Solicitar cadastro</a><a style="color:#14574b" href="/pages/acesso.html?mode=recovery">Esqueci minha senha</a></nav>':'')+'</div>';
  if(signIn){
   el.querySelector('form').onsubmit=async e=>{
    e.preventDefault();const form=e.currentTarget;
@@ -1149,6 +1149,7 @@ function blockSyntheticWrites(){
  },true);
 }
 async function start(reload){
+ if(root&&String(location.hash||'').startsWith('#acesso/')){location.replace('/pages/acesso.html'+location.hash);return;}
  if(loading)return;loading=true;window.ADTIS_BRIDGE_STATUS='loading';
  try {
   const s=await request('/api/session');

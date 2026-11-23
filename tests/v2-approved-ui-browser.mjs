@@ -1,6 +1,8 @@
 // Validate that the real ZIP UI executes in a browser, not just that its routes exist.
 // Uses an isolated PostgreSQL container and an explicitly synthetic authenticated session.
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { revealSecret, revealVerificationCode } from '../server/delivery-secrets.mjs';
 import { chromium } from 'playwright';
 import { testRuntime } from './v2-test-runtime.mjs';
 const ctx=await testRuntime(process.argv[2],{}, { realtime:true });
@@ -62,6 +64,36 @@ try {
   }
   assert.deepEqual(errors,[],'No uncaught exceptions in authenticated ZIP pages');
   await context.close();
+  const anonymous=await browser.newContext({viewport:{width:390,height:844}});
+  const access=await anonymous.newPage();
+  const email='browser-'+randomUUID()+'@example.invalid';
+  await access.goto(ctx.origin+'/pages/acesso.html?mode=register');
+  await access.locator('[name=name]').fill('Cadastro sintético de navegador');
+  await access.locator('[name=email]').fill(email);
+  await access.getByRole('button',{name:'Solicitar cadastro'}).click();
+  await access.waitForFunction(()=>document.body.dataset.accessStage==='complete');
+  const row=(await ctx.root.query("SELECT a.digest,s.ciphertext,s.verification_ciphertext FROM identity.access_token a JOIN identity.delivery_secret s ON s.digest=a.digest WHERE a.login=$1",[email])).rows[0];
+  assert.ok(row,'registro real na fila isolada');
+  const code=revealVerificationCode({digest:row.digest,verificationCiphertext:row.verification_ciphertext},process.env.ADTIS_DELIVERY_KEY);
+  const raw=revealSecret({purpose:'INVITE',digest:row.digest,ciphertext:row.ciphertext},process.env.ADTIS_DELIVERY_KEY);
+  await access.goto(ctx.origin+'/#acesso/invite/'+raw);
+  await access.waitForURL('**/pages/acesso.html');
+  await access.waitForFunction(()=>document.body.dataset.accessStage==='email');
+  assert.equal(new URL(access.url()).hash,'','token removed from visible URL');
+  await access.locator('[name=email]').fill(email);
+  await access.locator('[name=code]').fill(code);
+  await access.getByRole('button',{name:'Verificar código'}).click();
+  await access.waitForFunction(()=>document.body.dataset.accessStage==='password');
+  await access.locator('[name=password]').fill('Synthetic-browser-password-8491');
+  await access.locator('[name=passwordConfirmation]').fill('Synthetic-browser-password-8491');
+  await access.getByRole('button',{name:'Confirmar senha'}).click();
+  await access.waitForFunction(()=>document.body.dataset.accessStage==='complete');
+  assert.match(await access.locator('#detail').innerText(),/aprovação administrativa/);
+  const principal=(await ctx.root.query("SELECT u.active, st.state FROM identity.principal p JOIN adtis.app_user u ON u.id=p.user_id JOIN identity.account_state st ON st.user_id=u.id WHERE p.login=$1",[email])).rows[0];
+  assert.deepEqual(principal,{active:false,state:'SUSPENDED'});
+  assert.equal(await access.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'mobile page fits viewport');
+  await anonymous.close();
+  console.log('PASS_BROWSER_ACCESS: registration, encrypted queue, fragment, verification, pending approval, mobile');
 }finally{
   if(browser)await browser.close();
   await ctx.close();
