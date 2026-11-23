@@ -185,3 +185,25 @@ test('botão Atualizar do ranking recarrega a API real, sem confirmar dados fict
   assert.equal(button.disabled,false);
   assert.ok(messages.every(m=>!m.includes('fictícios')));
 });
+
+
+test('Gestão de Pessoas não rotula registros reais como fictícios', async () => {
+  const peopleSource=await readFile(new URL('../frontend/src/panels/gestao-pessoas/scripts/script-03.js',import.meta.url),'utf8');
+  const methods=peopleSource.split('\n').filter(line=>/^function render(People|Requests)\(\)/.test(line));
+  assert.equal(methods.length,2);
+  const elements=Object.fromEntries(['peopleStats','peopleResults','peopleTable','peopleSearch','peopleFilter','requestStats','requestsList','reqCount'].map(id=>[id,{innerHTML:'',textContent:'',value:id==='peopleFilter'?'all':''}]));
+  const context={
+    window:{ADTIS_LIVE:true},
+    USERS:[{id:'u1',name:'Usuário Real',email:'exemplo@dominio.test',role:'Analista Geral',team:'ADTIS',org:'ADTIS',status:'Ativo',expires:'Sem prazo'}],
+    REQUESTS:[{id:'r1',person:'Usuário Real',team:'ADTIS',ask:'Cadastro',reason:'Teste',level:'Conta',status:'Pendente'}],
+    reqShowResolved:false,
+    $:id=>elements[id],
+    safe: value=>String(value),
+    stateBadge:value=>String(value)
+  };
+  createContext(context);
+  new Script(methods.join('\n')+'\nrenderPeople();renderRequests();').runInContext(context);
+  for(const id of ['peopleStats','requestStats']){
+    assert.doesNotMatch(elements[id].innerHTML,/fict[ií]ci|demonstraç[ãa]o/i,id+' não deve indicar simulação');
+  }
+});
