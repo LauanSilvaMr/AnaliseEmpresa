@@ -77,7 +77,8 @@ async function history(c, id) {
          ap.approved_by,
          ap.justification AS approval_justification,
          ap.approval_mode,
-         au.name AS approver_name
+         au.name AS approver_name,
+         (SELECT max(rel.published_at) FROM workflow.result_release rel WHERE rel.evaluation_id=e.id) AS published_at
        FROM disec_evaluation e
        JOIN disec_method m
          ON m.version = e.method_version
