@@ -11,6 +11,7 @@ import StaffOperations from "./StaffOperations.jsx";
 import Portfolio360 from "./Portfolio360.jsx";
 import CentralAnalysesDashboard from "./CentralAnalysesDashboard.jsx";
 import VisaoGeralDashboard from "./VisaoGeralDashboard.jsx";
+import RankingPanoramaDashboard from "./RankingPanoramaDashboard.jsx";
 import { loginAdmin, logoutAdmin, selectAccount, detachAccount } from "./api.js";
 /**
  * GUIA DE LEITURA — src/main.jsx
@@ -942,27 +943,6 @@ function App() {
               </details>
             </>
           )}
-          {page === "ranking" && (
-            <section className="adtis-ranking-panorama" aria-label="Panorama do ranking geral">
-              <div className="adtis-dashboard-section-title">
-                <div><span className="section-kicker">PANORAMA DO ECOSSISTEMA</span><h2>Ranking Geral</h2><p>Resultados oficiais, avaliações em andamento e empresas que ainda precisam ser analisadas.</p></div>
-                <div className="adtis-dashboard-section-actions">
-                  {canOpenPage(sessionInfo, "startups") && <button type="button" className="button secondary" onClick={() => go("startups")}><Building2 size={16}/> Ver todas as empresas</button>}
-                  {canOpenPage(sessionInfo, "acompanhamento") && <button type="button" className="button secondary" onClick={() => go("acompanhamento")}><Activity size={16}/> Acompanhamento 360°</button>}
-                </div>
-              </div>
-              <div className="adtis-dashboard-metrics">
-                <div><small>Empresas cadastradas</small><strong>{startups.length}</strong><span>Carteira autorizada</span></div>
-                <div><small>DISEC aprovado</small><strong>{metrics.approved ?? 0}</strong><span>Aprovações registradas</span></div>
-                <div><small>Resultados publicados</small><strong>{metrics.published ?? 0}</strong><span>Visíveis no ranking oficial</span></div>
-                <div><small>Em análise</small><strong>{metrics.inProgress ?? 0}</strong><span>Ainda sem publicação atual</span></div>
-              </div>
-              <div className="adtis-dashboard-chart-wrap">
-                <div className="adtis-dashboard-chart-title"><h3>Distribuição e evolução</h3><p>Indicadores calculados a partir dos registros disponíveis; nenhuma série fictícia foi acrescentada.</p></div>
-                <EvaluationCharts evaluation={metrics.evaluation} period={period} onPeriodChange={setPeriod} />
-              </div>
-            </section>
-          )}
           {(page === "ranking" || page === "startups") && (
             <section className="card listing-card">
               <div className="listing-title">
@@ -1198,6 +1178,14 @@ function App() {
                   <StaffOperations session={sessionInfo} focus="workflow" />
                 )}
             </section>
+          )}
+          {page === "ranking" && (
+            <RankingPanoramaDashboard
+              items={startups}
+              metrics={metrics}
+              onNavigate={go}
+              onOpen={openStartup}
+            />
           )}
           {page === "analyses" && activeAnalysis && actor && (
             <Assessment
