@@ -196,9 +196,17 @@ export async function handleAccess({
     const name = typeof b.name === "string" ? b.name.trim() : "";
     insist(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 100 && name.length > 0 && name.length <= 100,
       422, "INVALID_REGISTRATION", "Informe seu nome e um e-mail válido.");
-    const secret = accessSecret("INVITE", key());
-    await pool.query("SELECT identity.request_registration($1,$2,$3,$4,$5,$6)",
-      [email, name, secret.digest, secret.ciphertext, "env-v1", requestId]);
+    const deliveryKey = key();
+    const secret = accessSecret("INVITE", deliveryKey);
+    const code = emailVerificationCode();
+    const verifier = emailVerificationVerifier(
+      { code, digest: secret.digest, login: email }, deliveryKey);
+    const ciphertext = sealVerificationCode(code, secret.digest, deliveryKey);
+    const deliveryDedupe = randomBytes(32).toString("hex");
+    await pool.query("SELECT identity.request_verified_registration($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)", [
+      email, name, secret.digest, secret.ciphertext, "env-v1",
+      verifier, ciphertext, deliveryDedupe, verificationTtl(), requestId,
+    ]);
     reply(res, 202, { queued: true });
     return true;
   }
