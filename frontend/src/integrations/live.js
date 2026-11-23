@@ -570,7 +570,7 @@ function applyPeople(accounts,registrations,teams,audit){
   id:a.id,name:a.name||'Sem nome',email:a.login||'',role:a.role||'Usuário',
   team:list(a.teams).map(t=>t.name).join(', ')||'Sem equipe',
   org:list(a.assignments).some(x=>x.context==='ENTERPRISE')?'Empresa vinculada':'ADTIS',status:a.activationPending?'Pendente':a.state==='ACTIVE'?'Ativo':a.state==='SUSPENDED'?'Suspenso':a.state==='DISABLED'?'Revogado':'Pendente',
-  expires:date(a.accessExpiresAt)||'Sem prazo',rights:list(a.assignments).length,
+  expires:date(a.accessExpiresAt)||'Sem prazo',expiryAt:a.accessExpiresAt||null,rights:a.activationPending||a.state!=='ACTIVE'||a.active===false?0:list(a.assignments).length,
   permissions:[],assignments:list(a.assignments),accountApproved:a.registrationState==='APPROVED',accessReleased:a.state==='ACTIVE'&&a.active!==false,
   scope:'Conforme permissões no servidor',revision:a.revision,_real:true
  })));
@@ -1033,6 +1033,7 @@ async function start(reload){
   const s=await request('/api/session');
   if(!s?.actor)throw Error('Sessão inválida.');
   session=s;live=true;window.ADTIS_LIVE=true;
+  if(section==='people')try{sessionStorage.removeItem('adtis-2-superadmin-v13-demo-session');}catch{}
   // Fatal failures do not fall back to fictional records.
   const reads=sourcesFor(section);
   const [st,met,rank,acct,reg,teams,audit,invites]=await Promise.all([

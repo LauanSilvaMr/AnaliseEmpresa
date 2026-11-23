@@ -40,6 +40,15 @@ try {
      assert.ok(Array.isArray(real.dimensoes),'overview requires a DISEC dimensions array, including on empty databases');
      assert.equal(real.indicadores.startups.valor,0,'synthetic test database contains no real startups');
    }
+   if(path.includes('gestao-pessoas')){
+     const result=await page.evaluate(()=>{
+       const key='adtis-2-superadmin-v13-demo-session';
+       sessionStorage.removeItem(key);
+       window.dispatchEvent(new Event('pagehide'));
+       return sessionStorage.getItem(key);
+     });
+     assert.equal(result,null,'authenticated directory must not persist to sessionStorage');
+   }
    assert.ok((await page.locator('body').innerText()).length>60);
    console.log('PASS_BROWSER_LIVE',path);
    await page.close();

@@ -355,3 +355,31 @@ test('comparador histórico inclui somente resultados oficialmente publicados',(
  const history=api.projectPublishedHistory([{...base,id:'published',published_at:'2026-11-02'},{...base,id:'approved',approved_at:'2026-11-03'},{...base,id:'pending',published_at:'2026-11-04',result:{complete:false}}]);
  assert.equal(history.length,1);assert.equal(history[0].id,'published');assert.equal(history[0].score,60);assert.equal(history[0].route,'Converter');
 });
+
+
+// The old ZIP page persisted its entire in-memory directory on pagehide,
+// including authenticated records. Exercise the original closure against
+// synthetic records and a storage double, without executing unrelated DOM code.
+const peopleLegacy = await readFile(new URL('../frontend/src/panels/gestao-pessoas/scripts/script-22.js', import.meta.url),'utf8');
+function storageFixture({live=false,users=[],cached=null}={}){
+ const key='adtis-2-superadmin-v13-demo-session', data=new Map(cached?[[key,JSON.stringify(cached)]]:[]);
+ const context=createContext({window:{ADTIS_LIVE:live},key,USERS:users,REQUESTS:[],AUDIT:[],TEAMS:[],sessionStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)}});
+ const begin=peopleLegacy.indexOf(' const realRows=');
+ const start=begin<0?peopleLegacy.indexOf(' function readSnapshot()'):begin;
+ const end=peopleLegacy.indexOf(' const snapshot=readSnapshot()');
+ assert.ok(start>=0&&end>start);
+ const api=new Script(peopleLegacy.slice(start,end)+';({readSnapshot,persist})').runInContext(context);
+ return {api,data,key};
+}
+test('real people records never persist on pagehide',()=>{
+ const f=storageFixture({live:true,users:[{_real:true,name:'Synthetic person'}]});
+ f.api.persist();assert.equal(f.data.size,0);
+});
+test('old cache containing real records is discarded before rendering',()=>{
+ const f=storageFixture({cached:{version:13,users:[{_real:true,name:'Synthetic person'}],requests:[],audit:[],teams:[]}});
+ assert.equal(f.api.readSnapshot(),null);assert.equal(f.data.size,0);
+});
+test('static preview still retains its own demo snapshot',()=>{
+ const f=storageFixture({users:[{id:1,name:'Demo'}]});
+ f.api.persist();assert.equal(JSON.parse(f.data.get(f.key)).users[0].name,'Demo');
+});

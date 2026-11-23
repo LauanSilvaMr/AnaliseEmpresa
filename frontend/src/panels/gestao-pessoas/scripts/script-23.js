@@ -20,6 +20,7 @@
  function note(kind,title,detail){logAction(kind,title,detail);persist()}
  function announce(msg){toast(msg)}
  function normalizeAccounts(){
+   if(window.ADTIS_LIVE)return;
    USERS.forEach(u=>{
      delete u.secretDemo;
      u.inviteStatus ||= u.status==='Pendente'?(u.createdFromRequest?'Não enviado':'Enviado (simulação)'):'Aceito (simulação)';
@@ -83,10 +84,11 @@
    const f=el('auditFilter')?.value||'all',q=norm(el('auditSearch')?.value);
    const copy=[...AUDIT];AUDIT.sort((a,b)=>parseAuditAt(b)-parseAuditAt(a));
    origAudit();AUDIT.splice(0,AUDIT.length,...copy);
-   el('auditList')?.querySelectorAll('.n-auditrow').forEach(row=>{row.title='Registro local demonstrativo — não substitui auditoria de servidor.'});
+   el('auditList')?.querySelectorAll('.n-auditrow').forEach(row=>{row.title=window.ADTIS_LIVE?'Evento retornado pelo servidor':'Registro local demonstrativo — não substitui auditoria de servidor.'});
  };
  // Notas de expiração são deduplicadas por usuário/permissão na sessão.
  function reconcileExpiry(){
+   if(window.ADTIS_LIVE)return;
    let changed=false;
    for(const u of USERS){
      if(!active(u))continue;
@@ -117,6 +119,14 @@
  }
  function pendingTasks(){
    const tasks=[];
+   if(window.ADTIS_LIVE){
+     for(const r of REQUESTS)if(r._real&&r.status==='Pendente')tasks.push({name:r.person,desc:'Cadastro aguardando decisão administrativa',type:'solicitacao',id:r.id,action:'requests',priority:1});
+     for(const u of USERS)if(u._real&&u.status==='Ativo'&&u.expiryAt){
+       const days=daysUntil(u.expiryAt);
+       if(days!==null&&Number.isFinite(days)&&days<=30)tasks.push({name:u.name,desc:days<=0?'Validade encerrada':'Validade em '+days+' dia(s)',type:'validade',id:u.id,action:'details',priority:days<=0?0:5});
+     }
+     return tasks.sort((a,b)=>a.priority-b.priority);
+   }
    for(const u of USERS){
      if(u.status==='Pendente'){
        const step=!u.accountApproved?'Aprovar cadastro':!u.accessReleased?'Liberar permissões':'Concluir ativação';
@@ -167,6 +177,7 @@
  const previousDetail=detailsUser;
  detailsUser=function(id){
    previousDetail(id);
+   if(window.ADTIS_LIVE)return;
    const u=byUserId(id);if(!u)return;
    const body=el('editBody');if(!body)return;
    const effectiveRights=window.adtisEffectiveRights(id);
@@ -244,6 +255,7 @@
  const previousPeople=window.renderPeople;
  window.renderPeople=function(){
    normalizeAccounts();previousPeople();
+   if(window.ADTIS_LIVE){renderQueue();return;}
    // Conta ativa não implica permissão vigente: sinalizar explicitamente a expiração.
    el('peopleTable')?.querySelectorAll('tr').forEach(row=>{
      const button=row.querySelector('[data-detail-user]');if(!button)return;
@@ -263,6 +275,7 @@
    const btn=event.target.closest('[data-v15-action]');if(!btn)return;
    const action=btn.dataset.v15Action,id=btn.dataset.v15Id;
    event.preventDefault();
+   if(window.ADTIS_LIVE){if(action==='details')detailsUser(id);else if(action==='requests')setTab('tabRequests');return;}
    if(action==='approve')window.adtisV13?.approveAccount?.(id);
    else if(action==='release')window.adtisV13?.releaseAccount?.(id);
    else if(action==='activate')window.adtisV13?.activateAccount?.(id);
