@@ -79,6 +79,13 @@ function verticalOf(...records){
  }
  return '';
 }
+function sourcesFor(view){
+ return {
+  metrics:view==='overview',
+  ranking:view==='overview'||view==='ranking',
+  people:view==='people'
+ };
+}
 const n=v=>number(v)??0;
 function approved(r){return r?.resultStatus==='PUBLISHED' && number(r.score)!==null;}
 function publishedRows(rows,companies){
@@ -447,10 +454,15 @@ async function start(reload){
   if(!s?.actor)throw Error('Sessão inválida.');
   session=s;live=true;window.ADTIS_LIVE=true;
   // Fatal failures do not fall back to fictional records.
+  const reads=sourcesFor(section);
   const [st,met,rank,acct,reg,teams,audit]=await Promise.all([
-   request('/api/startups'),optional('/api/metrics'),optional('/api/v2/ranking'),
-   optional('/api/identity/accounts?limit=100'),optional('/api/identity/registrations'),
-   optional('/api/identity/teams'),optional('/api/audit-events')
+   request('/api/startups'),
+   reads.metrics?optional('/api/metrics'):null,
+   reads.ranking?optional('/api/v2/ranking'):null,
+   reads.people?optional('/api/identity/accounts?limit=100'):null,
+   reads.people?optional('/api/identity/registrations'):null,
+   reads.people?optional('/api/identity/teams'):null,
+   reads.people?optional('/api/audit-events'):null
   ]);
   const companies=list(st.items);
   document.getElementById('adtis-real-empty')?.remove();
