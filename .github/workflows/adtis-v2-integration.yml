@@ -30,11 +30,12 @@ jobs:
         run: npm test
       - name: Compilar aplicativo
         run: npm run build
-
-      - name: Compilar prévia isolada
-        run: npm run build:preview
       - name: Preparar navegador de teste
         run: npx playwright install --with-deps chromium
+      - name: Verificar Pessoas e Acompanhamento sem API de produção
+        run: node tests/premium-authenticated-browser.mjs
+      - name: Compilar prévia isolada
+        run: npm run build:preview
       - name: Verificar dashboards no navegador
         run: node tests/premium-dashboard-browser.mjs
       - name: Publicar capturas para revisão visual
