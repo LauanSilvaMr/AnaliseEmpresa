@@ -105,3 +105,38 @@ test('o estado vazio não cria camadas sobrepostas', () => {
   assert.equal(getAppendCount(), 1, 'avoid adding a second full-screen layer');
   assert.ok(children.has('adtis-real-empty'));
 });
+
+
+test('exportação no modo real usa CSV autorizado do servidor, não dados fictícios', async () => {
+  const rankingSource = await readFile(new URL('../frontend/src/panels/ranking-geral/scripts/ranking.js', import.meta.url), 'utf8');
+  const start = rankingSource.indexOf('function exportCSV(){');
+  assert.ok(start > 0, 'exportCSV exists');
+  const end = rankingSource.indexOf('\nfunction ', start + 1);
+  const extracted = rankingSource.slice(start, end > start ? end : undefined);
+  const requests = [], clicked = [];
+  const sandbox = {
+    window: { ADTIS_LIVE: true },
+    state: { filters: { classification: '', city: '', analyst: '', evaluation: '' } },
+    filtered() { throw Error('Modo real não pode exportar a coleção demonstrativa'); },
+    fetch: async (url, options) => {
+      requests.push({ url, options });
+      return { ok: true, blob: async () => ({ type: 'text/csv' }) };
+    },
+    URL: { createObjectURL: () => 'blob:ranking', revokeObjectURL() {} },
+    URLSearchParams,
+    document: {
+      createElement: () => ({ style: {}, click() { clicked.push(true); }, remove() {} }),
+      body: { appendChild() {} }
+    },
+    toast() {},
+    setTimeout: callback => callback(),
+    Blob
+  };
+  createContext(sandbox);
+  const promise = new Script(extracted + '\nexportCSV();').runInContext(sandbox);
+  await promise;
+  assert.equal(requests.length, 1);
+  assert.ok(requests[0].url.startsWith('/api/v2/ranking/export'));
+  assert.equal(requests[0].options.credentials, 'same-origin');
+  assert.equal(clicked.length, 1);
+});
