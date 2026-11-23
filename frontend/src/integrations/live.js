@@ -8,6 +8,7 @@ const page=location.pathname;
 const root=page==='/' || page.endsWith('/index.html');
 const section=root?'overview':page.includes('analises')?'analyses':page.includes('ranking')?'ranking':page.includes('gestao-pessoas')?'people':page.includes('acompanhamento-360')?'portfolio':'unknown';
 let session=null,live=false,loading=false;
+let syntheticEventsRegistered=false,portfolioEventsRegistered=false;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const date=v=>v?String(v).slice(0,10):'';
 const number=v=>v===null||v===undefined||!Number.isFinite(Number(v))?null:Number(v);
@@ -61,7 +62,23 @@ async function request(path, options={}){
  return value;
 }
 window.adtisApiReal={request,getSession:()=>session,refresh:()=>start(true)};
-async function optional(path){try{return await request(path);}catch(e){if(e.status===401)throw e;return null;}}
+async function optional(path){try{return await request(path);}catch(e){if(e.status===403||e.status===404)return null;throw e;}}
+const verticalAliases=Object.freeze({
+ 'ifa':'V1','reativos de diagnostico':'V2','insumos medico-hospitalares':'V3',
+ 'solucoes digitais':'V4','inovacao social':'V5','outras tecnologias':'V6'
+});
+function verticalOf(...records){
+ for(const record of records){
+  if(!record||typeof record!=='object')continue;
+  for(const value of [record.vertical,record.verticalCode,record.profile?.vertical,record.sector]){
+   if(typeof value!=='string')continue;
+   const text=value.trim().toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'');
+   if(/^v[1-6]$/.test(text))return text.toUpperCase();
+   if(Object.hasOwn(verticalAliases,text))return verticalAliases[text];
+  }
+ }
+ return '';
+}
 const n=v=>number(v)??0;
 function approved(r){return r?.resultStatus==='PUBLISHED' && number(r.score)!==null;}
 function publishedRows(rows,companies){
@@ -178,7 +195,7 @@ function applyRanking(companies,rows){
   }));
   return {
    id:'EMP-'+String(i+1).padStart(4,'0'),realId:r.startupId,
-   name:r.name||s.name||'Empresa',vertical:'V6',city:r.city||s.city||'Não informado',
+   name:r.name||s.name||'Empresa',vertical:verticalOf(s,r),city:r.city||s.city||'Não informado',
    analyst:r.responsible||s.responsible||'Não atribuído',registered:date(r.createdAt||s.date)||'',
    evaluation:pub?'Publicada':r.resultStatus==='IN_REVIEW'?'Em revisão':r.resultStatus==='OFFICIAL'?'Aprovada':'Sem publicação',
    mat:number(notes.maturity),align:number(notes.alignment),ready:number(notes.readiness),
@@ -235,7 +252,7 @@ function applyPortfolio(items){
   const hasResult=isPublished(s);
   return {
    id:'CAD-'+s.id,realId:s.id,name:s.name,legal:s.name,cnpj:'',
-   vertical:'V0',city:s.city||'Não informado',rep:'Não informado',
+   vertical:verticalOf(s),city:s.city||'Não informado',rep:'Não informado',
    analyst:s.responsible||'Não atribuído',joined:date(s.date)||date(s.created_at)||'',
    origin:s.campaignOrigin||'Cadastro no ADTIS',completeness:null,
    status:'Sem acompanhamento iniciado',evalStatus:hasResult?'Publicada':status(s.state),
@@ -337,7 +354,9 @@ function onPortfolioAction(target){
 }
 
 function emptyReal(message){
- // Hide only the mock data area when the real collection is empty.
+ // Never layer multiple empty-state screens on top of the official layout.
+ const old=document.getElementById('adtis-real-empty');
+ if(old)return old;
  const box=document.createElement('div');
  box.id='adtis-real-empty';box.style.cssText='position:fixed;inset:0;z-index:99998;background:#f1f5f3;display:grid;place-items:center;padding:25px;font:15px system-ui;color:#14574b;text-align:center';
  box.innerHTML='<div style="background:white;border:1px solid #dce9e1;padding:30px;border-radius:14px;max-width:500px"><h2 style="margin:0 0 12px">ADTIS 2.0 · Dados reais</h2><p>'+esc(message)+'</p><p style="color:#6a7a73;font-size:12px">Não serão exibidas empresas fictícias em ambiente autenticado.</p></div>';
@@ -387,7 +406,8 @@ function peopleLiveAction(target){
 }
 
 function blockSyntheticWrites(){
- if(section==='overview')return;
+ if(section==='overview'||syntheticEventsRegistered)return;
+ syntheticEventsRegistered=true;
  document.addEventListener('click',event=>{
   const target=event.target instanceof Element?event.target.closest('button,[data-action],[data-dir],[data-act],[data-ext],[data-modal],[data-complete],[data-resolve-issue],[data-edit-task],[data-doc],[data-report],[data-account-action]'):null;
   if(!target)return;
@@ -431,6 +451,7 @@ async function start(reload){
    optional('/api/identity/teams'),optional('/api/audit-events')
   ]);
   const companies=list(st.items);
+  document.getElementById('adtis-real-empty')?.remove();
   // Reload the only legitimate capture permission from the authenticated session.
   if(root) setTimeout(()=>{
     const frame=document.getElementById('adtis-analises-frame');
@@ -446,9 +467,16 @@ async function start(reload){
    if(!acct)throw Error('Gestão de Pessoas requer permissão de leitura de contas.');
    applyPeople(acct,reg,teams,audit);
   }
-  else if(section==='portfolio'){applyPortfolio(companies);document.addEventListener('click',event=>{
-   if(event.target.closest('[data-open-company],[data-tab]'))setTimeout(refreshSelected,30);
-  });if(location.hash.startsWith('#empresa/'))setTimeout(refreshSelected,30);}
+  else if(section==='portfolio'){
+   applyPortfolio(companies);
+   if(!portfolioEventsRegistered){
+    portfolioEventsRegistered=true;
+    document.addEventListener('click',event=>{
+     if(event.target.closest('[data-open-company],[data-tab]'))setTimeout(refreshSelected,30);
+    });
+   }
+   if(location.hash.startsWith('#empresa/'))setTimeout(refreshSelected,30);
+  }
   document.getElementById('adtis-live-veil')?.remove();
   if(!companies.length && !root && section!=='people')emptyReal('Nenhuma empresa cadastrada neste ambiente.');
   blockSyntheticWrites();
