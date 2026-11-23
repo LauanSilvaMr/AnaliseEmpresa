@@ -258,6 +258,50 @@ function emptyReal(message){
  box.innerHTML='<div style="background:white;border:1px solid #dce9e1;padding:30px;border-radius:14px;max-width:500px"><h2 style="margin:0 0 12px">ADTIS 2.0 · Dados reais</h2><p>'+esc(message)+'</p><p style="color:#6a7a73;font-size:12px">Não serão exibidas empresas fictícias em ambiente autenticado.</p></div>';
  document.body.append(box);
 }
+
+function liveDialog(title,description,onSave,labelText='Confirmar no servidor'){
+ const dlg=document.createElement('dialog');dlg.setAttribute('aria-label',title);
+ dlg.style.cssText='border:1px solid #cde1d6;border-radius:15px;padding:0;max-width:470px;width:calc(100% - 30px);box-shadow:0 18px 45px #0d292545;color:#0d2925;font:14px system-ui';
+ dlg.innerHTML='<form method="dialog" style="padding:26px;display:grid;gap:14px"><h2 style="font-size:21px;margin:0">'+esc(title)+'</h2><p style="color:#4a625d;line-height:1.55;margin:0">'+esc(description)+'</p><label>Justificativa obrigatória (8 a 500 caracteres)<textarea name="reason" minlength="8" maxlength="500" required style="width:100%;min-height:95px;box-sizing:border-box;display:block;padding:12px;border:1px solid #cde1d6;border-radius:9px;margin-top:7px;font:inherit"></textarea></label><p role="alert" style="margin:0;color:#a22c2c" class="adtis-real-dialog-error"></p><div style="display:flex;gap:10px;justify-content:flex-end"><button value="cancel" type="button" style="padding:10px 15px;border:1px solid #cde1d6;background:white;border-radius:8px;cursor:pointer">Cancelar</button><button type="submit" style="padding:10px 15px;border:0;background:#14574b;color:white;border-radius:8px;cursor:pointer">'+esc(labelText)+'</button></div></form>';
+ document.body.append(dlg);dlg.showModal();
+ dlg.querySelector('button[value="cancel"]').onclick=()=>{dlg.close();dlg.remove()};
+ dlg.querySelector('form').onsubmit=async ev=>{
+  ev.preventDefault();
+  const reason=dlg.querySelector('textarea').value.trim();
+  const error=dlg.querySelector('.adtis-real-dialog-error');
+  if(reason.length<8){error.textContent='Escreva uma justificativa de pelo menos 8 caracteres.';return;}
+  const btn=dlg.querySelector('button[type="submit"]');btn.disabled=true;
+  try{await onSave(reason);dlg.close();dlg.remove();await start(true);}
+  catch(e){error.textContent=e.message;btn.disabled=false;}
+ };
+}
+function peopleLiveAction(target){
+ const requestButton=target.closest('[data-request]');
+ if(requestButton){
+  const row=REQUESTS.find(item=>String(item.id)===String(requestButton.dataset.request));
+  if(!row || !row._real)return;
+  const decision=requestButton.dataset.decision==='Aprovada'?'APPROVED':'REJECTED';
+  liveDialog(decision==='APPROVED'?'Aprovar cadastro':'Recusar cadastro',
+   'Solicitante: '+row.person+'. A decisão será registrada no PostgreSQL com auditoria.',
+   reason=>request('/api/identity/registrations/'+encodeURIComponent(row.id)+'/review',{
+    method:'POST',body:{decision,revision:row.revision,reason}
+   }),decision==='APPROVED'?'Aprovar conta':'Recusar conta');
+  return;
+ }
+ const detail=target.closest('[data-detail-user]');
+ if(detail){
+  const person=USERS.find(row=>String(row.id)===String(detail.dataset.detailUser));
+  if(!person || !person._real)return;
+  const next=person.status==='Ativo'?'SUSPENDED':person.status==='Suspenso'?'ACTIVE':null;
+  if(!next){window.alert('Esta conta precisa concluir a verificação e aprovação antes de receber acesso.');return;}
+  liveDialog(next==='SUSPENDED'?'Suspender conta':'Reativar conta',
+   person.name+' ('+person.email+'). O backend verificará permissões e revisão.',
+   reason=>request('/api/identity/accounts/'+encodeURIComponent(person.id)+'/state',{
+    method:'POST',body:{state:next,revision:person.revision,reason}
+   }),next==='SUSPENDED'?'Suspender acesso':'Reativar acesso');
+ }
+}
+
 function blockSyntheticWrites(){
  if(section==='overview')return;
  document.addEventListener('click',event=>{
@@ -273,6 +317,7 @@ function blockSyntheticWrites(){
   else if(section==='portfolio')block=Boolean(action && !/^(open|view|detail|filter|search|source|navigate|tab|reset|back|close)$/i.test(action));
   if(!block)return;
   event.preventDefault();event.stopImmediatePropagation();
+  if(section==='people' && (target.closest('[data-request]')||target.closest('[data-detail-user]'))){peopleLiveAction(target);return;}
   const m='Esta ação visual pertence ao protótipo do ZIP. Nenhuma alteração foi gravada. Use somente operações reais disponibilizadas pela API.';
   if(typeof toast==='function')try{toast(m,'warn');return;}catch{}
   window.alert(m);
