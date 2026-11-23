@@ -31,3 +31,38 @@
     width: min(300px, 88vw) !important;
   }
 }
+
+/* Alinha o breakpoint do grid legado (760px) ao novo menu móvel (768px).
+   Sem isto o grid criava uma coluna implícita de 195px em tablets. */
+@media(max-width: 768px) {
+  .adtis-new-dashboard-shell .sidebar-column {
+    grid-column: 1;
+    grid-row: 1;
+    width: 0;
+    min-width: 0;
+  }
+  .adtis-new-dashboard-shell .main-shell {
+    grid-column: 1;
+    grid-row: 1;
+    width: 100%;
+    min-width: 0;
+  }
+  .adtis-new-dashboard-shell .sidebar-column .sidebar {
+    transform: translateX(-105%);
+    transition: transform .2s ease;
+    z-index: 40;
+  }
+  .adtis-new-dashboard-shell .sidebar-column .sidebar.open {
+    transform: translateX(0);
+  }
+  .adtis-new-dashboard-shell .topbar .mobile-menu {
+    display: inline-flex;
+  }
+  .adtis-new-dashboard-shell .sidebar-overlay {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(14,58,52,.4);
+    z-index: 35;
+  }
+}
