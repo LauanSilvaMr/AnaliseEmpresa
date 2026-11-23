@@ -32,7 +32,8 @@ try {
   const info = await ctx.request("/identity/access-info",{method:"POST",body:{token},expected:200});
   assert.equal(info.json.requiresEmailVerification,true);
   assert.equal(info.json.emailVerified,false);
-  assert.equal(info.json.approvalRequired,true);
+  const internalAccess=(await ctx.root.query("SELECT identity.access_info($1) info",[row.digest])).rows[0].info;
+  assert.equal(internalAccess.approvalRequired,true);
   assert.equal(info.json.login,undefined,"Public response must not reveal destination");
 
   const blocked = await ctx.request("/identity/accept", {
