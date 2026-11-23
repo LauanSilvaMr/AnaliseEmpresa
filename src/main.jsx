@@ -7,6 +7,7 @@ import CaptureEntry from "./CaptureEntry.jsx";
 import V2Workspace, { AccessAcceptance, QuestionnaireBuilder } from "./V2Workspace.jsx";
 import AccessManager from "./AccessManager.jsx";
 import StaffOperations from "./StaffOperations.jsx";
+import Portfolio360 from "./Portfolio360.jsx";
 import { loginAdmin, logoutAdmin, selectAccount, detachAccount } from "./api.js";
 /**
  * GUIA DE LEITURA — src/main.jsx
@@ -103,6 +104,7 @@ const icons = {
   pending: Clock3,
   ranking: Trophy,
   startups: Building2,
+  acompanhamento: Activity,
   analyses: ClipboardCheck,
   documents: FileText,
   reports: BarChart3,
@@ -121,6 +123,7 @@ const names = {
   pending: "Pendências",
   ranking: "Ranking de maturidade",
   startups: "Startups",
+  acompanhamento: "Acompanhamento Empresarial 360°",
   analyses: "Análises",
   documents: "Documentos",
   reports: "Relatórios",
@@ -555,7 +558,7 @@ function App() {
       [
         ...(canAction("reports.read")?["overview"]:[]),
         ...(canAction("ranking.read")?["ranking"]:[]),
-        ...(canAction("startup.read")?["startups"]:[]),
+        ...(canAction("startup.read")?["startups","acompanhamento"]:[]),
         ...["triage", "pending", "analyses", "documents"].filter(p => canOpenPage(sessionInfo, p)),
         ...(canAction("reports.read")?["reports"]:[]),
       ],
@@ -798,6 +801,8 @@ function App() {
                     ? "Evidências que revelam o potencial de cada startup."
                     : page === "startups"
                       ? "Conheça e acompanhe as startups do seu ecossistema."
+                      : page === "acompanhamento"
+                        ? "Carteira empresarial, planos, documentos e reavaliações vinculados ao banco de dados."
                       : page === "analyses"
                         ? "Da triagem à revisão humana. Cada etapa, com rastreabilidade."
                         : page === "reports"
@@ -1405,6 +1410,11 @@ function App() {
                 <StaffOperations session={sessionInfo} focus="disec" />
               )}
             </>
+          )}
+          {page === "acompanhamento" && (
+            sessionInfo?.capabilities
+              ? <Portfolio360 session={sessionInfo} />
+              : <section className="card portfolio360-empty">Acompanhamento disponível somente com acesso autenticado.</section>
           )}
           {page === "documents" && canOpenPage(sessionInfo, "documents") && sessionInfo?.capabilities && (
             <StaffOperations session={sessionInfo} focus="documents" />
