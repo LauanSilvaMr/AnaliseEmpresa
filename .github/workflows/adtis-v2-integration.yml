@@ -4,8 +4,10 @@ on:
   push:
     branches:
       - feat/adtis-v2-backend-only-email-resend
+      - feat/adtis-v2-layout-zip-review
   pull_request:
     paths:
+      - "frontend/**"
       - "server/**"
       - "db/**"
       - "scripts/**"
@@ -50,3 +52,37 @@ jobs:
       - run: docker pull postgres:18-bookworm
       - name: Verificação de e-mail e segurança em banco descartável
         run: npm run test:email:isolated
+
+  frontend-layout:
+    name: ZIP aprovado — cinco páginas, CSS, scripts e rotas HTTP
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - name: Confirmar os arquivos oficiais do ZIP
+        run: |
+          test -f frontend/index.html
+          for page in analises ranking-geral gestao-pessoas acompanhamento-360; do
+            test -f "frontend/pages/${page}.html"
+          done
+      - name: Conferir scripts, referências e build estático
+        run: |
+          npm run frontend:verify
+          npm run frontend:build
+      - name: Testar as cinco rotas da prévia
+        run: |
+          PORT=4173 npm run frontend:review &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS -o /dev/null http://127.0.0.1:4173/; then break; fi
+            sleep 1
+          done
+          for path in / /pages/analises.html /pages/ranking-geral.html /pages/gestao-pessoas.html /pages/acompanhamento-360.html /src/shell/overview-controller.js; do
+            curl --fail --silent --show-error --output /dev/null "http://127.0.0.1:4173$path"
+          done
