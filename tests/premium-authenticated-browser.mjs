@@ -40,6 +40,9 @@ function getData(url){
  if(p==='/api/identity/permission-groups')return {items:[]};
  if(p==='/api/auth/accounts')return {items:[]};
  if(p.startsWith('/api/enterprise/startups/'))return {fields:{},data:{name:sample.name},history:[],revision:1};
+ if(p.endsWith('/messages'))return {items:[{id:'msg-visual-1',author_id:'visual-admin',author_name:'Analista Visual',author_context:'INTERNAL',body:'Mensagem institucional sintética',created_at:'2026-11-22T12:00:00Z'}]};
+ if(p.endsWith('/engagement'))return {openTasks:2,completedTasks:5,overdueTasks:1,messages30:1,interactions30:3,meetings30:1,activeOpportunities:1,timeline:[{kind:'MESSAGE',title:'Mensagem registrada',created_at:'2026-11-22T12:00:00Z'}]};
+ if(p.endsWith('/opportunities'))return {items:[{id:'opp-visual-1',title:'Piloto de diagnóstico',partner:'Instituição sintética',description:'Proposta sintética apenas para o teste visual.',stage:'CONTACT',revision:1,due_on:'2027-01-20',created_at:'2026-11-20T12:00:00Z',history:[]}]};
  if(p.startsWith('/api/workflow/startups/'))return {items:[]};
  if(p.startsWith('/api/'))return {items:[]};
  return {items:[]};
@@ -102,6 +105,23 @@ try{
    await page.screenshot({path:resolve(images,'06-acompanhamento-perfil-'+width+'.png'),fullPage:false});
  }
  await page.setViewportSize({width:1366,height:768});
+ const relationshipCases=[
+   {tab:'Mensagens',heading:'Mensagens e comunicação',content:'Mensagem institucional sintética',file:'07-mensagens'},
+   {tab:'Engajamento',heading:'Engajamento e atividade',content:'Oportunidades ativas',file:'08-engajamento'},
+   {tab:'Oportunidades',heading:'Oportunidades e parcerias',content:'Piloto de diagnóstico',file:'09-oportunidades'},
+ ];
+ for(const item of relationshipCases){
+   await page.getByRole('tab',{name:item.tab,exact:true}).click();
+   await page.getByRole('heading',{name:item.heading}).waitFor();
+   await page.getByText(item.content,{exact:true}).first().waitFor();
+   await page.screenshot({path:resolve(images,item.file+'-1366.png'),fullPage:false});
+   await page.setViewportSize({width:390,height:840});
+   await page.waitForTimeout(70);
+   const width=await page.evaluate(()=>({viewport:innerWidth,scroll:document.documentElement.scrollWidth}));
+   assert.ok(width.scroll<=width.viewport+3,item.tab+': rolagem horizontal indevida em 390px: '+JSON.stringify(width));
+   await page.screenshot({path:resolve(images,item.file+'-390.png'),fullPage:false});
+   await page.setViewportSize({width:1366,height:768});
+ }
  assert.deepEqual(errors,[],'Erros de JavaScript na renderização das telas autenticadas');
- console.log('Browser smoke com API de leitura simulada: Pessoas, Carteira 360 e Perfil 360 OK');
+ console.log('Browser smoke: Pessoas, Carteira 360, Perfil 360, Mensagens, Engajamento e Oportunidades OK');
 }finally{await browser?.close();await new Promise(done=>server.close(done));}
