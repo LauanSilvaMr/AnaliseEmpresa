@@ -25,10 +25,13 @@ try {
    // the UI then showed "Dados reais indisponíveis".
    await page.waitForFunction(
      ()=>['ready','error','login','preview'].includes(window.ADTIS_BRIDGE_STATUS),
+     null,
      {timeout:12000}
    );
    const bridgeState=await page.evaluate(()=>window.ADTIS_BRIDGE_STATUS);
-   const failure=await page.locator('#adtis-live-veil').textContent().catch(()=>null);
+   const failure=await page.locator('#adtis-live-veil').count()
+     ? await page.locator('#adtis-live-veil').textContent()
+     : null;
    assert.equal(bridgeState,'ready',path+' real-data hydration failed: '+(failure||bridgeState));
    assert.equal(await page.locator('#adtis-live-veil').count(),0,path+' should not display connection failure');
    if(path==='/'){
