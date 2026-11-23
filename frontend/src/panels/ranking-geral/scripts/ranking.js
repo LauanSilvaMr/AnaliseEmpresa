@@ -380,9 +380,30 @@ function exportCSV(){
  toast('CSV demonstrativo exportado',arr.length+' empresas · dados fictícios, sem acesso ao banco real.');
 }
 function showMethodology(){const wasOpen=state.drawerId;if(wasOpen)closeDrawer();const el=$('#viewCompare');switchTab('compare');el.innerHTML=`<div class="compare-head"><div><h3>Documentação dos indicadores</h3><p>Interpretação metodológica da demonstração</p></div><button class="btn" id="closeMethod">${icon('x')} Fechar</button></div><div class="alert-note">${icon('info')} O ranking oficial só posiciona empresas com avaliações completas, publicadas e metodologicamente comparáveis. Empresas sem nota continuam em Todas as empresas.</div><div class="stat-3"><div class="panel pad"><h3 style="margin:0 0 6px">Maturidade · 40%</h3><p class="subtle">Tecnologia, tração, equipe, regulatório/PI e capital.</p></div><div class="panel pad"><h3 style="margin:0 0 6px">Alinhamento · 40%</h3><p class="subtle">Verticais, âncora, impacto no SUS, persona e território.</p></div><div class="panel pad"><h3 style="margin:0 0 6px">Prontidão · 20%</h3><p class="subtle">Intenção declarada, agenda e decisor envolvido.</p></div></div><div class="drawer-section" style="margin-top:15px"><h3>Regras de classificação</h3><div class="entry-list">${[['Converter','Maturidade ≥ 60 e Alinhamento ≥ 60'],['Desenvolver','Maturidade < 60 e Alinhamento ≥ 60'],['Conectar','Maturidade ≥ 60 e Alinhamento < 60'],['Nutrir','Maturidade < 60 e Alinhamento < 60']].map(([n,v])=>`<div class="entry">${badge(n,FORMATS[n])}<span style="font-size:12px;color:#5a7180">${esc(v)}</span></div>`).join('')}</div><p class="subtle" style="margin-bottom:0;margin-top:11px">A Prontidão orienta a prioridade, mas não altera a classificação. Ausência de informação não é zero. Completude, atividades e engajamento são indicadores operacionais e não alteram notas publicadas.</p></div>`;}
+async function refreshRanking(){
+ const button=$('#refreshBtn');
+ button.disabled=true;
+ button.innerHTML=icon('refresh')+' Atualizando…';
+ try{
+  if(window.ADTIS_LIVE){
+   if(typeof window.adtisApiReal?.refresh!=='function')throw Error('Atualização não disponível.');
+   await window.adtisApiReal.refresh();
+   toast('Visualização atualizada','Dados consultados novamente na API do ADTIS.');
+  }else{
+   await new Promise(resolve=>setTimeout(resolve,500));
+   buildKpis();renderCharts();switchTab(state.tab);
+   toast('Visualização atualizada','Os dados fictícios foram recarregados.');
+  }
+ }catch(error){
+  toast('Não foi possível atualizar',error.message||'Falha na consulta ao servidor.');
+ }finally{
+  button.disabled=false;
+  button.innerHTML=icon('refresh')+' Atualizar';
+ }
+}
 function bindEvents(){
  $$('[data-nav]').forEach(el=>el.addEventListener('click',()=>{if(el.dataset.nav==='Ranking Geral'){switchTab('all');window.scrollTo({top:0,behavior:'smooth'});}else toast(`${el.dataset.nav}`, 'Este módulo pertence ao ADTIS 2.0 existente e não foi duplicado neste protótipo.')}));
- $('#refreshBtn').addEventListener('click',()=>{const b=$('#refreshBtn');b.disabled=true;b.innerHTML=icon('refresh')+' Atualizando…';setTimeout(()=>{buildKpis();renderCharts();switchTab(state.tab);b.disabled=false;b.innerHTML=icon('refresh')+' Atualizar';toast('Visualização atualizada','Os dados fictícios foram recarregados.');},500)});
+ $('#refreshBtn').addEventListener('click',refreshRanking);
  $('#exportBtn').addEventListener('click',exportCSV);$('#methodBtn').addEventListener('click',showMethodology);const simulateErrorBtn=$('#simulateErrorBtn');const retryDemoBtn=$('#retryDemoBtn');if(simulateErrorBtn)simulateErrorBtn.addEventListener('click',()=>{$('#demoError').hidden=false;toast('Falha simulada','Exemplo visual de erro recuperável; os registros são fictícios.')});if(retryDemoBtn)retryDemoBtn.addEventListener('click',()=>{$('#demoError').hidden=true;toast('Visualização recuperada','Os dados demonstrativos permaneceram disponíveis.')});
  $$('.workspace-tab').forEach(el=>el.addEventListener('click',()=>switchTab(el.dataset.tab)));
  $('#globalSearch').addEventListener('input',e=>{state.search=e.target.value;state.page=1;renderTable()});
