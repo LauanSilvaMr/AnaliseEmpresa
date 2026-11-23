@@ -1058,6 +1058,27 @@ function App() {
               </div>
             </>
           )}
+          {page === "ranking" && (
+            <section className="adtis-ranking-panorama" aria-label="Panorama do ranking geral">
+              <div className="adtis-dashboard-section-title">
+                <div><span className="section-kicker">PANORAMA DO ECOSSISTEMA</span><h2>Ranking Geral</h2><p>Resultados oficiais, avaliações em andamento e empresas que ainda precisam ser analisadas.</p></div>
+                <div className="adtis-dashboard-section-actions">
+                  {canOpenPage(sessionInfo, "startups") && <button type="button" className="button secondary" onClick={() => go("startups")}><Building2 size={16}/> Ver todas as empresas</button>}
+                  {canOpenPage(sessionInfo, "acompanhamento") && <button type="button" className="button secondary" onClick={() => go("acompanhamento")}><Activity size={16}/> Acompanhamento 360°</button>}
+                </div>
+              </div>
+              <div className="adtis-dashboard-metrics">
+                <div><small>Empresas cadastradas</small><strong>{startups.length}</strong><span>Carteira autorizada</span></div>
+                <div><small>DISEC aprovado</small><strong>{metrics.approved ?? 0}</strong><span>Aprovações registradas</span></div>
+                <div><small>Resultados publicados</small><strong>{metrics.published ?? 0}</strong><span>Visíveis no ranking oficial</span></div>
+                <div><small>Em análise</small><strong>{metrics.inProgress ?? 0}</strong><span>Ainda sem publicação atual</span></div>
+              </div>
+              <div className="adtis-dashboard-chart-wrap">
+                <div className="adtis-dashboard-chart-title"><h3>Distribuição e evolução</h3><p>Indicadores calculados a partir dos registros disponíveis; nenhuma série fictícia foi acrescentada.</p></div>
+                <EvaluationCharts evaluation={metrics.evaluation} period={period} onPeriodChange={setPeriod} />
+              </div>
+            </section>
+          )}
           {(page === "ranking" || page === "startups") && (
             <section className="card listing-card">
               <div className="listing-title">
@@ -1294,6 +1315,20 @@ function App() {
                 )}
             </section>
           )}
+          {page === "analyses" && !activeAnalysis && (
+            <section className="adtis-analyses-panorama" aria-label="Situação da central de análises">
+              <div className="adtis-dashboard-section-title">
+                <div><span className="section-kicker">OPERAÇÃO E VALIDAÇÃO</span><h2>Fila de Análises</h2><p>Triagem, auditoria, revisão e encaminhamento DISEC, com atualização a partir da API.</p></div>
+                {canOpenPage(sessionInfo, "pending") && <button type="button" className="button secondary" onClick={() => go("pending")}><Clock3 size={16}/> Ver pendências</button>}
+              </div>
+              <div className="adtis-dashboard-metrics">
+                <div><small>Em triagem</small><strong>{startups.filter(s => s.state === "EM_TRIAGEM").length}</strong><span>Verificação inicial</span></div>
+                <div><small>Em auditoria</small><strong>{startups.filter(s => s.state === "EM_AUDITORIA").length}</strong><span>Conferência de evidências</span></div>
+                <div><small>Aguardando revisão</small><strong>{metrics.inReview ?? 0}</strong><span>Decisão humana</span></div>
+                <div><small>DISEC pendente de aprovação</small><strong>{metrics.pendingApprovals ?? 0}</strong><span>Liberação administrativa</span></div>
+              </div>
+            </section>
+          )}
           {page === "analyses" && activeAnalysis && actor && (
             <Assessment
               key={activeAnalysis + actor.id}
@@ -1499,6 +1534,18 @@ function App() {
           )}
           {page === "criteria" && (
             <CriteriaManager onDirtyChange={setAnalysisDirty} />
+          )}
+          {page === "people" && sessionInfo?.capabilities && (
+            <section className="adtis-people-dashboard-intro" aria-label="Navegação da gestão de pessoas">
+              <div className="adtis-dashboard-section-title"><div><span className="section-kicker">GESTÃO DE ACESSOS</span><h2>Gestão de Pessoas</h2><p>Convites, contas, aprovação, permissões e equipes preservados no mesmo módulo autorizado.</p></div></div>
+              <nav className="adtis-people-quicknav" aria-label="Áreas da gestão de pessoas">
+                <a href="#adtis-people-registration">Solicitações</a>
+                <a href="#adtis-people-accounts">Pessoas e convites</a>
+                <a href="#adtis-people-invites">Novo convite</a>
+                <a href="#adtis-people-teams">Equipes e vínculos</a>
+                <a href="#adtis-people-audit">Auditoria da conta</a>
+              </nav>
+            </section>
           )}
           {(page === "people" || page === "team") && sessionInfo?.capabilities && (
             <AccessManager
