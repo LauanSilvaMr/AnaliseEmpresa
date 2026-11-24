@@ -356,8 +356,14 @@ try {
     }),
     rootPage = await context.newPage(),
     userPage = await context.newPage();
-  const login = async (page, username, pw) => {
+  const login = async (page, username, pw, freshSlot = false) => {
     await page.goto(ctx.origin);
+    // A browser context shares cookies. An independent account must select
+    // a different slot rather than overwriting the authenticated legacy cookie.
+    if (freshSlot) {
+      await page.evaluate(slot => sessionStorage.setItem("adtis-account-tab-v1", slot), randomBytes(16).toString("hex"));
+      await page.reload();
+    }
     const veil = page.locator("#adtis-live-veil");
     await veil.waitFor({ state: "visible" });
     const form = page.locator("form#adtis-live-login");
@@ -390,10 +396,32 @@ try {
       return { status: r.status, data: await r.json() };
     });
   await login(rootPage, "lsnADMIN", "Synthetic-only-password-12345");
-  await rootPage.getByRole("link", { name: "Gestão de Pessoas", exact: true }).click();
+  // Do not confuse removal of the previous document's login overlay with
+  // readiness of the new authenticated document and its embedded panels.
+  await rootPage.waitForFunction(() => window.ADTIS_BRIDGE_STATUS === "ready");
+  assert.equal((await identity(rootPage)).data.actor.id, "lsnADMIN");
   const peopleFrame = rootPage.frameLocator("#adtis-superadmin-frame");
-  await peopleFrame.getByRole("heading", { name: "Gestão de pessoas", exact: true }).waitFor();
-  await login(userPage, email, recovered);
+  try {
+    await rootPage.getByRole("link", { name: "Gestão de Pessoas", exact: true }).click();
+    await rootPage.locator("#gestao-de-pessoas").waitFor({state:"visible"});
+    await peopleFrame.getByRole("heading", { name: "Gestão de pessoas", exact: true }).waitFor();
+  } catch (error) {
+    const state = await rootPage.evaluate(() => {
+      const panel = document.getElementById("gestao-de-pessoas");
+      const frame = document.getElementById("adtis-superadmin-frame");
+      const doc = frame?.contentDocument;
+      return {hash:location.hash, root:window.ADTIS_BRIDGE_STATUS, panelHidden:panel?.hidden,
+        framePath:frame?.contentWindow?.location.pathname, frameStatus:frame?.contentWindow?.ADTIS_BRIDGE_STATUS,
+        gate:doc?.documentElement.dataset.adtisAccess,
+        heading:doc?.querySelector(".gp-banner h1")?.textContent,
+        gateVisible:doc?.getElementById("adtisAccessGate")?.getBoundingClientRect().height>0,
+        overlay:!!doc?.getElementById("adtis-live-veil")};
+    }).catch(() => ({diagnostic:"unavailable"}));
+    console.error("PEOPLE_FRAME_STATE", JSON.stringify(state));
+    await rootPage.screenshot({path:artifactPath("people-frame-failure.png"),animations:"disabled"}).catch(()=>{});
+    throw error;
+  }
+  await login(userPage, email, recovered, true);
   assert.equal((await identity(rootPage)).data.actor.id, "lsnADMIN");
   assert.equal((await identity(userPage)).data.actor.id, uid);
   await rootPage.reload();
@@ -435,7 +463,7 @@ try {
   await ctx.root.query("INSERT INTO adtis.admin_credential(user_id,password_hash) VALUES($1,$2)",[former,await hashPassword(password)]);
   await ctx.root.query("INSERT INTO identity.assignment(user_id,role,actions,context,scope_type,parent_id,issued_by,expires_at) VALUES($1,'ADMIN_DELEGADO',ARRAY['account.read'],'INTERNAL','GLOBAL',$2,'lsnADMIN','infinity')",[former,parent]);
   const elevatedGrant=randomUUID();await ctx.root.query("INSERT INTO identity.assignment(id,user_id,role,actions,context,scope_type,issued_by,expires_at) VALUES($1,$2,'SUPERADMIN',ARRAY(SELECT action FROM identity.permission),'INTERNAL','GLOBAL','lsnADMIN','infinity')",[elevatedGrant,former]);
-  const limitedPage=await context.newPage();ctx.tick();await login(limitedPage,limitedLogin,password);await limitedPage.getByLabel("Contexto",{exact:true}).selectOption("0");
+  const limitedPage=await context.newPage();ctx.tick();await login(limitedPage,limitedLogin,password,true);await limitedPage.getByLabel("Contexto",{exact:true}).selectOption("0");
   await limitedPage.getByRole("button",{name:"Gestão de pessoas",exact:true}).click();
   await limitedPage.getByRole("heading",{name:"Contas, equipes e permissões",exact:true}).waitFor();
   await limitedPage.getByRole("row").filter({hasText:email}).first().waitFor();
