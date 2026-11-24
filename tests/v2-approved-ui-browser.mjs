@@ -86,6 +86,12 @@ try {
      });
      assert.equal(result,null,'authenticated directory must not persist to sessionStorage');
      await page.locator('#tabPeople').click();
+     for(const id of ['downloadPeople','downloadAudit','requestNew','pgSave']){
+       assert.equal(await page.locator('#'+id).getAttribute('aria-disabled'),'true',id+' must not imply a real operation');
+       assert.match(await page.locator('#'+id).textContent(),/indisponível/);
+     }
+     assert.equal(await page.locator('#downloadPeople').isDisabled(),true);
+     assert.match(await page.locator('.footer span:last-child').textContent(),/servidor/);
      await page.locator('[data-detail-user="lsnADMIN"]').click();
      assert.equal(await page.locator('[data-identity-account="state"]').count(),0,'original administrator protected');
      await page.locator('[data-identity-account="sessions"]').click();

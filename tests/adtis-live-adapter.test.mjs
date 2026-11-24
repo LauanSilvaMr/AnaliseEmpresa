@@ -7,7 +7,7 @@ const source = await readFile(new URL('../frontend/src/integrations/live.js', im
 const marker = /\nstart\(\);\s*\}\)\(\);\s*$/;
 assert.match(source, marker, 'test harness must not execute the HTTP bootstrap');
 const testSource = source.replace(marker, `
-window.__adtisBridgeTest = { optional, applyRanking, applyPortfolio, blockSyntheticWrites, verticalOf: typeof verticalOf === 'function' ? verticalOf : null, sourcesFor: typeof sourcesFor === 'function' ? sourcesFor : null, emptyReal, projectRegistrations: typeof projectRegistrations === 'function' ? projectRegistrations : null, identityPayload: typeof identityPayload === 'function' ? identityPayload : null, teamChange: typeof teamChange === 'function' ? teamChange : null, loadAccounts: typeof loadAccounts === 'function' ? loadAccounts : null, disecPayload: typeof disecPayload === 'function' ? disecPayload : null, analysisProjection: typeof analysisProjection === 'function' ? analysisProjection : null, analysisOperations: typeof analysisOperations === 'function' ? analysisOperations : null, projectWorkflow: typeof projectWorkflow === 'function' ? projectWorkflow : null, workflowChange: typeof workflowChange === 'function' ? workflowChange : null, projectPublishedHistory: typeof projectPublishedHistory === 'function' ? projectPublishedHistory : null, applyPeople, accountActionRequest, registrationDecision, invitationActionRequest, invitationOperations, searchCompanies, revisionOperations, analysisRecordActions, startupStage, disecHistorySummary, makeOverview, workQueue, filterWorkQueue, institutionalAccess, institutionalRecords, filterInstitutionalRecords, captureTabs, captureRows, captureFilter, intelligenceAccess, intelligenceRows, intelligenceFilter, intelligenceSummary, startupPayload };
+window.__adtisBridgeTest = { optional, applyRanking, applyPortfolio, blockSyntheticWrites, verticalOf: typeof verticalOf === 'function' ? verticalOf : null, sourcesFor: typeof sourcesFor === 'function' ? sourcesFor : null, emptyReal, projectRegistrations: typeof projectRegistrations === 'function' ? projectRegistrations : null, identityPayload: typeof identityPayload === 'function' ? identityPayload : null, teamChange: typeof teamChange === 'function' ? teamChange : null, loadAccounts: typeof loadAccounts === 'function' ? loadAccounts : null, disecPayload: typeof disecPayload === 'function' ? disecPayload : null, analysisProjection: typeof analysisProjection === 'function' ? analysisProjection : null, analysisOperations: typeof analysisOperations === 'function' ? analysisOperations : null, projectWorkflow: typeof projectWorkflow === 'function' ? projectWorkflow : null, workflowChange: typeof workflowChange === 'function' ? workflowChange : null, projectPublishedHistory: typeof projectPublishedHistory === 'function' ? projectPublishedHistory : null, applyPeople, accountActionRequest, registrationDecision, invitationActionRequest, invitationOperations, searchCompanies, revisionOperations, analysisRecordActions, startupStage, disecHistorySummary, makeOverview, workQueue, filterWorkQueue, institutionalAccess, institutionalRecords, filterInstitutionalRecords, captureTabs, captureRows, captureFilter, intelligenceAccess, intelligenceRows, intelligenceFilter, intelligenceSummary, startupPayload, preparePeopleControls };
 })();`);
 
 function bridge({ status = 200, pathname = '/', onEvent } = {}) {
@@ -542,4 +542,19 @@ test('cadastro real encaminha declarações e bloqueia opções que não persist
  for(const [k,value] of Object.entries(expected))assert.equal(payload.profile[k],value);
  assert.equal(payload.profile.foundationDate,undefined);assert.equal(payload.profile.stage,'Validação');assert.equal(payload.profile.summaryMode,'OMITTED');
  for(const extra of [{analista:'AL'},{logo:'data:invalid'},{logoEscolha:'now'}])assert.throws(()=>api.startupPayload({...v,...extra}));
+});
+
+test('modo real sinaliza ações demonstrativas indisponíveis e distingue histórico indisponível',()=>{
+ const {api}=bridge();((prepare,assert)=>{
+ const ids=['downloadPeople','downloadAudit','requestNew','pgSave','makeInvite','teamNew'],els=Object.fromEntries(ids.map(id=>[id,{id,disabled:false,textContent:'original',attrs:{},setAttribute(k,v){this.attrs[k]=v}}]));
+ const selectors=['#pageAudit .n-hero-panel p','#pageAudit .n-directory-heading .n-sub','.footer span:first-child','.footer span:last-child','#pageGrants .pg-savebox .pg-note','#pageGrants .pg-caption'];
+ const text=Object.fromEntries(selectors.map(k=>[k,{textContent:'demonstração'}]));
+ prepare({getElementById:id=>els[id]||null,querySelector:s=>text[s]||null},true);
+ for(const id of ids.slice(0,4)){assert(els[id].disabled===true&&els[id].attrs['aria-disabled']==='true','unavailable control '+id);assert(els[id].textContent.includes('indisponível'),'visible reason '+id);}
+ assert(!els.makeInvite.disabled&&!els.teamNew.disabled,'real actions preserved');
+ assert(text['.footer span:last-child'].textContent.includes('servidor'),'real mode footer');
+ assert(text['#pageAudit .n-directory-heading .n-sub'].textContent.includes('servidor'),'real audit source');
+ prepare({getElementById:id=>els[id]||null,querySelector:s=>text[s]||null},false);
+ assert(text['#pageAudit .n-directory-heading .n-sub'].textContent.includes('indisponível'),'audit denial not empty history');
+})(api.preparePeopleControls,(ok,message)=>assert.ok(ok,message));
 });

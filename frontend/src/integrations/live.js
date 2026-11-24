@@ -716,7 +716,28 @@ function inviteManager(){
   const invite=items.find(i=>i.id===btn.dataset.identityInvite);if(!invite)return;closeModal();invitationMutation(invite,btn.dataset.inviteOp);
  });
 }
-function preparePeopleLive(){
+function preparePeopleControls(doc,auditAvailable){
+ // Keep the existing layout. Disabled actions are explicit, not local simulations.
+ for(const [id,label,reason] of [
+  ['downloadPeople','Exportação indisponível','A exportação de contas ainda não possui integração autorizada.'],
+  ['downloadAudit','Exportação indisponível','A exportação de auditoria ainda não possui integração autorizada.'],
+  ['requestNew','Simulação indisponível','Solicitações reais são iniciadas no fluxo de cadastro e acesso.'],
+  ['pgSave','Aplicação direta indisponível','Use Pessoas e convites para abrir as permissões reais da conta.']
+ ]){
+  const el=doc.getElementById(id);if(!el)continue;
+  el.disabled=true;el.setAttribute('aria-disabled','true');el.title=reason;el.textContent=label;
+ }
+ const copy=(selector,value)=>{const el=doc.querySelector(selector);if(el)el.textContent=value;};
+ copy('.footer span:first-child','ADTIS 2.0 · Gestão de acessos');
+ copy('.footer span:last-child','Modo autenticado · Operações validadas pelo servidor');
+ copy('#pageAudit .n-hero-panel p','Consulte os eventos de auditoria disponibilizados ao seu perfil.');
+ copy('#pageAudit .n-directory-heading .n-sub',auditAvailable?'Eventos retornados pelo servidor, dentro do acesso autorizado.':'Histórico indisponível neste momento ou para este perfil; não significa ausência de eventos.');
+ copy('#pageGrants .pg-savebox .pg-note','Para alterar permissões reais, abra a conta em Pessoas e convites e utilize o gerenciador de concessões. Esta prévia não grava alterações.');
+ copy('#pageGrants .pg-caption','Prévia local. As permissões efetivas são gerenciadas na conta em Pessoas e convites.');
+}
+
+function preparePeopleLive(auditAvailable){
+ preparePeopleControls(document,auditAvailable);
  if(typeof syncTeamChoices==='function')syncTeamChoices();
  const b=document.getElementById('makeInvite');if(b)b.textContent='Criar convite real';
  const note=document.querySelector('#pageCreate .summary .smallnote');if(note)note.textContent='A emissão abre revisão com permissões oficiais, aprovação administrativa e confirmação de senha.';
@@ -1728,7 +1749,7 @@ async function start(reload){
   }
   else if(section==='people'){
    if(!acct)throw Error('Gestão de Pessoas requer permissão de leitura de contas.');
-   identityCompanies=companies;identityInvitationAccess=Boolean(invites);identityInvitations=list(invites?.items);applyPeople(acct,reg,teams,audit);preparePeopleLive();
+   identityCompanies=companies;identityInvitationAccess=Boolean(invites);identityInvitations=list(invites?.items);applyPeople(acct,reg,teams,audit);preparePeopleLive(Boolean(audit));
   }
   else if(section==='portfolio'){
    applyPortfolio(companies);
