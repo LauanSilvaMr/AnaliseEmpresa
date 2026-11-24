@@ -73,3 +73,7 @@ test('strategic CSV quotes fields and neutralizes spreadsheet formulas without c
  assert.equal(csvCell(-3),'"-3"');assert.equal(csvCell('a"b'),'"a""b"');
  assert.equal(strategicCsv(['Título','Nota'],[['a; b',0]]),'\uFEFF"Título";"Nota"\r\n"a; b";"0"\r\n');
 });
+
+test('opportunity reference routes enforce company scoped access',()=>{
+ const path='/api/workflow/startups/'+company+'/opportunities/'+company+'/references';assert.deepEqual(routeContract('GET '+path),{action:'workflow.read',startupId:company});assert.deepEqual(routeContract('POST '+path),{action:'workflow.manage',startupId:company});
+});

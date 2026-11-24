@@ -10,6 +10,7 @@ export function routeContract(route, body = {}) {
   if(/^\/api\/workflow\/partners(?:\/[a-f0-9-]{36})?$/.test(path)&&method==='POST')return {action:'workflow.manage',any:true};
   if((m=path.match(/^\/api\/workflow\/startups\/([a-f0-9-]{36})\/insights$/))&&method==='GET')return {action:'workflow.read',startupId:m[1]};
   if((m=path.match(/^\/api\/workflow\/startups\/([a-f0-9-]{36})\/intelligence\/[a-f0-9-]{36}\/partner$/))&&method==='POST')return {action:'workflow.manage',startupId:m[1]};
+  if((m=path.match(/^\/api\/workflow\/startups\/([a-f0-9-]{36})\/opportunities\/[a-f0-9-]{36}\/references$/))&&['GET','POST'].includes(method))return {action:method==='POST'?'workflow.manage':'workflow.read',startupId:m[1]};
   if(path==='/api/workflow/intelligence'&&method==='GET')return {action:'workflow.read',any:true};
   if((m=path.match(/^\/api\/workflow\/startups\/([a-f0-9-]{36})\/(?:intelligence(?:\/[a-f0-9-]{36})?|opportunities\/[a-f0-9-]{36}\/details)$/)))return {action:method==='POST'?'workflow.manage':'workflow.read',startupId:m[1]};
   // Authenticated per-company communications and commercial opportunities.

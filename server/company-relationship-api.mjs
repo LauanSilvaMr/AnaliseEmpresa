@@ -68,6 +68,22 @@ export async function handleCompanyRelationships({ path, req, res, actor, reply,
   const link=path.match(/^\/api\/workflow\/startups\/([a-f0-9-]{36})\/intelligence\/([a-f0-9-]{36})\/partner$/);
   const insights=path.match(/^\/api\/workflow\/startups\/([a-f0-9-]{36})\/insights$/);
   const isUuid=v=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v);
+  const references=path.match(/^\/api\/workflow\/startups\/([a-f0-9-]{36})\/opportunities\/([a-f0-9-]{36})\/references$/);
+  if(references){
+    const [,company,opportunity]=references;
+    if(req.method==='GET'){
+      const p=new URL(req.url,'http://localhost').searchParams,kind=p.get('kind')||'',q=(p.get('query')||'').trim();
+      insist(['','INSTITUTION','DOCUMENT','REFERRAL'].includes(kind)&&q.length<=200,400,'INVALID_REFERENCE_FILTER','Confira os filtros de vínculo.');
+      const data=await transaction(actor,async c=>(await c.query('SELECT workflow.opportunity_context($1,$2,$3,$4) result',[company,opportunity,kind,q])).rows[0].result);
+      reply(res,200,data);return true;
+    }
+    insist(req.method==='POST',405,'METHOD_NOT_ALLOWED','Método não permitido.');
+    const body=await bodyOf(req);
+    shape(body,['kind','referenceId','action','revision','reason']);
+    insist(['INSTITUTION','DOCUMENT','REFERRAL'].includes(body.kind)&&isUuid(body.referenceId)&&['LINK','UNLINK'].includes(body.action)&&Number.isSafeInteger(body.revision)&&body.revision>0&&typeof body.reason==='string'&&body.reason.trim().length>=8&&body.reason.length<=1000,422,'INVALID_REFERENCE','Informe o vínculo, a revisão e uma justificativa válida.');
+    const result=await relationshipMutation(actor,req.method+' '+path,req.headers['idempotency-key'],body,requestId,async c=>({status:200,data:(await c.query('SELECT workflow.save_opportunity_reference($1,$2,$3::jsonb,$4) result',[company,opportunity,JSON.stringify(body),requestId])).rows[0].result}));
+    reply(res,result.status,result.data,result.replayed?{'Idempotency-Replayed':'true'}:{});return true;
+  }
   if(insights){
     insist(req.method==='GET',405,'METHOD_NOT_ALLOWED','Método não permitido.');
     const result=await transaction(actor,async c=>(await c.query('SELECT workflow.intelligence_insights($1) result',[insights[1]])).rows[0].result);
