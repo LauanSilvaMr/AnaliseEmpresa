@@ -1,5 +1,6 @@
 import { createStartup } from "./startup-service.mjs";
 import { lookupCep } from "./cep-registry.mjs";
+import { createIntegrationMonitor } from "./integrations/status.mjs";
 import { searchCompaniesPublic } from "./company-search.mjs";
 import { handlePublicCapture } from "./capture-api.mjs";
 import { recordDeniedRequest } from "./repository.mjs";
@@ -169,6 +170,7 @@ export function createApp({
 } = {}) {
   if (clock && process.env.NODE_ENV !== "test") throw Error("Clock injection requires NODE_ENV=test");
   const now = clock || (() => Date.now());
+  const integrationMonitor = createIntegrationMonitor({clock:now});
   if (services && process.env.NODE_ENV !== "test") throw Error("Service injection requires NODE_ENV=test");
   if (registryFetcher && process.env.NODE_ENV !== "test")
     throw Error("Registry test fetcher requires NODE_ENV=test");
@@ -364,6 +366,11 @@ export function createApp({
         "ADMIN_ONLY",
         "Somente Administrador está habilitado.",
       );
+      if (path === "/api/environment/integrations" && req.method === "GET") {
+        // V2 permission is checked by authorizeRoute before reaching this handler.
+        insist(actor.v2 || actor.role === "ADMIN", 403, "FORBIDDEN", "Diagnóstico restrito à administração.");
+        return reply(res, 200, integrationMonitor.snapshot());
+      }
       if (path === "/api/environment/database" && req.method === "GET") {
         insist(
           (actor.v2 || actor.role === "ADMIN"),
@@ -551,13 +558,13 @@ export function createApp({
       if (path === "/api/registry/search" && req.method === "POST") {
         internal(actor);
         const data=await bodyOf(req);shape(data,["query"]);
-        return reply(res,200,await searchCompaniesPublic(data.query,actor.id));
+        return reply(res,200,await integrationMonitor.observe("search",()=>searchCompaniesPublic(data.query,actor.id)));
       }
       if (path === "/api/registry/cep" && req.method === "POST") {
         internal(actor);
         const data=await bodyOf(req);
         shape(data,["cep"]);
-        return reply(res,200,await lookupCep(data.cep,actor.id));
+        return reply(res,200,await integrationMonitor.observe("cep",()=>lookupCep(data.cep,actor.id)));
       }
       if (path === "/api/registry/cnpj" && req.method === "POST") {
         internal(actor);
@@ -566,7 +573,7 @@ export function createApp({
         return reply(
           res,
           200,
-          await lookupCompany(data.document, actor.id, registryFetcher),
+          await integrationMonitor.observe("cnpj",()=>lookupCompany(data.document, actor.id, registryFetcher)),
         );
       }
       const match = path.match(

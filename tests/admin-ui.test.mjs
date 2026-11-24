@@ -14,3 +14,32 @@ test('historical report retains all snapshots and compares only published same-v
 import {rankingSummary} from '../shared/ranking-filters.mjs';
 test('historical dates use chronological ordering for PostgreSQL Date instances',()=>{const base={startup_id:'a',method_version:1};const source=[{...base,evaluation_id:'old',created_at:new Date('2026-01-05T00:00:00Z'),published_at:new Date('2026-01-05T00:00:00Z'),result:{complete:true,final:20}},{...base,evaluation_id:'new',created_at:new Date('2026-01-09T00:00:00Z'),published_at:new Date('2026-01-09T00:00:00Z'),result:{complete:true,final:80}}];const out=historicalEvaluations(source);assert.equal(out[0].evaluationId,'new');assert.equal(out[0].scoreDelta,60);});
 test('report validates date ranges and UUIDs, aggregates null and zero separately',()=>{assert.throws(()=>filterRanking([],{since:'2026-11-23',until:'2026-11-22'}),/INVALID_DATE_RANGE/);assert.throws(()=>filterRanking([],{ids:'a'.repeat(36)}),/INVALID_IDS/);assert.deepEqual(rankingSummary([{methodVersion:1,score:null},{methodVersion:1,score:0},{methodVersion:1,score:80},{methodVersion:2,score:null}]),[{methodVersion:1,total:3,ranked:2,incomplete:1,average:40},{methodVersion:2,total:1,ranked:0,incomplete:1,average:null}]);});
+
+import {createIntegrationMonitor} from '../server/integrations/status.mjs';
+import {routeContract} from '../server/authorization.mjs';
+test('monitor de integrações conta consultas e preserva dados privados e erros originais',async()=>{
+ await (async(fn,assert)=>{
+ assert(typeof fn==="function","missing integration monitor");
+ let now=Date.parse("2026-11-23T12:00:00Z");
+ const monitor=fn({clock:()=>now,environment:{EMAIL_PROVIDER:"resend",RESEND_API_KEY:"synthetic-key-not-returned",RESEND_FROM:"synthetic@example.invalid",ADTIS_DELIVERY_KEY:"synthetic-worker-value",APP_ORIGIN:"https://example.invalid"}});
+ let s=monitor.snapshot();const find=(s,id)=>s.items.find(x=>x.id===id);
+ assert(find(s,"cnpj").status==="UNVERIFIED"&&find(s,"cnpj").requests===0,"unverified availability");
+ assert(find(s,"email").status==="CONFIG_PRESENT"&&find(s,"email").provider==="Resend","email config");
+ assert(!JSON.stringify(s).includes("synthetic"),"configuration values leaked");
+ assert(await monitor.observe("cep",async()=>({city:"fixture"})).then(x=>x.city)==="fixture","return value changed");
+ now+=1000;
+ for(const [status,code] of [[429,"CEP_RATE_LIMIT"],[503,"CEP_UNAVAILABLE"],[404,"CEP_NOT_FOUND"],[422,"INVALID_CEP"]]){
+  const err=Object.assign(Error("synthetic provider body"),{status,code});let original=false;try{await monitor.observe("cep",async()=>{throw err})}catch(e){original=e===err}assert(original,"error changed");
+ }
+ s=monitor.snapshot();let c=find(s,"cep");
+ assert(c.requests===5&&c.success===1&&c.rateLimited===1&&c.failures===1&&c.rejected===2,"classification");
+ assert(c.status==="ERROR_OBSERVED"&&c.lastSuccessAt==="2026-11-23T12:00:00.000Z","latest provider signal");
+ assert(!JSON.stringify(s).includes("synthetic provider body"),"raw error exposed");
+ await monitor.observe("cep",async()=>({cached:true}));c=find(monitor.snapshot(),"cep");assert(c.status==="SUCCESS_OBSERVED"&&c.requests===6,"recovery");
+ assert(find(monitor.snapshot(),"ai").status==="NOT_IMPLEMENTED","AI status");
+ const no=fn({environment:{EMAIL_PROVIDER:"not-a-provider"},clock:()=>now}).snapshot();assert(find(no,"email").status==="CONFIG_INCOMPLETE"&&find(no,"email").provider==="Não reconhecido","unknown provider");
+ assert(find(fn({environment:{EMAIL_PROVIDER:"resend",RESEND_API_KEY:"x"},clock:()=>now}).snapshot(),"email").status==="CONFIG_INCOMPLETE","incomplete config");
+ assert(find(monitor.snapshot(),"cnpj").requests===0,"independent counters");
+})(createIntegrationMonitor,(ok,message)=>assert.ok(ok,message));
+});
+test('diagnóstico de integrações exige permissão global de ambiente',()=>{assert.deepEqual(routeContract('GET /api/environment/integrations'),{action:'environment.read',startupId:null});});

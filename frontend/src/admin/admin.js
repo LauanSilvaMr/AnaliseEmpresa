@@ -79,7 +79,22 @@ if(typeof document!=='undefined'){
   }catch(e){if(gen===generation&&seq===requestSequence)result.textContent=e.message;}finally{if(seq===requestSequence)submit.disabled=false;}}
   form.onsubmit=e=>{e.preventDefault();fetchRows();};await fetchRows();
  }
- async function health(){const gen=generation,p=panel('Diagnóstico da aplicação');const d=await api('/api/health');if(gen!==generation)return;for(const [name,v] of [['API',d.status],['Banco de dados',d.database],['Conexão TLS',d.tlsVerified===true?'Verificada':'Não verificada'],['Modo de autenticação',d.mode]]){const a=node('article',undefined,'item');a.append(node('h3',name),node('p',v||'Não informado'));p.append(a);}p.append(node('p','O diagnóstico não testa a entrega de e-mails nem expõe credenciais.'));if(can('registry.lookup')){
+ async function health(){const gen=generation,p=panel('Diagnóstico da aplicação');const d=await api('/api/health');if(gen!==generation)return;for(const [name,v] of [['API',d.status],['Banco de dados',d.database],['Conexão TLS',d.tlsVerified===true?'Verificada':'Não verificada'],['Modo de autenticação',d.mode]]){const a=node('article',undefined,'item');a.append(node('h3',name),node('p',v||'Não informado'));p.append(a);}p.append(node('p','O diagnóstico não testa a entrega de e-mails nem expõe credenciais.'));
+ if(can('environment.read')){
+  const integrations=panel('Integrações e IA'),note=node('p','Indicadores desde a inicialização desta instância da API. Não representam cotas comerciais, disponibilidade atual ou confirmação de entrega de e-mails.');integrations.append(note);
+  const result=node('div');result.setAttribute('role','status');result.textContent='Consultando integrações…';integrations.append(result);
+  try{
+   const data=await api('/api/environment/integrations');if(gen!==generation)return;
+   if(!Array.isArray(data.items))throw Error('Resposta de integrações inválida.');result.textContent='Monitoramento local desde '+new Date(data.since).toLocaleString('pt-BR');
+   const labels={UNVERIFIED:'Sem consulta observada',SUCCESS_OBSERVED:'Último resultado observado: sucesso',ERROR_OBSERVED:'Último resultado observado: falha',CONFIG_PRESENT:'Configuração presente neste processo',CONFIG_INCOMPLETE:'Configuração incompleta neste processo',NOT_IMPLEMENTED:'Não implementada'};
+   for(const r of data.items){const a=node('article',undefined,'item');a.append(node('h3',r.name),node('p',r.purpose),node('p',labels[r.status]||'Situação desconhecida'));
+    if(r.provider)a.append(node('p','Provedor selecionado: '+r.provider));
+    if(Number.isInteger(r.requests))a.append(node('p','Consultas: '+r.requests+' · Sucessos: '+r.success+' · Limites atingidos: '+r.rateLimited+' · Falhas: '+r.failures+' · Rejeitadas: '+r.rejected),node('p','Limites locais por minuto: '+r.perActor+' por usuário / '+r.perInstance+' por instância'),node('p','Último sucesso: '+(r.lastSuccessAt?new Date(r.lastSuccessAt).toLocaleString('pt-BR'):'Não observado')));
+    a.append(node('p',r.scope));integrations.append(a);
+   }
+  }catch(e){if(gen!==generation)return;result.textContent='Diagnóstico das integrações indisponível.';}
+ }
+ if(can('registry.lookup')){
   const lookup=panel('Consulta de CEP · ViaCEP'),form=node('form'),cep=input('','text',9),result=node('div');cep.inputMode='numeric';cep.pattern='[0-9]{5}-?[0-9]{3}';result.setAttribute('role','status');
   const submit=node('button','Consultar CEP');submit.type='submit';form.append(label('CEP',cep),submit,result);lookup.append(form);
   form.onsubmit=async e=>{e.preventDefault();submit.disabled=true;result.textContent='Consultando endereço…';try{const d=await api('/api/registry/cep',{cep:cep.value});if(gen!==generation)return;result.replaceChildren(node('p',[d.street,d.neighborhood,d.city,d.state,d.postalCode].filter(Boolean).join(' · ')),node('p','Fonte: ViaCEP. Confira os dados antes de utilizar no cadastro. Nenhuma alteração foi gravada.'));}catch(e){result.textContent=e.message;}finally{submit.disabled=false;}};
