@@ -129,12 +129,10 @@ jobs:
       - run: docker pull postgres:18-bookworm
       - name: Instalar Chromium para a jornada autenticada
         run: npx playwright install --with-deps chromium
-      - name: Executar jornada completa sem reutilizar banco de outra suíte
-        run: npm run test:journey:isolated
-      - name: Relacionamentos empresariais em banco descartável
-        run: node scripts/test-v2-disposable.mjs --company-only
       - name: Benchmark sintético da inteligência empresarial
         run: node scripts/test-v2-disposable.mjs --intelligence-benchmark
+      - name: Homologação integral sem reutilizar banco entre suítes
+        run: npm run test:homologacao
       - name: Publicar medidas de desempenho
         if: always()
         uses: actions/upload-artifact@v4
