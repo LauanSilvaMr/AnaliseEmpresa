@@ -8,7 +8,7 @@
   let filter='Pendente';
   const statusSnapshot=new Map(REQUESTS.map(r=>[r.id,r.status]));
   const applicationSnapshot=new Map(REQUESTS.map(r=>[r.id,Boolean(r.appliedAt)]));
-  const options=[['Pendente','Pendentes'],['Aprovada','Aprovadas'],['__completed__','Concluídas'],['Rejeitada','Recusadas'],['all','Todas']];
+  const options=[['Pendente','Pendentes'],['E-mail pendente','E-mail pendente'],['Aprovada','Aprovadas'],['__completed__','Concluídas'],['Rejeitada','Recusadas'],['all','Todas']];
   const filterBar=document.createElement('nav');
   filterBar.className='adtis-request-filters';
   filterBar.setAttribute('aria-label','Filtrar solicitações por situação');
@@ -63,12 +63,12 @@
       ?'Pedidos já aplicados ao cadastro. Permanecem disponíveis para consulta, mas não exigem nova ação.'
       :filter==='Rejeitada'
       ?'Pedidos recusados. A decisão e o parecer permanecem no histórico demonstrativo.'
-      :'Todos os pedidos, com situação e acompanhamento de cada decisão.';
+      :filter==='E-mail pendente'?'Cadastros aguardando verificação de e-mail; nenhuma decisão administrativa pode ser registrada ainda.':'Todos os pedidos, com situação e acompanhamento de cada decisão.';
   }
   function decorateCards(){
     for(const card of list.querySelectorAll('.request-person-card')){
-      const requestId=Number(card.querySelector('.request-number')?.textContent.match(/\d+/)?.[0]);
-      const request=REQUESTS.find(r=>r.id===requestId);
+      const requestId=card.dataset.requestId;
+      const request=REQUESTS.find(r=>String(r.id)===requestId);
       if(!request)continue;
       const stage=request.status==='Aprovada'&&request.appliedAt?'__completed__':request.status;
       card.hidden=filter!=='all'&&stage!==filter;
@@ -76,7 +76,7 @@
         const badge=card.querySelector('.request-person-state .n-state');
         if(badge){badge.textContent='Concluída';badge.setAttribute('aria-label','Solicitação aplicada e concluída')}
       }
-      if(request.status==='Pendente')continue;
+      if(request._real||request.status==='Pendente'||request.status==='E-mail pendente')continue;
       const footer=card.querySelector('.request-bottom');
       if(!footer)continue;
       const info=footer.querySelector('.request-safety');
@@ -116,6 +116,8 @@
     }else empty?.remove();
   }
   function renderPeopleApproved(){
+    if(window.ADTIS_LIVE){approvedPeople.hidden=true;approvedPeople.replaceChildren();return;}
+    approvedPeople.hidden=false;
     const approved=REQUESTS.filter(r=>r.status==='Aprovada'&&!r.appliedAt);
     approvedPeople.replaceChildren();
     const head=document.createElement('div');head.className='adtis-approved-people-head';
@@ -164,7 +166,7 @@
   });
   function handleFollow(event){
     const button=event.target.closest('[data-adtis-action]');if(!button)return;
-    const request=REQUESTS.find(r=>r.id===Number(button.dataset.adtisRequestId));if(!request)return;
+    const request=REQUESTS.find(r=>String(r.id)===button.dataset.adtisRequestId);if(!request)return;
     if(button.dataset.adtisAction==='person')showUser(request);
     if(button.dataset.adtisAction==='grants')showGrants(request);
   }
