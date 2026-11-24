@@ -1,27 +1,37 @@
+/* Synchronize operational views through their authorized API; preview messages stay isolated. */
 (function(){
   var cache=null;
   function frameRanking(){return document.getElementById('adtis-ranking-frame')}
   function frameAnalises(){return document.getElementById('adtis-analises-frame')}
   function frameAcompanhamento(){return document.getElementById('adtis-acompanhamento-frame')}
-  function enviarAcompanhamento(){var f=frameAcompanhamento();if(cache&&f&&f.contentWindow)f.contentWindow.postMessage({tipo:'adtis:acompanhamento-startups',items:cache},'*')}
-  function atualizar(){var f=frameAnalises();if(f && f.contentWindow)f.contentWindow.postMessage({tipo:'adtis:ranking-consultar'},'*')}
-  window.adtisAtualizarRanking=atualizar;
-  window.adtisAtualizarAcompanhamento=function(){enviarAcompanhamento();atualizar()};
+  function framePessoas(){return document.getElementById('adtis-superadmin-frame')}
+  function preview(){return !window.ADTIS_LIVE&&window.ADTIS_BRIDGE_STATUS==='preview'}
+  function refresh(frame){
+    if(!frame)return;
+    try{
+      var child=frame.contentWindow;
+      if(child&&child.ADTIS_LIVE&&child.ADTIS_BRIDGE_STATUS==='ready')child.adtisApiReal?.refresh();
+    }catch(err){/* A detached or foreign frame is not an authorized data source. */}
+  }
+  function send(frame,message){if(preview()&&frame?.contentWindow)frame.contentWindow.postMessage(message,window.location.origin)}
+  function enviarAcompanhamento(){if(cache)send(frameAcompanhamento(),{tipo:'adtis:acompanhamento-startups',items:cache})}
+  function atualizar(){send(frameAnalises(),{tipo:'adtis:ranking-consultar'})}
+  window.adtisAtualizarRanking=function(){if(preview())atualizar();else refresh(frameRanking())};
+  window.adtisAtualizarAcompanhamento=function(){if(preview()){enviarAcompanhamento();atualizar()}else refresh(frameAcompanhamento())};
+  window.adtisAtualizarPessoas=function(){refresh(framePessoas())};
+  window.adtisAtualizarAnalises=function(){refresh(frameAnalises())};
   window.addEventListener('message',function(e){
+    if(e.origin!==window.location.origin||!preview())return;
     var r=frameRanking(),a=frameAnalises(),ac=frameAcompanhamento();if(!r||!a)return;
-    if(ac&&e.source===ac.contentWindow&&e.data&&e.data.tipo==='adtis:acompanhamento-pronto'){enviarAcompanhamento();atualizar();return;}
-    if(e.source===r.contentWindow && e.data && e.data.tipo==='adtis:ranking-pronto'){
-      if(cache)r.contentWindow.postMessage({tipo:'adtis:ranking-startups',items:cache},'*');
+    if(ac&&e.source===ac.contentWindow&&e.data?.tipo==='adtis:acompanhamento-pronto'){enviarAcompanhamento();atualizar();return}
+    if(e.source===r.contentWindow&&e.data?.tipo==='adtis:ranking-pronto'){
+      if(cache)send(r,{tipo:'adtis:ranking-startups',items:cache});
       atualizar();return;
     }
-    if(e.source===a.contentWindow && e.data && e.data.tipo==='adtis:ranking-startups' && Array.isArray(e.data.items)){
-      cache=e.data.items;
-      if(r.contentWindow)r.contentWindow.postMessage({tipo:'adtis:ranking-startups',items:cache},'*');
-      enviarAcompanhamento();
+    if(e.source===a.contentWindow&&e.data?.tipo==='adtis:ranking-startups'&&Array.isArray(e.data.items)){
+      cache=e.data.items;send(r,{tipo:'adtis:ranking-startups',items:cache});enviarAcompanhamento();
     }
-    if(e.source===a.contentWindow && e.data && e.data.tipo==='adtis:resultado-cadastro' && e.data.ok){
-      atualizar();
-    }
+    if(e.source===a.contentWindow&&e.data?.tipo==='adtis:resultado-cadastro'&&e.data.ok)atualizar();
   });
-  document.addEventListener('load',function(e){if(e.target && e.target.id==='adtis-ranking-frame')atualizar()},true);
+  document.addEventListener('load',function(e){if(e.target&&e.target.id==='adtis-ranking-frame'&&preview())atualizar()},true);
 })();
