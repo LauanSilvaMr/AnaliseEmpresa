@@ -66,3 +66,10 @@ test('opportunity cursors cannot mix with a legacy offset',async()=>{const {oppo
 test('directory and insights contracts distinguish shared and company-specific operations',()=>{
  for(const [route,expected] of [["GET /api/workflow/partners",{"action":"workflow.read","any":true}],["POST /api/workflow/partners",{"action":"workflow.manage","any":true}],["POST /api/workflow/partners/12345678-1234-4234-8234-123456789abc",{"action":"workflow.manage","any":true}],["GET /api/workflow/startups/12345678-1234-4234-8234-123456789abc/insights",{"action":"workflow.read","startupId":"12345678-1234-4234-8234-123456789abc"}],["POST /api/workflow/startups/12345678-1234-4234-8234-123456789abc/intelligence/12345678-1234-4234-8234-123456789abc/partner",{"action":"workflow.manage","startupId":"12345678-1234-4234-8234-123456789abc"}]])assert.deepEqual(routeContract(route),expected);
 });
+
+test('strategic CSV quotes fields and neutralizes spreadsheet formulas without changing numeric data',async()=>{
+ const { csvCell,strategicCsv }=await import('../shared/intelligence-csv.mjs');
+ for(const v of ['=1+1',' +CMD','\t@SUM(1)','\r-1','\uFEFF=1'])assert.equal(csvCell(v),'"\''+v+'"');
+ assert.equal(csvCell(-3),'"-3"');assert.equal(csvCell('a"b'),'"a""b"');
+ assert.equal(strategicCsv(['Título','Nota'],[['a; b',0]]),'\uFEFF"Título";"Nota"\r\n"a; b";"0"\r\n');
+});

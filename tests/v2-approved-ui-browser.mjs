@@ -460,6 +460,13 @@ try {
   const trlNew=(await ctx.request(intelligencePath,{cookie,method:'POST',body:{...trlBody,title:'Avaliação tecnológica posterior',assessment:'DECLARED',evidenceId:'',trlLevel:4},expected:201})).json;
   const trlCurrent=(await ctx.request(intelligencePath,{cookie,expected:200})).json;assert.equal(trlCurrent.trl,null);
   const trlHistory=(await ctx.request('/workflow/startups/'+companyA+'/insights',{cookie,expected:200})).json;assert.equal(trlHistory.trlHistory[0].id,trlNew.id);assert.ok(trlHistory.trlHistory.some(x=>x.id===trlRecord.id&&x.effective_assessment==='VALIDATED'));
+  const exported=(await ctx.request('/workflow/startups/'+companyA+'/intelligence-export?kind=OPPORTUNITIES&query=Piloto',{cookie,expected:200})).json;assert.ok(exported.count>=1);assert.ok(exported.csv.includes('Piloto sintético de inteligência'));assert.ok(!exported.csv.includes('Oportunidade paginada'));
+  const exportedDirectory=(await ctx.request('/workflow/intelligence-export?kind=DIRECTORY',{cookie,expected:200})).json;assert.ok(exportedDirectory.csv.includes('Instituto sintético compartilhado'));assert.ok(!exportedDirectory.csv.includes('Contato privado sintético'));assert.ok(!exportedDirectory.csv.includes('Referência interna sintética'));
+  await ctx.request('/workflow/startups/'+companyB+'/intelligence-export?kind=ALL',{cookie:profileAnalyst.cookie,expected:403});
+  const deniedExport=await ctx.request('/workflow/intelligence-export?kind=DIRECTORY',{cookie:enterprise.cookie});assert.ok([403,404].includes(deniedExport.response.status));
+  const alertOpportunity=(await ctx.request('/workflow/startups/'+companyA+'/opportunities',{cookie,method:'POST',body:{title:'=1+1 sintético',dueOn:'2000-01-01',priority:'HIGH'},expected:201})).json;
+  const formulaExport=(await ctx.request('/workflow/startups/'+companyA+'/intelligence-export?kind=OPPORTUNITIES&query=%3D1%2B1',{cookie,expected:200})).json;assert.equal(formulaExport.count,1);assert.ok(formulaExport.csv.includes('"\'=1+1 sintético"'));
+  console.log('PASS_INTELLIGENCE_EXPORT: filtered CSV, private-field exclusion and formula defense');
   console.log('PASS_SHARED_PARTNERS: duplicate legal identity, shared links, analyst redaction, evidence-aware TRL and archival');
   console.log('PASS_INTELLIGENCE_EVIDENCE: validated TRL, formalized partner, restricted evidence, enterprise denial');
   const renewalBody={revision:revision+2,reason:'Renovação anual sintética',dueAt:null};
@@ -531,10 +538,15 @@ try {
    const first=(await worker.query('SELECT workflow.process_deadlines() processed')).rows[0].processed;
    const second=(await worker.query('SELECT workflow.process_deadlines() processed')).rows[0].processed;
    assert.ok(Number(first)>=1);assert.equal(Number(second),0);
+   const alertRow=(await ctx.root.query("SELECT id,priority,resolved_at FROM workflow.notification WHERE target=$1 AND user_id='lsnADMIN' AND strategic_event='OPPORTUNITY_OVERDUE'",[alertOpportunity.id])).rows[0];assert.ok(alertRow);assert.equal(alertRow.priority,'HIGH');assert.equal(alertRow.resolved_at,null);
+   await ctx.root.query("UPDATE workflow.company_opportunity SET due_on=(now() AT TIME ZONE 'America/Fortaleza')::date+60 WHERE id=$1",[alertOpportunity.id]);
+   await worker.query('SELECT workflow.process_deadlines() processed');
+   assert.ok((await ctx.root.query('SELECT resolved_at FROM workflow.notification WHERE id=$1',[alertRow.id])).rows[0].resolved_at);
   }finally{await worker.end();}
   const notifications=await ctx.request('/notifications',{cookie:enterprise.cookie,expected:200});
   const overdue=notifications.json.items.find(n=>n.target===deadlineId&&n.priority==='HIGH');
   assert.ok(overdue,'worker generated a scoped deadline alert');
+  assert.ok(!notifications.json.items.some(n=>n.kind==='intelligence'),'internal strategic alerts never leak to portal');
   assert.ok(notifications.json.items.some(n=>n.target===docId&&n.event_type==='DOCUMENT_EXPIRING'&&n.priority==='NORMAL'),'validity warning');
   assert.ok(!notifications.json.items.some(n=>n.target===foreignDoc),'no cross-company validity notification');
   assert.ok(notifications.json.items.some(n=>n.target===expiredDocument&&n.event_type==='DOCUMENT_EXPIRED'&&n.priority==='HIGH'),'expired document high priority');

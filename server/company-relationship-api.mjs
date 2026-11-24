@@ -1,5 +1,6 @@
 import { transaction, mutation, shape } from './repository.mjs';
 import { insist } from './domain.mjs';
+import { strategicCsv } from '../shared/intelligence-csv.mjs';
 
 const stages=['IDENTIFIED','CONTACT','NEGOTIATION','WON','LOST'];
 const categories=['UNCLASSIFIED','PILOT','PARTNERSHIP','FUNDING','MARKET','TECHNICAL_SUPPORT','OTHER'];
@@ -23,6 +24,33 @@ export function opportunityFilters(url){
 // current company context, permissions and portfolio scope in PostgreSQL.
 export async function handleCompanyRelationships({ path, req, res, actor, reply, bodyOf, requestId }) {
   if (!actor.v2) return false;
+  const exportMatch=path.match(/^\/api\/workflow\/(?:startups\/([a-f0-9-]{36})\/)?intelligence-export$/);
+  if(exportMatch){
+    insist(req.method==='GET',405,'METHOD_NOT_ALLOWED','Método não permitido.');
+    const sid=exportMatch[1]||null,p=new URL(req.url,'http://localhost').searchParams,kind=p.get('kind')||(sid?'OPPORTUNITIES':'METRICS'),q=(p.get('query')||'').trim(),stage=p.get('stage')||'',category=p.get('category')||'',priority=p.get('priority')||'',from=p.get('from')||null,to=p.get('to')||null;
+    insist(q.length<=200&&category.length<=140&&(!priority||priorities.includes(priority))&&(!from||validOpportunityDate(from))&&(!to||validOpportunityDate(to))&&(!from||!to||from<=to)&&
+      (sid?['OPPORTUNITIES','NEED','POTENTIAL','PARTNER','TRL','ALL','HISTORY'].includes(kind):['DIRECTORY','METRICS'].includes(kind))&&
+      (!stage||(kind==='OPPORTUNITIES'?stages:['OPEN','CONTACT','NEGOTIATION','FORMALIZED','RESOLVED','CLOSED']).includes(stage))&&
+      (kind!=='METRICS'||!q&&!stage&&!category&&!priority&&!from&&!to)&&
+      (sid||!stage&&!category&&!priority&&!from&&!to)&&(kind!=='HISTORY'||!stage&&!category&&!priority),400,'INVALID_EXPORT_FILTER','Confira os filtros da exportação.');
+    const result=await transaction(actor,async c=>{
+      let rows,headers;
+      if(kind==='METRICS'){
+       const v=(await c.query('SELECT workflow.intelligence_portfolio() result')).rows[0].result;
+       headers=['Grupo','Indicador','Valor','Período'];rows=[['Carteira','Empresas',v.companies,''],['Carteira','Conversão (%)',v.conversion,''],['Carteira','Média até contato (dias)',v.avgContactDays,''],['Carteira','Média até ganho (dias)',v.avgWonDays,''],...Object.entries(v.opportunities||{}).map(([k,v])=>['Oportunidades',k,v,'']),...Object.entries(v.strategic||{}).map(([k,v])=>['Estratégia',k,v,'']),...v.monthly.flatMap(m=>[['Evolução','Criadas',m.created,m.month],['Evolução','Ganhas',m.won,m.month]])];
+      }else{
+       rows=(await c.query('SELECT workflow.intelligence_export($1,$2,$3,$4,$5,$6,$7,$8) result',[sid,kind,q,stage,category,priority,from,to])).rows[0].result;
+       headers=kind==='DIRECTORY'?['Instituição','CNPJ','Categoria','Categorias atendidas','Município','Competências','Situação','Atualização']:kind==='OPPORTUNITIES'?['Título','Categoria','Prioridade','Etapa','Parceiro','Responsável','Prazo','Objetivo','Próxima ação','Resultado','Criação','Atualização']:kind==='HISTORY'?['Tipo','Título','Justificativa','Responsável','Data']:['Tipo','Título','Categoria','Prioridade','Situação','Validação efetiva','Origem','Descrição','Responsável','Prazo','TRL','Metodologia','Resultado','Instituição','Criação','Atualização'];
+      }
+      insist(rows.length<=5000,413,'EXPORT_LIMIT','Mais de 5.000 registros. Refine os filtros.');
+      const generatedAt=new Date().toISOString(),criteria=JSON.stringify({kind,query:q,stage,category,priority,from,to,company:sid});
+      const csv=strategicCsv(['Gerado em','Origem','Critérios',...headers],rows.map(row=>[generatedAt,'ADTIS 2.0 / PostgreSQL',criteria,...row]));
+      insist(Buffer.byteLength(csv,'utf8')<=20*1024*1024,413,'EXPORT_LIMIT','Arquivo maior que 20 MiB. Refine os filtros.');
+      await c.query("SELECT identity.security_event('INTELLIGENCE_EXPORTED',$1,$2)",[sid||kind,requestId]);
+      return {generatedAt,criteria:JSON.parse(criteria),count:rows.length,filename:'adtis-inteligencia-'+kind.toLowerCase()+'.csv',csv};
+    });
+    reply(res,200,result);return true;
+  }
   const directory=path.match(/^\/api\/workflow\/partners(?:\/([a-f0-9-]{36}))?$/);
   const link=path.match(/^\/api\/workflow\/startups\/([a-f0-9-]{36})\/intelligence\/([a-f0-9-]{36})\/partner$/);
   const insights=path.match(/^\/api\/workflow\/startups\/([a-f0-9-]{36})\/insights$/);

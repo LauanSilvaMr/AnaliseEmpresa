@@ -4,6 +4,8 @@ export function routeContract(route, body = {}) {
   const [method, path] = route.split(" ");
   let m;
   if((m=path.match(/^\/api\/workflow\/startups\/([a-f0-9-]{36})\/intelligence-owners$/))&&method==='GET')return {action:'workflow.manage',startupId:m[1]};
+  if(path==='/api/workflow/intelligence-export'&&method==='GET')return {action:'workflow.read',any:true};
+  if((m=path.match(/^\/api\/workflow\/startups\/([a-f0-9-]{36})\/intelligence-export$/))&&method==='GET')return {action:'workflow.read',startupId:m[1]};
   if(path==='/api/workflow/partners'&&method==='GET')return {action:'workflow.read',any:true};
   if(/^\/api\/workflow\/partners(?:\/[a-f0-9-]{36})?$/.test(path)&&method==='POST')return {action:'workflow.manage',any:true};
   if((m=path.match(/^\/api\/workflow\/startups\/([a-f0-9-]{36})\/insights$/))&&method==='GET')return {action:'workflow.read',startupId:m[1]};
