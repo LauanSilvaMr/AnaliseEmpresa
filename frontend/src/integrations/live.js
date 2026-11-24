@@ -1181,9 +1181,11 @@ function blockSyntheticWrites(){
 function mountInternalControls(s){
  const nav=document.getElementById('adtis-menu')||document.querySelector('.adtis-sidebar nav');
  const actions=['methodology.manage','criteria.manage','audit.read','superadmin.manage','methodology.simulate'];
- if(nav&&!document.getElementById('adtis-admin-link')&&list(s.capabilities).some(c=>actions.includes(c.action)&&c.context==='INTERNAL'&&c.scope?.type==='GLOBAL')){
-  const a=document.createElement('a');a.id='adtis-admin-link';a.className='adtis-nav-item';a.href='/pages/administracao-avancada.html';a.title='Administração avançada';a.setAttribute('aria-label',a.title);
-  a.innerHTML='<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/></svg><span class="adtis-nav-text">Administração</span>';nav.append(a);
+ const adminAccess=list(s.capabilities).some(c=>actions.includes(c.action)&&c.context==='INTERNAL'&&c.scope?.type==='GLOBAL');
+ const reportsAccess=list(s.capabilities).some(c=>c.action==='reports.read'&&c.context==='INTERNAL');
+ if(nav&&!document.getElementById('adtis-admin-link')&&(adminAccess||reportsAccess)){
+  const a=document.createElement('a');a.id='adtis-admin-link';a.className='adtis-nav-item';a.href='/pages/administracao-avancada.html';a.title=adminAccess?'Administração avançada':'Relatórios';a.setAttribute('aria-label',a.title);
+  a.innerHTML='<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/></svg><span class="adtis-nav-text">Administração</span>';a.querySelector('.adtis-nav-text').textContent=adminAccess?'Administração':'Relatórios';nav.append(a);
  }
  const bell=document.querySelector('button[aria-label="Notificações"]');
  if(bell&&!bell.dataset.realNotifications){bell.dataset.realNotifications='true';bell.addEventListener('click',async e=>{
@@ -1194,7 +1196,7 @@ function mountInternalControls(s){
   async function render(){
    body.textContent='Consultando o servidor...';
    try{const data=await request('/api/notifications');body.replaceChildren();if(!list(data.items).length)body.textContent='Nenhuma notificação disponível.';
-    for(const item of list(data.items)){const row=document.createElement('section');row.style.cssText='padding:12px 0;border-bottom:1px solid #e1eae6';const p=document.createElement('p');p.textContent=String(item.kind||'Notificação')+' · '+(item.read_at?'Lida':'Não lida');row.append(p);if(!item.read_at){const b=document.createElement('button');b.textContent='Marcar como lida';b.onclick=async()=>{b.disabled=true;try{await request('/api/notifications/'+encodeURIComponent(item.id)+'/read',{method:'POST',body:{}});await render();}catch(err){p.textContent=err.message;b.disabled=false;}};row.append(b);}body.append(row);}
+    for(const item of list(data.items)){const row=document.createElement('section');row.style.cssText='padding:12px 0;border-bottom:1px solid #e1eae6';const p=document.createElement('p');const names={task:'Atividade',goal:'Meta',meeting:'Reunião',document:'Documento',plan:'Plano de desenvolvimento',result:'Resultado DISEC',profile:'Perfil empresarial',account:'Conta'};p.textContent=(names[item.kind]||'Notificação')+' · '+(item.priority==='HIGH'?'Prioridade alta · ':'')+(item.read_at?'Lida':'Não lida')+' · '+date(item.created_at);row.append(p);if(!item.read_at){const b=document.createElement('button');b.textContent='Marcar como lida';b.onclick=async()=>{b.disabled=true;try{await request('/api/notifications/'+encodeURIComponent(item.id)+'/read',{method:'POST',body:{}});await render();}catch(err){p.textContent=err.message;b.disabled=false;}};row.append(b);}body.append(row);}
    }catch(err){body.textContent=err.message||'Notificações indisponíveis.';}
   }await render();
  },true);}

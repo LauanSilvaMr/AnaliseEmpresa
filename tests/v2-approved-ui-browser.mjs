@@ -186,6 +186,25 @@ try {
   const revoked=await ctx.request('/enterprise/startups/'+companyA+'/profile',{cookie:collaborator.cookie});
   assert.ok([403,404].includes(revoked.response.status));
   console.log('PASS_BROWSER_FIELD_DELEGATION: scoped grant, read and revoke');
+  // Materialization belongs to the independent worker; no email delivery worker is started.
+  const deadlineId=randomUUID();
+  await ctx.root.query("INSERT INTO workflow.task(id,plan_id,title,assigned_to,visibility,due_at) VALUES($1,$2,'Atividade vencida sintética','portal-browser-test','ENTERPRISE',now()-interval '1 day')",[deadlineId,planId]);
+  const worker=await ctx.target.client('app_worker');
+  try{
+   const first=(await worker.query('SELECT workflow.process_deadlines() processed')).rows[0].processed;
+   const second=(await worker.query('SELECT workflow.process_deadlines() processed')).rows[0].processed;
+   assert.ok(Number(first)>=1);assert.equal(Number(second),0);
+  }finally{await worker.end();}
+  const notifications=await ctx.request('/notifications',{cookie:enterprise.cookie,expected:200});
+  const overdue=notifications.json.items.find(n=>n.target===deadlineId&&n.priority==='HIGH');
+  assert.ok(overdue,'worker generated a scoped deadline alert');
+  await ep.waitForFunction(()=>!document.querySelector('[data-tab=notifications]').disabled);
+  await ep.getByRole('button',{name:'Notificações',exact:true}).click();
+  await ep.getByText(/Prioridade alta/).first().waitFor();
+  await ctx.request('/notifications/'+overdue.id+'/read',{cookie:enterprise.cookie,method:'POST',body:{},expected:200});
+  const seen=await ctx.request('/notifications',{cookie:enterprise.cookie,expected:200});
+  assert.ok(seen.json.items.find(n=>n.id===overdue.id).read_at);
+  console.log('PASS_DEADLINE_WORKER: scoped high-priority alert, idempotency and read status');
   const internal=await browser.newContext({viewport:{width:1440,height:900}});
   await internal.addCookies([{name:'adtis_session',value:token,url:ctx.origin,httpOnly:true,sameSite:'Strict'}]);
   const home=await internal.newPage();await home.goto(ctx.origin+'/');
