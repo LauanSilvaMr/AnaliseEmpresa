@@ -23,6 +23,8 @@ const fields = {
   summary: 2000,
   stage: 40,
   state: 2,
+  postalCode: 9,
+  address: 300,
   foundationDate: 10,
 };
 // Aceita apenas campos de perfil conhecidos e normaliza contato, estágio, descrição e metadados; rejeita
@@ -79,6 +81,7 @@ export function cleanProfile(input = {}) {
     "INVALID_EMAIL",
     "Informe um e-mail válido.",
   );
+  insist(!p.postalCode || /^\d{5}-?\d{3}$/.test(p.postalCode),422,'INVALID_CEP','Informe um CEP de oito dígitos.');
   if (p.website) {
     let u;
     try {

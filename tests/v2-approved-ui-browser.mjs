@@ -209,6 +209,18 @@ try {
   await internal.addCookies([{name:'adtis_session',value:token,url:ctx.origin,httpOnly:true,sameSite:'Strict'}]);
   const home=await internal.newPage();await home.goto(ctx.origin+'/');
   await home.waitForFunction(()=>window.ADTIS_BRIDGE_STATUS==='ready');
+  await home.route('**/api/registry/cep',route=>route.fulfill({json:{postalCode:'60000-000',city:'Fortaleza',state:'CE',street:'Rua sintética',source:'ViaCEP'}}));
+  await home.locator('#adtis-home-add-btn').click();
+  await home.locator('#adtis-registry-cep').fill('60000-000');
+  await home.locator('#adtis-new-city').fill('Sobral');
+  await home.getByRole('button',{name:'Consultar CEP',exact:true}).click();
+  await home.getByRole('button',{name:'Aplicar sugestões aos campos vazios'}).click();
+  assert.equal(await home.locator('#adtis-new-city').inputValue(),'Sobral');
+  assert.equal(await home.locator('#adtis-registry-uf').inputValue(),'CE');
+  assert.equal(await home.locator('#adtis-registry-address').inputValue(),'');
+  assert.equal(await home.locator('#adtis-save-draft').isVisible(),false);
+  home.once('dialog',d=>d.accept());await home.locator('#adtis-add-close').click();
+  await home.unroute('**/api/registry/cep');
   await home.getByRole('searchbox',{name:'Buscar',exact:true}).fill('empresa sintetica perfil');
   await home.getByRole('searchbox',{name:'Buscar',exact:true}).press('Enter');
   const searchDialog=home.getByRole('dialog',{name:'Busca de empresas'});

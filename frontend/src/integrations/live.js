@@ -181,6 +181,7 @@ function applyOverview(companies,metrics,ranked){
  if(!update()){let times=0;const timer=setInterval(()=>{if(update()||++times>70)clearInterval(timer)},100);}
  // The original wizard calls the live API directly instead of synthetic iframe registration.
  window.adtisCriarStartupReal=async v=>{
+  const stage=startupStage(v.estagio);if(!stage)throw Error('Selecione um estágio válido.');
   const cnpj=String(v.cnpj||'').replace(/\D/g,'');
   if(cnpj.length!==14)throw Error('Informe o CNPJ válido para o cadastro real da empresa.');
   if(!v.nome?.trim() || !v.setor?.trim() || !v.cidade?.trim())throw Error('Nome, setor e cidade são obrigatórios.');
@@ -191,12 +192,19 @@ function applyOverview(companies,metrics,ranked){
    name:v.nome.trim(),sector:v.setor.trim(),city:v.cidade.trim(),documentType:'CNPJ',document:cnpj,
    profile:{
     contactName:v.contato.trim(),email:v.email.trim(),phone:v.telefone||'',
-    website:v.site||'',summary:summary,stage:v.estagio.trim(),
+    website:v.site||'',summary:summary,stage,
+    legalName:v.legalName||'',state:v.state||'',postalCode:v.postalCode||'',address:v.address||'',
     ...(summary?{summaryMode:'DESCRIBED'}:{summaryMode:'OMITTED'})
    }
   };
+  if(v.lookupToken)payload.lookupToken=v.lookupToken;
   return request('/api/startups',{method:'POST',body:payload});
  };
+}
+
+function startupStage(value){
+ const mapping={'Ideia / concepção':'Ideação','MVP':'Validação','Piloto':'Validação','Operação inicial':'Operação','Escala / tração':'Tração'};
+ return mapping[value]||(['Ideação','Validação','Operação','Tração','Escala'].includes(value)?value:null);
 }
 
 function analysisProjection(s,i){
