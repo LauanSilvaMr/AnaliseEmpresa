@@ -59,3 +59,56 @@ A busca do shell operacional passa a usar GET /api/search: oito categorias (empr
 ## Portal empresarial — classificação publicada e encaminhamentos (28.8.3 / 28.8.8 / 28.8.9)
 
 A visão inicial exibe a classificação oficial mais recente somente quando há autorização de resultados e uma publicação válida. O plano de desenvolvimento não substitui a classificação publicada. Os próximos passos utilizam tarefas abertas de planos ativos e solicitações documentais que exigem ação; as contagens são explicitamente limitadas aos registros recebidos. A orientação por trilha é genérica, não cria oportunidades nem formaliza decisões. Foram adicionados testes de autorização, contexto divergente, resultados inexistentes e estados provisórios. Cinco verificações isoladas passaram, quatro scripts analisados sintaticamente. O teste de busca agora usa também o analista com escopo empresarial para validar ausência de empresa alheia por ID. Não houve execução real do PostgreSQL nem auditoria visual.
+
+## Validação das correções da homologação local
+
+A rodada de 24/11/2026 tratou [ADTIS-001, ADTIS-002 e ADTIS-003](CONCLUSAO-FASE28-7.md#correções-da-homologação-local-de-acesso-e-sessões--24112026). A autenticação resolve o cookie da aba na API. O PostgreSQL determina o contexto e as permissões efetivas. O frontend aguarda a montagem do shell, aplica as permissões à navegação e recarrega o documento quando a autorização da conta muda. A reprodução registrou a página de login ativa com sessão HTTP 401 e Gestão de Pessoas em erro com sessão HTTP 200 no contexto empresarial.
+
+### Busca descoberta na reexecução de interface
+
+Depois do redirecionamento ao portal e dos testes de comunicação, a busca global devolveu HTTP 403 para uma conta interna autorizada. A consulta incluía acesso direto a `workflow.company_opportunity` em um ramo do `UNION ALL`, o que fez falhar inclusive a categoria de empresas. A migração 058 fornece uma projeção de pesquisa com apenas ID, empresa e título, condicionada à sessão interna e às permissões `startup.read` e `workflow.read` para a empresa. A tabela mantém suas políticas e a API usa somente a função de leitura. A regressão consulta títulos iguais de duas empresas, valida o resultado limitado ao escopo do analista e verifica a ausência de descrições privadas e de acesso direto à tabela.
+
+### Ambiente e reprodução
+
+A rodada usou Node.js 22.23.4, Docker 29.9.2, PostgreSQL 18.7 (`postgres:18-bookworm`) e Playwright 1.64.1. O CDN do navegador respondeu HTTP 403 neste ambiente. O Playwright executou com o Chromium 155.0.8059.79 do sistema. Cada suíte isolada criou um contêiner sem rede, volumes persistentes ou portas publicadas. O artefato `EXECUCAO.json` registra a remoção do contêiner ao final.
+
+No ambiente local, com Docker disponível e a branch indicada em checkout:
+
+```bash
+npm ci
+docker pull postgres:18-bookworm
+npx playwright install chromium
+npm test
+npm run build
+npm run test:registration:isolated
+npm run test:access:isolated
+npm run test:ui:isolated
+npm run test:journey:isolated
+npm run test:email:isolated
+node scripts/test-v2-disposable.mjs --company-only
+```
+
+O caminho impresso em `EVIDENCE_DIRECTORY` contém o relatório de execução. As suítes de navegador registram a rota final, o estado autorizado, métodos e status HTTP, erros JavaScript, contagem de eventos do console e capturas de tela. O relatório omite cookies, corpos de requisições e parâmetros de URL. As capturas de diagnóstico mascaram campos de senha e de código de acesso.
+
+Capturas da rodada
+
+- [Formulário sem sessão](evidencias-homologacao-adtis/login-sem-sessao.png)
+- [Gestão de Pessoas após a redução de autoridade](evidencias-homologacao-adtis/gestao-apos-revogacao.png)
+- [Portal empresarial após acesso direto a Gestão de Pessoas](evidencias-homologacao-adtis/portal-apos-rota-administrativa.png)
+
+### Resultados das verificações
+
+| Comando | Resultado no ambiente Codex |
+| --- | --- |
+| `npm test` | 176 aprovados e zero falhas |
+| `npm run build` | 8 páginas, 49 scripts e referências verificadas |
+| `npm run test:registration:isolated` | 13 verificações, incluindo isolamento entre abas, redução de autoridade, cadastro por e-mail, aprovação e recusa |
+| `npm run test:access:isolated` | 7 cenários, incluindo recuperação, erro de login, montagem tardia, logout e revogação |
+| `npm run test:ui:isolated` | 46 registros de aprovação, incluindo perfil, comunicação, persistência, documentos em oito resoluções e restauração de 14 tabelas com metadados de segurança |
+| `npm run test:journey:isolated` | 15 cenários aprovados |
+| `npm run test:email:isolated` | Confirmação de e-mail HTTP e SQL aprovada |
+| `node scripts/test-v2-disposable.mjs --company-only` | 8 cenários aprovados |
+
+As suítes descartáveis aplicaram as migrações 001–058. A [evidência sanitizada](evidencias-homologacao-adtis/execucao-sanitizada.json) registra os estados do navegador antes e depois, os resultados e a remoção dos contêineres.
+
+**Homologação definitiva pendente da validação local pelo responsável.**

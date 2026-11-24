@@ -104,3 +104,15 @@ A auditoria também identificou diferenças relevantes ainda não comprovadas: a
 ## Continuidade excepcional autorizada — 24/11/2026
 
 Estado: **IMPLEMENTADA PARCIALMENTE VALIDADA — HOMOLOGAÇÃO DEFINITIVA PENDENTE.** Por decisão expressa do responsável pelo projeto, a fase 28.8 pode iniciar nesta branch sem declarar 28.7 homologada. Permanecem os bloqueios de sessões/navegação, jornada Playwright, Gestão de Pessoas, benchmarks 25.000/50.000, auditoria funcional/visual e seis jobs aprovados no mesmo HEAD. Não há autorização para produção, merge ou supressão de testes. Dependências diretas de segurança e funcionamento devem ser tratadas antes de integrar funcionalidades que delas dependam.
+
+## Correções da homologação local de acesso e sessões — 24/11/2026
+
+A rodada parte do commit `626338569ed22192a13de751eeb58743423b9089`. O responsável pelo projeto fará a homologação definitiva no ambiente local. A conferência técnica da rodada, com comandos e evidências, está na [fase 28.8](CONCLUSAO-FASE28-8.md#validação-das-correções-da-homologação-local).
+
+| Falha | Causa | Correção e regressão |
+| --- | --- | --- |
+| ADTIS-001 | O teste buscava o seletor de contexto da interface anterior. O PostgreSQL devolvia um contexto inicial `NONE` para a conta delegada e o portal exibia os ambientes autorizados como botões. A jornada também lia o estado da sessão durante a navegação. | O teste escolhe o contexto empresarial e o interno pela interface real e confirma cada escolha em `/api/session`. Mantém duas abas independentes, revoga o privilégio elevado e verifica que o diretório preserva a conta própria e remove o cadastro alheio, seus dados no DOM e a área de solicitações. |
+| ADTIS-002 | A raiz já renderizava o formulário após `GET /api/session` retornar 401. O teste usava o rótulo e o diálogo de recuperação antigos. No formulário atual, dois envios rápidos disparavam duas requisições e o adaptador descartava o campo `detail` da resposta da API. O shell também podia substituir a navegação antes de ela incorporar as permissões. | A suíte usa os rótulos atuais e a rota pública de recuperação. Verifica uma única requisição no erro, limpeza da senha, ajuda sem revelar a existência da conta, montagem tardia do shell, logout com resposta de sessão atrasada, revogação e perfil limitado. |
+| ADTIS-003 | A página raiz encaminhava o contexto empresarial ao portal. O mesmo contexto aberto diretamente em um painel interno recebia uma tela de erro. | O adaptador e a administração avançada usam o destino definido pelo contexto da sessão. A regressão cobre cookies legados e conta selecionada na aba com um cookie administrativo coexistente. Confirma ausência de consultas administrativas durante a navegação e HTTP 403 na API restrita. |
+
+A revisão de cadastro segue o estado persistido. A fila mostra a confirmação de e-mail pendente e só oferece análise após a confirmação. A aprovação no navegador exige senha administrativa e usa a API de revisão da solicitação. A ampliação da suíte preserva os cenários de revogação e isolamento já existentes.
