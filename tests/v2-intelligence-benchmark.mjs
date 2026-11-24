@@ -10,6 +10,9 @@ const save=()=>writeFileSync(artifactPath('intelligence-benchmark.json'),JSON.st
 const stats=values=>{const s=[...values].sort((a,b)=>a-b),p=q=>Math.round(s[Math.ceil(q*s.length)-1]*100)/100;return {samples:s.length,p50:p(.5),p95:p(.95),p99:p(.99),min:s[0],max:s.at(-1)};};
 try{
  const {cookie,digest}=await ctx.session('lsnADMIN');
+ const config=(await ctx.root.query("SELECT proconfig FROM pg_proc WHERE oid='workflow.intelligence_portfolio(jsonb)'::regprocedure")).rows[0].proconfig;
+ assert.ok(config.includes('plan_cache_mode=force_custom_plan'),'portfolio must preserve parameter-sensitive plans across repeated calls');
+ report.functionConfig=config;
  for(const count of [100,1000,10000]){
   const seed=performance.now();
   await ctx.root.query("INSERT INTO adtis.startup(id,external_id,name,sector,city) SELECT gen_random_uuid(),'bench-intel-'||i,'Empresa sintética '||i,'Benchmark','Município sintético' FROM generate_series(1,$1::int) i ON CONFLICT(external_id) DO NOTHING",[count]);
@@ -53,6 +56,12 @@ try{
    row.endpoints[name]={...(values.length?stats(values):{samples:0}),errorCount:failures.length,failures,throughputPerSecond:values.length/((performance.now()-started)/1000),nodeCpuMicros:process.cpuUsage(cpu),rssBefore:mem.rss,rssAfter:process.memoryUsage().rss};save();
    console.log('INTELLIGENCE_ENDPOINT',JSON.stringify({companies:count,name,...row.endpoints[name]}));
    assert.equal(failures.length,0,'benchmark '+name+' / '+count+' falhou');
+  }
+  // Additional sequential and two-client measurements; keep the original 12 / 4-client gate.
+  row.additionalConcurrency={};
+  for(const concurrency of [1,2]){
+   const started=performance.now(),values=[];for(let j=0;j<4;j++){const batch=await Promise.all(Array.from({length:concurrency},async()=>{const t=performance.now();const result=await ctx.request('/workflow/intelligence?sector=Benchmark',{cookie,expected:200});assert.equal(result.json.companies,count);return performance.now()-t;}));values.push(...batch);}
+   row.additionalConcurrency[concurrency]={...stats(values),throughputPerSecond:values.length/((performance.now()-started)/1000),errorCount:0};save();
   }
   const plan=await ctx.root.query("EXPLAIN (ANALYZE,BUFFERS,FORMAT JSON) SELECT id,stage FROM workflow.company_opportunity WHERE startup_id=$1 ORDER BY created_at DESC,id DESC LIMIT 100",[sid]);row.exampleQueryPlan=plan.rows[0]['QUERY PLAN'];save();
   console.log('INTELLIGENCE_BENCHMARK',JSON.stringify({companies:count,endpoints:row.endpoints}));

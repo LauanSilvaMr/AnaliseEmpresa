@@ -53,5 +53,6 @@ export const migrationNames = [
   "052_intelligence_filtered_metrics",
   "053_intelligence_history_and_performance",
   "054_intelligence_explainable_recommendations",
+  "055_intelligence_custom_plan",
 ];
 export const latestMigration = migrationNames.length;
