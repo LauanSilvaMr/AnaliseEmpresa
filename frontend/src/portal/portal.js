@@ -87,8 +87,8 @@ if(typeof document!=='undefined'){
   }
  }
  function renderDocuments(){
-  const p=panel('Solicitações de documentos');if(!can('enterprise.document.read'))return empty(p,'Seu perfil não possui acesso aos documentos.');const search=node('div');search.style.cssText='display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:12px 0';
-  const q=node('input');q.type='search';q.maxLength=200;q.value=documentQuery;q.setAttribute('aria-label','Pesquisar documentos');q.placeholder='Título, motivo ou arquivo';q.style.cssText='flex:1 1 160px;min-width:0;max-width:100%';
+  const p=panel('Solicitações de documentos');if(!can('enterprise.document.read'))return empty(p,'Seu perfil não possui acesso aos documentos.');const search=node('div',undefined,'document-search');
+  const q=node('input');q.type='search';q.maxLength=200;q.value=documentQuery;q.setAttribute('aria-label','Pesquisar documentos');q.placeholder='Título, motivo ou arquivo';q.style.cssText='min-width:0;max-width:100%';
   const s=node('select');s.setAttribute('aria-label','Situação documental');for(const v of ['all','REQUESTED','SENT','REVIEWING','APPROVED','REJECTED','CORRECTION','UNLINKED']){const o=node('option',v==='all'?'Todas as situações':label(v));o.value=v;s.append(o);}s.value=documentState;
   search.append(q,s,button('Pesquisar',()=>load([null],q.value.trim(),s.value)));p.append(search);
   const list=rows(portal.documents);if(!list.length)empty(p,'Nenhum documento solicitado nesta página.');

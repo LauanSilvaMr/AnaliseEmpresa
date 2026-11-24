@@ -627,6 +627,7 @@ try {
     await ep.setViewportSize({width,height});
     assert.ok(await ep.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'document portal fits '+width);
     assert.ok(await ep.getByRole('button',{name:'Pesquisar',exact:true}).isVisible());
+    assert.ok(await ep.evaluate(()=>{const main=document.querySelector('main'),nav=document.querySelector('nav');return main.getBoundingClientRect().top<=document.querySelector('aside').getBoundingClientRect().bottom+2&&(innerWidth>820||nav.scrollWidth<=nav.clientWidth);}), 'top alignment and fully readable mobile navigation '+width);
     await ep.getByLabel('Pesquisar documentos',{exact:true}).focus();
     assert.equal(await ep.getByLabel('Pesquisar documentos',{exact:true}).evaluate(el=>el===document.activeElement),true);
     await ep.getByLabel('Pesquisar documentos',{exact:true}).blur();
