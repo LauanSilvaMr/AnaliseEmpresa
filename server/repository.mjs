@@ -494,6 +494,7 @@ export async function startups(c, state = "ACTIVE") {
     date:
       row.payload.date ||
       new Date(row.analysis_updated_at || row.created_at).toISOString().slice(0, 10),
+    createdAt: row.created_at,
     responsible: owner,
     responsibleId: ownerId,
     campaignOrigin: row.campaign_name || null,

@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const source=readFileSync(new URL('../frontend/src/panels/acompanhamento-360/scripts/acompanhamento.js',import.meta.url),'utf8');
+function line(name){return source.split('\n').find(x=>x.startsWith('function '+name+'('));}
+test('movimentação dos últimos seis meses distingue anos e inclui janeiro',()=>{
+ const result=new Function('TODAY','companies','window',line('movementSeries')+'\nreturn movementSeries();')('2027-01-24',[{events:[{date:'2026-11-01',type:'Cadastro'},{date:'2025-11-01',type:'Cadastro'},{date:'2027-01-03',type:'Avaliação'}]}],{ADTIS_LIVE:true});
+ assert.deepEqual(result.groups.all,[0,0,0,1,0,1]);
+});
+test('última publicação preserva ordem intradiária e classificação oficial',()=>{
+ const f=new Function(line('lastEval')+'\n'+line('className')+'\nreturn {lastEval,className};')();
+ const c={_real:true,evals:[{id:'a',date:'2026-11-01',publishedAt:'2026-11-01T09:00:00Z',status:'Publicada',route:'Converter'},{id:'b',date:'2026-11-01',publishedAt:'2026-11-01T10:00:00Z',status:'Publicada',maturity:99,align:99}]};
+ assert.equal(f.lastEval(c).id,'b');assert.equal(f.className(c),'Sem classificação');
+});
+test('analistas do acompanhamento vêm da carteira real, não do protótipo',()=>{
+ const fn=line('portfolioAnalysts');
+ assert.ok(fn);
+ const out=new Function('window','companies','ANALYSTS',fn+'\nreturn portfolioAnalysts();')({ADTIS_LIVE:true},[{analyst:'Ana Real'},{analyst:'Ana Real'},{analyst:'Não atribuído'}],['Exemplo']);
+ assert.deepEqual(out,['Ana Real']);
+});

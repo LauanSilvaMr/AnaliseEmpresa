@@ -101,6 +101,8 @@ test('acompanhamento usa a mesma vertical real do registro empresarial', () => {
   api.applyPortfolio([{ id: 'startup-3', name: 'Inovação Social', vertical: 'V5', sector: 'Social' }]);
   assert.equal(state.companies.length, 1);
   assert.equal(state.companies[0].vertical, 'V5');
+  api.applyPortfolio([{id:'startup-3',name:'Inovação Social',createdAt:'2026-01-03T12:00:00Z',date:'2026-11-23'}]);
+  assert.equal(state.companies[0].joined,'2026-01-03');
 });
 
 test('empresa sem vertical possui estado a classificar suportado pelo Acompanhamento', () => {
@@ -356,7 +358,7 @@ test('comparador histórico inclui somente resultados oficialmente publicados',(
  assert.equal(typeof api.projectPublishedHistory,'function');
  const base={method_version:2,result:{complete:true,final:60,notes:{maturity:60,alignment:60,readiness:60},status:'Converter'},completed_at:'2026-11-01'};
  const history=api.projectPublishedHistory([{...base,id:'published',published_at:'2026-11-02'},{...base,id:'approved',approved_at:'2026-11-03'},{...base,id:'pending',published_at:'2026-11-04',result:{complete:false}}]);
- assert.equal(history.length,1);assert.equal(history[0].id,'published');assert.equal(history[0].score,60);assert.equal(history[0].route,'Converter');
+ assert.equal(history.length,1);assert.equal(history[0].id,'published');assert.equal(history[0].publishedAt,'2026-11-02');assert.equal(history[0].score,60);assert.equal(history[0].route,'Converter');
 });
 
 

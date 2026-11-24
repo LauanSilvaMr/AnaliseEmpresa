@@ -644,7 +644,7 @@ function applyRanking(companies,rows){
   return {
    id:r.startupId,realId:r.startupId,methodVersion:r.methodVersion??null,
    name:r.name||s.name||'Empresa',vertical:verticalOf(s,r),city:r.city||s.city||'Não informado',
-   analyst:r.responsible||s.responsible||'Não atribuído',registered:date(r.createdAt||s.date)||'',
+   analyst:r.responsible||s.responsible||'Não atribuído',registered:date(s.createdAt||s.created_at)||'',
    evaluation:pub?'Publicada':r.resultStatus==='NOT_EVALUATED'?'Sem avaliação':r.resultStatus==='IN_REVIEW'?'Em revisão':r.resultStatus==='OFFICIAL'?'Aprovada':'Sem publicação',
    mat:number(notes.maturity),align:number(notes.alignment),ready:number(notes.readiness),
    trl:null,coverage:null,documents:null,docPending:pend.filter(p=>p.category==='DOCUMENT').length,
@@ -990,11 +990,11 @@ function applyPortfolio(items){
   return {
    id:'CAD-'+s.id,realId:s.id,analysisId:s.analysisId||null,name:s.name,legal:s.name,cnpj:'',
    vertical:verticalOf(s)||'V0',city:s.city||'Não informado',rep:'Não informado',
-   analyst:s.responsible||'Não atribuído',joined:date(s.date)||date(s.created_at)||'',
+   analyst:s.responsible||'Não atribuído',joined:date(s.createdAt||s.created_at)||'',
    origin:s.campaignOrigin||'Cadastro no ADTIS',completeness:null,
    status:'Não informado',evalStatus:hasResult?'Publicada':status(s.state),
    evals:hasResult&&[notes.maturity,notes.alignment,notes.readiness].every(Number.isFinite)
-    ?[{date:date(s.disecPublished.publishedAt),maturity:notes.maturity,
+    ?[{id:s.disecPublished.evaluationId,publishedAt:s.disecPublished.publishedAt,date:date(s.disecPublished.publishedAt),maturity:notes.maturity,
        align:notes.alignment,ready:notes.readiness,score:number(r.final),route:r.status,version:'DISEC v'+s.disecPublished.methodVersion,status:'Publicada'}]:[],
    tasks:[],docs:[],meetings:[],projects:[],issues:list(s.pendingItems).map(p=>({
     id:p.id,title:p.label,category:p.type,priority:p.severity==='HIGH'?'Alta':'Média',
@@ -1067,7 +1067,7 @@ function projectWorkflow(planData,docData,timelineData,people){
 }
 function projectPublishedHistory(rows){
  return list(rows).filter(r=>r.published_at&&r.result?.complete===true&&number(r.result.final)!==null&&['maturity','alignment','readiness'].every(k=>number(r.result.notes?.[k])!==null)).map(r=>({
-  id:r.id,date:date(r.published_at),maturity:number(r.result.notes.maturity),align:number(r.result.notes.alignment),ready:number(r.result.notes.readiness),
+  id:r.id,publishedAt:r.published_at,date:date(r.published_at),maturity:number(r.result.notes.maturity),align:number(r.result.notes.alignment),ready:number(r.result.notes.readiness),
   score:number(r.result.final),route:r.result.status,version:'DISEC v'+r.method_version,status:'Publicada'
  }));
 }
