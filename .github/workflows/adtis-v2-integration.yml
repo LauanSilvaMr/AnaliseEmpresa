@@ -131,6 +131,8 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Executar jornada completa sem reutilizar banco de outra suíte
         run: npm run test:journey:isolated
+      - name: Relacionamentos empresariais em banco descartável
+        run: node scripts/test-v2-disposable.mjs --company-only
 
   local-bootstrap:
     name: PostgreSQL 16 local — primeiro superadmin e autenticação real

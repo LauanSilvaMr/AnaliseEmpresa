@@ -24,6 +24,8 @@ export async function handleCompanyRelationships({ path, req, res, actor, reply,
     const result=await transaction(actor,async c=>(await c.query('SELECT workflow.intelligence_portfolio() result')).rows[0].result);
     reply(res,200,result);return true;
   }
+  const owners=path.match(/^\/api\/workflow\/startups\/([a-f0-9-]{36})\/intelligence-owners$/);
+  if(owners){insist(req.method==='GET',405,'METHOD_NOT_ALLOWED','Método não permitido.');const items=await transaction(actor,async c=>(await c.query('SELECT workflow.intelligence_owners($1) result',[owners[1]])).rows[0].result);reply(res,200,{items});return true;}
   const strategic=path.match(/^\/api\/workflow\/startups\/([a-f0-9-]{36})\/(intelligence)(?:\/([a-f0-9-]{36}))?$|^\/api\/workflow\/startups\/([a-f0-9-]{36})\/opportunities\/([a-f0-9-]{36})\/details$/);
   if(strategic){
     const sid=strategic[1]||strategic[4],id=strategic[3]||strategic[5]||null,details=Boolean(strategic[4]);
@@ -35,13 +37,13 @@ export async function handleCompanyRelationships({ path, req, res, actor, reply,
     }
     insist(req.method==='POST',405,'METHOD_NOT_ALLOWED','Método não permitido.');
     const body=await bodyOf(req);
-    const keys=details?['title','partner','description','category','priority','dueOn','objective','nextAction','result','revision','reason']:['kind','category','title','description','source','priority','state','assessment','dueOn','opportunityId','evidenceId','trlLevel','methodVersion','result','revision','reason'];
+    const keys=details?['title','partner','description','category','priority','dueOn','objective','nextAction','result','ownerId','revision','reason']:['kind','category','title','description','source','priority','state','assessment','dueOn','opportunityId','evidenceId','trlLevel','methodVersion','result','ownerId','partnerContact','partnerInterest','partnerCompetencies','revision','reason'];
     shape(body,keys);
     const bounded=(v,max,min=0)=>typeof v==='string'&&v.trim().length>=min&&v.length<=max;
     const uuid=v=>v==null||v===''||typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v);
     insist(bounded(body.title,180,3)&&bounded(body.category,140,1)&&priorities.includes(body.priority)&&
       (body.dueOn==null||body.dueOn===''||validOpportunityDate(body.dueOn))&&
-      ['description','result','objective','nextAction','source','methodVersion','partner'].every(k=>body[k]===undefined||bounded(body[k],k==='partner'||k==='methodVersion'?140:2000))&&
+      ['description','result','objective','nextAction','source','methodVersion','partner','partnerContact','partnerInterest','partnerCompetencies','ownerId'].every(k=>body[k]===undefined||bounded(body[k],['partner','methodVersion','ownerId'].includes(k)?140:2000))&&
       (!id||(Number.isSafeInteger(body.revision)&&body.revision>0&&bounded(body.reason,1000,8))),
       422,'INVALID_INTELLIGENCE','Confira os campos e a revisão.');
     if(details)insist(categories.includes(body.category),422,'INVALID_OPPORTUNITY','Categoria inválida.');
@@ -109,11 +111,12 @@ export async function handleCompanyRelationships({ path, req, res, actor, reply,
           [startupId, opportunityId, body.stage, body.revision, body.reason, requestId])).rows[0].result;
         return { status: 200, data: result };
       }
-      shape(body, ['title', 'partner', 'description', 'dueOn','category','priority']);
+      shape(body, ['title', 'partner', 'description', 'dueOn','category','priority','ownerId','objective','nextAction','result']);
       insist(typeof body.title === 'string' && body.title.trim().length >= 3 && body.title.trim().length <= 180
         && (body.partner === undefined || (typeof body.partner === 'string' && body.partner.length <= 140))
         && (body.description === undefined || (typeof body.description === 'string' && body.description.length <= 2000))
         && (body.category===undefined||categories.includes(body.category))&&(body.priority===undefined||priorities.includes(body.priority))&&
+        (body.ownerId===undefined||typeof body.ownerId==='string'&&body.ownerId.length<=140)&&['objective','nextAction','result'].every(k=>body[k]===undefined||typeof body[k]==='string'&&body[k].length<=2000)&&
         (body.dueOn === undefined || body.dueOn === '' || validOpportunityDate(body.dueOn)),
         422, 'INVALID_OPPORTUNITY', 'Confira os campos e a data da oportunidade.');
       const result = (await c.query('SELECT workflow.create_company_opportunity($1,$2::jsonb,$3) result',
