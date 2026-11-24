@@ -452,11 +452,10 @@ try {
     .fill("Segundo cadastro supervisionado");
   await signup.getByLabel("E-mail", { exact: true }).fill(secondEmail);
   await signup
-    .getByRole("button", { name: "Enviar solicitação", exact: true })
+    .getByRole("button", { name: "Solicitar cadastro", exact: true })
     .click();
   await signup
-    .getByRole("status")
-    .filter({ hasText: "receberá um link" })
+    .getByRole("heading", { name: "Solicitação recebida", exact: true })
     .waitFor();
   await rootPage
     .getByRole("button", { name: "Gestão de pessoas", exact: true })
