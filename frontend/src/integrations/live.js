@@ -815,8 +815,12 @@ function preparePeopleControls(doc,auditAvailable){
  copy('#pageGrants .pg-caption','Prévia local. As permissões efetivas são gerenciadas na conta em Pessoas e convites.');
 }
 
-function preparePeopleLive(auditAvailable){
+function preparePeopleLive(auditAvailable,registrationAvailable){
  preparePeopleControls(document,auditAvailable);
+ const requestsTab=document.getElementById('tabRequests');
+ if(requestsTab){requestsTab.hidden=!registrationAvailable;if(!registrationAvailable&&!document.getElementById('pageRequests')?.hidden&&typeof setTab==='function')setTab('tabPeople');}
+ const refreshHost=document.querySelector('#pageRequests .n-hero-panel .n-actions');
+ if(refreshHost&&!document.getElementById('adtis-refresh-registrations')){const button=accountEntry('Atualizar solicitações',()=>start(true));button.id='adtis-refresh-registrations';button.className='btn';refreshHost.prepend(button);}
  if(typeof syncTeamChoices==='function')syncTeamChoices();
  const b=document.getElementById('makeInvite');if(b)b.textContent='Criar convite real';
  const note=document.querySelector('#pageCreate .summary .smallnote');if(note)note.textContent='A emissão abre revisão com permissões oficiais, aprovação administrativa e confirmação de senha.';
@@ -2460,7 +2464,7 @@ async function start(reload){
   }
   else if(section==='people'){
    if(!acct)throw Error('Gestão de Pessoas requer permissão de leitura de contas.');
-   identityCompanies=companies;identityInvitationAccess=Boolean(invites);identityInvitations=list(invites?.items);applyPeople(acct,reg,teams,audit);preparePeopleLive(Boolean(audit));
+   identityCompanies=companies;identityInvitationAccess=Boolean(invites);identityInvitations=list(invites?.items);applyPeople(acct,reg,teams,audit);preparePeopleLive(Boolean(audit),Boolean(reg));
   }
   else if(section==='portfolio'){
    applyPortfolio(companies);
