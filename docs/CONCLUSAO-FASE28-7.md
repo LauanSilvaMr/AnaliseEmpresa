@@ -35,3 +35,6 @@ A consulta da carteira aceita filtros de município, setor, vertical declarada, 
 ### Incremento 053
 - Consulta da carteira com conjuntos materializados para avaliações e TRL, e CASE explícito para permissões globais; conserva escopo e regras anteriores. Benchmark 052: 100 empresas aprovadas, timeout em 1.000; reexecução necessária.
 - Histórico de revisões TRL com comparação apenas na mesma metodologia/versão, histórico de parceiros limitado à administração, XLSX via gerador existente, sem fórmulas. Teste de navegador mantém o contexto autenticado até a etapa do diretório.
+
+### Investigação do bloqueador de desempenho (053)
+Run 45419583756: 5/6 jobs aprovados; frontend integrado aprovado. Benchmark com 100 empresas: p95 carteira 735,21 ms, insights 574,87 ms, CSV 620,40 ms. A 1.000 empresas ocorreu SQLSTATE 57014 / statement timeout. O cenário de 10.000 não foi alcançado. A próxima execução registra o plano da consulta interna (não apenas o nó opaco da função), comparação direta JIT ligado/desligado, falhas e throughput por endpoint, mantendo 5 s e os volumes originais. Não se atribui causa raiz definitiva até obter o plano/medição.

@@ -9,7 +9,7 @@ const report={environment:{node:process.version,os:platform(),kernel:release(),c
 const save=()=>writeFileSync(artifactPath('intelligence-benchmark.json'),JSON.stringify(report,null,2));
 const stats=values=>{const s=[...values].sort((a,b)=>a-b),p=q=>Math.round(s[Math.ceil(q*s.length)-1]*100)/100;return {samples:s.length,p50:p(.5),p95:p(.95),p99:p(.99),min:s[0],max:s.at(-1)};};
 try{
- const {cookie}=await ctx.session('lsnADMIN');
+ const {cookie,digest}=await ctx.session('lsnADMIN');
  for(const count of [100,1000,10000]){
   const seed=performance.now();
   await ctx.root.query("INSERT INTO adtis.startup(id,external_id,name,sector,city) SELECT gen_random_uuid(),'bench-intel-'||i,'Empresa sintética '||i,'Benchmark','Município sintético' FROM generate_series(1,$1::int) i ON CONFLICT(external_id) DO NOTHING",[count]);
@@ -21,11 +21,38 @@ try{
   const endpoints=[['portfolio','/workflow/intelligence?sector=Benchmark',x=>{assert.equal(x.companies,count);assert.equal(x.opportunities.total,count*5);assert.equal(x.strategic.openNeeds,count);assert.equal(x.strategic.potentialPartners,count);}],['insights','/workflow/startups/'+sid+'/insights',x=>assert.equal(x.openNeeds,1)],['csv','/workflow/startups/'+sid+'/intelligence-export?kind=OPPORTUNITIES',x=>assert.equal(x.count,5)]];
   const row={companies:count,opportunities:count*5,needs:count,partnerRelationships:count,seedMs:Math.round(performance.now()-seed),endpoints:{}};
   report.scenarios.push(row);
+  // Capture the actual inner query, not only the opaque function call plan.
+  // These substitutions are fixed synthetic benchmark constants, never request data.
+  const definition=(await ctx.root.query("SELECT pg_get_functiondef('workflow.intelligence_portfolio(jsonb)'::regprocedure) def")).rows[0].def;
+  const start=definition.indexOf('RETURN (WITH base AS MATERIALIZED('),end=definition.indexOf(';\nEND',start);
+  assert.ok(start>=0&&end>start,'portfolio plan extraction');
+  const variables={today:"(now() AT TIME ZONE 'America/Fortaleza')::date",filters:"'{\"sector\":\"Benchmark\"}'::jsonb",sector_filter:"'Benchmark'::text",city_filter:"''::text",vertical_filter:"''::text",route_filter:"''::text",trl_filter:"''::text",category_filter:"''::text",priority_filter:"''::text",owner_filter:"''::text",stage_filter:"''::text",from_date:"NULL::date",to_date:"NULL::date",global_startup:"true",global_workflow:"true",global_eval:"true",global_doc:"true"};
+  const inner=definition.slice(start+'RETURN ('.length,end).slice(0,-1).replace(/'(?:''|[^'])*'|\b[a-z_][a-z_0-9]*\b/g,token=>Object.hasOwn(variables,token)?variables[token]:token);
+  const inspectPlan=async(jit,analyze)=>{
+   await ctx.root.query('BEGIN');
+   try{
+    await ctx.root.query('SET LOCAL ROLE app_migrator');
+    await ctx.root.query("SET LOCAL statement_timeout='5s'");
+    await ctx.root.query('SET LOCAL jit='+jit);
+    await ctx.root.query("SELECT set_config('adtis.actor_id','lsnADMIN',true),set_config('adtis.session_hash',$1,true)",[digest]);
+    const x=await ctx.root.query('EXPLAIN ('+(analyze?'ANALYZE,BUFFERS,':'')+'SETTINGS,FORMAT JSON) '+inner);
+    return x.rows[0]['QUERY PLAN'];
+   }catch(e){return {code:e.code,error:e.message};}finally{await ctx.root.query('ROLLBACK');}
+  };
+  row.plans={jitOn:await inspectPlan('on',false),jitOff:await inspectPlan('off',true)};
+  row.direct={};for(const jit of ['on','off']){
+   const start=performance.now();
+   try{await ctx.sql('lsnADMIN',digest,async c=>{await c.query('SET LOCAL jit='+jit);const x=await c.query("SELECT workflow.intelligence_portfolio($1::jsonb) data",[JSON.stringify({sector:'Benchmark'})]);assert.equal(x.rows[0].data.companies,count);});row.direct[jit]={ms:performance.now()-start};}catch(e){row.direct[jit]={ms:performance.now()-start,code:e.code,error:e.message};}
+  }
+  console.log('INTELLIGENCE_QUERY_DIAGNOSTICS',JSON.stringify({companies:count,direct:row.direct,planOn:row.plans.jitOn?.[0]?.JIT,planOff:row.plans.jitOff?.[0]?.['Execution Time'],planError:row.plans.jitOff?.error}));save();
   for(const [name,path,check] of endpoints){
    const hit=async()=>{const t=performance.now();const r=await ctx.request(path,{cookie,expected:200});check(r.json);return performance.now()-t;};
-   await hit();const values=[],cpu=process.cpuUsage(),mem=process.memoryUsage();
-   for(let j=0;j<3;j++)values.push(...await Promise.all(Array.from({length:4},hit)));
-   row.endpoints[name]={...stats(values),errorCount:0,nodeCpuMicros:process.cpuUsage(cpu),rssBefore:mem.rss,rssAfter:process.memoryUsage().rss};save();
+   const values=[],failures=[],cpu=process.cpuUsage(),mem=process.memoryUsage(),started=performance.now();
+   try{await hit();}catch(e){failures.push({phase:'warmup',message:e.message});}
+   if(!failures.length)for(let j=0;j<3;j++){const batch=await Promise.allSettled(Array.from({length:4},hit));for(const x of batch)if(x.status==='fulfilled')values.push(x.value);else failures.push({phase:'measured',message:x.reason.message});}
+   row.endpoints[name]={...(values.length?stats(values):{samples:0}),errorCount:failures.length,failures,throughputPerSecond:values.length/((performance.now()-started)/1000),nodeCpuMicros:process.cpuUsage(cpu),rssBefore:mem.rss,rssAfter:process.memoryUsage().rss};save();
+   console.log('INTELLIGENCE_ENDPOINT',JSON.stringify({companies:count,name,...row.endpoints[name]}));
+   assert.equal(failures.length,0,'benchmark '+name+' / '+count+' falhou');
   }
   const plan=await ctx.root.query("EXPLAIN (ANALYZE,BUFFERS,FORMAT JSON) SELECT id,stage FROM workflow.company_opportunity WHERE startup_id=$1 ORDER BY created_at DESC,id DESC LIMIT 100",[sid]);row.exampleQueryPlan=plan.rows[0]['QUERY PLAN'];save();
   console.log('INTELLIGENCE_BENCHMARK',JSON.stringify({companies:count,endpoints:row.endpoints}));
