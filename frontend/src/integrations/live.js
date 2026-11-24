@@ -2029,7 +2029,7 @@ function intelligenceFilter(rows,mode,city,sector,query){
  return rows.filter(r=>(mode==='all'||mode==='candidate'&&r.candidate||mode==='attention'&&r.alertState==='ATTENTION'||mode==='unpublished'&&r.score===null)&&(!city||intelligenceFold(r.city)===city)&&(!sector||intelligenceFold(r.sector)===sector)&&intelligenceFold([r.name,r.city,r.sector,r.route].join(' ')).includes(intelligenceFold(query)));
 }
 function intelligenceSummary(rows){
- const group=key=>{const map=new Map();for(const r of rows){const k=intelligenceFold(r[key]);const old=map.get(k);if(old)old.count++;else map.set(k,{key:k,label:r[key],count:1});}return [...map.values()].sort((a,b)=>b.count-a.count||a.label.localeCompare(b.label,'pt-BR'));};
+ const group=key=>{const map=new Map();for(const r of rows){const label=r[key]||'Não informada';const k=intelligenceFold(label);const old=map.get(k);if(old)old.count++;else map.set(k,{key:k,label,count:1});}return [...map.values()].sort((a,b)=>b.count-a.count||a.label.localeCompare(b.label,'pt-BR'));};
  return {total:rows.length,published:rows.filter(r=>r.score!==null).length,candidates:rows.filter(r=>r.candidate).length,attention:rows.filter(r=>r.alertState==='ATTENTION').length,unknown:rows.filter(r=>r.alertState==='UNKNOWN').length,cities:group('city'),sectors:group('sector'),verticals:group('vertical'),routes:group('route')};
 }
 function intelligenceRelationships(engagement,opportunities){
