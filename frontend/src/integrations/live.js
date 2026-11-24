@@ -235,9 +235,13 @@ function publishedRows(companies){
   responsible:s.responsible
  }));
 }
+function overviewRanking(companies,ranked){
+ const published=new Map(companies.filter(isPublished).map(s=>[s.id,s.disecPublished.evaluationId]));
+ return list(ranked).filter(r=>approved(r)&&published.has(r.startupId)&&published.get(r.startupId)===r.evaluationId&&Number.isInteger(r.position)&&r.position>0)
+  .slice(0,8).map(r=>({startupId:r.startupId,nome:r.name,indice:Number(r.score),position:r.position,methodVersion:r.methodVersion,variacao6m:null,trilhaId:(r.route||'').toLowerCase()}));
+}
 function makeOverview(companies,metrics,ranked){
  const pub=publishedRows(companies);
- const rankingScope=Array.isArray(ranked)?new Set(ranked.map(r=>r.startupId)):null;
  const months=new Map();
  for(const p of pub){
   const month=date(p.publicationAt).slice(0,7),val=p.pillars?.maturity;
@@ -268,10 +272,7 @@ function makeOverview(companies,metrics,ranked){
   .map(([mes,val])=>({mes,valores:val}));
  const pend=companies.flatMap(s=>list(s.pendingItems)
   .filter(p=>p.type==='APPROVAL').map(p=>({id:p.id,startup:s.name,concluidaEm:s.date})));
- const ranking=pub.filter(r=>!rankingScope||rankingScope.has(r.startupId)).sort((a,b)=>n(b.score)-n(a.score)).slice(0,8).map(r=>({
-  startupId:r.startupId,nome:r.name,indice:Number(r.score),variacao6m:null,
-  trilhaId:(r.route||'').toLowerCase()
- }));
+ const ranking=overviewRanking(companies,ranked);
  return {
   versao:'1.0',meta:70,indicadores:{
    startups:{valor:companies.length,variacao:null},emAnalise:n(metrics?.inProgress),

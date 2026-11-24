@@ -203,7 +203,7 @@ const pendAbertas=(dados.avaliacoesPendentes||[]).filter(a=>!S.resolvidas.includ
 const kpi={startups:st.valor,startupsPill:num(st.variacao)?seta(st.variacao):'—',emAnalise:ind.emAnalise,analisePill:ind.emAnalise+' na fila',indice:im.valor??'—',indicePill:num(im.variacao)?seta(im.variacao)+' pts':'—',pend:pendAbertas};
 const hero={publicadas:ind.publicadas,total:st.valor,pct:st.valor?Math.round(ind.publicadas/st.valor*100):0,meta:ind.metaPublicadas??'—'};
 const tm={};trl.forEach(t=>{tm[t.id]=t;});
-const ranking=(dados.ranking||[]).slice(0,5).map((r,i)=>{const t=tm[r.trilhaId]||{nome:r.trilhaId||'',cor:'#14574b'},v=r.variacao6m;return {pos:i+1,nome:r.nome,indice:r.indice,varTxt:num(v)?seta(v):'—',varCor:v>=0?'#14574b':'#94560f',trilha:t.nome,trilhaBg:t.cor+'33',trilhaFg:'#0d2925'};});
+const ranking=(dados.ranking||[]).slice(0,5).map((r,i)=>{const t=tm[r.trilhaId]||{nome:r.trilhaId||'',cor:'#14574b'},v=r.variacao6m;return {pos:real?(r.position??'—'):i+1,nome:r.nome,indice:r.indice,varTxt:num(v)?seta(v):'—',varCor:v>=0?'#14574b':'#94560f',trilha:t.nome,trilhaBg:t.cor+'33',trilhaFg:'#0d2925'};});
 
 // ---------- ONDE AGIR PRIMEIRO: tudo vem do motor (função pura)
 const acoes=MOTOR.analisarOndeAgir(dados,R,{resolvidas:S.resolvidas,dispensadas:disp});

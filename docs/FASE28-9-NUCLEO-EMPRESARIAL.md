@@ -25,3 +25,5 @@ Não confundir a homologação de 3bc676c com validação desta alteração. For
 - O ambiente autenticado não apresenta o controle de restauração da demonstração no acompanhamento; atualização da carteira consulta o servidor. O controle de redefinição da demonstração da Visão Geral é ocultado na projeção real.
 - Verificação parcial: cenários isolados em JavaScript de calendário, publicação, analistas e projeção de perfil. A suite completa Node/PostgreSQL/Playwright não foi executada neste ambiente. As execuções Actions anteriores concluíram com falha e não forneceram etapas/logs acessíveis. Não declarar aprovação remota ou homologação integral.
 - Sem alterações em HTML/CSS, migrações, sistema-filho ou infraestrutura de produção. A confirmação visual em navegador, cadastro até reavaliação com banco real e configuração da hospedagem continuam obrigatórias.
+
+- Visão Geral: o ranking resumido não recalcula posições nem compara versões por conta própria; utiliza registros publicados retornados pela API de ranking, conferindo o identificador da avaliação com o último resultado publicado da empresa. A posição exibida corresponde à versão metodológica.
