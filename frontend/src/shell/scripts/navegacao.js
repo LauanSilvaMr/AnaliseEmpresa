@@ -23,6 +23,10 @@
     pessoas.hidden = view !== 'pessoas';
     ranking.hidden = view !== 'ranking';
     acompanhamento.hidden = view !== 'acompanhamento';
+    // Each selected panel obtains a fresh authorized server projection.
+    if(view==='visao'&&window.ADTIS_LIVE&&window.ADTIS_BRIDGE_STATUS==='ready')window.adtisApiReal?.refresh();
+    if(view==='analises')window.adtisAtualizarAnalises?.();
+    if(view==='pessoas')window.adtisAtualizarPessoas?.();
     if(view==='ranking' && window.adtisAtualizarRanking)window.adtisAtualizarRanking();
     if(view==='acompanhamento' && window.adtisAtualizarAcompanhamento)window.adtisAtualizarAcompanhamento();
     document.querySelectorAll('.adtis-navigation [data-adtis-view]').forEach(function(a){
