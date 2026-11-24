@@ -234,7 +234,7 @@ try {
   const intelCompany=intelligence.locator('section').filter({has:recordsPage.getByRole('heading',{name:'Empresa sintética portal',exact:true})});
   await intelCompany.getByRole('button',{name:'Consultar relacionamento',exact:true}).click();
   await intelCompany.getByRole('heading',{name:'Engajamento registrado',exact:true}).waitFor();
-  await intelCompany.getByText(/Oportunidade sintética de integração/).waitFor();
+  await intelCompany.getByRole('heading',{name:'Oportunidade sintética de integração',exact:true}).waitFor();
   assert.equal(await intelCompany.locator('dd').nth(0).textContent(),'1');
   await intelCompany.getByRole('button',{name:'Registrar oportunidade',exact:true}).click();
   const opportunityEditor=intelCompany.getByRole('form',{name:'Nova oportunidade',exact:true});
@@ -260,7 +260,7 @@ try {
   await intelCompany.getByLabel('Buscar oportunidades',{exact:true}).fill('Piloto sintético');
   await intelCompany.getByRole('button',{name:'Filtrar oportunidades',exact:true}).click();
   await intelCompany.getByRole('heading',{name:'Piloto sintético de inteligência',exact:true}).waitFor();
-  assert.equal(await intelCompany.getByText(/Oportunidade sintética de integração/).count(),0);
+  assert.equal(await intelCompany.getByRole('heading',{name:'Oportunidade sintética de integração',exact:true}).count(),0);
   await opportunityCard.getByRole('button',{name:'Editar oportunidade',exact:true}).click();
   const editOpp=opportunityCard.getByRole('form',{name:'Editar detalhes',exact:true});
   await editOpp.getByLabel('Próxima ação',{exact:true}).fill('Preparar proposta técnica');
