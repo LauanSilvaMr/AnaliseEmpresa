@@ -340,7 +340,7 @@ export async function handleV2({
                 )
               ).rows
             : [],
-          results: can("enterprise.results.read") ? (await c.query("SELECT id,snapshot,published_at FROM workflow.result_release WHERE startup_id=$1 ORDER BY published_at DESC",[id])).rows : [],
+          results: can("enterprise.results.read") ? (await c.query("SELECT id,snapshot,published_at FROM workflow.result_release WHERE startup_id=$1 ORDER BY published_at DESC,id DESC",[id])).rows : [],
           members: can("enterprise.collaborator.manage") ? (await c.query("SELECT identity.company_members($1) data",[id])).rows[0].data : [],
           documents: documentRows.slice(0,100),
           documentOffset: offset,

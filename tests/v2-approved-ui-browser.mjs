@@ -697,6 +697,11 @@ try {
   assert.ok(!internalSearch.items.some(x=>x.id===companyB));
   const recordSearch=(await ctx.request('/search?q=Atividade+sintetica+da+central&kind=task',{cookie,expected:200})).json;
   assert.ok(recordSearch.items.some(x=>x.startup_id===companyA&&x.kind==='task'));
+  const scopedSearch=(await ctx.request('/search?q=empresa&kind=company',{cookie:profileAnalyst.cookie,expected:200})).json;
+  assert.ok(scopedSearch.items.some(x=>x.id===companyA));
+  assert.ok(!scopedSearch.items.some(x=>x.id===companyB));
+  const scopedForeign=(await ctx.request('/search?q='+companyB+'&kind=company',{cookie:profileAnalyst.cookie,expected:200})).json;
+  assert.equal(scopedForeign.items.length,0);
   await ctx.request('/search?q=empresa',{cookie:enterprise.cookie,expected:403});
   await ctx.request('/search?q=empresa&offset=1',{cookie,expected:400});
   await home.getByRole('searchbox',{name:'Buscar',exact:true}).fill('empresa sintetica perfil');

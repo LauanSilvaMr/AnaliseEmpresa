@@ -46,3 +46,15 @@ test('portal notification destinations are authorized for the selected company a
  assert.equal(portalNotificationTab({kind:'account'},s),null);
  assert.equal(accountDownload('file-id','slot'),'/api/files/file-id?account=slot');
 });
+
+import {portalOverviewSummary} from '../frontend/src/portal/portal.js';
+test('portal overview uses only current authorized published classification and actionable records',()=>{
+ const id='a',session={activeContext:{type:'ENTERPRISE',startupId:id},capabilities:['enterprise.results.read','enterprise.workflow.read','enterprise.document.read'].map(action=>({action,context:'ENTERPRISE',scope:{type:'STARTUP',id}}))};
+ const data={company:{id},results:[{published_at:'2026-11-21T00:00:00Z',snapshot:{route:'Converter',score:60}},{published_at:'2026-11-20T00:00:00Z',snapshot:{route:'Nutrir',score:10}}],plans:[{route:'Nutrir',state:'ACTIVE',tasks:[{id:'t',state:'OPEN',due_at:'2026-11-20T00:00:00Z'},{id:'done',state:'DONE',due_at:'2026-11-20T00:00:00Z'}]}],documents:[{state:'CORRECTION'},{state:'APPROVED'}]};
+ const result=portalOverviewSummary(session,data,Date.parse('2026-11-24T00:00:00Z'));
+ assert.equal(result.route,'Converter');assert.equal(result.score,60);assert.equal(result.overdueTasks,1);assert.equal(result.pendingDocuments,1);
+ assert.equal(portalOverviewSummary(session,{...data,results:[]}).route,null);
+ assert.equal(portalOverviewSummary({...session,capabilities:[]},data).route,null);
+ assert.equal(portalOverviewSummary(session,{...data,company:{id:'b'}}),null);
+ assert.equal(portalOverviewSummary(session,{...data,results:[{published_at:'2026-11-21T00:00:00Z',snapshot:{route:'Em avaliação',score:48}}]}).route,null);
+});

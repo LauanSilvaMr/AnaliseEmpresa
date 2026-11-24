@@ -19,6 +19,21 @@ export function portalNotificationTab(n,session){
 export function accountDownload(id,slot){
  return '/api/files/'+encodeURIComponent(id)+'?account='+encodeURIComponent(slot||'legacy');
 }
+// Only released results belonging to the active authorized company inform the overview.
+export function portalOverviewSummary(session,data,now=Date.now()){
+ const id=session?.activeContext?.startupId;
+ if(session?.activeContext?.type!=='ENTERPRISE'||!id||data?.company?.id!==id)return null;
+ const allowed=action=>canCompany(session,action,id);
+ const releases=allowed('enterprise.results.read')?rows(data.results).filter(r=>Number.isFinite(Date.parse(r.published_at))).slice().sort((a,b)=>Date.parse(b.published_at)-Date.parse(a.published_at)||String(b.id??'').localeCompare(String(a.id??''))):[];
+ const release=releases[0],snapshot=release?.snapshot||{},result=snapshot.result||snapshot;
+ const candidate=result.status??result.route??snapshot.route;
+ const route=['Converter','Desenvolver','Conectar','Nutrir'].includes(candidate)?candidate:null;
+ const value=result.final??result.score??snapshot.score;
+ const score=route&&typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=100?value:null;
+ const tasks=allowed('enterprise.workflow.read')?rows(data.plans).filter(p=>p.state==='ACTIVE').flatMap(p=>rows(p.tasks)).filter(t=>['OPEN','DOING','WAITING_EVIDENCE','REVIEW'].includes(t.state)):[];
+ const documents=allowed('enterprise.document.read')?rows(data.documents).filter(d=>['REQUESTED','CORRECTION','REJECTED'].includes(d.state)):[];
+ return {route,score,publishedAt:route?release.published_at:null,hasResultAccess:allowed('enterprise.results.read'),pendingDocuments:documents.length,openTasks:tasks.length,overdueTasks:tasks.filter(t=>Number.isFinite(Date.parse(t.due_at))&&Date.parse(t.due_at)<now).length};
+}
 export function documentActions(d,allowed){
  if(!allowed||!['REQUESTED','REJECTED','CORRECTION'].includes(d?.state))return [];
  return rows(d.evidence).length?['upload','SENT']:['upload'];
@@ -70,7 +85,19 @@ if(typeof document!=='undefined'){
   const p=panel('Acompanhamento da empresa'),g=node('div',undefined,'grid');
   const metrics=[['Resultados publicados',rows(portal.results).length,'enterprise.results.read'],['Documentos solicitados',portal.documentCount??rows(portal.documents).length,'enterprise.document.read'],['Planos de desenvolvimento',rows(portal.plans).length,'enterprise.workflow.read']];
   for(const [name,n,permission] of metrics){if(!can(permission))continue;const m=node('div',undefined,'metric');m.append(node('strong',n),node('small',name));g.append(m);}p.append(g);if(!g.children.length)empty(p,'Nenhum indicador disponível para suas permissões.');
-  const next=panel('Seu ambiente de trabalho');next.append(node('p','Os dados apresentados neste portal pertencem à empresa selecionada e respeitam as autorizações concedidas. Utilize o menu para consultar resultados, documentos e atividades.'));
+  const summary=portalOverviewSummary(session,portal);
+  if(summary?.hasResultAccess){
+   const released=panel('Classificação DISEC publicada');
+   if(summary.route){
+    released.append(node('h3',summary.route),node('p','Publicação: '+fmt(summary.publishedAt)+(summary.score===null?'':' · Nota '+summary.score)));
+    const guidance={Converter:'Consulte os encaminhamentos formalizados pela equipe para negociações, pilotos e parcerias.',Desenvolver:'Acompanhe os planos e metas autorizados para fortalecer as capacidades da empresa.',Conectar:'Consulte os encaminhamentos e conexões compartilhados pela equipe.',Nutrir:'Acompanhe as orientações e atividades de desenvolvimento inicial.'};
+    released.append(node('p',guidance[summary.route]),button('Consultar resultados publicados',async()=>{tab='results';await render();}));
+   }else empty(released,'Nenhuma classificação oficial publicada está disponível.');
+  }
+  const next=panel('Próximos passos');
+  if(summary&&can('enterprise.document.read')){const a=item(next,'Documentos que exigem ação',summary.pendingDocuments+' na página consultada');a.append(button('Consultar documentos',async()=>{tab='documents';await render();}));}
+  if(summary&&can('enterprise.workflow.read')){const a=item(next,'Atividades dos planos ativos',summary.openTasks+' em aberto · '+summary.overdueTasks+' vencida(s) nos planos exibidos');a.append(button('Consultar planos e atividades',async()=>{tab='plans';await render();}));}
+  if(!can('enterprise.document.read')&&!can('enterprise.workflow.read'))empty(next,'Nenhuma ação operacional disponível para suas permissões.');
  }
  async function renderProfile(){
   const p=panel('Dados empresariais');if(!can('enterprise.profile.read')&&!can('enterprise.fields.read'))return empty(p,'Seu perfil não possui acesso aos dados empresariais.');
