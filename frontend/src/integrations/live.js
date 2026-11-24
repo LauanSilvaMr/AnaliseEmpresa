@@ -111,7 +111,9 @@ function veil(title,detail,signIn=false){
    const button=form.querySelector('button'),error=form.querySelector('#adtis-login-error');
    button.disabled=true;error.textContent='';
    try {
-    await request('/api/auth/login',{method:'POST',body:{username:form.username.value,password:form.password.value}});
+    const slot=crypto.randomUUID().replace(/-/g,'');
+    await request('/api/auth/login',{method:'POST',headers:{'X-ADTIS-Account':slot},body:{username:form.username.value,password:form.password.value}});
+    persistAccountSlot(slot);
     location.reload();
    } catch(ex){error.textContent=ex.message;button.disabled=false;}
   };
@@ -2426,7 +2428,10 @@ async function start(reload){
   const s=await request('/api/session');
   if(!s?.actor)throw Error('Sessão inválida.');
   session=s;live=true;window.ADTIS_LIVE=true;
-  if(s.activeContext&&s.activeContext.type!=='INTERNAL'){location.replace('/pages/portal-empresa.html');return;}
+  if(s.activeContext&&s.activeContext.type!=='INTERNAL'){
+   if(root){location.replace('/pages/portal-empresa.html');return;}
+   throw Object.assign(Error('Este painel exige um contexto interno autorizado.'),{status:403});
+  }
   if(section==='people')try{sessionStorage.removeItem('adtis-2-superadmin-v13-demo-session');}catch{}
   // Fatal failures do not fall back to fictional records.
   const reads=sourcesFor(section);
@@ -2475,6 +2480,7 @@ async function start(reload){
   window.ADTIS_BRIDGE_STATUS='ready';
  } catch(e){
   window.ADTIS_BRIDGE_STATUS='error';
+  if(section==='people'&&live){identityCompanies=[];identityInvitations=[];identityInvitationAccess=false;applyPeople({items:[]},null,null,null);}
   if(e.status===401){
    window.ADTIS_BRIDGE_STATUS='login';
    veil('Identifique-se',root?'Entre com a sua conta autorizada para acessar dados reais.':'Entre pela página principal do ADTIS 2.0.',root);
@@ -2487,5 +2493,9 @@ async function start(reload){
   }
  } finally {loading=false;}
 }
+window.addEventListener?.('adtis:authorization-changed',()=>{
+ if(root){for(const frame of document.querySelectorAll('iframe')){try{frame.contentWindow?.dispatchEvent(new frame.contentWindow.CustomEvent('adtis:authorization-changed'));}catch{}}}
+ start(true);
+});
 start();
 })();
