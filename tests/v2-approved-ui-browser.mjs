@@ -209,7 +209,12 @@ try {
   await internal.addCookies([{name:'adtis_session',value:token,url:ctx.origin,httpOnly:true,sameSite:'Strict'}]);
   const home=await internal.newPage();await home.goto(ctx.origin+'/');
   await home.waitForFunction(()=>window.ADTIS_BRIDGE_STATUS==='ready');
-  await home.route('**/api/registry/cep',route=>route.fulfill({json:{postalCode:'60000-000',city:'Fortaleza',state:'CE',street:'Rua sintética',source:'ViaCEP'}}));
+  let cepCalls=0;
+  await home.route('**/api/registry/cep',route=>{
+    cepCalls++;
+    const cep=route.request().postDataJSON().cep;
+    return route.fulfill({json:{postalCode:cep==='70000000'?'70000-000':'60000-000',city:cep==='70000000'?'Brasília':'Fortaleza',state:cep==='70000000'?'DF':'CE',street:'Rua sintética',source:'ViaCEP'}});
+  });
   await home.locator('#adtis-home-add-btn').click();
   let cnpjCalls=0;
   await home.route('**/api/registry/cnpj',async route=>{
@@ -240,10 +245,15 @@ try {
   assert.equal(await home.locator('#adtis-registry-address').inputValue(),'');
   assert.equal(await home.locator('#adtis-new-name').inputValue(),'Nome manual');
   await home.locator('#adtis-registry-cep').fill('60000-000');
-  await home.getByRole('button',{name:'Consultar CEP',exact:true}).click();
-  await home.getByRole('button',{name:'Aplicar sugestões aos campos vazios'}).click();
+  await home.waitForFunction(()=>document.querySelector('#adtis-registry-uf').value==='CE');
+  assert.equal(cepCalls,1,'CEP completo consulta automaticamente');
   assert.equal(await home.locator('#adtis-new-city').inputValue(),'Sobral');
   assert.equal(await home.locator('#adtis-registry-uf').inputValue(),'CE');
+  assert.equal(await home.locator('#adtis-registry-address').inputValue(),'');
+  await home.locator('#adtis-registry-cep').fill('70000-000');
+  await home.waitForFunction(()=>document.querySelector('#adtis-registry-uf').value==='DF');
+  assert.equal(cepCalls,2);
+  assert.equal(await home.locator('#adtis-new-city').inputValue(),'Sobral');
   assert.equal(await home.locator('#adtis-registry-address').inputValue(),'');
   assert.equal(await home.locator('#adtis-save-draft').isVisible(),false);
   home.once('dialog',d=>d.accept());await home.locator('#adtis-add-close').click();

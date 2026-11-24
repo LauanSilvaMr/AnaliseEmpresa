@@ -77,7 +77,7 @@ function mountRegistry(){
  var wrap=document.createElement('div');wrap.id='adtis-registry-assist';wrap.className='adtis-wizard-field';wrap.style.gridColumn='1/-1';
  var make=function(tag,text){var el=document.createElement(tag);if(text)el.textContent=text;return el};
  var title=make('strong','Identificação e endereço complementar');wrap.append(title);
- var desc=make('p','Informe um CNPJ válido para consultar os dados automaticamente. Revise as informações antes de salvar.');desc.style.margin='6px 0';wrap.append(desc);
+ var desc=make('p','Informe um CNPJ ou CEP válido para consultar os dados automaticamente. Revise as informações antes de salvar.');desc.style.margin='6px 0';wrap.append(desc);
  var field=function(id,label,max){var box=make('div');box.className='adtis-wizard-field';var lab=make('label',label);lab.htmlFor=id;var input=make('input');input.id=id;input.maxLength=max;box.append(lab,input);wrap.append(box);return input};
  var legal=field('adtis-registry-legal','Razão social',160),cep=field('adtis-registry-cep','CEP',9),uf=field('adtis-registry-uf','UF',2),address=field('adtis-registry-address','Endereço completo',300);
  cep.inputMode='numeric';cep.pattern='[0-9]{5}-?[0-9]{3}';uf.pattern='[A-Z]{2}';uf.addEventListener('input',function(){uf.value=uf.value.toUpperCase()});
@@ -85,7 +85,20 @@ function mountRegistry(){
  var status=make('p');status.id='adtis-registry-status';status.setAttribute('role','status');status.style.cssText='overflow-wrap:anywhere;margin:8px 0';
  var apply=make('button','Aplicar sugestões aos campos vazios');apply.type='button';apply.id='adtis-registry-apply';apply.hidden=true;
  var result=null,fingerprint=null,lookupTimer=null,activeLookup=null,runCnpj=null,currentCnpj='';
- var autoValues=new Map(),applying=false;
+ var autoValues=new Map(),cepValues=new Map(),applying=false;
+ var cepTimer=null,cepController=null,cepRevision=0,currentCep='',cepButton=null;
+ var cepStatus=make('p');cepStatus.id='adtis-cep-status';cepStatus.setAttribute('role','status');
+ cepStatus.style.cssText='overflow-wrap:anywhere;margin:8px 0';cepStatus.hidden=true;
+ function showCep(message){cepStatus.textContent=message;cepStatus.hidden=!message}
+ function cancelCep(){
+  clearTimeout(cepTimer);cepTimer=null;cepRevision++;
+  if(cepController)cepController.abort();cepController=null;
+  if(cepButton)cepButton.disabled=false;
+  showCep('');
+ }
+ function clearCepValues(){
+  cepValues.forEach(function(value,el){if(el.value===value)el.value=''});cepValues.clear();
+ }
  function validCnpj(value){
   if(!/^\d{14}$/.test(value)||/^(\d)\1{13}$/.test(value))return false;
   function digit(part,weights){var sum=[...part].reduce(function(n,c,i){return n+Number(c)*weights[i]},0),r=sum%11;return r<2?0:11-r}
@@ -97,12 +110,12 @@ function mountRegistry(){
   lookupEpoch++;result=null;fingerprint=null;apply.hidden=true;status.textContent='';
  }
  function clear(){
-  invalidate();lookupToken=null;lookupDocument='';
+  invalidate();cancelCep();clearCepValues();lookupToken=null;lookupDocument='';
   autoValues.forEach(function(value,el){if(el.value===value)el.value=''});
-  autoValues.clear();updateSummary();brandUpdate();
+  autoValues.clear();currentCep=cep.value.replace(/\D/g,'');updateSummary();brandUpdate();
  }
  [legal,city,uf,cep,address,$('adtis-new-name')].filter(Boolean).forEach(function(el){
-  el.addEventListener('input',function(){if(!applying)autoValues.delete(el)});
+  el.addEventListener('input',function(){if(!applying){autoValues.delete(el);cepValues.delete(el)}});
  });
  cnpj.addEventListener('input',function(){
   var digits=cnpj.value.replace(/\D/g,'');
@@ -116,8 +129,43 @@ function mountRegistry(){
    if(epoch===lookupEpoch&&$('adtis-add-dialog').open&&cnpj.value.replace(/\D/g,'')===digits)runCnpj?.();
   },400);
  });
- cep.addEventListener('input',function(){if(!applying&&fingerprint?.kind==='cep')invalidate()});
- $('adtis-add-form').addEventListener('reset',function(){currentCnpj='';clear()});
+ async function consultCep(){
+  var digits=cep.value.replace(/\D/g,'');
+  if(!allowed||!$('adtis-add-dialog').open)return;
+  cancelCep();
+  if(digits.length!==8){showCep('Informe um CEP de oito dígitos.');return}
+  var controller=new AbortController(),revision=cepRevision;cepController=controller;
+  cepButton.disabled=true;showCep('Consultando CEP…');
+  try{
+   var data=await window.adtisApiReal.request('/api/registry/cep',{method:'POST',signal:controller.signal,body:{cep:digits}});
+   if(revision!==cepRevision||controller.signal.aborted||!$('adtis-add-dialog').open||cep.value.replace(/\D/g,'')!==digits)return;
+   if(!data||typeof data.city!=='string'||typeof data.state!=='string')throw Error('Resposta de CEP inválida.');
+   applying=true;
+   try{[[city,data.city],[uf,data.state]].forEach(function(pair){
+    var el=pair[0],value=pair[1].trim();
+    if(!el.value.trim()&&value){
+     el.value=el.maxLength>0?value.slice(0,el.maxLength):value;
+     cepValues.set(el,el.value);
+     el.dispatchEvent(new Event('input',{bubbles:true}));
+    }
+   })}finally{applying=false}
+   showCep('CEP consultado. '+[data.source,data.street,data.neighborhood,data.city,data.state].filter(Boolean).join(' · ')+'. Confira o endereço completo e informe o número do imóvel.');
+  }catch(e){
+   if(revision===cepRevision&&!controller.signal.aborted)showCep((e.message||'Consulta de CEP indisponível.')+' Continue com o preenchimento manual.');
+  }finally{if(cepController===controller){cepController=null;cepButton.disabled=false}}
+ }
+ cep.addEventListener('input',function(){
+  var digits=cep.value.replace(/\D/g,'');
+  if(applying){currentCep=digits;return}
+  if(digits===currentCep)return;
+  currentCep=digits;cancelCep();clearCepValues();
+  [city,uf,address].forEach(function(el){
+   if(autoValues.has(el)){if(el.value===autoValues.get(el))el.value='';autoValues.delete(el)}
+  });
+  updateSummary();
+  if(allowed&&digits.length===8)cepTimer=setTimeout(consultCep,400);
+ });
+ $('adtis-add-form').addEventListener('reset',function(){currentCnpj='';clear();currentCep=''});
  if(allowed){
   var searchBox=make('div');searchBox.className='adtis-wizard-field';
   var searchLabel=make('label','Localizar empresa por nome');searchLabel.htmlFor='adtis-registry-query';
@@ -177,13 +225,18 @@ function mountRegistry(){
    }
    btn.onclick=consult;if(kind==='cnpj')runCnpj=consult;return btn;
   };
-  controls.append(lookup('cnpj'),lookup('cep'),apply);
+  cepButton=make('button','Consultar CEP');cepButton.type='button';cepButton.onclick=consultCep;
+  controls.append(lookup('cnpj'),cepButton,apply);
   apply.onclick=function(){
    if(!result||!fingerprint)return;
    var kind=fingerprint.kind,input=kind==='cnpj'?cnpj:cep;
    if(input.value.replace(/\D/g,'')!==fingerprint.digits){invalidate();return}
    var pairs=[[legal,result.legalName],[city,result.city],[uf,result.state],[cep,result.postalCode],[address,result.address]];
-   if(kind==='cnpj')pairs.push([$('adtis-new-name'),result.tradeName||result.legalName]);
+   if(kind==='cnpj'){
+    pairs.push([$('adtis-new-name'),result.tradeName||result.legalName]);
+    var enteredCep=cep.value.replace(/\D/g,''),sourceCep=String(result.postalCode||'').replace(/\D/g,'');
+    if(enteredCep&&enteredCep!==sourceCep)pairs=pairs.filter(function(pair){return ![city,uf,cep,address].includes(pair[0])});
+   }
    else pairs=pairs.filter(function(p){return p[0]!==address});
    applying=true;
    try{pairs.forEach(function(pair){
@@ -200,7 +253,7 @@ function mountRegistry(){
     '. Confira as informações antes de salvar.';
   };
  }
- wrap.append(controls,status);city.closest('.adtis-wizard-field').after(wrap);
+ wrap.append(controls,status,cepStatus);city.closest('.adtis-wizard-field').after(wrap);
  // Real customer data is never persisted by the old demo draft mechanisms.
  for(var id of ['adtis-save-draft','adtis-load-draft']){var el=$(id);if(el)el.hidden=true;}
 }
