@@ -132,8 +132,9 @@ try {
   await ep.getByRole('heading',{name:'Empresa sintética perfil atualizado',exact:true}).waitFor();
   const saved=(await ctx.root.query("SELECT name FROM adtis.startup WHERE id=$1",[companyA])).rows[0];
   assert.equal(saved.name,'Empresa sintética perfil atualizado');
+  await ep.waitForFunction(()=>document.body.dataset.portalState==='ready'&&!document.querySelector('[data-tab=messages]').disabled);
   await ep.getByRole('button',{name:'Mensagens',exact:true}).click();
-  await ep.locator('textarea').fill('Mensagem sintética pelo portal');
+  await ep.getByRole('textbox',{name:'Mensagem',exact:true}).fill('Mensagem sintética pelo portal');
   await ep.getByRole('button',{name:'Enviar mensagem'}).click();
   await ep.getByText('Mensagem sintética pelo portal',{exact:true}).waitFor();
   const stored=await ctx.request('/workflow/startups/'+companyA+'/messages',{cookie,expected:200});
