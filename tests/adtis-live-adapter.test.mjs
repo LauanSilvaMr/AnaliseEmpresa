@@ -7,7 +7,7 @@ const source = await readFile(new URL('../frontend/src/integrations/live.js', im
 const marker = /\nstart\(\);\s*\}\)\(\);\s*$/;
 assert.match(source, marker, 'test harness must not execute the HTTP bootstrap');
 const testSource = source.replace(marker, `
-window.__adtisBridgeTest = { companyFromHash: typeof companyFromHash === 'function' ? companyFromHash : null, optional, applyRanking, applyPortfolio, blockSyntheticWrites, verticalOf: typeof verticalOf === 'function' ? verticalOf : null, sourcesFor: typeof sourcesFor === 'function' ? sourcesFor : null, emptyReal, projectRegistrations: typeof projectRegistrations === 'function' ? projectRegistrations : null, identityPayload: typeof identityPayload === 'function' ? identityPayload : null, teamChange: typeof teamChange === 'function' ? teamChange : null, loadAccounts: typeof loadAccounts === 'function' ? loadAccounts : null, disecPayload: typeof disecPayload === 'function' ? disecPayload : null, analysisProjection: typeof analysisProjection === 'function' ? analysisProjection : null, analysisOperations: typeof analysisOperations === 'function' ? analysisOperations : null, projectWorkflow: typeof projectWorkflow === 'function' ? projectWorkflow : null, workflowChange: typeof workflowChange === 'function' ? workflowChange : null, projectPublishedHistory: typeof projectPublishedHistory === 'function' ? projectPublishedHistory : null, applyPeople, accountActionRequest, registrationDecision, invitationActionRequest, invitationOperations, searchCompanies, revisionOperations, analysisRecordActions, startupStage, disecHistorySummary, makeOverview, workQueue, filterWorkQueue, institutionalAccess, institutionalRecords, filterInstitutionalRecords, captureTabs, captureRows, captureFilter, intelligenceAccess, intelligenceRows, intelligenceFilter, intelligenceSummary, intelligenceRecommendation, startupPayload, preparePeopleControls, intelligenceRelationships, analysisCan, captureTransitions, captureAdmissionActions, captureAdmissionRequest, captureSurveyFields, workTaskModel, workTaskCreate, internalNotesModel, internalNoteRequest, agendaCalendar, agendaCreate, agendaUpdate, documentCreate:typeof documentCreate==='function'?documentCreate:null, documentOperations:typeof documentOperations==='function'?documentOperations:null, documentDecision:typeof documentDecision==='function'?documentDecision:null, documentEvidenceHistory:typeof documentEvidenceHistory==='function'?documentEvidenceHistory:null, documentValidityDate:typeof documentValidityDate==='function'?documentValidityDate:null, canRenew:typeof canRenew==='function'?canRenew:null, documentRenew:typeof documentRenew==='function'?documentRenew:null };
+window.__adtisBridgeTest = { request, activateForMutationTest:()=>{live=true;session={actor:{id:'synthetic'},activeContext:{type:'INTERNAL'}};}, companyFromHash: typeof companyFromHash === 'function' ? companyFromHash : null, optional, applyRanking, applyPortfolio, blockSyntheticWrites, verticalOf: typeof verticalOf === 'function' ? verticalOf : null, sourcesFor: typeof sourcesFor === 'function' ? sourcesFor : null, emptyReal, projectRegistrations: typeof projectRegistrations === 'function' ? projectRegistrations : null, identityPayload: typeof identityPayload === 'function' ? identityPayload : null, teamChange: typeof teamChange === 'function' ? teamChange : null, loadAccounts: typeof loadAccounts === 'function' ? loadAccounts : null, disecPayload: typeof disecPayload === 'function' ? disecPayload : null, analysisProjection: typeof analysisProjection === 'function' ? analysisProjection : null, analysisOperations: typeof analysisOperations === 'function' ? analysisOperations : null, projectWorkflow: typeof projectWorkflow === 'function' ? projectWorkflow : null, workflowChange: typeof workflowChange === 'function' ? workflowChange : null, projectPublishedHistory: typeof projectPublishedHistory === 'function' ? projectPublishedHistory : null, applyPeople, accountActionRequest, registrationDecision, invitationActionRequest, invitationOperations, searchCompanies, revisionOperations, analysisRecordActions, startupStage, disecHistorySummary, makeOverview, workQueue, filterWorkQueue, institutionalAccess, institutionalRecords, filterInstitutionalRecords, captureTabs, captureRows, captureFilter, intelligenceAccess, intelligenceRows, intelligenceFilter, intelligenceSummary, intelligenceRecommendation, startupPayload, preparePeopleControls, intelligenceRelationships, analysisCan, captureTransitions, captureAdmissionActions, captureAdmissionRequest, captureSurveyFields, workTaskModel, workTaskCreate, internalNotesModel, internalNoteRequest, agendaCalendar, agendaCreate, agendaUpdate, documentCreate:typeof documentCreate==='function'?documentCreate:null, documentOperations:typeof documentOperations==='function'?documentOperations:null, documentDecision:typeof documentDecision==='function'?documentDecision:null, documentEvidenceHistory:typeof documentEvidenceHistory==='function'?documentEvidenceHistory:null, documentValidityDate:typeof documentValidityDate==='function'?documentValidityDate:null, canRenew:typeof canRenew==='function'?canRenew:null, documentRenew:typeof documentRenew==='function'?documentRenew:null };
 })();`);
 
 function bridge({ status = 200, pathname = '/', onEvent } = {}) {
@@ -732,4 +732,32 @@ test('portfolio bootstrap handles malformed deep links without aborting the init
  let general=0,opened=0;
  new Script(fragment).runInContext(createContext({location:{hash:'#empresa/%ZZ'},company:()=>null,openCompany:()=>opened++,renderGeneral:()=>general++}));
  assert.equal(general,1);assert.equal(opened,0);
+});
+
+test('committed business writes notify same-origin shell without transmitting records; rejected operations do not', async()=>{
+ const {api,state}=bridge({pathname:'/pages/analises.html'});
+ const sent=[];state.location.origin='https://adtis.invalid';state.window.parent={postMessage:(message,origin)=>sent.push({message,origin})};
+ api.activateForMutationTest();
+ await api.request('/api/startups');
+ await api.request('/api/auth/reauthenticate',{method:'POST',body:{}});
+ assert.equal(sent.length,0);
+ await api.request('/api/analyses/synthetic/publish',{method:'POST',body:{}});
+ assert.equal(sent.length,1);assert.equal(sent[0].message.tipo,'adtis:records-changed');assert.equal(sent[0].origin,state.location.origin);assert.deepEqual(Object.keys(sent[0].message),['tipo']);
+ state.fetch=async()=>({ok:false,status:409,json:async()=>({code:'STALE_REVISION'})});
+ await assert.rejects(api.request('/api/workflow/tasks/synthetic/transition',{method:'POST',body:{}}),{status:409});
+ assert.equal(sent.length,1);
+});
+test('shell coalesces only same-origin messages from known live panels and revalidates other panels',async()=>{
+ const code=await readFile(new URL('../frontend/src/shell/scripts/sincronizar-paineis.js',import.meta.url),'utf8');
+ const ids=['adtis-ranking-frame','adtis-analises-frame','adtis-acompanhamento-frame','adtis-superadmin-frame'];
+ const refreshed=[],timers=[],frames=new Map(ids.map(id=>[id,{contentWindow:{ADTIS_LIVE:true,ADTIS_BRIDGE_STATUS:'ready',adtisApiReal:{refresh:()=>refreshed.push(id)}}}]));
+ const listeners={},w={location:{origin:'https://adtis.invalid'},ADTIS_LIVE:true,ADTIS_BRIDGE_STATUS:'ready',adtisApiReal:{refresh:()=>refreshed.push('root')},addEventListener:(n,f)=>listeners[n]=f};
+ new Script(code).runInContext(createContext({window:w,document:{getElementById:id=>frames.get(id),addEventListener(){}},setTimeout:f=>{timers.push(f);return timers.length;}}));
+ const source=frames.get(ids[1]).contentWindow,data={tipo:'adtis:records-changed'};
+ listeners.message({origin:'https://foreign.invalid',source,data});
+ listeners.message({origin:w.location.origin,source:{},data});
+ assert.equal(timers.length,0);
+ listeners.message({origin:w.location.origin,source,data});listeners.message({origin:w.location.origin,source,data});
+ assert.equal(timers.length,1);timers.shift()();
+ assert.deepEqual(refreshed,['root',ids[0],ids[2],ids[3]]);
 });

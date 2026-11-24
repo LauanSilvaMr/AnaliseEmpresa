@@ -121,6 +121,15 @@ function veil(title,detail,signIn=false){
  }
  return el;
 }
+// Signal only committed business changes; receivers re-fetch with their own authorization.
+function notifyBusinessMutation(path,method){
+ if(!live||session?.activeContext?.type!=='INTERNAL'||!['POST','PUT','PATCH','DELETE'].includes(String(method||'GET').toUpperCase()))return;
+ if(!/^\/api\/(?:startups|analyses|workflow|captacao|journey|v2|identity|files|development|notifications|enterprise)(?:\/|$)/.test(path)||path==='/api/identity/context')return;
+ try{
+  if(root)window.adtisInvalidatePanels?.(window);
+  else if(window.parent&&window.parent!==window)window.parent.postMessage({tipo:'adtis:records-changed'},location.origin);
+ }catch{/* Refresh is secondary; never misreport a successful server write as failed. */}
+}
 async function request(path, options={}){
  const slot=selectedAccountSlot();
  const opts={credentials:'same-origin',cache:'no-store',...options};
@@ -139,6 +148,7 @@ async function request(path, options={}){
   const error=new Error(value.message || value.error || 'A API retornou HTTP '+res.status);
   error.status=res.status;error.code=value.code;throw error;
  }
+ notifyBusinessMutation(path,opts.method);
  return value;
 }
 window.adtisApiReal={request,getSession:()=>session,refresh:()=>start(true)};
