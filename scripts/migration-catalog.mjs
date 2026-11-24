@@ -42,5 +42,6 @@ export const migrationNames = [
   "041_verified_self_registration",
   "042_document_validity",
   "043_document_validity_alerts",
+  "044_document_renewal",
 ];
 export const latestMigration = migrationNames.length;

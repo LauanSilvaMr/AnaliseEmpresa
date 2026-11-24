@@ -15,3 +15,7 @@ Migração 042 adiciona validade opcional, registrada atomicamente na aprovaçã
 ## Incremento 4 — notificações de validade
 
 Migração 043 amplia o worker de prazos para documentos aprovados com validade informada, aviso a partir de 30 dias antes da data final e alerta prioritário após o último dia válido no fuso de Fortaleza. Eventos distintos de prazos de envio, deduplicados pela estrutura existente. Mantém kind document para reutilizar RLS existente e expõe event_type derivado da chave de deduplicação. Central e portal exibem rótulos específicos. Corrigida fixture de UUID inválido que causou falha no job Node do commit 1ae8d5f. Sem validação local de SQL ou suíte integral; CI necessário. Renovação e versionamento permanecem pendentes.
+
+## Incremento 5 — renovação e versões
+
+Migração 044 cria cadeia de versões por solicitação, com FK, sucessora única, bloqueio concorrente e autorização no banco. A versão anterior mantém aprovação e anexos; nova versão começa solicitada e exige novas evidências. Alertas futuros da versão antiga cessam após aprovação da sucessora. Central e portal exibem número de versão e substituição. Quatro verificações isoladas da guarda passaram; teste de contrato incluído. Não houve execução SQL, teste HTTP integral ou inspeção visual nesta sessão; homologação não encerrada. Limite de 100 registros por consulta permanece. Não houve deploy.

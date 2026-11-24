@@ -383,7 +383,7 @@ export async function handleOperations({
       }[m[2]];
       const items = (
         await c.query(
-          `SELECT *${m[2] === 'documents' ? ",to_char(valid_until,'YYYY-MM-DD') validity_date,CASE WHEN valid_until IS NULL THEN 'UNKNOWN' WHEN valid_until < (now() AT TIME ZONE 'America/Fortaleza')::date THEN 'EXPIRED' WHEN valid_until <= (now() AT TIME ZONE 'America/Fortaleza')::date + 30 THEN 'EXPIRING' ELSE 'VALID' END validity_status" : ''} FROM workflow.${table} WHERE startup_id=$1 ORDER BY created_at DESC LIMIT 100`,
+          `SELECT *${m[2] === 'documents' ? ",to_char(valid_until,'YYYY-MM-DD') validity_date,CASE WHEN valid_until IS NULL THEN 'UNKNOWN' WHEN valid_until < (now() AT TIME ZONE 'America/Fortaleza')::date THEN 'EXPIRED' WHEN valid_until <= (now() AT TIME ZONE 'America/Fortaleza')::date + 30 THEN 'EXPIRING' ELSE 'VALID' END validity_status,EXISTS(SELECT 1 FROM workflow.document_request successor WHERE successor.previous_document_id=document_request.id) has_successor,EXISTS(SELECT 1 FROM workflow.document_request successor WHERE successor.previous_document_id=document_request.id AND successor.state='APPROVED') superseded" : ''} FROM workflow.${table} WHERE startup_id=$1 ORDER BY created_at DESC LIMIT 100`,
           [m[1]],
         )
       ).rows;
@@ -428,11 +428,17 @@ export async function handleOperations({
   }
   if (
     (m = path.match(
-      /^\/api\/workflow\/(documents|revisions|plans|tasks)\/([a-f0-9-]{36})\/(transition|route)$/,
+      /^\/api\/workflow\/(documents|revisions|plans|tasks)\/([a-f0-9-]{36})\/(transition|route|renew)$/,
     )) &&
     req.method === "POST"
   ) {
     await mutate(async (c, b) => {
+      if (m[3] === "renew") {
+        insist(m[1] === "documents",404,"NOT_FOUND","Operação não encontrada.");
+        shape(b,["revision","reason","dueAt"]);
+        const id=(await c.query("SELECT workflow.renew_document($1,$2,$3,$4,$5) id",[m[2],b.revision,b.reason,b.dueAt||null,requestId])).rows[0].id;
+        return {status:201,data:{id}};
+      }
       if (m[3] === "route") {
         insist(m[1] === "plans", 404, "NOT_FOUND", "Operação não encontrada.");
         shape(b, ["route", "revision", "reason"]);
