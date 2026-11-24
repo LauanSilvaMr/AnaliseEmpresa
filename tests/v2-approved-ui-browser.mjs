@@ -211,6 +211,12 @@ try {
   await home.waitForFunction(()=>window.ADTIS_BRIDGE_STATUS==='ready');
   await home.route('**/api/registry/cep',route=>route.fulfill({json:{postalCode:'60000-000',city:'Fortaleza',state:'CE',street:'Rua sintética',source:'ViaCEP'}}));
   await home.locator('#adtis-home-add-btn').click();
+  await home.route('**/api/registry/search',route=>route.fulfill({json:{items:[{cnpj:'11222333000181',legalName:'Empresa sintética pesquisa',tradeName:'Marca',city:'Fortaleza',state:'CE',status:'Ativa'}],source:{name:'Consulta Data Stone',url:'https://www.datastone.com.br/consulta'}}}));
+  await home.locator('#adtis-registry-query').fill('Empresa sintética');
+  await home.getByRole('button',{name:'Pesquisar empresa',exact:true}).click();
+  await home.getByRole('button',{name:'Usar CNPJ 11.222.333/0001-81',exact:true}).click();
+  assert.equal(await home.locator('#adtis-new-cnpj').inputValue(),'11.222.333/0001-81');
+  assert.equal(await home.locator('#adtis-registry-legal').inputValue(),'');
   await home.locator('#adtis-registry-cep').fill('60000-000');
   await home.locator('#adtis-new-city').fill('Sobral');
   await home.getByRole('button',{name:'Consultar CEP',exact:true}).click();
@@ -220,7 +226,7 @@ try {
   assert.equal(await home.locator('#adtis-registry-address').inputValue(),'');
   assert.equal(await home.locator('#adtis-save-draft').isVisible(),false);
   home.once('dialog',d=>d.accept());await home.locator('#adtis-add-close').click();
-  await home.unroute('**/api/registry/cep');
+  await home.unroute('**/api/registry/cep');await home.unroute('**/api/registry/search');
   await home.getByRole('searchbox',{name:'Buscar',exact:true}).fill('empresa sintetica perfil');
   await home.getByRole('searchbox',{name:'Buscar',exact:true}).press('Enter');
   const searchDialog=home.getByRole('dialog',{name:'Busca de empresas'});

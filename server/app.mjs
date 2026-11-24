@@ -1,5 +1,6 @@
 import { createStartup } from "./startup-service.mjs";
 import { lookupCep } from "./cep-registry.mjs";
+import { searchCompaniesPublic } from "./company-search.mjs";
 import { handlePublicCapture } from "./capture-api.mjs";
 import { recordDeniedRequest } from "./repository.mjs";
 import { handleAccess } from "./access-api.mjs";
@@ -546,6 +547,11 @@ export function createApp({
             ).rows,
           })),
         );
+      }
+      if (path === "/api/registry/search" && req.method === "POST") {
+        internal(actor);
+        const data=await bodyOf(req);shape(data,["query"]);
+        return reply(res,200,await searchCompaniesPublic(data.query,actor.id));
       }
       if (path === "/api/registry/cep" && req.method === "POST") {
         internal(actor);

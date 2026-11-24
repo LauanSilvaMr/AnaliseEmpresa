@@ -58,7 +58,7 @@ function draftStatus(msg){setText('adtis-draft-state',msg)}
 function readDraft(){if(window.ADTIS_LIVE)return null;try{var v=localStorage.getItem(FORM_KEY);return v?JSON.parse(v):null}catch(e){return null}}
 function saveDraft(){if(window.ADTIS_LIVE){error('Por segurança, cadastros reais não são salvos como rascunhos no navegador. Conclua o cadastro ou retorne depois.');return false}var data={version:3,step:step,fields:{},goal:goal(),logoMode:logoMode(),logoData:logoData,timestamp:new Date().toISOString()};ids.forEach(function(id){var el=$(id);if(el)data.fields[id]=el.value});try{localStorage.setItem(FORM_KEY,JSON.stringify(data));stored=true;dirty=false;draftStatus('Salvo neste navegador');announce('Rascunho salvo. Você pode sair e continuar depois.');return true}catch(e){try{var blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});var url=URL.createObjectURL(blob);var link=document.createElement('a');link.href=url;link.download='ADTIS_rascunho_startup.json';document.body.appendChild(link);link.click();link.remove();setTimeout(function(){URL.revokeObjectURL(url)},1000);stored=true;dirty=false;draftStatus('Arquivo de rascunho baixado');announce('Rascunho baixado. Para recuperar, use Abrir rascunho.');return true}catch(err){draftStatus('Não foi possível salvar o rascunho');error('O navegador bloqueou o salvamento do rascunho.');return false}}}
 function removeDraft(){try{localStorage.removeItem(FORM_KEY)}catch(e){}stored=false}
-function resetForm(){lookupEpoch++;lookupToken=null;lookupDocument='';var status=$('adtis-registry-status');if(status)status.textContent='';var apply=$('adtis-registry-apply');if(apply)apply.hidden=true;var form=$('adtis-add-form');if(form)form.reset();logoData='';var file=$('adtis-new-logo');if(file)file.value='';var other=$('adtis-new-other-wrap');if(other)other.hidden=true;var fld=$('adtis-new-other');if(fld)fld.required=false;dirty=false;step=0;maxVisited=0;error('');updateSummary();brandUpdate();showStep(0)}
+function resetForm(){lookupEpoch++;lookupToken=null;lookupDocument='';var status=$('adtis-registry-status');if(status)status.textContent='';var apply=$('adtis-registry-apply');if(apply)apply.hidden=true;var results=$('adtis-registry-search-results');if(results)results.replaceChildren();var form=$('adtis-add-form');if(form)form.reset();logoData='';var file=$('adtis-new-logo');if(file)file.value='';var other=$('adtis-new-other-wrap');if(other)other.hidden=true;var fld=$('adtis-new-other');if(fld)fld.required=false;dirty=false;step=0;maxVisited=0;error('');updateSummary();brandUpdate();showStep(0)}
 function restoreDraft(){var d=readDraft();if(!d||d.version!==3||!d.fields)return false;ids.forEach(function(id){var el=$(id);if(el&&Object.prototype.hasOwnProperty.call(d.fields,id))el.value=String(d.fields[id])});var radio=document.querySelector('#adtis-add-form input[name="objetivo"][value="'+String(d.goal||'Avaliação DISEC').replace(/"/g,'')+'"]');if(radio)radio.checked=true;var lr=document.querySelector('#adtis-add-form input[name="adtis-logo-mode"][value="'+(d.logoMode==='now'?'now':'later')+'"]');if(lr)lr.checked=true;logoData=typeof d.logoData==='string'&&d.logoData.startsWith('data:image/png;base64,')?d.logoData:'';updateOther();brandUpdate();stored=true;dirty=false;maxVisited=Math.min(3,Math.max(0,Number(d.step)||0));showStep(maxVisited);draftStatus('Rascunho recuperado');return true}
 function importDraft(d){if(window.ADTIS_LIVE)throw Error('Importação local indisponível no modo real.');if(!d||d.version!==3||!d.fields||typeof d.fields!=='object')throw Error('Formato de rascunho inválido');ids.forEach(function(id){var el=$(id);if(el&&Object.prototype.hasOwnProperty.call(d.fields,id)&&typeof d.fields[id]==='string')el.value=d.fields[id].slice(0,900)});var chosen=Array.prototype.slice.call(document.querySelectorAll('#adtis-add-form input[name="objetivo"]')).find(function(x){return x.value===d.goal});if(chosen)chosen.checked=true;var lr=document.querySelector('#adtis-add-form input[name="adtis-logo-mode"][value="'+(d.logoMode==='now'?'now':'later')+'"]');if(lr)lr.checked=true;logoData=typeof d.logoData==='string'&&d.logoData.startsWith('data:image/png;base64,')?d.logoData:'';updateOther();brandUpdate();stored=true;dirty=false;maxVisited=Math.min(3,Math.max(0,Number(d.step)||0));showStep(maxVisited);draftStatus('Rascunho importado');announce('Rascunho carregado com sucesso.')}
 function updateOther(){var visible=field('adtis-new-sector')==='Outro';var wrap=$('adtis-new-other-wrap'),other=$('adtis-new-other');if(wrap)wrap.hidden=!visible;if(other){other.required=visible;if(!visible)other.value=''}}
@@ -88,6 +88,35 @@ function mountRegistry(){
  function clear(){lookupEpoch++;result=null;fingerprint=null;lookupToken=null;lookupDocument='';apply.hidden=true;status.textContent=''}
  cnpj.addEventListener('input',clear);cep.addEventListener('input',function(){if(fingerprint?.kind==='cep'){lookupEpoch++;result=null;fingerprint=null;apply.hidden=true;status.textContent=''}});
  if(allowed){
+  var searchBox=make('div');searchBox.className='adtis-wizard-field';
+  var searchLabel=make('label','Localizar empresa por nome');searchLabel.htmlFor='adtis-registry-query';
+  var searchInput=make('input');searchInput.id='adtis-registry-query';searchInput.maxLength=100;searchInput.placeholder='Razão social ou nome fantasia';
+  var searchButton=make('button','Pesquisar empresa');searchButton.type='button';
+  var searchResults=make('div');searchResults.id='adtis-registry-search-results';searchResults.setAttribute('aria-live','polite');
+  var attribution=make('a','Fonte: Consulta Data Stone');attribution.href='https://www.datastone.com.br/consulta';attribution.target='_blank';attribution.rel='noopener noreferrer';
+  searchBox.append(searchLabel,searchInput,searchButton,searchResults,attribution);wrap.append(searchBox);
+  var searchSequence=0;
+  searchInput.addEventListener('input',function(){searchSequence++;searchResults.replaceChildren()});
+  searchButton.onclick=async function(){
+   var q=searchInput.value.trim(),seq=++searchSequence,epoch=lookupEpoch;searchResults.textContent='Consultando fonte pública…';searchButton.disabled=true;
+   try{
+    var data=await window.adtisApiReal.request('/api/registry/search',{method:'POST',body:{query:q}});
+    if(seq!==searchSequence||epoch!==lookupEpoch||!$('adtis-add-dialog').open||searchInput.value.trim()!==q)return;
+    searchResults.replaceChildren();
+    if(!Array.isArray(data.items)||!data.items.length){searchResults.textContent='Nenhum resultado. Você pode preencher o CNPJ manualmente.';return;}
+    for(var item of data.items){
+     if(!/^\d{14}$/.test(item.cnpj||''))continue;
+     (function(candidate){
+      var row=make('div');row.style.cssText='padding:10px 0;border-bottom:1px solid #e1eae6;overflow-wrap:anywhere';
+      row.append(make('strong',candidate.legalName),make('p',[maskCnpj(candidate.cnpj),candidate.tradeName,candidate.city,candidate.state,candidate.status].filter(Boolean).join(' · ')));
+      var use=make('button','Usar CNPJ '+maskCnpj(candidate.cnpj));use.type='button';
+      use.onclick=function(){if(cnpj.value.replace(/\D/g,'')&&cnpj.value.replace(/\D/g,'')!==candidate.cnpj){status.textContent='O CNPJ já está preenchido. Apague-o antes de selecionar outra empresa.';return;}cnpj.value=maskCnpj(candidate.cnpj);cnpj.dispatchEvent(new Event('input',{bubbles:true}));searchResults.replaceChildren();status.textContent='CNPJ selecionado. Consulte o cadastro antes de salvar, se desejar.';};
+      row.append(use);searchResults.append(row);
+     })(item);
+    }
+   }catch(e){if(seq===searchSequence&&epoch===lookupEpoch)searchResults.textContent=(e.message||'Pesquisa indisponível.')+' Continue manualmente.';}
+   finally{searchButton.disabled=false;}
+  };
   var lookup=function(kind){var btn=make('button',kind==='cnpj'?'Consultar CNPJ':'Consultar CEP');btn.type='button';
    btn.onclick=async function(){
     var input=kind==='cnpj'?cnpj:cep, digits=input.value.replace(/\D/g,''),epoch=++lookupEpoch;

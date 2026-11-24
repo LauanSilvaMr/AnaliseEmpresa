@@ -89,6 +89,7 @@ export function routeContract(route, body = {}) {
     "GET /api/environment/database": "environment.read",
     "POST /api/registry/cnpj": "registry.lookup",
     "POST /api/registry/cep": "registry.lookup",
+    "POST /api/registry/search": "registry.lookup",
     "GET /api/disec/methods": "methodology.read",
     "POST /api/disec/methods": "methodology.manage",
     "POST /api/disec/simulate": "methodology.simulate",
