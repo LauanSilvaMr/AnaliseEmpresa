@@ -1779,7 +1779,8 @@ try {
           try {
             await page.waitForFunction(()=>['ready','error','context'].includes(document.body.dataset.portalState));
             assert.equal(await page.locator('body').getAttribute('data-portal-state'),'ready',p.name+' portal state');
-            assert.equal(await page.locator('#company').innerText(),'Empresa da jornada sintética',p.name+' company');
+            const canReadProfile=browserSession.capabilities.some(c=>c.action==='enterprise.profile.read'&&c.scope.id===company.startupId);
+            assert.equal(await page.locator('#company').innerText(),canReadProfile?'Empresa da jornada sintética':'Minha empresa',p.name+' company (permission-aware)');
           } catch (error) {
             throw Error(p.name+' portal failed: '+error.message+'; HTTP '+JSON.stringify(httpErrors.map(({url,status})=>({url,status})))+'; page errors '+JSON.stringify(errors),{cause:error});
           }

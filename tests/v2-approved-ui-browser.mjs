@@ -351,6 +351,8 @@ try {
   console.log('PASS_BROWSER_DOCUMENT_TASK: correction upload, submit and task completion');
   ctx.tick();
   const documentPath='/workflow/documents/'+docId;
+  const privileges=(await ctx.root.query("SELECT has_function_privilege('app_api','workflow.approve_document_validity(uuid,integer,text,date,uuid)','EXECUTE') approval,has_function_privilege('app_api','workflow.renew_document(uuid,integer,text,timestamptz,uuid)','EXECUTE') renewal,has_function_privilege('app_auth','workflow.renew_document(uuid,integer,text,timestamptz,uuid)','EXECUTE') auth_renewal,has_function_privilege('app_worker','workflow.renew_document(uuid,integer,text,timestamptz,uuid)','EXECUTE') worker_renewal")).rows[0];
+  assert.deepEqual(privileges,{approval:true,renewal:true,auth_renewal:false,worker_renewal:false});
   const revision=(await ctx.root.query('SELECT revision FROM workflow.document_request WHERE id=$1',[docId])).rows[0].revision;
   await ctx.request(documentPath+'/transition',{cookie,method:'POST',expected:200,body:{state:'REVIEWING',revision,reason:'Evidência sintética conferida'}});
   const validity=new Date(Date.now()+15*86400000).toISOString().slice(0,10);
@@ -363,6 +365,12 @@ try {
   assert.equal(original.state,'APPROVED');assert.equal(original.validity,validity);
   const duplicate=await ctx.request(documentPath+'/renew',{cookie,method:'POST',body:renewalBody});assert.ok(duplicate.response.status>=400&&duplicate.response.status<500);
   const deniedRenewal=await ctx.request(documentPath+'/renew',{cookie:enterprise.cookie,method:'POST',body:renewalBody});assert.ok([403,404].includes(deniedRenewal.response.status));
+  const foreignDoc=randomUUID();
+  await ctx.root.query("INSERT INTO workflow.document_request(id,startup_id,startup_reference,title,reason,state,requested_by,valid_until) VALUES($1,$2,$2,'Documento externo sintético','Documento de outra empresa','APPROVED','lsnADMIN',CURRENT_DATE-1)",[foreignDoc,companyB]);
+  const foreignRead=await ctx.request('/workflow/startups/'+companyB+'/documents',{cookie:enterprise.cookie});assert.ok([403,404].includes(foreignRead.response.status));
+  const foreignRenew=await ctx.request('/workflow/documents/'+foreignDoc+'/renew',{cookie:profileAnalyst.cookie,method:'POST',body:{revision:1,reason:'Tentativa sintética externa',dueAt:null}});assert.ok([403,404].includes(foreignRenew.response.status));
+  const companyPortal=(await ctx.request('/portal',{cookie:enterprise.cookie,expected:200})).json;
+  assert.ok(companyPortal.documents.some(d=>d.id===renewed.json.id&&d.document_version===2));assert.ok(!companyPortal.documents.some(d=>d.id===foreignDoc));
   console.log('PASS_DOCUMENT_RENEWAL: approval, validity, linked successor, duplicate and enterprise denial');
   // Recovery rehearsal of a real synthetic upload, before the disposable storage is removed.
   const attachments=(await ctx.root.query("SELECT object_key,size,sha256,state FROM captacao.attachment WHERE document_request_id=$1",[docId])).rows;
@@ -415,6 +423,8 @@ try {
   const notifications=await ctx.request('/notifications',{cookie:enterprise.cookie,expected:200});
   const overdue=notifications.json.items.find(n=>n.target===deadlineId&&n.priority==='HIGH');
   assert.ok(overdue,'worker generated a scoped deadline alert');
+  assert.ok(notifications.json.items.some(n=>n.target===docId&&n.event_type==='DOCUMENT_EXPIRING'&&n.priority==='NORMAL'),'validity warning');
+  assert.ok(!notifications.json.items.some(n=>n.target===foreignDoc),'no cross-company validity notification');
   await ep.waitForFunction(()=>!document.querySelector('[data-tab=notifications]').disabled);
   await ep.getByRole('button',{name:'Notificações',exact:true}).click();
   await ep.getByText(/Prioridade alta/).first().waitFor();

@@ -27,3 +27,7 @@ O job 138442293090 falhou na linha 544 de v2-approved-ui-browser.mjs: o limite g
 ## Revisão de autorização e homologação
 
 Registrada a rota POST de renovação no inventário fechado, com document.request e resolução de escopo pela solicitação original. O teste isolado do contrato reproduziu a ausência e confirmou a nova regra, sem aceitar GET ou renovação de planos. Acrescentado cenário HTTP no browser para aprovação, validade, sucessora, preservação da versão antiga, recusa de duplicação e acesso empresarial. Jornada do portal agora verifica contexto, estado terminal e diagnóstico de HTTP/JavaScript sem mascarar a falha. A causa do timeout ainda não está comprovada. A suíte completa e o novo cenário dependem do CI. Sem alteração em produção.
+
+## Homologação — correções de causa raiz
+
+Run 45394610022: 4 jobs passaram; dois falharam. Colaborador sem enterprise.profile.read recebe company:{id}, comportamento previamente exigido pelo teste HTTP, e o portal mostra Minha empresa. Corrigida expectativa do navegador conforme capability, sem ampliar acesso. A execução de approve_document_validity foi negada pelo runtime-grants.sql, que revoga todas as funções e reaplica allowlist; incluídas explicitamente aprovação e renovação somente para app_api. Testes adicionais de privilégios, isolamento e alerta de validade foram escritos. Não executados nesta sessão. Paginação e inspeção visual permanecem abertas.
