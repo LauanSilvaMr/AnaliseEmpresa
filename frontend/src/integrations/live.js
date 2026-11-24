@@ -89,7 +89,7 @@ function sourcesFor(view){
 const n=v=>number(v)??0;
 function approved(r){return r?.resultStatus==='PUBLISHED' && number(r.score)!==null;}
 function publishedRows(rows,companies){
- if(rows?.length)return rows.filter(approved);
+ if(Array.isArray(rows))return rows.filter(approved);
  return companies.filter(isPublished).map(s=>({
   startupId:s.id,name:s.name,sector:s.sector,city:s.city,
   score:s.disecPublished.result.final,
@@ -146,7 +146,35 @@ function makeOverview(companies,metrics,ranked){
   configuracao:{regras:{},dispensadas:[]}
  };
 }
+function searchCompanies(companies,query){
+ const normalize=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
+ const terms=normalize(query).trim().split(/\s+/).filter(Boolean);
+ if(!terms.length)return [];
+ return list(companies).filter(c=>terms.every(term=>normalize([c.name,c.id,c.city,c.sector,c.responsible,c.evaluationLabel].join(' ')).includes(term))).slice(0,50);
+}
+function mountGlobalSearch(companies){
+ const input=document.querySelector('input[type="search"][aria-label="Buscar"]');
+ if(!input)return;input.placeholder='Buscar empresas, avaliações…';input.__adtisCompanies=companies;
+ if(input.dataset.realSearch)return;input.dataset.realSearch='true';
+ input.addEventListener('keydown',e=>{
+  if(e.key!=='Enter')return;e.preventDefault();e.stopImmediatePropagation();
+  if(document.getElementById('adtis-global-search'))return;
+  const d=document.createElement('dialog');d.id='adtis-global-search';d.setAttribute('aria-label','Busca de empresas');d.style.cssText='width:min(620px,calc(100% - 24px));max-height:80vh;overflow:auto;border:1px solid #c5d9d0;border-radius:14px;padding:24px;color:#0d2925;background:#fff;font:15px "Plus Jakarta Sans",system-ui';
+  const h=document.createElement('h2');h.textContent='Resultados da busca';
+  const query=document.createElement('input');query.type='search';query.value=input.value;query.setAttribute('aria-label','Filtrar empresas');query.style.cssText='width:100%;padding:12px;border:1px solid #b9cec5;border-radius:8px;font:inherit';
+  const body=document.createElement('div');body.setAttribute('aria-live','polite');
+  const close=document.createElement('button');close.textContent='Fechar';close.type='button';close.style.cssText='margin-top:12px;padding:10px 16px;border:1px solid #b9cec5;border-radius:8px;background:white;color:#14574b;font:inherit';close.onclick=()=>d.close();
+  function render(){
+   body.replaceChildren();const results=searchCompanies(input.__adtisCompanies,query.value);
+   if(!results.length){body.textContent=query.value.trim()?'Nenhuma empresa autorizada corresponde à busca.':'Digite o nome, município, setor ou responsável.';return;}
+   for(const c of results){const row=document.createElement('div');row.style.cssText='padding:13px 0;border-bottom:1px solid #e1eae6;overflow-wrap:anywhere';const title=document.createElement('strong');title.textContent=c.name;const meta=document.createElement('p');meta.textContent=[c.city,c.sector,c.evaluationLabel].filter(Boolean).join(' · ');meta.style.cssText='margin:5px 0;color:#4a625d';row.append(title,meta);if(analysisCan(session,'workflow.read',c.id)){const a=document.createElement('a');a.href='/pages/acompanhamento-360.html#empresa/'+encodeURIComponent('CAD-'+c.id);a.textContent='Abrir acompanhamento';a.style.color='#14574b';row.append(a);}body.append(row);}
+  }
+  query.addEventListener('input',render);d.append(h,query,body,close);document.body.append(d);d.addEventListener('close',()=>{d.remove();input.focus();},{once:true});d.showModal();render();query.focus();
+ },true);
+}
+
 function applyOverview(companies,metrics,ranked){
+ mountGlobalSearch(companies);
  const source=makeOverview(companies,metrics,ranked);
  window.DISEC_DADOS=source;
  const update=()=>{if(window.DISEC?.setDados){window.DISEC.setDados(source);return true;}return false;};
@@ -179,7 +207,7 @@ function analysisProjection(s,i){
  const assignedTo=s.assignedTo||null;
  return {id:i,realId:s.id,analysisId:s.analysisId||null,analysisState,assignedTo,
   publicationStatus:s.publicationStatus||'NOT_PUBLISHED',currentEvaluationId:s.currentEvaluationId||null,
-  n:s.name,s:s.sector||'Não informado',k:progress,o:assignedTo?'u'+i:'',ownerName:s.assignedName||(s.responsibleId===assignedTo?s.responsible:null)||assignedTo||'',evaluationLabel:s.evaluationLabel||'',
+  n:s.name,s:s.sector||'Não informado',k:progress,o:assignedTo?'u:'+assignedTo:'',ownerName:s.assignedName||(s.responsibleId===assignedTo?s.responsible:null)||assignedTo||'',evaluationLabel:s.evaluationLabel||'',
   dt:date(s.date)||date(s.created_at)||'',f:[progress>0?1:0,progress>1?1:0,progress>2?1:0],
   lib:analysisState==='EM_AUDITORIA'||analysisState==='EM_REVISAO'||analysisState==='CONCLUIDA',nota:score,
   dados:{cidade:s.city||'',contato:'',email:'',cnpj:''},_real:true};
@@ -341,7 +369,7 @@ window.adtisAssignAnalysisReal=analysisAssign;
 
 function applyRanking(companies,rows){
  if(typeof demoCompanies==='undefined')return;
- const catalog=rows?.length?rows:publishedRows(null,companies);
+ const catalog=list(rows);
  const byId=new Map(companies.map(s=>[s.id,s]));
  const models=catalog.map((r,i)=>{
   const s=byId.get(r.startupId)||{};
@@ -369,6 +397,7 @@ function applyRanking(companies,rows){
  demoCompanies.splice(0,demoCompanies.length,...models);
  if(!models.length){emptyReal('Nenhuma empresa disponível no ranking autorizado.');return;}
  // All dimensions not explicitly evaluated remain unknown; never fabricate radar/matrix scores.
+ if(typeof refreshRankingFilters==='function')refreshRankingFilters();
  if(typeof buildKpis==='function')buildKpis();
  if(typeof renderCharts==='function')renderCharts();
  if(typeof switchTab==='function')switchTab(state.tab);
@@ -1217,7 +1246,7 @@ async function start(reload){
      if(event.target.closest('[data-open-company]'))setTimeout(refreshSelected,30);
     });
    }
-   if(location.hash.startsWith('#empresa/')){const id=decodeURIComponent(location.hash.slice(9));if(typeof openCompany==='function'&&typeof company==='function'&&!company()?._real){openCompany(id);}else setTimeout(refreshSelected,30);}
+   if(location.hash.startsWith('#empresa/')){const id=decodeURIComponent(location.hash.slice(9));if(typeof openCompany==='function'&&typeof company==='function'&&company(id)?._real){openCompany(id);}else if(typeof company==='function'&&company()?._real)setTimeout(refreshSelected,30);}
   }
   document.getElementById('adtis-live-veil')?.remove();
   if(!companies.length && !root && section!=='people')emptyReal('Nenhuma empresa cadastrada neste ambiente.');
