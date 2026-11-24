@@ -104,6 +104,23 @@ jobs:
       - name: UI e APIs autenticadas com PostgreSQL descartável
         run: npm run test:ui:isolated
 
+  journey-postgres:
+    name: ADTIS 2.0 — jornada funcional completa em banco descartável
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: docker pull postgres:18-bookworm
+      - name: Instalar Chromium para a jornada autenticada
+        run: npx playwright install --with-deps chromium
+      - name: Executar jornada completa sem reutilizar banco de outra suíte
+        run: npm run test:journey:isolated
+
   local-bootstrap:
     name: PostgreSQL 16 local — primeiro superadmin e autenticação real
     runs-on: ubuntu-latest

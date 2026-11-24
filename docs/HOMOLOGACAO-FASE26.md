@@ -53,3 +53,7 @@ O comando reúne testes unitários, build, e-mail sintético, ciclo de contas, a
 - Somente iniciar piloto após aprovação de segurança, operação e responsáveis institucionais. Merge e deploy são decisões separadas.
 
 Ruling: corrigir a navegação real em vez de relaxar o teste; conservar o layout aprovado. Sem evidência nova do CI, nenhum critério adicional é declarado aprovado.
+
+## Complemento da fase 27.7
+
+O comando de homologação inclui também `npm run test:journey:isolated` em contêiner descartável separado. Consulte [HOMOLOGACAO-FASE27-7.md](HOMOLOGACAO-FASE27-7.md) para evidências do baseline e critérios do novo gate. O resultado completo da nova suíte ainda depende de execução.
