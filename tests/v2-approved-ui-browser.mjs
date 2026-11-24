@@ -15,7 +15,7 @@ let captureBrowser;
 await mkdir('.local',{recursive:true});
 const directory=await mkdtemp(resolve('.local/ui-evidence-'));
 const storage=createPrivateStorage({root:directory,scan:async()=> 'CLEAN'});
-const ctx=await testRuntime(process.argv[2],{storage}, { realtime:true });
+const ctx=await testRuntime(process.argv[2],{storage}, { realtime:true, legacyNavigation:true });
 let browser;
 try {
   const {cookie}=await ctx.session('lsnADMIN');
@@ -31,6 +31,7 @@ try {
   for(const path of paths){
    const page=await context.newPage();
    page.on('pageerror',error=>errors.push({page:path,error:String(error.message).slice(0,250)}));
+   if(path==='/')process.env.ADTIS_TEST_LEGACY_NAVIGATION='false';
    await page.goto(ctx.origin+path,{waitUntil:'domcontentloaded'});
    // Session establishment is NOT the same as completion of real data hydration.
    // Previously the test passed while makeOverview() failed asynchronously, and
@@ -51,6 +52,14 @@ try {
      assert.ok(real,'overview requires a real DISEC data projection');
      assert.ok(Array.isArray(real.dimensoes),'overview requires a DISEC dimensions array, including on empty databases');
      assert.equal(real.indicadores.startups.valor,0,'synthetic test database contains no real startups');
+     for(const name of ['Central de Trabalho','Comunicação','Captação e Questionários','Inteligência Empresarial']){
+       assert.equal(await page.getByRole('link',{name,exact:true}).count(),0,name+' fora da navegação empresarial');
+     }
+     assert.equal(await page.locator('#adtis-menu [data-adtis-view]:visible').count(),5);
+     // Regression of retained legacy features runs only with explicit isolated test configuration.
+     process.env.ADTIS_TEST_LEGACY_NAVIGATION='true';
+     await page.reload({waitUntil:'domcontentloaded'});
+     await page.waitForFunction(()=>window.ADTIS_BRIDGE_STATUS==='ready');
      await page.getByRole('link',{name:'Central de Trabalho',exact:true}).click();
      const work=page.getByRole('dialog',{name:'Central de Trabalho',exact:true});
      await work.getByText('Nenhuma pendência corresponde aos filtros selecionados.').waitFor();

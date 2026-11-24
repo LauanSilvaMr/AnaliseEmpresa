@@ -6,7 +6,7 @@ import { disposableTarget } from "./disposable-target.mjs";
 export async function testRuntime(
   id,
   services = {},
-  { realtime = false } = {},
+  { realtime = false, legacyNavigation = false } = {},
 ) {
   const target = disposableTarget(id);
   target.inspect();
@@ -14,6 +14,7 @@ export async function testRuntime(
     NODE_ENV: "test",
     AUTH_MODE: "admin",
     ADTIS_V2_ENABLED: "true",
+    ADTIS_TEST_LEGACY_NAVIGATION: String(legacyNavigation),
     DB_HOST: "never-connect.invalid",
     DB_NAME: "never_connect",
     DB_APP_PASSWORD: randomBytes(32).toString("hex"),

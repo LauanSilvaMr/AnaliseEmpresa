@@ -19,7 +19,7 @@ const storage = createPrivateStorage({
   root: directory,
   scan: async () => "CLEAN",
 });
-const ctx = await testRuntime(process.argv[2], { storage });
+const ctx = await testRuntime(process.argv[2], { storage }, { legacyNavigation: true });
 const { root, session } = ctx,
   results = [];
 const req = (path, options) => {

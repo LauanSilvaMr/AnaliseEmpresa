@@ -646,7 +646,7 @@ function applyRanking(companies,rows){
    id:r.startupId,realId:r.startupId,methodVersion:r.methodVersion??null,
    name:r.name||s.name||'Empresa',vertical:verticalOf(s,r),city:r.city||s.city||'Não informado',
    analyst:r.responsible||s.responsible||'Não atribuído',registered:date(r.createdAt||s.date)||'',
-   evaluation:pub?'Publicada':r.resultStatus==='IN_REVIEW'?'Em revisão':r.resultStatus==='OFFICIAL'?'Aprovada':'Sem publicação',
+   evaluation:pub?'Publicada':r.resultStatus==='NOT_EVALUATED'?'Sem avaliação':r.resultStatus==='IN_REVIEW'?'Em revisão':r.resultStatus==='OFFICIAL'?'Aprovada':'Sem publicação',
    mat:number(notes.maturity),align:number(notes.alignment),ready:number(notes.readiness),
    trl:null,coverage:null,documents:null,docPending:pend.filter(p=>p.category==='DOCUMENT').length,
    evidence:null,overdue:pend.filter(p=>p.due && p.due<new Date().toISOString().slice(0,10)).length,activities:null,
@@ -2515,13 +2515,15 @@ function openIntelligenceCenter(focusCompanyId=null){
 }
 
 function mountInternalControls(s){
+ // Preserve retired module code for isolated regression tests, not normal navigation.
+ const archivedNavigation=s.testLegacyNavigation===true;
  const nav=document.getElementById('adtis-menu')||document.querySelector('.adtis-sidebar nav');
- if(nav&&!document.getElementById('adtis-work-link')&&list(s.capabilities).some(c=>c.context==='INTERNAL'&&['startup.read','evaluation.read','workflow.read'].includes(c.action))){
+ if(archivedNavigation&&nav&&!document.getElementById('adtis-work-link')&&list(s.capabilities).some(c=>c.context==='INTERNAL'&&['startup.read','evaluation.read','workflow.read'].includes(c.action))){
   const a=document.createElement('a');a.id='adtis-work-link';a.className='adtis-nav-item';a.href='#central-trabalho';a.title='Central de Trabalho';a.setAttribute('aria-label',a.title);
   a.innerHTML='<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M9 5V3h6v2M8 10h8M8 14h8M8 18h5"/></svg><span class="adtis-nav-text">Central de Trabalho</span>';
   a.addEventListener('click',e=>{e.preventDefault();openWorkCenter();});nav.append(a);
  }
- if(nav&&!document.getElementById('adtis-communication-link')&&list(s.capabilities).some(c=>c.context==='INTERNAL'&&c.action==='workflow.read')){
+ if(archivedNavigation&&nav&&!document.getElementById('adtis-communication-link')&&list(s.capabilities).some(c=>c.context==='INTERNAL'&&c.action==='workflow.read')){
   const a=document.createElement('a');a.id='adtis-communication-link';a.className='adtis-nav-item';a.href='#comunicacao';a.title='Comunicação';a.setAttribute('aria-label',a.title);
   a.innerHTML='<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 11a8 8 0 0 1-8 8H5l1-4a8 8 0 1 1 14-4Z"/><path d="M8 10h8M8 13h5"/></svg><span class="adtis-nav-text">Comunicação</span>';
   a.addEventListener('click',e=>{e.preventDefault();openCompanyCommunication();});nav.append(a);
@@ -2531,12 +2533,12 @@ function mountInternalControls(s){
   a.innerHTML='<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18M7 14h4m-4 3h8"/></svg><span class="adtis-nav-text">Agenda e Documentos</span>';
   a.addEventListener('click',e=>{e.preventDefault();openInstitutionalRecords();});nav.append(a);
  }
- if(nav&&!document.getElementById('adtis-capture-link')&&captureTabs(s).length){
+ if(archivedNavigation&&nav&&!document.getElementById('adtis-capture-link')&&captureTabs(s).length){
   const a=document.createElement('a');a.id='adtis-capture-link';a.className='adtis-nav-item';a.href='#captacao';a.title='Captação e Questionários';a.setAttribute('aria-label',a.title);
   a.innerHTML='<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span class="adtis-nav-text">Captação e Questionários</span>';
   a.addEventListener('click',e=>{e.preventDefault();openCaptureCenter();});nav.append(a);
  }
- if(nav&&!document.getElementById('adtis-intelligence-link')&&intelligenceAccess(s,'startup.read')){
+ if(archivedNavigation&&nav&&!document.getElementById('adtis-intelligence-link')&&intelligenceAccess(s,'startup.read')){
   const a=document.createElement('a');a.id='adtis-intelligence-link';a.className='adtis-nav-item';a.href='#inteligencia';a.title='Inteligência Empresarial';a.setAttribute('aria-label',a.title);
   a.innerHTML='<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l7-7"/></svg><span class="adtis-nav-text">Inteligência Empresarial</span>';
   a.addEventListener('click',e=>{e.preventDefault();openIntelligenceCenter();});nav.append(a);
@@ -2612,9 +2614,9 @@ async function start(reload){
   // Fatal failures do not fall back to fictional records.
   const reads=sourcesFor(section);
   const [st,met,rank,acct,reg,teams,audit,invites]=await Promise.all([
-   canOpenPage(s,'startups')?optional('/api/startups'):null,
-   reads.metrics&&canOpenPage(s,'overview')?optional('/api/metrics'):null,
-   reads.ranking&&canOpenPage(s,'ranking')?optional('/api/v2/ranking'):null,
+   canOpenPage(s,'startups')?request('/api/startups'):null,
+   reads.metrics&&canOpenPage(s,'overview')?request('/api/metrics'):null,
+   reads.ranking&&canOpenPage(s,'ranking')?request('/api/v2/ranking'):null,
    reads.people&&internalCapability(s,'account.read')?loadAccounts():null,
    reads.people&&internalCapability(s,'account.read')&&internalCapability(s,'superadmin.manage')?optional('/api/identity/registrations'):null,
    reads.people&&internalCapability(s,'team.manage')?optional('/api/identity/teams'):null,

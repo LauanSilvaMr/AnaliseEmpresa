@@ -1,0 +1,55 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {configureIntegratedMode} from "../server/integrated-mode.mjs";
+import {publishedCompanyRanking,internalRanking,historicalEvaluations} from "../shared/ranking.mjs";
+
+test("integrated start selects real v2 even with stale local demo configuration", () => {
+  const env={AUTH_MODE:"legacy",ADTIS_V2_ENABLED:"false",DEMO_MODE:"true",DB_HOST:"local"};
+  configureIntegratedMode(env);
+  assert.deepEqual(env,{AUTH_MODE:"admin",ADTIS_V2_ENABLED:"true",DEMO_MODE:"false",DB_HOST:"local"});
+  const empty={};configureIntegratedMode(empty);
+  assert.deepEqual(empty,{AUTH_MODE:"admin",ADTIS_V2_ENABLED:"true",DEMO_MODE:"false"});
+});
+
+const record=(startup_id,evaluation_id,final,extra={})=>({
+  startup_id,evaluation_id,name:startup_id,method_version:1,created_at:"2026-01-01",
+  approved_at:null,published_at:null,result:{complete:true,final,notes:{maturity:final},status:"Converter"},...extra
+});
+const published=(startup_id,evaluation_id,final,extra={})=>record(startup_id,evaluation_id,final,{
+  approved_at:"2026-01-02",published_at:"2026-01-03",...extra
+});
+test("official rank excludes drafts and approved but unpublished results, retaining legitimate zero",()=>{
+  const rows=publishedCompanyRanking([
+    published("a","a1",70),record("a","a2",99,{created_at:"2026-02-01",in_review:true}),
+    record("b","b1",95,{approved_at:"2026-01-02"}),published("c","c1",0),
+    record("d",null,null,{method_version:null,result:{}})
+  ]);
+  assert.equal(rows.length,4);
+  const get=id=>rows.find(r=>r.startupId===id);
+  assert.equal(get("a").evaluationId,"a1");assert.equal(get("a").score,70);
+  assert.equal(get("a").currentEvaluationId,"a2");assert.equal(get("a").currentEvaluationStatus,"IN_REVIEW");
+  assert.equal(get("a").position,1);
+  assert.equal(get("c").score,0);assert.equal(get("c").position,2);
+  assert.equal(get("b").resultStatus,"OFFICIAL");
+  for(const id of ["b","d"]){assert.equal(get(id).score,null);assert.equal(get(id).position,null);assert.equal(get(id).route,null);}
+  assert.equal(get("d").resultStatus,"NOT_EVALUATED");
+});
+test("latest publication wins across versions, with ranks scoped by methodology",()=>{
+  const old=published("a","a1",99);
+  const newRow=published("a","a2",55,{method_version:2,created_at:"2026-02-01",approved_at:"2026-02-02",published_at:"2026-02-03",in_review:true});
+  const source=[old,newRow,published("b","b1",80),published("c","c1",65,{method_version:2})];
+  const rows=publishedCompanyRanking(source);
+  assert.equal(rows.length,3);
+  assert.equal(rows.find(r=>r.startupId==="a").evaluationId,"a2");
+  assert.equal(rows.find(r=>r.startupId==="a").position,2);
+  assert.equal(rows.find(r=>r.startupId==="b").position,1);
+  assert.equal(rows.find(r=>r.startupId==="c").position,1);
+  assert.equal(historicalEvaluations(source).length,4);
+  assert.equal(internalRanking(source).length,4);
+  assert.equal(newRow.in_review,true);
+});
+test("publication ties are deterministic, independent of input order",()=>{
+  const source=[published("b","b1",60),published("a","a1",60)];
+  assert.deepEqual(publishedCompanyRanking(source),publishedCompanyRanking([...source].reverse()));
+  assert.equal(publishedCompanyRanking(source)[0].startupId,"a");
+});

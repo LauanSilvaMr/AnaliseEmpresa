@@ -86,6 +86,8 @@ export async function handleV2({
       actor,
       mode: "PRIVATE_TEST",
       synthetic,
+      // Only isolated regression suites can exercise retired navigation; never an account privilege.
+      ...(process.env.NODE_ENV === "test" && process.env.ADTIS_TEST_LEGACY_NAVIGATION === "true" ? { testLegacyNavigation: true } : {}),
       ...(mailbox ? { syntheticMailboxUrl: mailbox } : {}),
       ...snapshot,
     });

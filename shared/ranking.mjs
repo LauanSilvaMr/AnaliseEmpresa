@@ -122,3 +122,57 @@ export function historicalEvaluations(source){
  }
  return history.sort((a,b)=>instant(b.createdAt)-instant(a.createdAt)||String(b.evaluationId).localeCompare(String(a.evaluationId)));
 }
+
+// Official current company ranking: retain one published snapshot per company,
+// including during a new evaluation. Preliminary results remain administrative only.
+export function publishedCompanyRanking(source) {
+  const stamp = value => {
+    const n = new Date(value).getTime();
+    if (!Number.isFinite(n)) throw Error("INVALID_RANKING_DATE");
+    return n;
+  };
+  const tie = (a,b) => String(a.evaluation_id ?? "").localeCompare(String(b.evaluation_id ?? ""));
+  const groups = new Map();
+  for (const e of source) {
+    if (!groups.has(e.startup_id)) groups.set(e.startup_id, []);
+    groups.get(e.startup_id).push(e);
+  }
+  const rows = [];
+  for (const evaluations of groups.values()) {
+    const ordered = [...evaluations].sort((a,b) => stamp(b.created_at)-stamp(a.created_at) || tie(b,a));
+    const latest = ordered[0];
+    const published = ordered.filter(e => e.evaluation_id && e.published_at && e.approved_at &&
+      e.result?.complete === true && Number.isFinite(e.result.final) &&
+      e.result.final >= 0 && e.result.final <= 100)
+      .sort((a,b) => stamp(b.published_at)-stamp(a.published_at) || stamp(b.created_at)-stamp(a.created_at) || tie(b,a))[0];
+    const current = internalRanking([latest])[0];
+    const row = published ? internalRanking([published])[0] : current;
+    if (published) {
+      row.resultStatus = "PUBLISHED";
+    } else {
+      // No official note or classification may be inferred from a draft or approval alone.
+      Object.assign(row, {score:null, pillars:null, route:null, recommendation:null,
+        officialEvaluationId:null, officialScore:null, officialSuperseded:false});
+      if (row.resultStatus === "PUBLISHED") row.resultStatus = "INCOMPLETE";
+      row.publicationAt = null;
+    }
+    row.currentEvaluationId = latest.evaluation_id ?? null;
+    row.currentEvaluationStatus = current.resultStatus;
+    row.position = null;
+    rows.push(row);
+  }
+  rows.sort((a,b) =>
+    Number(b.resultStatus === "PUBLISHED")-Number(a.resultStatus === "PUBLISHED") ||
+    (a.methodVersion ?? Infinity)-(b.methodVersion ?? Infinity) ||
+    (b.score ?? -1)-(a.score ?? -1) ||
+    stamp(a.createdAt)-stamp(b.createdAt) ||
+    String(a.evaluationId ?? a.startupId).localeCompare(String(b.evaluationId ?? b.startupId)));
+  const positions = new Map();
+  for (const row of rows) {
+    if (row.resultStatus !== "PUBLISHED") continue;
+    const next = (positions.get(row.methodVersion) ?? 0)+1;
+    positions.set(row.methodVersion,next);
+    row.position=next;
+  }
+  return rows;
+}

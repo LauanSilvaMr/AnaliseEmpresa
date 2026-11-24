@@ -2,6 +2,9 @@
 import "./config.mjs";
 import { resolve } from "node:path";
 import { requireIntegratedBuild } from "./frontend.mjs";
+import { configureIntegratedMode } from "./integrated-mode.mjs";
+// Apply after .env.local is loaded and before importing the database/auth runtime.
+configureIntegratedMode();
 const origin=process.env.APP_ORIGIN;
 let validOrigin=false;
 try {
