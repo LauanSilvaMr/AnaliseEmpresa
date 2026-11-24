@@ -55,7 +55,7 @@ REVOKE ALL ON FUNCTION workflow.intelligence_alerts(),workflow.intelligence_aler
 GRANT EXECUTE ON FUNCTION workflow.process_deadlines() TO app_worker;
 GRANT EXECUTE ON FUNCTION workflow.can_notification(uuid) TO app_api;
 CREATE FUNCTION workflow.intelligence_export(target_company uuid,export_kind text,q text,stage_filter text,category_filter text,priority_filter text,from_date date,to_date date) RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 DECLARE rows_value jsonb;doc_access boolean;
 BEGIN
  IF identity.context() IS DISTINCT FROM 'INTERNAL' THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501';END IF;
@@ -76,7 +76,7 @@ BEGIN
   ELSE RAISE EXCEPTION 'INVALID_EXPORT_FILTER' USING ERRCODE='22023';END IF;
  END IF;
  RETURN rows_value;
-END $;
+END $$;
 REVOKE ALL ON FUNCTION workflow.intelligence_export(uuid,text,text,text,text,text,date,date) FROM PUBLIC,app_api,app_auth,app_worker;
 GRANT EXECUTE ON FUNCTION workflow.intelligence_export(uuid,text,text,text,text,text,date,date) TO app_api;
 INSERT INTO adtis.schema_migration(version) VALUES('051_strategic_alerts');
