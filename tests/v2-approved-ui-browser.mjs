@@ -1,8 +1,9 @@
 // Validate that the real ZIP UI executes in a browser, not just that its routes exist.
 // Uses an isolated PostgreSQL container and an explicitly synthetic authenticated session.
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
-import {mkdir,mkdtemp,rm} from 'node:fs/promises';
+import { randomUUID, createHash } from 'node:crypto';
+import {mkdir,mkdtemp,rm,copyFile,chmod,lstat,writeFile} from 'node:fs/promises';
+import {constants} from 'node:fs';
 import {resolve} from 'node:path';
 import {createPrivateStorage} from '../server/private-storage.mjs';
 import { revealSecret, revealVerificationCode } from '../server/delivery-secrets.mjs';
@@ -176,6 +177,11 @@ try {
   for(const [profile,path] of [[profileAdmin,'/environment/integrations'],[profileAnalyst,'/identity/accounts'],[profileAnalyst,'/environment/integrations'],[profileAnalyst,'/workflow/startups/'+companyB+'/engagement']]){
    const denied=await ctx.request(path,{cookie:profile.cookie});assert.ok([403,404].includes(denied.response.status),path+' must deny ungranted access');
   }
+  // A scoped ANALISTA capability is necessary but not sufficient: the current
+  // portfolio/reviewer relationship must also authorize access.
+  const beforePortfolio=await ctx.request('/workflow/startups/'+companyA+'/engagement',{cookie:profileAnalyst.cookie});
+  assert.ok([403,404].includes(beforePortfolio.response.status),'analyst without portfolio must be denied');
+  await ctx.root.query("INSERT INTO identity.portfolio(startup_reference,startup_id,analyst_id,assigned_by,reason) VALUES($1,$1,'profile-analyst-test','lsnADMIN','Vínculo sintético de homologação')",[companyA]);
   await ctx.request('/workflow/startups/'+companyA+'/engagement',{cookie:profileAnalyst.cookie,expected:200});
   const deniedWrite=await ctx.request('/workflow/startups/'+companyA+'/opportunities',{cookie:profileAnalyst.cookie,method:'POST',body:{title:'Operação sintética sem permissão'}});
   assert.ok([403,404].includes(deniedWrite.response.status));
@@ -279,6 +285,31 @@ try {
   await ep.getByText('Concluída',{exact:true}).waitFor();
   assert.equal((await ctx.root.query('SELECT state FROM workflow.task WHERE id=$1',[taskId])).rows[0].state,'DONE');
   console.log('PASS_BROWSER_DOCUMENT_TASK: correction upload, submit and task completion');
+  // Recovery rehearsal of a real synthetic upload, before the disposable storage is removed.
+  const attachments=(await ctx.root.query("SELECT object_key,size,sha256,state FROM captacao.attachment WHERE document_request_id=$1",[docId])).rows;
+  assert.equal(attachments.length,1);
+  const attachment=attachments[0];
+  assert.equal(attachment.state,'CLEAN');
+  assert.match(attachment.object_key,/^[a-f0-9]{64}$/);
+  assert.match(attachment.sha256,/^[a-f0-9]{64}$/);
+  const recoveryDirectory=await mkdtemp(resolve('.local/ui-recovery-'));
+  try{
+   const backupDirectory=resolve(recoveryDirectory,'backup'),restoredDirectory=resolve(recoveryDirectory,'restored');
+   await mkdir(backupDirectory,{mode:0o700});await mkdir(restoredDirectory,{mode:0o700});
+   const sourceFile=resolve(directory,attachment.object_key),backupFile=resolve(backupDirectory,attachment.object_key),restoredFile=resolve(restoredDirectory,attachment.object_key);
+   const verifyObject=bytes=>{assert.equal(bytes.length,Number(attachment.size),'attachment size differs');assert.equal(createHash('sha256').update(bytes).digest('hex'),attachment.sha256,'attachment hash differs');};
+   const original=await storage.get(attachment.object_key);verifyObject(original);
+   await copyFile(sourceFile,backupFile,constants.COPYFILE_EXCL);await chmod(backupFile,0o600);
+   await copyFile(backupFile,restoredFile,constants.COPYFILE_EXCL);await chmod(restoredFile,0o600);
+   const restoredStorage=createPrivateStorage({root:restoredDirectory});
+   const restored=await restoredStorage.get(attachment.object_key);verifyObject(restored);assert.deepEqual(restored,original);
+   for(const path of [backupDirectory,restoredDirectory,backupFile,restoredFile])assert.equal((await lstat(path)).mode&0o077,0,'rehearsal copy is not private');
+   const corrupted=Buffer.from(restored);corrupted[0]^=1;await writeFile(restoredFile,corrupted);
+   assert.throws(()=>verifyObject(corrupted),/attachment hash differs/);
+   assert.throws(()=>verifyObject(Buffer.alloc(0)),/attachment size differs/);
+   verifyObject(await storage.get(attachment.object_key));
+   console.log('PASS_PRIVATE_FILE_RECOVERY: synthetic object backup and restore, size, SHA-256, private modes and corruption detection');
+  }finally{await rm(recoveryDirectory,{recursive:true,force:true});}
   await ep.waitForFunction(()=>!document.querySelector('[data-tab=members]').disabled);
   await ep.getByRole('button',{name:'Colaboradores',exact:true}).click();
   await ep.getByLabel('Nome da empresa',{exact:true}).check();

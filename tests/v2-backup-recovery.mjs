@@ -11,7 +11,7 @@ function exec(...args){
  return execFileSync('docker',['exec',id,...args],{encoding:'utf8',stdio:['ignore','pipe','pipe'],maxBuffer:4*1024*1024,timeout:180000}).trim();
 }
 function sql(database,statement){return exec('psql','-X','-qAt','-v','ON_ERROR_STOP=1','-U','postgres','-d',database,'-c',statement);}
-const tables=['adtis.startup','adtis.analysis','adtis.disec_method','adtis.disec_evaluation','adtis.schema_migration','identity.principal','identity.assignment','workflow.document_request','workflow.task'];
+const tables=['adtis.startup','adtis.analysis','adtis.disec_method','adtis.disec_evaluation','adtis.schema_migration','identity.principal','identity.assignment','workflow.document_request','workflow.task','captacao.attachment','captacao.submission','identity.portfolio','workflow.company_message','workflow.company_opportunity'];
 function fingerprint(db){
  const result={};
  for(const name of tables){
@@ -29,15 +29,19 @@ function fingerprint(db){
  FROM aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) a),'[]'::jsonb))
  ORDER BY n.nspname,c.relname),'[]'::jsonb)::text
  FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
- WHERE n.nspname IN ('adtis','identity','workflow') AND c.relkind IN ('r','p')`));
- result.policies=sql(db,"SELECT md5(coalesce(string_agg(to_jsonb(p)::text,';' ORDER BY schemaname,tablename,policyname),'')) FROM pg_policies p WHERE schemaname IN ('adtis','identity','workflow')");
- result.definers=sql(db,"SELECT md5(coalesce(string_agg(concat_ws('|',n.nspname,p.proname,pg_get_function_identity_arguments(p.oid),pg_get_userbyid(p.proowner),p.prosecdef,p.proconfig::text,p.proacl::text),';' ORDER BY n.nspname,p.proname,pg_get_function_identity_arguments(p.oid)),'')) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('adtis','identity','workflow') AND p.prosecdef");
+ WHERE n.nspname IN ('adtis','identity','workflow','captacao') AND c.relkind IN ('r','p')`));
+ result.policies=sql(db,"SELECT md5(coalesce(string_agg(to_jsonb(p)::text,';' ORDER BY schemaname,tablename,policyname),'')) FROM pg_policies p WHERE schemaname IN ('adtis','identity','workflow','captacao')");
+ result.definers=sql(db,"SELECT md5(coalesce(string_agg(concat_ws('|',n.nspname,p.proname,pg_get_function_identity_arguments(p.oid),pg_get_userbyid(p.proowner),p.prosecdef,p.proconfig::text,p.proacl::text),';' ORDER BY n.nspname,p.proname,pg_get_function_identity_arguments(p.oid)),'')) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('adtis','identity','workflow','captacao') AND p.prosecdef");
+ // Compare constraint definitions (including foreign keys), validity and indexes.
+ result.constraints=sql(db,"SELECT md5(coalesce(string_agg(concat_ws('|',n.nspname,c.relname,k.conname,k.contype,k.convalidated,pg_get_constraintdef(k.oid,true)),';' ORDER BY n.nspname,c.relname,k.conname),'')) FROM pg_constraint k JOIN pg_class c ON c.oid=k.conrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('adtis','identity','workflow','captacao')");
+ result.indexes=sql(db,"SELECT md5(coalesce(string_agg(concat_ws('|',n.nspname,c.relname,i.relname,x.indisvalid,x.indisready,pg_get_indexdef(i.oid)),';' ORDER BY n.nspname,c.relname,i.relname),'')) FROM pg_index x JOIN pg_class c ON c.oid=x.indrelid JOIN pg_class i ON i.oid=x.indexrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('adtis','identity','workflow','captacao')");
  return result;
 }
 let created=false;
 try{
  assert.equal(sql(source,'SELECT current_database()'),source);
  const before=fingerprint(source);
+ assert.ok(before['captacao.attachment'].count>0,'recovery must include attachment metadata from the browser upload');
  assert.ok(before['adtis.schema_migration'].count>=41);
  exec('pg_dump','-U','postgres','--format=custom','--file='+dump,'--dbname='+source);
  exec('createdb','-U','postgres','--template=template0',destination);
@@ -49,10 +53,10 @@ try{
   assert.ok(restored[name].count===before[name].count&&restored[name].digest===before[name].digest,'restored table differs: '+name);
  }
  assert.deepEqual(restored.relations,before.relations,'restored relation RLS, ownership or ACL entries differ');
- for(const key of ['policies','definers']) assert.ok(restored[key]===before[key],'restored security metadata differs: '+key);
+ for(const key of ['policies','definers','constraints','indexes']) assert.ok(restored[key]===before[key],'restored security metadata differs: '+key);
  const unchanged=fingerprint(source);
  assert.ok(JSON.stringify(unchanged)===JSON.stringify(before),'backup rehearsal changed source database');
- console.log('PASS_BACKUP_RESTORE: '+tables.length+' tables, migration history, RLS, policies and security-definer metadata match; synthetic database only');
+ console.log('PASS_BACKUP_RESTORE: '+tables.length+' tables, migration history, RLS, policies, security-definer metadata, constraints and indexes match; synthetic database only');
 }finally{
  // Drop only the random database created above, on the immutable verified target.
  try{if(created)exec('dropdb','-U','postgres',destination);}finally{exec('rm','-f',dump);}
