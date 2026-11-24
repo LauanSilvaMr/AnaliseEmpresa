@@ -664,3 +664,19 @@ test('orientações DISEC não tratam publicação antiga, ausência de pendênc
  assert.match(api.intelligenceRecommendation({...r,route:'Conectar'}),/parcerias/);
  assert.match(api.intelligenceRecommendation({...r,route:'Nutrir'}),/MVP/);
 });
+
+test('real registration cards preserve UUIDs and distinguish email verification from review', async () => {
+  const code = await readFile(new URL('../frontend/src/panels/gestao-pessoas/scripts/script-15.js', import.meta.url), 'utf8');
+  const id = '123e4567-e89b-42d3-a456-426614174000';
+  const pending = {id,person:'Cadastro sintético',email:'test@example.invalid',status:'Pendente',ask:'Solicitação de cadastro',reason:'Aguardando decisão administrativa',_real:true};
+  const nodes = new Map(['requestStats','requestsList','reqCount'].map(key=>[key,{innerHTML:'',textContent:''}]));
+  const state = {REQUESTS:[pending,{...pending,id:'223e4567-e89b-42d3-a456-426614174000',status:'E-mail pendente'}],reqShowResolved:true,window:{ADTIS_LIVE:true},document:{querySelector:()=>null,getElementById:key=>nodes.get(key)},safe:value=>String(value??'')};
+  new Script(code).runInContext(createContext(state));
+  const html=nodes.get('requestsList').innerHTML;
+  assert.ok(html.includes('data-request="'+id+'"'));
+  assert.ok(html.includes('data-request-id="'+id+'"'));
+  assert.ok(html.includes(pending.email));
+  assert.ok(html.includes('E-mail pendente'));
+  assert.ok(!html.includes('data-request="NaN"'));
+  assert.ok(!html.includes('data-request="223e4567-e89b-42d3-a456-426614174000"'));
+});
