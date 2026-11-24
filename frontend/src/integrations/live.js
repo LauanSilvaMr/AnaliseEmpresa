@@ -238,7 +238,7 @@ function applyAnalyses(companies,actor){
  window.Analises.definirSessao?.({id:actor.id,nome:actor.name||actor.id,papel:role,permissoes:rights});
 }
 function analysisCan(snapshot,action,startupId){
- return list(snapshot?.capabilities).some(c=>c.action===action&&(c.scope?.type==='GLOBAL'||c.scope?.id===startupId));
+ return snapshot?.activeContext?.type==='INTERNAL'&&list(snapshot.capabilities).some(c=>c.context==='INTERNAL'&&c.action===action&&(c.scope?.type==='GLOBAL'||c.scope?.type==='STARTUP'&&!!startupId&&c.scope.id===startupId));
 }
 function analysisOperations(company,history,snapshot){
  const out=[],can=a=>analysisCan(snapshot,a,company.realId);

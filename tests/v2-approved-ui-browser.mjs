@@ -166,6 +166,20 @@ try {
   await ctx.root.query("INSERT INTO adtis.app_user(id,name,role,active) VALUES('portal-collaborator-test','Colaborador sintético','USUARIO',true)");
   await ctx.root.query("INSERT INTO identity.membership(user_id,startup_id,reference) VALUES('portal-collaborator-test',$1,$1)",[companyA]);
   await ctx.root.query("INSERT INTO identity.assignment(user_id,role,actions,context,scope_type,startup_id,scope_reference,parent_id,issued_by) VALUES('portal-collaborator-test','COLABORADOR',ARRAY['enterprise.fields.read','enterprise.fields.write'],'ENTERPRISE','STARTUP',$1,$1,$2,'portal-browser-test')",[companyA,managerGrant]);
+  // Four product profiles: SUPERADMIN, delegated ADMIN, ANALYST, enterprise user.
+  // Explicit synthetic grants; production role templates and permissions are unchanged.
+  await ctx.root.query("INSERT INTO adtis.app_user(id,name,role,active) VALUES('profile-admin-test','Administrador sintético','USUARIO',true),('profile-analyst-test','Analista sintético','ANALISTA',true)");
+  await ctx.root.query("INSERT INTO identity.assignment(user_id,role,actions,context,scope_type,parent_id,issued_by) VALUES('profile-admin-test','ADMIN_DELEGADO',ARRAY['account.read'],'INTERNAL','GLOBAL',$1,'lsnADMIN')",[parent]);
+  await ctx.root.query("INSERT INTO identity.assignment(user_id,role,actions,context,scope_type,startup_id,scope_reference,parent_id,issued_by) VALUES('profile-analyst-test','ANALISTA',ARRAY['startup.read','evaluation.read','workflow.read'],'INTERNAL','STARTUP',$1,$1,$2,'lsnADMIN')",[companyA,parent]);
+  const profileAdmin=await ctx.session('profile-admin-test'),profileAnalyst=await ctx.session('profile-analyst-test');
+  await ctx.request('/identity/accounts',{cookie:profileAdmin.cookie,expected:200});
+  for(const [profile,path] of [[profileAdmin,'/environment/integrations'],[profileAnalyst,'/identity/accounts'],[profileAnalyst,'/environment/integrations'],[profileAnalyst,'/workflow/startups/'+companyB+'/engagement']]){
+   const denied=await ctx.request(path,{cookie:profile.cookie});assert.ok([403,404].includes(denied.response.status),path+' must deny ungranted access');
+  }
+  await ctx.request('/workflow/startups/'+companyA+'/engagement',{cookie:profileAnalyst.cookie,expected:200});
+  const deniedWrite=await ctx.request('/workflow/startups/'+companyA+'/opportunities',{cookie:profileAnalyst.cookie,method:'POST',body:{title:'Operação sintética sem permissão'}});
+  assert.ok([403,404].includes(deniedWrite.response.status));
+  console.log('PASS_PROFILE_SCOPE: delegated account read, analyst company read and denied elevation');
   const docId=randomUUID(),planId=randomUUID(),taskId=randomUUID();
   await ctx.root.query("INSERT INTO workflow.document_request(id,startup_id,startup_reference,title,reason,state,requested_by) VALUES($1,$2,$2,'Documento sintético','Comprovação solicitada','CORRECTION','lsnADMIN')",[docId,companyA]);
   await ctx.root.query("INSERT INTO workflow.plan(id,startup_id,startup_reference,title,route,reason,owner_id) VALUES($1,$2,$2,'Plano sintético','Desenvolver','Plano de teste isolado','lsnADMIN')",[planId,companyA]);
@@ -190,7 +204,7 @@ try {
   await recordsPage.getByRole('link',{name:'Inteligência Empresarial',exact:true}).click();
   const intelligence=recordsPage.getByRole('dialog',{name:'Inteligência Empresarial',exact:true});
   await intelligence.getByText('Empresa sintética portal',{exact:true}).waitFor();
-  const intelCompany=intelligence.locator('section').filter({has:intelligence.getByRole('heading',{name:'Empresa sintética portal',exact:true})});
+  const intelCompany=intelligence.locator('section').filter({has:recordsPage.getByRole('heading',{name:'Empresa sintética portal',exact:true})});
   await intelCompany.getByRole('button',{name:'Consultar relacionamento',exact:true}).click();
   await intelCompany.getByRole('heading',{name:'Engajamento registrado',exact:true}).waitFor();
   await intelCompany.getByText(/Oportunidade sintética de integração/).waitFor();

@@ -7,7 +7,7 @@ const source = await readFile(new URL('../frontend/src/integrations/live.js', im
 const marker = /\nstart\(\);\s*\}\)\(\);\s*$/;
 assert.match(source, marker, 'test harness must not execute the HTTP bootstrap');
 const testSource = source.replace(marker, `
-window.__adtisBridgeTest = { optional, applyRanking, applyPortfolio, blockSyntheticWrites, verticalOf: typeof verticalOf === 'function' ? verticalOf : null, sourcesFor: typeof sourcesFor === 'function' ? sourcesFor : null, emptyReal, projectRegistrations: typeof projectRegistrations === 'function' ? projectRegistrations : null, identityPayload: typeof identityPayload === 'function' ? identityPayload : null, teamChange: typeof teamChange === 'function' ? teamChange : null, loadAccounts: typeof loadAccounts === 'function' ? loadAccounts : null, disecPayload: typeof disecPayload === 'function' ? disecPayload : null, analysisProjection: typeof analysisProjection === 'function' ? analysisProjection : null, analysisOperations: typeof analysisOperations === 'function' ? analysisOperations : null, projectWorkflow: typeof projectWorkflow === 'function' ? projectWorkflow : null, workflowChange: typeof workflowChange === 'function' ? workflowChange : null, projectPublishedHistory: typeof projectPublishedHistory === 'function' ? projectPublishedHistory : null, applyPeople, accountActionRequest, registrationDecision, invitationActionRequest, invitationOperations, searchCompanies, revisionOperations, analysisRecordActions, startupStage, disecHistorySummary, makeOverview, workQueue, filterWorkQueue, institutionalAccess, institutionalRecords, filterInstitutionalRecords, captureTabs, captureRows, captureFilter, intelligenceAccess, intelligenceRows, intelligenceFilter, intelligenceSummary, startupPayload, preparePeopleControls, intelligenceRelationships };
+window.__adtisBridgeTest = { optional, applyRanking, applyPortfolio, blockSyntheticWrites, verticalOf: typeof verticalOf === 'function' ? verticalOf : null, sourcesFor: typeof sourcesFor === 'function' ? sourcesFor : null, emptyReal, projectRegistrations: typeof projectRegistrations === 'function' ? projectRegistrations : null, identityPayload: typeof identityPayload === 'function' ? identityPayload : null, teamChange: typeof teamChange === 'function' ? teamChange : null, loadAccounts: typeof loadAccounts === 'function' ? loadAccounts : null, disecPayload: typeof disecPayload === 'function' ? disecPayload : null, analysisProjection: typeof analysisProjection === 'function' ? analysisProjection : null, analysisOperations: typeof analysisOperations === 'function' ? analysisOperations : null, projectWorkflow: typeof projectWorkflow === 'function' ? projectWorkflow : null, workflowChange: typeof workflowChange === 'function' ? workflowChange : null, projectPublishedHistory: typeof projectPublishedHistory === 'function' ? projectPublishedHistory : null, applyPeople, accountActionRequest, registrationDecision, invitationActionRequest, invitationOperations, searchCompanies, revisionOperations, analysisRecordActions, startupStage, disecHistorySummary, makeOverview, workQueue, filterWorkQueue, institutionalAccess, institutionalRecords, filterInstitutionalRecords, captureTabs, captureRows, captureFilter, intelligenceAccess, intelligenceRows, intelligenceFilter, intelligenceSummary, startupPayload, preparePeopleControls, intelligenceRelationships, analysisCan };
 })();`);
 
 function bridge({ status = 200, pathname = '/', onEvent } = {}) {
@@ -323,7 +323,7 @@ test('operações DISEC respeitam autoria, conclusão, aprovação e publicaçã
  const {api}=bridge();
  assert.equal(typeof api.analysisOperations,'function');
  const company={analysisId:'a1',realId:'s1',analysisState:'EM_AUDITORIA',assignedTo:'u1',publicationStatus:'NOT_PUBLISHED'};
- const session={actor:{id:'u1'},capabilities:['evaluation.read','evaluation.disec.edit','evaluation.approve','evaluation.publish'].map(action=>({action,scope:{type:'GLOBAL',id:null}}))};
+ const session={activeContext:{type:'INTERNAL'},actor:{id:'u1'},capabilities:['evaluation.read','evaluation.disec.edit','evaluation.approve','evaluation.publish'].map(action=>({action,context:'INTERNAL',scope:{type:'GLOBAL',id:null}}))};
  const row={id:'e1',analysis_id:'a1',evaluator:'u1',completed_at:null,approved_at:null,result:{complete:false}};
  let ops=api.analysisOperations(company,{items:[row],canCreate:true,methods:[{version:1}]},session);
  assert.ok(ops.includes('save'));assert.ok(ops.includes('complete'));assert.ok(!ops.includes('approve'));assert.ok(!ops.includes('publish'));
@@ -437,23 +437,23 @@ test('responsible grouping is stable for two companies assigned to the same anal
 test('reavaliação exige escopo, avaliação concluída e evita solicitação duplicada',()=>{
  const {api}=bridge();
  const company={realId:'s1',analysisId:'a1'},history={items:[{id:'e1',analysis_id:'a1',completed_at:'2026-11-23',result:{complete:true}}]};
- const session={capabilities:['evaluation.read','evaluation.reopen'].map(action=>({action,scope:{type:'STARTUP',id:'s1'}}))};
+ const session={activeContext:{type:'INTERNAL'},capabilities:['evaluation.read','evaluation.reopen'].map(action=>({action,context:'INTERNAL',scope:{type:'STARTUP',id:'s1'}}))};
  const keys=(revisions,snapshot=session)=>Array.from(api.revisionOperations(company,history,revisions,snapshot),x=>x.key);
  assert.deepEqual(keys([]),['revision:new']);
  assert.deepEqual(keys([{original_id:'e1',state:'REQUESTED'}]),[]);
  assert.deepEqual(keys(null),[]);
- assert.deepEqual(keys([], {capabilities:session.capabilities.map(c=>({...c,scope:{type:'STARTUP',id:'s2'}}))}),[]);
+ assert.deepEqual(keys([], {...session,capabilities:session.capabilities.map(c=>({...c,scope:{type:'STARTUP',id:'s2'}}))}),[]);
 });
 test('somente aprovador decide solicitação e encerra substituição já aprovada',()=>{
  const {api}=bridge();const company={realId:'s1',analysisId:'a2'};
  const revisions=[{id:'r1',state:'REQUESTED',revision:1},{id:'r2',state:'AUTHORIZED',revision:2,replacement_id:'e2'}];
- const snapshot={capabilities:['evaluation.read','evaluation.approve'].map(action=>({action,scope:{type:'GLOBAL'}}))};
+ const snapshot={activeContext:{type:'INTERNAL'},capabilities:['evaluation.read','evaluation.approve'].map(action=>({action,context:'INTERNAL',scope:{type:'GLOBAL'}}))};
  const keys=history=>Array.from(api.revisionOperations(company,history,revisions,snapshot),x=>x.key);
  assert.deepEqual(keys({items:[]}),['revision:r1:AUTHORIZED','revision:r1:REJECTED']);
  assert.deepEqual(keys({items:[{id:'e2',completed_at:'2026-11-23',approved_at:'2026-11-23'}]}),['revision:r1:AUTHORIZED','revision:r1:REJECTED','revision:r2:COMPLETED']);
 });
 
-test('analysis comments and flags are scoped, owner-gated and not available for replaced records',()=>{const {api}=bridge();const a={id:'a',startup_id:'s',state:'EM_AUDITORIA',assigned_to:'u',flags:[{resolved:false}]};const s={actor:{id:'u'},capabilities:['evaluation.comment','evaluation.flag'].map(action=>({action,scope:{type:'STARTUP',id:'s'}}))};const run=(a,s)=>Array.from(api.analysisRecordActions(a,s));assert.deepEqual(run(a,s),['comment','flag','resolveFlag']);assert.deepEqual(run({...a,assigned_to:'other'},s),['comment']);assert.deepEqual(run({...a,state:'SUBSTITUIDA'},s),[]);assert.deepEqual(run({...a,startup_id:'other'},s),[]);});
+test('analysis comments and flags are scoped, owner-gated and not available for replaced records',()=>{const {api}=bridge();const a={id:'a',startup_id:'s',state:'EM_AUDITORIA',assigned_to:'u',flags:[{resolved:false}]};const s={activeContext:{type:'INTERNAL'},actor:{id:'u'},capabilities:['evaluation.comment','evaluation.flag'].map(action=>({action,context:'INTERNAL',scope:{type:'STARTUP',id:'s'}}))};const run=(a,s)=>Array.from(api.analysisRecordActions(a,s));assert.deepEqual(run(a,s),['comment','flag','resolveFlag']);assert.deepEqual(run({...a,assigned_to:'other'},s),['comment']);assert.deepEqual(run({...a,state:'SUBSTITUIDA'},s),[]);assert.deepEqual(run({...a,startup_id:'other'},s),[]);});
 
 test('wizard stage labels map to the canonical server catalog',()=>{const {api}=bridge();assert.equal(api.startupStage('Ideia / concepção'),'Ideação');assert.equal(api.startupStage('MVP'),'Validação');assert.equal(api.startupStage('Piloto'),'Validação');assert.equal(api.startupStage('Operação inicial'),'Operação');assert.equal(api.startupStage('Escala / tração'),'Tração');assert.equal(api.startupStage('Escala'),'Escala');assert.equal(api.startupStage('other'),null);});
 
@@ -502,7 +502,7 @@ test('visão geral consolida uma publicação real por empresa, separada das rea
 });
 
 test('central de trabalho deriva pendências autorizadas, prioriza prazo e preserva escopo de navegação',()=>{
- const {api}=bridge();const companies=[{"id":"a","name":"Saúde A","pendingItems":[{"id":"1","type":"TASK","label":"2 tarefas em aberto","responsibleId":"u","dueAt":"2026-11-22T12:00:00Z","severity":"HIGH"},{"id":"2","type":"DOCUMENT","label":"Documento pendente","responsibleId":"v","dueAt":"2026-11-24T12:00:00Z","severity":"ATTENTION"},{"id":"3","type":"APPROVAL","label":"Aprovação pendente","responsibleId":null,"blocking":true}]},{"id":"b","name":"Outra empresa","pendingItems":[{"id":"4","type":"TASK","label":"Tarefa","responsibleId":"u","dueAt":"2026-11-30T12:00:00Z","severity":"NORMAL"}]}],session={"actor":{"id":"u"},"capabilities":[{"action":"workflow.read","scope":{"type":"STARTUP","id":"a"}},{"action":"evaluation.read","scope":{"type":"STARTUP","id":"a"}}]};
+ const {api}=bridge();const companies=[{"id":"a","name":"Saúde A","pendingItems":[{"id":"1","type":"TASK","label":"2 tarefas em aberto","responsibleId":"u","dueAt":"2026-11-22T12:00:00Z","severity":"HIGH"},{"id":"2","type":"DOCUMENT","label":"Documento pendente","responsibleId":"v","dueAt":"2026-11-24T12:00:00Z","severity":"ATTENTION"},{"id":"3","type":"APPROVAL","label":"Aprovação pendente","responsibleId":null,"blocking":true}]},{"id":"b","name":"Outra empresa","pendingItems":[{"id":"4","type":"TASK","label":"Tarefa","responsibleId":"u","dueAt":"2026-11-30T12:00:00Z","severity":"NORMAL"}]}],session={"activeContext":{"type":"INTERNAL"},"actor":{"id":"u"},"capabilities":[{"action":"workflow.read","context":"INTERNAL","scope":{"type":"STARTUP","id":"a"}},{"action":"evaluation.read","context":"INTERNAL","scope":{"type":"STARTUP","id":"a"}}]};
  const q=api.workQueue(companies,session,Date.parse('2026-11-23T12:00:00Z'));
  assert.equal(q.length,4);assert.equal(q[0].id,'1');assert.equal(q[0].deadline,'OVERDUE');
  assert.equal(q.find(r=>r.id==='2').deadline,'UPCOMING');assert.equal(q.find(r=>r.id==='3').deadline,'NONE');
@@ -564,3 +564,16 @@ test('radar reutiliza métricas reais e diferencia dados indisponíveis de zero'
  const ck=(ok,m)=>assert.ok(ok,m);
  (function verify(fn){ck(typeof fn==="function","missing relationship projection");const p=fn(fixture,opps);ck(p.metrics.completedTasks===0,"zero must remain zero");ck(p.metrics.messages30===4,"messages");ck(p.opportunities.length===2&&p.opportunities[0].title==="Piloto sintético","dedup");ck(p.opportunities[0].stage==="NEGOTIATION"&&p.opportunities[0].dueOn==="2026-12-01","stage date");ck(p.metrics.activeOpportunities===1,"aggregate not inferred from list");ck(fn(null,null).metrics===null&&fn(null,null).opportunities===null,"missing not empty");ck(fn({}, {items:[]}).metrics.openTasks===null&&fn({}, {items:[]}).opportunities.length===0,"partial data");ck(fn({openTasks:-1,messages30:"4"},{}).metrics.openTasks===null&&fn({messages30:"4"},{}).metrics.messages30===null,"invalid count");ck(fn(fixture,{items:[{id:"x",title:"A",stage:"FAKE",due_on:"2026-02-30"}]}).opportunities[0].stage===null,"unknown stage");ck(fn(fixture,{items:[{id:"x",title:"A",due_on:"2026-02-30"}]}).opportunities[0].dueOn===null,"invalid date");})(api.intelligenceRelationships);
 });
+
+test('operações de análise exigem contexto interno ativo e escopo válido',()=>{const {api}=bridge();const ck=(ok,msg)=>assert.ok(ok,msg);(can=>{
+ const a={activeContext:{type:'INTERNAL'},capabilities:[{action:'evaluation.read',context:'INTERNAL',scope:{type:'STARTUP',id:'a'}}]};
+ ck(can(a,'evaluation.read','a'),'analyst scope');
+ ck(!can(a,'evaluation.read','b'),'other company');
+ ck(!can({...a,activeContext:{type:'ENTERPRISE'}},'evaluation.read','a'),'enterprise context must not allow internal operations');
+ ck(!can({...a,activeContext:null},'evaluation.read','a'),'no active context');
+ ck(!can({...a,capabilities:[{...a.capabilities[0],context:'ENTERPRISE'}]},'evaluation.read','a'),'wrong capability context');
+ ck(!can({...a,capabilities:[{...a.capabilities[0],scope:{type:'UNKNOWN',id:'a'}}]},'evaluation.read','a'),'unknown scope');
+ ck(!can({...a,capabilities:[{...a.capabilities[0],scope:{type:'STARTUP'}}]},'evaluation.read',undefined),'missing company');
+ ck(can({...a,capabilities:[{...a.capabilities[0],scope:{type:'GLOBAL'}}]},'evaluation.read','b'),'global capability');
+ ck(!can(a,'evaluation.approve','a'),'no inferred approval');
+})(api.analysisCan);});
