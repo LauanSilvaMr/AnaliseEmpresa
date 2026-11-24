@@ -358,13 +358,13 @@ try {
     userPage = await context.newPage();
   const login = async (page, username, pw) => {
     await page.goto(ctx.origin);
-    await page.getByLabel("Usuário", { exact: true }).fill(username);
+    await page.getByLabel("Usuário ou e-mail", { exact: true }).fill(username);
     await page.getByLabel("Senha", { exact: true }).fill(pw);
     await page
-      .locator("form.auth-form")
-      .getByRole("button", { name: "Entrar", exact: true })
+      .locator("form#adtis-live-login")
+      .getByRole("button", { name: "Entrar no sistema", exact: true })
       .click();
-    await page.getByRole("button", { name: "Sair", exact: true }).waitFor();
+    await page.locator("#adtis-live-veil").waitFor({ state: "hidden" });
   };
   const identity = (page) =>
     page.evaluate(async () => {
