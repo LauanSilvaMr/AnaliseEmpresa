@@ -104,6 +104,8 @@ function veil(title,detail,signIn=false){
  el.innerHTML='<div style="background:white;border:1px solid #dce9e1;box-shadow:0 14px 35px #0e3a3421;border-radius:18px;max-width:460px;width:100%;padding:30px"><strong style="font-size:13px;color:#14574b">ADTIS 2.0 · Acesso protegido</strong><h2 style="font-size:25px;margin:12px 0">'+esc(title)+'</h2><p style="line-height:1.6;color:#4a625d">'+esc(detail)+'</p>'+(
  signIn?'<form id="adtis-live-login" style="display:grid;gap:12px;margin-top:20px"><label>Usuário ou e-mail<input name="username" autocomplete="username" required style="display:block;width:100%;box-sizing:border-box;padding:12px;border:1px solid #c6ddd3;border-radius:9px"></label><label>Senha<input type="password" name="password" autocomplete="current-password" required style="display:block;width:100%;box-sizing:border-box;padding:12px;border:1px solid #c6ddd3;border-radius:9px"></label><button style="background:#14574b;color:white;padding:13px;border:0;border-radius:9px;cursor:pointer">Entrar no sistema</button><p role="alert" id="adtis-login-error" style="color:#9a2e2e;margin:0"></p></form><nav style="display:flex;flex-wrap:wrap;gap:16px;margin-top:16px"><a style="color:#14574b" href="/pages/acesso.html?mode=register">Solicitar cadastro</a><a style="color:#14574b" href="/pages/acesso.html?mode=recovery">Esqueci minha senha</a></nav>':'')+'</div>';
  if(signIn){
+  const accounts=accountEntry('Contas neste navegador',accountManager);
+  accounts.style.marginTop='16px';el.firstElementChild.append(accounts);
   el.querySelector('form').onsubmit=async e=>{
    e.preventDefault();const form=e.currentTarget;
    const button=form.querySelector('button'),error=form.querySelector('#adtis-login-error');
@@ -1025,7 +1027,7 @@ async function pTransition(kind,record,values){
  const change=workflowChange(kind,record,values.get('state'),values.get('reason'));
  return portfolioPost(change.path,change.body);
 }
-const pFiles=items=>list(items).map(a=>'<p><a href="/api/files/'+encodeURIComponent(a.id)+'" target="_blank" rel="noopener noreferrer">'+esc(a.name)+'</a></p>').join('')||'<p>Nenhum arquivo recebido.</p>';
+const pFiles=items=>list(items).map(a=>'<p><a href="/api/files/'+encodeURIComponent(a.id)+'?account='+encodeURIComponent(selectedAccountSlot()||'legacy')+'" target="_blank" rel="noopener noreferrer">'+esc(a.name)+'</a></p>').join('')||'<p>Nenhum arquivo recebido.</p>';
 async function uploadEvidence(file,link){
  if(!file?.size||file.size>10*1024*1024)throw Error('Selecione um arquivo de até 10 MB.');
  if(!['application/pdf','image/png','image/jpeg'].includes(file.type))throw Error('Selecione PDF, PNG ou JPEG.');
@@ -1804,7 +1806,7 @@ async function openInstitutionalRecords(){
    row.append(title,meta);if(r.detail)row.append(node('p',r.detail));
    if(canManage()&&r.meetingId&&r.status==='SCHEDULED'&&Number.isInteger(r.revision))row.append(control('Registrar resultado',()=>meetingEditor(r)));
    if(r.files){row.append(node('p','Versão documental '+r.documentVersion+(r.superseded?' · Substituída':r.hasSuccessor?' · Renovação solicitada':'')));if(r.status==='APPROVED'){const labels={UNKNOWN:'Sem validade informada',VALID:'Válido',EXPIRING:'Próximo do vencimento',EXPIRED:'Vencido'};row.append(node('p','Validade: '+(r.validityDate?r.validityDate.split('-').reverse().join('/')+' · ':'')+(labels[r.validityStatus]||labels.UNKNOWN)));}row.append(node('p',r.files.length?'Arquivos registrados: '+r.files.length:'Nenhum arquivo registrado.'));
-    for(const a of list(r.evidence)){const link=node('a',a.name);link.href='/api/files/'+encodeURIComponent(a.id);link.target='_blank';link.rel='noopener noreferrer';const line=node('p');line.append(link,node('span',a.created_at?' · Enviado em '+fmt(a.created_at):' · Data de envio não informada'));row.append(line);}
+    for(const a of list(r.evidence)){const link=node('a',a.name);link.href='/api/files/'+encodeURIComponent(a.id)+'?account='+encodeURIComponent(selectedAccountSlot()||'legacy');link.target='_blank';link.rel='noopener noreferrer';const line=node('p');line.append(link,node('span',a.created_at?' · Enviado em '+fmt(a.created_at):' · Data de envio não informada'));row.append(line);}
     if(documentOperations(company.value,r,session).length)row.append(control('Analisar documento',()=>documentEditor(r)));if(canRenew(company.value,r,session))row.append(control('Renovar documento',()=>documentEditor(r,true)));
    }
    body.append(row);
