@@ -1536,6 +1536,14 @@ function institutionalMonth(value){
  const parts=new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Fortaleza',year:'numeric',month:'2-digit'}).formatToParts(d);
  return parts.find(p=>p.type==='year').value+'-'+parts.find(p=>p.type==='month').value;
 }
+function documentEvidenceHistory(items){
+ const seen=new Set(),out=[];
+ for(const a of list(items)){
+  if(!a||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(a.id||'')||typeof a.name!=='string'||seen.has(a.id))continue;
+  seen.add(a.id);out.push({id:a.id,name:a.name,created_at:a.created_at&&Number.isFinite(Date.parse(a.created_at))?a.created_at:null});
+ }
+ return out.sort((a,b)=>(b.created_at?Date.parse(b.created_at):-Infinity)-(a.created_at?Date.parse(a.created_at):-Infinity)||a.id.localeCompare(b.id));
+}
 function institutionalRecords(mode,data,now=Date.now()){
  const stamp=v=>v&&Number.isFinite(Date.parse(v))?v:null;
  const records=[];
@@ -1552,7 +1560,7 @@ function institutionalRecords(mode,data,now=Date.now()){
   for(const d of list(data?.items)){
    if(!d.id)continue;
    const when=stamp(d.due_at);
-   records.push({id:d.id,title:d.title||'Documento',kind:'Solicitação documental',when,status:d.state,revision:Number.isInteger(d.revision)?d.revision:null,detail:d.reason||'',evidence:list(d.evidence).filter(a=>a&&/^[a-f0-9-]{36}$/i.test(a.id||'')&&typeof a.name==='string'),files:list(d.evidence).map(a=>a.name).filter(n=>typeof n==='string'),overdue:!!when&&['REQUESTED','SENT','REVIEWING','REJECTED','CORRECTION'].includes(d.state)&&Date.parse(when)<now});
+   records.push({id:d.id,title:d.title||'Documento',kind:'Solicitação documental',when,status:d.state,revision:Number.isInteger(d.revision)?d.revision:null,detail:d.reason||'',evidence:documentEvidenceHistory(d.evidence),files:documentEvidenceHistory(d.evidence).map(a=>a.name),overdue:!!when&&['REQUESTED','SENT','REVIEWING','REJECTED','CORRECTION'].includes(d.state)&&Date.parse(when)<now});
   }
  }
  return records.sort((a,b)=>(a.when?Date.parse(a.when):Infinity)-(b.when?Date.parse(b.when):Infinity)||a.title.localeCompare(b.title,'pt-BR'));
@@ -1706,7 +1714,7 @@ async function openInstitutionalRecords(){
    row.append(title,meta);if(r.detail)row.append(node('p',r.detail));
    if(canManage()&&r.meetingId&&r.status==='SCHEDULED'&&Number.isInteger(r.revision))row.append(control('Registrar resultado',()=>meetingEditor(r)));
    if(r.files){row.append(node('p',r.files.length?'Arquivos registrados: '+r.files.length:'Nenhum arquivo registrado.'));
-    for(const a of list(r.evidence)){const link=node('a',a.name);link.href='/api/files/'+encodeURIComponent(a.id);link.target='_blank';link.rel='noopener noreferrer';const line=node('p');line.append(link);row.append(line);}
+    for(const a of list(r.evidence)){const link=node('a',a.name);link.href='/api/files/'+encodeURIComponent(a.id);link.target='_blank';link.rel='noopener noreferrer';const line=node('p');line.append(link,node('span',a.created_at?' · Enviado em '+fmt(a.created_at):' · Data de envio não informada'));row.append(line);}
     if(documentOperations(company.value,r,session).length)row.append(control('Analisar documento',()=>documentEditor(r)));
    }
    body.append(row);

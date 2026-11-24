@@ -342,7 +342,7 @@ export async function handleV2({
           documents: can("enterprise.document.read")
             ? (
                 await c.query(
-                  "SELECT d.id,d.title,d.reason,d.state,d.due_at,d.revision,coalesce((SELECT jsonb_agg(jsonb_build_object('id',a.id,'name',a.name,'size',a.size)) FROM captacao.attachment a WHERE a.document_request_id=d.id AND a.state='CLEAN'),'[]'::jsonb) evidence FROM workflow.document_request d WHERE d.startup_id=$1 ORDER BY d.created_at DESC LIMIT 100",
+                  "SELECT d.id,d.title,d.reason,d.state,d.due_at,d.revision,coalesce((SELECT jsonb_agg(jsonb_build_object('id',a.id,'name',a.name,'size',a.size,'created_at',a.created_at) ORDER BY a.created_at DESC,a.id) FROM captacao.attachment a WHERE a.document_request_id=d.id AND a.state='CLEAN'),'[]'::jsonb) evidence FROM workflow.document_request d WHERE d.startup_id=$1 ORDER BY d.created_at DESC LIMIT 100",
                   [id],
                 )
               ).rows

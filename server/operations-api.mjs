@@ -418,7 +418,7 @@ export async function handleOperations({
         for (const doc of items)
           doc.evidence = (
             await c.query(
-              "SELECT a.id,a.name,a.mime,a.size,a.sha256,a.created_at FROM captacao.attachment a WHERE a.document_request_id=$1 ORDER BY a.created_at",
+              "SELECT a.id,a.name,a.mime,a.size,a.sha256,a.created_at FROM captacao.attachment a WHERE a.document_request_id=$1 AND a.state='CLEAN' ORDER BY a.created_at DESC,a.id",
               [doc.id],
             )
           ).rows;
