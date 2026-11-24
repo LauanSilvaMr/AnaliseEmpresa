@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { shape,text,event } from "./repository.mjs";
 import { insist } from "./domain.mjs";
 import { validateLegalIdentity } from "./legal-identity.mjs";
-import { cleanProfile,preTriage,resolveLookup } from "./startup-onboarding.mjs";
+import { cleanProfile,preTriage,resolveLookup,applyRegistryFoundation } from "./startup-onboarding.mjs";
 import { normalizeSector } from "../shared/sectors.mjs";
 export async function createStartup(c,actor,body,requestId) {
 
@@ -19,7 +19,7 @@ export async function createStartup(c,actor,body,requestId) {
                 body.documentType,
                 body.document,
               );
-              const profile = cleanProfile(body.profile);
+              let profile = cleanProfile(body.profile);
               if (body.profile)
                 insist(
                   profile.contactName &&
@@ -35,6 +35,7 @@ export async function createStartup(c,actor,body,requestId) {
                 identity,
                 actor.id,
               );
+              profile = applyRegistryFoundation(profile,registry);
               const onboarding = {
                 ...profile,
                 registry,

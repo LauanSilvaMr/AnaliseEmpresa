@@ -183,7 +183,11 @@ function applyOverview(companies,metrics,ranked){
  const update=()=>{if(window.DISEC?.setDados){window.DISEC.setDados(source);return true;}return false;};
  if(!update()){let times=0;const timer=setInterval(()=>{if(update()||++times>70)clearInterval(timer)},100);}
  // The original wizard calls the live API directly instead of synthetic iframe registration.
- window.adtisCriarStartupReal=async v=>{
+ window.adtisCriarStartupReal=async v=>request('/api/startups',{method:'POST',body:startupPayload(v)});
+}
+function startupPayload(v){
+
+  if(v.analista||v.logo||v.logoEscolha==='now')throw Error('A atribuição de outro analista e o envio da logo não estão disponíveis nesta etapa do cadastro real.');
   const stage=startupStage(v.estagio);if(!stage)throw Error('Selecione um estágio válido.');
   const cnpj=String(v.cnpj||'').replace(/\D/g,'');
   if(cnpj.length!==14)throw Error('Informe o CNPJ válido para o cadastro real da empresa.');
@@ -197,12 +201,12 @@ function applyOverview(companies,metrics,ranked){
     contactName:v.contato.trim(),email:v.email.trim(),phone:v.telefone||'',
     website:v.site||'',summary:summary,stage,
     legalName:v.legalName||'',state:v.state||'',postalCode:v.postalCode||'',address:v.address||'',
+    ...Object.fromEntries(Object.entries({"fundacao":"foundationYear","modelo":"businessModel","publico":"market","problema":"problemStatement","cargo":"contactRole","canal":"preferredChannel","decisor":"contactDecisionAuthority","periodoContato":"contactWindow","piloto":"pilotStatus","prazo":"followupTiming","necessidade":"primaryNeed","prioridade":"intakePriority","origem":"intakeOrigin","objetivo":"intakeGoal","observacoes":"intakeNotes"}).filter(([key])=>v[key]!==undefined).map(([key,field])=>[field,String(v[key]??'').trim()])),
     ...(summary?{summaryMode:'DESCRIBED'}:{summaryMode:'OMITTED'})
    }
   };
   if(v.lookupToken)payload.lookupToken=v.lookupToken;
-  return request('/api/startups',{method:'POST',body:payload});
- };
+  return payload;
 }
 
 function startupStage(value){

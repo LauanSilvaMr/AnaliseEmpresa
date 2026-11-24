@@ -34,6 +34,19 @@ const fields = {
   address: 300,
   foundationDate: 10,
 };
+// Optional declaration fields: omit absent keys to preserve older clients and partial edits.
+// Operational intake fields are not added to the enterprise delegation catalog.
+const optionalIntakeFields = Object.freeze({"foundationYear":4,"businessModel":4000,"market":4000,"problemStatement":350,"contactRole":100,"preferredChannel":80,"contactDecisionAuthority":80,"contactWindow":80,"pilotStatus":80,"followupTiming":80,"primaryNeed":100,"intakePriority":40,"intakeOrigin":80,"intakeGoal":80,"intakeNotes":800});
+export function validFoundationDate(value) {
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value &&
+    value <= new Date().toISOString().slice(0,10);
+}
+export function applyRegistryFoundation(profile, registry) {
+  return !profile.foundationDate && validFoundationDate(registry?.foundationDate)
+    ? {...profile, foundationDate:registry.foundationDate}
+    : profile;
+}
 // Aceita apenas campos de perfil conhecidos e normaliza contato, estágio, descrição e metadados; rejeita
 // conteúdo fora dos limites.
 export function cleanProfile(input = {}) {
@@ -42,7 +55,7 @@ export function cleanProfile(input = {}) {
       typeof input === "object" &&
       !Array.isArray(input) &&
       Object.keys(input).every(
-        (k) => Object.hasOwn(fields, k) || ["supportingFiles", "summaryOmitted", "summaryMode"].includes(k),
+        (k) => Object.hasOwn(fields, k) || Object.hasOwn(optionalIntakeFields,k) || ["supportingFiles", "summaryOmitted", "summaryMode"].includes(k),
       ),
     422,
     "INVALID_PROFILE",
@@ -59,6 +72,13 @@ export function cleanProfile(input = {}) {
     );
     p[k] = v.trim();
   }
+  for (const [k,max] of Object.entries(optionalIntakeFields)) {
+    if (!Object.hasOwn(input,k)) continue;
+    const value=input[k];
+    insist(typeof value==="string" && value.trim().length<=max,422,"INVALID_PROFILE",`Revise o campo ${k}.`);
+    p[k]=value.trim();
+  }
+  insist(!p.foundationYear || (/^\d{4}$/.test(p.foundationYear) && Number(p.foundationYear)>=1900 && Number(p.foundationYear)<=new Date().getFullYear()),422,"INVALID_YEAR","Informe um ano de início válido, sem data futura.");
   if (input.summaryOmitted !== undefined) insist(typeof input.summaryOmitted === "boolean",422,"INVALID_PROFILE","Opção de descrição inválida.");
   if (input.summaryMode !== undefined) insist(["DESCRIBED","OMITTED"].includes(input.summaryMode),422,"INVALID_PROFILE","Opção de descrição inválida.");
   if (input.summaryOmitted === true || input.summaryMode === "OMITTED") {
@@ -149,12 +169,7 @@ export function cleanProfile(input = {}) {
     "Informe a UF em duas letras maiúsculas.",
   );
   insist(
-    !p.foundationDate ||
-      (/^\d{4}-\d{2}-\d{2}$/.test(p.foundationDate) &&
-        !Number.isNaN(Date.parse(p.foundationDate)) &&
-        new Date(p.foundationDate).toISOString().slice(0, 10) ===
-          p.foundationDate &&
-        p.foundationDate <= new Date().toISOString().slice(0, 10)),
+    !p.foundationDate || validFoundationDate(p.foundationDate),
     422,
     "INVALID_DATE",
     "Data de abertura inválida ou futura.",
@@ -254,7 +269,7 @@ export async function lookupCompany(document, actorId, fetcher = fetch) {
     cnaeDescription: short(data.cnae_fiscal_descricao, 250),
     city: short(data.municipio, 70),
     state: short(data.uf, 2),
-    foundationDate: short(data.data_inicio_atividade, 10),
+    foundationDate: validFoundationDate(data.data_inicio_atividade) ? data.data_inicio_atividade : "",
     postalCode: /^\d{8}$/.test(String(data.cep ?? "").replace(/\D/g, ""))
       ? String(data.cep).replace(/\D/g, "").replace(/^(\d{5})(\d{3})$/, "$1-$2")
       : "",

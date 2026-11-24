@@ -23,7 +23,7 @@ function maskPhone(v){var x=String(v||'').replace(/\D/g,'').slice(0,11);if(x.len
 function logoMode(){var r=document.querySelector('#adtis-add-form input[name="adtis-logo-mode"]:checked');return r?r.value:'later'}
 function brandUpdate(){
  var show=logoMode()==='now',btn=$('adtis-logo-file-label'),status=$('adtis-logo-status');if(btn)btn.hidden=!show;
- if(status)status.textContent=!show?'Você poderá enviar a marca posteriormente.':logoData?'Logo pronta para o cadastro.':'Selecione PNG, JPG ou WebP (até 3 MB).';
+ if(status)status.textContent=window.ADTIS_LIVE?'Envio de logo indisponível no cadastro inicial.':!show?'Você poderá enviar a marca posteriormente.':logoData?'Logo pronta para o cadastro.':'Selecione PNG, JPG ou WebP (até 3 MB).';
  var name=field('adtis-new-name').trim();var initials=name?name.split(/\s+/).slice(0,2).map(function(a){return a[0]}).join('').toUpperCase():'ST';
  ['adtis-logo-placeholder','adtis-aside-initials'].forEach(function(id){setText(id,initials)});
  [['adtis-logo-image','adtis-logo-placeholder'],['adtis-aside-logo-image','adtis-aside-initials']].forEach(function(pair){var img=$(pair[0]),fallback=$(pair[1]);if(img){img.hidden=!logoData;if(logoData)img.src=logoData;else img.removeAttribute('src')}if(fallback)fallback.hidden=!!logoData});
@@ -70,6 +70,12 @@ function nextStep(){if(!validStep(step))return;showStep(step+1)}
 function closeModal(force){if(pendente)return;var dialog=$('adtis-add-dialog');if(!dialog||!dialog.open)return;if(!force&&dirty&&!stored&&!window.confirm('Há alterações não salvas. Deseja sair sem salvar o rascunho?'))return;dialog.close();unlockBackground();resetForm()}
 function mountRegistry(){
  if(!window.ADTIS_LIVE)return;
+ // The server assigns the initial analysis to the authenticated creator; demo identities and logo uploads are not supported here.
+ var owner=$('adtis-new-owner');
+ if(owner&&!owner.dataset.realSetup){owner.dataset.realSetup='true';var initial=document.createElement('option');initial.value='';initial.textContent='Responsável pelo cadastro (atribuição inicial)';owner.replaceChildren(initial);owner.disabled=true;}
+ var nowLogo=document.querySelector('#adtis-add-form input[name="adtis-logo-mode"][value="now"]');if(nowLogo)nowLogo.disabled=true;
+ var laterLogo=document.querySelector('#adtis-add-form input[name="adtis-logo-mode"][value="later"]');if(laterLogo)laterLogo.checked=true;
+ var year=$('adtis-new-foundation');if(year)year.max=String(new Date().getFullYear());
  var session=window.adtisApiReal?.getSession();
  var allowed=session?.activeContext?.type==='INTERNAL'&&session.capabilities?.some(function(c){return c.action==='registry.lookup'});
  var city=$('adtis-new-city'),cnpj=$('adtis-new-cnpj');

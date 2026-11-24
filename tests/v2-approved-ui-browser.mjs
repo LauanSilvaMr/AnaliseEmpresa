@@ -376,10 +376,18 @@ try {
   const forbiddenCep=await ctx.request('/registry/cep',{cookie:enterprise.cookie,method:'POST',body:{cep:'invalid'}});
   assert.ok([403,404].includes(forbiddenCep.response.status));
   // Create through the actual onboarding API, without consulting an external registry.
-  const created=(await ctx.request('/startups',{cookie,method:'POST',expected:201,body:{name:'Empresa sintética análise operacional',sector:'Teste',city:'Fortaleza',documentType:'CNPJ',document:'11222333000181',profile:{contactName:'Responsável sintético',email:'fixture@example.invalid',stage:'Validação',summaryMode:'OMITTED',postalCode:'60000-000',state:'CE',address:'Endereço sintético'}}})).json;
+  const onboardingPage=await internal.newPage();await onboardingPage.goto(ctx.origin+'/');
+  await onboardingPage.waitForFunction(()=>window.ADTIS_BRIDGE_STATUS==='ready');
+  const created=await onboardingPage.evaluate(v=>window.adtisCriarStartupReal(v),{"nome":"Empresa sintética análise operacional","setor":"Teste","cidade":"Fortaleza","cnpj":"11222333000181","contato":"Responsável sintético","email":"fixture@example.invalid","estagio":"MVP","resumo":"","fundacao":"2022","modelo":"B2B — vende para empresas","publico":"Hospitais e serviços de saúde","problema":"Demora na triagem","cargo":"Diretora","canal":"E-mail","decisor":"Decisão compartilhada","periodoContato":"Manhã","piloto":"Sim, em andamento","prazo":"Em até 30 dias","necessidade":"Validação tecnológica","prioridade":"Alta","origem":"Indicação","objetivo":"Avaliação DISEC","observacoes":"Contexto sintético de triagem","postalCode":"60000-000","state":"CE","address":"Endereço sintético","analista":"","logoEscolha":"later"});
+  await onboardingPage.close();
   const analysisPath='/analyses/'+created.analysisId;
   const before=(await ctx.request(analysisPath,{cookie,expected:200})).json;
   assert.equal(before.onboarding.postalCode,'60000-000');
+  const declarations={"foundationYear":"2022","businessModel":"B2B — vende para empresas","market":"Hospitais e serviços de saúde","problemStatement":"Demora na triagem","contactRole":"Diretora","preferredChannel":"E-mail","contactDecisionAuthority":"Decisão compartilhada","contactWindow":"Manhã","pilotStatus":"Sim, em andamento","followupTiming":"Em até 30 dias","primaryNeed":"Validação tecnológica","intakePriority":"Alta","intakeOrigin":"Indicação","intakeGoal":"Avaliação DISEC","intakeNotes":"Contexto sintético de triagem"};
+  const persisted=(await ctx.root.query('SELECT profile FROM adtis.startup_legal_identity WHERE startup_id=$1',[created.id])).rows[0].profile;
+  for(const [key,value] of Object.entries(declarations)){assert.equal(persisted[key],value);assert.equal(before.onboarding[key],value);}
+  assert.equal(persisted.foundationDate,'');
+  console.log('PASS_ONBOARDING_DECLARATIONS: real adapter, API, PostgreSQL and analysis reread');
   await ctx.request(analysisPath+'/transition',{cookie,method:'POST',expected:200,body:{revision:before.revision,state:'EM_AUDITORIA',justification:'Triagem conferida no banco isolado',triage:{companyStatus:'ATIVA',legalName:'Empresa sintética análise operacional',cnae:'Atividade sintética'}}});
   const central=await internal.newPage();await central.goto(ctx.origin+'/pages/analises.html');
   await central.waitForFunction(()=>window.ADTIS_BRIDGE_STATUS==='ready');

@@ -89,3 +89,10 @@ Análise estática em modo Operate, sem execução do detector local e sem captu
 A cada mudança: conservar layouts aprovados; nenhum dado fictício no modo real; nenhuma alteração em main, produção, provedores reais ou banco operacional; atualizar evidência, SHA e critérios. Não marcar uma fase inteira como concluída por um único teste ou pela existência de um endpoint. O CI verde de referência é baseline, não autorização de release.
 
 Context7: documentação Playwright /microsoft/playwright, isolamento de BrowserContext e asserções baseadas em comportamento visível. Superpowers: investigação de causa e verificação por evidência. 
+
+## Atualização — fase 27.2, primeira entrega
+
+- A27-01: mapeados 15 campos declarados adicionais do wizard para o perfil de cadastro, com validação de tipo/tamanho. Cargo, modelo e público reutilizam contactRole, businessModel e market do catálogo empresarial existente. Os demais são declarações iniciais para análise interna; não geram atribuições, prioridades operacionais, notas ou aprovação. Observações internas não foram incluídas no catálogo delegado do portal. Edição posterior dos novos campos, visualização detalhada e upload de logo continuam pendentes. Analista inicial continua sendo o ator autenticado, sem identidades demonstrativas no seletor real. Logo não suportada: opção desativada e informação explícita.
+- A27-02: ano declarado separado da data oficial; data válida do token cadastral preenche somente data ausente, não sobrescreve data explícita. Data inválida ou futura não é importada. Não inferir dia/mês.
+- A27-03: três arquivos de teste existentes de identidade, triagem e evidências incluídos em npm test. Demais testes e gates de homologação ainda requerem revisão; não confundir novo CI com aprovação integral.
+- Evidência nesta sessão: RED reproduzido no adaptador anterior e em cleanProfile; GREEN em execução isolada das funções extraídas, validações e sintaxe do frontend. Cenário novo de integração usa adaptador real → API → PostgreSQL → releitura da análise; ainda depende do CI. Nenhuma migração, alteração de banco operacional ou provedor real.

@@ -12,6 +12,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   cleanProfile,
+  applyRegistryFoundation,
   preTriage,
   lookupCompany,
   resolveLookup,
@@ -192,3 +193,13 @@ test("descrição omitida exige opção explícita e anexos opcionais não criam
 test('address and CEP survive onboarding with validation',()=>{const p=cleanProfile({...profile,postalCode:'60000-000',state:'CE',address:'Endereço de teste'});assert.equal(p.postalCode,'60000-000');assert.equal(p.address,'Endereço de teste');assert.throws(()=>cleanProfile({...profile,postalCode:'123'}));});
 
 test('CNPJ oversized response is cancelled before parsing and sanitized',async()=>{const huge=new Response('x'.repeat(300000),{status:200});await assert.rejects(lookupCompany('11222333000181','oversized-test',async()=>huge),{code:'REGISTRY_INVALID'});});
+
+test('preserva declarações do cadastro sem converter ano em data e sem apagar campos omitidos',()=>{
+ const fields={"foundationYear":"2022","businessModel":"B2B — vende para empresas","market":"Hospitais e serviços de saúde","problemStatement":"Demora na triagem","contactRole":"Diretora","preferredChannel":"E-mail","contactDecisionAuthority":"Decisão compartilhada","contactWindow":"Manhã","pilotStatus":"Sim, em andamento","followupTiming":"Em até 30 dias","primaryNeed":"Validação tecnológica","intakePriority":"Alta","intakeOrigin":"Indicação","intakeGoal":"Avaliação DISEC","intakeNotes":"Contexto sintético de triagem"};
+ const p=cleanProfile({...profile,...fields});for(const [key,value] of Object.entries(fields))assert.equal(p[key],value);
+ assert.equal(p.foundationDate,'');assert.equal(Object.hasOwn(cleanProfile(profile),'intakeNotes'),false);
+ for(const year of ['1899','20','9999','2e03',2022])assert.throws(()=>cleanProfile({foundationYear:year}));
+ assert.throws(()=>cleanProfile({intakeNotes:'x'.repeat(801)}));assert.throws(()=>cleanProfile({unknownField:'x'}));
+ const matched=applyRegistryFoundation(p,{foundationDate:'2021-03-15'});assert.equal(matched.foundationDate,'2021-03-15');assert.equal(matched.foundationYear,'2022');assert.equal(applyRegistryFoundation(p,null).foundationDate,'');assert.equal(applyRegistryFoundation(p,{foundationDate:'2024-02-30'}).foundationDate,'');assert.equal(applyRegistryFoundation({...p,foundationDate:'2020-02-29'},{foundationDate:'2021-03-15'}).foundationDate,'2020-02-29');
+ assert.equal(preTriage('CNPJ',matched,{foundationDate:'2021-03-15'}).checks.find(c=>c.code==='FOUNDATION').ok,true);
+});
