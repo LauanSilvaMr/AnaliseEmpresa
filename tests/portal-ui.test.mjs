@@ -6,3 +6,7 @@ test('company notification projection excludes other-company items',()=>{assert.
 import {profileFields as browserFields} from '../frontend/src/portal/profile-fields.js';
 import {profileFields as canonicalFields} from '../shared/enterprise-profile.mjs';
 test('frontend profile catalog stays synchronized with backend validation',()=>assert.deepEqual(browserFields,canonicalFields));
+
+import {documentActions,taskActions} from '../frontend/src/portal/portal.js';
+test('document submission requires uploaded evidence and supports correction',()=>{assert.deepEqual(documentActions({state:'REQUESTED',evidence:[]},true),['upload']);assert.deepEqual(documentActions({state:'CORRECTION',evidence:[{id:'a'}]},true),['upload','SENT']);assert.deepEqual(documentActions({state:'APPROVED',evidence:[{}]},true),[]);assert.deepEqual(documentActions({state:'REQUESTED'},false),[]);});
+test('assigned task actions follow evidence and plan state',()=>{const p={state:'ACTIVE'},t={assigned_to:'a',state:'OPEN',requires_evidence:true};assert.deepEqual(taskActions(p,t,'a',true),['DOING','upload']);assert.deepEqual(taskActions(p,{...t,evidence:[{}]},'a',true),['DOING','upload','REVIEW']);assert.deepEqual(taskActions(p,{...t,requires_evidence:false},'a',true),['DOING','DONE']);assert.deepEqual(taskActions(p,t,'b',true),[]);assert.deepEqual(taskActions({state:'COMPLETED'},t,'a',true),[]);});

@@ -2,10 +2,16 @@
 // Uses an isolated PostgreSQL container and an explicitly synthetic authenticated session.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import {mkdir,mkdtemp,rm} from 'node:fs/promises';
+import {resolve} from 'node:path';
+import {createPrivateStorage} from '../server/private-storage.mjs';
 import { revealSecret, revealVerificationCode } from '../server/delivery-secrets.mjs';
 import { chromium } from 'playwright';
 import { testRuntime } from './v2-test-runtime.mjs';
-const ctx=await testRuntime(process.argv[2],{}, { realtime:true });
+await mkdir('.local',{recursive:true});
+const directory=await mkdtemp(resolve('.local/ui-evidence-'));
+const storage=createPrivateStorage({root:directory,scan:async()=> 'CLEAN'});
+const ctx=await testRuntime(process.argv[2],{storage}, { realtime:true });
 let browser;
 try {
   const {cookie}=await ctx.session('lsnADMIN');
@@ -116,7 +122,11 @@ try {
   await ctx.root.query("INSERT INTO adtis.app_user(id,name,role,active) VALUES('portal-browser-test','Gestor sintético','USUARIO',true)");
   const parent=(await ctx.root.query("SELECT id FROM identity.assignment WHERE user_id='lsnADMIN' AND parent_id IS NULL")).rows[0].id;
   await ctx.root.query("INSERT INTO identity.membership(user_id,startup_id,reference) VALUES('portal-browser-test',$1,$1)",[companyA]);
-  await ctx.root.query("INSERT INTO identity.assignment(user_id,role,actions,context,scope_type,startup_id,scope_reference,parent_id,issued_by) VALUES('portal-browser-test','GESTOR_STARTUP',ARRAY['enterprise.workflow.read','enterprise.workflow.write','enterprise.profile.read','enterprise.profile.write'],'ENTERPRISE','STARTUP',$1,$1,$2,'lsnADMIN')",[companyA,parent]);
+  await ctx.root.query("INSERT INTO identity.assignment(user_id,role,actions,context,scope_type,startup_id,scope_reference,parent_id,issued_by) VALUES('portal-browser-test','GESTOR_STARTUP',ARRAY['enterprise.workflow.read','enterprise.workflow.write','enterprise.profile.read','enterprise.profile.write','enterprise.document.read','enterprise.document.write'],'ENTERPRISE','STARTUP',$1,$1,$2,'lsnADMIN')",[companyA,parent]);
+  const docId=randomUUID(),planId=randomUUID(),taskId=randomUUID();
+  await ctx.root.query("INSERT INTO workflow.document_request(id,startup_id,startup_reference,title,reason,state,requested_by) VALUES($1,$2,$2,'Documento sintético','Comprovação solicitada','CORRECTION','lsnADMIN')",[docId,companyA]);
+  await ctx.root.query("INSERT INTO workflow.plan(id,startup_id,startup_reference,title,route,reason,owner_id) VALUES($1,$2,$2,'Plano sintético','Desenvolver','Plano de teste isolado','lsnADMIN')",[planId,companyA]);
+  await ctx.root.query("INSERT INTO workflow.task(id,plan_id,title,assigned_to,visibility,requires_evidence) VALUES($1,$2,'Atividade sem evidência','portal-browser-test','ENTERPRISE',false)",[taskId,planId]);
   const enterprise=await ctx.session('portal-browser-test','ENTERPRISE',companyA);
   const external=await browser.newContext({viewport:{width:390,height:844}});
   await external.addCookies([{name:'adtis_session',value:enterprise.cookie.split('=')[1],url:ctx.origin,httpOnly:true,sameSite:'Strict'}]);
@@ -142,6 +152,22 @@ try {
   const denied=await ctx.request('/workflow/startups/'+companyB+'/messages',{cookie:enterprise.cookie});
   assert.ok([403,404].includes(denied.response.status));
   assert.equal(await ep.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'portal fits mobile');
+  await ep.waitForFunction(()=>!document.querySelector('[data-tab=documents]').disabled);
+  await ep.getByRole('button',{name:'Documentos',exact:true}).click();
+  await ep.getByLabel('Selecionar evidência').setInputFiles({name:'comprovante.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.7\nSynthetic document')});
+  await ep.getByRole('button',{name:'Enviar arquivo',exact:true}).click();
+  await ep.getByRole('link',{name:'comprovante.pdf'}).waitFor();
+  await ep.getByLabel('Justificativa',{exact:true}).fill('Documento corrigido e pronto para análise');
+  await ep.getByRole('button',{name:'Enviar documento para análise'}).click();
+  await ep.getByText('Enviado',{exact:true}).waitFor();
+  assert.equal((await ctx.root.query('SELECT state FROM workflow.document_request WHERE id=$1',[docId])).rows[0].state,'SENT');
+  await ep.waitForFunction(()=>!document.querySelector('[data-tab=plans]').disabled);
+  await ep.getByRole('button',{name:'Desenvolvimento',exact:true}).click();
+  await ep.locator('article').filter({has:ep.getByRole('heading',{name:'Atividade sem evidência',exact:true})}).last().getByLabel('Justificativa',{exact:true}).last().fill('Atividade realizada conforme solicitado');
+  await ep.getByRole('button',{name:'Concluir atividade',exact:true}).click();
+  await ep.getByText('Concluída',{exact:true}).waitFor();
+  assert.equal((await ctx.root.query('SELECT state FROM workflow.task WHERE id=$1',[taskId])).rows[0].state,'DONE');
+  console.log('PASS_BROWSER_DOCUMENT_TASK: correction upload, submit and task completion');
   const deniedAdmin=await external.newPage();
   await deniedAdmin.goto(ctx.origin+'/pages/administracao-avancada.html');
   await deniedAdmin.waitForFunction(()=>document.body.dataset.adminState==='denied');
@@ -151,4 +177,5 @@ try {
 }finally{
   if(browser)await browser.close();
   await ctx.close();
+  await rm(directory,{recursive:true,force:true});
 }
