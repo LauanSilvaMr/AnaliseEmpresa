@@ -28,6 +28,24 @@ export function documentWhere(alias){
  return ` AND ($3::uuid IS NULL OR ROW(${alias}.created_at,${alias}.id)<(SELECT anchor.created_at,anchor.id FROM workflow.document_request anchor WHERE anchor.id=$3::uuid AND anchor.startup_id=$1)) AND ($4::text IS NULL OR ${alias}.state=$4) AND ($5::text='' OR strpos(lower(concat_ws(' ',${alias}.title,${alias}.reason)),lower($5))>0 OR EXISTS(SELECT 1 FROM captacao.attachment f WHERE f.document_request_id=${alias}.id AND f.state='CLEAN' AND strpos(lower(f.name),lower($5))>0))`;
 }
 
+// Notification pages retain the active-first order and use a stable UUID tiebreak.
+export function notificationCursor(params){
+ const values=params.getAll('cursor');
+ insist(values.length<=1&&(values.length===0||/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(values[0])),400,'INVALID_NOTIFICATION_CURSOR','Página de notificações inválida.');
+ return values[0]??null;
+}
+export async function notificationPage(c,cursor){
+ const context=(await c.query("SELECT identity.context() AS context,CASE WHEN identity.context()='ENTERPRISE' THEN identity.snapshot() #>> '{activeContext,startupId}' END AS company")).rows[0];
+ insist(context?.context!=='ENTERPRISE'||Boolean(context.company),403,'FORBIDDEN','Selecione um contexto empresarial autorizado.');
+ const company=context?.company??null;
+ if(cursor!==null){
+  const anchor=await c.query('SELECT 1 FROM workflow.notification WHERE id=$1 AND ($2::uuid IS NULL OR startup_reference IS NULL OR startup_reference=$2)',[cursor,company]);
+  insist(anchor.rowCount===1,400,'INVALID_NOTIFICATION_CURSOR','Página desatualizada. Retorne ao início das notificações.');
+ }
+ const {rows}=await c.query("SELECT n.id,n.kind,n.target,n.priority,n.read_at,n.created_at,n.startup_reference,COALESCE(n.strategic_event,CASE WHEN n.dedupe LIKE 'document-validity:UPCOMING:%' THEN 'DOCUMENT_EXPIRING' WHEN n.dedupe LIKE 'document-validity:OVERDUE:%' THEN 'DOCUMENT_EXPIRED' END) AS event_type,n.strategic_due,n.resolved_at FROM workflow.notification n WHERE ($2::uuid IS NULL OR n.startup_reference IS NULL OR n.startup_reference=$2) AND ($1::uuid IS NULL OR ROW(n.resolved_at IS NULL,n.created_at,n.id)<(SELECT a.resolved_at IS NULL,a.created_at,a.id FROM workflow.notification a WHERE a.id=$1 AND ($2::uuid IS NULL OR a.startup_reference IS NULL OR a.startup_reference=$2))) ORDER BY (n.resolved_at IS NULL) DESC,n.created_at DESC,n.id DESC LIMIT 101",[cursor,company]);
+ return {items:rows.slice(0,100),nextCursor:rows.length>100?rows[99].id:null};
+}
+
 const phraseKey = () => {
   const value = process.env.ADTIS_DELIVERY_KEY;
   insist(/^[a-f0-9]{64}$/.test(value || ""), 503, "DELIVERY_UNAVAILABLE", "Verificação adicional não configurada.");
@@ -361,15 +379,8 @@ export async function handleOperations({
     return true;
   }
   if (path === "/api/notifications" && req.method === "GET") {
-    await get(async (c) => {
-      return {
-        items: (
-          await c.query(
-            "SELECT id,kind,target,priority,read_at,created_at,startup_reference,COALESCE(strategic_event,CASE WHEN dedupe LIKE 'document-validity:UPCOMING:%' THEN 'DOCUMENT_EXPIRING' WHEN dedupe LIKE 'document-validity:OVERDUE:%' THEN 'DOCUMENT_EXPIRED' END) AS event_type,strategic_due,resolved_at FROM workflow.notification ORDER BY (resolved_at IS NULL) DESC,created_at DESC LIMIT 100",
-          )
-        ).rows,
-      };
-    });
+    const cursor=notificationCursor(new URL(req.url,"http://localhost").searchParams);
+    await get(c=>notificationPage(c,cursor));
     return true;
   }
   if (

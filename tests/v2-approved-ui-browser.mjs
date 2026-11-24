@@ -617,6 +617,28 @@ try {
   const seen=await ctx.request('/notifications',{cookie:enterprise.cookie,expected:200});
   assert.ok(seen.json.items.find(n=>n.id===overdue.id).read_at);
   console.log('PASS_DEADLINE_WORKER: scoped high-priority alert, idempotency and read status');
+  // More than one full page, identical timestamps, insertion between requests and foreign anchor.
+  const noticeBatch='phase28-8-notice-'+randomUUID();
+  const inserted=(await ctx.root.query("INSERT INTO workflow.notification(user_id,startup_reference,kind,target,dedupe,priority,created_at) SELECT 'portal-browser-test',$1,'document',$2,$3||':'||i,'NORMAL',now()-interval '2 days' FROM generate_series(1,105) i RETURNING id",[companyA,docId,noticeBatch])).rows.map(x=>x.id);
+  const foreignNotice=(await ctx.root.query("INSERT INTO workflow.notification(user_id,startup_reference,kind,target,dedupe,priority) VALUES('portal-browser-test',$1,'document',$2,$3,'NORMAL') RETURNING id",[companyB,foreignDoc,noticeBatch+':foreign'])).rows[0].id;
+  const firstNoticePage=(await ctx.request('/notifications',{cookie:enterprise.cookie,expected:200})).json;
+  assert.equal(firstNoticePage.items.length,100);assert.ok(firstNoticePage.nextCursor);
+  assert.ok(!firstNoticePage.items.some(n=>n.id===foreignNotice));
+  await ctx.root.query("INSERT INTO workflow.notification(user_id,startup_reference,kind,target,dedupe,priority,created_at) VALUES('portal-browser-test',$1,'document',$2,$3,'NORMAL',now()+interval '1 day')",[companyA,docId,noticeBatch+':new']);
+  const secondNoticePage=(await ctx.request('/notifications?cursor='+firstNoticePage.nextCursor,{cookie:enterprise.cookie,expected:200})).json;
+  const firstIds=new Set(firstNoticePage.items.map(n=>n.id));
+  assert.ok(secondNoticePage.items.every(n=>!firstIds.has(n.id)&&n.id!==foreignNotice));
+  const bothIds=new Set([...firstIds,...secondNoticePage.items.map(n=>n.id)]);
+  assert.ok(inserted.every(id=>bothIds.has(id)),'all 105 notices remain reachable');
+  await ctx.request('/notifications?cursor=bad',{cookie:enterprise.cookie,expected:400});
+  await ctx.request('/notifications?cursor='+foreignNotice,{cookie:enterprise.cookie,expected:400});
+  await ep.getByRole('button',{name:'Notificações',exact:true}).click();
+  await ep.getByRole('button',{name:'Próxima página de notificações',exact:true}).click();
+  await ep.getByText('Página 2',{exact:true}).waitFor();
+  await ep.getByRole('button',{name:'Página anterior de notificações',exact:true}).click();
+  await ep.getByText('Página 1',{exact:true}).waitFor();
+  await ctx.root.query('DELETE FROM workflow.notification WHERE dedupe LIKE $1',[noticeBatch+':%']);
+  console.log('PASS_NOTIFICATION_PAGINATION: stable pages, new insert, foreign cursor denied and portal navigation');
   const internal=await browser.newContext({viewport:{width:1440,height:900}});
   await internal.addCookies([{name:'adtis_session',value:token,url:ctx.origin,httpOnly:true,sameSite:'Strict'}]);
   const home=await internal.newPage();await home.goto(ctx.origin+'/');

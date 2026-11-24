@@ -77,3 +77,17 @@ test('strategic CSV quotes fields and neutralizes spreadsheet formulas without c
 test('opportunity reference routes enforce company scoped access',()=>{
  const path='/api/workflow/startups/'+company+'/opportunities/'+company+'/references';assert.deepEqual(routeContract('GET '+path),{action:'workflow.read',startupId:company});assert.deepEqual(routeContract('POST '+path),{action:'workflow.manage',startupId:company});
 });
+
+test('notification pagination validates cursors and keeps the database scope',async()=>{
+ const {notificationCursor,notificationPage}=await import('../server/operations-api.mjs');
+ assert.equal(notificationCursor(new URLSearchParams()),null);
+ assert.equal(notificationCursor(new URLSearchParams('cursor='+company)),company);
+ for(const q of ['cursor=','cursor=bad','cursor='+company+'&cursor='+company])assert.throws(()=>notificationCursor(new URLSearchParams(q)));
+ const calls=[],records=Array.from({length:101},(_,i)=>({id:String(i)}));
+ const c={query:async(sql,args)=>{calls.push({sql,args});if(sql.startsWith('SELECT identity.context'))return {rows:[{context:'ENTERPRISE',company}]};if(sql.startsWith('SELECT 1'))return {rowCount:1};return {rows:records};}};
+ const page=await notificationPage(c,company);
+ assert.equal(page.items.length,100);assert.equal(page.nextCursor,'99');
+ assert.deepEqual(calls[1].args,[company,company]);assert.deepEqual(calls[2].args,[company,company]);
+ assert.match(calls[2].sql,/ORDER BY \(n\.resolved_at IS NULL\) DESC,n\.created_at DESC,n\.id DESC LIMIT 101/);
+ await assert.rejects(()=>notificationPage({query:async sql=>sql.startsWith('SELECT identity.context')?{rows:[{context:'ENTERPRISE',company}]}:{rowCount:0}},company),e=>e.status===400||e.code==='INVALID_NOTIFICATION_CURSOR');
+});

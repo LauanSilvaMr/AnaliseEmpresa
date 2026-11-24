@@ -2451,11 +2451,19 @@ function mountInternalControls(s){
   if(document.getElementById('adtis-notification-dialog'))return;
   const d=document.createElement('dialog');d.id='adtis-notification-dialog';d.setAttribute('aria-label','Notificações');d.style.cssText='width:min(540px,calc(100% - 24px));max-height:80vh;overflow:auto;border:1px solid #c5d9d0;border-radius:14px;padding:24px;color:#0d2925;background:#fff';
   const title=document.createElement('h2');title.textContent='Notificações';const body=document.createElement('div');const close=document.createElement('button');close.type='button';close.textContent='Fechar';close.style.cssText='padding:10px 16px;margin-top:16px;background:#14574b;color:white;border:0;border-radius:8px;cursor:pointer';close.onclick=()=>d.close();d.append(title,body,close);d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();
+  let trail=[null],generation=0;
   async function render(){
-   body.textContent='Consultando o servidor...';
-   try{const data=await request('/api/notifications');body.replaceChildren();if(!list(data.items).length)body.textContent='Nenhuma notificação disponível.';
+   const g=++generation,cursor=trail.at(-1);body.textContent='Consultando o servidor...';
+   try{const data=await request('/api/notifications'+(cursor?'?cursor='+encodeURIComponent(cursor):''));if(!d.open||g!==generation)return;body.replaceChildren();if(!list(data.items).length)body.textContent='Nenhuma notificação disponível.';
     for(const item of list(data.items)){const row=document.createElement('section');row.style.cssText='padding:12px 0;border-bottom:1px solid #e1eae6';const p=document.createElement('p');const names={task:'Atividade',goal:'Meta',meeting:'Reunião',document:'Documento',plan:'Plano de desenvolvimento',result:'Resultado DISEC',profile:'Perfil empresarial',account:'Conta',intelligence:'Inteligência empresarial'};const eventNames={DOCUMENT_EXPIRING:'Documento próximo do vencimento',DOCUMENT_EXPIRED:'Documento vencido',OPPORTUNITY_OVERDUE:'Oportunidade vencida',OPPORTUNITY_UPCOMING:'Oportunidade próxima do prazo',OPPORTUNITY_UNASSIGNED:'Oportunidade sem responsável autorizado',OPPORTUNITY_STALE:'Oportunidade prioritária sem atualização',NEGOTIATION_STALE:'Negociação sem atualização',NEXT_ACTION_PENDING:'Próxima ação pendente',NEED_OVERDUE:'Necessidade vencida',NEED_UPCOMING:'Necessidade próxima do prazo',PARTNER_FORMALIZATION_PENDING:'Parceria aguardando formalização',TRL_EVIDENCE_REVIEW:'Evidência TRL requer revisão'};p.textContent=(eventNames[item.event_type]||names[item.kind]||'Notificação')+' · '+(item.priority==='HIGH'?'Prioridade alta · ':'')+(item.resolved_at?'Resolvida':item.read_at?'Lida':'Não lida')+' · '+date(item.created_at)+(item.strategic_due?' · Prazo '+item.strategic_due:'');row.append(p);if(item.kind==='intelligence'&&item.startup_reference){const go=document.createElement('button');go.type='button';go.textContent='Abrir empresa no radar';go.onclick=()=>{d.close();openIntelligenceCenter(item.startup_reference);};row.append(go);}if(!item.read_at&&!item.resolved_at){const b=document.createElement('button');b.textContent='Marcar como lida';b.onclick=async()=>{b.disabled=true;try{await request('/api/notifications/'+encodeURIComponent(item.id)+'/read',{method:'POST',body:{}});await render();}catch(err){p.textContent=err.message;b.disabled=false;}};row.append(b);}body.append(row);}
-   }catch(err){body.textContent=err.message||'Notificações indisponíveis.';}
+    const nav=document.createElement('div');nav.style.cssText='display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px';
+    const action=(name,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=name;b.onclick=fn;nav.append(b);};
+    if(trail.length>1)action('Página anterior de notificações',()=>{trail.pop();render();});
+    const page=document.createElement('span');page.textContent='Página '+trail.length;nav.append(page);
+    if(data.nextCursor)action('Próxima página de notificações',()=>{trail.push(data.nextCursor);render();});
+    if(trail.length>1)action('Voltar ao início',()=>{trail=[null];render();});
+    body.append(nav);
+   }catch(err){if(!d.open||g!==generation)return;body.textContent=err.message||'Notificações indisponíveis.';if(cursor){const reset=document.createElement('button');reset.type='button';reset.textContent='Voltar ao início';reset.onclick=()=>{trail=[null];render();};body.append(reset);}}
   }await render();
  },true);}
 }

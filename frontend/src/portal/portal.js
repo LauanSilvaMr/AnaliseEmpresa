@@ -43,7 +43,7 @@ export function fieldGrantRequest({session,member,profile,fields,write,parentId,
 }
 if(typeof document!=='undefined'){
  const $=id=>document.getElementById(id),content=$('content'),status=$('status');
- let session=null,portal=null,profile=null,tab='overview',busy=false,poll=null,epoch=0,documentTrail=[null],documentQuery='',documentState='all';
+ let session=null,portal=null,profile=null,tab='overview',busy=false,poll=null,epoch=0,documentTrail=[null],documentQuery='',documentState='all',notificationTrail=[null];
  const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=String(text??'');if(cls)n.className=cls;return n;};
  function setBusy(value){busy=value;for(const control of document.querySelectorAll('nav button,#reload,#logout,#contexts button'))control.disabled=value;}
  const notice=(text,error=false)=>{status.textContent=text||'';status.dataset.error=String(error);};
@@ -141,10 +141,29 @@ if(typeof document!=='undefined'){
    await api(base+'/delegations',spec);notice('Permissões por campo registradas.');await load();
   }catch(e){notice(e.message,true);}finally{setBusy(false);save.disabled=false;}};
  }
- async function renderNotifications(){const p=panel('Notificações');const generation=epoch;const data=await api('/api/notifications');if(generation!==epoch)return;const list=visibleNotifications(data.items,id());if(!list.length)return empty(p,'Nenhuma notificação disponível.');for(const n of list){const names={task:'Atividade',goal:'Meta',meeting:'Reunião',document:'Documento',plan:'Plano de desenvolvimento',result:'Resultado DISEC',profile:'Perfil empresarial',account:'Conta'};const a=item(p,n.event_type==='DOCUMENT_EXPIRING'?'Documento próximo do vencimento':n.event_type==='DOCUMENT_EXPIRED'?'Documento vencido':names[n.kind]||'Notificação',fmt(n.created_at)+(n.priority==='HIGH'?' · Prioridade alta':''),n.read_at?'Lida':'Não lida');const target=portalNotificationTab(n,session);if(target)a.append(button('Abrir área relacionada',async()=>{tab=target;await load();}));if(!n.read_at)a.append(button('Marcar como lida',async()=>{await api('/api/notifications/'+encodeURIComponent(n.id)+'/read',{});await render();}));}}
+ async function renderNotifications(){
+  const p=panel('Notificações'),generation=epoch,cursor=notificationTrail.at(-1);
+  let data;try{data=await api('/api/notifications'+(cursor?'?cursor='+encodeURIComponent(cursor):''));}
+  catch(e){if(generation!==epoch)return;if(cursor&&e.code==='INVALID_NOTIFICATION_CURSOR'){notificationTrail=[null];await render();notice('A página não está mais disponível. Exibindo o início das notificações.');return;}throw e;}
+  if(generation!==epoch)return;
+  const list=visibleNotifications(data.items,id());
+  if(!list.length)empty(p,'Nenhuma notificação disponível.');
+  for(const n of list){
+   const names={task:'Atividade',goal:'Meta',meeting:'Reunião',document:'Documento',plan:'Plano de desenvolvimento',result:'Resultado DISEC',profile:'Perfil empresarial',account:'Conta'};
+   const a=item(p,n.event_type==='DOCUMENT_EXPIRING'?'Documento próximo do vencimento':n.event_type==='DOCUMENT_EXPIRED'?'Documento vencido':names[n.kind]||'Notificação',fmt(n.created_at)+(n.priority==='HIGH'?' · Prioridade alta':''),n.resolved_at?'Resolvida':n.read_at?'Lida':'Não lida');
+   const target=portalNotificationTab(n,session);
+   if(target)a.append(button('Abrir área relacionada',async()=>{tab=target;await load();}));
+   if(!n.read_at&&!n.resolved_at)a.append(button('Marcar como lida',async()=>{await api('/api/notifications/'+encodeURIComponent(n.id)+'/read',{});await render();}));
+  }
+  const nav=node('div');nav.style.cssText='display:flex;flex-wrap:wrap;gap:8px;align-items:center';
+  if(notificationTrail.length>1)nav.append(button('Página anterior de notificações',async()=>{notificationTrail.pop();await render();}));
+  nav.append(node('span','Página '+notificationTrail.length));
+  if(data.nextCursor)nav.append(button('Próxima página de notificações',async()=>{notificationTrail.push(data.nextCursor);await render();}));
+  p.append(nav);
+ }
  async function render(){epoch++;poll?.stop();poll=null;content.replaceChildren();for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false');try{await ({overview:renderOverview,profile:renderProfile,results:renderResults,plans:renderPlans,documents:renderDocuments,members:renderMembers,messages:renderMessages,notifications:renderNotifications})[tab]();}catch(e){notice(e.message,true);}}
  async function load(trail=[null],query='',state='all'){
-  documentTrail=trail;documentQuery=query;documentState=state;
+  documentTrail=trail;documentQuery=query;documentState=state;notificationTrail=[null];
   document.body.dataset.portalState='loading';epoch++;poll?.stop();poll=null;portal=null;session=null;profile=null;content.replaceChildren();$('company').textContent='Portal da Empresa';$('identity').textContent='Verificando sua sessão...';$('contexts').replaceChildren();session=await api('/api/session');
   $('identity').textContent=session.actor?.name||'Conta autenticada';
   $('contexts').replaceChildren();
@@ -162,7 +181,7 @@ if(typeof document!=='undefined'){
   $('company').textContent=portal.company.name||'Minha empresa';
   await render();document.body.dataset.portalState='ready';
  }
- for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>{if(!portal||busy)return;tab=b.dataset.tab;notice('');render();};
+ for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>{if(!portal||busy)return;if(tab!==b.dataset.tab)notificationTrail=[null];tab=b.dataset.tab;notice('');render();};
  $('reload').onclick=async()=>{if(busy)return;setBusy(true);try{await load();notice('Dados atualizados.');}catch(e){document.body.dataset.portalState='error';notice(e.message,true);if(e.status===401)location.replace('/');}finally{setBusy(false);}};
  $('logout').onclick=async()=>{if(busy)return;setBusy(true);try{await api('/api/auth/logout',{});location.replace('/');}catch(e){notice(e.message,true);}finally{setBusy(false);}};
  window.addEventListener('pagehide',()=>poll?.stop());
