@@ -23,6 +23,38 @@ export function opportunityFilters(url){
 // current company context, permissions and portfolio scope in PostgreSQL.
 export async function handleCompanyRelationships({ path, req, res, actor, reply, bodyOf, requestId }) {
   if (!actor.v2) return false;
+  const directory=path.match(/^\/api\/workflow\/partners(?:\/([a-f0-9-]{36}))?$/);
+  const link=path.match(/^\/api\/workflow\/startups\/([a-f0-9-]{36})\/intelligence\/([a-f0-9-]{36})\/partner$/);
+  const insights=path.match(/^\/api\/workflow\/startups\/([a-f0-9-]{36})\/insights$/);
+  const isUuid=v=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v);
+  if(insights){
+    insist(req.method==='GET',405,'METHOD_NOT_ALLOWED','Método não permitido.');
+    const result=await transaction(actor,async c=>(await c.query('SELECT workflow.intelligence_insights($1) result',[insights[1]])).rows[0].result);
+    reply(res,200,result);return true;
+  }
+  if(directory&&req.method==='GET'&&!directory[1]){
+    const p=new URL(req.url,'http://localhost').searchParams,q=(p.get('query')||'').trim(),cursor=p.get('cursor');
+    insist(q.length<=200&&(cursor===null||isUuid(cursor)),400,'INVALID_PARTNER_CURSOR','Confira os filtros.');
+    let result;try{result=await transaction(actor,async c=>(await c.query('SELECT workflow.partner_directory($1,$2) result',[q,cursor])).rows[0].result);}catch(e){if(e.message==='INVALID_PARTNER_CURSOR')insist(false,400,'INVALID_PARTNER_CURSOR','Página desatualizada. Retorne ao início.');throw e;}
+    reply(res,200,result);return true;
+  }
+  if(directory||link){
+    insist(req.method==='POST',405,'METHOD_NOT_ALLOWED','Método não permitido.');
+    const body=await bodyOf(req),bounded=(v,min,max)=>typeof v==='string'&&v.trim().length>=min&&v.length<=max;
+    if(link){shape(body,['partnerId','revision','reason']);insist((body.partnerId===null||isUuid(body.partnerId))&&Number.isSafeInteger(body.revision)&&body.revision>0&&bounded(body.reason,8,1000),422,'INVALID_PARTNER_LINK','Confira o vínculo, revisão e justificativa.');}
+    else{
+      shape(body,['name','legalId','category','profile','tags','privateContact','active','revision','reason']);
+      const fields=['area','sectors','verticals','city','territory','competencies','specialties','technology','infrastructure','services','interests','evidenceReference'];
+      insist(bounded(body.name,3,180)&&bounded(body.category,1,140)&&(body.legalId===undefined||body.legalId===''||typeof body.legalId==='string'&&/^\d{14}$/.test(body.legalId))&&
+       (body.profile===undefined||body.profile&&typeof body.profile==='object'&&!Array.isArray(body.profile)&&Object.entries(body.profile).every(([k,v])=>fields.includes(k)&&bounded(v,0,2000)))&&
+       (body.tags===undefined||Array.isArray(body.tags)&&body.tags.length<=30&&body.tags.every(v=>bounded(v,1,140)))&&(body.privateContact===undefined||bounded(body.privateContact,0,2000))&&
+       (directory[1]?Number.isSafeInteger(body.revision)&&body.revision>0&&bounded(body.reason,8,1000)&&(body.active===undefined||typeof body.active==='boolean'):body.active===undefined&&body.revision===undefined),422,'INVALID_PARTNER','Confira os campos do parceiro.');
+    }
+    const response=await relationshipMutation(actor,req.method+' '+path,req.headers['idempotency-key'],body,requestId,async c=>{
+      const result=link?(await c.query('SELECT workflow.link_institutional_partner($1,$2,$3,$4,$5,$6) result',[link[1],link[2],body.partnerId,body.revision,body.reason,requestId])).rows[0].result:(await c.query('SELECT workflow.save_institutional_partner($1,$2::jsonb,$3) result',[directory[1]||null,JSON.stringify(body),requestId])).rows[0].result;
+      return {status:link||directory[1]?200:201,data:result};
+    });reply(res,response.status,response.data,response.replayed?{'Idempotency-Replayed':'true'}:{});return true;
+  }
   if(path==='/api/workflow/intelligence'){
     insist(req.method==='GET',405,'METHOD_NOT_ALLOWED','Método não permitido.');
     const result=await transaction(actor,async c=>(await c.query('SELECT workflow.intelligence_portfolio() result')).rows[0].result);

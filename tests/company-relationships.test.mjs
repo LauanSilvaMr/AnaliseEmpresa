@@ -62,3 +62,7 @@ test('strategic intelligence and opportunity editing remain scoped and internal'
  assert.deepEqual(routeContract('GET /api/workflow/intelligence'),{action:'workflow.read',any:true});
 });
 test('opportunity cursors cannot mix with a legacy offset',async()=>{const {opportunityFilters}=await import('../server/company-relationship-api.mjs');assert.equal(opportunityFilters('/x?cursor='+company).cursor,company);assert.throws(()=>opportunityFilters('/x?cursor=bad'));assert.throws(()=>opportunityFilters('/x?cursor='+company+'&offset=100'));});
+
+test('directory and insights contracts distinguish shared and company-specific operations',()=>{
+ for(const [route,expected] of [["GET /api/workflow/partners",{"action":"workflow.read","any":true}],["POST /api/workflow/partners",{"action":"workflow.manage","any":true}],["POST /api/workflow/partners/12345678-1234-4234-8234-123456789abc",{"action":"workflow.manage","any":true}],["GET /api/workflow/startups/12345678-1234-4234-8234-123456789abc/insights",{"action":"workflow.read","startupId":"12345678-1234-4234-8234-123456789abc"}],["POST /api/workflow/startups/12345678-1234-4234-8234-123456789abc/intelligence/12345678-1234-4234-8234-123456789abc/partner",{"action":"workflow.manage","startupId":"12345678-1234-4234-8234-123456789abc"}]])assert.deepEqual(routeContract(route),expected);
+});
