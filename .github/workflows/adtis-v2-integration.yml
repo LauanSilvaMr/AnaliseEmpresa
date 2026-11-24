@@ -133,6 +133,16 @@ jobs:
         run: npm run test:journey:isolated
       - name: Relacionamentos empresariais em banco descartável
         run: node scripts/test-v2-disposable.mjs --company-only
+      - name: Benchmark sintético da inteligência empresarial
+        run: node scripts/test-v2-disposable.mjs --intelligence-benchmark
+      - name: Publicar medidas de desempenho
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fase28-7-benchmark
+          path: docs/testes-isolados/run-*/intelligence-benchmark.json
+          if-no-files-found: warn
+          retention-days: 14
 
   local-bootstrap:
     name: PostgreSQL 16 local — primeiro superadmin e autenticação real

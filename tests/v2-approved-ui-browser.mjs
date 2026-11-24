@@ -466,6 +466,38 @@ try {
   const deniedExport=await ctx.request('/workflow/intelligence-export?kind=DIRECTORY',{cookie:enterprise.cookie});assert.ok([403,404].includes(deniedExport.response.status));
   const alertOpportunity=(await ctx.request('/workflow/startups/'+companyA+'/opportunities',{cookie,method:'POST',body:{title:'=1+1 sintético',dueOn:'2000-01-01',priority:'HIGH'},expected:201})).json;
   const formulaExport=(await ctx.request('/workflow/startups/'+companyA+'/intelligence-export?kind=OPPORTUNITIES&query=%3D1%2B1',{cookie,expected:200})).json;assert.equal(formulaExport.count,1);assert.ok(formulaExport.csv.includes('"\'=1+1 sintético"'));
+  const filteredPortfolio=(await ctx.request('/workflow/intelligence?city=Fortaleza&category=PILOT&priority=HIGH',{cookie,expected:200})).json;
+  assert.equal(filteredPortfolio.opportunities.total,1);assert.equal(filteredPortfolio.opportunities.categories.PILOT,1);
+  const emptyPortfolio=(await ctx.request('/workflow/intelligence?city=Município inexistente',{cookie,expected:200})).json;assert.equal(emptyPortfolio.companies,0);assert.equal(emptyPortfolio.conversion,null);assert.equal(emptyPortfolio.avgNegotiationDays,null);
+  await ctx.request('/workflow/intelligence?trl=99',{cookie,expected:400});
+  const filteredMetrics=(await ctx.request('/workflow/intelligence-export?kind=METRICS&city=Município inexistente',{cookie,expected:200})).json;assert.equal(filteredMetrics.criteria.city,'Município inexistente');
+  await recordsPage.getByRole('link',{name:'Inteligência Empresarial',exact:true}).click();
+  await intelligence.getByText('Diretório institucional de parceiros',{exact:true}).click();
+  await intelligence.getByRole('heading',{name:'Instituto sintético compartilhado',exact:true}).waitFor();
+  await intelligence.getByRole('button',{name:'Cadastrar parceiro institucional',exact:true}).click();
+  const institutionalForm=intelligence.getByRole('form',{name:'Cadastrar instituição',exact:true});
+  await institutionalForm.getByLabel('Nome institucional',{exact:true}).fill('Instituto cadastrado pelo navegador');
+  await institutionalForm.getByLabel('Categoria institucional',{exact:true}).fill('Pesquisa');
+  await institutionalForm.getByLabel('Categorias atendidas (separadas por ponto e vírgula)',{exact:true}).fill('Validação tecnológica');
+  await institutionalForm.getByRole('button',{name:'Salvar instituição',exact:true}).click();
+  await intelligence.getByRole('heading',{name:'Instituto cadastrado pelo navegador',exact:true}).waitFor();
+  const [downloadCsv]=await Promise.all([recordsPage.waitForEvent('download'),intelligence.getByRole('button',{name:'Exportar diretório CSV',exact:true}).click()]);
+  assert.equal(downloadCsv.suggestedFilename(),'adtis-inteligencia-directory.csv');assert.equal(await downloadCsv.failure(),null);
+  await intelligence.getByText('Filtros dos indicadores consolidados',{exact:true}).click();
+  await intelligence.getByLabel('Município da carteira',{exact:true}).fill('Município inexistente');
+  await intelligence.getByRole('button',{name:'Aplicar filtros da carteira',exact:true}).click();
+  await intelligence.getByText(/Empresas no escopo operacional: 0/).waitFor();
+  await intelligence.getByRole('button',{name:'Limpar filtros da carteira',exact:true}).click();
+  await intelligence.getByRole('button',{name:'Exportar indicadores CSV',exact:true}).waitFor();
+  for(const [width,height] of [[360,800],[390,844],[768,1024],[1024,768],[1366,768],[1440,900],[1920,1080],[2560,1440]]){
+    await recordsPage.setViewportSize({width,height});assert.ok(await intelligence.evaluate(e=>e.scrollWidth<=e.clientWidth+1),'directory fits '+width);
+    await intelligence.getByRole('heading',{name:'Instituto cadastrado pelo navegador',exact:true}).scrollIntoViewIfNeeded();
+    await intelligence.screenshot({path:artifactPath('inteligencia-diretorio-'+width+'x'+height+'.png'),animations:'disabled'});
+  }
+  await recordsPage.setViewportSize({width:1440,height:900});
+  await intelligence.getByRole('button',{name:'Fechar',exact:true}).click();
+  console.log('PASS_BROWSER_SHARED_DIRECTORY: creation, CSV download, applied filters and eight viewports');
+  console.log('PASS_INTELLIGENCE_FILTERED_PORTFOLIO: global dimensions, record filters, no denominator and export parity');
   console.log('PASS_INTELLIGENCE_EXPORT: filtered CSV, private-field exclusion and formula defense');
   console.log('PASS_SHARED_PARTNERS: duplicate legal identity, shared links, analyst redaction, evidence-aware TRL and archival');
   console.log('PASS_INTELLIGENCE_EVIDENCE: validated TRL, formalized partner, restricted evidence, enterprise denial');

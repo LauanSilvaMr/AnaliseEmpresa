@@ -20,6 +20,12 @@ export function opportunityFilters(url){
  insist(cursor===null||(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(cursor)&&Number(raw)===0),400,'INVALID_OPPORTUNITY_CURSOR','Cursor inválido.');
  return {stage,category,priority,query,offset:Number(raw),...(cursor?{cursor}:{})};
 }
+export function portfolioFilters(url){
+ const p=new URL(url,'http://localhost').searchParams;
+ const f=Object.fromEntries(['city','sector','vertical','route','trl','category','priority','owner','stage','from','to'].map(k=>[k,(p.get(k)||'').trim()]));
+ insist(Object.values(f).every(v=>v.length<=200)&&['','Converter','Desenvolver','Conectar','Nutrir','UNKNOWN'].includes(f.route)&&['','1','2','3','4','5','6','7','8','9','UNKNOWN'].includes(f.trl)&&(!f.priority||priorities.includes(f.priority))&&(!f.stage||[...stages,'OPEN','FORMALIZED','RESOLVED','CLOSED'].includes(f.stage))&&(!f.from||validOpportunityDate(f.from))&&(!f.to||validOpportunityDate(f.to))&&(!f.from||!f.to||f.from<=f.to),400,'INVALID_PORTFOLIO_FILTER','Confira os filtros da carteira.');
+ return f;
+}
 // Company-scoped operations: the SECURITY DEFINER functions recheck the actor's
 // current company context, permissions and portfolio scope in PostgreSQL.
 export async function handleCompanyRelationships({ path, req, res, actor, reply, bodyOf, requestId }) {
@@ -30,20 +36,21 @@ export async function handleCompanyRelationships({ path, req, res, actor, reply,
     const sid=exportMatch[1]||null,p=new URL(req.url,'http://localhost').searchParams,kind=p.get('kind')||(sid?'OPPORTUNITIES':'METRICS'),q=(p.get('query')||'').trim(),stage=p.get('stage')||'',category=p.get('category')||'',priority=p.get('priority')||'',from=p.get('from')||null,to=p.get('to')||null;
     insist(q.length<=200&&category.length<=140&&(!priority||priorities.includes(priority))&&(!from||validOpportunityDate(from))&&(!to||validOpportunityDate(to))&&(!from||!to||from<=to)&&
       (sid?['OPPORTUNITIES','NEED','POTENTIAL','PARTNER','TRL','ALL','HISTORY'].includes(kind):['DIRECTORY','METRICS'].includes(kind))&&
-      (!stage||(kind==='OPPORTUNITIES'?stages:['OPEN','CONTACT','NEGOTIATION','FORMALIZED','RESOLVED','CLOSED']).includes(stage))&&
-      (kind!=='METRICS'||!q&&!stage&&!category&&!priority&&!from&&!to)&&
-      (sid||!stage&&!category&&!priority&&!from&&!to)&&(kind!=='HISTORY'||!stage&&!category&&!priority),400,'INVALID_EXPORT_FILTER','Confira os filtros da exportação.');
+      (!stage||(kind==='OPPORTUNITIES'?stages:kind==='METRICS'?[...stages,'OPEN','FORMALIZED','RESOLVED','CLOSED']:['OPEN','CONTACT','NEGOTIATION','FORMALIZED','RESOLVED','CLOSED']).includes(stage))&&
+      (kind!=='METRICS'||!q)&&
+      (sid||kind==='METRICS'||!stage&&!category&&!priority&&!from&&!to)&&(kind!=='HISTORY'||!stage&&!category&&!priority),400,'INVALID_EXPORT_FILTER','Confira os filtros da exportação.');
+    const metricFilters=kind==='METRICS'?portfolioFilters(req.url):null;
     const result=await transaction(actor,async c=>{
       let rows,headers;
       if(kind==='METRICS'){
-       const v=(await c.query('SELECT workflow.intelligence_portfolio() result')).rows[0].result;
-       headers=['Grupo','Indicador','Valor','Período'];rows=[['Carteira','Empresas',v.companies,''],['Carteira','Conversão (%)',v.conversion,''],['Carteira','Média até contato (dias)',v.avgContactDays,''],['Carteira','Média até ganho (dias)',v.avgWonDays,''],...Object.entries(v.opportunities||{}).map(([k,v])=>['Oportunidades',k,v,'']),...Object.entries(v.strategic||{}).map(([k,v])=>['Estratégia',k,v,'']),...v.monthly.flatMap(m=>[['Evolução','Criadas',m.created,m.month],['Evolução','Ganhas',m.won,m.month]])];
+       const v=(await c.query('SELECT workflow.intelligence_portfolio($1::jsonb) result',[JSON.stringify(metricFilters)])).rows[0].result;
+       headers=['Grupo','Indicador','Valor','Período'];rows=[['Carteira','Empresas',v.companies,''],['Carteira','Avaliadas',v.evaluated,''],['Carteira','Sem publicação',v.unpublished,''],['Carteira','Publicação sem acesso',v.publicationUnknown,''],['Carteira','Conversão (%)',v.conversion,''],['Carteira','Média até contato (dias)',v.avgContactDays,''],['Carteira','Média até negociação (dias)',v.avgNegotiationDays,''],['Carteira','Média até ganho (dias)',v.avgWonDays,''],['Carteira','Converter atual (revisar condições)',v.currentConverter,''],['Diretório','Instituições ativas',v.registeredPartners,''],...Object.entries(v.opportunities||{}).filter(([,n])=>typeof n!=='object').map(([k,v])=>['Oportunidades',k,v,'']),...Object.entries(v.strategic||{}).map(([k,v])=>['Estratégia',k,v,'']),...Object.entries({'Município':v.cities,'Setor':v.sectors,'Vertical declarada':v.verticals,'Trilha':v.routes,'TRL':v.trl,'Categoria de oportunidade':v.opportunities.categories,'Prioridade':v.opportunities.priorities,'Necessidade':v.needCategories}).flatMap(([group,values])=>Object.entries(values||{}).map(([k,n])=>[group,k,n,''])),...v.monthly.flatMap(m=>[['Evolução','Criadas',m.created,m.month],['Evolução','Ganhas',m.won,m.month]])];if(v.previousPeriod)rows.push(['Comparação','Oportunidades',v.previousPeriod.opportunities,v.previousPeriod.from+' a '+v.previousPeriod.to],['Comparação','Registros estratégicos',v.previousPeriod.strategic,v.previousPeriod.from+' a '+v.previousPeriod.to]);
       }else{
        rows=(await c.query('SELECT workflow.intelligence_export($1,$2,$3,$4,$5,$6,$7,$8) result',[sid,kind,q,stage,category,priority,from,to])).rows[0].result;
        headers=kind==='DIRECTORY'?['Instituição','CNPJ','Categoria','Categorias atendidas','Município','Competências','Situação','Atualização']:kind==='OPPORTUNITIES'?['Título','Categoria','Prioridade','Etapa','Parceiro','Responsável','Prazo','Objetivo','Próxima ação','Resultado','Criação','Atualização']:kind==='HISTORY'?['Tipo','Título','Justificativa','Responsável','Data']:['Tipo','Título','Categoria','Prioridade','Situação','Validação efetiva','Origem','Descrição','Responsável','Prazo','TRL','Metodologia','Resultado','Instituição','Criação','Atualização'];
       }
       insist(rows.length<=5000,413,'EXPORT_LIMIT','Mais de 5.000 registros. Refine os filtros.');
-      const generatedAt=new Date().toISOString(),criteria=JSON.stringify({kind,query:q,stage,category,priority,from,to,company:sid});
+      const generatedAt=new Date().toISOString(),criteria=JSON.stringify(metricFilters?{kind,...metricFilters}:{kind,query:q,stage,category,priority,from,to,company:sid});
       const csv=strategicCsv(['Gerado em','Origem','Critérios',...headers],rows.map(row=>[generatedAt,'ADTIS 2.0 / PostgreSQL',criteria,...row]));
       insist(Buffer.byteLength(csv,'utf8')<=20*1024*1024,413,'EXPORT_LIMIT','Arquivo maior que 20 MiB. Refine os filtros.');
       await c.query("SELECT identity.security_event('INTELLIGENCE_EXPORTED',$1,$2)",[sid||kind,requestId]);
@@ -85,7 +92,8 @@ export async function handleCompanyRelationships({ path, req, res, actor, reply,
   }
   if(path==='/api/workflow/intelligence'){
     insist(req.method==='GET',405,'METHOD_NOT_ALLOWED','Método não permitido.');
-    const result=await transaction(actor,async c=>(await c.query('SELECT workflow.intelligence_portfolio() result')).rows[0].result);
+    const filters=portfolioFilters(req.url);
+    const result=await transaction(actor,async c=>(await c.query('SELECT workflow.intelligence_portfolio($1::jsonb) result',[JSON.stringify(filters)])).rows[0].result);
     reply(res,200,result);return true;
   }
   const owners=path.match(/^\/api\/workflow\/startups\/([a-f0-9-]{36})\/intelligence-owners$/);

@@ -50,5 +50,6 @@ export const migrationNames = [
   "049_intelligence_responsibility",
   "050_shared_partner_directory",
   "051_strategic_alerts",
+  "052_intelligence_filtered_metrics",
 ];
 export const latestMigration = migrationNames.length;
