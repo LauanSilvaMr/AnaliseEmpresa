@@ -1619,7 +1619,7 @@ function openCaptureCenter(){
     const form=node('form');form.style.cssText='display:grid;gap:12px;margin:16px 0;padding:16px;border:1px solid #e1eae6;border-radius:10px;min-width:0';
     const action=node('select'),fields=node('div'),message=node('p'),save=node('button','Confirmar operação');
     fields.style.cssText='display:grid;gap:10px';message.setAttribute('role','alert');save.type='submit';save.style.cssText='justify-self:start;padding:10px 16px;background:#14574b;color:white;border:0;border-radius:8px;font:inherit';
-    const label=(name,el)=>{const l=node('label',name);l.style.cssText='display:grid;gap:6px';el.style.cssText='box-sizing:border-box;width:100%;padding:10px;border:1px solid #b9cec5;border-radius:8px;color:#0d2925;background:white;font:inherit';l.append(el);return l;};
+    const label=(name,el)=>{const l=node('label',name);el.setAttribute('aria-label',name);l.style.cssText='display:grid;gap:6px';el.style.cssText='box-sizing:border-box;width:100%;padding:10px;border:1px solid #b9cec5;border-radius:8px;color:#0d2925;background:white;font:inherit';l.append(el);return l;};
     for(const key of available)option(action,key,names[key]);form.append(node('h4','Operação da jornada'),label('Operação',action),fields,message,save);host.append(form);
     const controls={};
     const add=(key,name,type='text',min=1,max=2000,options=null,required=true)=>{
@@ -1653,7 +1653,7 @@ function openCaptureCenter(){
    if(!transitions.length){if(!available.length)host.append(node('p',r.linked?'Empresa vinculada: '+r.linked:'Nenhuma operação disponível nesta etapa ou perfil.'));return;}
    const f=node('form');f.style.cssText='display:grid;gap:10px;margin:12px 0;max-width:100%';
    const stage=node('select'),reason=node('textarea'),message=node('p'),save=node('button','Registrar etapa no servidor');
-   const label=(name,el)=>{const l=node('label',name);l.style.cssText='display:grid;gap:6px';el.style.cssText='box-sizing:border-box;width:100%;padding:10px;border:1px solid #b9cec5;border-radius:8px;color:#0d2925;background:white;font:inherit';l.append(el);return l;};
+   const label=(name,el)=>{const l=node('label',name);el.setAttribute('aria-label',name);l.style.cssText='display:grid;gap:6px';el.style.cssText='box-sizing:border-box;width:100%;padding:10px;border:1px solid #b9cec5;border-radius:8px;color:#0d2925;background:white;font:inherit';l.append(el);return l;};
    stage.required=true;option(stage,'','Selecione a próxima etapa');for(const t of transitions)option(stage,t,processLabels[t]);
    reason.required=true;reason.minLength=8;reason.maxLength=2000;reason.rows=3;message.setAttribute('role','alert');save.type='submit';save.style.cssText='justify-self:start;padding:10px 16px;background:#14574b;color:white;border:0;border-radius:8px;font:inherit';
    f.append(label('Próxima etapa',stage),label('Justificativa da triagem',reason),message,save);host.append(f);

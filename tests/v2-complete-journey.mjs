@@ -871,6 +871,7 @@ try {
        await dlg.getByLabel('Área',{exact:true}).selectOption('submissions');
        await dlg.getByLabel('Pesquisar',{exact:true}).fill(draft.id);
        await dlg.getByRole('button',{name:'Consultar jornada',exact:true}).click();
+       await dlg.getByText('Etapa atual: Recebida',{exact:true}).waitFor();
        await dlg.getByLabel('Próxima etapa',{exact:true}).selectOption('IN_TRIAGE');
        await dlg.getByLabel('Justificativa da triagem',{exact:true}).fill('Triagem documental inicial iniciada');
        await dlg.getByRole('button',{name:'Registrar etapa no servidor',exact:true}).click();
