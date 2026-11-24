@@ -1442,6 +1442,59 @@ function openWorkCenter(){
  const trigger=document.getElementById('adtis-work-link');d.addEventListener('close',()=>{d.remove();trigger?.focus();},{once:true});d.showModal();load();
 }
 
+function internalNotesModel(data){
+ if(!Array.isArray(data?.items))return {notes:null,plans:null};
+ const seen=new Set(),notes=[];
+ for(const p of data.items){if(!p?.id)continue;for(const i of list(p.interactions)){
+  if(!i?.id||seen.has(i.id)||i.kind!=='NOTE'||i.visibility!=='INTERNAL'||typeof i.body!=='string')continue;
+  seen.add(i.id);notes.push({id:i.id,planId:p.id,plan:p.title||'Plano',body:i.body,authorId:i.actor_id||'Não informado',createdAt:i.created_at||null});
+ }}
+ notes.sort((a,b)=>(Date.parse(a.createdAt)||0)-(Date.parse(b.createdAt)||0)||String(a.id).localeCompare(String(b.id)));
+ return {notes,plans:data.items.filter(p=>p?.id&&p.state==='ACTIVE').map(p=>({id:p.id,title:p.title||'Plano'}))};
+}
+function internalNoteRequest(companyId,model,s,input){
+ const body=typeof input.body==='string'?input.body.trim():'';
+ if(!analysisCan(s,'workflow.manage',companyId)||!list(model?.plans).some(p=>p.id===input.planId)||!body||body.length>2000)throw Error('Selecione um plano ativo autorizado e informe um registro de até 2.000 caracteres.');
+ return {path:'/api/workflow/plans/'+encodeURIComponent(input.planId)+'/interactions',body:{kind:'NOTE',body,visibility:'INTERNAL'}};
+}
+function mountInternalNotes(host,companyId,canSend){
+ const node=(tag,value)=>{const el=document.createElement(tag);if(value!==undefined)el.textContent=value;return el;};
+ const label=(name,el)=>{const l=node('label',name);el.setAttribute('aria-label',name);l.style.cssText='display:grid;gap:6px';el.style.cssText='box-sizing:border-box;width:100%;padding:10px;border:1px solid #b9cec5;border-radius:8px;background:white;color:#0d2925;font:inherit';l.append(el);return l;};
+ const heading=node('h3','Registros internos da equipe'),intro=node('p','Registros vinculados aos planos desta empresa, visíveis à equipe interna autorizada. Não são mensagens privadas entre funcionários e não são enviados à empresa.');
+ const state=node('p');state.setAttribute('role','status');const history=node('div');history.setAttribute('role','log');history.setAttribute('aria-label','Histórico de registros internos');history.style.cssText='max-height:42vh;overflow:auto;display:grid;gap:10px;overflow-wrap:anywhere';
+ const form=node('form');const plan=node('select'),area=node('textarea'),send=node('button','Registrar nota interna'),error=node('p'),refresh=node('button','Atualizar registros');
+ form.style.cssText='display:none;gap:10px;margin-top:12px';form.hidden=true;area.required=true;area.maxLength=2000;area.rows=4;plan.required=true;send.type='submit';refresh.type='button';error.setAttribute('role','alert');
+ send.style.cssText='justify-self:end;background:#14574b;color:white;border:0;border-radius:8px;padding:10px 16px;font:inherit';
+ refresh.style.cssText='padding:10px 14px;border:1px solid #b9cec5;border-radius:8px;background:white;color:#14574b;font:inherit';
+ form.append(label('Plano do registro',plan),label('Nota interna',area),error,send);host.append(heading,intro,refresh,state,history,form);
+ let stopped=false,generation=0,controller=null,model=null,writing=false,pending=null;
+ const showForm=enabled=>{form.hidden=!enabled;form.style.display=enabled?'grid':'none';send.disabled=!enabled;};
+ async function load(){
+  const g=++generation;controller?.abort();const ac=new AbortController();controller=ac;refresh.disabled=true;send.disabled=true;state.textContent='Consultando registros autorizados…';
+  try{
+   const result=await request('/api/workflow/startups/'+encodeURIComponent(companyId)+'/plans',{signal:ac.signal});if(stopped||g!==generation)return;
+   model=internalNotesModel(result);history.replaceChildren();if(model.notes===null)throw Error('Registros indisponíveis.');
+   if(!model.notes.length)history.append(node('p','Nenhum registro interno.'));
+   for(const n of model.notes){const row=node('article');row.style.cssText='padding:12px;border:1px solid #e1eae6;border-radius:10px';const text=node('p',n.body);text.style.whiteSpace='pre-wrap';row.append(node('strong',n.plan+' · '+n.authorId),text,node('small',n.createdAt&&Number.isFinite(Date.parse(n.createdAt))?new Date(n.createdAt).toLocaleString('pt-BR',{timeZone:'America/Fortaleza'}):'Data não informada'));history.append(row);}
+   const previous=plan.value;plan.replaceChildren();for(const p of model.plans){const o=node('option',p.title);o.value=p.id;plan.append(o);}if(model.plans.some(p=>p.id===previous))plan.value=previous;
+   showForm(canSend&&model.plans.length>0);state.textContent=model.notes.length+' registro(s) interno(s) nos planos retornados. Atualização manual.';
+  }catch(e){if(!stopped&&g===generation){model=null;history.replaceChildren();showForm(false);state.textContent='Não foi possível consultar registros internos ou o acesso foi revogado.';}}
+  finally{if(!stopped&&g===generation)refresh.disabled=false;}
+ }
+ refresh.onclick=()=>{if(!writing)load();};
+ form.onsubmit=async e=>{
+  e.preventDefault();if(stopped||writing||!model)return;
+  try{
+   const change=internalNoteRequest(companyId,model,session,{planId:plan.value,body:area.value}),signature=JSON.stringify(change);
+   if(pending?.signature!==signature)pending={signature,key:crypto.randomUUID()};
+   writing=true;send.disabled=true;refresh.disabled=true;plan.disabled=true;area.readOnly=true;error.textContent='';
+   await request(change.path,{method:'POST',body:change.body,headers:{'Idempotency-Key':pending.key}});pending=null;
+   if(!stopped){area.value='';await load();}
+  }catch(e){if(!stopped){error.textContent=e.message||'Envio não confirmado.';if([401,403,404].includes(e.status)){history.replaceChildren();model=null;showForm(false);state.textContent='Acesso indisponível.';}}}
+  finally{writing=false;if(!stopped){refresh.disabled=false;send.disabled=!model||!canSend||!model.plans?.length;plan.disabled=false;area.readOnly=false;}}
+ };
+ load();return {stop(){stopped=true;generation++;controller?.abort();send.disabled=true;refresh.disabled=true;}};
+}
 async function openCompanyCommunication(){
  if(document.getElementById('adtis-company-chat'))return;
  const d=document.createElement('dialog');d.id='adtis-company-chat';d.setAttribute('aria-label','Comunicação empresarial');
@@ -1449,23 +1502,28 @@ async function openCompanyCommunication(){
  const title=document.createElement('h2');title.textContent='Comunicação empresarial';title.style.margin='0 0 14px';
  const label=document.createElement('label');label.textContent='Empresa';label.style.cssText='display:grid;gap:6px;font-weight:650';
  const select=document.createElement('select');select.setAttribute('aria-label','Empresa');select.style.cssText='padding:10px;width:100%;font:inherit;border:1px solid #b9cec5;border-radius:8px;background:white;color:#0d2925';label.append(select);
+ const channelLabel=document.createElement('label');channelLabel.textContent='Canal';channelLabel.style.cssText='display:grid;gap:6px;margin:12px 0;font-weight:650';
+ const channel=document.createElement('select');channel.setAttribute('aria-label','Canal');channel.style.cssText=select.style.cssText;
+ for(const [value,text] of [['shared','Conversa compartilhada com empresa'],['internal','Registros internos da equipe']]){const o=document.createElement('option');o.value=value;o.textContent=text;channel.append(o);}channelLabel.append(channel);
  const body=document.createElement('div');body.textContent='Consultando empresas autorizadas…';
  const close=document.createElement('button');close.type='button';close.textContent='Fechar';close.style.cssText='margin-top:16px;padding:10px 16px;background:white;color:#14574b;border:1px solid #b9cec5;border-radius:8px;font:inherit;cursor:pointer';close.onclick=()=>d.close();
  let chat=null,closed=false;
  const cleanup=()=>{closed=true;chat?.stop();};
  d.addEventListener('close',()=>{cleanup();window.removeEventListener('pagehide',cleanup);d.remove();document.getElementById('adtis-communication-link')?.focus();},{once:true});
  window.addEventListener('pagehide',cleanup,{once:true});
- d.append(title,label,body,close);document.body.append(d);d.showModal();
+ d.append(title,label,channelLabel,body,close);document.body.append(d);d.showModal();
  try{
   const [data,mod]=await Promise.all([request('/api/startups'),import('/src/portal/message-sync.js')]);if(closed)return;
   const can=(action,id)=>session?.activeContext?.type==='INTERNAL'&&list(session.capabilities).some(c=>c.context==='INTERNAL'&&c.action===action&&(c.scope?.type==='GLOBAL'||c.scope?.type==='STARTUP'&&c.scope.id===id));
   const companies=list(data.items).filter(c=>can('workflow.read',c.id));const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='Selecione uma empresa';select.append(placeholder);
   for(const c of companies){const option=document.createElement('option');option.value=c.id;option.textContent=c.name;select.append(option);}
   body.textContent=companies.length?'Selecione uma empresa para abrir a conversa.':'Nenhuma empresa com comunicação autorizada.';
-  select.onchange=()=>{chat?.stop();chat=null;body.replaceChildren();const company=companies.find(c=>c.id===select.value);if(!company){body.textContent='Selecione uma empresa para abrir a conversa.';return;}
+  const openChannel=()=>{chat?.stop();chat=null;body.replaceChildren();const company=companies.find(c=>c.id===select.value);if(!company){body.textContent='Selecione uma empresa para abrir a conversa.';return;}
+   if(channel.value==='internal'){chat=mountInternalNotes(body,company.id,can('workflow.manage',company.id));return;}
    const endpoint='/api/workflow/startups/'+encodeURIComponent(company.id)+'/messages';
-   chat=mod.mountCompanyChat(body,{read:async signal=>(await request(endpoint,{signal})).items,send:body=>request(endpoint,{method:'POST',body:{body}}),canSend:can('workflow.manage',company.id),visible:()=>d.open&&!document.hidden,actorId:session.actor?.id});
+   chat=mod.mountCompanyChat(body,{read:async signal=>(await request(endpoint,{signal})).items,send:(body,key)=>request(endpoint,{method:'POST',body:{body},headers:{'Idempotency-Key':key}}),canSend:can('workflow.manage',company.id),visible:()=>d.open&&!document.hidden,actorId:session.actor?.id});
   };
+  select.onchange=channel.onchange=openChannel;
  }catch(e){if(!closed)body.textContent=e.message||'Comunicação indisponível.';}
 }
 

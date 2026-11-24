@@ -14,7 +14,7 @@ test('assigned task actions follow evidence and plan state',()=>{const p={state:
 import {fieldGrantRequest} from '../frontend/src/portal/portal.js';
 test('profile field delegation cannot expand manager permissions or expiration',()=>{const now=Date.parse('2026-11-23T00:00:00Z');const session={actor:{id:'manager'},activeContext:{type:'ENTERPRISE',startupId:'A'},capabilities:[{action:'enterprise.collaborator.manage',context:'ENTERPRISE',scope:{type:'STARTUP',id:'A'}}],assignments:[{id:'parent',role:'GESTOR_STARTUP',context:'ENTERPRISE',startupId:'A',actions:['enterprise.collaborator.manage'],expiresAt:'2026-12-31T00:00:00Z'}]};const args={session,member:{id:'other',active:true},profile:{fields:{name:{read:true,write:false}}},fields:['name'],parentId:'parent',expiresAt:'2026-12-01T00:00:00Z'};assert.deepEqual(fieldGrantRequest(args,now).operations,['read']);assert.throws(()=>fieldGrantRequest({...args,write:true},now));assert.throws(()=>fieldGrantRequest({...args,expiresAt:'2027-01-01T00:00:00Z'},now));assert.throws(()=>fieldGrantRequest({...args,member:{id:'manager',active:true}},now));});
 
-import {createMessageSync} from '../frontend/src/portal/message-sync.js';
+import {createMessageSync,createMessageAttempt} from '../frontend/src/portal/message-sync.js';
 test('message refresh serializes reads, pauses hidden tabs and stops on authorization loss or navigation',async()=>{
  await (async (fn,assert)=>{
  const timers=new Map(),calls=[],received=[],errors=[];let seq=0,visible=true;
@@ -34,3 +34,5 @@ test('message refresh serializes reads, pauses hidden tabs and stops on authoriz
  const other=fn({read,onItems:x=>received.push(x),schedule,cancel});other.refresh();await tick();other.stop();assert(calls[4].signal.aborted,'abort pending read');calls[4].resolve([{id:'late'}]);await tick();assert(received.length===2&&timers.size===0,'ignore stale response');
 })(createMessageSync,(ok,message)=>assert.ok(ok,message));
 });
+
+test('mensagem não confirmada reutiliza chave até mudança de texto ou confirmação',()=>{const ck=(ok,msg)=>assert.ok(ok,msg);(create=>{let n=0;const state=create(()=>String(++n));ck(state.keyFor('a')==='1','first');ck(state.keyFor('a')==='1','retry');ck(state.keyFor('b')==='2','changed body');state.confirm();ck(state.keyFor('b')==='3','after confirmation');})(createMessageAttempt);});

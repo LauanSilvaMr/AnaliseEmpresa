@@ -28,6 +28,12 @@ export function createMessageSync({read,onItems,onError=()=>{},visible=()=>true,
  return {refresh,stop};
 }
 
+// Reuse the request key for an unchanged, unconfirmed submission.
+export function createMessageAttempt(uuid=()=>crypto.randomUUID()){
+ let pending=null;
+ return {keyFor(body){if(pending?.body!==body)pending={body,key:uuid()};return pending.key;},confirm(){pending=null;}};
+}
+
 // Only shared company messages: never present this as a private staff chat.
 export function mountCompanyChat(host,{read,send,canSend,visible=()=>!document.hidden,actorId}){
  const node=(tag,text)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el;};
@@ -36,6 +42,7 @@ export function mountCompanyChat(host,{read,send,canSend,visible=()=>!document.h
  const warning=node('p','Canal compartilhado com os representantes autorizados da empresa. Não envie mensagens internas privadas.');warning.style.color='#4a625d';
  host.append(warning,state,history);
  let signature=null,stopped=false,writing=false,fatal=false,sendButton=null;
+ const attempt=createMessageAttempt();
  const sync=createMessageSync({read,visible:()=>!writing&&visible(),onItems:items=>{
   state.textContent='Atualização automática a cada 5 segundos enquanto a conversa estiver visível.';
   const key=JSON.stringify(items);if(signature===key)return;
@@ -64,10 +71,10 @@ export function mountCompanyChat(host,{read,send,canSend,visible=()=>!document.h
   form.onsubmit=async e=>{
    e.preventDefault();if(writing||stopped||fatal)return;
    const body=area.value.trim();if(!body||body.length>3000){state.textContent='Informe uma mensagem de até 3.000 caracteres.';return;}
-   writing=true;sendButton.disabled=true;state.textContent='Enviando mensagem…';
-   try{await send(body);if(!stopped){area.value='';state.textContent='Mensagem registrada.';}}
+   writing=true;sendButton.disabled=true;area.readOnly=true;state.textContent='Enviando mensagem…';
+   try{await send(body,attempt.keyFor(body));attempt.confirm();if(!stopped){area.value='';state.textContent='Mensagem registrada.';}}
    catch(e){if(!stopped){state.textContent=e.message||'Não foi possível enviar a mensagem.';if([401,403,404].includes(e.status)){fatal=true;sync.stop();history.replaceChildren();}}}
-   finally{writing=false;if(!stopped&&!fatal){sendButton.disabled=false;sync.refresh();}}
+   finally{writing=false;if(!stopped&&!fatal){area.readOnly=false;sendButton.disabled=false;sync.refresh();}}
   };
  }
  sync.refresh();

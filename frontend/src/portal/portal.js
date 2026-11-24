@@ -43,8 +43,8 @@ if(typeof document!=='undefined'){
  const id=()=>session?.activeContext?.startupId;
  const can=action=>canCompany(session,action,id());
  const path=area=>'/api/workflow/startups/'+encodeURIComponent(id())+'/'+area;
- async function api(url,body,method=body===undefined?'GET':'POST',signal){
-  const response=await fetch(url,{method,signal,credentials:'same-origin',cache:'no-store',headers:body===undefined?{}:{'Content-Type':'application/json','Idempotency-Key':crypto.randomUUID()},...(body===undefined?{}:{body:JSON.stringify(body)})});
+ async function api(url,body,method=body===undefined?'GET':'POST',signal,key){
+  const response=await fetch(url,{method,signal,credentials:'same-origin',cache:'no-store',headers:body===undefined?{}:{'Content-Type':'application/json','Idempotency-Key':key||crypto.randomUUID()},...(body===undefined?{}:{body:JSON.stringify(body)})});
   const value=await response.json().catch(()=>null);
   if(!response.ok||!value){const e=Error(value?.message||'Falha na comunicação com o servidor.');e.status=response.status;throw e;}
   return value;
@@ -93,7 +93,7 @@ if(typeof document!=='undefined'){
  async function renderMessages(){
   const p=panel('Comunicação com a equipe ADTIS');if(!can('enterprise.workflow.read'))return empty(p,'Seu perfil não possui acesso às mensagens.');
   const endpoint=path('messages');
-  poll=mountCompanyChat(p,{read:async signal=>(await api(endpoint,undefined,'GET',signal)).items,send:body=>api(endpoint,{body}),canSend:can('enterprise.workflow.write'),actorId:session.actor?.id});
+  poll=mountCompanyChat(p,{read:async signal=>(await api(endpoint,undefined,'GET',signal)).items,send:(body,key)=>api(endpoint,{body},'POST',undefined,key),canSend:can('enterprise.workflow.write'),actorId:session.actor?.id});
  }
  async function renderMembers(){
   const p=panel('Colaboradores e permissões por campo');

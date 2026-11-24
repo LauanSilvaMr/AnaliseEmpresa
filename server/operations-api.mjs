@@ -397,7 +397,7 @@ export async function handleOperations({
           ).rows;
           plan.interactions = (
             await c.query(
-              "SELECT id,kind,body,actor_id,created_at FROM workflow.interaction WHERE plan_id=$1 ORDER BY created_at",
+              "SELECT id,kind,body,actor_id,created_at,visibility FROM workflow.interaction WHERE plan_id=$1 ORDER BY created_at",
               [plan.id],
             )
           ).rows;
