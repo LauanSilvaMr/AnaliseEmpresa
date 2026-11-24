@@ -229,6 +229,14 @@ function makeOverview(companies,metrics,ranked){
   configuracao:{regras:{},dispensadas:[]}
  };
 }
+// Resolve only against the current authorized server projection, never a URL-provided record.
+function companyFromHash(companies,hash){
+ if(typeof hash!=='string'||!hash.startsWith('#empresa/'))return null;
+ let id;try{id=decodeURIComponent(hash.slice(9));}catch{return null;}
+ if(!id)return null;
+ return list(companies).find(c=>c.id===id)||list(companies).find(c=>'CAD-'+c.id===id)||null;
+}
+let analysisRouteOpened=null;
 function searchCompanies(companies,query){
  const normalize=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
  const terms=normalize(query).trim().split(/\s+/).filter(Boolean);
@@ -861,6 +869,7 @@ function applyPeople(accounts,registrations,teams,audit){
 }
 function applyPortfolio(items){
  if(typeof SEED==='undefined'||typeof normalizeRecords!=='function')return;
+ const previous=typeof state!=='undefined'&&state.view==='detail'?state.selectedId:null;
  if(typeof VERTICALS!=='undefined'&&!VERTICALS.V0)
   VERTICALS.V0=['A classificar','Setor ainda sem classificação nas verticais DISEC.'];
  const models=items.map(s=>{
@@ -884,6 +893,13 @@ function applyPortfolio(items){
   };
  });
  companies.splice(0,companies.length,...normalizeRecords(models));
+ if(previous&&typeof company==='function'){
+  if(company(previous)?._real){if(typeof renderDetail==='function')renderDetail();return;}
+  // Authorization or archiving may remove the previously selected company.
+  if(typeof goGeneral==='function')goGeneral();
+  if(!models.length)emptyReal('Nenhuma empresa cadastrada disponível para o acompanhamento.');
+  return;
+ }
  if(!models.length){emptyReal('Nenhuma empresa cadastrada disponível para o acompanhamento.');return;}
  if(typeof renderGeneral==='function')renderGeneral();
 }
@@ -1384,7 +1400,7 @@ function workQueue(companies,snapshot,now=Date.now()){
    seen.add(p.id);
    const due=p.dueAt?Date.parse(p.dueAt):NaN;
    const deadline=!Number.isFinite(due)?'NONE':due<now?'OVERDUE':due<=now+2*86400000?'UPCOMING':'LATER';
-   const href=analysisTypes.includes(p.type)&&analysisCan(snapshot,'evaluation.read',c.id)?'/pages/analises.html':portfolioTypes.includes(p.type)&&analysisCan(snapshot,'workflow.read',c.id)?'/pages/acompanhamento-360.html#empresa/'+encodeURIComponent('CAD-'+c.id):null;
+   const href=analysisTypes.includes(p.type)&&analysisCan(snapshot,'evaluation.read',c.id)?'/pages/analises.html#empresa/'+encodeURIComponent(c.id):portfolioTypes.includes(p.type)&&analysisCan(snapshot,'workflow.read',c.id)?'/pages/acompanhamento-360.html#empresa/'+encodeURIComponent('CAD-'+c.id):null;
    rows.push({id:p.id,company:c.name||'Empresa',companyId:c.id,type:p.type,title:p.label,owner:p.responsible||'Não atribuído',ownerId:p.responsibleId||null,dueAt:Number.isFinite(due)?p.dueAt:null,deadline,severity:p.severity||'NORMAL',blocking:p.blocking===true,href});
   }
  }
@@ -2458,7 +2474,14 @@ async function start(reload){
     frame?.contentWindow?.postMessage({tipo:'adtis:consultar-permissao'},location.origin);
   },70);
   if(root)applyOverview(companies,met,rank?.items);
-  else if(section==='analyses')applyAnalyses(companies,s.actor);
+  else if(section==='analyses'){
+   applyAnalyses(companies,s.actor);
+   const target=companyFromHash(companies,location.hash);
+   if(target?.analysisId&&analysisCan(s,'evaluation.read',target.id)&&analysisRouteOpened!==target.id){
+    analysisRouteOpened=target.id;
+    await openAnalysisReal(analysisProjection(target,companies.indexOf(target)));
+   }
+  }
   else if(section==='ranking'){
    if(!rank)throw Error('Ranking DISEC indisponível ou não autorizado neste perfil.');
    applyRanking(companies,rank.items);
@@ -2475,7 +2498,11 @@ async function start(reload){
      if(event.target.closest('[data-open-company]'))setTimeout(refreshSelected,30);
     });
    }
-   if(location.hash.startsWith('#empresa/')){const id=decodeURIComponent(location.hash.slice(9));if(typeof openCompany==='function'&&typeof company==='function'&&company(id)?._real){openCompany(id);}else if(typeof company==='function'&&company()?._real)setTimeout(refreshSelected,30);}
+   const target=companyFromHash(companies,location.hash);
+   if(typeof company==='function'){
+    if(target&&typeof openCompany==='function'&&company()?.realId!==target.id&&company('CAD-'+target.id)?._real)openCompany('CAD-'+target.id);
+    else if(company()?._real)await refreshSelected();
+   }
   }
   document.getElementById('adtis-live-veil')?.remove();
   if(!companies.length && !root && section!=='people')emptyReal('Nenhuma empresa cadastrada neste ambiente.');
