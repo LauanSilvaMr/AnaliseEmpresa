@@ -4,6 +4,7 @@ import { writeFile } from "node:fs/promises";
 import { chromium } from "playwright";
 import { testRuntime } from "./v2-test-runtime.mjs";
 import { persistentDeliveryWorker } from "../server/delivery-worker.mjs";
+import { revealVerificationCode } from "../server/delivery-secrets.mjs";
 import { artifactPath } from "./artifacts.mjs";
 const ctx = await testRuntime(process.argv[2]);
 const results = [],
@@ -15,6 +16,18 @@ let worker, browser;
 const password = "Synthetic-registration-password-12345",
   email = "registration-" + randomUUID() + "@example.invalid";
 const requests = [];
+// Read only the encrypted synthetic code before the worker removes its delivery secret.
+const registrationCode = async (address) => {
+  const { rows } = await ctx.root.query(
+    "SELECT a.digest, s.verification_ciphertext FROM identity.access_token a JOIN identity.email_verification v ON v.access_digest=a.digest JOIN identity.delivery_secret s ON s.digest=a.digest WHERE a.login=$1 AND a.template ? 'selfRegistration' AND a.consumed_at IS NULL ORDER BY a.created_at DESC LIMIT 1",
+    [address],
+  );
+  assert.equal(rows.length, 1, "Expected one queued verification for synthetic registration");
+  return revealVerificationCode(
+    { digest: rows[0].digest, verificationCiphertext: rows[0].verification_ciphertext },
+    process.env.ADTIS_DELIVERY_KEY,
+  );
+};
 const raw = async (
   path,
   { cookie = "", slot, body, expected = 200, key = randomUUID() } = {},
@@ -80,11 +93,21 @@ try {
     0,
   );
   pass("REGISTRATION_VISIBLE_TO_SUPERADMIN_BEFORE_EMAIL_VERIFICATION");
+  const firstCode = await registrationCode(email);
   await deliver();
   assert.equal(messages.length, 1);
   assert.equal(messages[0].to, email);
   const token = messages[0].url.split("/").at(-1);
   assert.match(token, /^[a-f0-9]{64}$/);
+  const unverified = await raw("/identity/accept", {
+    body: { token, name: "Cadastro supervisionado", password, passwordConfirmation: password },
+    expected: 403,
+  });
+  assert.equal(unverified.json.code, "EMAIL_VERIFICATION_REQUIRED");
+  const verified = await raw("/identity/verify-email", {
+    body: { token, email, code: firstCode },
+  });
+  assert.equal(verified.json.verified, true);
   const accepted = await raw("/identity/accept", {
     body: {
       token,
@@ -451,19 +474,19 @@ try {
       .count(),
     0,
   );
+  const secondCode = await registrationCode(secondEmail);
   await deliver();
   const message = messages.find((m) => m.to === secondEmail);
   assert.ok(message);
   await signup.goto(message.url);
-  await signup.getByLabel("Senha", { exact: true }).fill(password);
-  await signup.getByLabel("Confirmar senha", { exact: true }).fill(password);
-  await signup
-    .getByRole("button", { name: "Confirmar acesso", exact: true })
-    .click();
-  await signup
-    .getByRole("status")
-    .filter({ hasText: "Aguarde a aprovação administrativa" })
-    .waitFor();
+  await signup.getByLabel("E-mail", { exact: true }).fill(secondEmail);
+  await signup.getByLabel("Código de verificação", { exact: true }).fill(secondCode);
+  await signup.getByRole("button", { name: "Verificar código", exact: true }).click();
+  await signup.getByLabel("Nova senha", { exact: true }).fill(password);
+  await signup.getByLabel("Confirme a nova senha", { exact: true }).fill(password);
+  await signup.getByRole("button", { name: "Confirmar senha", exact: true }).click();
+  await signup.getByRole("heading", { name: "Solicitação concluída", exact: true }).waitFor();
+  await signup.getByText("Aguarde a aprovação administrativa", { exact: false }).waitFor();
   await rootPage
     .getByRole("button", { name: "Atualizar solicitações", exact: true })
     .click();
@@ -506,8 +529,13 @@ try {
     body: { email: rejectedEmail, name: "Cadastro sintético rejeitado" },
     expected: 202,
   });
+  const rejectedCode = await registrationCode(rejectedEmail);
   await deliver();
   const rejectedMail = messages.find((m) => m.to === rejectedEmail);
+  assert.ok(rejectedMail);
+  await raw("/identity/verify-email", {
+    body: { token: rejectedMail.url.split("/").at(-1), email: rejectedEmail, code: rejectedCode },
+  });
   const rejected = await raw("/identity/accept", {
     body: {
       token: rejectedMail.url.split("/").at(-1),
