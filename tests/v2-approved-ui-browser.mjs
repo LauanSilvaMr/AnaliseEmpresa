@@ -248,6 +248,11 @@ try {
   await report.getByRole('heading',{name:'Empresa sintética perfil atualizado',exact:true}).waitFor();
   assert.equal(await report.getByRole('heading',{name:'Empresa não autorizada',exact:true}).count(),0);
   assert.ok((await report.getByRole('link',{name:'Exportar Excel (.xlsx)'}).getAttribute('href')).includes('ids='+companyA));
+  await report.getByLabel('Exibição',{exact:true}).selectOption('history');
+  await report.getByRole('button',{name:'Aplicar filtros'}).click();
+  await report.getByText(/Evolução calculada apenas/).waitFor();
+  assert.ok((await report.getByRole('link',{name:'Exportar Excel (.xlsx)'}).getAttribute('href')).includes('mode=history'));
+  await report.getByLabel('Exibição',{exact:true}).selectOption('current');
   await report.getByRole('button',{name:'Mostrar todas as empresas'}).click();
   await report.getByRole('heading',{name:'Empresa não autorizada',exact:true}).waitFor();
   await ctx.request('/registry/cep',{cookie,method:'POST',body:{cep:'invalid'},expected:422});

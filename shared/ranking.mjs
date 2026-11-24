@@ -102,3 +102,22 @@ export function captureIndicators({
     conversionRate: completed ? converted / completed : null,
   };
 }
+
+// The report is not a ranking: retain each stored evaluation, and compare
+// only consecutive published results of the same company and method version.
+export function historicalEvaluations(source){
+ const sorted=source.filter(e=>e.evaluation_id).sort((a,b)=>String(a.published_at||a.created_at).localeCompare(String(b.published_at||b.created_at))||String(a.evaluation_id).localeCompare(String(b.evaluation_id)));
+ const previous=new Map(),history=[];
+ for(const e of sorted){
+  const row=internalRanking([e])[0];
+  row.position=null;row.previousPublishedScore=null;row.scoreDelta=null;row.previousPublishedId=null;
+  if(e.published_at&&row.score!==null){
+   const key=JSON.stringify([e.startup_id,e.method_version]);
+   const prior=previous.get(key);
+   if(prior){row.previousPublishedScore=prior.score;row.scoreDelta=row.score-prior.score;row.previousPublishedId=prior.evaluationId;}
+   previous.set(key,row);
+  }
+  history.push(row);
+ }
+ return history.sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt))||String(b.evaluationId).localeCompare(String(a.evaluationId)));
+}
