@@ -275,7 +275,7 @@ try {
   }
   async function selectOperation(op,title){
    const dlg=await openOperationalAnalysis();await dlg.locator('[name=operation]').selectOption(op);
-   await dlg.getByRole('button',{name:'Confirmar no servidor'}).click();
+   await dlg.getByRole('button',{name:'Continuar',exact:true}).click();
    const next=central.getByRole('dialog',{name:title,exact:true});await next.waitFor();return next;
   }
   const comment=await selectOperation('comment','Registrar comentário');
