@@ -427,8 +427,9 @@ try {
   await rootPage.reload();
   await rootPage.getByRole("link", { name: "Gestão de Pessoas", exact: true }).waitFor();
   assert.equal((await identity(rootPage)).data.actor.id, "lsnADMIN");
-  await userPage.getByRole("button", { name: "Sair", exact: true }).click();
-  await userPage.getByLabel("Usuário ou e-mail", { exact: true }).waitFor();
+  await userPage.waitForFunction(()=>["ready","context"].includes(document.body.dataset.portalState));
+  await userPage.getByRole("button", { name: "Sair da conta", exact: true }).click();
+  await userPage.locator('form#adtis-live-login input[name="username"]').waitFor();
   assert.equal((await identity(rootPage)).data.actor.id, "lsnADMIN");
   assert.equal((await identity(userPage)).status, 401);
   pass("BROWSER_TWO_TABS_RELOAD_AND_LOGOUT_PRESERVE_OTHER_ACCOUNT");
