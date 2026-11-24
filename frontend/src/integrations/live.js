@@ -7,7 +7,7 @@
 const page=location.pathname;
 const root=page==='/' || page.endsWith('/index.html');
 const section=root?'overview':page.includes('analises')?'analyses':page.includes('ranking')?'ranking':page.includes('gestao-pessoas')?'people':page.includes('acompanhamento-360')?'portfolio':'unknown';
-let session=null,live=false,loading=false;
+let session=null,live=false,loading=false,refreshPending=false;
 let syntheticEventsRegistered=false,portfolioEventsRegistered=false;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const date=v=>v?String(v).slice(0,10):'';
@@ -124,7 +124,7 @@ function veil(title,detail,signIn=false){
 // Signal only committed business changes; receivers re-fetch with their own authorization.
 function notifyBusinessMutation(path,method){
  if(!live||session?.activeContext?.type!=='INTERNAL'||!['POST','PUT','PATCH','DELETE'].includes(String(method||'GET').toUpperCase()))return;
- if(!/^\/api\/(?:startups|analyses|workflow|captacao|journey|v2|identity|files|development|notifications|enterprise)(?:\/|$)/.test(path)||path==='/api/identity/context')return;
+ if(!/^\/api\/(?:startups|analyses|disec|workflow|captacao|journey|v2|identity|files|development|notifications|enterprise)(?:\/|$)/.test(path)||['/api/identity/context','/api/disec/simulate'].includes(path))return;
  try{
   if(root)window.adtisInvalidatePanels?.(window);
   else if(window.parent&&window.parent!==window)window.parent.postMessage({tipo:'adtis:records-changed'},location.origin);
@@ -2462,7 +2462,7 @@ function mountInternalControls(s){
 
 async function start(reload){
  if(root&&String(location.hash||'').startsWith('#acesso/')){location.replace('/pages/acesso.html'+location.hash);return;}
- if(loading)return;loading=true;window.ADTIS_BRIDGE_STATUS='loading';
+ if(loading){if(reload)refreshPending=true;return;}loading=true;window.ADTIS_BRIDGE_STATUS='loading';
  try {
   const s=await request('/api/session');
   if(!s?.actor)throw Error('Sessão inválida.');
@@ -2541,7 +2541,7 @@ async function start(reload){
   } else {
    veil('Dados reais indisponíveis',e.message||'Falha na conexão. Nenhum dado fictício será usado como substituto.',false);
   }
- } finally {loading=false;}
+ } finally {loading=false;if(refreshPending){refreshPending=false;setTimeout(()=>start(true),0);}}
 }
 window.addEventListener?.('adtis:authorization-changed',()=>{
  if(root){for(const frame of document.querySelectorAll('iframe')){try{frame.contentWindow?.dispatchEvent(new frame.contentWindow.CustomEvent('adtis:authorization-changed'));}catch{}}}

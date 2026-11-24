@@ -10,7 +10,7 @@
     if(!frame)return;
     try{
       var child=frame.contentWindow;
-      if(child&&child.ADTIS_LIVE&&child.ADTIS_BRIDGE_STATUS==='ready')child.adtisApiReal?.refresh();
+      if(child&&child.ADTIS_LIVE&&['ready','loading'].includes(child.ADTIS_BRIDGE_STATUS))child.adtisApiReal?.refresh();
     }catch(err){/* A detached or foreign frame is not an authorized data source. */}
   }
   function scheduleInvalidation(source){

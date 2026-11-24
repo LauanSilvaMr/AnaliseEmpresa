@@ -741,8 +741,9 @@ test('committed business writes notify same-origin shell without transmitting re
  await api.request('/api/startups');
  await api.request('/api/auth/reauthenticate',{method:'POST',body:{}});
  assert.equal(sent.length,0);
- await api.request('/api/analyses/synthetic/publish',{method:'POST',body:{}});
+ await api.request('/api/disec/evaluations/123e4567-e89b-42d3-a456-426614174000/publish',{method:'POST',body:{}});
  assert.equal(sent.length,1);assert.equal(sent[0].message.tipo,'adtis:records-changed');assert.equal(sent[0].origin,state.location.origin);assert.deepEqual(Object.keys(sent[0].message),['tipo']);
+ await api.request('/api/disec/simulate',{method:'POST',body:{}});assert.equal(sent.length,1);
  state.fetch=async()=>({ok:false,status:409,json:async()=>({code:'STALE_REVISION'})});
  await assert.rejects(api.request('/api/workflow/tasks/synthetic/transition',{method:'POST',body:{}}),{status:409});
  assert.equal(sent.length,1);

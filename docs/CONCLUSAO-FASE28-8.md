@@ -27,3 +27,21 @@ Os testes de regressão foram registrados em `tests/adtis-live-adapter.test.mjs`
 O ambiente de execução não dispõe de Docker nem PostgreSQL local. Execuções recentes do GitHub Actions, incluindo [45473194906](https://github.com/LauanSilvaMr/AnaliseEmpresa/actions/runs/45473194906), retornaram seis jobs reprovados, sem etapas de falha identificáveis no retorno consultado; tentativa de obter logs de execução anterior recebeu BlobNotFound. Não é possível atribuir as falhas a código ou infraestrutura sem evidência adicional. Não considerar os testes gerais aprovados.
 
 Nenhuma alteração de layout aprovado, migrações aplicadas, banco operacional, main ou metodologia DISEC. Nenhuma fase posterior iniciada.
+
+## Avanço de integração operacional — 24/11/2026
+
+| Subfase | Entrega adicional | Evidência e situação |
+| --- | --- | --- |
+| 28.8.1 | Auditoria das rotas de sessão, operações, jornada, portal, comunicação e contratos de acesso existentes | Auditoria parcial; não substitui revisão completa |
+| 28.8.2 / 28.8.4 | Invalidação após escritas bem-sucedidas, comunicação sem registros privados, validação de origem/remetente e agrupamento de atualizações | f918b019; testes isolados em JavaScript passaram |
+| 28.8.3 | Publicação DISEC usa o mesmo mecanismo de atualização das projeções, incluindo rota real de publicação | Teste isolado da rota real; não comprova a jornada PostgreSQL/browser inteira |
+| 28.8.5 | Deduplicação de demandas por empresa, tipo e ID | 65b96b9b; teste isolado passou |
+| 28.8.6 | Agenda agrega prazos reais de tarefas e metas; estados concluídos e cancelados não são classificados como vencidos | 65b96b9b; teste isolado passou |
+| 28.8.7 | Notificações do portal vinculadas às áreas autorizadas | 65b96b9b; busca global multientidade e paginação ainda pendentes |
+| 28.8.8 | Limpeza do contexto empresarial antes de nova consulta, roteamento autorizado de notificações, downloads com seletor de conta | 65b96b9b; validação integrada pendente |
+| 28.8.9 | Sinais sem dados privados; reconsulta autorizada; proteção de seleção de conta em downloads | Testes isolados; auditoria transversal e testes negativos PostgreSQL pendentes |
+| 28.8.10 | Regressões registradas nas suítes adtis-live-adapter e portal-ui; rastreabilidade incremental | Suites completas não executadas localmente; homologação pendente |
+
+O HEAD inicial desta execução foi 3ba77a3c. A execução 45473389037 apresentou seis jobs com conclusão failure, steps nulos; a consulta ao log retornou BlobNotFound. A causa não está comprovada. O terminal não consegue resolver github.com, e não há Docker/PostgreSQL local. As verificações realizadas foram execuções de trechos reais em JavaScript isolado; não equivalem a aprovação de npm test, Playwright, PostgreSQL, benchmarks ou acessibilidade. Nenhuma fase declarada homologada.
+
+Pendências: jornada integral e sincronização entre sessões independentes, busca global autorizada no servidor, notificações completas com navegação por registro, agenda e documentos integralmente integrados, responsabilidades, portal por classificação, testes de ponta a ponta e revisão visual nos oito viewports. A fase 28.7 permanece com homologação adiada; a 28.9 não foi iniciada.
