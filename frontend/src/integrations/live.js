@@ -324,22 +324,52 @@ async function openTriage(company){
   });
  }catch(e){window.alert(e.message);}
 }
+function revisionOperations(company,history,revisions,snapshot){
+ const can=a=>analysisCan(snapshot,a,company.realId),out=[];
+ if(!can('evaluation.read')||!Array.isArray(revisions))return out;
+ const completed=list(history?.items).find(r=>r.analysis_id===company.analysisId&&r.completed_at&&r.result?.complete===true);
+ if(completed&&can('evaluation.reopen')&&!revisions.some(r=>r.original_id===completed.id&&['REQUESTED','AUTHORIZED'].includes(r.state)))out.push({key:'revision:new',label:'Solicitar reavaliação DISEC',originalId:completed.id});
+ if(can('evaluation.approve'))for(const r of revisions){
+  if(!r.id||!Number.isInteger(r.revision))continue;
+  if(r.state==='REQUESTED')for(const state of ['AUTHORIZED','REJECTED'])out.push({key:'revision:'+r.id+':'+state,label:(state==='AUTHORIZED'?'Autorizar':'Recusar')+' reavaliação · '+date(r.created_at),row:r,state});
+  if(r.state==='AUTHORIZED'&&list(history?.items).some(e=>e.id===r.replacement_id&&e.completed_at&&e.approved_at))out.push({key:'revision:'+r.id+':COMPLETED',label:'Encerrar reavaliação aprovada · '+date(r.created_at),row:r,state:'COMPLETED'});
+ }
+ return out;
+}
+function openRevisionAction(company,op){
+ const label=op.label;
+ identityDialog(label,'<p>O histórico da avaliação original será preservado. A decisão será registrada no servidor.</p>'+identityField('Justificativa (mínimo de 10 caracteres)',analysisText('reason'))+(op.row?identityPassword():''),
+ async values=>{
+  const reason=String(values.get('reason')||'').trim();
+  if(reason.length<10)throw Error('Informe uma justificativa de pelo menos 10 caracteres.');
+  if(op.row){
+   await identityReauth(values.get('password'));
+   await request('/api/workflow/revisions/'+encodeURIComponent(op.row.id)+'/transition',{method:'POST',body:{state:op.state,revision:op.row.revision,reason}});
+  }else await request('/api/workflow/startups/'+encodeURIComponent(company.realId)+'/revisions',{method:'POST',body:{originalId:op.originalId,reason}});
+  window.alert('Operação de reavaliação registrada.');
+ });
+}
 async function openAnalysisReal(company){
  if(!company?.analysisId){window.alert('A empresa ainda não possui análise registrada.');return;}
  try{
   const history=await request(analysisPath(company.analysisId));
   const rows=list(history.items),row=rows[0],ops=analysisOperations(company,history,session);
+  const revisionData=await optional('/api/workflow/startups/'+encodeURIComponent(company.realId)+'/revisions');
+  const revOps=revisionOperations(company,history,revisionData?.items,session);
   const labels={triage:'Decidir triagem cadastral',assign:'Atribuir responsável',create:'Iniciar avaliação DISEC',save:'Preencher / salvar / concluir avaliação',approve:'Aprovar avaliação concluída',publish:'Publicar resultado aprovado'};
-  const options=ops.filter(x=>x!=='complete').map(x=>identityOption(x,labels[x])).join('');
+  const options=ops.filter(x=>x!=='complete').map(x=>identityOption(x,labels[x])).join('')+revOps.map(x=>identityOption(x.key,x.label)).join('');
   const html='<p><strong>'+esc(company.n)+'</strong> · '+esc(disecStates[company.analysisState]||company.analysisState||'Sem estado')+'</p>'+
    '<p>Responsável: '+esc(company.ownerName||'Não informado')+'</p>'+
    (rows.map(r=>'<section style="border:1px solid #e1eae6;border-radius:9px;padding:10px"><strong>DISEC v'+esc(r.method_version)+'</strong> · '+esc(r.approved_at?'Aprovada':r.completed_at?'Concluída':'Rascunho')+
     '<p style="margin:5px 0">Avaliador: '+esc(r.evaluator_name||'Não informado')+' · Nota: '+esc(r.result?.complete?r.result.final??'Pendente':'Pendente')+'</p><small>'+esc(date(r.created_at))+' · revisão '+esc(r.revision)+'</small>'+
     '<details><summary>Critérios e evidências registrados</summary>'+list(r.payload?.scores).map(sc=>'<p style="overflow-wrap:anywhere"><b>'+esc(list(r.method?.criteria).find(c=>c.id===sc.id)?.name||sc.id)+'</b> · '+esc(sc.value??'Pendente')+'<br>'+esc(sc.justification||'')+'<br>'+esc(sc.evidence||'')+'</p>').join('')+'</details></section>').join('')||'<p>Nenhuma avaliação DISEC registrada.</p>')+
+   (revisionData?'<h3>Histórico de reavaliações</h3>'+(list(revisionData.items).map(r=>'<p style="overflow-wrap:anywhere"><strong>'+esc(({REQUESTED:'Solicitada',AUTHORIZED:'Autorizada',REJECTED:'Recusada',COMPLETED:'Encerrada'})[r.state]||r.state)+'</strong> · '+esc(date(r.created_at))+'<br>'+esc(r.reason||'')+'</p>').join('')||'<p>Nenhuma solicitação registrada.</p>'):'')+
    (options?identityField('Operação disponível',identitySelect('operation',options)):'<p>Nenhuma alteração disponível para seu perfil ou estado da análise.</p>');
   identityDialog('Central de Análises · '+company.n,html,async values=>{
    const op=values.get('operation');
    if(!options)return false;
+   const revOp=revOps.find(x=>x.key===op);
+   if(revOp){setTimeout(()=>openRevisionAction(company,revOp),100);return false;}
    if(!ops.includes(op))throw Error('Operação não autorizada.');
    if(op==='triage'){setTimeout(()=>openTriage(company),100);return false;}
    if(op==='assign'){setTimeout(()=>analysisAssign(company),100);return false;}

@@ -7,7 +7,7 @@ const source = await readFile(new URL('../frontend/src/integrations/live.js', im
 const marker = /\nstart\(\);\s*\}\)\(\);\s*$/;
 assert.match(source, marker, 'test harness must not execute the HTTP bootstrap');
 const testSource = source.replace(marker, `
-window.__adtisBridgeTest = { optional, applyRanking, applyPortfolio, blockSyntheticWrites, verticalOf: typeof verticalOf === 'function' ? verticalOf : null, sourcesFor: typeof sourcesFor === 'function' ? sourcesFor : null, emptyReal, projectRegistrations: typeof projectRegistrations === 'function' ? projectRegistrations : null, identityPayload: typeof identityPayload === 'function' ? identityPayload : null, teamChange: typeof teamChange === 'function' ? teamChange : null, loadAccounts: typeof loadAccounts === 'function' ? loadAccounts : null, disecPayload: typeof disecPayload === 'function' ? disecPayload : null, analysisProjection: typeof analysisProjection === 'function' ? analysisProjection : null, analysisOperations: typeof analysisOperations === 'function' ? analysisOperations : null, projectWorkflow: typeof projectWorkflow === 'function' ? projectWorkflow : null, workflowChange: typeof workflowChange === 'function' ? workflowChange : null, projectPublishedHistory: typeof projectPublishedHistory === 'function' ? projectPublishedHistory : null, accountActionRequest, registrationDecision, invitationActionRequest, invitationOperations, searchCompanies };
+window.__adtisBridgeTest = { optional, applyRanking, applyPortfolio, blockSyntheticWrites, verticalOf: typeof verticalOf === 'function' ? verticalOf : null, sourcesFor: typeof sourcesFor === 'function' ? sourcesFor : null, emptyReal, projectRegistrations: typeof projectRegistrations === 'function' ? projectRegistrations : null, identityPayload: typeof identityPayload === 'function' ? identityPayload : null, teamChange: typeof teamChange === 'function' ? teamChange : null, loadAccounts: typeof loadAccounts === 'function' ? loadAccounts : null, disecPayload: typeof disecPayload === 'function' ? disecPayload : null, analysisProjection: typeof analysisProjection === 'function' ? analysisProjection : null, analysisOperations: typeof analysisOperations === 'function' ? analysisOperations : null, projectWorkflow: typeof projectWorkflow === 'function' ? projectWorkflow : null, workflowChange: typeof workflowChange === 'function' ? workflowChange : null, projectPublishedHistory: typeof projectPublishedHistory === 'function' ? projectPublishedHistory : null, accountActionRequest, registrationDecision, invitationActionRequest, invitationOperations, searchCompanies, revisionOperations };
 })();`);
 
 function bridge({ status = 200, pathname = '/', onEvent } = {}) {
@@ -431,3 +431,23 @@ test('phrase-protected invitations require a fresh matching phrase for reissue',
 
 test('global search is accent-insensitive, multi-term and limited to authorized input',()=>{const {api}=bridge();const data=[{id:'a',name:'Saúde Digital',city:'Fortaleza'},{id:'b',name:'Saúde Social',city:'Sobral'}];assert.deepEqual(Array.from(api.searchCompanies(data,'saude fortaleza'),x=>x.id),['a']);assert.equal(api.searchCompanies(data,'').length,0);assert.equal(api.searchCompanies(data,'outro').length,0);});
 test('responsible grouping is stable for two companies assigned to the same analyst',()=>{const {api}=bridge();assert.equal(api.analysisProjection({id:'a',assignedTo:'analyst'},0).o,api.analysisProjection({id:'b',assignedTo:'analyst'},1).o);});
+
+
+test('reavaliação exige escopo, avaliação concluída e evita solicitação duplicada',()=>{
+ const {api}=bridge();
+ const company={realId:'s1',analysisId:'a1'},history={items:[{id:'e1',analysis_id:'a1',completed_at:'2026-11-23',result:{complete:true}}]};
+ const session={capabilities:['evaluation.read','evaluation.reopen'].map(action=>({action,scope:{type:'STARTUP',id:'s1'}}))};
+ const keys=(revisions,snapshot=session)=>Array.from(api.revisionOperations(company,history,revisions,snapshot),x=>x.key);
+ assert.deepEqual(keys([]),['revision:new']);
+ assert.deepEqual(keys([{original_id:'e1',state:'REQUESTED'}]),[]);
+ assert.deepEqual(keys(null),[]);
+ assert.deepEqual(keys([], {capabilities:session.capabilities.map(c=>({...c,scope:{type:'STARTUP',id:'s2'}}))}),[]);
+});
+test('somente aprovador decide solicitação e encerra substituição já aprovada',()=>{
+ const {api}=bridge();const company={realId:'s1',analysisId:'a2'};
+ const revisions=[{id:'r1',state:'REQUESTED',revision:1},{id:'r2',state:'AUTHORIZED',revision:2,replacement_id:'e2'}];
+ const snapshot={capabilities:['evaluation.read','evaluation.approve'].map(action=>({action,scope:{type:'GLOBAL'}}))};
+ const keys=history=>Array.from(api.revisionOperations(company,history,revisions,snapshot),x=>x.key);
+ assert.deepEqual(keys({items:[]}),['revision:r1:AUTHORIZED','revision:r1:REJECTED']);
+ assert.deepEqual(keys({items:[{id:'e2',completed_at:'2026-11-23',approved_at:'2026-11-23'}]}),['revision:r1:AUTHORIZED','revision:r1:REJECTED','revision:r2:COMPLETED']);
+});
