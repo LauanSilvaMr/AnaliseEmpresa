@@ -1545,6 +1545,100 @@ function openCaptureCenter(){
  d.append(title,intro,bar,summary,body,footer,actions);document.body.append(d);d.showModal();load();
 }
 
+
+function intelligenceAccess(s,action,id){
+ return s?.activeContext?.type==='INTERNAL'&&list(s.capabilities).some(c=>c.context==='INTERNAL'&&c.action===action&&(c.scope?.type==='GLOBAL'||c.scope?.type==='STARTUP'&&(!id||c.scope.id===id)));
+}
+function intelligenceFold(v){return String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLocaleLowerCase('pt-BR');}
+function intelligenceRows(items,snapshot,now=Date.now()){
+ const rows=[],seen=new Set(),routes=['Converter','Desenvolver','Conectar','Nutrir'];
+ const validScore=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=100?v:null;
+ for(const s of list(items)){
+  if(!s?.id||seen.has(s.id)||!intelligenceAccess(snapshot,'startup.read',s.id))continue;
+  seen.add(s.id);
+  const canEvaluate=intelligenceAccess(snapshot,'evaluation.read',s.id)||intelligenceAccess(snapshot,'ranking.read',s.id);
+  const pub=canEvaluate&&isPublished(s)&&s.disecPublished.evaluationId&&Number.isFinite(Date.parse(s.disecPublished.publishedAt))?s.disecPublished:null;
+  const result=pub?.result,route=routes.includes(result?.status)?result.status:null;
+  const hasPending=Array.isArray(s.pendingItems),alerts=[],ids=new Set();
+  for(const p of list(s.pendingItems)){
+   if(!p?.id||ids.has(p.id)||['DONE','COMPLETED','CANCELLED','RESOLVED'].includes(p.status))continue;
+   ids.add(p.id);
+   const overdue=!!p.dueAt&&Number.isFinite(Date.parse(p.dueAt))&&Date.parse(p.dueAt)<now;
+   const blocking=p.blocking===true;
+   if(overdue||blocking||p.severity==='HIGH')alerts.push({label:p.label||'Pendência registrada',overdue,blocking,high:p.severity==='HIGH'});
+  }
+  const overdue=alerts.filter(x=>x.overdue).length,blocking=alerts.filter(x=>x.blocking).length;
+  const alertState=alerts.length?'ATTENTION':hasPending?'CLEAR':'UNKNOWN';
+  rows.push({id:s.id,name:s.name||'Empresa',city:typeof s.city==='string'&&s.city.trim()||'Não informado',sector:typeof s.sector==='string'&&s.sector.trim()||'Não informado',score:pub?result.final:null,route,version:pub?.methodVersion??null,publishedAt:pub?.publishedAt??null,current:pub?.currentAnalysis===true,
+   maturity:validScore(result?.notes?.maturity),alignment:validScore(result?.notes?.alignment),readiness:validScore(result?.notes?.readiness),alerts,overdue,blocking,alertState,
+   candidate:route==='Converter'&&pub?.currentAnalysis===true&&alertState==='CLEAR'});
+ }
+ return rows.sort((a,b)=>b.overdue-a.overdue||b.blocking-a.blocking||Number(b.candidate)-Number(a.candidate)||a.name.localeCompare(b.name,'pt-BR'));
+}
+function intelligenceFilter(rows,mode,city,sector,query){
+ return rows.filter(r=>(mode==='all'||mode==='candidate'&&r.candidate||mode==='attention'&&r.alertState==='ATTENTION'||mode==='unpublished'&&r.score===null)&&(!city||intelligenceFold(r.city)===city)&&(!sector||intelligenceFold(r.sector)===sector)&&intelligenceFold([r.name,r.city,r.sector,r.route].join(' ')).includes(intelligenceFold(query)));
+}
+function intelligenceSummary(rows){
+ const group=key=>{const map=new Map();for(const r of rows){const k=intelligenceFold(r[key]);const old=map.get(k);if(old)old.count++;else map.set(k,{key:k,label:r[key],count:1});}return [...map.values()].sort((a,b)=>b.count-a.count||a.label.localeCompare(b.label,'pt-BR'));};
+ return {total:rows.length,published:rows.filter(r=>r.score!==null).length,candidates:rows.filter(r=>r.candidate).length,attention:rows.filter(r=>r.alertState==='ATTENTION').length,unknown:rows.filter(r=>r.alertState==='UNKNOWN').length,cities:group('city'),sectors:group('sector')};
+}
+function openIntelligenceCenter(){
+ if(document.getElementById('adtis-intelligence-center')||!intelligenceAccess(session,'startup.read'))return;
+ const d=document.createElement('dialog');d.id='adtis-intelligence-center';d.setAttribute('aria-labelledby','adtis-intelligence-title');
+ d.style.cssText='width:min(1120px,calc(100% - 32px));max-height:88vh;overflow:auto;box-sizing:border-box;border:1px solid #c5d9d0;border-radius:14px;padding:24px;color:#0d2925;background:white;font:15px "Plus Jakarta Sans",system-ui';
+ const node=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
+ const title=node('h2','Inteligência Empresarial');title.id='adtis-intelligence-title';title.style.margin='0 0 8px';
+ const intro=node('p','Radar de apoio à decisão: últimas avaliações publicadas, alertas operacionais e distribuição por município informado. Não é uma nova nota DISEC nem uma previsão de risco.');
+ const bar=node('div');bar.style.cssText='display:flex;flex-wrap:wrap;gap:12px;margin:20px 0;align-items:end';
+ const field=(name,e)=>{const l=node('label',name);l.style.cssText='display:grid;gap:6px;flex:1 1 180px;min-width:0';e.setAttribute('aria-label',name);e.style.cssText='padding:10px;min-width:0;width:100%;box-sizing:border-box;border:1px solid #b9cec5;border-radius:8px;background:white;color:#0d2925;font:inherit';l.append(e);bar.append(l);return e;};
+ const opt=(el,v,label)=>{const o=node('option',label);o.value=v;el.append(o);};
+ const mode=field('Visualização',node('select'));for(const [v,label] of [['all','Todas as empresas'],['candidate','Candidatas a oportunidades'],['attention','Alertas operacionais'],['unpublished','Sem resultado publicado acessível']])opt(mode,v,label);
+ const city=field('Município',node('select')),sector=field('Setor',node('select')),query=field('Pesquisar',node('input'));query.type='search';
+ const summary=node('p');summary.setAttribute('role','status');summary.style.cssText='color:#14574b;font-weight:700;line-height:1.6';
+ const territory=node('div');territory.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 18px';
+ const body=node('div');body.style.cssText='border-top:1px solid #e1eae6';
+ const note=node('p','Candidata: trilha Converter da análise atual publicada, sem alerta identificado no resumo. A decisão sobre piloto permanece humana. Ausência de alertas não certifica ausência de risco. Compare notas considerando a versão DISEC; os dados são limitados ao retorno autorizado da API.');note.style.cssText='color:#4a625d;line-height:1.5';
+ const actions=node('div');actions.style.cssText='display:flex;gap:12px;flex-wrap:wrap;justify-content:flex-end;margin-top:16px';
+ function button(label,fn){const b=node('button',label);b.type='button';b.style.cssText='padding:10px 16px;border:1px solid #b9cec5;border-radius:8px;background:white;color:#14574b;font:inherit;cursor:pointer';b.onclick=fn;actions.append(b);}
+ let records=[],loaded=false,closed=false,generation=0,controller=null;
+ const score=v=>v===null?'—':v.toLocaleString('pt-BR',{maximumFractionDigits:4});
+ function render(){
+  if(!loaded)return;
+  const filtered=intelligenceFilter(records,mode.value,city.value,sector.value,query.value),s=intelligenceSummary(filtered);
+  summary.textContent=s.total+' empresa(s) · '+s.published+' com publicação · '+s.candidates+' candidata(s) · '+s.attention+' com alertas · '+s.unknown+' sem dados de pendências';
+  territory.replaceChildren();body.replaceChildren();
+  for(const g of s.cities){const b=node('span',g.label+' · '+g.count);b.style.cssText='padding:7px 10px;border:1px solid #e1eae6;border-radius:8px;background:#f5f9f7;overflow-wrap:anywhere';territory.append(b);}
+  if(!filtered.length){body.append(node('p','Nenhuma empresa corresponde aos filtros selecionados.'));return;}
+  for(const r of filtered){
+   const row=node('section');row.style.cssText='padding:16px 0;border-bottom:1px solid #e1eae6;overflow-wrap:anywhere';
+   const h=node('h3',r.name);h.style.cssText='margin:0 0 6px;font-size:17px';
+   const meta=node('p',r.city+' · '+r.sector);meta.style.cssText='margin:0 0 10px;color:#4a625d';
+   const metrics=node('p',r.score===null?'Sem resultado publicado acessível':('DISEC '+score(r.score)+' · '+(r.route||'Trilha não informada')+' · Versão '+(r.version??'não informada')+(r.current?'':' · Publicação anterior')));
+   row.append(h,meta,metrics);
+   if(r.score!==null)row.append(node('p','Maturidade: '+score(r.maturity)+' · Alinhamento: '+score(r.alignment)+' · Prontidão: '+score(r.readiness)));
+   const signal=node('p',r.alertState==='UNKNOWN'?'Dados de pendências indisponíveis':r.alertState==='CLEAR'?(r.candidate?'Candidata a oportunidade · Sem alerta no resumo':'Sem alerta no resumo'):r.overdue+' vencida(s) · '+r.blocking+' bloqueante(s) · '+r.alerts.length+' alerta(s)');
+   signal.style.cssText='font-weight:650;color:'+(r.alertState==='ATTENTION'?'#94560f':'#14574b');row.append(signal);
+   if(r.alerts.length){const ul=node('ul');for(const a of r.alerts)ul.append(node('li',a.label+(a.overdue?' · Vencida':'')+(a.blocking?' · Bloqueante':'')));row.append(ul);}
+   if(intelligenceAccess(session,'workflow.read',r.id)){const a=node('a','Abrir Acompanhamento 360°');a.href='/pages/acompanhamento-360.html#empresa/'+encodeURIComponent('CAD-'+r.id);a.style.color='#14574b';row.append(a);}
+   body.append(row);
+  }
+ }
+ async function load(){
+  const g=++generation;controller?.abort();const ac=new AbortController();controller=ac;records=[];loaded=false;summary.textContent='Consultando empresas autorizadas…';body.replaceChildren();territory.replaceChildren();
+  try{
+   const data=await request('/api/startups',{signal:ac.signal});if(closed||g!==generation)return;
+   if(!Array.isArray(data.items))throw Error('Resposta empresarial inválida.');
+   records=intelligenceRows(data.items,session);const s=intelligenceSummary(records);
+   for(const [el,groups,label] of [[city,s.cities,'Todos os municípios'],[sector,s.sectors,'Todos os setores']]){const old=el.value;el.replaceChildren();opt(el,'',label);for(const group of groups)opt(el,group.key,group.label+' ('+group.count+')');if([...el.options].some(o=>o.value===old))el.value=old;}
+   loaded=true;render();
+  }catch(e){if(!closed&&g===generation)summary.textContent='Não foi possível consultar os indicadores: '+e.message;}
+ }
+ button('Atualizar',load);button('Fechar',()=>d.close());for(const el of [mode,city,sector,query])el.addEventListener('input',render);
+ const cleanup=()=>{closed=true;generation++;controller?.abort();};
+ d.addEventListener('close',()=>{cleanup();window.removeEventListener('pagehide',cleanup);d.remove();document.getElementById('adtis-intelligence-link')?.focus();},{once:true});window.addEventListener('pagehide',cleanup,{once:true});
+ d.append(title,intro,bar,summary,territory,body,note,actions);document.body.append(d);d.showModal();load();
+}
+
 function mountInternalControls(s){
  const nav=document.getElementById('adtis-menu')||document.querySelector('.adtis-sidebar nav');
  if(nav&&!document.getElementById('adtis-work-link')&&list(s.capabilities).some(c=>c.context==='INTERNAL'&&['startup.read','evaluation.read','workflow.read'].includes(c.action))){
@@ -1566,6 +1660,11 @@ function mountInternalControls(s){
   const a=document.createElement('a');a.id='adtis-capture-link';a.className='adtis-nav-item';a.href='#captacao';a.title='Captação e Questionários';a.setAttribute('aria-label',a.title);
   a.innerHTML='<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span class="adtis-nav-text">Captação e Questionários</span>';
   a.addEventListener('click',e=>{e.preventDefault();openCaptureCenter();});nav.append(a);
+ }
+ if(nav&&!document.getElementById('adtis-intelligence-link')&&intelligenceAccess(s,'startup.read')){
+  const a=document.createElement('a');a.id='adtis-intelligence-link';a.className='adtis-nav-item';a.href='#inteligencia';a.title='Inteligência Empresarial';a.setAttribute('aria-label',a.title);
+  a.innerHTML='<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l7-7"/></svg><span class="adtis-nav-text">Inteligência Empresarial</span>';
+  a.addEventListener('click',e=>{e.preventDefault();openIntelligenceCenter();});nav.append(a);
  }
  const actions=['methodology.manage','criteria.manage','audit.read','superadmin.manage','methodology.simulate'];
  const adminAccess=list(s.capabilities).some(c=>actions.includes(c.action)&&c.context==='INTERNAL'&&c.scope?.type==='GLOBAL');

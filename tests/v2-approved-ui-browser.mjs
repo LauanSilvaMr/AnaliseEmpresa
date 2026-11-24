@@ -70,6 +70,12 @@ try {
      await capture.getByLabel('Área',{exact:true}).selectOption('submissions');
      await capture.getByText('Nenhum registro corresponde aos filtros selecionados.').waitFor();
      await capture.getByRole('button',{name:'Fechar',exact:true}).click();
+     await page.getByRole('link',{name:'Inteligência Empresarial',exact:true}).click();
+     const intel=page.getByRole('dialog',{name:'Inteligência Empresarial',exact:true});
+     await intel.getByText('Nenhuma empresa corresponde aos filtros selecionados.').waitFor();
+     await intel.getByLabel('Visualização',{exact:true}).selectOption('attention');
+     await intel.getByText('Nenhuma empresa corresponde aos filtros selecionados.').waitFor();
+     await intel.getByRole('button',{name:'Fechar',exact:true}).click();
    }
    if(path.includes('gestao-pessoas')){
      const result=await page.evaluate(()=>{
@@ -167,6 +173,12 @@ try {
   await recordsDialog.getByText('Documento sintético',{exact:true}).waitFor();
   await recordsDialog.getByLabel('Situação',{exact:true}).selectOption('APPROVED');
   await recordsDialog.getByText('Nenhum registro corresponde aos filtros selecionados.').waitFor();
+  await recordsPage.getByRole('link',{name:'Inteligência Empresarial',exact:true}).click();
+  const intelligence=recordsPage.getByRole('dialog',{name:'Inteligência Empresarial',exact:true});
+  await intelligence.getByText('Empresa sintética portal',{exact:true}).waitFor();
+  await intelligence.getByLabel('Pesquisar',{exact:true}).fill('Empresa sintética portal');
+  await intelligence.getByRole('status').filter({hasText:'1 empresa(s)'}).waitFor();
+  await intelligence.getByRole('button',{name:'Fechar',exact:true}).click();
   await recordsContext.close();
   const enterprise=await ctx.session('portal-browser-test','ENTERPRISE',companyA);
   const external=await browser.newContext({viewport:{width:390,height:844}});
