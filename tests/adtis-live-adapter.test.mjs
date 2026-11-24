@@ -7,7 +7,7 @@ const source = await readFile(new URL('../frontend/src/integrations/live.js', im
 const marker = /\nstart\(\);\s*\}\)\(\);\s*$/;
 assert.match(source, marker, 'test harness must not execute the HTTP bootstrap');
 const testSource = source.replace(marker, `
-window.__adtisBridgeTest = { optional, applyRanking, applyPortfolio, blockSyntheticWrites, verticalOf: typeof verticalOf === 'function' ? verticalOf : null, sourcesFor: typeof sourcesFor === 'function' ? sourcesFor : null, emptyReal, projectRegistrations: typeof projectRegistrations === 'function' ? projectRegistrations : null, identityPayload: typeof identityPayload === 'function' ? identityPayload : null, teamChange: typeof teamChange === 'function' ? teamChange : null, loadAccounts: typeof loadAccounts === 'function' ? loadAccounts : null, disecPayload: typeof disecPayload === 'function' ? disecPayload : null, analysisProjection: typeof analysisProjection === 'function' ? analysisProjection : null, analysisOperations: typeof analysisOperations === 'function' ? analysisOperations : null, projectWorkflow: typeof projectWorkflow === 'function' ? projectWorkflow : null, workflowChange: typeof workflowChange === 'function' ? workflowChange : null, projectPublishedHistory: typeof projectPublishedHistory === 'function' ? projectPublishedHistory : null, applyPeople, accountActionRequest, registrationDecision, invitationActionRequest, invitationOperations, searchCompanies, revisionOperations, analysisRecordActions, startupStage, disecHistorySummary, makeOverview, workQueue, filterWorkQueue, institutionalAccess, institutionalRecords, filterInstitutionalRecords, captureTabs, captureRows, captureFilter, intelligenceAccess, intelligenceRows, intelligenceFilter, intelligenceSummary, intelligenceRecommendation, startupPayload, preparePeopleControls, intelligenceRelationships, analysisCan, captureTransitions, captureAdmissionActions, captureAdmissionRequest, captureSurveyFields, workTaskModel, workTaskCreate, internalNotesModel, internalNoteRequest, agendaCalendar, agendaCreate, agendaUpdate, documentCreate:typeof documentCreate==='function'?documentCreate:null, documentOperations:typeof documentOperations==='function'?documentOperations:null, documentDecision:typeof documentDecision==='function'?documentDecision:null, documentEvidenceHistory:typeof documentEvidenceHistory==='function'?documentEvidenceHistory:null, documentValidityDate:typeof documentValidityDate==='function'?documentValidityDate:null, canRenew:typeof canRenew==='function'?canRenew:null, documentRenew:typeof documentRenew==='function'?documentRenew:null };
+window.__adtisBridgeTest = { companyFromHash: typeof companyFromHash === 'function' ? companyFromHash : null, optional, applyRanking, applyPortfolio, blockSyntheticWrites, verticalOf: typeof verticalOf === 'function' ? verticalOf : null, sourcesFor: typeof sourcesFor === 'function' ? sourcesFor : null, emptyReal, projectRegistrations: typeof projectRegistrations === 'function' ? projectRegistrations : null, identityPayload: typeof identityPayload === 'function' ? identityPayload : null, teamChange: typeof teamChange === 'function' ? teamChange : null, loadAccounts: typeof loadAccounts === 'function' ? loadAccounts : null, disecPayload: typeof disecPayload === 'function' ? disecPayload : null, analysisProjection: typeof analysisProjection === 'function' ? analysisProjection : null, analysisOperations: typeof analysisOperations === 'function' ? analysisOperations : null, projectWorkflow: typeof projectWorkflow === 'function' ? projectWorkflow : null, workflowChange: typeof workflowChange === 'function' ? workflowChange : null, projectPublishedHistory: typeof projectPublishedHistory === 'function' ? projectPublishedHistory : null, applyPeople, accountActionRequest, registrationDecision, invitationActionRequest, invitationOperations, searchCompanies, revisionOperations, analysisRecordActions, startupStage, disecHistorySummary, makeOverview, workQueue, filterWorkQueue, institutionalAccess, institutionalRecords, filterInstitutionalRecords, captureTabs, captureRows, captureFilter, intelligenceAccess, intelligenceRows, intelligenceFilter, intelligenceSummary, intelligenceRecommendation, startupPayload, preparePeopleControls, intelligenceRelationships, analysisCan, captureTransitions, captureAdmissionActions, captureAdmissionRequest, captureSurveyFields, workTaskModel, workTaskCreate, internalNotesModel, internalNoteRequest, agendaCalendar, agendaCreate, agendaUpdate, documentCreate:typeof documentCreate==='function'?documentCreate:null, documentOperations:typeof documentOperations==='function'?documentOperations:null, documentDecision:typeof documentDecision==='function'?documentDecision:null, documentEvidenceHistory:typeof documentEvidenceHistory==='function'?documentEvidenceHistory:null, documentValidityDate:typeof documentValidityDate==='function'?documentValidityDate:null, canRenew:typeof canRenew==='function'?canRenew:null, documentRenew:typeof documentRenew==='function'?documentRenew:null };
 })();`);
 
 function bridge({ status = 200, pathname = '/', onEvent } = {}) {
@@ -508,7 +508,7 @@ test('central de trabalho deriva pendências autorizadas, prioriza prazo e prese
  assert.equal(q.length,4);assert.equal(q[0].id,'1');assert.equal(q[0].deadline,'OVERDUE');
  assert.equal(q.find(r=>r.id==='2').deadline,'UPCOMING');assert.equal(q.find(r=>r.id==='3').deadline,'NONE');
  assert.equal(q.find(r=>r.id==='4').href,null);assert.equal(q.find(r=>r.id==='1').href,'/pages/acompanhamento-360.html#empresa/CAD-a');
- assert.equal(q.find(r=>r.id==='3').href,'/pages/analises.html');
+ assert.equal(q.find(r=>r.id==='3').href,'/pages/analises.html#empresa/a');
  assert.deepEqual(Array.from(api.filterWorkQueue(q,'mine','all','','u'),r=>r.id),['1','4']);
  assert.equal(api.filterWorkQueue(q,'unassigned','all','','u')[0].id,'3');
  assert.equal(api.filterWorkQueue(q,'all','UPCOMING','saude','u')[0].id,'2');assert.equal(api.workQueue([],session).length,0);
@@ -699,4 +699,28 @@ test('shell synchronization rejects foreign messages and refreshes real panels w
  assert.deepEqual(refreshed,['adtis-ranking-frame','adtis-acompanhamento-frame']);
  w.adtisAtualizarPessoas();
  assert.deepEqual(refreshed,['adtis-ranking-frame','adtis-acompanhamento-frame','adtis-superadmin-frame']);
+});
+
+test('company navigation resolves only authorized records and handles old CAD identifiers and malformed hashes',()=>{
+ const {api}=bridge();
+ const rows=[{id:'a',name:'A'},{id:'b',name:'B'}];
+ assert.equal(typeof api.companyFromHash,'function');
+ assert.equal(api.companyFromHash(rows,'#empresa/a')?.id,'a');
+ assert.equal(api.companyFromHash(rows,'#empresa/CAD-a')?.id,'a');
+ assert.equal(api.companyFromHash(rows,'#empresa/unknown'),null);
+ assert.equal(api.companyFromHash(rows,'#empresa/%ZZ'),null);
+ assert.equal(api.companyFromHash(rows,'#other/a'),null);
+});
+test('portfolio refresh preserves selected authorized company and tab instead of returning to the general list',()=>{
+ const {api,state}=bridge({pathname:'/pages/acompanhamento-360.html'});
+ state.SEED={};state.companies=[];state.normalizeRecords=rows=>rows;
+ state.state={selectedId:'CAD-a',view:'detail',tab:'documentos'};
+ state.company=(id=state.state.selectedId)=>state.companies.find(c=>c.id===id);
+ let detail=0,general=0,reset=0;
+ state.renderDetail=()=>detail++;state.renderGeneral=()=>general++;
+ state.goGeneral=()=>{reset++;state.state.selectedId=null;state.state.view='general';};
+ api.applyPortfolio([{id:'a',name:'Empresa A'},{id:'b',name:'Empresa B'}]);
+ assert.equal(detail,1);assert.equal(general,0);assert.equal(state.state.tab,'documentos');
+ api.applyPortfolio([{id:'b',name:'Empresa B'}]);
+ assert.equal(reset,1);assert.equal(state.state.selectedId,null);
 });
