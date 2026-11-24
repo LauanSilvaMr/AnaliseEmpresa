@@ -9,6 +9,19 @@ export function documentPage(url){
  return Number(raw);
 }
 
+export function documentFilters(url){
+ const p=new URL(url,'http://localhost').searchParams;
+ const cursor=p.get('documentCursor'),state=p.get('documentState')||'all',q=(p.get('documentQuery')||'').trim(),offset=documentPage(url);
+ insist(cursor===null||(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(cursor)&&offset===0),400,'INVALID_PAGE','Cursor documental inválido.');
+ insist(['all','REQUESTED','SENT','REVIEWING','APPROVED','REJECTED','CORRECTION','UNLINKED'].includes(state)&&q.length<=200,400,'INVALID_FILTER','Filtro documental inválido.');
+ return {offset,cursor,state:state==='all'?null:state,q};
+}
+// Aliases are fixed by the callers, never derived from request input.
+export function documentWhere(alias){
+ if(!['document_request','d'].includes(alias))throw Error('INVALID_DOCUMENT_ALIAS');
+ return ` AND ($3::uuid IS NULL OR ROW(${alias}.created_at,${alias}.id)<(SELECT anchor.created_at,anchor.id FROM workflow.document_request anchor WHERE anchor.id=$3::uuid AND anchor.startup_id=$1)) AND ($4::text IS NULL OR ${alias}.state=$4) AND ($5::text='' OR strpos(lower(concat_ws(' ',${alias}.title,${alias}.reason)),lower($5))>0 OR EXISTS(SELECT 1 FROM captacao.attachment f WHERE f.document_request_id=${alias}.id AND f.state='CLEAN' AND strpos(lower(f.name),lower($5))>0))`;
+}
+
 const phraseKey = () => {
   const value = process.env.ADTIS_DELIVERY_KEY;
   insist(/^[a-f0-9]{64}$/.test(value || ""), 503, "DELIVERY_UNAVAILABLE", "Verificação adicional não configurada.");
@@ -387,14 +400,16 @@ export async function handleOperations({
         revisions: "evaluation_revision",
         timeline: "state_event",
       }[m[2]];
-      const offset=m[2]==='documents'?documentPage(req.url):0;
+      const filters=m[2]==='documents'?documentFilters(req.url):null;
+      const offset=filters?.offset||0;
       const items = (
         await c.query(
-          `SELECT *${m[2] === 'documents' ? ",to_char(valid_until,'YYYY-MM-DD') validity_date,CASE WHEN valid_until IS NULL THEN 'UNKNOWN' WHEN valid_until < (now() AT TIME ZONE 'America/Fortaleza')::date THEN 'EXPIRED' WHEN valid_until <= (now() AT TIME ZONE 'America/Fortaleza')::date + 30 THEN 'EXPIRING' ELSE 'VALID' END validity_status,EXISTS(SELECT 1 FROM workflow.document_request successor WHERE successor.previous_document_id=document_request.id) has_successor,EXISTS(SELECT 1 FROM workflow.document_request successor WHERE successor.previous_document_id=document_request.id AND successor.state='APPROVED') superseded" : ''} FROM workflow.${table} WHERE startup_id=$1 ORDER BY created_at DESC${m[2]==='documents'?',id DESC LIMIT 101 OFFSET $2':' LIMIT 100'}`,
-          m[2]==='documents'?[m[1],offset]:[m[1]],
+          `SELECT *${m[2] === 'documents' ? ",to_char(valid_until,'YYYY-MM-DD') validity_date,CASE WHEN valid_until IS NULL THEN 'UNKNOWN' WHEN valid_until < (now() AT TIME ZONE 'America/Fortaleza')::date THEN 'EXPIRED' WHEN valid_until <= (now() AT TIME ZONE 'America/Fortaleza')::date + 30 THEN 'EXPIRING' ELSE 'VALID' END validity_status,EXISTS(SELECT 1 FROM workflow.document_request successor WHERE successor.previous_document_id=document_request.id) has_successor,EXISTS(SELECT 1 FROM workflow.document_request successor WHERE successor.previous_document_id=document_request.id AND successor.state='APPROVED') superseded" : ''} FROM workflow.${table} WHERE startup_id=$1${filters?documentWhere('document_request'):''} ORDER BY created_at DESC${m[2]==='documents'?',id DESC LIMIT 101 OFFSET $2':' LIMIT 100'}`,
+          filters?[m[1],offset,filters.cursor,filters.state,filters.q]:[m[1]],
         )
       ).rows;
-      const nextOffset=m[2]==='documents'&&items.length>100&&offset<=999900?offset+100:null;
+      const nextOffset=filters&&!filters.cursor&&items.length>100&&offset<=999900?offset+100:null;
+      const nextCursor=filters&&items.length>100?items[99].id:null;
       if(m[2]==='documents'&&items.length>100)items.pop();
       if (m[2] === "plans")
         for (const plan of items) {
@@ -431,7 +446,7 @@ export async function handleOperations({
               [doc.id],
             )
           ).rows;
-      return m[2]==='documents'?{items,nextOffset,offset}:{items};
+      return m[2]==='documents'?{items,nextOffset,nextCursor,offset}:{items};
     });
     return true;
   }

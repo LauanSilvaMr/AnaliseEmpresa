@@ -586,12 +586,26 @@ try {
   const portalNext=(await ctx.request('/portal?documentOffset=100',{cookie:enterprise.cookie,expected:200})).json;
   assert.equal(portalFirst.documents.length,100);assert.equal(portalFirst.documentNextOffset,100);assert.ok(portalNext.documents.length>0&&portalNext.documents.every(d=>!portalFirst.documents.some(x=>x.id===d.id)));
   await ctx.request('/portal?documentOffset=-1',{cookie:enterprise.cookie,expected:400});
+  assert.ok(firstPage.nextCursor&&portalFirst.documentNextCursor);
+  await ctx.root.query("INSERT INTO workflow.document_request(startup_id,startup_reference,title,reason,state,requested_by,created_at) VALUES($1,$1,'Novo registro concorrente','Registro sintético de concorrência','APPROVED','lsnADMIN',now()+interval '1 second')",[companyA]);
+  const stable=(await ctx.request('/workflow/startups/'+companyA+'/documents?documentCursor='+firstPage.nextCursor,{cookie,expected:200})).json;
+  assert.deepEqual(stable.items.map(d=>d.id),nextPage.items.map(d=>d.id));
+  const portalStable=(await ctx.request('/portal?documentCursor='+portalFirst.documentNextCursor,{cookie:enterprise.cookie,expected:200})).json;
+  assert.deepEqual(portalStable.documents.map(d=>d.id),portalNext.documents.map(d=>d.id));
+  const global=(await ctx.request('/workflow/startups/'+companyA+'/documents?documentQuery='+encodeURIComponent('Documento sintético')+'&documentState=APPROVED',{cookie,expected:200})).json;
+  assert.ok(global.items.some(d=>d.id===docId));assert.ok(global.items.every(d=>d.state==='APPROVED'));
+  const portalGlobal=(await ctx.request('/portal?documentQuery='+encodeURIComponent('comprovante.pdf')+'&documentState=APPROVED',{cookie:enterprise.cookie,expected:200})).json;
+  assert.ok(portalGlobal.documents.some(d=>d.id===docId));
+  await ctx.request('/portal?documentCursor=invalid',{cookie:enterprise.cookie,expected:400});
+  await ctx.request('/portal?documentState=INVALID',{cookie:enterprise.cookie,expected:400});
   await ep.reload();await ep.waitForFunction(()=>document.body.dataset.portalState==='ready');
   await ep.getByRole('button',{name:'Documentos',exact:true}).click();
   await ep.getByRole('button',{name:'Próxima página',exact:true}).click();
   await ep.getByText('Página 2',{exact:true}).waitFor();assert.equal(await ep.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await ep.getByRole('button',{name:'Página anterior',exact:true}).click();await ep.getByText('Página 1',{exact:true}).waitFor();
-  console.log('PASS_DOCUMENT_PAGINATION: internal and enterprise pages, no overlap, invalid offset, mobile navigation');
+  await ep.getByLabel('Pesquisar documentos',{exact:true}).fill('comprovante.pdf');await ep.getByLabel('Situação documental',{exact:true}).selectOption('APPROVED');await ep.getByRole('button',{name:'Pesquisar',exact:true}).click();await ep.getByRole('link',{name:'comprovante.pdf'}).waitFor();
+  for(const width of [390,768,1366,1920]){await ep.setViewportSize({width,height:900});assert.ok(await ep.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'document portal fits '+width);}
+  console.log('PASS_DOCUMENT_PAGINATION: global filters, concurrent insert, internal and enterprise pages, no overlap, invalid inputs and responsive navigation');
   const deniedAdmin=await external.newPage();
   await deniedAdmin.goto(ctx.origin+'/pages/administracao-avancada.html');
   await deniedAdmin.waitForFunction(()=>document.body.dataset.adminState==='denied');
