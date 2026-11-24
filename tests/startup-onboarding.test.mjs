@@ -80,6 +80,9 @@ test("consulta sanitiza resposta, vincula token ao documento e autor e trata ind
           cnae_fiscal: 123,
           municipio: "Fortaleza",
           uf: "CE",
+          cep: "60000000",
+          bairro: "Centro",
+          logradouro: "Rua sintética",
           email: "não importar",
           qsa: [{ nome: "não importar" }],
         }),
@@ -87,6 +90,9 @@ test("consulta sanitiza resposta, vincula token ao documento e autor e trata ind
   };
   const result = await lookupCompany("11222333000181", "unit-owner", fetcher);
   assert.equal(result.registry.status, "ATIVA");
+  assert.equal(result.registry.postalCode, "60000-000");
+  assert.equal(result.registry.neighborhood, "Centro");
+  assert.equal(result.registry.street, "Rua sintética");
   assert.equal("qsa" in result.registry, false);
   assert.equal("email" in result.registry, false);
   assert.equal(

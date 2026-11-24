@@ -255,6 +255,11 @@ export async function lookupCompany(document, actorId, fetcher = fetch) {
     city: short(data.municipio, 70),
     state: short(data.uf, 2),
     foundationDate: short(data.data_inicio_atividade, 10),
+    postalCode: /^\d{8}$/.test(String(data.cep ?? "").replace(/\D/g, ""))
+      ? String(data.cep).replace(/\D/g, "").replace(/^(\d{5})(\d{3})$/, "$1-$2")
+      : "",
+    neighborhood: short(data.bairro, 100),
+    street: short(data.logradouro, 160),
     address: short(
       [
         data.descricao_tipo_de_logradouro,
