@@ -18,3 +18,10 @@ Em checkout atualizado e com credenciais já configuradas: npm ci, npm run build
 
 ## Homologação
 Não confundir a homologação de 3bc676c com validação desta alteração. Foram executados quatro testes unitários em cópia isolada dos módulos de inicialização e ranking. Executar npm run test:homologacao em PostgreSQL descartável e verificar visualmente as cinco telas com usuário autorizado. Teste de persistência, registro de empresa até publicação/reavaliação, comparação visual e implantação em nuvem ainda exigem validação no ambiente completo. Nenhuma alteração de infraestrutura externa ou do banco persistente foi efetuada neste incremento.
+
+## Incrementos de continuidade
+- Cadastro: a projeção agora distingue `createdAt` (cadastro persistido) de `date` (movimentação/valor legado); ranking e carteira usam a data de criação.
+- Acompanhamento: calendário móvel de seis meses, filtro por ano/mês, nomes dos analistas derivados da carteira, seleção de avaliações por identificador e última publicação por timestamp; comparação entre versões metodológicas identificada. Dados de perfil consultados pelo endpoint existente com permissões por campo, sem exibir CPF como CNPJ.
+- O ambiente autenticado não apresenta o controle de restauração da demonstração no acompanhamento; atualização da carteira consulta o servidor. O controle de redefinição da demonstração da Visão Geral é ocultado na projeção real.
+- Verificação parcial: cenários isolados em JavaScript de calendário, publicação, analistas e projeção de perfil. A suite completa Node/PostgreSQL/Playwright não foi executada neste ambiente. As execuções Actions anteriores concluíram com falha e não forneceram etapas/logs acessíveis. Não declarar aprovação remota ou homologação integral.
+- Sem alterações em HTML/CSS, migrações, sistema-filho ou infraestrutura de produção. A confirmação visual em navegador, cadastro até reavaliação com banco real e configuração da hospedagem continuam obrigatórias.

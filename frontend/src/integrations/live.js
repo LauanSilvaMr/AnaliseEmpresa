@@ -354,6 +354,7 @@ function mountGlobalSearch(companies){
 }
 
 function applyOverview(companies,metrics,ranked){
+ for(const button of document.querySelectorAll('button'))if(button.textContent.trim()==='Redefinir demonstração')button.hidden=true;
  mountGlobalSearch(companies);
  const source=makeOverview(companies,metrics,ranked);
  window.DISEC_DADOS=source;
@@ -978,6 +979,10 @@ function applyPeople(accounts,registrations,teams,audit){
  // The global functions are top-level declarations, not always window properties.
  try{renderPeople();renderRequests();renderTeams();renderAudit();}catch{}
 }
+function projectCompanyProfile(view){
+ const read=k=>view?.fields?.[k]?.read===true&&typeof view.data?.[k]==='string'&&view.data[k].trim()?view.data[k]:'Não informado';
+ return {legal:read('legalName'),rep:read('contactName'),cnpj:view?.fields?.legalName?.read===true&&view.identity?.type==='CNPJ'&&typeof view.identity.document==='string'?view.identity.document:'Não informado'};
+}
 function applyPortfolio(items){
  if(typeof SEED==='undefined'||typeof normalizeRecords!=='function')return;
  const previous=typeof state!=='undefined'&&state.view==='detail'?state.selectedId:null;
@@ -988,7 +993,7 @@ function applyPortfolio(items){
   const notes=r?.notes||{};
   const hasResult=isPublished(s);
   return {
-   id:'CAD-'+s.id,realId:s.id,analysisId:s.analysisId||null,name:s.name,legal:s.name,cnpj:'',
+   id:'CAD-'+s.id,realId:s.id,analysisId:s.analysisId||null,name:s.name,legal:'Não informado',cnpj:'Não informado',
    vertical:verticalOf(s)||'V0',city:s.city||'Não informado',rep:'Não informado',
    analyst:s.responsible||'Não atribuído',joined:date(s.createdAt||s.created_at)||'',
    origin:s.campaignOrigin||'Cadastro no ADTIS',completeness:null,
@@ -1093,10 +1098,11 @@ async function loadCompanyRelationship(){
  const selected=company(),generation=++selectedGeneration;
  if(!selected?._real||!selected.realId)return;
  const base='/api/workflow/startups/'+encodeURIComponent(selected.realId);
- const [messages,opportunities,engagement,plans,docs,timeline,people,history]=await Promise.all([
+ const [messages,opportunities,engagement,plans,docs,timeline,people,history,profile]=await Promise.all([
   optional(base+'/messages'),optional(base+'/opportunities'),optional(base+'/engagement'),
   optional(base+'/plans'),optional(base+'/documents'),optional(base+'/timeline'),optional(base+'/people'),
-  selected.analysisId?optional(analysisPath(selected.analysisId)):null
+  selected.analysisId?optional(analysisPath(selected.analysisId)):null,
+  optional('/api/enterprise/startups/'+encodeURIComponent(selected.realId)+'/profile')
  ]);
  if(generation!==selectedGeneration||company()!==selected)return;
  selected.messages=list(messages?.items).map(m=>({
@@ -1109,17 +1115,19 @@ async function loadCompanyRelationship(){
  }));
  selected._opportunityMetrics=opportunities?.metrics??null;
  const model=projectWorkflow(plans,docs,timeline,people?.items);
- Object.assign(selected,model);
+ Object.assign(selected,model,projectCompanyProfile(profile));
  selected._people=list(people?.items);
  selected._engagement=engagement||null;
  selected._workflowLoaded=true;selected._workflowError=null;
  selected._readAccess={plans:Boolean(plans),docs:Boolean(docs),timeline:Boolean(timeline),history:Boolean(history),messages:Boolean(messages),projects:Boolean(opportunities),engagement:Boolean(engagement)};
  if(history)selected.evals=projectPublishedHistory(history.items);
+ selected._profileRead=Boolean(profile);
  if(typeof renderDetail==='function')renderDetail();else if(typeof renderTab==='function')renderTab();
 }
 async function refreshSelected(){
+ const c=typeof company==='function'?company():null;
  try{await loadCompanyRelationship();}
- catch(ex){const c=typeof company==='function'?company():null;if(c?._real){c._workflowError=ex.message;if(typeof renderTab==='function')renderTab();}if(typeof toast==='function')toast(ex.message,'warn');}
+ catch(ex){if(c?._real&&company()===c){c._workflowError=ex.message;if(typeof renderTab==='function')renderTab();}if(typeof toast==='function')toast(ex.message,'warn');}
 }
 function editRealRecord(title,fields,action){
  const dlg=document.createElement('dialog');dlg.setAttribute('aria-label',title);

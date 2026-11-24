@@ -49,7 +49,7 @@ O servidor precisa alcançar o PostgreSQL com certificado válido e `https://bra
 
 ## Autenticação e site existente
 
-A autenticação atual ainda é demonstrativa. O bloqueio existente de `NODE_ENV=production` continua aplicado; `DEMO_MODE=true` continua obrigatório. A execução unificada pode ser validada localmente ou em ambiente demonstrativo de acesso restrito, com `NODE_ENV=development`. Autenticação real é uma etapa separada, necessária antes da operação pública em produção.
+O comando `npm start` seleciona autenticação real V2 (`AUTH_MODE=admin`, `ADTIS_V2_ENABLED=true`, `DEMO_MODE=false`). A prévia estática é separada. Antes da operação pública, configure PostgreSQL com TLS, credenciais, armazenamento, origem HTTPS e execute a homologação integral. A existência do Dockerfile não comprova implantação em produção.
 
 A prévia Sites existente é estática e permanece demonstrativa. Esta alteração prepara o código para hospedagem com Node.js, mas não migra nem publica esse site e não o conecta automaticamente ao PostgreSQL do Debian. Supabase não é necessário: o serviço unificado pode continuar usando o PostgreSQL próprio.
 
