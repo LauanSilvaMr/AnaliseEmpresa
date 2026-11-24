@@ -15,32 +15,33 @@
   const hero=document.querySelector('#pageRequests>.n-hero-panel');
   if(hero){const note=document.createElement('div');note.className='request-process-note';note.innerHTML='<span class="note-stripe" aria-hidden="true"></span><span><strong>Como funciona:</strong> confira quem está solicitando, o acesso pretendido e o motivo. Toda aprovação deve ser analisada individualmente e justificada. Nenhuma autorização é concedida automaticamente.</span>';hero.insertAdjacentElement('afterend',note)}
   function renderRequestsFocused(){
-    seedRequestDetails();
+    if(!window.ADTIS_LIVE)seedRequestDetails();
     const pend=REQUESTS.filter(r=>r.status==='Pendente').length;
     const approved=REQUESTS.filter(r=>r.status==='Aprovada'&&!r.appliedAt).length;
     const rejected=REQUESTS.filter(r=>r.status==='Rejeitada').length;
     const stats=[
-      ['Solicitações',REQUESTS.length,'Total de pedidos registrados no protótipo'],
+      ['Solicitações',REQUESTS.length,window.ADTIS_LIVE?'Registros autorizados pelo servidor':'Total de pedidos registrados no protótipo'],
       ['Aguardando análise',pend,'Pedidos que ainda exigem uma decisão'],
-      ['Aprovadas',approved,'Aguardam aplicação das permissões ou vínculos'],
+      ['Aprovadas',approved,window.ADTIS_LIVE?'Decisões registradas; não concedem permissões':'Aguardam aplicação das permissões ou vínculos'],
       ['Recusadas',rejected,'Pedidos recusados com justificativa']
     ];
     document.getElementById('requestStats').innerHTML=stats.map(s=>`<div class="n-stat"><span>${safe(s[0])}</span><strong>${s[1]}</strong><small>${safe(s[2])}</small></div>`).join('');
     document.getElementById('requestsList').innerHTML=REQUESTS.filter(r=>reqShowResolved||r.status==='Pendente').map(r=>{
-      const resolved=r.status!=='Pendente';
+      const resolved=['Aprovada','Rejeitada'].includes(r.status);
+      const actionable=r.status==='Pendente';
       const priority = r.priority || 'Não definida';
       const priorityKind = priority==='Alta'?'priority-high':priority==='Média'?'priority-medium':'priority-none';
       const statusClass = r.status==='Pendente'?'wait':r.status==='Rejeitada'?'danger':'approved';
       const data = r.date || 'Não informada';
       const scope = r.scope || r.level || 'Não informado';
       const brief = r.support || '';
-      const requestId = Number(r.id);
-      return `<article class="n-request request-person-card ${resolved?'resolved':''}" data-status="${safe(r.status)}">
+      const requestId = safe(String(r.id));
+      return `<article class="n-request request-person-card ${resolved?'resolved':''}" data-status="${safe(r.status)}" data-request-id="${requestId}">
        <header class="request-person-head">
         <div class="request-person-info">
           <span class="request-eyebrow">Solicitante</span>
           <strong class="request-person-name">${safe(r.person)}</strong>
-          <span class="request-person-affiliation">${safe(r.team)} · Pedido de acesso</span>
+          <span class="request-person-affiliation">${safe(r.team)} · Pedido de acesso${r._real&&r.email?` · ${safe(r.email)}`:""}</span>
         </div>
         <div class="request-person-state">
           <span class="request-number">Solicitação #${safe(r.id)}</span>
@@ -61,8 +62,8 @@
         </div>
        </div>
        <footer class="request-bottom">
-         <div class="request-safety"><strong>${resolved?'Solicitação analisada.':'Análise necessária.'}</strong> ${resolved?'O resultado foi registrado somente nesta demonstração.':'Revise os dados antes de aprovar ou recusar este pedido.'}</div>
-         <div class="n-actions">${resolved?'<span class="request-resolved">Decisão registrada</span>':
+         <div class="request-safety"><strong>${resolved?'Solicitação analisada.':'Análise necessária.'}</strong> ${resolved?(r._real?'O resultado foi registrado pelo servidor.':'O resultado foi registrado somente nesta demonstração.'):'Revise os dados antes de aprovar ou recusar este pedido.'}</div>
+         <div class="n-actions">${!actionable?`<span class="request-resolved">${resolved?'Decisão registrada':'Aguardando verificação do e-mail'}</span>`:
           `<button class="btn" data-request="${requestId}" data-decision="Rejeitada">Recusar</button><button class="btn primary" data-request="${requestId}" data-decision="Aprovada">Analisar</button>`}
          </div>
        </footer>
