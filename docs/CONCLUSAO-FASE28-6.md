@@ -39,3 +39,7 @@ Consulta interna e portal paginam em lotes de 100, ordenados por created_at DESC
 ## Busca global e cursor estável
 
 Run 45396005076: 6/6 jobs aprovados no commit dfdcce2. Novo incremento aplica filtros de situação e busca literal em título, motivo e nome de evidência limpa antes da paginação, em ambas as APIs. Navegação por cursor UUID resolve a chave (created_at,id) no mesmo escopo de empresa e evita deslocamento causado por inserções mais recentes. OFFSET legado permanece compatível para consumidores existentes. Cursor depende da existência da âncora; mudanças de estado/filtros podem alterar a lista, não é snapshot transacional entre páginas. Contagem total do portal é independente da página. Adicionados cenários de inserção concorrente, busca global e larguras 390/768/1366/1920. Nova execução ainda necessária. Sem inspeção visual manual ou deploy.
+
+## Ajuste da homologação de busca global
+
+Run 45396720620: cinco jobs aprovados, incluindo jornada completa. O frontend falhou em v2-approved-ui-browser.mjs:343 por seletor ambíguo (option SENT e span.tag Enviado); a transição chegou à interface. O teste agora localiza o artigo pelo título exato do documento e verifica o estado dentro dele, preservando a asserção PostgreSQL subsequente. Nenhuma alteração de regra ou interface. Nova execução necessária para validar os cenários posteriores de paginação por cursor e larguras de tela.

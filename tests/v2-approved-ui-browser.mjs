@@ -340,7 +340,7 @@ try {
   await ep.getByRole('link',{name:'comprovante.pdf'}).waitFor();
   await ep.getByLabel('Justificativa',{exact:true}).fill('Documento corrigido e pronto para análise');
   await ep.getByRole('button',{name:'Enviar documento para análise'}).click();
-  await ep.getByText('Enviado',{exact:true}).waitFor();
+  await ep.getByRole('article').filter({has:ep.getByRole('heading',{name:'Documento sintético',exact:true})}).getByText('Enviado',{exact:true}).waitFor();
   assert.equal((await ctx.root.query('SELECT state FROM workflow.document_request WHERE id=$1',[docId])).rows[0].state,'SENT');
   await ep.waitForFunction(()=>!document.querySelector('[data-tab=plans]').disabled);
   await ep.getByRole('button',{name:'Desenvolvimento',exact:true}).click();
