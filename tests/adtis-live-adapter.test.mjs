@@ -7,7 +7,7 @@ const source = await readFile(new URL('../frontend/src/integrations/live.js', im
 const marker = /\nstart\(\);\s*\}\)\(\);\s*$/;
 assert.match(source, marker, 'test harness must not execute the HTTP bootstrap');
 const testSource = source.replace(marker, `
-window.__adtisBridgeTest = { optional, applyRanking, applyPortfolio, blockSyntheticWrites, verticalOf: typeof verticalOf === 'function' ? verticalOf : null, sourcesFor: typeof sourcesFor === 'function' ? sourcesFor : null, emptyReal, projectRegistrations: typeof projectRegistrations === 'function' ? projectRegistrations : null, identityPayload: typeof identityPayload === 'function' ? identityPayload : null, teamChange: typeof teamChange === 'function' ? teamChange : null, loadAccounts: typeof loadAccounts === 'function' ? loadAccounts : null, disecPayload: typeof disecPayload === 'function' ? disecPayload : null, analysisProjection: typeof analysisProjection === 'function' ? analysisProjection : null, analysisOperations: typeof analysisOperations === 'function' ? analysisOperations : null, projectWorkflow: typeof projectWorkflow === 'function' ? projectWorkflow : null, workflowChange: typeof workflowChange === 'function' ? workflowChange : null, projectPublishedHistory: typeof projectPublishedHistory === 'function' ? projectPublishedHistory : null, applyPeople, accountActionRequest, registrationDecision, invitationActionRequest, invitationOperations, searchCompanies, revisionOperations, analysisRecordActions, startupStage };
+window.__adtisBridgeTest = { optional, applyRanking, applyPortfolio, blockSyntheticWrites, verticalOf: typeof verticalOf === 'function' ? verticalOf : null, sourcesFor: typeof sourcesFor === 'function' ? sourcesFor : null, emptyReal, projectRegistrations: typeof projectRegistrations === 'function' ? projectRegistrations : null, identityPayload: typeof identityPayload === 'function' ? identityPayload : null, teamChange: typeof teamChange === 'function' ? teamChange : null, loadAccounts: typeof loadAccounts === 'function' ? loadAccounts : null, disecPayload: typeof disecPayload === 'function' ? disecPayload : null, analysisProjection: typeof analysisProjection === 'function' ? analysisProjection : null, analysisOperations: typeof analysisOperations === 'function' ? analysisOperations : null, projectWorkflow: typeof projectWorkflow === 'function' ? projectWorkflow : null, workflowChange: typeof workflowChange === 'function' ? workflowChange : null, projectPublishedHistory: typeof projectPublishedHistory === 'function' ? projectPublishedHistory : null, applyPeople, accountActionRequest, registrationDecision, invitationActionRequest, invitationOperations, searchCompanies, revisionOperations, analysisRecordActions, startupStage, disecHistorySummary };
 })();`);
 
 function bridge({ status = 200, pathname = '/', onEvent } = {}) {
@@ -462,4 +462,24 @@ test('wizard stage labels map to the canonical server catalog',()=>{const {api}=
  api.applyPeople({items:[{"id":"pending","state":"ACTIVE","active":true,"activationPending":true,"registrationState":"PENDING_REVIEW","assignments":[{}]},{"id":"inactive","state":"ACTIVE","active":false,"activationPending":false,"registrationState":"APPROVED","assignments":[{}]},{"id":"released","state":"ACTIVE","active":true,"activationPending":false,"registrationState":"APPROVED","assignments":[{}]},{"id":"suspended","state":"SUSPENDED","active":false,"activationPending":false,"registrationState":"APPROVED","assignments":[{}]},{"id":"disabled","state":"DISABLED","active":false,"activationPending":false,"assignments":[{}]},{"id":"unknown","state":"ACTIVE","assignments":[{}]}]},null,null,null);
  const actual=JSON.parse(JSON.stringify(state.USERS.map(p=>[p.id,p.status,p.accessReleased,p.rights])));
  assert.deepEqual(actual,[['pending','Pendente',false,0],['inactive','Pendente',false,0],['released','Ativo',true,1],['suspended','Suspenso',false,0],['disabled','Revogado',false,0],['unknown','Pendente',false,0]]);
+});
+
+test('DISEC só converte opções canônicas da escala e mantém espaços como pendência',()=>{
+ const {api}=bridge(),m={criteria:[{id:'a'}],scale:[{value:0},{value:3},{value:5}]};
+ const fields=v=>({get:k=>k==='score:a'?v:'',getAll:()=>[]});
+ assert.equal(api.disecPayload(m,fields(' ')).scores[0].value,null);
+ assert.equal(api.disecPayload(m,fields('0')).scores[0].value,0);
+ assert.equal(api.disecPayload(m,fields('3')).scores[0].value,3);
+ for(const invalid of ['0x0','0e0','3e0','0x3'])assert.throws(()=>api.disecPayload(m,fields(invalid)));
+});
+test('histórico DISEC mostra pendências, precisão versionada e publicação sem arredondar cortes',()=>{
+ const {api}=bridge(),m={decimals:2},f=api.disecHistorySummary;
+ assert.equal(f({result:{complete:false,final:0,requiredPending:['a'],missingContext:['Entrevista']}}).score,'Pendente');
+ assert.equal(f({result:{complete:false,requiredPending:['a'],missingContext:['Entrevista']}}).pending,2);
+ const row={result:{complete:true,final:59.999},method:m,completed_at:'2026-01-01'};
+ assert.equal(f(row).score,'59,99');assert.equal(f(row).state,'Concluída');
+ assert.equal(f({...row,approved_at:'2026-01-02'}).state,'Aprovada');
+ assert.equal(f({...row,approved_at:'2026-01-02',published_at:'2026-01-03'}).state,'Publicada');
+ assert.equal(f({...row,result:{complete:true,final:0.1+0.2}}).score,'0,30');
+ assert.equal(f({...row,method:{decimals:0}}).score,'59');
 });

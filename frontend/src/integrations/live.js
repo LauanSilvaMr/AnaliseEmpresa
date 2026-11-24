@@ -255,12 +255,25 @@ function disecPayload(method,fields){
  const value=k=>String(fields.get(k)??'');
  if(!Array.isArray(method?.criteria)||!Array.isArray(method?.scale))throw Error('Metodologia não disponível.');
  return {scores:method.criteria.map(c=>{
-   const raw=value('score:'+c.id),n=raw===''?null:Number(raw);
-   if(n!==null&&!method.scale.some(x=>x.value===n))throw Error('Nota fora da escala: '+c.id);
+   const raw=value('score:'+c.id).trim();
+   const option=method.scale.find(x=>String(x.value)===raw);
+   if(raw&&!option)throw Error('Nota fora da escala: '+c.id);
+   const n=raw?option.value:null;
    return {id:c.id,value:n,justification:value('justification:'+c.id),evidence:value('evidence:'+c.id)};
   }),primaryVertical:value('primaryVertical'),secondaryVerticals:fields.getAll('secondaryVerticals').map(String),
   verticalReason:value('verticalReason'),interviewDate:value('interviewDate'),participants:value('participants'),
   strengths:value('strengths'),limitations:value('limitations')};
+}
+function disecHistorySummary(row){
+ const result=row.result||{},value=result.final;
+ const decimals=Number.isInteger(row.method?.decimals)&&row.method.decimals>=0&&row.method.decimals<=4?row.method.decimals:2;
+ let score='Pendente';
+ if(result.complete===true&&typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=100){
+  const n=10**decimals,scaled=value*n,nearest=Math.round(scaled);
+  const corrected=Math.abs(scaled-nearest)<=Number.EPSILON*Math.max(1,Math.abs(scaled))*2?nearest:scaled;
+  score=(Math.floor(corrected)/n).toLocaleString('pt-BR',{minimumFractionDigits:decimals,maximumFractionDigits:decimals});
+ }
+ return {state:row.published_at?'Publicada':row.approved_at?'Aprovada':row.completed_at?'Concluída':'Rascunho',score,pending:(Array.isArray(result.requiredPending)?result.requiredPending.length:0)+(Array.isArray(result.missingContext)?result.missingContext.length:0)};
 }
 const analysisPath=id=>'/api/disec/analyses/'+encodeURIComponent(id);
 const disecStates={EM_TRIAGEM:'Triagem',EM_AUDITORIA:'Auditoria e DISEC',EM_REVISAO:'Em revisão',CONCLUIDA:'Concluída',PUBLICADA:'Publicada',REPROVADA_TRIAGEM:'Reprovada na triagem',SUBSTITUIDA:'Substituída'};
@@ -393,8 +406,8 @@ async function openAnalysisReal(company){
   const options=ops.filter(x=>x!=='complete').map(x=>identityOption(x,labels[x])).join('')+revOps.map(x=>identityOption(x.key,x.label)).join('')+recordOps.map(x=>identityOption(x,({comment:'Registrar comentário interno',flag:'Registrar alerta',resolveFlag:'Resolver alerta'})[x])).join('');
   const html='<p><strong>'+esc(company.n)+'</strong> · '+esc(disecStates[company.analysisState]||company.analysisState||'Sem estado')+'</p>'+
    '<p>Responsável: '+esc(company.ownerName||'Não informado')+'</p>'+
-   (rows.map(r=>'<section style="border:1px solid #e1eae6;border-radius:9px;padding:10px"><strong>DISEC v'+esc(r.method_version)+'</strong> · '+esc(r.approved_at?'Aprovada':r.completed_at?'Concluída':'Rascunho')+
-    '<p style="margin:5px 0">Avaliador: '+esc(r.evaluator_name||'Não informado')+' · Nota: '+esc(r.result?.complete?r.result.final??'Pendente':'Pendente')+'</p><small>'+esc(date(r.created_at))+' · revisão '+esc(r.revision)+'</small>'+
+   (rows.map(r=>'<section style="border:1px solid #e1eae6;border-radius:9px;padding:10px"><strong>DISEC v'+esc(r.method_version)+'</strong> · '+esc(disecHistorySummary(r).state)+
+    '<p style="margin:5px 0">Avaliador: '+esc(r.evaluator_name||'Não informado')+' · Nota: '+esc(disecHistorySummary(r).score)+(r.result?.complete===false?' · Pendências obrigatórias: '+esc(disecHistorySummary(r).pending):'')+'</p><small>'+esc(date(r.created_at))+' · revisão '+esc(r.revision)+'</small>'+
     '<details><summary>Critérios e evidências registrados</summary>'+list(r.payload?.scores).map(sc=>'<p style="overflow-wrap:anywhere"><b>'+esc(list(r.method?.criteria).find(c=>c.id===sc.id)?.name||sc.id)+'</b> · '+esc(sc.value??'Pendente')+'<br>'+esc(sc.justification||'')+'<br>'+esc(sc.evidence||'')+'</p>').join('')+'</details></section>').join('')||'<p>Nenhuma avaliação DISEC registrada.</p>')+
    (record?'<h3>Comentários internos</h3>'+(list(record.comments).map(c=>'<p style="overflow-wrap:anywhere"><strong>'+esc(c.actor_name||'Equipe')+'</strong> · '+esc(date(c.created_at))+'<br>'+esc(c.body)+'</p>').join('')||'<p>Nenhum comentário.</p>')+'<h3>Alertas da análise</h3>'+(list(record.flags).map(f=>'<p style="overflow-wrap:anywhere"><strong>'+esc(f.title)+'</strong> · '+esc(f.severity)+' · '+(f.resolved?'Resolvido':'Aberto')+(f.resolution?'<br>'+esc(f.resolution):'')+'</p>').join('')||'<p>Nenhum alerta registrado.</p>'):'')+
    (revisionData?'<h3>Histórico de reavaliações</h3>'+(list(revisionData.items).map(r=>'<p style="overflow-wrap:anywhere"><strong>'+esc(({REQUESTED:'Solicitada',AUTHORIZED:'Autorizada',REJECTED:'Recusada',COMPLETED:'Encerrada'})[r.state]||r.state)+'</strong> · '+esc(date(r.created_at))+'<br>'+esc(r.reason||'')+'</p>').join('')||'<p>Nenhuma solicitação registrada.</p>'):'')+
