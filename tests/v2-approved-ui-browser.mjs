@@ -186,9 +186,16 @@ try {
   await recordsDialog.getByRole('button',{name:'Fechar',exact:true}).click();
   await recordsDialog.waitFor({state:'hidden'});
   assert.equal(await recordsPage.locator('dialog[open]').count(),0,'Agenda deve encerrar antes de navegar');
+  await ctx.request('/workflow/startups/'+companyA+'/opportunities',{cookie:recordsSession.cookie,method:'POST',expected:201,body:{title:'Oportunidade sintética de integração',partner:'Parceiro sintético'}});
   await recordsPage.getByRole('link',{name:'Inteligência Empresarial',exact:true}).click();
   const intelligence=recordsPage.getByRole('dialog',{name:'Inteligência Empresarial',exact:true});
   await intelligence.getByText('Empresa sintética portal',{exact:true}).waitFor();
+  const intelCompany=intelligence.locator('section').filter({has:intelligence.getByRole('heading',{name:'Empresa sintética portal',exact:true})});
+  await intelCompany.getByRole('button',{name:'Consultar relacionamento',exact:true}).click();
+  await intelCompany.getByRole('heading',{name:'Engajamento registrado',exact:true}).waitFor();
+  await intelCompany.getByText(/Oportunidade sintética de integração/).waitFor();
+  assert.equal(await intelCompany.locator('dd').nth(0).textContent(),'1');
+  console.log('PASS_BROWSER_INTELLIGENCE_RELATIONSHIP: real engagement and opportunity linked to radar');
   await intelligence.getByLabel('Pesquisar',{exact:true}).fill('Empresa sintética portal');
   await intelligence.getByRole('status').filter({hasText:'1 empresa(s)'}).waitFor();
   await intelligence.getByRole('button',{name:'Fechar',exact:true}).click();

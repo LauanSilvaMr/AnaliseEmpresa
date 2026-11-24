@@ -1607,6 +1607,15 @@ function intelligenceSummary(rows){
  const group=key=>{const map=new Map();for(const r of rows){const k=intelligenceFold(r[key]);const old=map.get(k);if(old)old.count++;else map.set(k,{key:k,label:r[key],count:1});}return [...map.values()].sort((a,b)=>b.count-a.count||a.label.localeCompare(b.label,'pt-BR'));};
  return {total:rows.length,published:rows.filter(r=>r.score!==null).length,candidates:rows.filter(r=>r.candidate).length,attention:rows.filter(r=>r.alertState==='ATTENTION').length,unknown:rows.filter(r=>r.alertState==='UNKNOWN').length,cities:group('city'),sectors:group('sector')};
 }
+function intelligenceRelationships(engagement,opportunities){
+ const keys=['openTasks','completedTasks','overdueTasks','messages30','interactions30','meetings30','activeOpportunities'];
+ const metrics=engagement&&typeof engagement==='object'&&!Array.isArray(engagement)?Object.fromEntries(keys.map(k=>[k,Number.isSafeInteger(engagement[k])&&engagement[k]>=0?engagement[k]:null])):null;
+ const seen=new Set(),stages=['IDENTIFIED','CONTACT','NEGOTIATION','WON','LOST'];
+ const items=Array.isArray(opportunities?.items)?opportunities.items.filter(o=>{
+  if(!o?.id||seen.has(o.id))return false;seen.add(o.id);return true;
+ }).map(o=>({id:o.id,title:typeof o.title==='string'&&o.title.trim()||'Oportunidade sem título',partner:typeof o.partner==='string'?o.partner:'',stage:stages.includes(o.stage)?o.stage:null,dueOn:typeof o.due_on==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(o.due_on)&&Number.isFinite(Date.parse(o.due_on))&&new Date(o.due_on).toISOString().slice(0,10)===o.due_on?o.due_on:null})):null;
+ return {metrics,opportunities:items};
+}
 function openIntelligenceCenter(){
  if(document.getElementById('adtis-intelligence-center')||!intelligenceAccess(session,'startup.read'))return;
  const d=document.createElement('dialog');d.id='adtis-intelligence-center';d.setAttribute('aria-labelledby','adtis-intelligence-title');
@@ -1625,13 +1634,37 @@ function openIntelligenceCenter(){
  const note=node('p','Candidata: trilha Converter da análise atual publicada, sem alerta identificado no resumo. A decisão sobre piloto permanece humana. Ausência de alertas não certifica ausência de risco. Compare notas considerando a versão DISEC; os dados são limitados ao retorno autorizado da API.');note.style.cssText='color:#4a625d;line-height:1.5';
  const actions=node('div');actions.style.cssText='display:flex;gap:12px;flex-wrap:wrap;justify-content:flex-end;margin-top:16px';
  function button(label,fn){const b=node('button',label);b.type='button';b.style.cssText='padding:10px 16px;border:1px solid #b9cec5;border-radius:8px;background:white;color:#14574b;font:inherit;cursor:pointer';b.onclick=fn;actions.append(b);}
- let records=[],loaded=false,closed=false,generation=0,controller=null;
+ let records=[],loaded=false,closed=false,generation=0,controller=null,detailController=null;
+ const cancelDetails=()=>{detailController?.abort();detailController=null;};
+ async function loadRelationships(r,host,trigger){
+  if(!intelligenceAccess(session,'workflow.read',r.id))return;
+  cancelDetails();const ac=new AbortController();detailController=ac;
+  trigger.disabled=true;host.replaceChildren(node('p','Consultando relacionamento empresarial…'));
+  const base='/api/workflow/startups/'+encodeURIComponent(r.id);
+  try{
+   const results=await Promise.allSettled(['engagement','opportunities'].map(k=>request(base+'/'+k,{signal:ac.signal})));
+   if(closed||ac.signal.aborted||!host.isConnected)return;
+   const data=intelligenceRelationships(...results.map(x=>x.status==='fulfilled'?x.value:null));
+   host.replaceChildren();
+   const labels={openTasks:'Tarefas abertas',completedTasks:'Tarefas concluídas',overdueTasks:'Tarefas vencidas',messages30:'Mensagens registradas (30 dias)',interactions30:'Interações registradas (30 dias)',meetings30:'Reuniões concluídas registradas (30 dias)',activeOpportunities:'Oportunidades ativas'};
+   host.append(node('h4','Engajamento registrado'));
+   if(data.metrics){const dl=node('dl');dl.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;margin:8px 0 14px';for(const [key,label] of Object.entries(labels)){const dt=node('dt',label),dd=node('dd',data.metrics[key]===null?'Não informado':String(data.metrics[key]));dd.style.margin='0';dl.append(dt,dd);}host.append(dl);}
+   else host.append(node('p','Indicadores indisponíveis ou sem autorização.'));
+   host.append(node('h4','Oportunidades registradas'));
+   const stages={IDENTIFIED:'Identificada',CONTACT:'Contato',NEGOTIATION:'Negociação',WON:'Concluída com sucesso',LOST:'Encerrada sem sucesso'};
+   if(data.opportunities===null)host.append(node('p','Oportunidades indisponíveis ou sem autorização.'));
+   else if(!data.opportunities.length)host.append(node('p','Nenhuma oportunidade registrada.'));
+   else {const ul=node('ul');for(const o of data.opportunities)ul.append(node('li',[o.title,stages[o.stage]||'Etapa não informada',o.partner,o.dueOn?'Prazo '+o.dueOn.split('-').reverse().join('/'):''].filter(Boolean).join(' · ')));host.append(ul);}
+   host.append(node('p','Contagens do acompanhamento, não uma nota de engajamento. A lista contém até 100 oportunidades; edições ficam no Acompanhamento 360°.'));
+   trigger.textContent='Atualizar relacionamento';
+  }finally{if(!closed&&host.isConnected){trigger.disabled=false;if(ac.signal.aborted)host.replaceChildren(node('p','Consulta interrompida. Atualize para consultar novamente.'));}if(detailController===ac)detailController=null;}
+ }
  const score=v=>v===null?'—':v.toLocaleString('pt-BR',{maximumFractionDigits:4});
  function render(){
   if(!loaded)return;
   const filtered=intelligenceFilter(records,mode.value,city.value,sector.value,query.value),s=intelligenceSummary(filtered);
   summary.textContent=s.total+' empresa(s) · '+s.published+' com publicação · '+s.candidates+' candidata(s) · '+s.attention+' com alertas · '+s.unknown+' sem dados de pendências';
-  territory.replaceChildren();body.replaceChildren();
+  cancelDetails();territory.replaceChildren();body.replaceChildren();
   for(const g of s.cities){const b=node('span',g.label+' · '+g.count);b.style.cssText='padding:7px 10px;border:1px solid #e1eae6;border-radius:8px;background:#f5f9f7;overflow-wrap:anywhere';territory.append(b);}
   if(!filtered.length){body.append(node('p','Nenhuma empresa corresponde aos filtros selecionados.'));return;}
   for(const r of filtered){
@@ -1644,12 +1677,18 @@ function openIntelligenceCenter(){
    const signal=node('p',r.alertState==='UNKNOWN'?'Dados de pendências indisponíveis':r.alertState==='CLEAR'?(r.candidate?'Candidata a oportunidade · Sem alerta no resumo':'Sem alerta no resumo'):r.overdue+' vencida(s) · '+r.blocking+' bloqueante(s) · '+r.alerts.length+' alerta(s)');
    signal.style.cssText='font-weight:650;color:'+(r.alertState==='ATTENTION'?'#94560f':'#14574b');row.append(signal);
    if(r.alerts.length){const ul=node('ul');for(const a of r.alerts)ul.append(node('li',a.label+(a.overdue?' · Vencida':'')+(a.blocking?' · Bloqueante':'')));row.append(ul);}
-   if(intelligenceAccess(session,'workflow.read',r.id)){const a=node('a','Abrir Acompanhamento 360°');a.href='/pages/acompanhamento-360.html#empresa/'+encodeURIComponent('CAD-'+r.id);a.style.color='#14574b';row.append(a);}
+   if(intelligenceAccess(session,'workflow.read',r.id)){
+    const a=node('a','Abrir Acompanhamento 360°');a.href='/pages/acompanhamento-360.html#empresa/'+encodeURIComponent('CAD-'+r.id);a.style.color='#14574b';
+    const trigger=node('button','Consultar relacionamento');trigger.type='button';trigger.style.cssText='padding:9px 12px;margin:8px 12px 8px 0;border:1px solid #b9cec5;border-radius:8px;background:white;color:#14574b;font:inherit;cursor:pointer';
+    const detail=node('div');detail.setAttribute('aria-live','polite');detail.style.cssText='margin:8px 0;color:#4a625d;overflow-wrap:anywhere';
+    trigger.onclick=()=>loadRelationships(r,detail,trigger).catch(()=>{if(detail.isConnected)detail.replaceChildren(node('p','Não foi possível consultar o relacionamento.'));});
+    row.append(trigger,a,detail);
+   }
    body.append(row);
   }
  }
  async function load(){
-  const g=++generation;controller?.abort();const ac=new AbortController();controller=ac;records=[];loaded=false;summary.textContent='Consultando empresas autorizadas…';body.replaceChildren();territory.replaceChildren();
+  const g=++generation;cancelDetails();controller?.abort();const ac=new AbortController();controller=ac;records=[];loaded=false;summary.textContent='Consultando empresas autorizadas…';body.replaceChildren();territory.replaceChildren();
   try{
    const data=await request('/api/startups',{signal:ac.signal});if(closed||g!==generation)return;
    if(!Array.isArray(data.items))throw Error('Resposta empresarial inválida.');
@@ -1659,7 +1698,7 @@ function openIntelligenceCenter(){
   }catch(e){if(!closed&&g===generation)summary.textContent='Não foi possível consultar os indicadores: '+e.message;}
  }
  button('Atualizar',load);button('Fechar',()=>d.close());for(const el of [mode,city,sector,query])el.addEventListener('input',render);
- const cleanup=()=>{closed=true;generation++;controller?.abort();};
+ const cleanup=()=>{closed=true;generation++;cancelDetails();controller?.abort();};
  d.addEventListener('close',()=>{cleanup();window.removeEventListener('pagehide',cleanup);d.remove();document.getElementById('adtis-intelligence-link')?.focus();},{once:true});window.addEventListener('pagehide',cleanup,{once:true});
  d.append(title,intro,bar,summary,territory,body,note,actions);document.body.append(d);d.showModal();load();
 }
