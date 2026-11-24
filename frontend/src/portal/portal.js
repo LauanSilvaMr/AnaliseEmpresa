@@ -44,7 +44,7 @@ if(typeof document!=='undefined'){
   for(const [key,field] of Object.entries(profileFields)){
    if(!profile.fields?.[key]?.read)continue;const wrap=node('label',field.label,field.multiline?'full':'');
    let input;if(field.options){input=node('select');const opt=node('option','Selecione');opt.value='';input.append(opt);for(const x of field.options){const o=node('option',x);o.value=x;input.append(o);}}else{input=node(field.multiline?'textarea':'input');if(!field.multiline)input.type=field.type||'text';input.maxLength=field.max;}
-   input.name=key;input.value=profile.data?.[key]??'';input.disabled=!profile.fields[key].write;input.required=Boolean(field.required&&!input.disabled);if(!input.disabled)editable++;wrap.append(input);g.append(wrap);
+   input.name=key;input.value=profile.data?.[key]??'';input.disabled=!profile.fields[key].write;input.required=Boolean(field.required&&!input.disabled&&String(input.value).trim());if(!input.disabled)editable++;wrap.append(input);g.append(wrap);
   }
   f.append(g);if(profile.identity){const legal=node('p','Identificação legal: '+(profile.identity.type||'')+' · '+(profile.identity.document||'Não informada'));f.append(legal);}
   if(editable){const save=node('button','Salvar alterações');save.type='submit';f.append(save);f.onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;save.disabled=true;try{const patch=profilePatch(profile,Object.fromEntries(new FormData(f)));if(!Object.keys(patch).length){notice('Nenhuma alteração para salvar.');return;}await api('/api/enterprise/startups/'+encodeURIComponent(id())+'/profile',{patch,revision:profile.revision});notice('Perfil atualizado no servidor.');await load();}catch(e){notice(e.message,true);}finally{busy=false;save.disabled=false;}};}
