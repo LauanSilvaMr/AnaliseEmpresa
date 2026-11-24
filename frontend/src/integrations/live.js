@@ -23,6 +23,79 @@ function label(message,type='info'){
  document.body.append(el);}
  el.textContent=message;el.style.color=type==='error'?'#9a2e2e':'#14574b';
 }
+// Browser tabs select an opaque session slot; the server still enforces HttpOnly cookies.
+const accountTabKey='adtis-account-tab-v1';
+const accountSlotPattern=/^[a-f0-9]{32}$/;
+function selectedAccountSlot(){
+ const slot=sessionStorage.getItem(accountTabKey);
+ return slot==='legacy'||accountSlotPattern.test(slot||'')?slot:null;
+}
+function persistAccountSlot(slot){
+ if(slot==='legacy'||accountSlotPattern.test(slot||''))sessionStorage.setItem(accountTabKey,slot);
+ else throw Error('Seleção de conta inválida.');
+}
+function accountEntry(label,click){
+ const button=document.createElement('button');button.type='button';button.textContent=label;
+ button.style.cssText='padding:10px 12px;border:1px solid #b7d6ca;background:#fff;color:#14574b;border-radius:9px;text-align:left;cursor:pointer;font:inherit';
+ button.addEventListener('click',click);return button;
+}
+async function accountManager(){
+ const previous=document.getElementById('adtis-accounts-dialog');
+ if(previous){previous.close();return;}
+ const dialog=document.createElement('dialog');dialog.id='adtis-accounts-dialog';dialog.setAttribute('aria-label','Contas neste navegador');
+ dialog.style.cssText='width:min(460px,calc(100% - 24px));max-height:80vh;overflow:auto;border:1px solid #c5d9d0;border-radius:16px;background:#f5f9f7;color:#0d2925;padding:24px;box-shadow:0 16px 45px #0e3a3433';
+ dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+ const title=document.createElement('h2');title.textContent='Contas neste navegador';title.style.cssText='font-size:20px;margin:0 0 14px';
+ const content=document.createElement('div');content.style.cssText='display:grid;gap:10px';
+ const status=document.createElement('p');status.setAttribute('role','alert');status.style.cssText='color:#8c2929;font-size:13px';
+ dialog.append(title,content,status,accountEntry('Fechar',()=>dialog.close()));document.body.append(dialog);dialog.showModal();
+ try{
+  const result=await request('/api/auth/accounts');
+  const current=selectedAccountSlot();
+  for(const entry of list(result.items)){
+   const description=(entry.actor?.name||'Conta')+' · '+(entry.actor?.id||'')+(entry.slot===current?' · Conta atual':'');
+   content.append(accountEntry(description+' · Abrir nesta aba',()=>{
+    persistAccountSlot(entry.slot);dialog.close();location.reload();
+   }));
+  }
+  content.append(accountEntry('Adicionar outra conta',()=>{dialog.close();accountLoginModal();}));
+ }catch(err){status.textContent=err.message||'Não foi possível consultar contas.';}
+}
+function accountLoginModal(){
+ const dialog=document.createElement('dialog');dialog.setAttribute('aria-label','Adicionar outra conta');dialog.id='adtis-add-account-dialog';
+ dialog.style.cssText='width:min(430px,calc(100% - 24px));border:1px solid #c5d9d0;border-radius:16px;padding:24px;color:#0d2925;background:#fff';
+ const heading=document.createElement('h2');heading.textContent='Adicionar outra conta';heading.style.cssText='font-size:20px;margin:0 0 12px';
+ const form=document.createElement('form');form.style.cssText='display:grid;gap:12px';
+ const makeField=(label,name,type)=>{const wrap=document.createElement('label');wrap.textContent=label;wrap.style.cssText='display:grid;gap:6px';const el=document.createElement('input');el.name=name;el.type=type;el.required=true;el.style.cssText='padding:11px;border:1px solid #b7d6ca;border-radius:8px';wrap.append(el);form.append(wrap);return el;};
+ const username=makeField('Usuário','username','text');
+ const password=makeField('Senha','password','password');
+ const status=document.createElement('p');status.setAttribute('role','alert');status.style.cssText='color:#8c2929;font-size:13px';
+ const confirm=accountEntry('Confirmar',()=>form.requestSubmit());
+ form.append(confirm,accountEntry('Cancelar',()=>dialog.close()),status);dialog.append(heading,form);
+ dialog.addEventListener('close',()=>dialog.remove(),{once:true});document.body.append(dialog);dialog.showModal();
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();confirm.disabled=true;status.textContent='';
+  try{
+   const slot=crypto.randomUUID().replace(/-/g,'');
+   await request('/api/auth/login',{method:'POST',headers:{'X-ADTIS-Account':slot},body:{username:username.value,password:password.value}});
+   persistAccountSlot(slot);dialog.close();location.reload();
+  }catch(err){status.textContent=err.message||'Falha ao adicionar conta.';confirm.disabled=false;}
+ });
+}
+function mountAccountControl(){
+ if(!root||document.getElementById('adtis-accounts-control'))return;
+ const sidebar=document.getElementById('adtis-menu')||document.querySelector('.adtis-navigation');
+ if(!sidebar)return;
+ const trigger=document.createElement('button');trigger.id='adtis-accounts-control';trigger.type='button';trigger.textContent='Contas neste navegador';
+ trigger.style.cssText='display:block;width:100%;padding:10px 12px;border-radius:9px;background:#f5f9f7;color:#14574b;border:1px solid #b7d6ca;cursor:pointer;font:600 12px "Plus Jakarta Sans",sans-serif';
+ trigger.addEventListener('click',accountManager);sidebar.append(trigger);
+ const logout=accountEntry('Sair',async()=>{
+  logout.disabled=true;
+  try{await request('/api/auth/logout',{method:'POST',body:{}});location.reload();}
+  catch(err){logout.disabled=false;label('Não foi possível sair: '+err.message,'error');}
+ });
+ logout.id='adtis-logout-control';logout.style.marginTop='8px';sidebar.append(logout);
+}
 function veil(title,detail,signIn=false){
  let el=document.getElementById('adtis-live-veil');
  if(!el){el=document.createElement('section');el.id='adtis-live-veil';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');
@@ -44,7 +117,9 @@ function veil(title,detail,signIn=false){
  return el;
 }
 async function request(path, options={}){
+ const slot=selectedAccountSlot();
  const opts={credentials:'same-origin',cache:'no-store',...options};
+ if(!options.headers?.['X-ADTIS-Account']&&slot)opts.headers={...opts.headers,'X-ADTIS-Account':slot};
  if(options.body!==undefined && typeof options.body!=='string'){
   opts.body=JSON.stringify(options.body);
   opts.headers={...options.headers,'Content-Type':'application/json'};
@@ -2394,6 +2469,7 @@ async function start(reload){
   if(!companies.length && !root && section!=='people')emptyReal('Nenhuma empresa cadastrada neste ambiente.');
   blockSyntheticWrites();
   if(root){label('PostgreSQL conectado · '+(s.actor.name||'Sessão autenticada'));mountInternalControls(s);}
+  if(root)mountAccountControl();
   window.ADTIS_BRIDGE_STATUS='ready';
  } catch(e){
   window.ADTIS_BRIDGE_STATUS='error';
