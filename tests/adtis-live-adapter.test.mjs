@@ -499,6 +499,11 @@ test('visão geral consolida uma publicação real por empresa, separada das rea
  assert.equal(api.analysisProjection(companies[0],0).nota,null);
  assert.equal(api.analysisProjection(companies[1],1).nota,80);
  assert.equal(api.makeOverview([],null,[]).indicadores.indiceMedio.valor,null);
+ const distinct=structuredClone(companies);distinct[0].disecPublished.result.notes.maturity=40;
+ const corrected=api.makeOverview(distinct,metrics,ranking);
+ assert.equal(corrected.indicadores.indiceMedio.valor,60);
+ assert.equal(corrected.serie[0].media,40);
+ assert.ok(corrected.serie.every(row=>row.anterior===null));
  assert.equal(api.makeOverview(companies,metrics,[ranking[0]]).ranking.length,1);
 });
 

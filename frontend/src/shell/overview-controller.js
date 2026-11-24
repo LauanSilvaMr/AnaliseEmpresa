@@ -138,6 +138,7 @@ emitir(tipo,detalhe){
 renderVals(){
 const S=Object.assign({},VAZIO,{dadosHost:null,regrasHost:null},this.state||{});
 const set=(o)=>this.setState(o);
+const real=typeof window!=='undefined'&&window.ADTIS_LIVE===true;
 const dados=this.props.dados||S.dadosHost||(typeof window!=='undefined'&&window.DISEC_DADOS)||amostra();
 const meta=num(dados.meta)?dados.meta:70;
 const R=MOTOR.mesclar(MOTOR.REGRAS_PADRAO,dados.configuracao&&dados.configuracao.regras,this.props.regras,S.regrasHost,S.regras);
@@ -152,8 +153,8 @@ const Yp=(v)=>(hi-v)/(hi-lo), X=(i)=>(i+.5)/N*1000;
 const P=(f)=>sl.map((p,i)=>[X(i),Yp(f(p))*300]);
 const bot=P(p=>p.p25).reverse();
 const line=sm(P(p=>p.media));
-const band=sm(P(p=>p.p75))+(bot.length?'L'+bot[0][0].toFixed(1)+' '+bot[0][1].toFixed(1)+sm(bot).replace(/^M[^C]*/,''):'')+'Z';
-const area=line+'L'+X(N-1).toFixed(1)+' 300L'+X(0).toFixed(1)+' 300Z';
+const band=!sl.length?'':sm(P(p=>p.p75))+(bot.length?'L'+bot[0][0].toFixed(1)+' '+bot[0][1].toFixed(1)+sm(bot).replace(/^M[^C]*/,''):'')+'Z';
+const area=!sl.length?'':line+'L'+X(N-1).toFixed(1)+' 300L'+X(0).toFixed(1)+' 300Z';
 const H=S.hover, last=N-1, hv=H>=0&&H<N?H:0, fx=(hv+.5)/N;
 const grid=[];for(let v=lo;v<=hi;v+=10)grid.push({v,top:(Yp(v)*100).toFixed(2)});
 const first=sl.length?sl[0].media:0, lastM=sl.length?sl[last].media:0, lastA=sl.length&&num(sl[last].anterior)?sl[last].anterior:lastM;
@@ -161,8 +162,8 @@ const periods=[{k:'3m',l:'3 meses'},{k:'6m',l:'6 meses'},{k:'12m',l:'12 meses'}]
 const pts=sl.map((p,i)=>{const big=H===i||(H<0&&i===last);return {x:((i+.5)/N*100).toFixed(2),y:(Yp(p.media)*100).toFixed(2),v:p.media,size:big?15:10,m:big?-7.5:-5,bg:big?'#7fd4bd':'#0e3a34',glow:big?'0 0 0 6px rgba(127,212,189,.25)':'none',lop:big?1:0};});
 const cols=sl.map((p,i)=>({left:(i/N*100).toFixed(2),w:(100/N).toFixed(2),bg:H===i?'rgba(255,255,255,.07)':'transparent',enter:()=>set({hover:i}),leave:()=>set({hover:-1})}));
 const hp=sl[hv]||{};
-const tip={show:H>=0&&H<N,left:(fx*100).toFixed(2),tx:fx>.7?'-105%':fx<.3?'5%':'-50%',mes:mesNome(hp.mes),media:hp.media,gap:fmt((hp.media||0)-meta)+' da meta',faixa:hp.p25+' a '+hp.p75,ant:num(hp.anterior)?hp.anterior:'—'};
-const ev={nLabel:N+(N===1?' mês':' meses'),meta,line,band,area,ant:sm(P(p=>num(p.anterior)?p.anterior:p.media)),grid,metaTop:(Yp(meta)*100).toFixed(2),antOp:S.compare?1:0,growth:fmt(lastM-first),gapTxt:fmt(lastM-meta),gapColor:lastM<meta?'#f2c071':'#8fe3cc',growthColor:'#8fe3cc',vs:fmt(lastM-lastA)};
+const tip={show:H>=0&&H<sl.length,left:(fx*100).toFixed(2),tx:fx>.7?'-105%':fx<.3?'5%':'-50%',mes:mesNome(hp.mes),media:hp.media,gap:fmt((hp.media||0)-meta)+' da meta',faixa:hp.p25+' a '+hp.p75,ant:num(hp.anterior)?hp.anterior:'—'};
+const ev={nLabel:sl.length+(sl.length===1?' mês':' meses'),meta,line,band,area,ant:sl.length&&sl.every(p=>num(p.anterior))?sm(P(p=>p.anterior)):'',grid,metaTop:(Yp(meta)*100).toFixed(2),antOp:S.compare&&sl.length&&sl.every(p=>num(p.anterior))?1:0,growth:sl.length>1?fmt(lastM-first):'—',gapTxt:sl.length?fmt(lastM-meta):'—',gapColor:lastM<meta?'#f2c071':'#8fe3cc',growthColor:'#8fe3cc',vs:sl.length&&num(sl[last].anterior)?fmt(lastM-lastA):'—'};
 
 // ---------- trilhas
 const trl=dados.trilhas||[], ts=(dados.trilhaSerie||[]).slice(-per);
@@ -199,10 +200,10 @@ const atv=(dados.atividades||[]).slice(0,5).map(a=>({titulo:a.titulo,detalhe:a.d
 // ---------- KPIs, hero, ranking
 const ind=dados.indicadores||{}, st=ind.startups||{}, im=ind.indiceMedio||{};
 const pendAbertas=(dados.avaliacoesPendentes||[]).filter(a=>!S.resolvidas.includes(a.id)).length;
-const kpi={startups:st.valor,startupsPill:seta(st.variacao||0),emAnalise:ind.emAnalise,analisePill:ind.emAnalise+' na fila',indice:im.valor,indicePill:seta(im.variacao||0)+' pts',pend:pendAbertas};
-const hero={publicadas:ind.publicadas,total:st.valor,pct:st.valor?Math.round(ind.publicadas/st.valor*100):0,meta:ind.metaPublicadas};
+const kpi={startups:st.valor,startupsPill:num(st.variacao)?seta(st.variacao):'—',emAnalise:ind.emAnalise,analisePill:ind.emAnalise+' na fila',indice:im.valor??'—',indicePill:num(im.variacao)?seta(im.variacao)+' pts':'—',pend:pendAbertas};
+const hero={publicadas:ind.publicadas,total:st.valor,pct:st.valor?Math.round(ind.publicadas/st.valor*100):0,meta:ind.metaPublicadas??'—'};
 const tm={};trl.forEach(t=>{tm[t.id]=t;});
-const ranking=(dados.ranking||[]).slice(0,5).map((r,i)=>{const t=tm[r.trilhaId]||{nome:r.trilhaId||'',cor:'#14574b'},v=r.variacao6m||0;return {pos:i+1,nome:r.nome,indice:r.indice,varTxt:seta(v),varCor:v>=0?'#14574b':'#94560f',trilha:t.nome,trilhaBg:t.cor+'33',trilhaFg:'#0d2925'};});
+const ranking=(dados.ranking||[]).slice(0,5).map((r,i)=>{const t=tm[r.trilhaId]||{nome:r.trilhaId||'',cor:'#14574b'},v=r.variacao6m;return {pos:i+1,nome:r.nome,indice:r.indice,varTxt:num(v)?seta(v):'—',varCor:v>=0?'#14574b':'#94560f',trilha:t.nome,trilhaBg:t.cor+'33',trilhaFg:'#0d2925'};});
 
 // ---------- ONDE AGIR PRIMEIRO: tudo vem do motor (função pura)
 const acoes=MOTOR.analisarOndeAgir(dados,R,{resolvidas:S.resolvidas,dispensadas:disp});
@@ -212,9 +213,10 @@ const prios=acoes.map(a=>{
   return {id:a.id,tag:a.etiqueta,tagBg,tagFg,title:a.titulo,text:a.texto,rule:a.regra,
     details:a.detalhes.map(d=>({l:d.rotulo,r:d.valor,w:d.percentual,c:d.destaque?'#d99a38':'#14574b'})),
     show:S.aberto===a.id,showToggle:primaria,toggleTxt:S.aberto===a.id?'Ocultar lista':'Ver lista',toggle:()=>set({aberto:S.aberto===a.id?'':a.id}),
-    btn:(!primaria&&S.aberto===a.id)?'Ocultar':a.acao.rotulo,
+    btn:primaria&&real?'Revisar na Central':(!primaria&&S.aberto===a.id)?'Ocultar':a.acao.rotulo,
     btnBg:primaria?'#14574b':'#fff',btnFg:primaria?'#fff':'#0d2925',btnBd:primaria?'0':'1px solid #d3e0db',
     act:()=>{
+      if(primaria&&real){window.adtisMostrarPainel?.('analises',true);return;}
       if(primaria){const n=a.acao.alvos.length;set({resolvidas:S.resolvidas.concat(a.acao.alvos),msg:n+(n>1?' avaliações aprovadas.':' avaliação aprovada.')});}
       else set({aberto:S.aberto===a.id?'':a.id});
       this.emitir('acao',{tipo:a.acao.tipo,acaoId:a.id,alvos:a.acao.alvos});

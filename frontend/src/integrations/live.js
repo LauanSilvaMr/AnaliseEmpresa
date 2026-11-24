@@ -240,15 +240,14 @@ function makeOverview(companies,metrics,ranked){
  const rankingScope=Array.isArray(ranked)?new Set(ranked.map(r=>r.startupId)):null;
  const months=new Map();
  for(const p of pub){
-  const month=date(p.publicationAt).slice(0,7),val=number(p.score);
-  if(month.length===7 && val!==null){if(!months.has(month))months.set(month,[]);months.get(month).push(val);}
+  const month=date(p.publicationAt).slice(0,7),val=p.pillars?.maturity;
+  if(month.length===7 && typeof val==='number'&&Number.isFinite(val)&&val>=0&&val<=100){if(!months.has(month))months.set(month,[]);months.get(month).push(val);}
  }
- let previous=null;
  const serie=[...months.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([mes,values])=>{
   const sorted=[...values].sort((a,b)=>a-b);
   const mean=values.reduce((a,b)=>a+b,0)/values.length;
-  const result={mes,media:mean,p25:sorted[Math.floor((sorted.length-1)*.25)],p75:sorted[Math.floor((sorted.length-1)*.75)],anterior:previous??mean};
-  previous=mean;return result;
+  const result={mes,media:mean,p25:sorted[Math.floor((sorted.length-1)*.25)],p75:sorted[Math.floor((sorted.length-1)*.75)],anterior:null};
+  return result;
  });
  const dim=[['maturity','Maturidade'],['alignment','Alinhamento ao DISEC'],['readiness','Prontidão']].flatMap(([id,nome])=>{
   const values=pub.map(r=>r.pillars?.[id]).filter(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=100);
@@ -277,7 +276,7 @@ function makeOverview(companies,metrics,ranked){
   versao:'1.0',meta:70,indicadores:{
    startups:{valor:companies.length,variacao:null},emAnalise:n(metrics?.inProgress),
    publicadas:pub.length,metaPublicadas:null,
-   indiceMedio:{valor:pub.length?pub.reduce((sum,r)=>sum+r.score,0)/pub.length:null,variacao:null}
+   indiceMedio:{valor:dim.find(d=>d.id==='maturity')?.valor??null,variacao:null}
   },
   serie,trilhas,trilhaSerie,dimensoes:dim,etapas:[],avaliacoesPendentes:pend,ranking,
   atividades:companies.filter(c=>date(c.date)).sort((a,b)=>date(b.date).localeCompare(date(a.date))).slice(0,6)
@@ -658,7 +657,6 @@ function applyRanking(companies,rows){
   };
  });
  demoCompanies.splice(0,demoCompanies.length,...models);
- if(!models.length){emptyReal('Nenhuma empresa disponível no ranking autorizado.');return;}
  // All dimensions not explicitly evaluated remain unknown; never fabricate radar/matrix scores.
  if(typeof refreshRankingFilters==='function')refreshRankingFilters();
  if(typeof buildKpis==='function')buildKpis();
@@ -2680,7 +2678,7 @@ async function start(reload){
    mountAccountControl();
   }
   clearVeil();
-  if(!companies.length && !root && section!=='people')emptyReal('Nenhuma empresa cadastrada neste ambiente.');
+  if(!companies.length && !root && section!=='people' && section!=='ranking')emptyReal('Nenhuma empresa cadastrada neste ambiente.');
   blockSyntheticWrites();
   window.ADTIS_BRIDGE_STATUS='ready';
  } catch(e){
