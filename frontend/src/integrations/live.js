@@ -349,20 +349,46 @@ function openRevisionAction(company,op){
   window.alert('Operação de reavaliação registrada.');
  });
 }
+function analysisRecordActions(a,snapshot){
+ if(!a||a.archived_at||a.state==='SUBSTITUIDA'||!a.id)return [];
+ const can=action=>analysisCan(snapshot,action,a.startup_id),out=[];
+ if(can('evaluation.comment'))out.push('comment');
+ if(a.state==='EM_AUDITORIA'&&a.assigned_to===snapshot?.actor?.id&&can('evaluation.flag')){
+  out.push('flag');
+  if(list(a.flags).some(f=>!f.resolved))out.push('resolveFlag');
+ }
+ return out;
+}
+function openAnalysisRecordAction(a,op){
+ const path='/api/analyses/'+encodeURIComponent(a.id);
+ const comment=op==='comment',resolve=op==='resolveFlag';
+ const fields=comment?identityField('Comentário interno','<textarea class="control" name="body" required maxlength="2000" rows="5"></textarea>'):resolve?identityField('Alerta em aberto',identitySelect('id',list(a.flags).filter(f=>!f.resolved).map(f=>identityOption(f.id,f.title)).join('')))+identityField('Justificativa da resolução','<textarea class="control" name="resolution" required minlength="10" maxlength="2000" rows="4"></textarea>'):identityField('Título',identityInput('title',''))+identityField('Severidade',identitySelect('severity',identityOption('MEDIO','Média')+identityOption('ALTO','Alta')+identityOption('CRITICO','Crítica')));
+ identityDialog(comment?'Registrar comentário':resolve?'Resolver alerta':'Registrar alerta',fields,async values=>{
+  if(!analysisRecordActions(a,session).includes(op))throw Error('Operação não autorizada.');
+  let body;
+  if(comment){body={body:String(values.get('body')||'').trim()};if(!body.body||body.body.length>2000)throw Error('Informe um comentário de até 2000 caracteres.');}
+  else if(resolve){body={revision:a.revision,id:values.get('id'),resolution:String(values.get('resolution')||'').trim()};if(body.resolution.length<10)throw Error('Informe pelo menos 10 caracteres de justificativa.');}
+  else{body={revision:a.revision,title:String(values.get('title')||'').trim(),severity:values.get('severity')};if(!body.title||body.title.length>200)throw Error('Informe um título de até 200 caracteres.');}
+  await request(path+(comment?'/comments':'/flags'),{method:'POST',body});
+ });
+}
+
 async function openAnalysisReal(company){
  if(!company?.analysisId){window.alert('A empresa ainda não possui análise registrada.');return;}
  try{
   const history=await request(analysisPath(company.analysisId));
+  const record=await optional('/api/analyses/'+encodeURIComponent(company.analysisId)),recordOps=analysisRecordActions(record,session);
   const rows=list(history.items),row=rows[0],ops=analysisOperations(company,history,session);
   const revisionData=await optional('/api/workflow/startups/'+encodeURIComponent(company.realId)+'/revisions');
   const revOps=revisionOperations(company,history,revisionData?.items,session);
   const labels={triage:'Decidir triagem cadastral',assign:'Atribuir responsável',create:'Iniciar avaliação DISEC',save:'Preencher / salvar / concluir avaliação',approve:'Aprovar avaliação concluída',publish:'Publicar resultado aprovado'};
-  const options=ops.filter(x=>x!=='complete').map(x=>identityOption(x,labels[x])).join('')+revOps.map(x=>identityOption(x.key,x.label)).join('');
+  const options=ops.filter(x=>x!=='complete').map(x=>identityOption(x,labels[x])).join('')+revOps.map(x=>identityOption(x.key,x.label)).join('')+recordOps.map(x=>identityOption(x,({comment:'Registrar comentário interno',flag:'Registrar alerta',resolveFlag:'Resolver alerta'})[x])).join('');
   const html='<p><strong>'+esc(company.n)+'</strong> · '+esc(disecStates[company.analysisState]||company.analysisState||'Sem estado')+'</p>'+
    '<p>Responsável: '+esc(company.ownerName||'Não informado')+'</p>'+
    (rows.map(r=>'<section style="border:1px solid #e1eae6;border-radius:9px;padding:10px"><strong>DISEC v'+esc(r.method_version)+'</strong> · '+esc(r.approved_at?'Aprovada':r.completed_at?'Concluída':'Rascunho')+
     '<p style="margin:5px 0">Avaliador: '+esc(r.evaluator_name||'Não informado')+' · Nota: '+esc(r.result?.complete?r.result.final??'Pendente':'Pendente')+'</p><small>'+esc(date(r.created_at))+' · revisão '+esc(r.revision)+'</small>'+
     '<details><summary>Critérios e evidências registrados</summary>'+list(r.payload?.scores).map(sc=>'<p style="overflow-wrap:anywhere"><b>'+esc(list(r.method?.criteria).find(c=>c.id===sc.id)?.name||sc.id)+'</b> · '+esc(sc.value??'Pendente')+'<br>'+esc(sc.justification||'')+'<br>'+esc(sc.evidence||'')+'</p>').join('')+'</details></section>').join('')||'<p>Nenhuma avaliação DISEC registrada.</p>')+
+   (record?'<h3>Comentários internos</h3>'+(list(record.comments).map(c=>'<p style="overflow-wrap:anywhere"><strong>'+esc(c.actor_name||'Equipe')+'</strong> · '+esc(date(c.created_at))+'<br>'+esc(c.body)+'</p>').join('')||'<p>Nenhum comentário.</p>')+'<h3>Alertas da análise</h3>'+(list(record.flags).map(f=>'<p style="overflow-wrap:anywhere"><strong>'+esc(f.title)+'</strong> · '+esc(f.severity)+' · '+(f.resolved?'Resolvido':'Aberto')+(f.resolution?'<br>'+esc(f.resolution):'')+'</p>').join('')||'<p>Nenhum alerta registrado.</p>'):'')+
    (revisionData?'<h3>Histórico de reavaliações</h3>'+(list(revisionData.items).map(r=>'<p style="overflow-wrap:anywhere"><strong>'+esc(({REQUESTED:'Solicitada',AUTHORIZED:'Autorizada',REJECTED:'Recusada',COMPLETED:'Encerrada'})[r.state]||r.state)+'</strong> · '+esc(date(r.created_at))+'<br>'+esc(r.reason||'')+'</p>').join('')||'<p>Nenhuma solicitação registrada.</p>'):'')+
    (options?identityField('Operação disponível',identitySelect('operation',options)):'<p>Nenhuma alteração disponível para seu perfil ou estado da análise.</p>');
   identityDialog('Central de Análises · '+company.n,html,async values=>{
@@ -370,6 +396,7 @@ async function openAnalysisReal(company){
    if(!options)return false;
    const revOp=revOps.find(x=>x.key===op);
    if(revOp){setTimeout(()=>openRevisionAction(company,revOp),100);return false;}
+   if(recordOps.includes(op)){setTimeout(()=>openAnalysisRecordAction(record,op),100);return false;}
    if(!ops.includes(op))throw Error('Operação não autorizada.');
    if(op==='triage'){setTimeout(()=>openTriage(company),100);return false;}
    if(op==='assign'){setTimeout(()=>analysisAssign(company),100);return false;}
