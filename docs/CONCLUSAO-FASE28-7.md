@@ -83,3 +83,20 @@ A execução [45464580992](https://github.com/LauanSilvaMr/AnaliseEmpresa/action
 O HTML integrado realmente usa `form#adtis-live-login`, rótulo `Usuário ou e-mail` e botão `Entrar no sistema`, enquanto a jornada automatizada ainda usa seletores da interface pré-ZIP (`form.auth-form`, `Entrar` e controles posteriores do antigo alternador de contas). O commit [e73b4f0](https://github.com/LauanSilvaMr/AnaliseEmpresa/commit/e73b4f0bb1276377fcfa15cf9d2c6d84f5fd68d1) atualiza **somente a etapa de login** e conserva as asserções posteriores de alternância de contas, permissões, cadastros e navegação para evitar falso positivo. A execução CI desse commit deve ser examinada separadamente. Não substituir testes reais por asserts triviais, não pular a jornada, não conceder acesso artificial.
 
 **Implicação para a continuidade:** a integração funcional/visual da interface de gerenciamento de contas da aplicação ZIP, inclusive controles de sessão por aba, logout e acesso contextual à Gestão de Pessoas, requer auditoria contra os contratos HTTP já existentes e eventual implementação, sem descaracterizar o layout. A fase 28.8 não foi iniciada. Este documento não certifica a fase 28.7.
+
+### Retomada do bloqueio de sessões do frontend ZIP — 24/11/2026
+
+Foi identificado no HEAD e no CI um segundo desacoplamento entre as APIs e a interface ZIP: o backend `server/auth.mjs` já distingue o cookie HttpOnly pela seleção `X-ADTIS-Account`, mas o frontend integrado ainda não exibia seleção de contas por aba nem operação de logout. A jornada Playwright usava botões da interface anterior, indisponíveis no layout ZIP atual.
+
+Correções incrementais registradas exclusivamente na branch `feat/adtis-v2-functional-completion-superpowers`:
+
+- [b8ed90bf](https://github.com/LauanSilvaMr/AnaliseEmpresa/commit/b8ed90bfc4aedc49e7f82a6d5781b7e3aa19bd8a) — controles de contas e logout na interface ZIP, seleção opaca por aba no `sessionStorage`, contas enumeradas pela API, login adicional em slot novo, mantendo cookies HttpOnly e validação do servidor.
+- [04b11ace](https://github.com/LauanSilvaMr/AnaliseEmpresa/commit/04b11acea54cda3fd669a781de8da446ce235826) — adequação da primeira navegação Playwright ao link real de Gestão de Pessoas e ao `iframe` existente, sem trocar o layout aprovado.
+- [fd317b97](https://github.com/LauanSilvaMr/AnaliseEmpresa/commit/fd317b972abfd00a81a7e947de15b7fc4534b370) — inclusão de `sessionStorage` no ambiente simulado dos testes Node VM do adaptador, após constatação de três falhas `ReferenceError: sessionStorage is not defined` no job Node.
+- [b2e8e5fb](https://github.com/LauanSilvaMr/AnaliseEmpresa/commit/b2e8e5fb9dbaee3036d05be6169461464dab6100) — preservação do cabeçalho da conta selecionada também ao serializar corpos JSON em operações de escrita.
+
+**Evidência de CI no HEAD b2e8e5fb:** execuções [45467513868](https://github.com/LauanSilvaMr/AnaliseEmpresa/actions/runs/45467513868) e [45467517673](https://github.com/LauanSilvaMr/AnaliseEmpresa/actions/runs/45467517673). No momento desta anotação, os quatro jobs de API, PostgreSQL 16, confirmação e autorização PostgreSQL, e frontend ZIP aprovaram; **a jornada funcional e o frontend com API real permaneciam em execução**, portanto a fase ainda **não está homologada**.
+
+A auditoria também identificou diferenças relevantes ainda não comprovadas: asserções Playwright posteriores à navegação antiga continuam a exigir seções/controles que precisam ser avaliados no novo frontend; a entrega e isolamento entre abas devem ser exercitados no navegador com autenticação real, inclusive reload, logout e permissões; a área de gestão de pessoas está dentro de um `iframe`, exigindo inspeção contextual. Não suprimir cobertura ou aprovar manualmente sem testes. Cenários exploratórios de 25 mil/50 mil empresas seguem limitados por armazenamento descartável temporário, conforme anotação anterior.
+
+**Gate da fase 28.8:** não iniciado, pois falta homologar integralmente 28.7 com os seis jobs no HEAD final, validação de UX/acessibilidade e rastreabilidade dos requisitos.
