@@ -17,6 +17,37 @@ export function opportunityFilters(url){
 // current company context, permissions and portfolio scope in PostgreSQL.
 export async function handleCompanyRelationships({ path, req, res, actor, reply, bodyOf, requestId }) {
   if (!actor.v2) return false;
+  const strategic=path.match(/^\/api\/workflow\/startups\/([a-f0-9-]{36})\/(intelligence)(?:\/([a-f0-9-]{36}))?$|^\/api\/workflow\/startups\/([a-f0-9-]{36})\/opportunities\/([a-f0-9-]{36})\/details$/);
+  if(strategic){
+    const sid=strategic[1]||strategic[4],id=strategic[3]||strategic[5]||null,details=Boolean(strategic[4]);
+    if(req.method==='GET'&&!id&&!details){
+      const result=await transaction(actor,async c=>(await c.query('SELECT workflow.company_intelligence($1) result',[sid])).rows[0].result);
+      reply(res,200,result);return true;
+    }
+    insist(req.method==='POST',405,'METHOD_NOT_ALLOWED','Método não permitido.');
+    const body=await bodyOf(req);
+    const keys=details?['title','partner','description','category','priority','dueOn','objective','nextAction','result','revision','reason']:['kind','category','title','description','source','priority','state','assessment','dueOn','opportunityId','evidenceId','trlLevel','methodVersion','result','revision','reason'];
+    shape(body,keys);
+    const bounded=(v,max,min=0)=>typeof v==='string'&&v.trim().length>=min&&v.length<=max;
+    const uuid=v=>v==null||v===''||typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v);
+    insist(bounded(body.title,180,3)&&bounded(body.category,140,1)&&priorities.includes(body.priority)&&
+      (body.dueOn==null||body.dueOn===''||validOpportunityDate(body.dueOn))&&
+      ['description','result','objective','nextAction','source','methodVersion','partner'].every(k=>body[k]===undefined||bounded(body[k],k==='partner'||k==='methodVersion'?140:2000))&&
+      (!id||(Number.isSafeInteger(body.revision)&&body.revision>0&&bounded(body.reason,1000,8))),
+      422,'INVALID_INTELLIGENCE','Confira os campos e a revisão.');
+    if(details)insist(categories.includes(body.category),422,'INVALID_OPPORTUNITY','Categoria inválida.');
+    else insist(['NEED','POTENTIAL','PARTNER','TRL'].includes(body.kind)&&bounded(body.source,2000,3)&&['DECLARED','ANALYZED','VALIDATED'].includes(body.assessment)&&
+      ['OPEN','CONTACT','NEGOTIATION','FORMALIZED','RESOLVED','CLOSED'].includes(body.state)&&uuid(body.opportunityId)&&uuid(body.evidenceId)&&
+      (body.kind!=='TRL'||(Number.isInteger(body.trlLevel)&&body.trlLevel>=1&&body.trlLevel<=9&&bounded(body.methodVersion,140,1)))&&
+      (body.assessment!=='VALIDATED'||Boolean(body.evidenceId)),
+      422,'INVALID_INTELLIGENCE','Informe origem, estado e evidência quando validado.');
+    const response=await mutation(actor,req.method+' '+path,req.headers['idempotency-key'],body,requestId,async c=>{
+      const name=details?'edit_opportunity_details':'save_company_intelligence';
+      const result=(await c.query('SELECT workflow.'+name+'($1,$2,$3::jsonb,$4) result',[sid,id,JSON.stringify(body),requestId])).rows[0].result;
+      return {status:id?200:201,data:result};
+    });
+    reply(res,response.status,response.data,response.replayed?{'Idempotency-Replayed':'true'}:{});return true;
+  }
   const match = path.match(/^\/api\/workflow\/startups\/([a-f0-9-]{36})\/(messages|opportunities|engagement)(?:\/([a-f0-9-]{36})\/state)?$/i);
   if (!match) return false;
   const [, startupId, kind, opportunityId] = match;

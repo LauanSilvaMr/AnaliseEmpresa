@@ -45,5 +45,6 @@ export const migrationNames = [
   "044_document_renewal",
   "045_document_replay_indexes",
   "046_opportunity_intelligence",
+  "047_strategic_intelligence",
 ];
 export const latestMigration = migrationNames.length;

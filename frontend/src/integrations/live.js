@@ -2038,7 +2038,7 @@ function intelligenceRelationships(engagement,opportunities){
  const seen=new Set(),stages=['IDENTIFIED','CONTACT','NEGOTIATION','WON','LOST'];
  const items=Array.isArray(opportunities?.items)?opportunities.items.filter(o=>{
   if(!o?.id||seen.has(o.id))return false;seen.add(o.id);return true;
- }).map(o=>({id:o.id,title:typeof o.title==='string'&&o.title.trim()||'Oportunidade sem título',partner:typeof o.partner==='string'?o.partner:'',stage:stages.includes(o.stage)?o.stage:null,category:o.category,priority:o.priority,description:typeof o.description==='string'?o.description:'',revision:Number.isSafeInteger(o.revision)?o.revision:null,history:list(o.history),dueOn:typeof o.due_on==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(o.due_on)&&Number.isFinite(Date.parse(o.due_on))&&new Date(o.due_on).toISOString().slice(0,10)===o.due_on?o.due_on:null})):null;
+ }).map(o=>({id:o.id,title:typeof o.title==='string'&&o.title.trim()||'Oportunidade sem título',partner:typeof o.partner==='string'?o.partner:'',stage:stages.includes(o.stage)?o.stage:null,category:o.category,priority:o.priority,description:typeof o.description==='string'?o.description:'',objective:o.objective||'',nextAction:o.next_action||'',result:o.result||'',revision:Number.isSafeInteger(o.revision)?o.revision:null,history:list(o.history),dueOn:typeof o.due_on==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(o.due_on)&&Number.isFinite(Date.parse(o.due_on))&&new Date(o.due_on).toISOString().slice(0,10)===o.due_on?o.due_on:null})):null;
  return {metrics,opportunities:items,opportunityMetrics:opportunities?.metrics??null,nextOffset:opportunities?.nextOffset??null,offset:opportunities?.offset??0,filteredCount:opportunities?.filteredCount??null};
 }
 function openIntelligenceCenter(){
@@ -2067,9 +2067,9 @@ function openIntelligenceCenter(){
   trigger.disabled=true;host.replaceChildren(node('p','Consultando relacionamento empresarial…'));
   const base='/api/workflow/startups/'+encodeURIComponent(r.id);
   try{
-   const params=new URLSearchParams(filters);const results=await Promise.allSettled(['engagement','opportunities?'+params].map(k=>request(base+'/'+k,{signal:ac.signal})));
+   const params=new URLSearchParams(filters);const results=await Promise.allSettled(['engagement','opportunities?'+params,'intelligence',...(intelligenceAccess(session,'document.read',r.id)?['documents?documentState=APPROVED']:[])].map(k=>request(base+'/'+k,{signal:ac.signal})));
    if(closed||ac.signal.aborted||!host.isConnected)return;
-   const data=intelligenceRelationships(...results.map(x=>x.status==='fulfilled'?x.value:null));
+   const data=intelligenceRelationships(...results.map(x=>x.status==='fulfilled'?x.value:null));const strategy=results[2].status==='fulfilled'?results[2].value:null;const documents=results[3]?.status==='fulfilled'?list(results[3].value.items):[];
    host.replaceChildren();
    const labels={openTasks:'Tarefas abertas',completedTasks:'Tarefas concluídas',overdueTasks:'Tarefas vencidas',messages30:'Mensagens registradas (30 dias)',interactions30:'Interações registradas (30 dias)',meetings30:'Reuniões concluídas registradas (30 dias)',activeOpportunities:'Oportunidades ativas'};
    host.append(node('h4','Engajamento registrado'));
@@ -2096,10 +2096,46 @@ function openIntelligenceCenter(){
    }
    if(data.opportunities===null)host.append(node('p','Oportunidades indisponíveis ou sem autorização.'));
    else if(!data.opportunities.length)host.append(node('p','Nenhuma oportunidade registrada para estes filtros.'));
-   else for(const o of data.opportunities){const a=node('article');a.style.cssText='border-top:1px solid #e1eae6;padding:12px 0;overflow-wrap:anywhere';a.append(node('h5',o.title),node('p',[stages[o.stage]||'Etapa não informada',categories[o.category]||'Não classificada',priorities[o.priority]?'Prioridade '+priorities[o.priority]:'',o.partner,o.dueOn?'Prazo '+o.dueOn.split('-').reverse().join('/'):'Sem prazo'].filter(Boolean).join(' · ')));if(o.description)a.append(node('p',o.description));for(const e of o.history)a.append(node('p',(stages[e.before]||e.before)+' → '+(stages[e.after]||e.after)+' · '+e.reason+' · '+(e.at?new Date(e.at).toLocaleString('pt-BR'):'Data não informada')));
+   else for(const o of data.opportunities){const a=node('article');a.style.cssText='border-top:1px solid #e1eae6;padding:12px 0;overflow-wrap:anywhere';a.append(node('h5',o.title),node('p',[stages[o.stage]||'Etapa não informada',categories[o.category]||'Não classificada',priorities[o.priority]?'Prioridade '+priorities[o.priority]:'',o.partner,o.dueOn?'Prazo '+o.dueOn.split('-').reverse().join('/'):'Sem prazo'].filter(Boolean).join(' · ')));if(o.description)a.append(node('p',o.description));if(o.nextAction)a.append(node('p','Próxima ação: '+o.nextAction));if(o.objective)a.append(node('p','Objetivo: '+o.objective));if(o.result)a.append(node('p','Resultado: '+o.result));for(const e of o.history)a.append(node('p',(stages[e.before]||e.before)+' → '+(stages[e.after]||e.after)+' · '+e.reason+' · '+(e.at?new Date(e.at).toLocaleString('pt-BR'):'Data não informada')));
     if(canManage&&o.revision&&o.stage&&!['WON','LOST'].includes(o.stage)){const editor=node('div');a.append(btn('Alterar etapa',()=>{if(editor.childElementCount){editor.replaceChildren();return;}const f=form('Alteração da etapa',editor);const options=Object.fromEntries(Object.entries(stages).filter(([v])=>v!==o.stage));field(f,'Nova etapa','stage',options,Object.keys(options)[0]);field(f,'Justificativa','reason',null,'','text',1000).required=true;submit(f,'Salvar etapa',body=>request(base+'/opportunities/'+encodeURIComponent(o.id)+'/state',{method:'POST',body:{...body,revision:o.revision}}));}),editor);}
+    if(canManage&&o.revision&&o.stage&&!['WON','LOST'].includes(o.stage)){const editor=node('div');a.append(btn('Editar oportunidade',()=>{if(editor.childElementCount){editor.replaceChildren();return;}const f=form('Editar detalhes',editor);field(f,'Título','title',null,o.title,'text',180);field(f,'Parceiro','partner',null,o.partner,'text',140);field(f,'Categoria','category',categories,o.category||'UNCLASSIFIED');field(f,'Prioridade','priority',priorities,o.priority||'NORMAL');field(f,'Prazo','dueOn',null,o.dueOn||'','date');field(f,'Descrição','description',null,o.description,'text',2000);field(f,'Objetivo','objective',null,o.objective,'text',2000);field(f,'Próxima ação','nextAction',null,o.nextAction,'text',2000);field(f,'Resultado','result',null,o.result,'text',2000);field(f,'Motivo da edição','reason',null,'','text',1000).required=true;submit(f,'Salvar detalhes',body=>request(base+'/opportunities/'+encodeURIComponent(o.id)+'/details',{method:'POST',body:{...body,revision:o.revision}}));}),editor);}
     host.append(a);}
    if(data.opportunities!==null){const nav=group();if(data.offset>0)nav.append(btn('Página anterior',()=>loadRelationships(r,host,trigger,{...filters,offset:Math.max(0,data.offset-100)})));nav.append(node('span','Página '+(Math.floor(data.offset/100)+1)+' · '+(data.filteredCount??data.opportunities.length)+' resultado(s)'));if(Number.isSafeInteger(data.nextOffset))nav.append(btn('Próxima página',()=>loadRelationships(r,host,trigger,{...filters,offset:data.nextOffset})));host.append(nav);}
+   host.append(node('h4','Necessidades, potencialidades, parcerias e TRL'));
+   if(!strategy||!Array.isArray(strategy.items))host.append(node('p','Registros estratégicos indisponíveis ou sem autorização.'));
+   else{
+    const kinds={NEED:'Necessidade',POTENTIAL:'Potencialidade',PARTNER:'Parceria',TRL:'TRL'};
+    const states={OPEN:'Em aberto / potencial',CONTACT:'Contato',NEGOTIATION:'Negociação',FORMALIZED:'Formalizada',RESOLVED:'Resolvida',CLOSED:'Encerrada'};
+    const assessments={DECLARED:'Declarada',ANALYZED:'Analisada',VALIDATED:'Validada com evidência'};
+    const m=strategy.metrics||{};host.append(node('p','Necessidades em aberto: '+(m.openNeeds??'—')+' · Resolvidas: '+(m.resolvedNeeds??'—')+' · Parcerias formalizadas: '+(m.formalizedPartners??'—')));
+    host.append(node('p',strategy.trl?'TRL '+strategy.trl.level+' · '+strategy.trl.source+' · Versão '+strategy.trl.version:'TRL: não aferido com evidência autorizada.'));
+    const editor=(parent,o={})=>{
+     const f=form(o.id?'Editar registro estratégico':'Novo registro estratégico',parent);
+     const k=field(f,'Tipo','kind',kinds,o.kind||'NEED');if(o.id)k.disabled=true;
+     field(f,'Título','title',null,o.title||'','text',180).required=true;
+     field(f,'Categoria ou área','category',null,o.category||'','text',140).required=true;
+     field(f,'Descrição','description',null,o.description||'','text',2000);
+     field(f,'Origem','source',null,o.source||'','text',2000).required=true;
+     field(f,'Prioridade','priority',priorities,o.priority||'NORMAL');
+     const state=field(f,'Situação','state',states,o.state||'OPEN');
+     field(f,'Validação','assessment',assessments,o.assessment||'DECLARED');
+     field(f,'Prazo','dueOn',null,o.due_on||'','date');
+     const linked={'':'Sem vínculo',...Object.fromEntries((data.opportunities||[]).map(x=>[x.id,x.title]))};if(o.opportunity_id&&!linked[o.opportunity_id])linked[o.opportunity_id]='Vínculo existente';
+     field(f,'Oportunidade vinculada','opportunityId',linked,o.opportunity_id||'');
+     const evidence={'':'Sem documento',...Object.fromEntries(documents.map(x=>[x.id,x.title]))};if(o.evidence_id&&!evidence[o.evidence_id])evidence[o.evidence_id]='Documento vinculado';
+     field(f,'Documento aprovado','evidenceId',evidence,o.evidence_id||'');
+     const level=field(f,'Nível TRL (1 a 9)','trlLevel',null,o.trl_level??'','number');level.min='1';level.max='9';
+     const version=field(f,'Versão da metodologia TRL','methodVersion',null,o.method_version||'','text',140);
+     const configure=()=>{const old=state.value;state.replaceChildren();for(const v of (k.value==='PARTNER'?['OPEN','CONTACT','NEGOTIATION','FORMALIZED','CLOSED']:['OPEN','RESOLVED','CLOSED']))opt(state,v,states[v]);if([...state.options].some(x=>x.value===old))state.value=old;for(const el of [level,version]){el.disabled=k.value!=='TRL';el.parentElement.hidden=el.disabled;}};
+     k.onchange=configure;configure();
+     field(f,'Resultado','result',null,o.result||'','text',2000);
+     if(o.id)field(f,'Justificativa','reason',null,'','text',1000).required=true;
+     submit(f,'Salvar registro estratégico',body=>{body.kind=o.kind||body.kind;if(body.kind==='TRL')body.trlLevel=Number(body.trlLevel);else delete body.trlLevel;if(o.id)body.revision=o.revision;return request(base+'/intelligence'+(o.id?'/'+encodeURIComponent(o.id):''),{method:'POST',body});});
+    };
+    if(canManage){const holder=node('div');host.append(btn('Registrar registro estratégico',()=>{if(holder.childElementCount)holder.replaceChildren();else editor(holder);}),holder);}
+    for(const o of strategy.items){const a=node('article');a.style.cssText='padding:12px 0;border-top:1px solid #e1eae6';a.append(node('h5',o.title),node('p',[kinds[o.kind],o.category,states[o.state],assessments[o.assessment],priorities[o.priority]].filter(Boolean).join(' · ')),node('p','Origem: '+o.source));if(o.description)a.append(node('p',o.description));if(o.result)a.append(node('p','Resultado: '+o.result));for(const e of list(o.history))a.append(node('p',e.reason+' · '+e.actor+' · '+new Date(e.at).toLocaleString('pt-BR')));if(canManage&&!['RESOLVED','CLOSED','FORMALIZED'].includes(o.state)){const holder=node('div');a.append(btn('Editar registro estratégico',()=>{if(holder.childElementCount)holder.replaceChildren();else editor(holder,o);}),holder);}host.append(a);}
+    if(strategy.metrics?.total>strategy.items.length)host.append(node('p','Exibindo 100 registros recentes; indicadores abrangem todo o histórico.'));
+   }
    host.append(node('p','Indicadores calculados no histórico autorizado, não uma nova nota DISEC. O radar orienta a decisão humana; não cria oportunidades automaticamente.'));
    trigger.textContent='Atualizar relacionamento';
   }finally{if(!closed&&host.isConnected){trigger.disabled=false;if(ac.signal.aborted)host.replaceChildren(node('p','Consulta interrompida. Atualize para consultar novamente.'));}if(detailController===ac)detailController=null;}

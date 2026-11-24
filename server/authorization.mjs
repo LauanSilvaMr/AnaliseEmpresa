@@ -3,6 +3,7 @@ import { insist } from "./domain.mjs";
 export function routeContract(route, body = {}) {
   const [method, path] = route.split(" ");
   let m;
+  if((m=path.match(/^\/api\/workflow\/startups\/([a-f0-9-]{36})\/(?:intelligence(?:\/[a-f0-9-]{36})?|opportunities\/[a-f0-9-]{36}\/details)$/)))return {action:method==='POST'?'workflow.manage':'workflow.read',startupId:m[1]};
   // Authenticated per-company communications and commercial opportunities.
   if ((m = path.match(/^\/api\/workflow\/startups\/([a-f0-9-]{36})\/(messages|engagement|opportunities)(?:\/([a-f0-9-]{36})\/state)?$/))) {
     const write = method === 'POST';

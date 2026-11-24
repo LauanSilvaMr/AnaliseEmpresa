@@ -109,7 +109,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: fase28-6-portal-documentos
-          path: docs/testes-isolados/run-*/portal-documentos-*.png
+          path: |
+            docs/testes-isolados/run-*/portal-documentos-*.png
+            docs/testes-isolados/run-*/inteligencia-*.png
           if-no-files-found: warn
           retention-days: 14
 

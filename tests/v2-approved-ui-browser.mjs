@@ -261,6 +261,32 @@ try {
   await intelCompany.getByRole('button',{name:'Filtrar oportunidades',exact:true}).click();
   await intelCompany.getByRole('heading',{name:'Piloto sintético de inteligência',exact:true}).waitFor();
   assert.equal(await intelCompany.getByText(/Oportunidade sintética de integração/).count(),0);
+  await opportunityCard.getByRole('button',{name:'Editar oportunidade',exact:true}).click();
+  const editOpp=opportunityCard.getByRole('form',{name:'Editar detalhes',exact:true});
+  await editOpp.getByLabel('Próxima ação',{exact:true}).fill('Preparar proposta técnica');
+  await editOpp.getByLabel('Motivo da edição',{exact:true}).fill('Atualizar próximo encaminhamento');
+  await editOpp.getByRole('button',{name:'Salvar detalhes',exact:true}).click();
+  await opportunityCard.getByText('Preparar proposta técnica',{exact:false}).waitFor();
+  const intelligencePath='/workflow/startups/'+companyA+'/intelligence';
+  const needBody={kind:'NEED',category:'Validação tecnológica',title:'Necessidade sintética',description:'Testar tecnologia em ambiente controlado',source:'Entrevista sintética',priority:'HIGH',state:'OPEN',assessment:'DECLARED',opportunityId:opportunityRow.id};
+  const needKey=randomUUID();
+  const need=(await ctx.request(intelligencePath,{cookie:recordsSession.cookie,method:'POST',body:needBody,key:needKey,expected:201})).json;
+  const replay=(await ctx.request(intelligencePath,{cookie:recordsSession.cookie,method:'POST',body:needBody,key:needKey,expected:201})).json;assert.equal(replay.id,need.id);
+  await ctx.request(intelligencePath+'/'+need.id,{cookie:recordsSession.cookie,method:'POST',body:{...needBody,revision:1,reason:'Análise técnica de necessidade',assessment:'ANALYZED',state:'RESOLVED',result:'Validação registrada'},expected:200});
+  const report=(await ctx.request(intelligencePath,{cookie:recordsSession.cookie,expected:200})).json;
+  assert.equal(report.items.find(x=>x.id===need.id).state,'RESOLVED');assert.equal(report.items.find(x=>x.id===need.id).history.length,2);
+  assert.equal(report.metrics.resolvedNeeds,1);
+  await ctx.request(intelligencePath+'/'+need.id,{cookie:recordsSession.cookie,method:'POST',body:{...needBody,revision:1,reason:'Revisão antiga inválida'},expected:409});
+  await ctx.request(intelligencePath,{cookie:recordsSession.cookie,method:'POST',body:{kind:'TRL',category:'NASA',title:'TRL inválido',description:'Sem documento comprovado',source:'Teste',priority:'NORMAL',state:'OPEN',assessment:'VALIDATED',trlLevel:3,methodVersion:'1'},expected:422});
+  await intelCompany.getByRole('button',{name:'Atualizar relacionamento',exact:true}).click();
+  await intelCompany.getByText('Necessidade sintética',{exact:true}).waitFor();
+  for(const [width,height] of [[360,800],[390,844],[768,1024],[1024,768],[1366,768],[1440,900],[1920,1080],[2560,1440]]){
+    await recordsPage.setViewportSize({width,height});
+    assert.ok(await intelligence.evaluate(e=>e.scrollWidth<=e.clientWidth+1),'radar fits '+width);
+    await intelligence.screenshot({path:artifactPath('inteligencia-'+width+'x'+height+'.png'),animations:'disabled'});
+  }
+  await recordsPage.setViewportSize({width:1366,height:768});
+  console.log('PASS_INTELLIGENCE_RECORDS: metadata, needs, revision, replay, TRL evidence and viewports');
   console.log('PASS_BROWSER_OPPORTUNITY_MANAGEMENT: classification, priority, deadline, stage history, global metrics and filters');
   console.log('PASS_BROWSER_INTELLIGENCE_RELATIONSHIP: real engagement and opportunity linked to radar');
   await intelligence.getByLabel('Pesquisar',{exact:true}).fill('Empresa sintética portal');
