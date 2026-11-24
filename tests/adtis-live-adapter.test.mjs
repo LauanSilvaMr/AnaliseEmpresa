@@ -7,7 +7,7 @@ const source = await readFile(new URL('../frontend/src/integrations/live.js', im
 const marker = /\nstart\(\);\s*\}\)\(\);\s*$/;
 assert.match(source, marker, 'test harness must not execute the HTTP bootstrap');
 const testSource = source.replace(marker, `
-window.__adtisBridgeTest = { optional, applyRanking, applyPortfolio, blockSyntheticWrites, verticalOf: typeof verticalOf === 'function' ? verticalOf : null, sourcesFor: typeof sourcesFor === 'function' ? sourcesFor : null, emptyReal, projectRegistrations: typeof projectRegistrations === 'function' ? projectRegistrations : null, identityPayload: typeof identityPayload === 'function' ? identityPayload : null, teamChange: typeof teamChange === 'function' ? teamChange : null, loadAccounts: typeof loadAccounts === 'function' ? loadAccounts : null, disecPayload: typeof disecPayload === 'function' ? disecPayload : null, analysisProjection: typeof analysisProjection === 'function' ? analysisProjection : null, analysisOperations: typeof analysisOperations === 'function' ? analysisOperations : null, projectWorkflow: typeof projectWorkflow === 'function' ? projectWorkflow : null, workflowChange: typeof workflowChange === 'function' ? workflowChange : null, projectPublishedHistory: typeof projectPublishedHistory === 'function' ? projectPublishedHistory : null, applyPeople, accountActionRequest, registrationDecision, invitationActionRequest, invitationOperations, searchCompanies, revisionOperations, analysisRecordActions, startupStage, disecHistorySummary };
+window.__adtisBridgeTest = { optional, applyRanking, applyPortfolio, blockSyntheticWrites, verticalOf: typeof verticalOf === 'function' ? verticalOf : null, sourcesFor: typeof sourcesFor === 'function' ? sourcesFor : null, emptyReal, projectRegistrations: typeof projectRegistrations === 'function' ? projectRegistrations : null, identityPayload: typeof identityPayload === 'function' ? identityPayload : null, teamChange: typeof teamChange === 'function' ? teamChange : null, loadAccounts: typeof loadAccounts === 'function' ? loadAccounts : null, disecPayload: typeof disecPayload === 'function' ? disecPayload : null, analysisProjection: typeof analysisProjection === 'function' ? analysisProjection : null, analysisOperations: typeof analysisOperations === 'function' ? analysisOperations : null, projectWorkflow: typeof projectWorkflow === 'function' ? projectWorkflow : null, workflowChange: typeof workflowChange === 'function' ? workflowChange : null, projectPublishedHistory: typeof projectPublishedHistory === 'function' ? projectPublishedHistory : null, applyPeople, accountActionRequest, registrationDecision, invitationActionRequest, invitationOperations, searchCompanies, revisionOperations, analysisRecordActions, startupStage, disecHistorySummary, makeOverview };
 })();`);
 
 function bridge({ status = 200, pathname = '/', onEvent } = {}) {
@@ -482,4 +482,21 @@ test('histórico DISEC mostra pendências, precisão versionada e publicação s
  assert.equal(f({...row,approved_at:'2026-01-02',published_at:'2026-01-03'}).state,'Publicada');
  assert.equal(f({...row,result:{complete:true,final:0.1+0.2}}).score,'0,30');
  assert.equal(f({...row,method:{decimals:0}}).score,'59');
+});
+
+test('visão geral consolida uma publicação real por empresa, separada das reavaliações e da versão histórica',()=>{
+ const {api}=bridge();
+ const companies=[{"id":"a","name":"Empresa A","state":"EM_AUDITORIA","currentAnalysisState":"EM_AUDITORIA","publicationStatus":"NOT_PUBLISHED","disecPublished":{"evaluationId":"a1","methodVersion":1,"publishedAt":"2026-10-12","currentAnalysis":false,"result":{"complete":true,"final":60,"notes":{"maturity":60,"alignment":60,"readiness":60},"status":"Converter"}}},{"id":"b","name":"Empresa B","state":"PUBLICADA","currentAnalysisState":"PUBLICADA","publicationStatus":"PUBLISHED","disecPublished":{"evaluationId":"b1","methodVersion":2,"publishedAt":"2026-11-12","currentAnalysis":false,"result":{"complete":true,"final":80,"notes":{"maturity":80,"alignment":80,"readiness":80},"status":"Converter"}}},{"id":"c","name":"Empresa C","state":"EM_TRIAGEM","currentAnalysisState":"EM_TRIAGEM","publicationStatus":"NOT_PUBLISHED","disecPublished":null}];
+ const ranking=[{"startupId":"a","evaluationId":"a1","resultStatus":"PUBLISHED","score":60,"route":"Converter","publicationAt":"2026-10-12","methodVersion":1},{"startupId":"a","evaluationId":"a-old","resultStatus":"PUBLISHED","score":99,"route":"Converter","publicationAt":"2026-09-10","methodVersion":0},{"startupId":"b","evaluationId":"b1","resultStatus":"IN_REVIEW","score":95,"methodVersion":2},{"startupId":"c","resultStatus":"INCOMPLETE","score":null}];
+ const metrics={"published":2,"inProgress":2,"evaluation":{"average":99,"points":[{"index":99,"approvedAt":"2026-11-11"}],"dimensions":[{"name":"Maturidade","index":99}]}};
+ const data=api.makeOverview(companies,metrics,ranking);
+ assert.deepEqual(Array.from(data.ranking,r=>r.startupId),['b','a']);
+ assert.equal(data.indicadores.publicadas,2);assert.equal(data.indicadores.indiceMedio.valor,70);
+ assert.deepEqual(Array.from(data.serie,r=>r.media),[60,80]);
+ assert.deepEqual(Array.from(data.dimensoes,r=>r.valor),[70,70,70]);
+ assert.equal(data.trilhaSerie.reduce((sum,row)=>sum+row.valores.converter,0),2);
+ assert.equal(api.analysisProjection(companies[0],0).nota,null);
+ assert.equal(api.analysisProjection(companies[1],1).nota,80);
+ assert.equal(api.makeOverview([],null,[]).indicadores.indiceMedio.valor,null);
+ assert.equal(api.makeOverview(companies,metrics,[ranking[0]]).ranking.length,1);
 });

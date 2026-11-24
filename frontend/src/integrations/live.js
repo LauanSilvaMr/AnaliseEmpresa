@@ -13,7 +13,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const date=v=>v?String(v).slice(0,10):'';
 const number=v=>v===null||v===undefined||!Number.isFinite(Number(v))?null:Number(v);
 const list=v=>Array.isArray(v)?v:[];
-const isPublished=v=>v?.disecPublished?.result?.complete===true && number(v.disecPublished.result.final)!==null;
+const isPublished=v=>v?.disecPublished?.result?.complete===true && typeof v.disecPublished.result.final==='number' && Number.isFinite(v.disecPublished.result.final) && v.disecPublished.result.final>=0 && v.disecPublished.result.final<=100;
 const status=s=>s==='PUBLICADA'?'Publicada':s==='EM_REVISAO'?'Em revisão':s==='EM_AUDITORIA'?'Em análise':s==='EM_TRIAGEM'?'Triagem':s==='CONCLUIDA'?'Aguardando publicação':'Sem avaliação';
 function label(message,type='info'){
  if(!root)return;
@@ -88,9 +88,10 @@ function sourcesFor(view){
 }
 const n=v=>number(v)??0;
 function approved(r){return r?.resultStatus==='PUBLISHED' && number(r.score)!==null;}
-function publishedRows(rows,companies){
- if(Array.isArray(rows))return rows.filter(approved);
- return companies.filter(isPublished).map(s=>({
+function publishedRows(companies){
+ // The company projection carries the last actually published snapshot, even during re-evaluation.
+ const unique=new Map(companies.filter(isPublished).map(s=>[s.id,s]));
+ return [...unique.values()].map(s=>({
   startupId:s.id,name:s.name,sector:s.sector,city:s.city,
   score:s.disecPublished.result.final,
   pillars:s.disecPublished.result.notes,route:s.disecPublished.result.status,
@@ -99,10 +100,11 @@ function publishedRows(rows,companies){
  }));
 }
 function makeOverview(companies,metrics,ranked){
- const pub=publishedRows(ranked,companies), points=list(metrics?.evaluation?.points);
+ const pub=publishedRows(companies);
+ const rankingScope=Array.isArray(ranked)?new Set(ranked.map(r=>r.startupId)):null;
  const months=new Map();
- for(const p of points){
-  const month=date(p.approvedAt||p.updatedAt).slice(0,7),val=number(p.index);
+ for(const p of pub){
+  const month=date(p.publicationAt).slice(0,7),val=number(p.score);
   if(month.length===7 && val!==null){if(!months.has(month))months.set(month,[]);months.get(month).push(val);}
  }
  let previous=null;
@@ -112,9 +114,10 @@ function makeOverview(companies,metrics,ranked){
   const result={mes,media:mean,p25:sorted[Math.floor((sorted.length-1)*.25)],p75:sorted[Math.floor((sorted.length-1)*.75)],anterior:previous??mean};
   previous=mean;return result;
  });
- const dim=list(metrics?.evaluation?.dimensions).filter(d=>number(d.index)!==null).map((d,i)=>({
-  id:String(d.name||i).toLowerCase(),nome:d.name||'Dimensão',valor:Number(d.index)
- }));
+ const dim=[['maturity','Maturidade'],['alignment','Alinhamento ao DISEC'],['readiness','Prontidão']].flatMap(([id,nome])=>{
+  const values=pub.map(r=>r.pillars?.[id]).filter(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=100);
+  return values.length?[{id,nome,valor:values.reduce((a,b)=>a+b,0)/values.length}]:[];
+ });
  const trailNames=['Converter','Desenvolver','Conectar','Nutrir'];
  const trailColors=['#14574b','#2f9b83','#8fdcc6','#e0a63f'];
  const trilhas=trailNames.map((nome,i)=>({id:nome.toLowerCase(),nome,cor:trailColors[i]}));
@@ -130,15 +133,15 @@ function makeOverview(companies,metrics,ranked){
   .map(([mes,val])=>({mes,valores:val}));
  const pend=companies.flatMap(s=>list(s.pendingItems)
   .filter(p=>p.type==='APPROVAL').map(p=>({id:p.id,startup:s.name,concluidaEm:s.date})));
- const ranking=pub.slice().sort((a,b)=>n(b.score)-n(a.score)).slice(0,8).map(r=>({
+ const ranking=pub.filter(r=>!rankingScope||rankingScope.has(r.startupId)).sort((a,b)=>n(b.score)-n(a.score)).slice(0,8).map(r=>({
   startupId:r.startupId,nome:r.name,indice:Number(r.score),variacao6m:null,
   trilhaId:(r.route||'').toLowerCase()
  }));
  return {
   versao:'1.0',meta:70,indicadores:{
    startups:{valor:companies.length,variacao:null},emAnalise:n(metrics?.inProgress),
-   publicadas:n(metrics?.published),metaPublicadas:null,
-   indiceMedio:{valor:number(metrics?.evaluation?.average),variacao:null}
+   publicadas:pub.length,metaPublicadas:null,
+   indiceMedio:{valor:pub.length?pub.reduce((sum,r)=>sum+r.score,0)/pub.length:null,variacao:null}
   },
   serie,trilhas,trilhaSerie,dimensoes:dim,etapas:[],avaliacoesPendentes:pend,ranking,
   atividades:companies.filter(c=>date(c.date)).sort((a,b)=>date(b.date).localeCompare(date(a.date))).slice(0,6)
@@ -209,9 +212,9 @@ function startupStage(value){
 
 function analysisProjection(s,i){
  const analysisState=s.currentAnalysisState||s.evaluationStatus||null;
- const pub=s.publicationStatus==='PUBLISHED'||s.disecPublished?.currentAnalysis===true;
+ const pub=s.publicationStatus==='PUBLISHED'||(!s.publicationStatus&&s.disecPublished?.currentAnalysis===true);
  const progress=pub?3:({EM_TRIAGEM:0,EM_AUDITORIA:1,EM_REVISAO:2,CONCLUIDA:2,PUBLICADA:3})[analysisState]??0;
- const score=isPublished(s)?Number(s.disecPublished.result.final):null;
+ const score=pub&&isPublished(s)?s.disecPublished.result.final:null;
  const assignedTo=s.assignedTo||null;
  return {id:i,realId:s.id,analysisId:s.analysisId||null,analysisState,assignedTo,
   publicationStatus:s.publicationStatus||'NOT_PUBLISHED',currentEvaluationId:s.currentEvaluationId||null,
