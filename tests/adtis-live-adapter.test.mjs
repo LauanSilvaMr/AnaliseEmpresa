@@ -724,3 +724,12 @@ test('portfolio refresh preserves selected authorized company and tab instead of
  api.applyPortfolio([{id:'b',name:'Empresa B'}]);
  assert.equal(reset,1);assert.equal(state.state.selectedId,null);
 });
+
+test('portfolio bootstrap handles malformed deep links without aborting the initial screen',async()=>{
+ const code=await readFile(new URL('../frontend/src/panels/acompanhamento-360/scripts/acompanhamento.js',import.meta.url),'utf8');
+ const fragment=code.split('\n').find(line=>line.startsWith("if(location.hash.startsWith('#empresa/'))"));
+ assert.ok(fragment);
+ let general=0,opened=0;
+ new Script(fragment).runInContext(createContext({location:{hash:'#empresa/%ZZ'},company:()=>null,openCompany:()=>opened++,renderGeneral:()=>general++}));
+ assert.equal(general,1);assert.equal(opened,0);
+});
