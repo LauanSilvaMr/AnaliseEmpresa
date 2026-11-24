@@ -20,6 +20,32 @@ const root = resolve(import.meta.dirname, "..");
 process.chdir(root);
 const envPath = resolve(".env.local"),
   dir = resolve(".local/certs");
+// Inspect the fixed Docker resources BEFORE generating any credentials or certificates.
+const localDockerEnv = { ...process.env };
+for (const key of ["DOCKER_HOST","DOCKER_CONTEXT","DOCKER_TLS","DOCKER_TLS_VERIFY","DOCKER_CERT_PATH"])
+  delete localDockerEnv[key];
+const inspectLocal = (args) => execFileSync("docker", ["--host=unix:///var/run/docker.sock", ...args], {
+  env: localDockerEnv, encoding: "utf8", stdio: ["ignore","pipe","pipe"],
+});
+const existing = inspectLocal(["container","ls","-a","--filter","name=^/adtis-postgres$","--format","{{.Names}}"])
+  .trim().split(/\r?\n/).includes("adtis-postgres");
+function refuse(message) { throw Error("LOCAL_DB_REFUSED: " + message); }
+if (existing) {
+  const info = JSON.parse(inspectLocal(["container","inspect","adtis-postgres"]))[0];
+  const mounts = info.Mounts || [];
+  const binds = info.HostConfig?.PortBindings?.["5432/tcp"];
+  if (info.Name !== "/adtis-postgres" || info.Config?.Image !== "postgres:16-bookworm" ||
+      binds?.length !== 1 || binds[0].HostIp !== "127.0.0.1" || binds[0].HostPort !== "55432" ||
+      !mounts.some(m => m.Type === "bind" && m.Source === dir && m.Destination === "/run/dev-certs") ||
+      !mounts.some(m => m.Type === "volume" && m.Name === "adtis_pgdata" && m.Destination === "/var/lib/postgresql/data"))
+    refuse("contêiner existente pertence a outra instalação ou configuração. Use a configuração original; não remova volumes.");
+  if (![envPath, resolve(".local/certs/server.crt"), resolve(".local/certs/server.key")].every(existsSync))
+    refuse("credenciais ou certificados originais ausentes. Restaure a configuração original antes de iniciar.");
+} else {
+  const volumes = inspectLocal(["volume","ls","--filter","name=^adtis_pgdata$","--format","{{.Name}}"]).trim().split(/\r?\n/);
+  if (volumes.includes("adtis_pgdata"))
+    refuse("volume adtis_pgdata já existe sem o contêiner original. Preserve os dados e recupere a configuração antes de iniciar.");
+}
 mkdirSync(dir, { recursive: true });
 if (!existsSync(envPath))
   writeFileSync(
@@ -70,18 +96,7 @@ const docker = (args) =>
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
   });
-let exists = false;
-try {
-  exists =
-    docker([
-      "container",
-      "inspect",
-      "adtis-postgres",
-      "--format",
-      "{{.Name}}",
-    ]).trim() === "/adtis-postgres";
-} catch {}
-if (exists) {
+if (existing) {
   docker(["start", "adtis-postgres"]);
 } else {
   docker([
