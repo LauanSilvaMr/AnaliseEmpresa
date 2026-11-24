@@ -139,6 +139,8 @@ export function routeContract(route, body = {}) {
     return { self: true };
   if (/^POST \/api\/identity\/teams\/[a-f0-9-]{36}\/members$/.test(route))
     return { action: "team.manage" };
+  if (method === "POST" && (m = path.match(/^\/api\/workflow\/documents\/([a-f0-9-]{36})\/renew$/)))
+    return { action: "document.request", resource: { kind: "documents", id: m[1] } };
   if (route === "POST /api/files")
     return {
       action: body.taskId

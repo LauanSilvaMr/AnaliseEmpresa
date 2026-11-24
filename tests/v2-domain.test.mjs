@@ -1,3 +1,4 @@
+import { routeContract as renewalRouteContract } from "../server/authorization.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
@@ -354,3 +355,5 @@ test("enterprise profile rejects forged identity fields, invalid contacts and im
   ])
     assert.throws(() => validateProfilePatch(patch));
 });
+
+test("document renewal route requires scoped document.request",()=>{const id="11111111-1111-4111-8111-111111111111";assert.deepEqual(renewalRouteContract("POST /api/workflow/documents/"+id+"/renew"),{action:"document.request",resource:{kind:"documents",id}});assert.notEqual(renewalRouteContract("GET /api/workflow/documents/"+id+"/renew")?.action,"document.request");assert.notEqual(renewalRouteContract("POST /api/workflow/plans/"+id+"/renew")?.action,"document.request");});

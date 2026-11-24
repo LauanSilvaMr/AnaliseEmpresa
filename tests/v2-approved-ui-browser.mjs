@@ -349,6 +349,21 @@ try {
   await ep.getByText('Concluída',{exact:true}).waitFor();
   assert.equal((await ctx.root.query('SELECT state FROM workflow.task WHERE id=$1',[taskId])).rows[0].state,'DONE');
   console.log('PASS_BROWSER_DOCUMENT_TASK: correction upload, submit and task completion');
+  ctx.tick();
+  const documentPath='/workflow/documents/'+docId;
+  const revision=(await ctx.root.query('SELECT revision FROM workflow.document_request WHERE id=$1',[docId])).rows[0].revision;
+  await ctx.request(documentPath+'/transition',{cookie,method:'POST',expected:200,body:{state:'REVIEWING',revision,reason:'Evidência sintética conferida'}});
+  const validity=new Date(Date.now()+15*86400000).toISOString().slice(0,10);
+  await ctx.request(documentPath+'/transition',{cookie,method:'POST',expected:200,body:{state:'APPROVED',revision:revision+1,reason:'Documento sintético aprovado',validUntil:validity}});
+  const renewalBody={revision:revision+2,reason:'Renovação anual sintética',dueAt:null};
+  const renewed=await ctx.request(documentPath+'/renew',{cookie,method:'POST',expected:201,body:renewalBody});
+  const successor=(await ctx.root.query('SELECT previous_document_id,document_version,state FROM workflow.document_request WHERE id=$1',[renewed.json.id])).rows[0];
+  assert.equal(successor.previous_document_id,docId);assert.equal(successor.document_version,2);assert.equal(successor.state,'REQUESTED');
+  const original=(await ctx.root.query("SELECT state,to_char(valid_until,'YYYY-MM-DD') validity FROM workflow.document_request WHERE id=$1",[docId])).rows[0];
+  assert.equal(original.state,'APPROVED');assert.equal(original.validity,validity);
+  const duplicate=await ctx.request(documentPath+'/renew',{cookie,method:'POST',body:renewalBody});assert.ok(duplicate.response.status>=400&&duplicate.response.status<500);
+  const deniedRenewal=await ctx.request(documentPath+'/renew',{cookie:enterprise.cookie,method:'POST',body:renewalBody});assert.ok([403,404].includes(deniedRenewal.response.status));
+  console.log('PASS_DOCUMENT_RENEWAL: approval, validity, linked successor, duplicate and enterprise denial');
   // Recovery rehearsal of a real synthetic upload, before the disposable storage is removed.
   const attachments=(await ctx.root.query("SELECT object_key,size,sha256,state FROM captacao.attachment WHERE document_request_id=$1",[docId])).rows;
   assert.equal(attachments.length,1);

@@ -23,3 +23,7 @@ Migração 044 cria cadeia de versões por solicitação, com FK, sucessora úni
 ## Correção de homologação — HTTP 429
 
 O job 138442293090 falhou na linha 544 de v2-approved-ui-browser.mjs: o limite global por IP de 240 requisições/minuto foi atingido pelo conjunto de sessões no loopback. O relógio realtime do runtime agora continua avançando naturalmente, mas permite tick de 61 segundos em fronteiras de cenários (chat e onboarding). O código e os limites de produção permanecem inalterados. A verificação isolada executou o código real do limitador, confirmou a recusa na requisição 241 e a abertura da nova janela após tick, com recusa novamente na requisição 241 da nova janela. O resultado do browser completo depende do CI; não se declara a jornada do portal corrigida.
+
+## Revisão de autorização e homologação
+
+Registrada a rota POST de renovação no inventário fechado, com document.request e resolução de escopo pela solicitação original. O teste isolado do contrato reproduziu a ausência e confirmou a nova regra, sem aceitar GET ou renovação de planos. Acrescentado cenário HTTP no browser para aprovação, validade, sucessora, preservação da versão antiga, recusa de duplicação e acesso empresarial. Jornada do portal agora verifica contexto, estado terminal e diagnóstico de HTTP/JavaScript sem mascarar a falha. A causa do timeout ainda não está comprovada. A suíte completa e o novo cenário dependem do CI. Sem alteração em produção.
