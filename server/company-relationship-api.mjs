@@ -1,6 +1,7 @@
 import { transaction, mutation, shape } from './repository.mjs';
 import { insist } from './domain.mjs';
 import { strategicCsv } from '../shared/intelligence-csv.mjs';
+import { workbook } from './xlsx-report.mjs';
 
 const stages=['IDENTIFIED','CONTACT','NEGOTIATION','WON','LOST'];
 const categories=['UNCLASSIFIED','PILOT','PARTNERSHIP','FUNDING','MARKET','TECHNICAL_SUPPORT','OTHER'];
@@ -39,6 +40,7 @@ export async function handleCompanyRelationships({ path, req, res, actor, reply,
       (!stage||(kind==='OPPORTUNITIES'?stages:kind==='METRICS'?[...stages,'OPEN','FORMALIZED','RESOLVED','CLOSED']:['OPEN','CONTACT','NEGOTIATION','FORMALIZED','RESOLVED','CLOSED']).includes(stage))&&
       (kind!=='METRICS'||!q)&&
       (sid||kind==='METRICS'||!stage&&!category&&!priority&&!from&&!to)&&(kind!=='HISTORY'||!stage&&!category&&!priority),400,'INVALID_EXPORT_FILTER','Confira os filtros da exportação.');
+    const format=p.get('format')||'csv';insist(['csv','xlsx'].includes(format),400,'INVALID_EXPORT_FORMAT','Formato de exportação inválido.');
     const metricFilters=kind==='METRICS'?portfolioFilters(req.url):null;
     const result=await transaction(actor,async c=>{
       let rows,headers;
@@ -51,10 +53,13 @@ export async function handleCompanyRelationships({ path, req, res, actor, reply,
       }
       insist(rows.length<=5000,413,'EXPORT_LIMIT','Mais de 5.000 registros. Refine os filtros.');
       const generatedAt=new Date().toISOString(),criteria=JSON.stringify(metricFilters?{kind,...metricFilters}:{kind,query:q,stage,category,priority,from,to,company:sid});
-      const csv=strategicCsv(['Gerado em','Origem','Critérios',...headers],rows.map(row=>[generatedAt,'ADTIS 2.0 / PostgreSQL',criteria,...row]));
+      const columns=['Gerado em','Origem','Critérios',...headers],values=rows.map(row=>[generatedAt,'ADTIS 2.0 / PostgreSQL',criteria,...row]);
+      const csv=strategicCsv(columns,values);
       insist(Buffer.byteLength(csv,'utf8')<=20*1024*1024,413,'EXPORT_LIMIT','Arquivo maior que 20 MiB. Refine os filtros.');
       await c.query("SELECT identity.security_event('INTELLIGENCE_EXPORTED',$1,$2)",[sid||kind,requestId]);
-      return {generatedAt,criteria:JSON.parse(criteria),count:rows.length,filename:'adtis-inteligencia-'+kind.toLowerCase()+'.csv',csv};
+      const meta={generatedAt,criteria:JSON.parse(criteria),count:rows.length,filename:'adtis-inteligencia-'+kind.toLowerCase()+'.'+format};
+      if(format==='xlsx'){const bytes=workbook([columns,...values],'Inteligência');insist(bytes.length<=20*1024*1024,413,'EXPORT_LIMIT','Arquivo maior que 20 MiB. Refine os filtros.');return {...meta,base64:bytes.toString('base64')};}
+      return {...meta,csv};
     });
     reply(res,200,result);return true;
   }

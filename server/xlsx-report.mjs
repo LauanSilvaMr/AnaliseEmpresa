@@ -17,7 +17,7 @@ const xml=s=>String(s).replace(/[^\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u
 const col=index=>{let s='',n=index+1;while(n){n--;s=String.fromCharCode(65+n%26)+s;n=Math.floor(n/26);}return s;};
 const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main',rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships',pkg='http://schemas.openxmlformats.org/package/2006/relationships';
 const header='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
-export function workbook(rows){
+export function workbook(rows,sheetName="DISEC"){
  if(!Array.isArray(rows)||rows.length>20001||rows.some(r=>!Array.isArray(r)||r.length>64))throw Error('EXPORT_LIMIT');
  const records=rows.map((row,i)=>'<row r="'+(i+1)+'">'+row.map((value,j)=>{
   if(value==null||value==='')return '';
@@ -30,7 +30,7 @@ export function workbook(rows){
  return zip([
   ['[Content_Types].xml',header+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'],
   ['_rels/.rels',header+'<Relationships xmlns="'+pkg+'"><Relationship Id="rId1" Type="'+rel+'/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
-  ['xl/workbook.xml',header+'<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><sheets><sheet name="DISEC" sheetId="1" r:id="rId1"/></sheets></workbook>'],
+  ['xl/workbook.xml',header+'<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><sheets><sheet name="'+xml(sheetName==='Inteligência'?sheetName:'DISEC')+'" sheetId="1" r:id="rId1"/></sheets></workbook>'],
   ['xl/_rels/workbook.xml.rels',header+'<Relationships xmlns="'+pkg+'"><Relationship Id="rId1" Type="'+rel+'/worksheet" Target="worksheets/sheet1.xml"/></Relationships>'],
   ['xl/worksheets/sheet1.xml',header+'<worksheet xmlns="'+ns+'"><dimension ref="A1:'+last+'"/><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="12" customWidth="1"/><col min="2" max="4" width="28" customWidth="1"/><col min="5" max="15" width="19" customWidth="1"/></cols><sheetData>'+records+'</sheetData><autoFilter ref="A1:'+last+'"/></worksheet>']
  ]);

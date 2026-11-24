@@ -397,7 +397,7 @@ try {
   await tasks.getByRole('button',{name:'Fechar',exact:true}).click();
   await tasks.waitFor({state:'hidden'});
   console.log('PASS_BROWSER_WORK_TASKS: creation, initial assignee and state transition persisted');
-  await recordsContext.close();
+  // Keep the authenticated context open for the directory/export tests below.
   console.log('PASS_BROWSER_BIDIRECTIONAL_CHAT: internal reply persists and reaches portal without reload');
   ctx.tick();
   const denied=await ctx.request('/workflow/startups/'+companyB+'/messages',{cookie:enterprise.cookie});
@@ -466,6 +466,8 @@ try {
   const deniedExport=await ctx.request('/workflow/intelligence-export?kind=DIRECTORY',{cookie:enterprise.cookie});assert.ok([403,404].includes(deniedExport.response.status));
   const alertOpportunity=(await ctx.request('/workflow/startups/'+companyA+'/opportunities',{cookie,method:'POST',body:{title:'=1+1 sintético',dueOn:'2000-01-01',priority:'HIGH'},expected:201})).json;
   const formulaExport=(await ctx.request('/workflow/startups/'+companyA+'/intelligence-export?kind=OPPORTUNITIES&query=%3D1%2B1',{cookie,expected:200})).json;assert.equal(formulaExport.count,1);assert.ok(formulaExport.csv.includes('"\'=1+1 sintético"'));
+  const xlsxExport=(await ctx.request('/workflow/startups/'+companyA+'/intelligence-export?kind=OPPORTUNITIES&query=%3D1%2B1&format=xlsx',{cookie,expected:200})).json;const xlsxBytes=Buffer.from(xlsxExport.base64,'base64');assert.equal(xlsxBytes.subarray(0,2).toString(),'PK');assert.ok(xlsxBytes.includes(Buffer.from('t="inlineStr"')));assert.ok(xlsxBytes.includes(Buffer.from('=1+1 sintético')));assert.ok(!xlsxBytes.includes(Buffer.from('<f>')));assert.equal(xlsxExport.count,1);
+  assert.ok(trlHistory.trlEvents.some(x=>x.record_id===trlNew.id&&x.level===4));
   const filteredPortfolio=(await ctx.request('/workflow/intelligence?city=Fortaleza&category=PILOT&priority=HIGH',{cookie,expected:200})).json;
   assert.equal(filteredPortfolio.opportunities.total,1);assert.equal(filteredPortfolio.opportunities.categories.PILOT,1);
   const emptyPortfolio=(await ctx.request('/workflow/intelligence?city=Município inexistente',{cookie,expected:200})).json;assert.equal(emptyPortfolio.companies,0);assert.equal(emptyPortfolio.conversion,null);assert.equal(emptyPortfolio.avgNegotiationDays,null);
@@ -483,6 +485,7 @@ try {
   await intelligence.getByRole('heading',{name:'Instituto cadastrado pelo navegador',exact:true}).waitFor();
   const [downloadCsv]=await Promise.all([recordsPage.waitForEvent('download'),intelligence.getByRole('button',{name:'Exportar diretório CSV',exact:true}).click()]);
   assert.equal(downloadCsv.suggestedFilename(),'adtis-inteligencia-directory.csv');assert.equal(await downloadCsv.failure(),null);
+  const [downloadXlsx]=await Promise.all([recordsPage.waitForEvent('download'),intelligence.getByRole('button',{name:'Exportar diretório XLSX',exact:true}).click()]);assert.equal(downloadXlsx.suggestedFilename(),'adtis-inteligencia-directory.xlsx');assert.equal(await downloadXlsx.failure(),null);
   await intelligence.getByText('Filtros dos indicadores consolidados',{exact:true}).click();
   await intelligence.getByLabel('Município da carteira',{exact:true}).fill('Município inexistente');
   await intelligence.getByRole('button',{name:'Aplicar filtros da carteira',exact:true}).click();
@@ -496,6 +499,7 @@ try {
   }
   await recordsPage.setViewportSize({width:1440,height:900});
   await intelligence.getByRole('button',{name:'Fechar',exact:true}).click();
+  await recordsContext.close();
   console.log('PASS_BROWSER_SHARED_DIRECTORY: creation, CSV download, applied filters and eight viewports');
   console.log('PASS_INTELLIGENCE_FILTERED_PORTFOLIO: global dimensions, record filters, no denominator and export parity');
   console.log('PASS_INTELLIGENCE_EXPORT: filtered CSV, private-field exclusion and formula defense');
