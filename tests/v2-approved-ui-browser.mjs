@@ -438,7 +438,9 @@ try {
   const externalIntelligence=await ctx.request(intelligencePath,{cookie:enterprise.cookie});assert.ok([403,404].includes(externalIntelligence.response.status));
   const externalPortfolio=await ctx.request('/workflow/intelligence',{cookie:enterprise.cookie});assert.ok([403,404].includes(externalPortfolio.response.status));
   const sharedDirectory='/workflow/partners';
-  const sharedBody={name:'Instituto sintético compartilhado',legalId:'99999999000199',category:'Pesquisa',tags:['Validação tecnológica'],profile:{competencies:'Pesquisa aplicada',city:'Fortaleza',evidenceReference:'Referência interna sintética'},privateContact:'Contato privado sintético'};
+  const sharedBody={name:'Instituto sintético compartilhado',legalId:'99999999000191',category:'Pesquisa',tags:['Validação tecnológica'],profile:{competencies:'Pesquisa aplicada',city:'Fortaleza',availability:'Sob consulta',evidenceReference:'Referência interna sintética'},privateContact:'Contato privado sintético'};
+  await ctx.request(sharedDirectory,{cookie,method:'POST',body:{...sharedBody,legalId:'99999999000199'},expected:422});
+  const alphaPartner=(await ctx.request(sharedDirectory,{cookie,method:'POST',body:{name:'Instituição alfanumérica sintética',legalId:'TESTEABC000144',category:'Pesquisa'},expected:201})).json;assert.ok(alphaPartner.id);
   const sharedKey=randomUUID();
   const sharedPartner=(await ctx.request(sharedDirectory,{cookie,method:'POST',body:sharedBody,key:sharedKey,expected:201})).json;
   const sharedReplay=(await ctx.request(sharedDirectory,{cookie,method:'POST',body:sharedBody,key:sharedKey,expected:201})).json;assert.equal(sharedReplay.id,sharedPartner.id);
@@ -448,7 +450,9 @@ try {
   await ctx.request('/workflow/startups/'+companyB+'/intelligence/'+partnerB.id+'/partner',{cookie,method:'POST',body:{partnerId:sharedPartner.id,revision:1,reason:'Vincular mesma instituição à empresa B'},expected:200});
   await ctx.request(intelligencePath,{cookie,method:'POST',body:{...needBody,title:'Necessidade aberta compatível'},expected:201});
   const sharedView=(await ctx.request('/workflow/startups/'+companyA+'/insights',{cookie,expected:200})).json;
-  assert.ok(sharedView.matches.some(x=>x.id===sharedPartner.id&&x.criteria.includes('validação tecnológica')));
+  const sharedMatch=sharedView.matches.find(x=>x.id===sharedPartner.id);
+  assert.ok(sharedMatch.criteria.includes('validação tecnológica'));assert.equal(sharedMatch.dimensions.municipality,'MATCH');assert.equal(sharedMatch.dimensions.availability,'DECLARED');assert.ok(sharedMatch.needs.length>=1);assert.ok(!Object.hasOwn(sharedMatch,'private_contact'));assert.ok(!JSON.stringify(sharedMatch).includes('Referência interna sintética'));
+  assert.ok(sharedView.recommendations.some(x=>x.code==='VERIFY_COMPATIBILITY'));assert.equal(sharedView.recommendations.some(x=>Object.hasOwn(x,'score')),false);
   assert.ok(sharedView.linkedPartners.some(x=>x.recordId===partnerRecord.id));assert.ok(!sharedView.linkedPartners.some(x=>x.recordId===partnerB.id));
   const directoryLimited=(await ctx.request(sharedDirectory,{cookie:profileAnalyst.cookie,expected:200})).json;
   const limitedShared=directoryLimited.items.find(x=>x.id===sharedPartner.id);assert.ok(limitedShared);assert.ok(!Object.hasOwn(limitedShared,'private_contact'));assert.ok(!Object.hasOwn(limitedShared.profile,'evidenceReference'));assert.equal(directoryLimited.canManage,false);

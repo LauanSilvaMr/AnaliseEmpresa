@@ -1,6 +1,7 @@
 import { transaction, mutation, shape } from './repository.mjs';
 import { insist } from './domain.mjs';
 import { strategicCsv } from '../shared/intelligence-csv.mjs';
+import { checkLegalDocument } from '../shared/legal-document.mjs';
 import { workbook } from './xlsx-report.mjs';
 
 const stages=['IDENTIFIED','CONTACT','NEGOTIATION','WON','LOST'];
@@ -84,11 +85,12 @@ export async function handleCompanyRelationships({ path, req, res, actor, reply,
     if(link){shape(body,['partnerId','revision','reason']);insist((body.partnerId===null||isUuid(body.partnerId))&&Number.isSafeInteger(body.revision)&&body.revision>0&&bounded(body.reason,8,1000),422,'INVALID_PARTNER_LINK','Confira o vínculo, revisão e justificativa.');}
     else{
       shape(body,['name','legalId','category','profile','tags','privateContact','active','revision','reason']);
-      const fields=['area','sectors','verticals','city','territory','competencies','specialties','technology','infrastructure','services','interests','evidenceReference'];
-      insist(bounded(body.name,3,180)&&bounded(body.category,1,140)&&(body.legalId===undefined||body.legalId===''||typeof body.legalId==='string'&&/^\d{14}$/.test(body.legalId))&&
+      const fields=['area','sectors','verticals','city','territory','competencies','specialties','technology','infrastructure','services','interests','availability','evidenceReference'];
+      insist(bounded(body.name,3,180)&&bounded(body.category,1,140)&&(body.legalId===undefined||body.legalId===''||typeof body.legalId==='string'&&Boolean(checkLegalDocument('CNPJ',body.legalId)))&&
        (body.profile===undefined||body.profile&&typeof body.profile==='object'&&!Array.isArray(body.profile)&&Object.entries(body.profile).every(([k,v])=>fields.includes(k)&&bounded(v,0,2000)))&&
        (body.tags===undefined||Array.isArray(body.tags)&&body.tags.length<=30&&body.tags.every(v=>bounded(v,1,140)))&&(body.privateContact===undefined||bounded(body.privateContact,0,2000))&&
-       (directory[1]?Number.isSafeInteger(body.revision)&&body.revision>0&&bounded(body.reason,8,1000)&&(body.active===undefined||typeof body.active==='boolean'):body.active===undefined&&body.revision===undefined),422,'INVALID_PARTNER','Confira os campos do parceiro.');
+       (directory[1]?Number.isSafeInteger(body.revision)&&body.revision>0&&bounded(body.reason,8,1000)&&(body.active===undefined||typeof body.active==='boolean'):body.active===undefined&&body.revision===undefined),422,'INVALID_PARTNER','Confira os campos do parceiro, incluindo o CNPJ.');
+      if(body.legalId)body.legalId=checkLegalDocument('CNPJ',body.legalId);
     }
     const response=await relationshipMutation(actor,req.method+' '+path,req.headers['idempotency-key'],body,requestId,async c=>{
       const result=link?(await c.query('SELECT workflow.link_institutional_partner($1,$2,$3,$4,$5,$6) result',[link[1],link[2],body.partnerId,body.revision,body.reason,requestId])).rows[0].result:(await c.query('SELECT workflow.save_institutional_partner($1,$2::jsonb,$3) result',[directory[1]||null,JSON.stringify(body),requestId])).rows[0].result;
