@@ -177,13 +177,18 @@ try {
   await recordsDialog.getByText('Documento sintético',{exact:true}).waitFor();
   await recordsDialog.getByLabel('Situação',{exact:true}).selectOption('APPROVED');
   await recordsDialog.getByText('Nenhum registro corresponde aos filtros selecionados.').waitFor();
+  await recordsDialog.getByRole('button',{name:'Fechar',exact:true}).click();
+  await recordsDialog.waitFor({state:'hidden'});
+  assert.equal(await recordsPage.locator('dialog[open]').count(),0,'Agenda deve encerrar antes de navegar');
   await recordsPage.getByRole('link',{name:'Inteligência Empresarial',exact:true}).click();
   const intelligence=recordsPage.getByRole('dialog',{name:'Inteligência Empresarial',exact:true});
   await intelligence.getByText('Empresa sintética portal',{exact:true}).waitFor();
   await intelligence.getByLabel('Pesquisar',{exact:true}).fill('Empresa sintética portal');
   await intelligence.getByRole('status').filter({hasText:'1 empresa(s)'}).waitFor();
   await intelligence.getByRole('button',{name:'Fechar',exact:true}).click();
-  await recordsContext.close();
+  await intelligence.waitFor({state:'hidden'});
+  console.log('PASS_BROWSER_INSTITUTIONAL_NAVIGATION: documents and intelligence with native dialog dismissal');
+  // Keep the independent internal session for the bidirectional communication scenario below.
   const enterprise=await ctx.session('portal-browser-test','ENTERPRISE',companyA);
   const external=await browser.newContext({viewport:{width:390,height:844}});
   await external.addCookies([{name:'adtis_session',value:enterprise.cookie.split('=')[1],url:ctx.origin,httpOnly:true,sameSite:'Strict'}]);
@@ -208,6 +213,26 @@ try {
   await ep.getByText('Mensagem sintética pelo portal',{exact:true}).waitFor();
   const stored=await ctx.request('/workflow/startups/'+companyA+'/messages',{cookie,expected:200});
   assert.equal(stored.json.items[0].body,'Mensagem sintética pelo portal');
+  await recordsPage.bringToFront();
+  await recordsPage.getByRole('link',{name:'Comunicação',exact:true}).click();
+  const internalChat=recordsPage.getByRole('dialog',{name:'Comunicação empresarial',exact:true});
+  const companySelect=internalChat.getByLabel('Empresa',{exact:true});
+  await companySelect.locator('option').filter({hasText:'Empresa sintética perfil atualizado'}).waitFor({state:'attached'});
+  await companySelect.selectOption(companyA);
+  await internalChat.getByRole('log',{name:'Histórico de mensagens'}).getByText('Mensagem sintética pelo portal',{exact:true}).waitFor();
+  const responseText='Resposta sintética da equipe ADTIS';
+  await internalChat.getByRole('textbox',{name:'Mensagem',exact:true}).fill(responseText);
+  await internalChat.getByRole('button',{name:'Enviar mensagem',exact:true}).click();
+  await internalChat.getByRole('log',{name:'Histórico de mensagens'}).getByText(responseText,{exact:true}).waitFor();
+  await internalChat.getByRole('button',{name:'Fechar',exact:true}).click();
+  await internalChat.waitFor({state:'hidden'});
+  await ep.bringToFront();
+  // No reload or forced refresh: the authorized portal must receive the reply through polling.
+  await ep.getByRole('log',{name:'Histórico de mensagens'}).getByText(responseText,{exact:true}).waitFor({timeout:20000});
+  const both=await ctx.request('/workflow/startups/'+companyA+'/messages',{cookie:enterprise.cookie,expected:200});
+  assert.ok(both.json.items.some(m=>m.body===responseText),'internal reply persists in company channel');
+  await recordsContext.close();
+  console.log('PASS_BROWSER_BIDIRECTIONAL_CHAT: internal reply persists and reaches portal without reload');
   const denied=await ctx.request('/workflow/startups/'+companyB+'/messages',{cookie:enterprise.cookie});
   assert.ok([403,404].includes(denied.response.status));
   assert.equal(await ep.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'portal fits mobile');

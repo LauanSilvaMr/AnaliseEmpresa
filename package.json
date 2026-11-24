@@ -37,7 +37,8 @@
     "frontend:verify": "npm --prefix frontend run verify",
     "frontend:build": "npm --prefix frontend run build",
     "test:ui:isolated": "node scripts/test-v2-disposable.mjs --ui-only",
-    "db:bootstrap:local": "node scripts/bootstrap-local.mjs"
+    "db:bootstrap:local": "node scripts/bootstrap-local.mjs",
+    "test:homologacao": "npm test && npm run build && npm run test:email:isolated && npm run test:registration:isolated && npm run test:access:isolated && node scripts/test-v2-disposable.mjs --company-only && npm run test:ui:isolated"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
