@@ -91,3 +91,14 @@ test('notification pagination validates cursors and keeps the database scope',as
  assert.match(calls[2].sql,/ORDER BY \(n\.resolved_at IS NULL\) DESC,n\.created_at DESC,n\.id DESC LIMIT 101/);
  await assert.rejects(()=>notificationPage({query:async sql=>sql.startsWith('SELECT identity.context')?{rows:[{context:'ENTERPRISE',company}]}:{rowCount:0}},company),e=>e.status===400||e.code==='INVALID_NOTIFICATION_CURSOR');
 });
+
+test('internal search validates literal terms and pagination and refuses enterprise contexts',async()=>{
+ const {internalSearchFilters,internalSearchPage}=await import('../server/operations-api.mjs');
+ assert.deepEqual(internalSearchFilters(new URLSearchParams('q=Sa%C3%BAde+Digital&kind=task&offset=50')),{terms:['saude','digital'],kind:'task',offset:50});
+ for(const q of ['q=a','q=abc&kind=bad','q=abc&offset=1','q=abc&offset=10050','q=a+b+c+d+e+f+g+h+i'])assert.throws(()=>internalSearchFilters(new URLSearchParams(q)));
+ let calls=0;await assert.rejects(()=>internalSearchPage({query:async()=>{calls++;return {rows:[{context:'ENTERPRISE'}]};}},{terms:['teste'],kind:'all',offset:0}),{status:403});assert.equal(calls,1);
+ const input={terms:['%_','literal'],kind:'all',offset:0},queries=[],records=Array.from({length:51},(_,i)=>({id:String(i)}));
+ const result=await internalSearchPage({query:async(sql,args)=>{queries.push({sql,args});return {rows:queries.length===1?[{context:'INTERNAL'}]:records};}},input);
+ assert.equal(result.items.length,50);assert.equal(result.nextOffset,50);
+ assert.deepEqual(queries[1].args,[input.terms,'all',0]);assert.match(queries[1].sql,/strpos\(/);assert.doesNotMatch(queries[1].sql,/%_/);assert.match(queries[1].sql,/LIMIT 51 OFFSET \$3/);
+});

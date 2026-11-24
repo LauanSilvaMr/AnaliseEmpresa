@@ -46,6 +46,43 @@ export async function notificationPage(c,cursor){
  return {items:rows.slice(0,100),nextCursor:rows.length>100?rows[99].id:null};
 }
 
+// Internal search returns only minimal projections of RLS-visible, active records.
+const searchKinds=['all','company','analysis','document','plan','task','goal','meeting','opportunity'];
+export function internalSearchFilters(params){
+ const query=(params.get('q')||'').trim(),kind=params.get('kind')||'all',raw=params.get('offset')??'0';
+ const terms=query.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().split(/\s+/).filter(Boolean);
+ insist(query.length>=2&&query.length<=120&&terms.length<=8&&terms.length>0&&!/[\x00-\x1f\x7f]/.test(query),400,'INVALID_SEARCH','Informe de 2 a 120 caracteres e até 8 termos.');
+ insist(searchKinds.includes(kind)&&/^\d{1,5}$/.test(raw)&&Number(raw)<=10000&&Number(raw)%50===0,400,'INVALID_SEARCH','Filtro ou página inválida.');
+ return {terms,kind,offset:Number(raw)};
+}
+export async function internalSearchPage(c,filters){
+ const context=(await c.query('SELECT identity.context() context')).rows[0]?.context;
+ insist(context==='INTERNAL',403,'FORBIDDEN','Busca disponível apenas no ambiente interno.');
+ const {terms,kind,offset}=filters;
+ // Every base relation is protected by the existing RLS policies. The join also
+ // requires visibility of the active company. Never search private notes or payloads.
+ const result=await c.query(`
+ WITH companies AS (
+  SELECT id,name,sector,city FROM adtis.startup WHERE archived_at IS NULL AND deleted_at IS NULL
+ ), records AS (
+  SELECT 'company' kind,s.id,s.id startup_id,s.name title,s.name company_name,concat_ws(' ',s.name,s.sector,s.city,s.id::text) searchable FROM companies s
+  UNION ALL SELECT 'analysis',a.id,s.id,'Análise · '||a.state,s.name,concat_ws(' ',a.id::text,a.state) FROM adtis.analysis a JOIN companies s ON s.id=a.startup_id WHERE a.state NOT IN ('SUBSTITUIDA','REPROVADA_TRIAGEM')
+  UNION ALL SELECT 'document',d.id,s.id,d.title,s.name,concat_ws(' ',d.title,d.id::text) FROM workflow.document_request d JOIN companies s ON s.id=d.startup_id
+  UNION ALL SELECT 'plan',p.id,s.id,p.title,s.name,concat_ws(' ',p.title,p.id::text) FROM workflow.plan p JOIN companies s ON s.id=p.startup_id
+  UNION ALL SELECT 'task',t.id,s.id,t.title,s.name,concat_ws(' ',t.title,t.id::text) FROM workflow.task t JOIN workflow.plan p ON p.id=t.plan_id JOIN companies s ON s.id=p.startup_id
+  UNION ALL SELECT 'goal',g.id,s.id,g.title,s.name,concat_ws(' ',g.title,g.id::text) FROM workflow.goal g JOIN workflow.plan p ON p.id=g.plan_id JOIN companies s ON s.id=p.startup_id
+  UNION ALL SELECT 'meeting',m.id,s.id,m.title,s.name,concat_ws(' ',m.title,m.id::text) FROM workflow.meeting m JOIN workflow.plan p ON p.id=m.plan_id JOIN companies s ON s.id=p.startup_id
+  UNION ALL SELECT 'opportunity',o.id,s.id,o.title,s.name,concat_ws(' ',o.title,o.id::text) FROM workflow.company_opportunity o JOIN companies s ON s.id=o.startup_id
+ )
+ SELECT kind,id,startup_id,title,company_name FROM records r
+ WHERE ($2::text='all' OR kind=$2) AND NOT EXISTS (
+  SELECT 1 FROM unnest($1::text[]) AS terms(term)
+  WHERE strpos(translate(lower(r.searchable),'áàâãäéèêëíìîïóòôõöúùûüçñ','aaaaaeeeeiiiiooooouuuucn'),terms.term)=0
+ )
+ ORDER BY kind,lower(title),id LIMIT 51 OFFSET $3`,[terms,kind,offset]);
+ return {items:result.rows.slice(0,50),nextOffset:result.rows.length>50&&offset<10000?offset+50:null};
+}
+
 const phraseKey = () => {
   const value = process.env.ADTIS_DELIVERY_KEY;
   insist(/^[a-f0-9]{64}$/.test(value || ""), 503, "DELIVERY_UNAVAILABLE", "Verificação adicional não configurada.");
@@ -91,6 +128,11 @@ export async function handleOperations({
     );
   };
   let m;
+  if(path === "/api/search" && req.method === "GET"){
+    const filters=internalSearchFilters(new URL(req.url,"http://localhost").searchParams);
+    await get(c=>internalSearchPage(c,filters));
+    return true;
+  }
   if (path === "/api/identity/registrations" && req.method === "GET") {
     const state = new URL(req.url, "http://localhost").searchParams.get("state");
     await get(async c => ({ items: (await c.query("SELECT identity.registrations(100,$1) data", [state])).rows[0].data }));

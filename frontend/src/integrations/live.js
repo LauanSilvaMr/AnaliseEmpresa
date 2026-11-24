@@ -246,6 +246,10 @@ function companyFromHash(companies,hash){
  if(!id)return null;
  return list(companies).find(c=>c.id===id)||list(companies).find(c=>'CAD-'+c.id===id)||null;
 }
+function portfolioSearchTab(search){
+ const tab=new URLSearchParams(search||'').get('tab');
+ return ['documentos','plano','relacionamento','projetos'].includes(tab)?tab:'resumo';
+}
 let analysisRouteOpened=null;
 function searchCompanies(companies,query){
  const normalize=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
@@ -255,22 +259,52 @@ function searchCompanies(companies,query){
 }
 function mountGlobalSearch(companies){
  const input=document.querySelector('input[type="search"][aria-label="Buscar"]');
- if(!input)return;input.placeholder='Buscar empresas, avaliações…';input.__adtisCompanies=companies;
+ if(!input)return;input.placeholder='Buscar empresas e registros…';
  if(input.dataset.realSearch)return;input.dataset.realSearch='true';
  input.addEventListener('keydown',e=>{
   if(e.key!=='Enter')return;e.preventDefault();e.stopImmediatePropagation();
   if(document.getElementById('adtis-global-search'))return;
-  const d=document.createElement('dialog');d.id='adtis-global-search';d.setAttribute('aria-label','Busca de empresas');d.style.cssText='width:min(620px,calc(100% - 24px));max-height:80vh;overflow:auto;border:1px solid #c5d9d0;border-radius:14px;padding:24px;color:#0d2925;background:#fff;font:15px "Plus Jakarta Sans",system-ui';
+  const d=document.createElement('dialog');d.id='adtis-global-search';d.setAttribute('aria-label','Busca de empresas');d.style.cssText='width:min(620px,calc(100% - 24px));max-height:80vh;overflow:auto;border:1px solid #c5d9d0;border-radius:14px;padding:24px;color:#0d2925;background:#fff;font:15px "Plus Jakarta Sans",system-ui;box-sizing:border-box';
   const h=document.createElement('h2');h.textContent='Resultados da busca';
-  const query=document.createElement('input');query.type='search';query.value=input.value;query.setAttribute('aria-label','Filtrar empresas');query.style.cssText='width:100%;padding:12px;border:1px solid #b9cec5;border-radius:8px;font:inherit';
+  const form=document.createElement('form');form.style.cssText='display:grid;gap:10px';
+  const query=document.createElement('input');query.type='search';query.value=input.value;query.setAttribute('aria-label','Buscar registros');query.maxLength=120;query.style.cssText='width:100%;padding:12px;border:1px solid #b9cec5;border-radius:8px;font:inherit;box-sizing:border-box';
+  const kind=document.createElement('select');kind.setAttribute('aria-label','Categoria de busca');kind.style.cssText='padding:10px;border:1px solid #b9cec5;border-radius:8px;font:inherit;background:white;color:#0d2925';
+  const labels={all:'Todas as categorias',company:'Empresa',analysis:'Análise',document:'Documento',plan:'Plano',task:'Atividade',goal:'Meta',meeting:'Reunião',opportunity:'Oportunidade'};
+  for(const [value,label] of Object.entries(labels)){const option=document.createElement('option');option.value=value;option.textContent=label;kind.append(option);}
   const body=document.createElement('div');body.setAttribute('aria-live','polite');
-  const close=document.createElement('button');close.textContent='Fechar';close.type='button';close.style.cssText='margin-top:12px;padding:10px 16px;border:1px solid #b9cec5;border-radius:8px;background:white;color:#14574b;font:inherit';close.onclick=()=>d.close();
-  function render(){
-   body.replaceChildren();const results=searchCompanies(input.__adtisCompanies,query.value);
-   if(!results.length){body.textContent=query.value.trim()?'Nenhuma empresa autorizada corresponde à busca.':'Digite o nome, município, setor ou responsável.';return;}
-   for(const c of results){const row=document.createElement('div');row.style.cssText='padding:13px 0;border-bottom:1px solid #e1eae6;overflow-wrap:anywhere';const title=document.createElement('strong');title.textContent=c.name;const meta=document.createElement('p');meta.textContent=[c.city,c.sector,c.evaluationLabel].filter(Boolean).join(' · ');meta.style.cssText='margin:5px 0;color:#4a625d';row.append(title,meta);if(analysisCan(session,'workflow.read',c.id)){const a=document.createElement('a');a.href='/pages/acompanhamento-360.html#empresa/'+encodeURIComponent('CAD-'+c.id);a.textContent='Abrir acompanhamento';a.style.color='#14574b';row.append(a);}body.append(row);}
+  const search=document.createElement('button');search.type='submit';search.textContent='Pesquisar';search.style.cssText='padding:10px 16px;background:#14574b;color:white;border:0;border-radius:8px;font:inherit;cursor:pointer';
+  const close=document.createElement('button');close.type='button';close.textContent='Fechar';close.style.cssText='margin-top:12px;padding:10px 16px;border:1px solid #b9cec5;border-radius:8px;background:white;color:#14574b;font:inherit';close.onclick=()=>d.close();
+  let generation=0,activeQuery='',activeKind='all';
+  const tabs={document:'documentos',plan:'plano',task:'plano',goal:'plano',meeting:'relacionamento',opportunity:'projetos'};
+  async function render(offset=0){
+   const g=++generation;body.textContent='Consultando registros autorizados…';
+   if(activeQuery.length<2){body.textContent='Digite pelo menos dois caracteres.';return;}
+   try{
+    const params=new URLSearchParams({q:activeQuery,kind:activeKind,offset:String(offset)});
+    const data=await request('/api/search?'+params);if(!d.open||g!==generation)return;
+    body.replaceChildren();
+    if(!list(data.items).length)body.textContent='Nenhum registro autorizado corresponde à busca.';
+    for(const c of list(data.items)){
+     const row=document.createElement('div');row.style.cssText='padding:13px 0;border-bottom:1px solid #e1eae6;overflow-wrap:anywhere';
+     const title=document.createElement('strong');title.textContent=c.title;
+     const meta=document.createElement('p');meta.textContent=[labels[c.kind],c.kind!=='company'?c.company_name:''].filter(Boolean).join(' · ');meta.style.cssText='margin:5px 0;color:#4a625d';row.append(title,meta);
+     let href=null,caption='Abrir área relacionada';
+     if(c.kind==='analysis'&&analysisCan(session,'evaluation.read',c.startup_id)){href='/pages/analises.html#empresa/'+encodeURIComponent(c.startup_id);caption='Abrir análise';}
+     else if(analysisCan(session,'workflow.read',c.startup_id)){href='/pages/acompanhamento-360.html'+(tabs[c.kind]?'?tab='+encodeURIComponent(tabs[c.kind]):'')+'#empresa/'+encodeURIComponent('CAD-'+c.startup_id);if(c.kind==='company')caption='Abrir acompanhamento';}
+     if(href){const a=document.createElement('a');a.href=href;a.textContent=caption;a.style.color='#14574b';row.append(a);}
+     body.append(row);
+    }
+    const nav=document.createElement('div');nav.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center';
+    const go=(label,next)=>{const a=document.createElement('button');a.type='button';a.textContent=label;a.onclick=()=>render(next);nav.append(a);};
+    if(offset>0)go('Página anterior',offset-50);
+    const p=document.createElement('span');p.textContent='Página '+(offset/50+1);nav.append(p);
+    if(data.nextOffset!==null&&data.nextOffset!==undefined)go('Próxima página',data.nextOffset);
+    body.append(nav);
+   }catch(err){if(d.open&&g===generation)body.textContent=err.message||'Busca indisponível.';}
   }
-  query.addEventListener('input',render);d.append(h,query,body,close);document.body.append(d);d.addEventListener('close',()=>{d.remove();input.focus();},{once:true});d.showModal();render();query.focus();
+  const submit=()=>{activeQuery=query.value.trim();activeKind=kind.value;render();};
+  form.onsubmit=e=>{e.preventDefault();submit();};kind.onchange=submit;
+  form.append(query,kind,search);d.append(h,form,body,close);document.body.append(d);d.addEventListener('close',()=>{generation++;d.remove();input.focus();},{once:true});d.showModal();submit();query.focus();
  },true);
 }
 
@@ -2526,7 +2560,7 @@ async function start(reload){
    }
    const target=companyFromHash(companies,location.hash);
    if(typeof company==='function'){
-    if(target&&typeof openCompany==='function'&&company()?.realId!==target.id&&company('CAD-'+target.id)?._real)openCompany('CAD-'+target.id);
+    if(target&&typeof openCompany==='function'&&company()?.realId!==target.id&&company('CAD-'+target.id)?._real)openCompany('CAD-'+target.id,portfolioSearchTab(location.search));
     else if(company()?._real)await refreshSelected();
    }
   }

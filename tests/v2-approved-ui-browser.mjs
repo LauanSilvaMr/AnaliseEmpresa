@@ -692,6 +692,13 @@ try {
   assert.equal(await home.locator('#adtis-save-draft').isVisible(),false);
   home.once('dialog',d=>d.accept());await home.locator('#adtis-add-close').click();
   await home.unroute('**/api/registry/cep');await home.unroute('**/api/registry/search');await home.unroute('**/api/registry/cnpj');
+  const internalSearch=(await ctx.request('/search?q=empresa+sintetica+perfil&kind=company',{cookie,expected:200})).json;
+  assert.ok(internalSearch.items.some(x=>x.id===companyA&&x.kind==='company'));
+  assert.ok(!internalSearch.items.some(x=>x.id===companyB));
+  const recordSearch=(await ctx.request('/search?q=Atividade+sintetica+da+central&kind=task',{cookie,expected:200})).json;
+  assert.ok(recordSearch.items.some(x=>x.startup_id===companyA&&x.kind==='task'));
+  await ctx.request('/search?q=empresa',{cookie:enterprise.cookie,expected:403});
+  await ctx.request('/search?q=empresa&offset=1',{cookie,expected:400});
   await home.getByRole('searchbox',{name:'Buscar',exact:true}).fill('empresa sintetica perfil');
   await home.getByRole('searchbox',{name:'Buscar',exact:true}).press('Enter');
   const searchDialog=home.getByRole('dialog',{name:'Busca de empresas'});
