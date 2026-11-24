@@ -358,13 +358,26 @@ try {
     userPage = await context.newPage();
   const login = async (page, username, pw) => {
     await page.goto(ctx.origin);
-    await page.getByLabel("Usuário ou e-mail", { exact: true }).fill(username);
-    await page.getByLabel("Senha", { exact: true }).fill(pw);
-    await page
-      .locator("form#adtis-live-login")
-      .getByRole("button", { name: "Entrar no sistema", exact: true })
-      .click();
-    await page.locator("#adtis-live-veil").waitFor({ state: "hidden" });
+    const veil = page.locator("#adtis-live-veil");
+    await veil.waitFor({ state: "visible" });
+    const form = page.locator("form#adtis-live-login");
+    const usernameInput = form.locator('input[name="username"]');
+    const passwordInput = form.locator('input[name="password"]');
+    // The production login form is dynamically rendered after /api/session
+    // returns 401. Target its stable form contract rather than localized
+    // accessible-name text, which is not the input's API identity.
+    if (!(await usernameInput.isVisible().catch(() => false))) {
+      const state = await page.evaluate(() => ({
+        bridge: window.ADTIS_BRIDGE_STATUS || null,
+        veil: document.querySelector("#adtis-live-veil")?.innerText || null,
+        form: Boolean(document.querySelector("form#adtis-live-login")),
+      }));
+      throw new Error("Login form was not rendered after unauthenticated session: " + JSON.stringify(state));
+    }
+    await usernameInput.fill(username);
+    await passwordInput.fill(pw);
+    await form.getByRole("button", { name: "Entrar no sistema", exact: true }).click();
+    await veil.waitFor({ state: "hidden" });
   };
   const identity = (page) =>
     page.evaluate(async () => {
