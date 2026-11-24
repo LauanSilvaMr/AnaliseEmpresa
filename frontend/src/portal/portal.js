@@ -43,8 +43,12 @@ if(typeof document!=='undefined'){
  const id=()=>session?.activeContext?.startupId;
  const can=action=>canCompany(session,action,id());
  const path=area=>'/api/workflow/startups/'+encodeURIComponent(id())+'/'+area;
+ // This selector identifies the HttpOnly session cookie for this browser tab.
+ // It is not a credential and must also accompany native download requests.
+ const accountSlot=()=>sessionStorage.getItem('adtis-account-tab-v1')||'legacy';
+ const accountUrl=url=>url+(url.includes('?')?'&':'?')+'account='+encodeURIComponent(accountSlot());
  async function api(url,body,method=body===undefined?'GET':'POST',signal,key){
-  const response=await fetch(url,{method,signal,credentials:'same-origin',cache:'no-store',headers:body===undefined?{}:{'Content-Type':'application/json','Idempotency-Key':key||crypto.randomUUID()},...(body===undefined?{}:{body:JSON.stringify(body)})});
+  const response=await fetch(url,{method,signal,credentials:'same-origin',cache:'no-store',headers:{'X-ADTIS-Account':accountSlot(),...(body===undefined?{}:{'Content-Type':'application/json','Idempotency-Key':key||crypto.randomUUID()})},...(body===undefined?{}:{body:JSON.stringify(body)})});
   const value=await response.json().catch(()=>null);
   if(!response.ok||!value){const e=Error(value?.message||value?.detail||'Falha na comunicação com o servidor.');e.status=response.status;e.code=value?.code;throw e;}
   return value;
@@ -53,7 +57,7 @@ if(typeof document!=='undefined'){
  function empty(p,text){p.append(node('p',text,'empty'));}
  function button(text,fn,cls='secondary'){const b=node('button',text,cls);b.type='button';b.onclick=async()=>{if(busy)return;setBusy(true);b.disabled=true;notice('');try{await fn();}catch(e){notice(e.message,true);}finally{setBusy(false);b.disabled=false;}};return b;}
  function item(p,title,body,state){const a=node('article',undefined,'item'),r=node('div',undefined,'row');r.append(node('h3',title));if(state)r.append(node('span',label(state),'tag'));a.append(r);if(body)a.append(node('p',body));p.append(a);return a;}
- function evidence(p,files){for(const file of rows(files)){if(!/^[a-f0-9-]{36}$/i.test(file.id||''))continue;const a=node('a',file.name||'Baixar documento');a.href='/api/files/'+encodeURIComponent(file.id);a.rel='noopener';const line=node('p');line.append(a);p.append(line);}}
+ function evidence(p,files){for(const file of rows(files)){if(!/^[a-f0-9-]{36}$/i.test(file.id||''))continue;const a=node('a',file.name||'Baixar documento');a.href=accountUrl('/api/files/'+encodeURIComponent(file.id));a.rel='noopener';const line=node('p');line.append(a);p.append(line);}}
  function renderOverview(){
   const p=panel('Acompanhamento da empresa'),g=node('div',undefined,'grid');
   const metrics=[['Resultados publicados',rows(portal.results).length,'enterprise.results.read'],['Documentos solicitados',portal.documentCount??rows(portal.documents).length,'enterprise.document.read'],['Planos de desenvolvimento',rows(portal.plans).length,'enterprise.workflow.read']];
