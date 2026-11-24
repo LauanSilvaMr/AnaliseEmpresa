@@ -4,6 +4,10 @@ import { insist } from './domain.mjs';
 const stages=['IDENTIFIED','CONTACT','NEGOTIATION','WON','LOST'];
 const categories=['UNCLASSIFIED','PILOT','PARTNERSHIP','FUNDING','MARKET','TECHNICAL_SUPPORT','OTHER'];
 const priorities=['LOW','NORMAL','HIGH'];
+// An optimistic revision conflict is a business conflict, not an internal failure.
+async function relationshipMutation(...args){
+ try{return await mutation(...args);}catch(e){if(e?.code==='40001'&&e.message==='STALE_REVISION')insist(false,409,'STALE_REVISION','O registro foi alterado. Atualize a consulta antes de tentar novamente.');throw e;}
+}
 export function validOpportunityDate(v){
  return typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&v.slice(0,4)!=='0000'&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
 }
@@ -52,7 +56,7 @@ export async function handleCompanyRelationships({ path, req, res, actor, reply,
       (body.kind!=='TRL'||(Number.isInteger(body.trlLevel)&&body.trlLevel>=1&&body.trlLevel<=9&&bounded(body.methodVersion,140,1)))&&
       (body.assessment!=='VALIDATED'||Boolean(body.evidenceId)),
       422,'INVALID_INTELLIGENCE','Informe origem, estado e evidência quando validado.');
-    const response=await mutation(actor,req.method+' '+path,req.headers['idempotency-key'],body,requestId,async c=>{
+    const response=await relationshipMutation(actor,req.method+' '+path,req.headers['idempotency-key'],body,requestId,async c=>{
       const name=details?'edit_opportunity_details':'save_company_intelligence';
       const result=(await c.query('SELECT workflow.'+name+'($1,$2,$3::jsonb,$4) result',[sid,id,JSON.stringify(body),requestId])).rows[0].result;
       return {status:id?200:201,data:result};
@@ -89,7 +93,7 @@ export async function handleCompanyRelationships({ path, req, res, actor, reply,
   }
 
   const body = await bodyOf(req);
-  const response = await mutation(actor, req.method + ' ' + path,
+  const response = await relationshipMutation(actor, req.method + ' ' + path,
     req.headers['idempotency-key'], body, requestId, async c => {
       if (kind === 'messages') {
         shape(body, ['body']);
