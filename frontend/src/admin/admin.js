@@ -19,7 +19,9 @@ if(typeof document!=='undefined'){
  const requestedCompany=reportCompany(location.search);
  let session=null,tab=requestedCompany?'reports':'methods',busy=false,generation=0;
  const can=a=>hasGlobal(session,a),notify=(m,e=false)=>{status.textContent=m;status.dataset.error=String(e);};
- async function api(path,body){const r=await fetch(path,{method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',...(body===undefined?{}:{headers:{'Content-Type':'application/json','Idempotency-Key':crypto.randomUUID()},body:JSON.stringify(body)})});const data=await r.json().catch(()=>null);if(!r.ok||!data){const e=Error(data?.message||'Operação indisponível.');e.status=r.status;throw e;}return data;}
+ const accountSlot=()=>sessionStorage.getItem('adtis-account-tab-v1')??'legacy';
+ const accountUrl=path=>path+(path.includes('?')?'&':'?')+'account='+encodeURIComponent(accountSlot());
+ async function api(path,body){const r=await fetch(path,{method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',headers:{'X-ADTIS-Account':accountSlot(),...(body===undefined?{}:{'Content-Type':'application/json','Idempotency-Key':crypto.randomUUID()})},...(body===undefined?{}:{body:JSON.stringify(body)})});const data=await r.json().catch(()=>null);if(!r.ok||!data){const e=Error(data?.message||'Operação indisponível.');e.status=r.status;throw e;}return data;}
  function panel(title){const p=node('section',undefined,'panel');p.append(node('h2',title));content.append(p);return p;}
  function label(text,input){const w=node('label',text);input.setAttribute('aria-label',text);w.append(input);return w;}
  function input(value,type='text',max=120){const i=node('input');i.type=type;i.value=value??'';i.required=true;i.maxLength=max;return i;}
@@ -66,11 +68,11 @@ if(typeof document!=='undefined'){
   for(const [v,l] of [['','Todos os estados'],['PUBLISHED','Publicados'],['OFFICIAL','Aprovados'],['IN_REVIEW','Em revisão'],['INCOMPLETE','Incompletos'],['NOT_EVALUATED','Não avaliados'],['PRELIMINARY','Preliminares'],['PENDING','Pendentes']]){const o=node('option',l);o.value=v;state.append(o);}
   for(const v of ['','Converter','Desenvolver','Conectar','Nutrir']){const o=node('option',v||'Todas as trilhas');o.value=v;route.append(o);}
   grid.append(label('Empresa, setor ou município',search),label('Versão metodológica',version),label('Situação',state),label('Trilha',route),label('Exibição',mode),label('Criadas a partir de',since),label('Criadas até',until));
-  const submit=node('button','Aplicar filtros');submit.type='submit';const exportLink=node('a','Exportar CSV (Excel / LibreOffice)','action secondary');exportLink.href='/api/v2/reports/export';const xlsxLink=node('a','Exportar Excel (.xlsx)','action secondary');const print=button('Imprimir / salvar PDF',()=>window.print());
+  const submit=node('button','Aplicar filtros');submit.type='submit';const exportLink=node('a','Exportar CSV (Excel / LibreOffice)','action secondary');exportLink.href=accountUrl('/api/v2/reports/export');const xlsxLink=node('a','Exportar Excel (.xlsx)','action secondary');const print=button('Imprimir / salvar PDF',()=>window.print());
   const controls=node('div',undefined,'row');controls.append(submit,xlsxLink,exportLink,print);form.append(grid,controls);p.append(form,result);
   const filters=()=>{const params=new URLSearchParams();if(selectedCompany)params.set('ids',selectedCompany);for(const [k,v] of [['q',search.value.trim()],['method',version.value],['status',state.value],['route',route.value],['mode',mode.value],['since',since.value],['until',until.value]])if(v)params.set(k,v);return params.toString();};
   async function fetchRows(){const seq=++requestSequence;const query=filters(),url='/api/v2/reports'+(query?'?'+query:'');submit.disabled=true;exportLink.removeAttribute('href');xlsxLink.removeAttribute('href');print.disabled=true;result.textContent='Consultando dados autorizados...';try{
-   const data=await api(url);if(gen!==generation||seq!==requestSequence)return;result.replaceChildren();exportLink.href='/api/v2/reports/export'+(query?'?'+query:'');xlsxLink.href='/api/v2/reports/xlsx'+(query?'?'+query:'');print.disabled=false;
+   const data=await api(url);if(gen!==generation||seq!==requestSequence)return;result.replaceChildren();exportLink.href=accountUrl('/api/v2/reports/export'+(query?'?'+query:''));xlsxLink.href=accountUrl('/api/v2/reports/xlsx'+(query?'?'+query:''));print.disabled=false;
    result.append(node('p',rows(data.items).length+' registro(s) · notas de versões diferentes não são diretamente comparáveis.'));
    if(data.mode==='history')result.append(node('p','Evolução calculada apenas entre resultados publicados da mesma empresa e versão. Nenhuma posição é atribuída ao histórico.'));
    const status={PUBLISHED:'Publicado',OFFICIAL:'Aprovado',IN_REVIEW:'Em revisão',INCOMPLETE:'Incompleto',NOT_EVALUATED:'Não avaliado',PRELIMINARY:'Preliminar',PENDING:'Pendente'};
