@@ -30,6 +30,7 @@ function bridge({ status = 200, pathname = '/', onEvent } = {}) {
   const state = {
     location: { pathname },
     window: {},
+    sessionStorage: { getItem() { return null; }, setItem() {}, removeItem() {} },
     USERS: [], REQUESTS: [], TEAMS: [], AUDIT: [],
     document: dom,
     fetch: async () => ({ ok: status < 400, status, json: async () => ({ error: 'HTTP ' + status }) }),
