@@ -894,8 +894,9 @@ async function loadCompanyRelationship(){
  }));
  selected.projects=list(opportunities?.items).map(o=>({
   id:o.id,realId:o.id,revision:o.revision,name:o.title,detail:o.description||'',partner:o.partner||'',
-  status:stageLabel[o.stage]||o.stage,owner:selected.analyst,date:date(o.created_at),due:date(o.due_on),_real:true
+  status:stageLabel[o.stage]||o.stage,owner:selected.analyst,date:date(o.created_at),due:date(o.due_on),category:o.category,priority:o.priority,history:list(o.history),_real:true
  }));
+ selected._opportunityMetrics=opportunities?.metrics??null;
  const model=projectWorkflow(plans,docs,timeline,people?.items);
  Object.assign(selected,model);
  selected._people=list(people?.items);
@@ -2017,6 +2018,13 @@ function intelligenceRows(items,snapshot,now=Date.now()){
  }
  return rows.sort((a,b)=>b.overdue-a.overdue||b.blocking-a.blocking||Number(b.candidate)-Number(a.candidate)||a.name.localeCompare(b.name,'pt-BR'));
 }
+function intelligenceRecommendation(r){
+ if(r.score===null||!r.route)return 'Confirmar uma publicação DISEC antes de propor encaminhamento baseado na avaliação.';
+ if(!r.current)return 'Revisar a avaliação atual antes de usar a publicação anterior para decisão.';
+ if(r.alertState==='ATTENTION')return 'Resolver ou revisar as pendências operacionais antes de formalizar encaminhamento.';
+ if(r.alertState!=='CLEAR')return 'Confirmar os dados de pendências antes de recomendar um encaminhamento.';
+ return ({Converter:'Avaliar piloto ou negociação direta, confirmando interesse, capacidade e evidências.',Desenvolver:'Avaliar mentoria e plano de desenvolvimento para os pontos identificados.',Conectar:'Avaliar parcerias estratégicas e conexões com organizações alinhadas.',Nutrir:'Acompanhar a evolução do MVP e manter contato proporcional às necessidades.'})[r.route]||'Validar o encaminhamento com a equipe responsável.';
+}
 function intelligenceFilter(rows,mode,city,sector,query){
  return rows.filter(r=>(mode==='all'||mode==='candidate'&&r.candidate||mode==='attention'&&r.alertState==='ATTENTION'||mode==='unpublished'&&r.score===null)&&(!city||intelligenceFold(r.city)===city)&&(!sector||intelligenceFold(r.sector)===sector)&&intelligenceFold([r.name,r.city,r.sector,r.route].join(' ')).includes(intelligenceFold(query)));
 }
@@ -2114,6 +2122,7 @@ function openIntelligenceCenter(){
    const signal=node('p',r.alertState==='UNKNOWN'?'Dados de pendências indisponíveis':r.alertState==='CLEAR'?(r.candidate?'Candidata a oportunidade · Sem alerta no resumo':'Sem alerta no resumo'):r.overdue+' vencida(s) · '+r.blocking+' bloqueante(s) · '+r.alerts.length+' alerta(s)');
    signal.style.cssText='font-weight:650;color:'+(r.alertState==='ATTENTION'?'#94560f':'#14574b');row.append(signal);
    if(r.alerts.length){const ul=node('ul');for(const a of r.alerts)ul.append(node('li',a.label+(a.overdue?' · Vencida':'')+(a.blocking?' · Bloqueante':'')));row.append(ul);}
+   row.append(node('p','Orientação para revisão humana: '+intelligenceRecommendation(r)),node('p','TRL: não aferido nesta consulta; a nota DISEC não substitui evidências de maturidade tecnológica.'));
    if(intelligenceAccess(session,'workflow.read',r.id)){
     const a=node('a','Abrir Acompanhamento 360°');a.href='/pages/acompanhamento-360.html#empresa/'+encodeURIComponent('CAD-'+r.id);a.style.color='#14574b';
     const trigger=node('button','Consultar relacionamento');trigger.type='button';trigger.style.cssText='padding:9px 12px;margin:8px 12px 8px 0;border:1px solid #b9cec5;border-radius:8px;background:white;color:#14574b;font:inherit;cursor:pointer';
