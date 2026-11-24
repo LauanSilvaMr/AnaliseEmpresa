@@ -46,3 +46,13 @@ test('non-v2 sessions cannot reach the company relationship handler', async () =
   const result = await handleCompanyRelationships({ actor: { v2: false }, path: root + '/messages' });
   assert.equal(result, false);
 });
+
+test('opportunity filters and creation reject ambiguous dates and out-of-range pages',async()=>{
+ const { opportunityFilters,validOpportunityDate }=await import('../server/company-relationship-api.mjs');
+ assert.deepEqual(opportunityFilters('/x?stage=CONTACT&category=PILOT&priority=HIGH&query=ABC&offset=100'),{stage:'CONTACT',category:'PILOT',priority:'HIGH',query:'ABC',offset:100});
+ for(const q of ['offset=-1','offset=1','stage=BAD','priority=BAD','category=BAD'])assert.throws(()=>opportunityFilters('/x?'+q));
+ assert.equal(validOpportunityDate('2028-02-29'),true);
+ assert.equal(validOpportunityDate('2027-02-29'),false);
+ assert.equal(validOpportunityDate('2027-02-30'),false);
+ assert.equal(validOpportunityDate('0000-01-01'),false);
+});

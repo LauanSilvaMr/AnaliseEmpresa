@@ -1,6 +1,18 @@
 import { transaction, mutation, shape } from './repository.mjs';
 import { insist } from './domain.mjs';
 
+const stages=['IDENTIFIED','CONTACT','NEGOTIATION','WON','LOST'];
+const categories=['UNCLASSIFIED','PILOT','PARTNERSHIP','FUNDING','MARKET','TECHNICAL_SUPPORT','OTHER'];
+const priorities=['LOW','NORMAL','HIGH'];
+export function validOpportunityDate(v){
+ return typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&v.slice(0,4)!=='0000'&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
+}
+export function opportunityFilters(url){
+ const p=new URL(url,'http://localhost').searchParams;
+ const stage=p.get('stage')||'',category=p.get('category')||'',priority=p.get('priority')||'',query=(p.get('query')||'').trim(),raw=p.get('offset')??'0';
+ insist((!stage||stages.includes(stage))&&(!category||categories.includes(category))&&(!priority||priorities.includes(priority))&&query.length<=200&&/^\d{1,7}$/.test(raw)&&Number(raw)<=1000000&&Number(raw)%100===0,400,'INVALID_OPPORTUNITY_FILTER','Confira os filtros de oportunidades.');
+ return {stage,category,priority,query,offset:Number(raw)};
+}
 // Company-scoped operations: the SECURITY DEFINER functions recheck the actor's
 // current company context, permissions and portfolio scope in PostgreSQL.
 export async function handleCompanyRelationships({ path, req, res, actor, reply, bodyOf, requestId }) {
@@ -17,6 +29,11 @@ export async function handleCompanyRelationships({ path, req, res, actor, reply,
     405, 'METHOD_NOT_ALLOWED', 'Método não permitido.');
 
   if (req.method === 'GET') {
+    if(kind==='opportunities'){
+      const f=opportunityFilters(req.url);
+      const result=await transaction(actor,async c=>(await c.query('SELECT workflow.company_opportunity_page($1,$2,$3,$4,$5,$6) result',[startupId,f.query,f.stage,f.category,f.priority,f.offset])).rows[0].result);
+      reply(res,200,result);return true;
+    }
     const functionName = {
       messages: 'list_company_messages',
       opportunities: 'list_company_opportunities',
@@ -52,12 +69,12 @@ export async function handleCompanyRelationships({ path, req, res, actor, reply,
           [startupId, opportunityId, body.stage, body.revision, body.reason, requestId])).rows[0].result;
         return { status: 200, data: result };
       }
-      shape(body, ['title', 'partner', 'description', 'dueOn']);
+      shape(body, ['title', 'partner', 'description', 'dueOn','category','priority']);
       insist(typeof body.title === 'string' && body.title.trim().length >= 3 && body.title.trim().length <= 180
         && (body.partner === undefined || (typeof body.partner === 'string' && body.partner.length <= 140))
         && (body.description === undefined || (typeof body.description === 'string' && body.description.length <= 2000))
-        && (body.dueOn === undefined || body.dueOn === '' ||
-          (typeof body.dueOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.dueOn) && !Number.isNaN(Date.parse(body.dueOn)))),
+        && (body.category===undefined||categories.includes(body.category))&&(body.priority===undefined||priorities.includes(body.priority))&&
+        (body.dueOn === undefined || body.dueOn === '' || validOpportunityDate(body.dueOn)),
         422, 'INVALID_OPPORTUNITY', 'Confira os campos e a data da oportunidade.');
       const result = (await c.query('SELECT workflow.create_company_opportunity($1,$2::jsonb,$3) result',
         [startupId, JSON.stringify(body), requestId])).rows[0].result;

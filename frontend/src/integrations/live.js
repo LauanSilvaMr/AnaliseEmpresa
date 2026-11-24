@@ -1093,10 +1093,11 @@ function onPortfolioAction(target){
   editRealRecord('Criar oportunidade real',[
    {key:'title',label:'Título (3 a 180 caracteres)',max:180},
    {key:'partner',label:'Parceiro (opcional)',required:false,max:140},
-   {key:'description',label:'Descrição',kind:'textarea',required:false,max:2000}
+   {key:'description',label:'Descrição',kind:'textarea',required:false,max:2000},
+   {key:'dueOn',label:'Prazo (AAAA-MM-DD)',required:false,max:10}
   ], async values=>{
    if(values.title.trim().length<3)throw Error('Informe título com pelo menos três caracteres.');
-   await request(base+'/opportunities',{method:'POST',body:{title:values.title.trim(),partner:values.partner.trim(),description:values.description.trim()}});
+   await request(base+'/opportunities',{method:'POST',body:{title:values.title.trim(),partner:values.partner.trim(),description:values.description.trim(),dueOn:values.dueOn.trim()}});
   });
  }else if(ext==='edit-project'){
   const o=selected.projects[Number(target.dataset.id)];
@@ -2029,8 +2030,8 @@ function intelligenceRelationships(engagement,opportunities){
  const seen=new Set(),stages=['IDENTIFIED','CONTACT','NEGOTIATION','WON','LOST'];
  const items=Array.isArray(opportunities?.items)?opportunities.items.filter(o=>{
   if(!o?.id||seen.has(o.id))return false;seen.add(o.id);return true;
- }).map(o=>({id:o.id,title:typeof o.title==='string'&&o.title.trim()||'Oportunidade sem título',partner:typeof o.partner==='string'?o.partner:'',stage:stages.includes(o.stage)?o.stage:null,dueOn:typeof o.due_on==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(o.due_on)&&Number.isFinite(Date.parse(o.due_on))&&new Date(o.due_on).toISOString().slice(0,10)===o.due_on?o.due_on:null})):null;
- return {metrics,opportunities:items};
+ }).map(o=>({id:o.id,title:typeof o.title==='string'&&o.title.trim()||'Oportunidade sem título',partner:typeof o.partner==='string'?o.partner:'',stage:stages.includes(o.stage)?o.stage:null,category:o.category,priority:o.priority,description:typeof o.description==='string'?o.description:'',revision:Number.isSafeInteger(o.revision)?o.revision:null,history:list(o.history),dueOn:typeof o.due_on==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(o.due_on)&&Number.isFinite(Date.parse(o.due_on))&&new Date(o.due_on).toISOString().slice(0,10)===o.due_on?o.due_on:null})):null;
+ return {metrics,opportunities:items,opportunityMetrics:opportunities?.metrics??null,nextOffset:opportunities?.nextOffset??null,offset:opportunities?.offset??0,filteredCount:opportunities?.filteredCount??null};
 }
 function openIntelligenceCenter(){
  if(document.getElementById('adtis-intelligence-center')||!intelligenceAccess(session,'startup.read'))return;
@@ -2052,13 +2053,13 @@ function openIntelligenceCenter(){
  function button(label,fn){const b=node('button',label);b.type='button';b.style.cssText='padding:10px 16px;border:1px solid #b9cec5;border-radius:8px;background:white;color:#14574b;font:inherit;cursor:pointer';b.onclick=fn;actions.append(b);}
  let records=[],loaded=false,closed=false,generation=0,controller=null,detailController=null;
  const cancelDetails=()=>{detailController?.abort();detailController=null;};
- async function loadRelationships(r,host,trigger){
+ async function loadRelationships(r,host,trigger,filters={}){
   if(!intelligenceAccess(session,'workflow.read',r.id))return;
   cancelDetails();const ac=new AbortController();detailController=ac;
   trigger.disabled=true;host.replaceChildren(node('p','Consultando relacionamento empresarial…'));
   const base='/api/workflow/startups/'+encodeURIComponent(r.id);
   try{
-   const results=await Promise.allSettled(['engagement','opportunities'].map(k=>request(base+'/'+k,{signal:ac.signal})));
+   const params=new URLSearchParams(filters);const results=await Promise.allSettled(['engagement','opportunities?'+params].map(k=>request(base+'/'+k,{signal:ac.signal})));
    if(closed||ac.signal.aborted||!host.isConnected)return;
    const data=intelligenceRelationships(...results.map(x=>x.status==='fulfilled'?x.value:null));
    host.replaceChildren();
@@ -2068,10 +2069,30 @@ function openIntelligenceCenter(){
    else host.append(node('p','Indicadores indisponíveis ou sem autorização.'));
    host.append(node('h4','Oportunidades registradas'));
    const stages={IDENTIFIED:'Identificada',CONTACT:'Contato',NEGOTIATION:'Negociação',WON:'Concluída com sucesso',LOST:'Encerrada sem sucesso'};
+   const categories={UNCLASSIFIED:'Não classificada',PILOT:'Piloto',PARTNERSHIP:'Parceria',FUNDING:'Captação de recursos',MARKET:'Mercado',TECHNICAL_SUPPORT:'Apoio técnico',OTHER:'Outra'};
+   const priorities={LOW:'Baixa',NORMAL:'Normal',HIGH:'Alta'};
+   const canManage=intelligenceAccess(session,'workflow.manage',r.id);
+   const btn=(label,fn)=>{const b=node('button',label);b.type='button';b.style.cssText='padding:9px 12px;border:1px solid #b9cec5;border-radius:8px;background:white;color:#14574b;font:inherit;cursor:pointer';b.onclick=fn;return b;};
+   const group=()=>{const g=node('div');g.style.cssText='display:flex;flex-wrap:wrap;align-items:end;gap:8px;margin:10px 0';return g;};
+   const field=(parent,label,key,choices,value='',type='text',max=200)=>{const l=node('label',label);l.style.cssText='display:grid;gap:4px;flex:1 1 150px;min-width:0';const e=node(choices?'select':'input');e.name=key;e.setAttribute('aria-label',label);if(choices){for(const [v,t] of Object.entries(choices))opt(e,v,t);}else{e.type=type;e.maxLength=max;}e.value=value;e.style.cssText='min-width:0;width:100%;box-sizing:border-box;padding:9px;border:1px solid #b9cec5;border-radius:8px;background:white;color:#0d2925;font:inherit';l.append(e);parent.append(l);return e;};
+   const form=(name,parent)=>{const f=node('form');f.setAttribute('aria-label',name);f.style.cssText='display:grid;gap:8px;border:1px solid #e1eae6;border-radius:8px;padding:12px;margin:10px 0';parent.append(f);return f;};
+   const submit=(f,label,action)=>{const status=node('p');status.setAttribute('role','alert');const b=btn(label,()=>{});b.type='submit';f.append(status,b);f.onsubmit=async e=>{e.preventDefault();b.disabled=true;status.textContent='Salvando…';try{await action(Object.fromEntries(new FormData(f)));if(!closed&&host.isConnected)await loadRelationships(r,host,trigger,{});}catch(err){status.textContent=err.message;b.disabled=false;}};};
+   if(data.opportunityMetrics){const m=data.opportunityMetrics;host.append(node('p','Total '+m.total+' · Identificadas '+m.identified+' · Contato '+m.contact+' · Negociação '+m.negotiation+' · Ganhas '+m.won+' · Perdidas '+m.lost+' · Vencidas '+m.overdue+' · Prioridade alta '+m.highPriority+' · Sem prazo '+m.withoutDeadline));}
+   if(data.opportunities!==null){
+    const toolbar=group();const q=field(toolbar,'Buscar oportunidades','query',null,filters.query||'','search');
+    const st=field(toolbar,'Etapa da oportunidade','stage',{'':'Todas',...stages},filters.stage||'');
+    const cat=field(toolbar,'Categoria da oportunidade','category',{'':'Todas',...categories},filters.category||'');
+    const pr=field(toolbar,'Prioridade da oportunidade','priority',{'':'Todas',...priorities},filters.priority||'');
+    toolbar.append(btn('Filtrar oportunidades',()=>loadRelationships(r,host,trigger,{query:q.value,stage:st.value,category:cat.value,priority:pr.value})));host.append(toolbar);
+    if(canManage){const editor=node('div');host.append(btn('Registrar oportunidade',()=>{if(editor.childElementCount){editor.replaceChildren();return;}const f=form('Nova oportunidade',editor),fields=group();f.append(fields);field(fields,'Título','title',null,'','text',180).required=true;field(fields,'Parceiro','partner',null,'','text',140);field(fields,'Categoria','category',categories,'UNCLASSIFIED');field(fields,'Prioridade','priority',priorities,'NORMAL');field(fields,'Prazo','dueOn',null,'','date');const label=node('label','Descrição');const desc=node('textarea');desc.name='description';desc.maxLength=2000;desc.style.cssText='display:block;width:100%;box-sizing:border-box;min-height:72px';label.append(desc);f.append(label);submit(f,'Salvar oportunidade',body=>request(base+'/opportunities',{method:'POST',body}));}));host.append(editor);}
+   }
    if(data.opportunities===null)host.append(node('p','Oportunidades indisponíveis ou sem autorização.'));
-   else if(!data.opportunities.length)host.append(node('p','Nenhuma oportunidade registrada.'));
-   else {const ul=node('ul');for(const o of data.opportunities)ul.append(node('li',[o.title,stages[o.stage]||'Etapa não informada',o.partner,o.dueOn?'Prazo '+o.dueOn.split('-').reverse().join('/'):''].filter(Boolean).join(' · ')));host.append(ul);}
-   host.append(node('p','Contagens do acompanhamento, não uma nota de engajamento. A lista contém até 100 oportunidades; edições ficam no Acompanhamento 360°.'));
+   else if(!data.opportunities.length)host.append(node('p','Nenhuma oportunidade registrada para estes filtros.'));
+   else for(const o of data.opportunities){const a=node('article');a.style.cssText='border-top:1px solid #e1eae6;padding:12px 0;overflow-wrap:anywhere';a.append(node('h5',o.title),node('p',[stages[o.stage]||'Etapa não informada',categories[o.category]||'Não classificada',priorities[o.priority]?'Prioridade '+priorities[o.priority]:'',o.partner,o.dueOn?'Prazo '+o.dueOn.split('-').reverse().join('/'):'Sem prazo'].filter(Boolean).join(' · ')));if(o.description)a.append(node('p',o.description));for(const e of o.history)a.append(node('p',(stages[e.before]||e.before)+' → '+(stages[e.after]||e.after)+' · '+e.reason+' · '+(e.at?new Date(e.at).toLocaleString('pt-BR'):'Data não informada')));
+    if(canManage&&o.revision&&o.stage&&!['WON','LOST'].includes(o.stage)){const editor=node('div');a.append(btn('Alterar etapa',()=>{if(editor.childElementCount){editor.replaceChildren();return;}const f=form('Alteração da etapa',editor);const options=Object.fromEntries(Object.entries(stages).filter(([v])=>v!==o.stage));field(f,'Nova etapa','stage',options,Object.keys(options)[0]);field(f,'Justificativa','reason',null,'','text',1000).required=true;submit(f,'Salvar etapa',body=>request(base+'/opportunities/'+encodeURIComponent(o.id)+'/state',{method:'POST',body:{...body,revision:o.revision}}));}),editor);}
+    host.append(a);}
+   if(data.opportunities!==null){const nav=group();if(data.offset>0)nav.append(btn('Página anterior',()=>loadRelationships(r,host,trigger,{...filters,offset:Math.max(0,data.offset-100)})));nav.append(node('span','Página '+(Math.floor(data.offset/100)+1)+' · '+(data.filteredCount??data.opportunities.length)+' resultado(s)'));if(Number.isSafeInteger(data.nextOffset))nav.append(btn('Próxima página',()=>loadRelationships(r,host,trigger,{...filters,offset:data.nextOffset})));host.append(nav);}
+   host.append(node('p','Indicadores calculados no histórico autorizado, não uma nova nota DISEC. O radar orienta a decisão humana; não cria oportunidades automaticamente.'));
    trigger.textContent='Atualizar relacionamento';
   }finally{if(!closed&&host.isConnected){trigger.disabled=false;if(ac.signal.aborted)host.replaceChildren(node('p','Consulta interrompida. Atualize para consultar novamente.'));}if(detailController===ac)detailController=null;}
  }
