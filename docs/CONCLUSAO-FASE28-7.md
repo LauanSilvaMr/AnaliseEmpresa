@@ -60,3 +60,18 @@ A inspeção da captura 052 mostrou dezenas de cartões em coluna única no celu
 
 ### Cenários complementares e suíte integral
 O CI passa a executar o comando `npm run test:homologacao` integralmente, preservando os seis jobs e o benchmark obrigatório. Os cenários exploratórios de 25.000 e 50.000 empresas (125.000 e 250.000 oportunidades) registram medições e limitações separadamente; nenhuma falha obrigatória é tolerada. O prazo da consulta HTTP não foi aumentado. A conclusão depende dos logs e dos artefatos deste novo HEAD.
+
+## Retomada de homologação — 24/11/2026, após HEAD 8361c7a
+
+**Estado: fase 28.7 ainda não homologada; início da 28.8 bloqueado.** A execução [45440018605](https://github.com/LauanSilvaMr/AnaliseEmpresa/actions/runs/45440018605) teve cinco dos seis jobs aprovados. Falhou `journey-postgres`, na etapa `npm run test:homologacao`, especificamente `tests/v2-registration-sessions.mjs:88`: aceitação de um autocadastro sem confirmar o código de e-mail devolveu HTTP 403 `EMAIL_VERIFICATION_REQUIRED` enquanto o teste aguardava HTTP 201.
+
+**Causa identificada:** o teste de jornada não havia acompanhado a política de confirmação obrigatória da migração 041. O backend e a trigger `identity.require_verified_invitation` recusaram corretamente a aceitação não verificada. **Não afrouxar este controle.** A suíte dedicada `tests/v2-email-registration.mjs` já exercita a confirmação por código; a suíte de múltiplas sessões precisava obedecer ao mesmo contrato.
+
+**Correção incremental (somente testes, sem mudança de regras do produto):**
+- [e5ffc585](https://github.com/LauanSilvaMr/AnaliseEmpresa/commit/e5ffc585c118bedcc62332a2658f9f16bfea5161): usar código sintético real da fila criptografada, validar a recusa HTTP 403 antes da confirmação e confirmar o e-mail nas jornadas API, navegador e cadastro posteriormente rejeitado, preservando os testes de aprovação administrativa.
+- [2d00fe99](https://github.com/LauanSilvaMr/AnaliseEmpresa/commit/2d00fe99a55ae1db5fd12ec76abbc9e08e365513): sincronizar os seletores Playwright com os rótulos atuais do formulário de autocadastro.
+- Arquivo alterado: `tests/v2-registration-sessions.mjs`. Nenhuma migração reescrita, nenhum banco operacional acessado, nenhuma alteração na `main`, nenhum deploy.
+
+**Benchmarks no HEAD pré-correção, job 138608206637 da execução 45440018605:** 100, 1.000 e 10.000 empresas, com cinco oportunidades por empresa, passaram com zero erros nas rotas portfolio, insights e CSV. P95 da carteira: 700,34 ms; 630,70 ms; 1.857,46 ms, respectivamente. No cenário exploratório de 25.000 empresas, a carteira sofreu nove falhas com SQLSTATE 53100 (`No space left on device`) ao criar arquivos PostgreSQL temporários; insights e CSV não falharam. O cenário exploratório de 50.000 empresas parou ao gravar WAL por falta de espaço (`pg_wal/xlogtemp`). O ambiente descartável reserva 512 MiB de tmpfs para dados PostgreSQL (`scripts/test-v2-disposable.mjs`); a limitação de infraestrutura deve ser distinguida de regressões em consultas. Não foi aumentada a duração de timeout nem reduzido o volume sintético.
+
+**Evidências ainda necessárias:** seis jobs aprovados **no HEAD final**, reexecução integral da homologação, verificação de compatibilidade das jornadas antigas, auditoria funcional dos demais dashboards e revisão de acessibilidade e responsividade integral. As execuções posteriores aos commits acima precisam ser conferidas antes de marcar a correção como validada; a mera existência dos commits não a comprova. Não iniciar a fase 28.8 até encerrar os bloqueadores obrigatórios.
