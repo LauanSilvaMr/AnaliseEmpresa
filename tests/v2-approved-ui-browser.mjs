@@ -54,6 +54,10 @@ try {
      await work.getByRole('button',{name:'Atualizar',exact:true}).click();
      await work.getByText('Nenhuma pendência corresponde aos filtros selecionados.').waitFor();
      await work.getByRole('button',{name:'Fechar',exact:true}).click();
+     await page.getByRole('link',{name:'Comunicação',exact:true}).click();
+     const chat=page.getByRole('dialog',{name:'Comunicação empresarial',exact:true});
+     await chat.getByText('Nenhuma empresa com comunicação autorizada.').waitFor();
+     await chat.getByRole('button',{name:'Fechar',exact:true}).click();
    }
    if(path.includes('gestao-pessoas')){
      const result=await page.evaluate(()=>{

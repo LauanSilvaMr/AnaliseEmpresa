@@ -13,3 +13,24 @@ test('assigned task actions follow evidence and plan state',()=>{const p={state:
 
 import {fieldGrantRequest} from '../frontend/src/portal/portal.js';
 test('profile field delegation cannot expand manager permissions or expiration',()=>{const now=Date.parse('2026-11-23T00:00:00Z');const session={actor:{id:'manager'},activeContext:{type:'ENTERPRISE',startupId:'A'},capabilities:[{action:'enterprise.collaborator.manage',context:'ENTERPRISE',scope:{type:'STARTUP',id:'A'}}],assignments:[{id:'parent',role:'GESTOR_STARTUP',context:'ENTERPRISE',startupId:'A',actions:['enterprise.collaborator.manage'],expiresAt:'2026-12-31T00:00:00Z'}]};const args={session,member:{id:'other',active:true},profile:{fields:{name:{read:true,write:false}}},fields:['name'],parentId:'parent',expiresAt:'2026-12-01T00:00:00Z'};assert.deepEqual(fieldGrantRequest(args,now).operations,['read']);assert.throws(()=>fieldGrantRequest({...args,write:true},now));assert.throws(()=>fieldGrantRequest({...args,expiresAt:'2027-01-01T00:00:00Z'},now));assert.throws(()=>fieldGrantRequest({...args,member:{id:'manager',active:true}},now));});
+
+import {createMessageSync} from '../frontend/src/portal/message-sync.js';
+test('message refresh serializes reads, pauses hidden tabs and stops on authorization loss or navigation',async()=>{
+ await (async (fn,assert)=>{
+ const timers=new Map(),calls=[],received=[],errors=[];let seq=0,visible=true;
+ const schedule=(f,ms)=>{timers.set(++seq,{f,ms});return seq},cancel=id=>timers.delete(id);
+ const read=signal=>new Promise((resolve,reject)=>calls.push({signal,resolve,reject}));
+ const sync=fn({read,onItems:x=>received.push(x),onError:(e,fatal)=>errors.push([e.status,fatal]),visible:()=>visible,schedule,cancel});
+ const tick=async()=>{for(let i=0;i<8;i++)await Promise.resolve()};
+ const next=()=>{const [id,t]=timers.entries().next().value;timers.delete(id);t.f();return t.ms};
+ sync.refresh();await tick();sync.refresh();sync.refresh();await tick();assert(calls.length===1,'single active request');
+ calls[0].resolve([{id:'a'}]);await tick();assert(calls.length===2,'queued refresh');
+ calls[1].resolve([{id:'b'}]);await tick();assert(received.length===2&&timers.size===1,'results and timer');
+ visible=false;assert(next()===5000,'5 second interval');await tick();assert(calls.length===2&&timers.size===1,'hidden tab pauses');
+ visible=true;next();await tick();assert(calls.length===3,'resume');
+ calls[2].reject(Object.assign(Error('rate'),{status:429}));await tick();assert([...timers.values()][0].ms===60000,'rate limit delay');
+ next();await tick();calls[3].reject(Object.assign(Error('revoked'),{status:403}));await tick();assert(timers.size===0&&errors.at(-1)[1]===true,'revoked access stops');
+ sync.refresh();await tick();assert(calls.length===4,'cannot restart stopped poll');
+ const other=fn({read,onItems:x=>received.push(x),schedule,cancel});other.refresh();await tick();other.stop();assert(calls[4].signal.aborted,'abort pending read');calls[4].resolve([{id:'late'}]);await tick();assert(received.length===2&&timers.size===0,'ignore stale response');
+})(createMessageSync,(ok,message)=>assert.ok(ok,message));
+});

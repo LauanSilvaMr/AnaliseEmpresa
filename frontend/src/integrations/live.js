@@ -1289,7 +1289,7 @@ function openWorkCenter(){
  const title=document.createElement('h2');title.id='adtis-work-title';title.textContent='Central de Trabalho';title.style.margin='0 0 8px';
  const intro=document.createElement('p');intro.textContent='Pendências consolidadas das empresas autorizadas. Cada registro pode representar várias tarefas ou documentos; abra o módulo responsável para executar a atividade.';
  const bar=document.createElement('div');bar.style.cssText='display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:16px 0';
- const field=(name,el)=>{const label=document.createElement('label');label.textContent=name;label.style.cssText='display:grid;gap:6px;flex:1 1 180px';el.style.cssText='min-width:0;width:100%;box-sizing:border-box;padding:10px;border:1px solid #b9cec5;border-radius:8px;background:white;color:#0d2925;font:inherit';label.append(el);bar.append(label);return el;};
+ const field=(name,el)=>{const label=document.createElement('label');label.textContent=name;el.setAttribute('aria-label',name);label.style.cssText='display:grid;gap:6px;flex:1 1 180px';el.style.cssText='min-width:0;width:100%;box-sizing:border-box;padding:10px;border:1px solid #b9cec5;border-radius:8px;background:white;color:#0d2925;font:inherit';label.append(el);bar.append(label);return el;};
  const select=(name,options)=>{const el=document.createElement('select');for(const [value,label] of options){const option=document.createElement('option');option.value=value;option.textContent=label;el.append(option);}return field(name,el);};
  const query=document.createElement('input');query.type='search';field('Buscar empresa ou pendência',query);
  const owner=select('Responsável',[['mine','Minhas pendências'],['all','Todas as autorizadas'],['unassigned','Sem responsável']]);owner.value='mine';
@@ -1329,12 +1329,43 @@ function openWorkCenter(){
  const trigger=document.getElementById('adtis-work-link');d.addEventListener('close',()=>{d.remove();trigger?.focus();},{once:true});d.showModal();load();
 }
 
+async function openCompanyCommunication(){
+ if(document.getElementById('adtis-company-chat'))return;
+ const d=document.createElement('dialog');d.id='adtis-company-chat';d.setAttribute('aria-label','Comunicação empresarial');
+ d.style.cssText='width:min(820px,calc(100% - 32px));max-height:88vh;overflow:auto;border:1px solid #c5d9d0;border-radius:14px;padding:24px;background:white;color:#0d2925;font:15px "Plus Jakarta Sans",system-ui;box-sizing:border-box';
+ const title=document.createElement('h2');title.textContent='Comunicação empresarial';title.style.margin='0 0 14px';
+ const label=document.createElement('label');label.textContent='Empresa';label.style.cssText='display:grid;gap:6px;font-weight:650';
+ const select=document.createElement('select');select.setAttribute('aria-label','Empresa');select.style.cssText='padding:10px;width:100%;font:inherit;border:1px solid #b9cec5;border-radius:8px;background:white;color:#0d2925';label.append(select);
+ const body=document.createElement('div');body.textContent='Consultando empresas autorizadas…';
+ const close=document.createElement('button');close.type='button';close.textContent='Fechar';close.style.cssText='margin-top:16px;padding:10px 16px;background:white;color:#14574b;border:1px solid #b9cec5;border-radius:8px;font:inherit;cursor:pointer';close.onclick=()=>d.close();
+ let chat=null,closed=false;
+ const cleanup=()=>{closed=true;chat?.stop();};
+ d.addEventListener('close',()=>{cleanup();window.removeEventListener('pagehide',cleanup);d.remove();document.getElementById('adtis-communication-link')?.focus();},{once:true});
+ window.addEventListener('pagehide',cleanup,{once:true});
+ d.append(title,label,body,close);document.body.append(d);d.showModal();
+ try{
+  const [data,mod]=await Promise.all([request('/api/startups'),import('/src/portal/message-sync.js')]);if(closed)return;
+  const can=(action,id)=>session?.activeContext?.type==='INTERNAL'&&list(session.capabilities).some(c=>c.context==='INTERNAL'&&c.action===action&&(c.scope?.type==='GLOBAL'||c.scope?.type==='STARTUP'&&c.scope.id===id));
+  const companies=list(data.items).filter(c=>can('workflow.read',c.id));const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='Selecione uma empresa';select.append(placeholder);
+  for(const c of companies){const option=document.createElement('option');option.value=c.id;option.textContent=c.name;select.append(option);}
+  body.textContent=companies.length?'Selecione uma empresa para abrir a conversa.':'Nenhuma empresa com comunicação autorizada.';
+  select.onchange=()=>{chat?.stop();chat=null;body.replaceChildren();const company=companies.find(c=>c.id===select.value);if(!company){body.textContent='Selecione uma empresa para abrir a conversa.';return;}
+   const endpoint='/api/workflow/startups/'+encodeURIComponent(company.id)+'/messages';
+   chat=mod.mountCompanyChat(body,{read:async signal=>(await request(endpoint,{signal})).items,send:body=>request(endpoint,{method:'POST',body:{body}}),canSend:can('workflow.manage',company.id),visible:()=>d.open&&!document.hidden,actorId:session.actor?.id});
+  };
+ }catch(e){if(!closed)body.textContent=e.message||'Comunicação indisponível.';}
+}
 function mountInternalControls(s){
  const nav=document.getElementById('adtis-menu')||document.querySelector('.adtis-sidebar nav');
  if(nav&&!document.getElementById('adtis-work-link')&&list(s.capabilities).some(c=>c.context==='INTERNAL'&&['startup.read','evaluation.read','workflow.read'].includes(c.action))){
   const a=document.createElement('a');a.id='adtis-work-link';a.className='adtis-nav-item';a.href='#central-trabalho';a.title='Central de Trabalho';a.setAttribute('aria-label',a.title);
   a.innerHTML='<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M9 5V3h6v2M8 10h8M8 14h8M8 18h5"/></svg><span class="adtis-nav-text">Central de Trabalho</span>';
   a.addEventListener('click',e=>{e.preventDefault();openWorkCenter();});nav.append(a);
+ }
+ if(nav&&!document.getElementById('adtis-communication-link')&&list(s.capabilities).some(c=>c.context==='INTERNAL'&&c.action==='workflow.read')){
+  const a=document.createElement('a');a.id='adtis-communication-link';a.className='adtis-nav-item';a.href='#comunicacao';a.title='Comunicação';a.setAttribute('aria-label',a.title);
+  a.innerHTML='<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 11a8 8 0 0 1-8 8H5l1-4a8 8 0 1 1 14-4Z"/><path d="M8 10h8M8 13h5"/></svg><span class="adtis-nav-text">Comunicação</span>';
+  a.addEventListener('click',e=>{e.preventDefault();openCompanyCommunication();});nav.append(a);
  }
  const actions=['methodology.manage','criteria.manage','audit.read','superadmin.manage','methodology.simulate'];
  const adminAccess=list(s.capabilities).some(c=>actions.includes(c.action)&&c.context==='INTERNAL'&&c.scope?.type==='GLOBAL');
