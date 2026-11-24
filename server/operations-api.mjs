@@ -340,7 +340,7 @@ export async function handleOperations({
       return {
         items: (
           await c.query(
-            "SELECT id,kind,target,priority,read_at,created_at,startup_reference FROM workflow.notification ORDER BY created_at DESC LIMIT 100",
+            "SELECT id,kind,target,priority,read_at,created_at,startup_reference,CASE WHEN dedupe LIKE 'document-validity:UPCOMING:%' THEN 'DOCUMENT_EXPIRING' WHEN dedupe LIKE 'document-validity:OVERDUE:%' THEN 'DOCUMENT_EXPIRED' END AS event_type FROM workflow.notification ORDER BY created_at DESC LIMIT 100",
           )
         ).rows,
       };

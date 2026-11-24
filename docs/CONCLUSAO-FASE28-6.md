@@ -11,3 +11,7 @@ Histórico cronológico de anexos limpos na Central e no Portal Empresa, com dat
 ## Incremento 3 — validade documental
 
 Migração 042 adiciona validade opcional, registrada atomicamente na aprovação pela transição já autorizada e auditada. Central e portal exibem estados válidos, próximos do vencimento (30 dias), vencidos ou sem validade. Prazo de envio continua independente. O backend rejeita validade já vencida na aprovação. A função de data foi exercitada em oito casos isolados; a migração, os testes de integração, o navegador e a suíte completa não foram executados nesta sessão. A renovação de documento aprovado, versionamento semântico e notificações específicas permanecem pendentes. Nenhuma migração aplicada a produção.
+
+## Incremento 4 — notificações de validade
+
+Migração 043 amplia o worker de prazos para documentos aprovados com validade informada, aviso a partir de 30 dias antes da data final e alerta prioritário após o último dia válido no fuso de Fortaleza. Eventos distintos de prazos de envio, deduplicados pela estrutura existente. Mantém kind document para reutilizar RLS existente e expõe event_type derivado da chave de deduplicação. Central e portal exibem rótulos específicos. Corrigida fixture de UUID inválido que causou falha no job Node do commit 1ae8d5f. Sem validação local de SQL ou suíte integral; CI necessário. Renovação e versionamento permanecem pendentes.
