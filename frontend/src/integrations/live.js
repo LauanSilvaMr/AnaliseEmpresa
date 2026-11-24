@@ -122,7 +122,7 @@ async function request(path, options={}){
  if(!options.headers?.['X-ADTIS-Account']&&slot)opts.headers={...opts.headers,'X-ADTIS-Account':slot};
  if(options.body!==undefined && typeof options.body!=='string'){
   opts.body=JSON.stringify(options.body);
-  opts.headers={...options.headers,'Content-Type':'application/json'};
+  opts.headers={...opts.headers,'Content-Type':'application/json'};
  }
  if(opts.method && !['GET','HEAD'].includes(opts.method.toUpperCase())){
   opts.headers={...opts.headers,'Idempotency-Key':opts.headers?.['Idempotency-Key']||crypto.randomUUID()};
