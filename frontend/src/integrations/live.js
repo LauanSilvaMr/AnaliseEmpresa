@@ -713,9 +713,9 @@ function applyPeople(accounts,registrations,teams,audit){
  USERS.splice(0,USERS.length,...list(accounts?.items).map(a=>({
   id:a.id,name:a.name||'Sem nome',email:a.login||'',role:identityRoles[a.role]||(a.role==='SUPERADMIN'?'Super Administrador':a.role||'Usuário'),
   team:list(a.teams).map(t=>t.name).join(', ')||'Sem equipe',
-  org:list(a.assignments).some(x=>x.context==='ENTERPRISE')?'Empresa vinculada':'ADTIS',status:a.activationPending?'Pendente':a.state==='ACTIVE'?'Ativo':a.state==='SUSPENDED'?'Suspenso':a.state==='DISABLED'?'Revogado':'Pendente',
-  expires:date(a.accessExpiresAt)||'Sem prazo',expiryAt:a.accessExpiresAt||null,rights:a.activationPending||a.state!=='ACTIVE'||a.active===false?0:list(a.assignments).length,
-  permissions:[],assignments:list(a.assignments),accountApproved:a.registrationState==='APPROVED'||(!a.registrationState&&a.state==='ACTIVE'),accessReleased:a.state==='ACTIVE'&&a.active!==false,
+  org:list(a.assignments).some(x=>x.context==='ENTERPRISE')?'Empresa vinculada':'ADTIS',status:a.activationPending?'Pendente':a.state==='ACTIVE'&&a.active===true?'Ativo':a.state==='SUSPENDED'?'Suspenso':a.state==='DISABLED'?'Revogado':'Pendente',
+  expires:date(a.accessExpiresAt)||'Sem prazo',expiryAt:a.accessExpiresAt||null,rights:a.activationPending||a.state!=='ACTIVE'||a.active!==true?0:list(a.assignments).length,
+  permissions:[],assignments:list(a.assignments),accountApproved:a.registrationState==='APPROVED'||(!a.registrationState&&a.state==='ACTIVE'),accessReleased:!a.activationPending&&a.state==='ACTIVE'&&a.active===true,
   teamRecords:list(a.teams),startsAt:a.startsAt||null,lastAccessAt:a.lastAccessAt||null,activeSessionCount:a.activeSessionCount??null,
   scope:'Conforme permissões no servidor',revision:a.revision,_real:true
  })));
