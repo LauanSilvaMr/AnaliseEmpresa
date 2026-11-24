@@ -122,7 +122,7 @@ try {
   await ctx.root.query("INSERT INTO adtis.app_user(id,name,role,active) VALUES('portal-browser-test','Gestor sintético','USUARIO',true)");
   const parent=(await ctx.root.query("SELECT id FROM identity.assignment WHERE user_id='lsnADMIN' AND parent_id IS NULL")).rows[0].id;
   await ctx.root.query("INSERT INTO identity.membership(user_id,startup_id,reference) VALUES('portal-browser-test',$1,$1)",[companyA]);
-  await ctx.root.query("INSERT INTO identity.assignment(user_id,role,actions,context,scope_type,startup_id,scope_reference,parent_id,issued_by) VALUES('portal-browser-test','GESTOR_STARTUP',ARRAY['enterprise.workflow.read','enterprise.workflow.write','enterprise.profile.read','enterprise.profile.write','enterprise.document.read','enterprise.document.write','enterprise.collaborator.manage'],'ENTERPRISE','STARTUP',$1,$1,$2,'lsnADMIN')",[companyA,parent]);
+  await ctx.root.query("INSERT INTO identity.assignment(user_id,role,actions,context,scope_type,startup_id,scope_reference,parent_id,issued_by) VALUES('portal-browser-test','GESTOR_STARTUP',ARRAY['enterprise.workflow.read','enterprise.workflow.write','enterprise.profile.read','enterprise.profile.write','enterprise.document.read','enterprise.document.write','enterprise.collaborator.manage','enterprise.fields.read','enterprise.fields.write'],'ENTERPRISE','STARTUP',$1,$1,$2,'lsnADMIN')",[companyA,parent]);
   const managerGrant=(await ctx.root.query("SELECT id FROM identity.assignment WHERE user_id='portal-browser-test'")).rows[0].id;
   await ctx.root.query("INSERT INTO adtis.app_user(id,name,role,active) VALUES('portal-collaborator-test','Colaborador sintético','USUARIO',true)");
   await ctx.root.query("INSERT INTO identity.membership(user_id,startup_id,reference) VALUES('portal-collaborator-test',$1,$1)",[companyA]);
@@ -198,7 +198,19 @@ try {
   await searchDialog.getByRole('link',{name:'Abrir acompanhamento'}).click();
   await home.waitForFunction(()=>window.ADTIS_BRIDGE_STATUS==='ready');
   assert.ok(home.url().includes('CAD-'+companyA));
+  const report=await internal.newPage();await report.goto(ctx.origin+'/pages/administracao-avancada.html');
+  await report.waitForFunction(()=>document.body.dataset.adminState==='ready');
+  await report.getByRole('button',{name:'Relatórios',exact:true}).click();
+  await report.getByLabel('Empresa, setor ou município').fill('empresa sintetica perfil');
+  await report.getByRole('button',{name:'Aplicar filtros'}).click();
+  await report.getByRole('heading',{name:'Empresa sintética perfil atualizado',exact:true}).waitFor();
+  assert.equal(await report.getByRole('heading',{name:'Empresa não autorizada',exact:true}).count(),0);
+  const csv=await fetch(ctx.origin+'/api/v2/reports/export?q=empresa+sintetica+perfil',{headers:{cookie}});
+  assert.equal(csv.status,200);assert.match(await csv.text(),/Empresa sintética perfil atualizado/);
+  const deniedCsv=await fetch(ctx.origin+'/api/v2/reports/export',{headers:{cookie:enterprise.cookie}});
+  assert.ok([403,404].includes(deniedCsv.status));
   await internal.close();
+  console.log('PASS_BROWSER_REPORTS: authorized filters, CSV, external denial');
   console.log('PASS_BROWSER_SEARCH: authorized company search and portfolio link');
   const deniedAdmin=await external.newPage();
   await deniedAdmin.goto(ctx.origin+'/pages/administracao-avancada.html');
