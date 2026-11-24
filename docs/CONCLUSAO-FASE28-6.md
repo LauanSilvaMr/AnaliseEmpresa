@@ -7,3 +7,7 @@ Teste isolado local das funções de contrato: 3 cenários passaram após implem
 ## Incremento 2 — histórico de evidências
 
 Histórico cronológico de anexos limpos na Central e no Portal Empresa, com data real de envio, deduplicação na Central e ordem determinística no SQL. Não atribui número de versão nem confunde arquivos distintos com versões de um documento. Sem migração, novos privilégios ou alteração de layout principal. Teste de regressão incluído; execução integral depende do CI. Validade, versionamento semântico e alertas de validade permanecem pendentes.
+
+## Incremento 3 — validade documental
+
+Migração 042 adiciona validade opcional, registrada atomicamente na aprovação pela transição já autorizada e auditada. Central e portal exibem estados válidos, próximos do vencimento (30 dias), vencidos ou sem validade. Prazo de envio continua independente. O backend rejeita validade já vencida na aprovação. A função de data foi exercitada em oito casos isolados; a migração, os testes de integração, o navegador e a suíte completa não foram executados nesta sessão. A renovação de documento aprovado, versionamento semântico e notificações específicas permanecem pendentes. Nenhuma migração aplicada a produção.

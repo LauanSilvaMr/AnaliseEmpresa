@@ -383,7 +383,7 @@ export async function handleOperations({
       }[m[2]];
       const items = (
         await c.query(
-          `SELECT * FROM workflow.${table} WHERE startup_id=$1 ORDER BY created_at DESC LIMIT 100`,
+          `SELECT *${m[2] === 'documents' ? ",to_char(valid_until,'YYYY-MM-DD') validity_date,CASE WHEN valid_until IS NULL THEN 'UNKNOWN' WHEN valid_until < (now() AT TIME ZONE 'America/Fortaleza')::date THEN 'EXPIRED' WHEN valid_until <= (now() AT TIME ZONE 'America/Fortaleza')::date + 30 THEN 'EXPIRING' ELSE 'VALID' END validity_status" : ''} FROM workflow.${table} WHERE startup_id=$1 ORDER BY created_at DESC LIMIT 100`,
           [m[1]],
         )
       ).rows;
@@ -445,7 +445,13 @@ export async function handleOperations({
         ]);
         return { status: 200, data: { id: m[2], revision: b.revision + 1 } };
       }
-      shape(b, ["state", "revision", "reason"]);
+      shape(b, ["state", "revision", "reason", "validUntil"]);
+      if (Object.hasOwn(b, "validUntil")) {
+        insist(m[1] === "documents" && b.state === "APPROVED", 400, "INVALID_VALIDITY", "Validade disponível somente na aprovação documental.");
+        insist(b.validUntil === null || (typeof b.validUntil === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.validUntil)), 400, "INVALID_VALIDITY", "Data de validade inválida.");
+        const data = (await c.query("SELECT workflow.approve_document_validity($1,$2,$3,$4::date,$5) data", [m[2],b.revision,b.reason,b.validUntil,requestId])).rows[0].data;
+        return { status: 200, data };
+      }
       const kind = {
         documents: "document",
         revisions: "revision",
