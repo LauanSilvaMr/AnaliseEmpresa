@@ -1457,6 +1457,94 @@ async function openInstitutionalRecords(){
  catch(e){if(!closed)summary.textContent=e.message||'Consulta indisponível.';}
 }
 
+
+function captureTabs(s){
+ if(s?.activeContext?.type!=='INTERNAL')return [];
+ const has=(action,global=false)=>list(s.capabilities).some(c=>c.context==='INTERNAL'&&c.action===action&&(!global||c.scope?.type==='GLOBAL'));
+ return [...(has('questionnaire.read',true)?['campaigns','questionnaires']:[]),...(has('captacao.read')?['submissions']:[])];
+}
+function captureRows(mode,items,now=Date.now()){
+ const counts=v=>Number.isInteger(v)&&v>=0?v:null;
+ return list(items).filter(r=>r?.id).map(r=>{
+  if(mode==='campaigns'){
+   const started=counts(r.started),submitted=counts(r.submitted);
+   const status=r.state==='OPEN'&&Date.parse(r.starts_at)>now?'SCHEDULED':r.state==='OPEN'&&Date.parse(r.ends_at)<=now?'EXPIRED':r.state;
+   return {id:r.id,title:r.name||r.title||'Campanha',status,audience:r.audience,started,submitted,rate:started>0&&submitted!==null&&submitted<=started?submitted/started*100:null,starts:r.starts_at,ends:r.ends_at,detail:r.objective||''};
+  }
+  if(mode==='questionnaires')return {id:r.id,title:r.title||'Questionário',status:'CATALOG',version:r.latest_version,detail:''};
+  const submitted=r.state==='SUBMITTED',answers=[];
+  if(submitted&&r.answers&&typeof r.answers==='object'){
+   for(const q of list(r.definition?.sections).flatMap(s=>list(s.questions))){
+    if(!q?.id||!Object.hasOwn(r.answers,q.id))continue;
+    const value=r.answers[q.id];
+    if(q.type==='upload'){answers.push({label:q.label,value:'Evidência registrada; consulte a gestão documental autorizada.'});continue;}
+    if(value===null||value===undefined)continue;
+    answers.push({label:q.label||q.id,value:Array.isArray(value)?value.join(', '):typeof value==='object'?JSON.stringify(value):String(value)});
+   }
+  }
+  return {id:r.id,title:r.definition?.title||'Resposta',status:submitted?r.triage_state||'RECEIVED':'DRAFT',author:r.author_id,publication:r.publication_id,submittedAt:r.submitted_at,linked:r.startup_id||null,answers,detail:submitted?'Resposta enviada':'Rascunho ainda não enviado'};
+ });
+}
+function captureFilter(rows,status,query){
+ const fold=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
+ return rows.filter(r=>(status==='all'||r.status===status)&&fold([r.title,r.id,r.author,r.publication,r.linked].join(' ')).includes(fold(query).trim()));
+}
+function openCaptureCenter(){
+ if(document.getElementById('adtis-capture-center'))return;
+ const tabs=captureTabs(session);if(!tabs.length)return;
+ const d=document.createElement('dialog');d.id='adtis-capture-center';d.setAttribute('aria-label','Captação e Questionários');
+ d.style.cssText='width:min(1000px,calc(100% - 32px));max-height:86vh;overflow:auto;box-sizing:border-box;border:1px solid #c5d9d0;border-radius:14px;padding:24px;color:#0d2925;background:white;font:15px "Plus Jakarta Sans",system-ui';
+ const node=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
+ const title=node('h2','Captação e Questionários');title.style.margin='0 0 8px';
+ const intro=node('p','Acompanhe campanhas e respostas registradas no ADTIS. Contagens respeitam seu escopo de acesso. Integrações externas ainda não estão configuradas.');
+ const bar=node('div');bar.style.cssText='display:flex;flex-wrap:wrap;gap:12px;margin:16px 0';
+ const field=(name,el)=>{const l=node('label',name);l.style.cssText='display:grid;gap:6px;flex:1 1 180px;min-width:0';el.setAttribute('aria-label',name);el.style.cssText='width:100%;box-sizing:border-box;min-width:0;padding:10px;border:1px solid #b9cec5;border-radius:8px;color:#0d2925;background:white;font:inherit';l.append(el);bar.append(l);return el;};
+ const option=(el,v,label)=>{const o=node('option',label);o.value=v;el.append(o);};
+ const mode=field('Área',node('select')),state=field('Situação',node('select')),query=field('Pesquisar',node('input'));query.type='search';
+ const names={campaigns:'Campanhas',questionnaires:'Questionários',submissions:'Respostas'};
+ for(const t of tabs)option(mode,t,names[t]);
+ const labels={OPEN:'Aberta',SCHEDULED:'Programada',EXPIRED:'Prazo encerrado',SUSPENDED:'Suspensa',CLOSED:'Encerrada',ARCHIVED:'Arquivada',CATALOG:'Cadastrado',DRAFT:'Rascunho',RECEIVED:'Recebida',INCOMPLETE:'Incompleta',DOCUMENTS:'Documentos pendentes',VERIFYING:'Em verificação',VALIDATED:'Validada',INELIGIBLE:'Inelegível',LINKED:'Vinculada',UNLINKED:'Desvinculada'};
+ const audience={INVITED:'Somente convidados',AUTHENTICATED:'Autenticados',PUBLIC:'Pública'};
+ const summary=node('p');summary.setAttribute('role','status');summary.style.cssText='font-weight:700;color:#14574b';
+ const body=node('div');body.style.cssText='border-top:1px solid #e1eae6';
+ const footer=node('p','A listagem mostra até 100 registros por área. A publicação, o envio de convites e a importação externa ainda não estão disponíveis nesta central.');footer.style.color='#4a625d';
+ const actions=node('div');actions.style.cssText='display:flex;gap:12px;justify-content:flex-end;flex-wrap:wrap';
+ const button=(label,fn)=>{const b=node('button',label);b.type='button';b.style.cssText='padding:10px 16px;border:1px solid #b9cec5;border-radius:8px;color:#14574b;background:white;font:inherit;cursor:pointer';b.onclick=fn;actions.append(b);return b;};
+ let records=[],generation=0,controller=null,closed=false,loaded=false;
+ const fmt=v=>v&&Number.isFinite(Date.parse(v))?new Date(v).toLocaleString('pt-BR',{timeZone:'America/Fortaleza'}):'Não informado';
+ function render(){
+  if(!loaded)return;
+  const filtered=captureFilter(records,state.value,query.value);summary.textContent=filtered.length+' registro(s) visível(is)';body.replaceChildren();
+  if(!filtered.length){body.append(node('p','Nenhum registro corresponde aos filtros selecionados.'));return;}
+  for(const r of filtered){
+   const row=node('section');row.style.cssText='padding:15px 0;border-bottom:1px solid #e1eae6;overflow-wrap:anywhere';
+   row.append(node('strong',r.title));const meta=node('p',labels[r.status]||r.status||'Não informado');meta.style.cssText='margin:6px 0;color:#4a625d';row.append(meta);
+   if(mode.value==='campaigns'){
+    row.append(node('p',[audience[r.audience]||'Público não informado','Iniciadas: '+(r.started??'—'),'Enviadas: '+(r.submitted??'—'),'Conclusão: '+(r.rate===null?'—':r.rate.toLocaleString('pt-BR',{maximumFractionDigits:1})+'%')].join(' · ')),node('p','Início: '+fmt(r.starts)+' · Fim: '+fmt(r.ends)));
+   }else if(mode.value==='questionnaires'){row.append(node('p','Última versão: '+(r.version??'—')));}
+   else{
+    row.append(node('p','Respondente (ID): '+(r.author||'Não informado')+' · Envio: '+fmt(r.submittedAt)),node('p',r.linked?'Empresa vinculada: '+r.linked:'Sem empresa vinculada'));
+    if(r.answers.length){const details=node('details');details.append(node('summary','Consultar respostas enviadas'));for(const answer of r.answers){const question=node('p');question.append(node('strong',answer.label),node('br'),node('span',answer.value));details.append(question);}row.append(details);}
+   }
+   if(r.detail)row.append(node('p',r.detail));body.append(row);
+  }
+ }
+ async function load(){
+  const g=++generation;controller?.abort();records=[];loaded=false;body.replaceChildren();summary.textContent='Consultando registros no servidor…';state.replaceChildren();option(state,'all','Todas');
+  const current=mode.value;if(!captureTabs(session).includes(current)){summary.textContent='Acesso não autorizado.';return;}
+  const ac=new AbortController();controller=ac;
+  try{
+   const data=await request(({campaigns:'/api/v2/campaigns',questionnaires:'/api/captacao/questionnaires',submissions:'/api/captacao/submissions'})[current],{signal:ac.signal});
+   if(closed||g!==generation)return;if(!Array.isArray(data.items))throw Error('Resposta de captação inválida.');
+   records=captureRows(current,data.items);for(const status of [...new Set(records.map(r=>r.status).filter(Boolean))])option(state,status,labels[status]||status);loaded=true;render();
+  }catch(e){if(!closed&&g===generation)summary.textContent='Não foi possível carregar os registros: '+e.message;}
+ }
+ button('Atualizar',load);button('Fechar',()=>d.close());mode.onchange=load;state.onchange=render;query.oninput=render;
+ const cleanup=()=>{closed=true;generation++;controller?.abort();};
+ d.addEventListener('close',()=>{cleanup();window.removeEventListener('pagehide',cleanup);d.remove();document.getElementById('adtis-capture-link')?.focus();},{once:true});window.addEventListener('pagehide',cleanup,{once:true});
+ d.append(title,intro,bar,summary,body,footer,actions);document.body.append(d);d.showModal();load();
+}
+
 function mountInternalControls(s){
  const nav=document.getElementById('adtis-menu')||document.querySelector('.adtis-sidebar nav');
  if(nav&&!document.getElementById('adtis-work-link')&&list(s.capabilities).some(c=>c.context==='INTERNAL'&&['startup.read','evaluation.read','workflow.read'].includes(c.action))){
@@ -1473,6 +1561,11 @@ function mountInternalControls(s){
   const a=document.createElement('a');a.id='adtis-institutional-link';a.className='adtis-nav-item';a.href='#agenda-documentos';a.title='Agenda e Documentos';a.setAttribute('aria-label',a.title);
   a.innerHTML='<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18M7 14h4m-4 3h8"/></svg><span class="adtis-nav-text">Agenda e Documentos</span>';
   a.addEventListener('click',e=>{e.preventDefault();openInstitutionalRecords();});nav.append(a);
+ }
+ if(nav&&!document.getElementById('adtis-capture-link')&&captureTabs(s).length){
+  const a=document.createElement('a');a.id='adtis-capture-link';a.className='adtis-nav-item';a.href='#captacao';a.title='Captação e Questionários';a.setAttribute('aria-label',a.title);
+  a.innerHTML='<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span class="adtis-nav-text">Captação e Questionários</span>';
+  a.addEventListener('click',e=>{e.preventDefault();openCaptureCenter();});nav.append(a);
  }
  const actions=['methodology.manage','criteria.manage','audit.read','superadmin.manage','methodology.simulate'];
  const adminAccess=list(s.capabilities).some(c=>actions.includes(c.action)&&c.context==='INTERNAL'&&c.scope?.type==='GLOBAL');
