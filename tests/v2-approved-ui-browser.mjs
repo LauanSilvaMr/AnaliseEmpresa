@@ -230,7 +230,7 @@ try {
   await ctx.request('/workflow/startups/'+companyA+'/opportunities',{cookie:recordsSession.cookie,method:'POST',expected:201,body:{title:'Oportunidade sintética de integração',partner:'Parceiro sintético'}});
   await recordsPage.getByRole('link',{name:'Inteligência Empresarial',exact:true}).click();
   const intelligence=recordsPage.getByRole('dialog',{name:'Inteligência Empresarial',exact:true});
-  await intelligence.getByText('Empresa sintética portal',{exact:true}).waitFor();
+  await intelligence.getByRole('heading',{name:'Empresa sintética portal',exact:true}).waitFor();
   const intelCompany=intelligence.locator('section').filter({has:recordsPage.getByRole('heading',{name:'Empresa sintética portal',exact:true})});
   await intelCompany.getByRole('button',{name:'Consultar relacionamento',exact:true}).click();
   await intelCompany.getByRole('heading',{name:'Engajamento registrado',exact:true}).waitFor();
@@ -266,7 +266,7 @@ try {
   await editOpp.getByLabel('Próxima ação',{exact:true}).fill('Preparar proposta técnica');
   await editOpp.getByLabel('Motivo da edição',{exact:true}).fill('Atualizar próximo encaminhamento');
   await editOpp.getByRole('button',{name:'Salvar detalhes',exact:true}).click();
-  await opportunityCard.getByText('Preparar proposta técnica',{exact:false}).waitFor();
+  await opportunityCard.getByText('Próxima ação: Preparar proposta técnica',{exact:true}).waitFor();
   const intelligencePath='/workflow/startups/'+companyA+'/intelligence';
   const needBody={kind:'NEED',category:'Validação tecnológica',title:'Necessidade sintética',description:'Testar tecnologia em ambiente controlado',source:'Entrevista sintética',priority:'HIGH',state:'OPEN',assessment:'DECLARED',opportunityId:opportunityRow.id};
   const needKey=randomUUID();
@@ -296,7 +296,7 @@ try {
   await ctx.request('/workflow/startups/'+companyA+'/opportunities?cursor='+randomUUID(),{cookie:recordsSession.cookie,expected:400});
   await ctx.request(intelligencePath,{cookie:recordsSession.cookie,method:'POST',body:{kind:'TRL',category:'NASA',title:'TRL inválido',description:'Sem documento comprovado',source:'Teste',priority:'NORMAL',state:'OPEN',assessment:'VALIDATED',trlLevel:3,methodVersion:'1'},expected:422});
   await intelCompany.getByRole('button',{name:'Atualizar relacionamento',exact:true}).click();
-  await intelCompany.getByText('Necessidade sintética',{exact:true}).waitFor();
+  await intelCompany.getByRole('heading',{name:'Necessidade sintética',exact:true}).waitFor();
   for(const [width,height] of [[360,800],[390,844],[768,1024],[1024,768],[1366,768],[1440,900],[1920,1080],[2560,1440]]){
     await recordsPage.setViewportSize({width,height});
     assert.ok(await intelligence.evaluate(e=>e.scrollWidth<=e.clientWidth+1),'radar fits '+width);
