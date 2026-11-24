@@ -1,7 +1,7 @@
 import { handleEnterprise } from "./enterprise-api.mjs";
 import { handleRanking } from "./ranking-api.mjs";
 import { handleJourney } from "./journey-api.mjs";
-import { handleOperations } from "./operations-api.mjs";
+import { handleOperations, documentPage } from "./operations-api.mjs";
 import { handleCompanyRelationships } from "./company-relationship-api.mjs";
 import { handleFiles } from "./files-api.mjs";
 import { handleCapture } from "./capture-api.mjs";
@@ -319,6 +319,8 @@ export async function handleV2({
         insist(snapshot.membershipActive!==false,404,"NOT_FOUND","Empresa não encontrada.");
         const can = a => snapshot.capabilities.some(x=>x.action===a && x.scope.id===id);
         const company = can("enterprise.profile.read") ? await row(c,"SELECT id,name,sector,city FROM adtis.startup WHERE id=$1",[id]) : {id};
+        const offset=documentPage(req.url);
+        const documentRows=can("enterprise.document.read")?(await c.query("SELECT d.id,d.title,d.reason,d.state,d.due_at,d.revision,d.document_version,d.previous_document_id,EXISTS(SELECT 1 FROM workflow.document_request successor WHERE successor.previous_document_id=d.id AND successor.state='APPROVED') superseded,to_char(d.valid_until,'YYYY-MM-DD') validity_date,CASE WHEN d.valid_until IS NULL THEN 'UNKNOWN' WHEN d.valid_until < (now() AT TIME ZONE 'America/Fortaleza')::date THEN 'EXPIRED' WHEN d.valid_until <= (now() AT TIME ZONE 'America/Fortaleza')::date + 30 THEN 'EXPIRING' ELSE 'VALID' END validity_status,coalesce((SELECT jsonb_agg(jsonb_build_object('id',a.id,'name',a.name,'size',a.size,'created_at',a.created_at) ORDER BY a.created_at DESC,a.id) FROM captacao.attachment a WHERE a.document_request_id=d.id AND a.state='CLEAN'),'[]'::jsonb) evidence FROM workflow.document_request d WHERE d.startup_id=$1 ORDER BY d.created_at DESC,d.id DESC LIMIT 101 OFFSET $2",[id,offset])).rows:[];
         return {
           company,
           profileRevision: can("enterprise.profile.read") ? (await c.query("SELECT profile_revision FROM adtis.startup WHERE id=$1",[id])).rows[0]?.profile_revision : null,
@@ -339,14 +341,9 @@ export async function handleV2({
             : [],
           results: can("enterprise.results.read") ? (await c.query("SELECT id,snapshot,published_at FROM workflow.result_release WHERE startup_id=$1 ORDER BY published_at DESC",[id])).rows : [],
           members: can("enterprise.collaborator.manage") ? (await c.query("SELECT identity.company_members($1) data",[id])).rows[0].data : [],
-          documents: can("enterprise.document.read")
-            ? (
-                await c.query(
-                  "SELECT d.id,d.title,d.reason,d.state,d.due_at,d.revision,d.document_version,d.previous_document_id,EXISTS(SELECT 1 FROM workflow.document_request successor WHERE successor.previous_document_id=d.id AND successor.state='APPROVED') superseded,to_char(d.valid_until,'YYYY-MM-DD') validity_date,CASE WHEN d.valid_until IS NULL THEN 'UNKNOWN' WHEN d.valid_until < (now() AT TIME ZONE 'America/Fortaleza')::date THEN 'EXPIRED' WHEN d.valid_until <= (now() AT TIME ZONE 'America/Fortaleza')::date + 30 THEN 'EXPIRING' ELSE 'VALID' END validity_status,coalesce((SELECT jsonb_agg(jsonb_build_object('id',a.id,'name',a.name,'size',a.size,'created_at',a.created_at) ORDER BY a.created_at DESC,a.id) FROM captacao.attachment a WHERE a.document_request_id=d.id AND a.state='CLEAN'),'[]'::jsonb) evidence FROM workflow.document_request d WHERE d.startup_id=$1 ORDER BY d.created_at DESC LIMIT 100",
-                  [id],
-                )
-              ).rows
-            : [],
+          documents: documentRows.slice(0,100),
+          documentOffset: offset,
+          documentNextOffset: documentRows.length>100&&offset<=999900?offset+100:null,
           plans: can("enterprise.workflow.read")
             ? (
                 await c.query(

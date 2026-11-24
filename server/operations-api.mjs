@@ -3,6 +3,12 @@ import { issueInvitation } from "./access-api.mjs";
 import { insist } from "./domain.mjs";
 import { accessSecret, activationPhraseVerifier } from "./delivery-secrets.mjs";
 
+export function documentPage(url){
+ const raw=new URL(url,'http://localhost').searchParams.get('documentOffset')??'0';
+ insist(/^\d{1,7}$/.test(raw)&&Number(raw)<=1000000&&Number(raw)%100===0,400,'INVALID_PAGE','Página documental inválida.');
+ return Number(raw);
+}
+
 const phraseKey = () => {
   const value = process.env.ADTIS_DELIVERY_KEY;
   insist(/^[a-f0-9]{64}$/.test(value || ""), 503, "DELIVERY_UNAVAILABLE", "Verificação adicional não configurada.");
@@ -381,12 +387,15 @@ export async function handleOperations({
         revisions: "evaluation_revision",
         timeline: "state_event",
       }[m[2]];
+      const offset=m[2]==='documents'?documentPage(req.url):0;
       const items = (
         await c.query(
-          `SELECT *${m[2] === 'documents' ? ",to_char(valid_until,'YYYY-MM-DD') validity_date,CASE WHEN valid_until IS NULL THEN 'UNKNOWN' WHEN valid_until < (now() AT TIME ZONE 'America/Fortaleza')::date THEN 'EXPIRED' WHEN valid_until <= (now() AT TIME ZONE 'America/Fortaleza')::date + 30 THEN 'EXPIRING' ELSE 'VALID' END validity_status,EXISTS(SELECT 1 FROM workflow.document_request successor WHERE successor.previous_document_id=document_request.id) has_successor,EXISTS(SELECT 1 FROM workflow.document_request successor WHERE successor.previous_document_id=document_request.id AND successor.state='APPROVED') superseded" : ''} FROM workflow.${table} WHERE startup_id=$1 ORDER BY created_at DESC LIMIT 100`,
-          [m[1]],
+          `SELECT *${m[2] === 'documents' ? ",to_char(valid_until,'YYYY-MM-DD') validity_date,CASE WHEN valid_until IS NULL THEN 'UNKNOWN' WHEN valid_until < (now() AT TIME ZONE 'America/Fortaleza')::date THEN 'EXPIRED' WHEN valid_until <= (now() AT TIME ZONE 'America/Fortaleza')::date + 30 THEN 'EXPIRING' ELSE 'VALID' END validity_status,EXISTS(SELECT 1 FROM workflow.document_request successor WHERE successor.previous_document_id=document_request.id) has_successor,EXISTS(SELECT 1 FROM workflow.document_request successor WHERE successor.previous_document_id=document_request.id AND successor.state='APPROVED') superseded" : ''} FROM workflow.${table} WHERE startup_id=$1 ORDER BY created_at DESC${m[2]==='documents'?',id DESC LIMIT 101 OFFSET $2':' LIMIT 100'}`,
+          m[2]==='documents'?[m[1],offset]:[m[1]],
         )
       ).rows;
+      const nextOffset=m[2]==='documents'&&items.length>100&&offset<=999900?offset+100:null;
+      if(m[2]==='documents'&&items.length>100)items.pop();
       if (m[2] === "plans")
         for (const plan of items) {
           plan.tasks = (
@@ -422,7 +431,7 @@ export async function handleOperations({
               [doc.id],
             )
           ).rows;
-      return { items };
+      return m[2]==='documents'?{items,nextOffset,offset}:{items};
     });
     return true;
   }

@@ -87,8 +87,10 @@ if(typeof document!=='undefined'){
   }
  }
  function renderDocuments(){
-  const p=panel('Solicitações de documentos');if(!can('enterprise.document.read'))return empty(p,'Seu perfil não possui acesso aos documentos.');const list=rows(portal.documents);if(!list.length)return empty(p,'Nenhum documento solicitado.');
+  const p=panel('Solicitações de documentos');if(!can('enterprise.document.read'))return empty(p,'Seu perfil não possui acesso aos documentos.');const list=rows(portal.documents);if(!list.length)empty(p,'Nenhum documento solicitado nesta página.');
   for(const d of list){const a=item(p,d.title,(d.reason||'')+(d.due_at?' · Prazo: '+fmt(d.due_at):''),d.state);a.append(node('p','Versão documental '+(d.document_version||1)+(d.superseded?' · Substituída':'')));if(d.state==='APPROVED'){const labels={UNKNOWN:'Sem validade informada',VALID:'Válido',EXPIRING:'Próximo do vencimento',EXPIRED:'Vencido'};a.append(node('p','Validade: '+(d.validity_date?d.validity_date.split('-').reverse().join('/')+' · ':'')+(labels[d.validity_status]||labels.UNKNOWN)));}for(const file of rows(d.evidence)){if(!/^[a-f0-9-]{36}$/i.test(file.id||''))continue;const line=node('p');const link=node('a',file.name||'Baixar documento');link.href='/api/files/'+encodeURIComponent(file.id);link.rel='noopener';line.append(link,node('span',file.created_at&&Number.isFinite(Date.parse(file.created_at))?' · Enviado em '+fmt(file.created_at):' · Data de envio não informada'));a.append(line);}const actions=documentActions(d,can('enterprise.document.write'));if(actions.includes('upload'))uploadControl(a,{documentId:d.id});if(actions.includes('SENT'))transition(a,'documents',d,'SENT','Enviar documento para análise');}
+  const offset=Number.isSafeInteger(portal.documentOffset)?portal.documentOffset:0;
+  if(offset>0||Number.isSafeInteger(portal.documentNextOffset)){const nav=node('div');nav.style.cssText='display:flex;flex-wrap:wrap;gap:8px;align-items:center';if(offset>0)nav.append(button('Página anterior',()=>load(Math.max(0,offset-100))));nav.append(node('span','Página '+(Math.floor(offset/100)+1)));if(Number.isSafeInteger(portal.documentNextOffset))nav.append(button('Próxima página',()=>load(portal.documentNextOffset)));p.append(nav);}
  }
  async function renderMessages(){
   const p=panel('Comunicação com a equipe ADTIS');if(!can('enterprise.workflow.read'))return empty(p,'Seu perfil não possui acesso às mensagens.');
@@ -126,7 +128,7 @@ if(typeof document!=='undefined'){
  }
  async function renderNotifications(){const p=panel('Notificações');const generation=epoch;const data=await api('/api/notifications');if(generation!==epoch)return;const list=visibleNotifications(data.items,id());if(!list.length)return empty(p,'Nenhuma notificação disponível.');for(const n of list){const names={task:'Atividade',goal:'Meta',meeting:'Reunião',document:'Documento',plan:'Plano de desenvolvimento',result:'Resultado DISEC',profile:'Perfil empresarial',account:'Conta'};const a=item(p,n.event_type==='DOCUMENT_EXPIRING'?'Documento próximo do vencimento':n.event_type==='DOCUMENT_EXPIRED'?'Documento vencido':names[n.kind]||'Notificação',fmt(n.created_at)+(n.priority==='HIGH'?' · Prioridade alta':''),n.read_at?'Lida':'Não lida');if(!n.read_at)a.append(button('Marcar como lida',async()=>{await api('/api/notifications/'+encodeURIComponent(n.id)+'/read',{});await render();}));}}
  async function render(){epoch++;poll?.stop();poll=null;content.replaceChildren();for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false');try{await ({overview:renderOverview,profile:renderProfile,results:renderResults,plans:renderPlans,documents:renderDocuments,members:renderMembers,messages:renderMessages,notifications:renderNotifications})[tab]();}catch(e){notice(e.message,true);}}
- async function load(){
+ async function load(documentOffset=0){
   document.body.dataset.portalState='loading';epoch++;poll?.stop();poll=null;content.replaceChildren();session=await api('/api/session');portal=null;
   $('identity').textContent=session.actor?.name||'Conta autenticada';
   $('contexts').replaceChildren();
@@ -137,7 +139,7 @@ if(typeof document!=='undefined'){
    const control=button(caption,async()=>{await api('/api/identity/context',{type:c.type,startupId:c.startupId||null});if(c.type==='INTERNAL')location.replace('/');else{tab='overview';await load();}});control.disabled=busy;$('contexts').append(control);
   }
   if(session.activeContext?.type!=='ENTERPRISE'||!id()){const p=panel('Selecione seu ambiente');empty(p,'Escolha um contexto autorizado no menu. Caso não tenha nenhum, solicite acesso ao administrador.');document.body.dataset.portalState='context';return;}
-  portal=await api('/api/portal');
+  portal=await api('/api/portal?documentOffset='+documentOffset);
   document.querySelector('[data-tab=members]').hidden=!can('enterprise.collaborator.manage');if(tab==='members'&&!can('enterprise.collaborator.manage'))tab='overview';
   if(portal.company?.id!==id())throw Error('Contexto empresarial inconsistente.');
   $('company').textContent=portal.company.name||'Minha empresa';

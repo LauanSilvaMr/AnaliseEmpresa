@@ -1644,7 +1644,7 @@ async function openInstitutionalRecords(){
  const body=node('div');body.style.cssText='border-top:1px solid #e1eae6';
  const actions=node('div');actions.style.cssText='display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;margin-top:16px';
  const button=(name,fn)=>{const b=node('button',name);b.type='button';b.style.cssText='padding:10px 16px;border:1px solid #b9cec5;border-radius:8px;background:white;color:#14574b;font:inherit;cursor:pointer';b.onclick=fn;actions.append(b);return b;};
- let companies=[],records=[],plans=[],generation=0,loaded=false,closed=false,controller=null,day='',busy=false;
+ let companies=[],records=[],plans=[],generation=0,loaded=false,closed=false,controller=null,day='',busy=false,documentOffset=0,nextDocumentOffset=null;
  const formField=(name,el)=>{const l=node('label',name);el.setAttribute('aria-label',name);l.style.cssText='display:grid;gap:6px;min-width:0';el.style.cssText='box-sizing:border-box;width:100%;min-width:0;padding:10px;border:1px solid #b9cec5;border-radius:8px;background:white;color:#0d2925;font:inherit';l.append(el);return l;};
  const control=(name,fn)=>{const b=node('button',name);b.type='button';b.style.cssText='padding:9px 12px;border:1px solid #b9cec5;border-radius:8px;color:#14574b;background:white;font:inherit;cursor:pointer';b.onclick=fn;return b;};
  const dayKey=value=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Fortaleza',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(value)).filter(p=>p.type!=='literal').sort((a,b)=>['year','month','day'].indexOf(a.type)-['year','month','day'].indexOf(b.type)).map(p=>p.value).join('-');
@@ -1719,7 +1719,7 @@ async function openInstitutionalRecords(){
   const filtered=day&&area.value==='agenda'?monthRecords.filter(r=>r.when&&dayKey(r.when)===day):monthRecords;
   summary.textContent=filtered.length+' registro(s) · '+filtered.filter(r=>r.overdue).length+' com prazo vencido';
   body.replaceChildren();
-  if(!filtered.length){body.append(node('p','Nenhum registro corresponde aos filtros selecionados.'));return;}
+  if(!filtered.length)body.append(node('p','Nenhum registro corresponde aos filtros selecionados.'));
   for(const r of filtered){
    const row=node('section');row.style.cssText='padding:14px 0;border-bottom:1px solid #e1eae6;overflow-wrap:anywhere';
    const title=node('strong',r.title);const meta=node('p',[r.kind,labels[r.status]||r.status||'Não informado',fmt(r.when),r.end?'Até '+fmt(r.end):'',r.revision!==null&&r.revision!==undefined?'Revisão '+r.revision:'',r.overdue?'Prazo vencido':''].filter(Boolean).join(' · '));meta.style.cssText='margin:5px 0;color:#4a625d';
@@ -1731,17 +1731,20 @@ async function openInstitutionalRecords(){
    }
    body.append(row);
   }
+  if(area.value==='documents'){const nav=node('div');nav.style.cssText='display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0';if(documentOffset>0)nav.append(control('Página anterior',()=>{if(!busy)load(Math.max(0,documentOffset-100));}));nav.append(node('span','Página '+(Math.floor(documentOffset/100)+1)+' · Filtros nesta página'));if(nextDocumentOffset!==null)nav.append(control('Próxima página',()=>{if(!busy)load(nextDocumentOffset);}));body.append(nav);}
   const link=node('a','Abrir Acompanhamento Empresarial 360°');link.href='/pages/acompanhamento-360.html#empresa/'+encodeURIComponent('CAD-'+company.value);link.style.cssText='display:inline-block;margin-top:12px;color:#14574b';body.append(link);
  }
- async function load(){
+ async function load(offset=0){
+  documentOffset=offset;nextDocumentOffset=null;
   const g=++generation;controller?.abort();controller=null;records=[];plans=[];loaded=false;body.replaceChildren();calendar.replaceChildren();editor.replaceChildren();
   const selected=companies.find(c=>c.id===company.value&&institutionalAccess(session,area.value,c.id));
   if(!selected){summary.textContent=company.options.length>1?'Selecione uma empresa para consultar os registros.':'Nenhuma empresa autorizada nesta área.';return;}
   const mode=area.value,ac=new AbortController();controller=ac;summary.textContent='Consultando registros no servidor…';
   try{
-   const data=await request('/api/workflow/startups/'+encodeURIComponent(selected.id)+'/'+(mode==='agenda'?'plans':'documents'),{signal:ac.signal});
+   const data=await request('/api/workflow/startups/'+encodeURIComponent(selected.id)+'/'+(mode==='agenda'?'plans':'documents?documentOffset='+offset),{signal:ac.signal});
    if(closed||g!==generation)return;
    if(!Array.isArray(data.items))throw Error('Resposta de registros inválida.');
+   nextDocumentOffset=mode==='documents'&&Number.isSafeInteger(data.nextOffset)&&data.nextOffset>offset?data.nextOffset:null;
    records=institutionalRecords(mode,data);plans=mode==='agenda'?data.items:[];loaded=true;render();if(canManage())editor.append(control('Agendar compromisso',()=>meetingEditor()));if(mode==='documents'&&analysisCan(session,'document.request',selected.id))editor.append(control('Solicitar documento',()=>documentEditor()));
   }catch(e){if(!closed&&g===generation)summary.textContent='Não foi possível consultar os registros: '+e.message;}
  }

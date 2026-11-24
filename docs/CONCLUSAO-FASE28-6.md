@@ -31,3 +31,7 @@ Registrada a rota POST de renovação no inventário fechado, com document.reque
 ## Homologação — correções de causa raiz
 
 Run 45394610022: 4 jobs passaram; dois falharam. Colaborador sem enterprise.profile.read recebe company:{id}, comportamento previamente exigido pelo teste HTTP, e o portal mostra Minha empresa. Corrigida expectativa do navegador conforme capability, sem ampliar acesso. A execução de approve_document_validity foi negada pelo runtime-grants.sql, que revoga todas as funções e reaplica allowlist; incluídas explicitamente aprovação e renovação somente para app_api. Testes adicionais de privilégios, isolamento e alerta de validade foram escritos. Não executados nesta sessão. Paginação e inspeção visual permanecem abertas.
+
+## Paginação documental
+
+Consulta interna e portal paginam em lotes de 100, ordenados por created_at DESC,id DESC, com offset parametrizado e validação de entrada. O registro extra detecta próxima página; os controles permitem retorno. Filtros da central são explicitamente limitados à página carregada. O limite de offset é 1.000.000; inserções concorrentes podem deslocar resultados, característica do OFFSET. Foram escritos testes HTTP e browser em viewport mobile para mais de 100 documentos e ausência de sobreposição. Run 45395105845 confirmou 6/6 jobs no commit 0954947; novo commit ainda depende de CI. Sem deploy.
