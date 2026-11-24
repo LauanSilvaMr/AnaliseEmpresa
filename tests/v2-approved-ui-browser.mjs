@@ -258,6 +258,47 @@ try {
   await ctx.request('/registry/cep',{cookie,method:'POST',body:{cep:'invalid'},expected:422});
   const forbiddenCep=await ctx.request('/registry/cep',{cookie:enterprise.cookie,method:'POST',body:{cep:'invalid'}});
   assert.ok([403,404].includes(forbiddenCep.response.status));
+  // Create through the actual onboarding API, without consulting an external registry.
+  const created=(await ctx.request('/startups',{cookie,method:'POST',expected:201,body:{name:'Empresa sintética análise operacional',sector:'Teste',city:'Fortaleza',documentType:'CNPJ',document:'11222333000181',profile:{contactName:'Responsável sintético',email:'fixture@example.invalid',stage:'Validação',summaryMode:'OMITTED',postalCode:'60000-000',state:'CE',address:'Endereço sintético'}}})).json;
+  const analysisPath='/analyses/'+created.analysisId;
+  const before=(await ctx.request(analysisPath,{cookie,expected:200})).json;
+  assert.equal(before.onboarding.postalCode,'60000-000');
+  await ctx.request(analysisPath+'/transition',{cookie,method:'POST',expected:200,body:{revision:before.revision,state:'EM_AUDITORIA',justification:'Triagem conferida no banco isolado',triage:{companyStatus:'ATIVA',legalName:'Empresa sintética análise operacional',cnae:'Atividade sintética'}}});
+  const central=await internal.newPage();await central.goto(ctx.origin+'/pages/analises.html');
+  await central.waitForFunction(()=>window.ADTIS_BRIDGE_STATUS==='ready');
+  async function openOperationalAnalysis(){
+   await central.waitForFunction(id=>window.ADTIS_BRIDGE_STATUS==='ready'&&Object.values(window.Analises.empresas).some(e=>e.realId===id),created.id);
+   const rowId=await central.evaluate(id=>Object.values(window.Analises.empresas).find(e=>e.realId===id).id,created.id);
+   await central.locator('[data-a="view"][data-id="'+rowId+'"]').first().click();
+   const dlg=central.getByRole('dialog',{name:'Central de Análises · Empresa sintética análise operacional'});
+   await dlg.waitFor();return dlg;
+  }
+  async function selectOperation(op,title){
+   const dlg=await openOperationalAnalysis();await dlg.locator('[name=operation]').selectOption(op);
+   await dlg.getByRole('button',{name:'Confirmar no servidor'}).click();
+   const next=central.getByRole('dialog',{name:title,exact:true});await next.waitFor();return next;
+  }
+  const comment=await selectOperation('comment','Registrar comentário');
+  await comment.locator('[name=body]').fill('Comentário sintético registrado no navegador');
+  await comment.getByRole('button',{name:'Confirmar no servidor'}).click();
+  await comment.waitFor({state:'hidden'});
+  assert.ok((await ctx.request(analysisPath,{cookie,expected:200})).json.comments.some(c=>c.body==='Comentário sintético registrado no navegador'));
+  const flag=await selectOperation('flag','Registrar alerta');
+  await flag.locator('[name=title]').fill('Alerta sintético de auditoria');
+  await flag.locator('[name=severity]').selectOption('ALTO');
+  await flag.getByRole('button',{name:'Confirmar no servidor'}).click();
+  await flag.waitFor({state:'hidden'});
+  const pending=(await ctx.request(analysisPath,{cookie,expected:200})).json.flags.find(f=>f.title==='Alerta sintético de auditoria');
+  assert.ok(pending&&!pending.resolved);
+  const resolveFlag=await selectOperation('resolveFlag','Resolver alerta');
+  await resolveFlag.locator('[name=id]').selectOption(pending.id);
+  await resolveFlag.locator('[name=resolution]').fill('Evidência sintética revisada e alerta resolvido');
+  await resolveFlag.getByRole('button',{name:'Confirmar no servidor'}).click();
+  await resolveFlag.waitFor({state:'hidden'});
+  assert.equal((await ctx.request(analysisPath,{cookie,expected:200})).json.flags.find(f=>f.id===pending.id).resolved,true);
+  const externalDenied=await ctx.request(analysisPath,{cookie:enterprise.cookie});
+  assert.ok([403,404].includes(externalDenied.response.status));
+  console.log('PASS_BROWSER_ANALYSIS_OPERATIONS: onboarding, comment, flag creation, resolution and external denial');
   await internal.close();
   console.log('PASS_BROWSER_INDIVIDUAL_REPORT: exact company filter and authenticated CEP validation');
   console.log('PASS_BROWSER_REPORTS: authorized filters, CSV, external denial');

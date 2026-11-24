@@ -21,7 +21,7 @@ if(typeof document!=='undefined'){
  const can=a=>hasGlobal(session,a),notify=(m,e=false)=>{status.textContent=m;status.dataset.error=String(e);};
  async function api(path,body){const r=await fetch(path,{method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',...(body===undefined?{}:{headers:{'Content-Type':'application/json','Idempotency-Key':crypto.randomUUID()},body:JSON.stringify(body)})});const data=await r.json().catch(()=>null);if(!r.ok||!data){const e=Error(data?.message||'Operação indisponível.');e.status=r.status;throw e;}return data;}
  function panel(title){const p=node('section',undefined,'panel');p.append(node('h2',title));content.append(p);return p;}
- function label(text,input){const w=node('label',text);w.append(input);return w;}
+ function label(text,input){const w=node('label',text);input.setAttribute('aria-label',text);w.append(input);return w;}
  function input(value,type='text',max=120){const i=node('input');i.type=type;i.value=value??'';i.required=true;i.maxLength=max;return i;}
  function button(name,fn){const b=node('button',name,'secondary');b.type='button';b.onclick=fn;return b;}
  async function methods(){
