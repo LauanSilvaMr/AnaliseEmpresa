@@ -359,7 +359,11 @@ try {
   const validity=new Date(Date.now()+15*86400000).toISOString().slice(0,10);
   await ctx.request(documentPath+'/transition',{cookie,method:'POST',expected:200,body:{state:'APPROVED',revision:revision+1,reason:'Documento sintético aprovado',validUntil:validity}});
   const renewalBody={revision:revision+2,reason:'Renovação anual sintética',dueAt:null};
-  const renewed=await ctx.request(documentPath+'/renew',{cookie,method:'POST',expected:201,body:renewalBody});
+  const renewalKey=randomUUID();
+  const renewed=await ctx.request(documentPath+'/renew',{cookie,method:'POST',expected:201,body:renewalBody,key:renewalKey});
+  const replay=await ctx.request(documentPath+'/renew',{cookie,method:'POST',expected:201,body:renewalBody,key:renewalKey});
+  assert.equal(replay.json.id,renewed.json.id);assert.equal(replay.response.headers.get('idempotency-replayed'),'true');
+  await ctx.request(documentPath+'/renew',{cookie,method:'POST',expected:409,body:{...renewalBody,reason:'Conteúdo diferente para a mesma chave'},key:renewalKey});
   const successor=(await ctx.root.query('SELECT previous_document_id,document_version,state FROM workflow.document_request WHERE id=$1',[renewed.json.id])).rows[0];
   assert.equal(successor.previous_document_id,docId);assert.equal(successor.document_version,2);assert.equal(successor.state,'REQUESTED');
   const original=(await ctx.root.query("SELECT state,to_char(valid_until,'YYYY-MM-DD') validity FROM workflow.document_request WHERE id=$1",[docId])).rows[0];
@@ -414,6 +418,9 @@ try {
   console.log('PASS_BROWSER_FIELD_DELEGATION: scoped grant, read and revoke');
   // Materialization belongs to the independent worker; no email delivery worker is started.
   const deadlineId=randomUUID();
+  const expiredDocument=randomUUID(),supersededDocument=randomUUID(),replacementDocument=randomUUID(),futureDocument=randomUUID();
+  await ctx.root.query("INSERT INTO workflow.document_request(id,startup_id,startup_reference,title,reason,state,requested_by,valid_until) SELECT x,$1,$1,'Validade sintética','Validade para teste isolado','APPROVED','lsnADMIN',(now() AT TIME ZONE 'America/Fortaleza')::date+delta FROM unnest($2::uuid[],$3::integer[]) AS v(x,delta)",[companyA,[expiredDocument,supersededDocument,futureDocument],[-1,-1,31]]);
+  await ctx.root.query("INSERT INTO workflow.document_request(id,startup_id,startup_reference,title,reason,state,requested_by,previous_document_id,document_version,valid_until) VALUES($1,$2,$2,'Validade renovada','Renovação para teste isolado','APPROVED','lsnADMIN',$3,2,(now() AT TIME ZONE 'America/Fortaleza')::date+90)",[replacementDocument,companyA,supersededDocument]);
   await ctx.root.query("INSERT INTO workflow.task(id,plan_id,title,assigned_to,visibility,due_at) VALUES($1,$2,'Atividade vencida sintética','portal-browser-test','ENTERPRISE',now()-interval '1 day')",[deadlineId,planId]);
   const worker=await ctx.target.client('app_worker');
   try{
@@ -426,6 +433,8 @@ try {
   assert.ok(overdue,'worker generated a scoped deadline alert');
   assert.ok(notifications.json.items.some(n=>n.target===docId&&n.event_type==='DOCUMENT_EXPIRING'&&n.priority==='NORMAL'),'validity warning');
   assert.ok(!notifications.json.items.some(n=>n.target===foreignDoc),'no cross-company validity notification');
+  assert.ok(notifications.json.items.some(n=>n.target===expiredDocument&&n.event_type==='DOCUMENT_EXPIRED'&&n.priority==='HIGH'),'expired document high priority');
+  assert.ok(!notifications.json.items.some(n=>n.target===supersededDocument||n.target===futureDocument),'no alert for superseded or outside window');
   await ep.waitForFunction(()=>!document.querySelector('[data-tab=notifications]').disabled);
   await ep.getByRole('button',{name:'Notificações',exact:true}).click();
   await ep.getByText(/Prioridade alta/).first().waitFor();
