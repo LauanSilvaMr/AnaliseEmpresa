@@ -44,3 +44,6 @@ Reutiliza os validadores CNPJ existentes (numérico e alfanumérico) na API e no
 
 ### Incremento 055 — plano por parâmetros
 Run 45437572684 confirmou consulta direta a 1.000 empresas (JIT on 198,41 ms, off 220,13 ms; plano interno sem JIT 45,275 ms) e 6/12 timeouts no endpoint carteira em quatro conexões reutilizadas. JIT não explica a diferença observada. A hipótese testável é a troca para plano genérico do PL/pgSQL após repetição. A migração 055 configura force_custom_plan exclusivamente na função portfolio(jsonb), preservando as verificações de acesso e o timeout de 5s. O benchmark original de 12 requisições/4 concorrentes permanece, acrescido de cenários 1 e 2 concorrentes. A causa exata e a eficácia dependem de novo CI; não se declara resolvida por mera alteração de configuração.
+
+### Incremento 056 — parâmetro de escopo inequívoco
+Run 45438189629: migração 054 instalada; integração browser rejeitou a consulta com SQLSTATE 42702, column reference target is ambiguous. O parâmetro target conflita com workflow.goal.target; nova definição usa $1 para o identificador empresarial em todas as consultas. Não modifica a migração 054 já aplicada. Asserções originais preservadas. Novo CI necessário.
