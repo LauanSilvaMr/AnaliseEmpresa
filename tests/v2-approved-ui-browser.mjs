@@ -226,6 +226,10 @@ try {
   assert.equal(await report.getByRole('heading',{name:'Empresa não autorizada',exact:true}).count(),0);
   const csv=await fetch(ctx.origin+'/api/v2/reports/export?q=empresa+sintetica+perfil',{headers:{cookie}});
   assert.equal(csv.status,200);assert.match(await csv.text(),/Empresa sintética perfil atualizado/);
+  const excel=await fetch(ctx.origin+'/api/v2/reports/xlsx?q=empresa+sintetica+perfil',{headers:{cookie}});
+  assert.equal(excel.status,200);assert.match(excel.headers.get('content-type'),/spreadsheetml/);
+  const excelBytes=Buffer.from(await excel.arrayBuffer());assert.equal(excelBytes.readUInt32LE(0),0x04034b50);assert.ok(excelBytes.includes(Buffer.from('Empresa sintética perfil atualizado')));assert.ok(!excelBytes.includes(Buffer.from('Empresa não autorizada')));
+  const deniedExcel=await fetch(ctx.origin+'/api/v2/reports/xlsx',{headers:{cookie:enterprise.cookie}});assert.ok([403,404].includes(deniedExcel.status));
   const deniedCsv=await fetch(ctx.origin+'/api/v2/reports/export',{headers:{cookie:enterprise.cookie}});
   assert.ok([403,404].includes(deniedCsv.status));
   await internal.close();
