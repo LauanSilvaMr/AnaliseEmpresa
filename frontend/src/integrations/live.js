@@ -1259,8 +1259,83 @@ function blockSyntheticWrites(){
  },true);
 }
 
+
+function workQueue(companies,snapshot,now=Date.now()){
+ const order={OVERDUE:0,UPCOMING:1,LATER:2,NONE:3},severity={HIGH:0,ATTENTION:1,NORMAL:2};
+ const analysisTypes=['EVALUATION','TRIAGE','REVIEW','APPROVAL','PUBLICATION','REEVALUATION'];
+ const portfolioTypes=['TASK','DOCUMENT','PLAN','MENTORING'];
+ const seen=new Set(),rows=[];
+ for(const c of list(companies)){
+  if(!c?.id)continue;
+  for(const p of list(c.pendingItems)){
+   if(!p?.id||!p.label||seen.has(p.id))continue;
+   seen.add(p.id);
+   const due=p.dueAt?Date.parse(p.dueAt):NaN;
+   const deadline=!Number.isFinite(due)?'NONE':due<now?'OVERDUE':due<=now+2*86400000?'UPCOMING':'LATER';
+   const href=analysisTypes.includes(p.type)&&analysisCan(snapshot,'evaluation.read',c.id)?'/pages/analises.html':portfolioTypes.includes(p.type)&&analysisCan(snapshot,'workflow.read',c.id)?'/pages/acompanhamento-360.html#empresa/'+encodeURIComponent('CAD-'+c.id):null;
+   rows.push({id:p.id,company:c.name||'Empresa',companyId:c.id,type:p.type,title:p.label,owner:p.responsible||'Não atribuído',ownerId:p.responsibleId||null,dueAt:Number.isFinite(due)?p.dueAt:null,deadline,severity:p.severity||'NORMAL',blocking:p.blocking===true,href});
+  }
+ }
+ return rows.sort((a,b)=>order[a.deadline]-order[b.deadline]||(severity[a.severity]??2)-(severity[b.severity]??2)||Number(b.blocking)-Number(a.blocking)||(a.dueAt?Date.parse(a.dueAt):Infinity)-(b.dueAt?Date.parse(b.dueAt):Infinity)||a.company.localeCompare(b.company,'pt-BR'));
+}
+function filterWorkQueue(rows,owner,deadline,query,actorId){
+ const fold=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
+ return rows.filter(r=>(owner==='all'||owner==='mine'&&!!actorId&&r.ownerId===actorId||owner==='unassigned'&&!r.ownerId)&&(deadline==='all'||r.deadline===deadline)&&fold([r.company,r.title,r.owner].join(' ')).includes(fold(query).trim()));
+}
+function openWorkCenter(){
+ if(document.getElementById('adtis-work-center'))return;
+ const d=document.createElement('dialog');d.id='adtis-work-center';d.setAttribute('aria-labelledby','adtis-work-title');
+ d.style.cssText='width:min(960px,calc(100% - 32px));max-height:85vh;box-sizing:border-box;overflow:auto;border:1px solid #c5d9d0;border-radius:14px;padding:24px;color:#0d2925;background:#fff;font:15px "Plus Jakarta Sans",system-ui';
+ const title=document.createElement('h2');title.id='adtis-work-title';title.textContent='Central de Trabalho';title.style.margin='0 0 8px';
+ const intro=document.createElement('p');intro.textContent='Pendências consolidadas das empresas autorizadas. Cada registro pode representar várias tarefas ou documentos; abra o módulo responsável para executar a atividade.';
+ const bar=document.createElement('div');bar.style.cssText='display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:16px 0';
+ const field=(name,el)=>{const label=document.createElement('label');label.textContent=name;label.style.cssText='display:grid;gap:6px;flex:1 1 180px';el.style.cssText='min-width:0;width:100%;box-sizing:border-box;padding:10px;border:1px solid #b9cec5;border-radius:8px;background:white;color:#0d2925;font:inherit';label.append(el);bar.append(label);return el;};
+ const select=(name,options)=>{const el=document.createElement('select');for(const [value,label] of options){const option=document.createElement('option');option.value=value;option.textContent=label;el.append(option);}return field(name,el);};
+ const query=document.createElement('input');query.type='search';field('Buscar empresa ou pendência',query);
+ const owner=select('Responsável',[['mine','Minhas pendências'],['all','Todas as autorizadas'],['unassigned','Sem responsável']]);owner.value='mine';
+ const deadline=select('Prazo',[['all','Todos'],['OVERDUE','Vencidos'],['UPCOMING','Próximas 48 horas'],['LATER','Futuros'],['NONE','Sem prazo']]);
+ const summary=document.createElement('p');summary.setAttribute('role','status');summary.style.cssText='font-weight:700;color:#14574b;line-height:1.6';
+ const body=document.createElement('div');body.style.cssText='border-top:1px solid #e1eae6';
+ const footer=document.createElement('p');footer.textContent='Lembretes de prazos: a automação existente gera notificações quando o serviço de prazos está em execução. As regras personalizadas ainda não estão disponíveis.';footer.style.color='#4a625d';
+ const buttons=document.createElement('div');buttons.style.cssText='display:flex;gap:12px;flex-wrap:wrap;justify-content:flex-end;margin-top:16px';
+ function button(text,fn){const b=document.createElement('button');b.type='button';b.textContent=text;b.style.cssText='padding:10px 16px;border:1px solid #b9cec5;border-radius:8px;background:white;color:#14574b;font:inherit;cursor:pointer';b.onclick=fn;buttons.append(b);return b;}
+ let rows=[],loaded=false;
+ const render=()=>{
+  if(!loaded)return;
+  const filtered=filterWorkQueue(rows,owner.value,deadline.value,query.value,session?.actor?.id);
+  summary.textContent=filtered.length+' pendência(s) · '+filtered.filter(r=>r.deadline==='OVERDUE').length+' vencida(s) · '+filtered.filter(r=>r.blocking).length+' bloqueante(s)';
+  body.replaceChildren();
+  if(!filtered.length){const empty=document.createElement('p');empty.textContent='Nenhuma pendência corresponde aos filtros selecionados.';body.append(empty);return;}
+  for(const r of filtered){
+   const row=document.createElement('section');row.style.cssText='padding:14px 0;border-bottom:1px solid #e1eae6;overflow-wrap:anywhere';
+   const h=document.createElement('strong');h.textContent=r.title+' · '+r.company;
+   const meta=document.createElement('p');meta.style.cssText='margin:6px 0;color:#4a625d';
+   const dueLabels={OVERDUE:'Vencido',UPCOMING:'Próximas 48 horas',LATER:'Prazo futuro',NONE:'Sem prazo'};
+   meta.textContent=[r.owner,dueLabels[r.deadline],r.dueAt?new Date(r.dueAt).toLocaleString('pt-BR'):'',r.severity==='HIGH'?'Prioridade alta':'',r.blocking?'Bloqueante':''].filter(Boolean).join(' · ');
+   row.append(h,meta);
+   if(r.href){const a=document.createElement('a');a.href=r.href;a.textContent='Abrir módulo responsável';a.style.color='#14574b';row.append(a);}body.append(row);
+  }
+ };
+ const refresh=button('Atualizar',async()=>{await load();});
+ button('Fechar',()=>d.close());
+ async function load(){
+  refresh.disabled=true;loaded=false;summary.textContent='Consultando pendências no servidor…';body.replaceChildren();
+  try{const data=await request('/api/startups');if(!Array.isArray(data.items))throw Error('Resposta de pendências inválida.');rows=workQueue(data.items,session);loaded=true;render();}
+  catch(e){rows=[];summary.textContent='Não foi possível carregar as pendências: '+e.message;}
+  finally{refresh.disabled=false;}
+ }
+ for(const el of [query,owner,deadline])el.addEventListener('input',render);
+ d.append(title,intro,bar,summary,body,footer,buttons);document.body.append(d);
+ const trigger=document.getElementById('adtis-work-link');d.addEventListener('close',()=>{d.remove();trigger?.focus();},{once:true});d.showModal();load();
+}
+
 function mountInternalControls(s){
  const nav=document.getElementById('adtis-menu')||document.querySelector('.adtis-sidebar nav');
+ if(nav&&!document.getElementById('adtis-work-link')&&list(s.capabilities).some(c=>c.context==='INTERNAL'&&['startup.read','evaluation.read','workflow.read'].includes(c.action))){
+  const a=document.createElement('a');a.id='adtis-work-link';a.className='adtis-nav-item';a.href='#central-trabalho';a.title='Central de Trabalho';a.setAttribute('aria-label',a.title);
+  a.innerHTML='<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M9 5V3h6v2M8 10h8M8 14h8M8 18h5"/></svg><span class="adtis-nav-text">Central de Trabalho</span>';
+  a.addEventListener('click',e=>{e.preventDefault();openWorkCenter();});nav.append(a);
+ }
  const actions=['methodology.manage','criteria.manage','audit.read','superadmin.manage','methodology.simulate'];
  const adminAccess=list(s.capabilities).some(c=>actions.includes(c.action)&&c.context==='INTERNAL'&&c.scope?.type==='GLOBAL');
  const reportsAccess=list(s.capabilities).some(c=>c.action==='reports.read'&&c.context==='INTERNAL');

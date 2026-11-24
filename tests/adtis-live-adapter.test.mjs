@@ -7,7 +7,7 @@ const source = await readFile(new URL('../frontend/src/integrations/live.js', im
 const marker = /\nstart\(\);\s*\}\)\(\);\s*$/;
 assert.match(source, marker, 'test harness must not execute the HTTP bootstrap');
 const testSource = source.replace(marker, `
-window.__adtisBridgeTest = { optional, applyRanking, applyPortfolio, blockSyntheticWrites, verticalOf: typeof verticalOf === 'function' ? verticalOf : null, sourcesFor: typeof sourcesFor === 'function' ? sourcesFor : null, emptyReal, projectRegistrations: typeof projectRegistrations === 'function' ? projectRegistrations : null, identityPayload: typeof identityPayload === 'function' ? identityPayload : null, teamChange: typeof teamChange === 'function' ? teamChange : null, loadAccounts: typeof loadAccounts === 'function' ? loadAccounts : null, disecPayload: typeof disecPayload === 'function' ? disecPayload : null, analysisProjection: typeof analysisProjection === 'function' ? analysisProjection : null, analysisOperations: typeof analysisOperations === 'function' ? analysisOperations : null, projectWorkflow: typeof projectWorkflow === 'function' ? projectWorkflow : null, workflowChange: typeof workflowChange === 'function' ? workflowChange : null, projectPublishedHistory: typeof projectPublishedHistory === 'function' ? projectPublishedHistory : null, applyPeople, accountActionRequest, registrationDecision, invitationActionRequest, invitationOperations, searchCompanies, revisionOperations, analysisRecordActions, startupStage, disecHistorySummary, makeOverview };
+window.__adtisBridgeTest = { optional, applyRanking, applyPortfolio, blockSyntheticWrites, verticalOf: typeof verticalOf === 'function' ? verticalOf : null, sourcesFor: typeof sourcesFor === 'function' ? sourcesFor : null, emptyReal, projectRegistrations: typeof projectRegistrations === 'function' ? projectRegistrations : null, identityPayload: typeof identityPayload === 'function' ? identityPayload : null, teamChange: typeof teamChange === 'function' ? teamChange : null, loadAccounts: typeof loadAccounts === 'function' ? loadAccounts : null, disecPayload: typeof disecPayload === 'function' ? disecPayload : null, analysisProjection: typeof analysisProjection === 'function' ? analysisProjection : null, analysisOperations: typeof analysisOperations === 'function' ? analysisOperations : null, projectWorkflow: typeof projectWorkflow === 'function' ? projectWorkflow : null, workflowChange: typeof workflowChange === 'function' ? workflowChange : null, projectPublishedHistory: typeof projectPublishedHistory === 'function' ? projectPublishedHistory : null, applyPeople, accountActionRequest, registrationDecision, invitationActionRequest, invitationOperations, searchCompanies, revisionOperations, analysisRecordActions, startupStage, disecHistorySummary, makeOverview, workQueue, filterWorkQueue };
 })();`);
 
 function bridge({ status = 200, pathname = '/', onEvent } = {}) {
@@ -499,4 +499,16 @@ test('visão geral consolida uma publicação real por empresa, separada das rea
  assert.equal(api.analysisProjection(companies[1],1).nota,80);
  assert.equal(api.makeOverview([],null,[]).indicadores.indiceMedio.valor,null);
  assert.equal(api.makeOverview(companies,metrics,[ranking[0]]).ranking.length,1);
+});
+
+test('central de trabalho deriva pendências autorizadas, prioriza prazo e preserva escopo de navegação',()=>{
+ const {api}=bridge();const companies=[{"id":"a","name":"Saúde A","pendingItems":[{"id":"1","type":"TASK","label":"2 tarefas em aberto","responsibleId":"u","dueAt":"2026-11-22T12:00:00Z","severity":"HIGH"},{"id":"2","type":"DOCUMENT","label":"Documento pendente","responsibleId":"v","dueAt":"2026-11-24T12:00:00Z","severity":"ATTENTION"},{"id":"3","type":"APPROVAL","label":"Aprovação pendente","responsibleId":null,"blocking":true}]},{"id":"b","name":"Outra empresa","pendingItems":[{"id":"4","type":"TASK","label":"Tarefa","responsibleId":"u","dueAt":"2026-11-30T12:00:00Z","severity":"NORMAL"}]}],session={"actor":{"id":"u"},"capabilities":[{"action":"workflow.read","scope":{"type":"STARTUP","id":"a"}},{"action":"evaluation.read","scope":{"type":"STARTUP","id":"a"}}]};
+ const q=api.workQueue(companies,session,Date.parse('2026-11-23T12:00:00Z'));
+ assert.equal(q.length,4);assert.equal(q[0].id,'1');assert.equal(q[0].deadline,'OVERDUE');
+ assert.equal(q.find(r=>r.id==='2').deadline,'UPCOMING');assert.equal(q.find(r=>r.id==='3').deadline,'NONE');
+ assert.equal(q.find(r=>r.id==='4').href,null);assert.equal(q.find(r=>r.id==='1').href,'/pages/acompanhamento-360.html#empresa/CAD-a');
+ assert.equal(q.find(r=>r.id==='3').href,'/pages/analises.html');
+ assert.deepEqual(Array.from(api.filterWorkQueue(q,'mine','all','','u'),r=>r.id),['1','4']);
+ assert.equal(api.filterWorkQueue(q,'unassigned','all','','u')[0].id,'3');
+ assert.equal(api.filterWorkQueue(q,'all','UPCOMING','saude','u')[0].id,'2');assert.equal(api.workQueue([],session).length,0);
 });

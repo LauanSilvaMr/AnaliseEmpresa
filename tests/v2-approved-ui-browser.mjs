@@ -47,6 +47,13 @@ try {
      assert.ok(real,'overview requires a real DISEC data projection');
      assert.ok(Array.isArray(real.dimensoes),'overview requires a DISEC dimensions array, including on empty databases');
      assert.equal(real.indicadores.startups.valor,0,'synthetic test database contains no real startups');
+     await page.getByRole('link',{name:'Central de Trabalho',exact:true}).click();
+     const work=page.getByRole('dialog',{name:'Central de Trabalho',exact:true});
+     await work.getByText('Nenhuma pendência corresponde aos filtros selecionados.').waitFor();
+     await work.getByLabel('Responsável',{exact:true}).selectOption('all');
+     await work.getByRole('button',{name:'Atualizar',exact:true}).click();
+     await work.getByText('Nenhuma pendência corresponde aos filtros selecionados.').waitFor();
+     await work.getByRole('button',{name:'Fechar',exact:true}).click();
    }
    if(path.includes('gestao-pessoas')){
      const result=await page.evaluate(()=>{
