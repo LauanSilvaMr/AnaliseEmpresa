@@ -1,0 +1,44 @@
+// Synthetic recovery rehearsal. Never connects to a configured or external DB.
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {randomUUID} from 'node:crypto';
+import {disposableTarget} from './disposable-target.mjs';
+const id=process.argv[2],target=disposableTarget(id);
+const source='adtis_v2_test',suffix=randomUUID().replaceAll('-',''),destination='adtis_restore_'+suffix;
+const dump='/tmp/adtis-rehearsal-'+suffix+'.dump';
+function exec(...args){
+ target.inspect();
+ return execFileSync('docker',['exec',id,...args],{encoding:'utf8',stdio:['ignore','pipe','pipe'],maxBuffer:4*1024*1024,timeout:180000}).trim();
+}
+function sql(database,statement){return exec('psql','-X','-qAt','-v','ON_ERROR_STOP=1','-U','postgres','-d',database,'-c',statement);}
+const tables=['adtis.startup','adtis.analysis','adtis.disec_method','adtis.disec_evaluation','adtis.schema_migration','identity.principal','identity.assignment','workflow.document_request','workflow.task'];
+function fingerprint(db){
+ const result={};
+ for(const name of tables){
+  // Hash synthetic data in the DB; never print record contents or password hashes.
+  const [count,digest]=sql(db,"SELECT count(*)||'|'||md5(coalesce(string_agg(md5(to_jsonb(t)::text),'' ORDER BY md5(to_jsonb(t)::text)),'')) FROM "+name+" t").split('|');
+  result[name]={count:Number(count),digest};
+ }
+ result.rls=sql(db,"SELECT md5(coalesce(string_agg(concat_ws('|',n.nspname,c.relname,c.relrowsecurity,c.relforcerowsecurity,pg_get_userbyid(c.relowner),c.relacl::text),';' ORDER BY n.nspname,c.relname),'')) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('adtis','identity','workflow') AND c.relkind IN ('r','p')");
+ result.policies=sql(db,"SELECT md5(coalesce(string_agg(to_jsonb(p)::text,';' ORDER BY schemaname,tablename,policyname),'')) FROM pg_policies p WHERE schemaname IN ('adtis','identity','workflow')");
+ result.definers=sql(db,"SELECT md5(coalesce(string_agg(concat_ws('|',n.nspname,p.proname,pg_get_function_identity_arguments(p.oid),pg_get_userbyid(p.proowner),p.prosecdef,p.proconfig::text,p.proacl::text),';' ORDER BY n.nspname,p.proname,pg_get_function_identity_arguments(p.oid)),'')) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('adtis','identity','workflow') AND p.prosecdef");
+ return result;
+}
+let created=false;
+try{
+ assert.equal(sql(source,'SELECT current_database()'),source);
+ const before=fingerprint(source);
+ assert.ok(before['adtis.schema_migration'].count>=41);
+ exec('pg_dump','-U','postgres','--format=custom','--file='+dump,'--dbname='+source);
+ exec('createdb','-U','postgres','--template=template0',destination);
+ created=true;
+ assert.equal(sql(destination,'SELECT current_database()'),destination);
+ exec('pg_restore','-U','postgres','--exit-on-error','--single-transaction','--dbname='+destination,dump);
+ const restored=fingerprint(destination);
+ assert.deepEqual(restored,before,'restored synthetic data and database security metadata differ');
+ assert.deepEqual(fingerprint(source),before,'backup rehearsal changed source database');
+ console.log('PASS_BACKUP_RESTORE: '+tables.length+' tables, migration history, RLS, policies and security-definer metadata match; synthetic database only');
+}finally{
+ // Drop only the random database created above, on the immutable verified target.
+ try{if(created)exec('dropdb','-U','postgres',destination);}finally{exec('rm','-f',dump);}
+}
