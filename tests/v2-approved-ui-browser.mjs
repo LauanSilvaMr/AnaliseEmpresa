@@ -93,6 +93,33 @@ try {
   assert.deepEqual(principal,{active:false,state:'SUSPENDED'});
   assert.equal(await access.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'mobile page fits viewport');
   await anonymous.close();
+  // Synthetic enterprise context is created only after the empty dashboards and registration tests.
+  const companyA=randomUUID(),companyB=randomUUID();
+  await ctx.root.query("INSERT INTO adtis.startup(id,name,sector,city) VALUES($1,'Empresa sintética portal','Teste','Fortaleza'),($2,'Empresa não autorizada','Teste','Fortaleza')",[companyA,companyB]);
+  await ctx.root.query("INSERT INTO adtis.app_user(id,name,role,active) VALUES('portal-browser-test','Gestor sintético','USUARIO',true)");
+  const parent=(await ctx.root.query("SELECT id FROM identity.assignment WHERE user_id='lsnADMIN' AND parent_id IS NULL")).rows[0].id;
+  await ctx.root.query("INSERT INTO identity.membership(user_id,startup_id,reference) VALUES('portal-browser-test',$1,$1)",[companyA]);
+  await ctx.root.query("INSERT INTO identity.assignment(user_id,role,actions,context,scope_type,startup_id,scope_reference,parent_id,issued_by) VALUES('portal-browser-test','GESTOR_STARTUP',ARRAY['enterprise.workflow.read','enterprise.workflow.write','enterprise.profile.read','enterprise.profile.write'],'ENTERPRISE','STARTUP',$1,$1,$2,'lsnADMIN')",[companyA,parent]);
+  const enterprise=await ctx.session('portal-browser-test','ENTERPRISE',companyA);
+  const external=await browser.newContext({viewport:{width:390,height:844}});
+  await external.addCookies([{name:'adtis_session',value:enterprise.cookie.split('=')[1],url:ctx.origin,httpOnly:true,sameSite:'Strict'}]);
+  const ep=await external.newPage();
+  await ep.goto(ctx.origin+'/pages/gestao-pessoas.html');
+  await ep.waitForURL('**/pages/portal-empresa.html');
+  await ep.waitForFunction(()=>document.body.dataset.portalState==='ready');
+  assert.equal(await ep.locator('#company').innerText(),'Empresa sintética portal');
+  assert.ok(!(await ep.locator('body').innerText()).includes('Empresa não autorizada'));
+  await ep.getByRole('button',{name:'Mensagens',exact:true}).click();
+  await ep.locator('textarea').fill('Mensagem sintética pelo portal');
+  await ep.getByRole('button',{name:'Enviar mensagem'}).click();
+  await ep.getByText('Mensagem sintética pelo portal',{exact:true}).waitFor();
+  const stored=await ctx.request('/workflow/startups/'+companyA+'/messages',{cookie,expected:200});
+  assert.equal(stored.json.items[0].body,'Mensagem sintética pelo portal');
+  const denied=await ctx.request('/workflow/startups/'+companyB+'/messages',{cookie:enterprise.cookie});
+  assert.ok([403,404].includes(denied.response.status));
+  assert.equal(await ep.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'portal fits mobile');
+  await external.close();
+  console.log('PASS_BROWSER_ENTERPRISE: context routing, company-scoped message, isolation, mobile');
   console.log('PASS_BROWSER_ACCESS: registration, encrypted queue, fragment, verification, pending approval, mobile');
 }finally{
   if(browser)await browser.close();

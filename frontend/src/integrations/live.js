@@ -1155,6 +1155,7 @@ async function start(reload){
   const s=await request('/api/session');
   if(!s?.actor)throw Error('Sessão inválida.');
   session=s;live=true;window.ADTIS_LIVE=true;
+  if(s.activeContext&&s.activeContext.type!=='INTERNAL'){location.replace('/pages/portal-empresa.html');return;}
   if(section==='people')try{sessionStorage.removeItem('adtis-2-superadmin-v13-demo-session');}catch{}
   // Fatal failures do not fall back to fictional records.
   const reads=sourcesFor(section);
