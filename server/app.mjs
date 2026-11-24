@@ -1,6 +1,7 @@
 import { createStartup } from "./startup-service.mjs";
 import { lookupCep } from "./cep-registry.mjs";
 import { createIntegrationMonitor } from "./integrations/status.mjs";
+import { createRequestLimiter } from "./request-limits.mjs";
 import { searchCompaniesPublic } from "./company-search.mjs";
 import { handlePublicCapture } from "./capture-api.mjs";
 import { recordDeniedRequest } from "./repository.mjs";
@@ -67,7 +68,6 @@ const actors = {
   USUÁRIO: "lucas",
 };
 const sessions = new Map();
-const limits = new Map();
 // Padroniza JSON, cabeçalhos e ausência de cache. Os erros da API continuam JSON, inclusive quando o
 // frontend está integrado.
 function reply(res, status, data, headers = {}) {
@@ -171,6 +171,7 @@ export function createApp({
   if (clock && process.env.NODE_ENV !== "test") throw Error("Clock injection requires NODE_ENV=test");
   const now = clock || (() => Date.now());
   const integrationMonitor = createIntegrationMonitor({clock:now});
+  const limits = createRequestLimiter({clock:now});
   if (services && process.env.NODE_ENV !== "test") throw Error("Service injection requires NODE_ENV=test");
   if (registryFetcher && process.env.NODE_ENV !== "test")
     throw Error("Registry test fetcher requires NODE_ENV=test");
@@ -193,7 +194,7 @@ export function createApp({
     "Configure AUTH_MODE=admin ou o ambiente demonstrativo local.",
   );
   const serveFrontend = frontendDirectory && frontendHandler(frontendDirectory);
-  return createServer(async (req, res) => {
+  return createServer({headersTimeout:15000,requestTimeout:60000,connectionsCheckingInterval:5000,keepAliveTimeout:5000},async (req, res) => {
     const requestId = randomUUID();
     res.setHeader("X-Request-Id", requestId);
     let actor;
@@ -202,23 +203,17 @@ export function createApp({
       const path = url.pathname;
       if (serveFrontend && (await serveFrontend(req, res, path))) return;
       const modifying = !["GET", "HEAD"].includes(req.method);
+      insist(
+        limits.allow(req.socket.remoteAddress),
+        429,
+        "RATE_LIMIT",
+        "Muitas requisições. Tente novamente em um minuto.",
+      );
       if (path !== "/api/demo/session" && path !== "/api/health") {
         try {
           actor = await resolveIdentity(req);
         } catch {}
       }
-      const ip = req.socket.remoteAddress;
-      const window = Math.floor(now() / 60000);
-      if (limits.size > 2000) limits.clear();
-      const rate = limits.get(ip);
-      const count = rate?.window === window ? rate.count + 1 : 1;
-      limits.set(ip, { window, count });
-      insist(
-        count <= 240,
-        429,
-        "RATE_LIMIT",
-        "Muitas requisições. Tente novamente em um minuto.",
-      );
       if (modifying) {
         insist(
           req.headers.origin === process.env.APP_ORIGIN,

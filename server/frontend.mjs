@@ -93,17 +93,22 @@ export function frontendHandler(directory) {
       file = await realpath(resolve(base, "index.html"));
       if (!inside(base, file)) return send(404, "Arquivo não encontrado.");
     }
-    const content = await readFile(file);
+    const isHead = req.method === "HEAD";
+    const metadata = isHead ? await stat(file) : null;
+    if (metadata && !metadata.isFile()) return send(404, "Arquivo não encontrado.");
+    const content = isHead ? undefined : await readFile(file);
     res.writeHead(200, {
       "Content-Type": types[extname(file)] || "application/octet-stream",
-      "Content-Length": content.length,
+      "Content-Length": isHead ? metadata.size : content.length,
       "Cache-Control": path.startsWith("/assets/")
         ? "public, max-age=31536000, immutable"
         : "no-cache",
       "X-Content-Type-Options": "nosniff",
       "Referrer-Policy": "no-referrer",
+      "X-Frame-Options": "SAMEORIGIN",
+      "Content-Security-Policy": "frame-ancestors 'self'; object-src 'none'; base-uri 'self'",
     });
-    res.end(req.method === "HEAD" ? undefined : content);
+    res.end(content);
     return true;
   };
 }
