@@ -19,3 +19,7 @@ Migração 043 amplia o worker de prazos para documentos aprovados com validade 
 ## Incremento 5 — renovação e versões
 
 Migração 044 cria cadeia de versões por solicitação, com FK, sucessora única, bloqueio concorrente e autorização no banco. A versão anterior mantém aprovação e anexos; nova versão começa solicitada e exige novas evidências. Alertas futuros da versão antiga cessam após aprovação da sucessora. Central e portal exibem número de versão e substituição. Quatro verificações isoladas da guarda passaram; teste de contrato incluído. Não houve execução SQL, teste HTTP integral ou inspeção visual nesta sessão; homologação não encerrada. Limite de 100 registros por consulta permanece. Não houve deploy.
+
+## Correção de homologação — HTTP 429
+
+O job 138442293090 falhou na linha 544 de v2-approved-ui-browser.mjs: o limite global por IP de 240 requisições/minuto foi atingido pelo conjunto de sessões no loopback. O relógio realtime do runtime agora continua avançando naturalmente, mas permite tick de 61 segundos em fronteiras de cenários (chat e onboarding). O código e os limites de produção permanecem inalterados. A verificação isolada executou o código real do limitador, confirmou a recusa na requisição 241 e a abertura da nova janela após tick, com recusa novamente na requisição 241 da nova janela. O resultado do browser completo depende do CI; não se declara a jornada do portal corrigida.

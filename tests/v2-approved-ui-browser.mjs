@@ -329,6 +329,7 @@ try {
   console.log('PASS_BROWSER_WORK_TASKS: creation, initial assignee and state transition persisted');
   await recordsContext.close();
   console.log('PASS_BROWSER_BIDIRECTIONAL_CHAT: internal reply persists and reaches portal without reload');
+  ctx.tick();
   const denied=await ctx.request('/workflow/startups/'+companyB+'/messages',{cookie:enterprise.cookie});
   assert.ok([403,404].includes(denied.response.status));
   assert.equal(await ep.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'portal fits mobile');
@@ -509,6 +510,8 @@ try {
   for(const [key,value] of Object.entries(declarations)){assert.equal(persisted[key],value);assert.equal(before.onboarding[key],value);}
   assert.equal(persisted.foundationDate,'');
   console.log('PASS_ONBOARDING_DECLARATIONS: real adapter, API, PostgreSQL and analysis reread');
+  // Independent browser scenario, same loopback IP. Advance only the injected test clock.
+  ctx.tick();
   await ctx.request(analysisPath+'/transition',{cookie,method:'POST',expected:200,body:{revision:before.revision,state:'EM_AUDITORIA',justification:'Triagem conferida no banco isolado',triage:{companyStatus:'ATIVA',legalName:'Empresa sintética análise operacional',cnae:'Atividade sintética'}}});
   const central=await internal.newPage();await central.goto(ctx.origin+'/pages/analises.html');
   await central.waitForFunction(()=>window.ADTIS_BRIDGE_STATUS==='ready');

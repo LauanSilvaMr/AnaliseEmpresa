@@ -31,7 +31,8 @@ export async function testRuntime(
     api = await target.client("app_api");
   await root.query("SET search_path=adtis,pg_catalog,pg_temp");
   let queue = Promise.resolve(),
-    clock = Date.now();
+    clock = Date.now(),
+    realtimeOffset = 0;
   const authQuery = (...args) => {
     const r = queue.then(() => auth.query(...args));
     queue = r.catch(() => {});
@@ -49,7 +50,7 @@ export async function testRuntime(
   const server = createApp({
     authQuery,
     services: testServices,
-    clock: realtime ? undefined : () => clock,
+    clock: realtime ? () => Date.now() + realtimeOffset : () => clock,
     frontendDirectory: existsSync(resolve("dist/index.html")) ? resolve("dist") : undefined,
   });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
@@ -130,7 +131,8 @@ export async function testRuntime(
     session,
     sql,
     tick: () => {
-      clock += 61000;
+      if (realtime) realtimeOffset += 61000;
+      else clock += 61000;
     },
     async close() {
       await new Promise((r) => server.close(r));
