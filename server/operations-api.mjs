@@ -16,6 +16,12 @@ export function documentFilters(url){
  insist(['all','REQUESTED','SENT','REVIEWING','APPROVED','REJECTED','CORRECTION','UNLINKED'].includes(state)&&q.length<=200,400,'INVALID_FILTER','Filtro documental inválido.');
  return {offset,cursor,state:state==='all'?null:state,q};
 }
+// A removed or foreign anchor is indistinguishable: neither may reveal information.
+export async function requireDocumentCursor(c,companyId,cursor){
+ if(cursor===null)return;
+ const result=await c.query('SELECT 1 FROM workflow.document_request WHERE startup_id=$1 AND id=$2',[companyId,cursor]);
+ insist(result.rowCount===1,400,'INVALID_DOCUMENT_CURSOR','Página desatualizada. Retorne ao início da consulta.');
+}
 // Aliases are fixed by the callers, never derived from request input.
 export function documentWhere(alias){
  if(!['document_request','d'].includes(alias))throw Error('INVALID_DOCUMENT_ALIAS');
@@ -402,6 +408,7 @@ export async function handleOperations({
       }[m[2]];
       const filters=m[2]==='documents'?documentFilters(req.url):null;
       const offset=filters?.offset||0;
+      if(filters)await requireDocumentCursor(c,m[1],filters.cursor);
       const items = (
         await c.query(
           `SELECT *${m[2] === 'documents' ? ",to_char(valid_until,'YYYY-MM-DD') validity_date,CASE WHEN valid_until IS NULL THEN 'UNKNOWN' WHEN valid_until < (now() AT TIME ZONE 'America/Fortaleza')::date THEN 'EXPIRED' WHEN valid_until <= (now() AT TIME ZONE 'America/Fortaleza')::date + 30 THEN 'EXPIRING' ELSE 'VALID' END validity_status,EXISTS(SELECT 1 FROM workflow.document_request successor WHERE successor.previous_document_id=document_request.id) has_successor,EXISTS(SELECT 1 FROM workflow.document_request successor WHERE successor.previous_document_id=document_request.id AND successor.state='APPROVED') superseded" : ''} FROM workflow.${table} WHERE startup_id=$1${filters?documentWhere('document_request'):''} ORDER BY created_at DESC${m[2]==='documents'?',id DESC LIMIT 101 OFFSET $2':' LIMIT 100'}`,
@@ -438,14 +445,12 @@ export async function handleOperations({
             )
           ).rows;
         }
-      if (m[2] === "documents")
-        for (const doc of items)
-          doc.evidence = (
-            await c.query(
-              "SELECT a.id,a.name,a.mime,a.size,a.sha256,a.created_at FROM captacao.attachment a WHERE a.document_request_id=$1 AND a.state='CLEAN' ORDER BY a.created_at DESC,a.id",
-              [doc.id],
-            )
-          ).rows;
+      if (m[2] === "documents" && items.length) {
+        const grouped=new Map(items.map(d=>[d.id,[]]));
+        const evidence=(await c.query("SELECT a.document_request_id,a.id,a.name,a.mime,a.size,a.sha256,a.created_at FROM captacao.attachment a WHERE a.document_request_id=ANY($1::uuid[]) AND a.state='CLEAN' ORDER BY a.created_at DESC,a.id",[items.map(d=>d.id)])).rows;
+        for(const {document_request_id,...file} of evidence)grouped.get(document_request_id)?.push(file);
+        for(const doc of items)doc.evidence=grouped.get(doc.id);
+      }
       return m[2]==='documents'?{items,nextOffset,nextCursor,offset}:{items};
     });
     return true;

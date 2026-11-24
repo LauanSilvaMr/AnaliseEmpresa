@@ -5,6 +5,7 @@ on:
     branches:
       - feat/adtis-v2-backend-only-email-resend
       - feat/adtis-v2-layout-zip-review
+      - feat/adtis-v2-functional-completion-superpowers
   pull_request:
     paths:
       - "frontend/**"
@@ -103,6 +104,14 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: UI e APIs autenticadas com PostgreSQL descartável
         run: npm run test:ui:isolated
+      - name: Publicar capturas sintéticas da homologação documental
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fase28-6-portal-documentos
+          path: docs/testes-isolados/run-*/portal-documentos-*.png
+          if-no-files-found: warn
+          retention-days: 14
 
   journey-postgres:
     name: ADTIS 2.0 — jornada funcional completa em banco descartável

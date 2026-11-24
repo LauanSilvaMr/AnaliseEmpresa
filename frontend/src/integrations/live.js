@@ -57,7 +57,7 @@ async function request(path, options={}){
  let value;try{value=await res.json();}catch{value={};}
  if(!res.ok){
   const error=new Error(value.message || value.error || 'A API retornou HTTP '+res.status);
-  error.status=res.status;throw error;
+  error.status=res.status;error.code=value.code;throw error;
  }
  return value;
 }
@@ -1747,7 +1747,7 @@ async function openInstitutionalRecords(){
    if(!Array.isArray(data.items))throw Error('Resposta de registros inválida.');
    nextDocumentCursor=mode==='documents'&&typeof data.nextCursor==='string'?data.nextCursor:null;
    records=institutionalRecords(mode,data);plans=mode==='agenda'?data.items:[];loaded=true;render();if(canManage())editor.append(control('Agendar compromisso',()=>meetingEditor()));if(mode==='documents'&&analysisCan(session,'document.request',selected.id))editor.append(control('Solicitar documento',()=>documentEditor()));
-  }catch(e){if(!closed&&g===generation)summary.textContent='Não foi possível consultar os registros: '+e.message;}
+  }catch(e){if(!closed&&g===generation){if(e.code==='INVALID_DOCUMENT_CURSOR'&&trail.length>1){await load();if(!closed&&generation===g+1)summary.textContent+=' · A página anterior não está mais disponível.';}else summary.textContent='Não foi possível consultar os registros: '+e.message;}}
  }
  function configure(){
   const previous=company.value;company.replaceChildren();opt(company,'','Selecione uma empresa');

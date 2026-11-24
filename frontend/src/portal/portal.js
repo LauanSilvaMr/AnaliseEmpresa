@@ -46,7 +46,7 @@ if(typeof document!=='undefined'){
  async function api(url,body,method=body===undefined?'GET':'POST',signal,key){
   const response=await fetch(url,{method,signal,credentials:'same-origin',cache:'no-store',headers:body===undefined?{}:{'Content-Type':'application/json','Idempotency-Key':key||crypto.randomUUID()},...(body===undefined?{}:{body:JSON.stringify(body)})});
   const value=await response.json().catch(()=>null);
-  if(!response.ok||!value){const e=Error(value?.message||'Falha na comunicação com o servidor.');e.status=response.status;throw e;}
+  if(!response.ok||!value){const e=Error(value?.message||value?.detail||'Falha na comunicação com o servidor.');e.status=response.status;e.code=value?.code;throw e;}
   return value;
  }
  function panel(title){const p=node('section',undefined,'panel');p.append(node('h2',title));content.append(p);return p;}
@@ -144,7 +144,7 @@ if(typeof document!=='undefined'){
   }
   if(session.activeContext?.type!=='ENTERPRISE'||!id()){const p=panel('Selecione seu ambiente');empty(p,'Escolha um contexto autorizado no menu. Caso não tenha nenhum, solicite acesso ao administrador.');document.body.dataset.portalState='context';return;}
   const params=new URLSearchParams({documentQuery:query,documentState:state});const cursor=trail[trail.length-1];if(cursor)params.set('documentCursor',cursor);
-  portal=await api('/api/portal?'+params);
+  try{portal=await api('/api/portal?'+params);}catch(e){if(e.code==='INVALID_DOCUMENT_CURSOR'&&cursor){await load([null],query,state);notice('A página não está mais disponível. Exibindo o início da consulta.');return;}throw e;}
   document.querySelector('[data-tab=members]').hidden=!can('enterprise.collaborator.manage');if(tab==='members'&&!can('enterprise.collaborator.manage'))tab='overview';
   if(portal.company?.id!==id())throw Error('Contexto empresarial inconsistente.');
   $('company').textContent=portal.company.name||'Minha empresa';

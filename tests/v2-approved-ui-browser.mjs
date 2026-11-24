@@ -9,6 +9,7 @@ import {createPrivateStorage} from '../server/private-storage.mjs';
 import { revealSecret, revealVerificationCode } from '../server/delivery-secrets.mjs';
 import { chromium } from 'playwright';
 import { testRuntime } from './v2-test-runtime.mjs';
+import { artifactPath } from './artifacts.mjs';
 await mkdir('.local',{recursive:true});
 const directory=await mkdtemp(resolve('.local/ui-evidence-'));
 const storage=createPrivateStorage({root:directory,scan:async()=> 'CLEAN'});
@@ -597,6 +598,15 @@ try {
   const portalGlobal=(await ctx.request('/portal?documentQuery='+encodeURIComponent('comprovante.pdf')+'&documentState=APPROVED',{cookie:enterprise.cookie,expected:200})).json;
   assert.ok(portalGlobal.documents.some(d=>d.id===docId));
   await ctx.request('/portal?documentCursor=invalid',{cookie:enterprise.cookie,expected:400});
+  for(const invalidCursor of [foreignDoc,randomUUID()]){
+    const suffix='?documentCursor='+invalidCursor;
+    const internalCursor=await ctx.request('/workflow/startups/'+companyA+'/documents'+suffix,{cookie,expected:400});
+    const externalCursor=await ctx.request('/portal'+suffix,{cookie:enterprise.cookie,expected:400});
+    assert.equal(internalCursor.json.code,'INVALID_DOCUMENT_CURSOR');
+    assert.equal(externalCursor.json.code,'INVALID_DOCUMENT_CURSOR');
+  }
+  const literal=(await ctx.request('/workflow/startups/'+companyA+'/documents?documentQuery='+encodeURIComponent("%_' OR 1=1 --"),{cookie,expected:200})).json;
+  assert.equal(literal.items.length,0);
   await ctx.request('/portal?documentState=INVALID',{cookie:enterprise.cookie,expected:400});
   await ep.reload();await ep.waitForFunction(()=>document.body.dataset.portalState==='ready');
   await ep.getByRole('button',{name:'Documentos',exact:true}).click();
@@ -604,7 +614,16 @@ try {
   await ep.getByText('Página 2',{exact:true}).waitFor();assert.equal(await ep.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await ep.getByRole('button',{name:'Página anterior',exact:true}).click();await ep.getByText('Página 1',{exact:true}).waitFor();
   await ep.getByLabel('Pesquisar documentos',{exact:true}).fill('comprovante.pdf');await ep.getByLabel('Situação documental',{exact:true}).selectOption('APPROVED');await ep.getByRole('button',{name:'Pesquisar',exact:true}).click();await ep.getByRole('link',{name:'comprovante.pdf'}).waitFor();
-  for(const width of [390,768,1366,1920]){await ep.setViewportSize({width,height:900});assert.ok(await ep.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'document portal fits '+width);}
+  for(const [width,height] of [[360,800],[390,844],[768,1024],[1024,768],[1366,768],[1440,900],[1920,1080],[2560,1440]]){
+    await ep.setViewportSize({width,height});
+    assert.ok(await ep.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'document portal fits '+width);
+    assert.ok(await ep.getByRole('button',{name:'Pesquisar',exact:true}).isVisible());
+    await ep.getByLabel('Pesquisar documentos',{exact:true}).focus();
+    assert.equal(await ep.getByLabel('Pesquisar documentos',{exact:true}).evaluate(el=>el===document.activeElement),true);
+    await ep.getByLabel('Pesquisar documentos',{exact:true}).blur();
+    await ep.screenshot({path:artifactPath('portal-documentos-'+width+'x'+height+'.png'),animations:'disabled',fullPage:true});
+  }
+  console.log('PASS_DOCUMENT_VIEWPORTS: eight synthetic portal captures and keyboard focus');
   console.log('PASS_DOCUMENT_PAGINATION: global filters, concurrent insert, internal and enterprise pages, no overlap, invalid inputs and responsive navigation');
   const deniedAdmin=await external.newPage();
   await deniedAdmin.goto(ctx.origin+'/pages/administracao-avancada.html');
