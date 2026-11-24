@@ -8,11 +8,16 @@ export function prepareMethod(config){
  for(const p of ['maturity','alignment','readiness']){const cs=m.criteria.filter(c=>c.pillar===p);if(!cs.length||cs.some(c=>!Number.isFinite(c.weight)||c.weight<=0||c.weight>100)||Math.abs(cs.reduce((sum,c)=>sum+c.weight,0)-100)>1e-8)throw Error('Os pesos internos de cada pilar devem somar 100%.');}
  return m;
 }
+export function reportCompany(search){
+ const value=new URLSearchParams(search).get('empresa');
+ return typeof value==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(value)?value.toLowerCase():null;
+}
 if(typeof document!=='undefined'){
  const $=id=>document.getElementById(id),content=$('content'),status=$('status');
  const rows=v=>Array.isArray(v)?v:[],node=(tag,text,cls)=>{const x=document.createElement(tag);if(text!==undefined)x.textContent=String(text??'');if(cls)x.className=cls;return x;};
  const pill={maturity:'Maturidade',alignment:'Alinhamento ao DISEC',readiness:'Prontidão'};
- let session=null,tab='methods',busy=false,generation=0;
+ const requestedCompany=reportCompany(location.search);
+ let session=null,tab=requestedCompany?'reports':'methods',busy=false,generation=0;
  const can=a=>hasGlobal(session,a),notify=(m,e=false)=>{status.textContent=m;status.dataset.error=String(e);};
  async function api(path,body){const r=await fetch(path,{method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',...(body===undefined?{}:{headers:{'Content-Type':'application/json','Idempotency-Key':crypto.randomUUID()},body:JSON.stringify(body)})});const data=await r.json().catch(()=>null);if(!r.ok||!data){const e=Error(data?.message||'Operação indisponível.');e.status=r.status;throw e;}return data;}
  function panel(title){const p=node('section',undefined,'panel');p.append(node('h2',title));content.append(p);return p;}
@@ -53,13 +58,15 @@ if(typeof document!=='undefined'){
   const gen=generation,p=panel('Relatórios DISEC');
   const allowed=rows(session?.capabilities).some(c=>c.action==='reports.read'&&c.context==='INTERNAL');if(!allowed){p.append(node('p','Sem autorização de relatórios.'));return;}
   const form=node('form'),grid=node('div',undefined,'field-grid'),search=input('','search'),version=input('','number'),state=node('select'),route=node('select'),result=node('div');
+  let selectedCompany=requestedCompany;
   search.required=false;version.required=false;version.min='1';version.step='1';
+  if(selectedCompany){const selection=node('div',undefined,'row');selection.append(node('p','Relatório individual: empresa selecionada no Ranking.'),button('Mostrar todas as empresas',()=>{selectedCompany=null;history.replaceState(null,'',location.pathname);selection.remove();fetchRows();}));p.append(selection);}
   for(const [v,l] of [['','Todos os estados'],['PUBLISHED','Publicados'],['OFFICIAL','Aprovados'],['IN_REVIEW','Em revisão'],['INCOMPLETE','Incompletos'],['NOT_EVALUATED','Não avaliados'],['PRELIMINARY','Preliminares'],['PENDING','Pendentes']]){const o=node('option',l);o.value=v;state.append(o);}
   for(const v of ['','Converter','Desenvolver','Conectar','Nutrir']){const o=node('option',v||'Todas as trilhas');o.value=v;route.append(o);}
   grid.append(label('Empresa, setor ou município',search),label('Versão metodológica',version),label('Situação',state),label('Trilha',route));
   const submit=node('button','Aplicar filtros');submit.type='submit';const exportLink=node('a','Exportar CSV (Excel / LibreOffice)','action secondary');exportLink.href='/api/v2/reports/export';const xlsxLink=node('a','Exportar Excel (.xlsx)','action secondary');const print=button('Imprimir / salvar PDF',()=>window.print());
   const controls=node('div',undefined,'row');controls.append(submit,xlsxLink,exportLink,print);form.append(grid,controls);p.append(form,result);
-  const filters=()=>{const params=new URLSearchParams();for(const [k,v] of [['q',search.value.trim()],['method',version.value],['status',state.value],['route',route.value]])if(v)params.set(k,v);return params.toString();};
+  const filters=()=>{const params=new URLSearchParams();if(selectedCompany)params.set('ids',selectedCompany);for(const [k,v] of [['q',search.value.trim()],['method',version.value],['status',state.value],['route',route.value]])if(v)params.set(k,v);return params.toString();};
   async function fetchRows(){const query=filters(),url='/api/v2/reports'+(query?'?'+query:'');submit.disabled=true;exportLink.removeAttribute('href');xlsxLink.removeAttribute('href');print.disabled=true;result.textContent='Consultando dados autorizados...';try{
    const data=await api(url);if(gen!==generation)return;result.replaceChildren();exportLink.href='/api/v2/reports/export'+(query?'?'+query:'');xlsxLink.href='/api/v2/reports/xlsx'+(query?'?'+query:'');print.disabled=false;
    result.append(node('p',rows(data.items).length+' registro(s) · notas de versões diferentes não são diretamente comparáveis.'));

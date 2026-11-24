@@ -232,7 +232,17 @@ try {
   const deniedExcel=await fetch(ctx.origin+'/api/v2/reports/xlsx',{headers:{cookie:enterprise.cookie}});assert.ok([403,404].includes(deniedExcel.status));
   const deniedCsv=await fetch(ctx.origin+'/api/v2/reports/export',{headers:{cookie:enterprise.cookie}});
   assert.ok([403,404].includes(deniedCsv.status));
+  await report.goto(ctx.origin+'/pages/administracao-avancada.html?empresa='+companyA);
+  await report.getByRole('heading',{name:'Empresa sintética perfil atualizado',exact:true}).waitFor();
+  assert.equal(await report.getByRole('heading',{name:'Empresa não autorizada',exact:true}).count(),0);
+  assert.ok((await report.getByRole('link',{name:'Exportar Excel (.xlsx)'}).getAttribute('href')).includes('ids='+companyA));
+  await report.getByRole('button',{name:'Mostrar todas as empresas'}).click();
+  await report.getByRole('heading',{name:'Empresa não autorizada',exact:true}).waitFor();
+  await ctx.request('/registry/cep',{cookie,method:'POST',body:{cep:'invalid'},expected:422});
+  const forbiddenCep=await ctx.request('/registry/cep',{cookie:enterprise.cookie,method:'POST',body:{cep:'invalid'}});
+  assert.ok([403,404].includes(forbiddenCep.response.status));
   await internal.close();
+  console.log('PASS_BROWSER_INDIVIDUAL_REPORT: exact company filter and authenticated CEP validation');
   console.log('PASS_BROWSER_REPORTS: authorized filters, CSV, external denial');
   console.log('PASS_BROWSER_SEARCH: authorized company search and portfolio link');
   const deniedAdmin=await external.newPage();

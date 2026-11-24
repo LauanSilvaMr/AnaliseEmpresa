@@ -4,3 +4,6 @@ test('method draft preserves fixed institutional weights and valid per-pillar to
 
 import {filterRanking} from '../shared/ranking-filters.mjs';
 test('reports search honors accents, multiple terms and nullable city',()=>{const rows=[{name:'Saúde Digital',city:'Fortaleza'},{name:'Saúde Social',city:null}];assert.deepEqual(filterRanking(rows,{q:'saude fortaleza'}),[rows[0]]);assert.deepEqual(filterRanking(rows,{city:'fortaleza'}),[rows[0]]);assert.throws(()=>filterRanking(rows,{ids:'invalid'}));});
+
+import {reportCompany} from '../frontend/src/admin/admin.js';
+test('individual report links accept only a single valid company UUID',()=>{assert.equal(reportCompany('?empresa=00000000-0000-4000-8000-000000000001'),'00000000-0000-4000-8000-000000000001');assert.equal(reportCompany('?empresa=invalid'),null);assert.equal(reportCompany('?empresa=00000000-0000-4000-8000-000000000001,00000000-0000-4000-8000-000000000002'),null);});
