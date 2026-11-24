@@ -58,6 +58,12 @@ try {
      const chat=page.getByRole('dialog',{name:'Comunicação empresarial',exact:true});
      await chat.getByText('Nenhuma empresa com comunicação autorizada.').waitFor();
      await chat.getByRole('button',{name:'Fechar',exact:true}).click();
+     await page.getByRole('link',{name:'Agenda e Documentos',exact:true}).click();
+     const records=page.getByRole('dialog',{name:'Agenda e Documentos',exact:true});
+     await records.getByText('Nenhuma empresa autorizada nesta área.').waitFor();
+     await records.getByLabel('Área',{exact:true}).selectOption('documents');
+     await records.getByText('Nenhuma empresa autorizada nesta área.').waitFor();
+     await records.getByRole('button',{name:'Fechar',exact:true}).click();
    }
    if(path.includes('gestao-pessoas')){
      const result=await page.evaluate(()=>{
@@ -142,6 +148,17 @@ try {
   await ctx.root.query("INSERT INTO workflow.document_request(id,startup_id,startup_reference,title,reason,state,requested_by) VALUES($1,$2,$2,'Documento sintético','Comprovação solicitada','CORRECTION','lsnADMIN')",[docId,companyA]);
   await ctx.root.query("INSERT INTO workflow.plan(id,startup_id,startup_reference,title,route,reason,owner_id) VALUES($1,$2,$2,'Plano sintético','Desenvolver','Plano de teste isolado','lsnADMIN')",[planId,companyA]);
   await ctx.root.query("INSERT INTO workflow.task(id,plan_id,title,assigned_to,visibility,requires_evidence) VALUES($1,$2,'Atividade sem evidência','portal-browser-test','ENTERPRISE',false)",[taskId,planId]);
+  const recordsPage=await context.newPage();
+  await recordsPage.goto(ctx.origin+'/');
+  await recordsPage.waitForFunction(()=>window.ADTIS_BRIDGE_STATUS==='ready');
+  await recordsPage.getByRole('link',{name:'Agenda e Documentos',exact:true}).click();
+  const recordsDialog=recordsPage.getByRole('dialog',{name:'Agenda e Documentos',exact:true});
+  await recordsDialog.getByLabel('Área',{exact:true}).selectOption('documents');
+  await recordsDialog.getByLabel('Empresa',{exact:true}).selectOption(companyA);
+  await recordsDialog.getByText('Documento sintético',{exact:true}).waitFor();
+  await recordsDialog.getByLabel('Situação',{exact:true}).selectOption('APPROVED');
+  await recordsDialog.getByText('Nenhum registro corresponde aos filtros selecionados.').waitFor();
+  await recordsPage.close();
   const enterprise=await ctx.session('portal-browser-test','ENTERPRISE',companyA);
   const external=await browser.newContext({viewport:{width:390,height:844}});
   await external.addCookies([{name:'adtis_session',value:enterprise.cookie.split('=')[1],url:ctx.origin,httpOnly:true,sameSite:'Strict'}]);
