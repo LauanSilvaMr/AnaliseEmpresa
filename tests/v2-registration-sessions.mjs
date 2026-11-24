@@ -6,6 +6,8 @@ import { testRuntime } from "./v2-test-runtime.mjs";
 import { persistentDeliveryWorker } from "../server/delivery-worker.mjs";
 import { revealVerificationCode } from "../server/delivery-secrets.mjs";
 import { artifactPath } from "./artifacts.mjs";
+import { observeBrowserSession } from "./browser-session-evidence.mjs";
+let captureBrowser;
 const ctx = await testRuntime(process.argv[2]);
 const results = [],
   pass = (id) => {
@@ -364,26 +366,14 @@ try {
       await page.evaluate(slot => sessionStorage.setItem("adtis-account-tab-v1", slot), randomBytes(16).toString("hex"));
       await page.reload();
     }
-    const veil = page.locator("#adtis-live-veil");
-    await veil.waitFor({ state: "visible" });
     const form = page.locator("form#adtis-live-login");
-    const usernameInput = form.locator('input[name="username"]');
-    const passwordInput = form.locator('input[name="password"]');
-    // The production login form is dynamically rendered after /api/session
-    // returns 401. Target its stable form contract rather than localized
-    // accessible-name text, which is not the input's API identity.
-    if (!(await usernameInput.isVisible().catch(() => false))) {
-      const state = await page.evaluate(() => ({
-        bridge: window.ADTIS_BRIDGE_STATUS || null,
-        veil: document.querySelector("#adtis-live-veil")?.innerText || null,
-        form: Boolean(document.querySelector("form#adtis-live-login")),
-      }));
-      throw new Error("Login form was not rendered after unauthenticated session: " + JSON.stringify(state));
-    }
-    await usernameInput.fill(username);
-    await passwordInput.fill(pw);
+    await form.getByLabel("Usuário ou e-mail", { exact: true }).fill(username);
+    await form.getByLabel("Senha", { exact: true }).fill(pw);
+    const response = page.waitForResponse(result => new URL(result.url()).pathname === "/api/auth/login");
     await form.getByRole("button", { name: "Entrar no sistema", exact: true }).click();
-    await veil.waitFor({ state: "hidden" });
+    assert.equal((await response).status(), 200);
+    await page.waitForFunction(() => window.ADTIS_BRIDGE_STATUS === "ready" ||
+      ["ready", "context"].includes(document.body.dataset.portalState));
   };
   const identity = (page) =>
     page.evaluate(async () => {
@@ -454,6 +444,7 @@ try {
   await add.getByLabel("Senha", { exact: true }).fill(recovered);
   await add.getByRole("button", { name: "Confirmar", exact: true }).click();
   await add.waitFor({ state: "hidden" });
+  await userPage.waitForFunction(() => ["ready", "context"].includes(document.body.dataset.portalState));
   assert.equal((await identity(rootPage)).data.actor.id, "lsnADMIN");
   assert.equal((await identity(userPage)).data.actor.id, uid);
   pass("BROWSER_SWITCH_SHARED_SESSION_THEN_ADD_ACCOUNT_ALLOCATES_NEW_SLOT");
@@ -464,26 +455,76 @@ try {
   await ctx.root.query("INSERT INTO adtis.admin_credential(user_id,password_hash) VALUES($1,$2)",[former,await hashPassword(password)]);
   await ctx.root.query("INSERT INTO identity.assignment(user_id,role,actions,context,scope_type,parent_id,issued_by,expires_at) VALUES($1,'ADMIN_DELEGADO',ARRAY['account.read'],'INTERNAL','GLOBAL',$2,'lsnADMIN','infinity')",[former,parent]);
   const elevatedGrant=randomUUID();await ctx.root.query("INSERT INTO identity.assignment(id,user_id,role,actions,context,scope_type,issued_by,expires_at) VALUES($1,$2,'SUPERADMIN',ARRAY(SELECT action FROM identity.permission),'INTERNAL','GLOBAL','lsnADMIN','infinity')",[elevatedGrant,former]);
-  const limitedPage=await context.newPage();ctx.tick();await login(limitedPage,limitedLogin,password,true);await limitedPage.getByLabel("Contexto",{exact:true}).selectOption("0");
-  await limitedPage.getByRole("button",{name:"Gestão de pessoas",exact:true}).click();
-  await limitedPage.getByRole("heading",{name:"Contas, equipes e permissões",exact:true}).waitFor();
-  await limitedPage.getByRole("row").filter({hasText:email}).first().waitFor();
-  assert.ok(await limitedPage.getByRole("row").filter({hasText:email}).count()>0);
-  await raw("/identity/grants/"+elevatedGrant+"/revoke",{cookie:sa.cookie,body:{}});
-  await limitedPage.evaluate(()=>dispatchEvent(new CustomEvent("adtis:authorization-changed")));
-  await limitedPage.getByRole("heading",{name:"Solicitações de cadastro",exact:true}).waitFor({state:"hidden"});
-  await limitedPage.getByRole("heading",{name:"Contas, equipes e permissões",exact:true}).waitFor();
-  await limitedPage.getByRole("row").filter({hasText:email}).first().waitFor({state:"hidden"});
-  await limitedPage.getByRole("row").filter({hasText:limitedLogin}).first().waitFor();
-  assert.ok(await limitedPage.getByRole("row").filter({hasText:limitedLogin}).count()>0);
+  const companyId = randomUUID();
+  await ctx.root.query("INSERT INTO adtis.startup(id,name,sector,city) VALUES($1,'Empresa do cenário de contextos','Teste','Fortaleza')", [companyId]);
+  await ctx.root.query("INSERT INTO identity.membership(user_id,startup_id,reference) VALUES($1,$2,$2)", [former, companyId]);
+  await ctx.root.query(
+    "INSERT INTO identity.assignment(user_id,role,actions,context,scope_type,startup_id,scope_reference,parent_id,issued_by) VALUES($1,'GESTOR_STARTUP',ARRAY['enterprise.profile.read'],'ENTERPRISE','STARTUP',$2,$2,$3,'lsnADMIN')",
+    [former, companyId, parent],
+  );
+  const limitedPage = await context.newPage();
+  captureBrowser = observeBrowserSession(limitedPage, "cadastro-autoridade-navegador");
+  ctx.tick();
+  await login(limitedPage, limitedLogin, password, true);
+  await limitedPage.waitForURL("**/pages/portal-empresa.html");
+  const beforeSelection = (await identity(limitedPage)).data;
+  assert.equal(beforeSelection.activeContext.type, "NONE");
+  assert.deepEqual(beforeSelection.assignments.map(a => a.role).sort(), ["ADMIN_DELEGADO", "GESTOR_STARTUP", "SUPERADMIN"]);
+  assert.deepEqual(beforeSelection.contexts.map(c => c.type).sort(), ["ENTERPRISE", "INTERNAL"]);
+  await limitedPage.getByRole("button", { name: "Outra empresa", exact: true }).click();
+  await limitedPage.getByRole("heading", { name: "Empresa do cenário de contextos", exact: true }).waitFor();
+  const enterpriseSelection = (await identity(limitedPage)).data;
+  assert.deepEqual(enterpriseSelection.activeContext, { type: "ENTERPRISE", startupId: companyId });
+  assert.ok(enterpriseSelection.capabilities.every(capability => capability.context === "ENTERPRISE"));
+  await limitedPage.getByRole("button", { name: "Ambiente interno", exact: true }).click();
+  await limitedPage.waitForFunction(() => window.ADTIS_BRIDGE_STATUS === "ready");
+  assert.equal((await identity(limitedPage)).data.activeContext.type, "INTERNAL");
+  await limitedPage.getByRole("link", { name: "Gestão de Pessoas", exact: true }).click();
+  const limitedPeople = limitedPage.frameLocator("#adtis-superadmin-frame");
+  await limitedPeople.getByRole("heading", { name: "Gestão de pessoas", exact: true }).waitFor();
+  await limitedPeople.getByRole("tab", { name: /Solicitações/ }).waitFor();
+  await limitedPeople.getByRole("tab", { name: /Pessoas e convites/ }).click();
+  const otherAccount = limitedPeople.getByRole("row").filter({ hasText: email });
+  await otherAccount.waitFor();
+  await otherAccount.getByRole("button", { name: /Detalh|Visualiz|Consultar|Ver conta/ }).click();
+  const privateDialog = limitedPeople.getByRole("dialog").filter({ hasText: email });
+  await privateDialog.waitFor();
+  await captureBrowser("antes");
+  await raw("/identity/grants/" + elevatedGrant + "/revoke", { cookie: sa.cookie, body: {} });
+  const reloaded = limitedPage.waitForEvent("domcontentloaded");
+  await limitedPage.evaluate(() => dispatchEvent(new CustomEvent("adtis:authorization-changed")));
+  await reloaded;
+  await limitedPage.waitForFunction(() => window.ADTIS_BRIDGE_STATUS === "ready");
+  assert.equal(await limitedPage.locator("#visao-geral").isVisible(), false);
+  await limitedPage.getByRole("link", { name: "Gestão de Pessoas", exact: true }).click();
+  await limitedPeople.getByRole("row").filter({ hasText: limitedLogin }).waitFor();
+  assert.equal(await limitedPeople.getByRole("tab", { name: /Solicitações/ }).isVisible(), false);
+  assert.equal(await otherAccount.count(), 0);
+  assert.equal(await privateDialog.count(), 0);
+  assert.equal(await limitedPeople.locator("body").textContent().then(text => text.includes(email)), false);
+  const afterRevocation = (await identity(limitedPage)).data;
+  assert.equal(afterRevocation.actor.id, former);
+  assert.equal(afterRevocation.activeContext.type, "INTERNAL");
+  assert.deepEqual(afterRevocation.capabilities.map(c => c.action), ["account.read"]);
+  assert.equal((await identity(rootPage)).data.actor.id, "lsnADMIN");
   pass("BROWSER_AUTHORITY_NARROWING_CLEARS_CACHED_ACCOUNT_AND_LOGIN_DATA");
+  await captureBrowser("depois");
+  await limitedPage.getByRole("button", { name: "Contas neste navegador", exact: true }).click();
+  await limitedPage.getByRole("button", { name: "Trocar ambiente", exact: true }).click();
+  await limitedPage.waitForURL("**/pages/portal-empresa.html");
+  await limitedPage.getByRole("button", { name: "Voltar ao ambiente interno", exact: true }).click();
+  await limitedPage.waitForFunction(() => window.ADTIS_BRIDGE_STATUS === "ready");
+  assert.equal((await identity(limitedPage)).data.activeContext.type, "INTERNAL");
+  pass("BROWSER_MULTIPLE_CONTEXTS_KEEP_SERVER_SELECTED_ENVIRONMENT_AND_ISOLATED_ADMIN_TAB");
   await limitedPage.close();
+  captureBrowser = undefined;
   // Registration UI sends only name/email; the root sees the pending request and approves it.
   const signup = await context.newPage(),
     secondEmail = "signup-" + randomUUID() + "@example.invalid";
   await signup.goto(ctx.origin);
+  await signup.getByRole("link", { name: "Solicitar cadastro", exact: true }).waitFor();
   await signup.screenshot({path:artifactPath("cadastro-entrada.png"),animations:"disabled"});
-  await signup.getByText("Solicitar cadastro", { exact: true }).click();
+  await signup.getByRole("link", { name: "Solicitar cadastro", exact: true }).click();
   await signup
     .getByLabel("Nome completo", { exact: true })
     .fill("Segundo cadastro supervisionado");
@@ -494,19 +535,19 @@ try {
   await signup
     .getByRole("heading", { name: "Solicitação recebida", exact: true })
     .waitFor();
-  await rootPage
-    .getByRole("button", { name: "Gestão de pessoas", exact: true })
-    .click();
-  await rootPage
+  await rootPage.getByRole("link", { name: "Gestão de Pessoas", exact: true }).click();
+  await peopleFrame.getByRole("tab", { name: /Solicitações/ }).click();
+  await peopleFrame
     .getByRole("button", { name: "Atualizar solicitações", exact: true })
     .click();
-  let row = rootPage.getByRole("row").filter({ hasText: secondEmail });
-  await row
-    .getByText("Aguardando confirmação do e-mail", { exact: true })
-    .waitFor();
+  const filters = peopleFrame.getByRole("navigation", { name: "Filtrar solicitações por situação" });
+  const row = peopleFrame.locator("#pageRequests .request-person-card").filter({ hasText: secondEmail });
+  const state = row.locator(".request-person-state");
+  await filters.getByRole("button", { name: /^E-mail pendente/ }).click();
+  await state.getByText("E-mail pendente", { exact: true }).waitFor();
   assert.equal(
     await row
-      .getByRole("button", { name: "Aprovar cadastro", exact: true })
+      .getByRole("button", { name: /^(Analisar|Recusar)$/ })
       .count(),
     0,
   );
@@ -523,17 +564,21 @@ try {
   await signup.getByRole("button", { name: "Confirmar senha", exact: true }).click();
   await signup.getByRole("heading", { name: "Solicitação concluída", exact: true }).waitFor();
   await signup.getByText("Aguarde a aprovação administrativa", { exact: false }).waitFor();
-  await rootPage
+  await peopleFrame
     .getByRole("button", { name: "Atualizar solicitações", exact: true })
     .click();
-  await row.getByText("Aguardando análise", { exact: true }).waitFor();
-  await rootPage
-    .getByLabel("Motivo da análise", { exact: true })
+  await filters.getByRole("button", { name: /^Pendentes/ }).click();
+  await state.getByText("Pendente", { exact: true }).waitFor();
+  await row.getByRole("button", { name: "Analisar", exact: true }).click();
+  const review = peopleFrame.getByRole("dialog", { name: "Aprovar cadastro", exact: true });
+  await review.getByLabel("Justificativa administrativa", { exact: true })
     .fill("Cadastro verificado e aprovado pelo Superadmin sintético");
-  await row
-    .getByRole("button", { name: "Aprovar cadastro", exact: true })
-    .click();
-  await row.getByText("Aprovado", { exact: true }).waitFor();
+  await review.getByLabel("Confirme sua senha administrativa", { exact: true })
+    .fill("Synthetic-only-password-12345");
+  await review.getByRole("button", { name: "Aprovar cadastro", exact: true }).click();
+  await review.waitFor({ state: "hidden" });
+  await filters.getByRole("button", { name: /^Aprovadas/ }).click();
+  await state.getByText("Aprovada", { exact: true }).waitFor();
   const popup = rootPage.getByRole("button", {
     name: "Fechar mensagem de inovação",
     exact: true,
@@ -609,6 +654,7 @@ try {
   pass("REJECTED_SELF_REGISTRATION_CANNOT_LOGIN");
   await context.close();
 } finally {
+  await captureBrowser?.();
   await browser?.close();
   await worker?.end();
   await writeFile(

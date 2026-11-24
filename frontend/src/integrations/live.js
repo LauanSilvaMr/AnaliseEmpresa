@@ -6,8 +6,11 @@
 'use strict';
 const page=location.pathname;
 const root=page==='/' || page.endsWith('/index.html');
+const standalone=window.top===window;
+const accessPolicy=()=>import('../access/session-ui.js');
 const section=root?'overview':page.includes('analises')?'analyses':page.includes('ranking')?'ranking':page.includes('gestao-pessoas')?'people':page.includes('acompanhamento-360')?'portfolio':'unknown';
-let session=null,live=false,loading=false,refreshPending=false;
+let session=null,live=false,loading=false,refreshPending=false,leaving=false;
+const gatedElements=new Map();
 let syntheticEventsRegistered=false,portfolioEventsRegistered=false;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const date=v=>v?String(v).slice(0,10):'';
@@ -59,6 +62,9 @@ async function accountManager(){
     persistAccountSlot(entry.slot);dialog.close();location.reload();
    }));
   }
+  if(session?.activeContext?.type==='INTERNAL'&&list(session.contexts).some(c=>c.type==='ENTERPRISE')){
+   content.append(accountEntry('Trocar ambiente',()=>location.assign('/pages/portal-empresa.html')));
+  }
   content.append(accountEntry('Adicionar outra conta',()=>{dialog.close();accountLoginModal();}));
  }catch(err){status.textContent=err.message||'Não foi possível consultar contas.';}
 }
@@ -90,33 +96,73 @@ function mountAccountControl(){
  const trigger=document.createElement('button');trigger.id='adtis-accounts-control';trigger.type='button';trigger.textContent='Contas neste navegador';
  trigger.style.cssText='display:block;width:100%;padding:10px 12px;border-radius:9px;background:#f5f9f7;color:#14574b;border:1px solid #b7d6ca;cursor:pointer;font:600 12px "Plus Jakarta Sans",sans-serif';
  trigger.addEventListener('click',accountManager);sidebar.append(trigger);
- const logout=accountEntry('Sair',async()=>{
-  logout.disabled=true;
-  try{await request('/api/auth/logout',{method:'POST',body:{}});location.reload();}
-  catch(err){logout.disabled=false;label('Não foi possível sair: '+err.message,'error');}
- });
+ const logout=logoutControl();
  logout.id='adtis-logout-control';logout.style.marginTop='8px';sidebar.append(logout);
 }
+function logoutControl(){
+ const logout=accountEntry('Sair',async()=>{
+  logout.disabled=true;
+  try{await request('/api/auth/logout',{method:'POST',body:{}});reloadAuthorization();}
+  catch(err){logout.disabled=false;label('Não foi possível sair: '+err.message,'error');}
+ });
+ return logout;
+}
+function clearVeil(){
+ document.getElementById('adtis-live-veil')?.remove();
+ for(const [element,ariaHidden] of gatedElements){
+  element.inert=false;
+  if(ariaHidden===null)element.removeAttribute('aria-hidden');
+  else element.setAttribute('aria-hidden',ariaHidden);
+ }
+ gatedElements.clear();
+}
+function reloadAuthorization(){
+ if(leaving)return;
+ leaving=true;session=null;
+ window.ADTIS_BRIDGE_STATUS='loading';
+ for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close();
+ veil('Verificando acesso','Aguarde a atualização da sua sessão.');
+ location.reload();
+}
+function gateBackground(veil){
+ for(const element of document.body.children){
+  if(element===veil||element.inert)continue;
+  gatedElements.set(element,element.getAttribute('aria-hidden'));
+  element.inert=true;element.setAttribute('aria-hidden','true');
+ }
+}
+window.addEventListener?.('adtis:shell-mounted',()=>{
+ const gate=document.getElementById('adtis-live-veil');
+ if(gate)gateBackground(gate);
+});
 function veil(title,detail,signIn=false){
  let el=document.getElementById('adtis-live-veil');
- if(!el){el=document.createElement('section');el.id='adtis-live-veil';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');
+ if(!el){el=document.createElement('section');el.id='adtis-live-veil';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-labelledby','adtis-access-heading');
  el.style.cssText='position:fixed;inset:0;background:#f1f5f3;z-index:2147483640;display:flex;align-items:center;justify-content:center;padding:20px;font:15px "Plus Jakarta Sans",system-ui;color:#0d2925';
  document.body.append(el);}
- el.innerHTML='<div style="background:white;border:1px solid #dce9e1;box-shadow:0 14px 35px #0e3a3421;border-radius:18px;max-width:460px;width:100%;padding:30px"><strong style="font-size:13px;color:#14574b">ADTIS 2.0 · Acesso protegido</strong><h2 style="font-size:25px;margin:12px 0">'+esc(title)+'</h2><p style="line-height:1.6;color:#4a625d">'+esc(detail)+'</p>'+(
- signIn?'<form id="adtis-live-login" style="display:grid;gap:12px;margin-top:20px"><label>Usuário ou e-mail<input name="username" autocomplete="username" required style="display:block;width:100%;box-sizing:border-box;padding:12px;border:1px solid #c6ddd3;border-radius:9px"></label><label>Senha<input type="password" name="password" autocomplete="current-password" required style="display:block;width:100%;box-sizing:border-box;padding:12px;border:1px solid #c6ddd3;border-radius:9px"></label><button style="background:#14574b;color:white;padding:13px;border:0;border-radius:9px;cursor:pointer">Entrar no sistema</button><p role="alert" id="adtis-login-error" style="color:#9a2e2e;margin:0"></p></form><nav style="display:flex;flex-wrap:wrap;gap:16px;margin-top:16px"><a style="color:#14574b" href="/pages/acesso.html?mode=register">Solicitar cadastro</a><a style="color:#14574b" href="/pages/acesso.html?mode=recovery">Esqueci minha senha</a></nav>':'')+'</div>';
+ gateBackground(el);
+ el.innerHTML='<div style="background:white;border:1px solid #dce9e1;box-shadow:0 14px 35px #0e3a3421;border-radius:18px;max-width:460px;width:100%;padding:30px"><strong style="font-size:13px;color:#14574b">ADTIS 2.0 · Acesso protegido</strong><h2 id="adtis-access-heading" style="font-size:25px;margin:12px 0">'+esc(title)+'</h2><p style="line-height:1.6;color:#4a625d">'+esc(detail)+'</p>'+(
+ signIn?'<form id="adtis-live-login" style="display:grid;gap:12px;margin-top:20px"><label>Usuário ou e-mail<input name="username" autocomplete="username" required style="display:block;width:100%;box-sizing:border-box;padding:12px;border:1px solid #c6ddd3;border-radius:9px"></label><label>Senha<input type="password" name="password" autocomplete="current-password" required style="display:block;width:100%;box-sizing:border-box;padding:12px;border:1px solid #c6ddd3;border-radius:9px"></label><button style="background:#14574b;color:white;padding:13px;border:0;border-radius:9px;cursor:pointer">Entrar no sistema</button><p role="alert" id="adtis-login-error" style="color:#9a2e2e;margin:0"></p><p role="status" id="adtis-login-guidance" hidden style="color:#4a625d;margin:0"></p></form><nav style="display:flex;flex-wrap:wrap;gap:16px;margin-top:16px"><a style="color:#14574b" href="/pages/acesso.html?mode=register">Solicitar cadastro</a><a style="color:#14574b" href="/pages/acesso.html?mode=recovery">Esqueci minha senha</a></nav>':'')+'</div>';
  if(signIn){
   const accounts=accountEntry('Contas neste navegador',accountManager);
   accounts.style.marginTop='16px';el.firstElementChild.append(accounts);
   el.querySelector('form').onsubmit=async e=>{
    e.preventDefault();const form=e.currentTarget;
    const button=form.querySelector('button'),error=form.querySelector('#adtis-login-error');
-   button.disabled=true;error.textContent='';
+   if(button.disabled)return;
+   const guidance=form.querySelector('#adtis-login-guidance');
+   button.disabled=true;error.textContent='';guidance.hidden=true;guidance.textContent='';
    try {
     const slot=crypto.randomUUID().replace(/-/g,'');
     await request('/api/auth/login',{method:'POST',headers:{'X-ADTIS-Account':slot},body:{username:form.username.value,password:form.password.value}});
     persistAccountSlot(slot);
     location.reload();
-   } catch(ex){error.textContent=ex.message;button.disabled=false;}
+   } catch(ex){
+    form.password.value='';error.textContent=ex.message;
+    const policy=await accessPolicy().catch(()=>null);
+    guidance.textContent=policy?.loginGuidance(ex.code)||'';guidance.hidden=!guidance.textContent;
+    button.disabled=false;
+   }
   };
  }
  return el;
@@ -145,7 +191,7 @@ async function request(path, options={}){
  try{res=await fetch(path,opts);}catch{throw Error('Não foi possível conectar à API do ADTIS.');}
  let value;try{value=await res.json();}catch{value={};}
  if(!res.ok){
-  const error=new Error(value.message || value.error || 'A API retornou HTTP '+res.status);
+  const error=new Error(value.message || value.detail || value.error || 'A API retornou HTTP '+res.status);
   error.status=res.status;error.code=value.code;throw error;
  }
  notifyBusinessMutation(path,opts.method);
@@ -624,7 +670,7 @@ const identityCatalog=[["startup.read","INTERNAL","STARTUP",false],["startup.cre
 const identityRoles={ANALISTA:'Analista Geral',ADMIN_DELEGADO:'Administrador',GESTOR_STARTUP:'Usuário Empresa/Startup',COLABORADOR:'Usuário Empresa/Startup (colaborador)'};
 const identityUuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const identityEnd=v=>v==='infinity'?Infinity:Date.parse(v);
-let identityCompanies=[],identityInvitations=[],identityInvitationAccess=false;
+let identityCompanies=[],identityInvitations=[],identityInvitationAccess=false,peopleInitialized=false;
 function projectRegistrations(rows){
  const states={PENDING_REVIEW:'Pendente',APPROVED:'Aprovada',REJECTED:'Rejeitada',EMAIL_PENDING:'E-mail pendente'};
  return list(rows).filter(r=>Object.hasOwn(states,r.state)).map(r=>({
@@ -868,10 +914,33 @@ function preparePeopleControls(doc,auditAvailable){
  copy('#pageGrants .pg-caption','Prévia local. As permissões efetivas são gerenciadas na conta em Pessoas e convites.');
 }
 
-function preparePeopleLive(auditAvailable,registrationAvailable){
- preparePeopleControls(document,auditAvailable);
- const requestsTab=document.getElementById('tabRequests');
- if(requestsTab){requestsTab.hidden=!registrationAvailable;if(!registrationAvailable&&!document.getElementById('pageRequests')?.hidden&&typeof setTab==='function')setTab('tabPeople');}
+function internalCapability(s,action){
+ return !s.capabilities||list(s.capabilities).some(c=>c.context==='INTERNAL'&&c.action===action);
+}
+function preparePeopleLive(s,role,{accounts,registrations,teams,audit}){
+ preparePeopleControls(document,audit);
+ if(!peopleInitialized){
+  peopleInitialized=true;
+  for(const id of ['nome','email']){
+   const field=document.getElementById(id);
+   if(field){field.value='';field.removeAttribute('value');}
+  }
+ }
+ const invite=internalCapability(s,'invitation.create');
+ const grants=accounts&&internalCapability(s,'role.grant');
+ const tabAccess={tabNew:invite,tabPeople:accounts,tabGrants:grants,tabRequests:registrations,tabTeams:teams,tabAudit:audit};
+ for(const element of document.querySelectorAll('[role=tab],[data-go],[data-open-tab]')){
+  const id=element.dataset.go||element.dataset.openTab||element.id;
+  if(Object.hasOwn(tabAccess,id)){element.hidden=!tabAccess[id];element.inert=!tabAccess[id];}
+ }
+ const current=document.querySelector('.tabs [aria-selected=true]')?.id;
+ const first=Object.keys(tabAccess).find(id=>tabAccess[id]);
+ if(!first)throw Object.assign(Error('Seu perfil não possui acesso a uma seção de Gestão de Pessoas.'),{status:403});
+ if(!tabAccess[current]&&typeof setTab==='function')setTab(first);
+ for(const [selector,visible] of [['#gpNew',invite],['#gpManage',accounts],['#adtis-invites-list',identityInvitationAccess]]){
+  const element=document.querySelector(selector);if(element){element.hidden=!visible;element.inert=!visible;}
+ }
+ const chip=document.querySelector('.gp-chip');if(chip)chip.textContent=role;
  const refreshHost=document.querySelector('#pageRequests .n-hero-panel .n-actions');
  if(refreshHost&&!document.getElementById('adtis-refresh-registrations')){const button=accountEntry('Atualizar solicitações',()=>start(true));button.id='adtis-refresh-registrations';button.className='btn';refreshHost.prepend(button);}
  if(typeof syncTeamChoices==='function')syncTeamChoices();
@@ -879,7 +948,7 @@ function preparePeopleLive(auditAvailable,registrationAvailable){
  const note=document.querySelector('#pageCreate .summary .smallnote');if(note)note.textContent='A emissão abre revisão com permissões oficiais, aprovação administrativa e confirmação de senha.';
  const hero=document.querySelector('#pagePeople .n-actions');
  if(hero&&!document.getElementById('adtis-invites-list')){
-  const button=document.createElement('button');button.id='adtis-invites-list';button.type='button';button.className='btn';button.textContent='Convites registrados';button.onclick=inviteManager;hero.prepend(button);
+  const button=document.createElement('button');button.id='adtis-invites-list';button.type='button';button.className='btn';button.textContent='Convites registrados';button.hidden=!identityInvitationAccess;button.inert=!identityInvitationAccess;button.onclick=inviteManager;hero.prepend(button);
  }
  const desc=document.querySelector('#pagePeople .n-directory-heading .n-sub');if(desc)desc.textContent='Consulte contas reais, vínculos e situações retornadas pelo servidor.';
  const hint=document.querySelector('#pagePeople .n-callout');if(hint)hint.textContent='Segurança de acesso: alterações de estado e permissões são validadas pelo servidor.';
@@ -2502,38 +2571,68 @@ function mountInternalControls(s){
  },true);}
 }
 
+const shellViews={
+ visao:'overview',analises:'analyses',pessoas:'people',acompanhamento:'acompanhamento',ranking:'ranking'
+};
+const sectionAccess={analyses:'analyses',portfolio:'acompanhamento',ranking:'ranking',people:'people'};
+function applyShellAccess(s,canOpenPage){
+ const allowedViews=[];
+ for(const link of document.querySelectorAll('#adtis-menu [data-adtis-view]')){
+  const view=link.dataset.adtisView;
+  const allowed=canOpenPage(s,shellViews[view]);
+  link.hidden=!allowed;link.inert=!allowed;
+  document.getElementById(link.hash.slice(1))?.toggleAttribute('data-adtis-panel-denied',!allowed);
+  if(allowed)allowedViews.push(view);
+ }
+ return allowedViews;
+}
+
 async function start(reload){
  if(root&&String(location.hash||'').startsWith('#acesso/')){location.replace('/pages/acesso.html'+location.hash);return;}
+ if(leaving)return;
  if(loading){if(reload)refreshPending=true;return;}loading=true;window.ADTIS_BRIDGE_STATUS='loading';
+ if(!live)veil('Verificando acesso','Aguarde a confirmação da sua sessão.');
  try {
   const s=await request('/api/session');
+  if(leaving)return;
   if(!s?.actor)throw Error('Sessão inválida.');
+  const {canOpenPage,internalDestination,accountRoleLabel,accessChanged}=await accessPolicy();
+  if(leaving)return;
+  if(accessChanged(session,s)){reloadAuthorization();return;}
   session=s;live=true;window.ADTIS_LIVE=true;
+  const destination=internalDestination(s);
+  if(destination&&standalone){location.replace(destination);return;}
   if(s.activeContext&&s.activeContext.type!=='INTERNAL'){
-   if(root){location.replace('/pages/portal-empresa.html');return;}
    throw Object.assign(Error('Este painel exige um contexto interno autorizado.'),{status:403});
+  }
+  if(!root&&sectionAccess[section]&&!canOpenPage(s,sectionAccess[section])){
+   throw Object.assign(Error('Seu perfil não possui acesso a este módulo.'),{status:403});
   }
   if(section==='people')try{sessionStorage.removeItem('adtis-2-superadmin-v13-demo-session');}catch{}
   // Fatal failures do not fall back to fictional records.
   const reads=sourcesFor(section);
   const [st,met,rank,acct,reg,teams,audit,invites]=await Promise.all([
-   request('/api/startups'),
-   reads.metrics?optional('/api/metrics'):null,
-   reads.ranking?optional('/api/v2/ranking'):null,
-   reads.people?loadAccounts():null,
-   reads.people?optional('/api/identity/registrations'):null,
-   reads.people?optional('/api/identity/teams'):null,
-   reads.people?optional('/api/audit-events'):null,
-   reads.people?optional('/api/identity/invitations'):null
+   canOpenPage(s,'startups')?optional('/api/startups'):null,
+   reads.metrics&&canOpenPage(s,'overview')?optional('/api/metrics'):null,
+   reads.ranking&&canOpenPage(s,'ranking')?optional('/api/v2/ranking'):null,
+   reads.people&&internalCapability(s,'account.read')?loadAccounts():null,
+   reads.people&&internalCapability(s,'account.read')&&internalCapability(s,'superadmin.manage')?optional('/api/identity/registrations'):null,
+   reads.people&&internalCapability(s,'team.manage')?optional('/api/identity/teams'):null,
+   reads.people&&internalCapability(s,'audit.read')?optional('/api/audit-events'):null,
+   reads.people&&internalCapability(s,'invitation.create')?optional('/api/identity/invitations'):null
   ]);
-  const companies=list(st.items);
+  if(root&&window.adtisShellReady&&!await window.adtisShellReady){
+   throw Error('Não foi possível carregar o painel. Atualize a página para tentar novamente.');
+  }
+  if(leaving)return;
+  const companies=list(st?.items);
   document.getElementById('adtis-real-empty')?.remove();
   // Reload the only legitimate capture permission from the authenticated session.
   if(root) setTimeout(()=>{
     const frame=document.getElementById('adtis-analises-frame');
     frame?.contentWindow?.postMessage({tipo:'adtis:consultar-permissao'},location.origin);
   },70);
-  if(root)applyOverview(companies,met,rank?.items);
+  if(root&&canOpenPage(s,'overview'))applyOverview(companies,met,rank?.items);
   else if(section==='analyses'){
    applyAnalyses(companies,s.actor);
    const target=companyFromHash(companies,location.hash);
@@ -2547,8 +2646,9 @@ async function start(reload){
    applyRanking(companies,rank.items);
   }
   else if(section==='people'){
-   if(!acct)throw Error('Gestão de Pessoas requer permissão de leitura de contas.');
-   identityCompanies=companies;identityInvitationAccess=Boolean(invites);identityInvitations=list(invites?.items);applyPeople(acct,reg,teams,audit);preparePeopleLive(Boolean(audit),Boolean(reg));
+   identityCompanies=companies;identityInvitationAccess=Boolean(invites);identityInvitations=list(invites?.items);
+   applyPeople(acct,reg,teams,audit);
+   preparePeopleLive(s,accountRoleLabel(s),{accounts:!!acct,registrations:!!reg,teams:!!teams,audit:!!audit});
   }
   else if(section==='portfolio'){
    applyPortfolio(companies);
@@ -2564,13 +2664,27 @@ async function start(reload){
     else if(company()?._real)await refreshSelected();
    }
   }
-  document.getElementById('adtis-live-veil')?.remove();
+  if(leaving)return;
+  if(root){
+   const allowedViews=applyShellAccess(s,canOpenPage);
+   mountInternalControls(s);
+   if(!allowedViews.length&&!document.querySelector('#adtis-menu a:not([data-adtis-view])')){
+    const gate=veil('Acesso sem módulos disponíveis','Solicite ao administrador acesso aos módulos necessários.');
+    gate.firstElementChild.append(accountEntry('Contas neste navegador',accountManager),logoutControl());
+    window.ADTIS_BRIDGE_STATUS='restricted';return;
+   }
+   window.adtisRevalidateNavigation?.(allowedViews);
+   label('PostgreSQL conectado · '+(s.actor.name||'Sessão autenticada')+' · '+accountRoleLabel(s));
+   mountAccountControl();
+  }
+  clearVeil();
   if(!companies.length && !root && section!=='people')emptyReal('Nenhuma empresa cadastrada neste ambiente.');
   blockSyntheticWrites();
-  if(root){label('PostgreSQL conectado · '+(s.actor.name||'Sessão autenticada'));mountInternalControls(s);}
-  if(root)mountAccountControl();
   window.ADTIS_BRIDGE_STATUS='ready';
  } catch(e){
+  if(leaving)return;
+  if(e.status===401&&session){reloadAuthorization();return;}
+  session=null;
   window.ADTIS_BRIDGE_STATUS='error';
   if(section==='people'&&live){identityCompanies=[];identityInvitations=[];identityInvitationAccess=false;applyPeople({items:[]},null,null,null);}
   if(e.status===401){
@@ -2578,6 +2692,8 @@ async function start(reload){
    veil('Identifique-se',root?'Entre com a sua conta autorizada para acessar dados reais.':'Entre pela página principal do ADTIS 2.0.',root);
   } else if(e.status===404 && !live && (page==='/'||section!=='unknown')) {
    // Only the independent static review server returns 404 for /api/session.
+   if(root){await window.adtisShellReady;window.adtisRevalidateNavigation?.();}
+   clearVeil();
    window.ADTIS_BRIDGE_STATUS='preview';
    label('Prévia visual · dados demonstrativos');
   } else {
@@ -2585,9 +2701,10 @@ async function start(reload){
   }
  } finally {loading=false;if(refreshPending){refreshPending=false;setTimeout(()=>start(true),0);}}
 }
-window.addEventListener?.('adtis:authorization-changed',()=>{
- if(root){for(const frame of document.querySelectorAll('iframe')){try{frame.contentWindow?.dispatchEvent(new frame.contentWindow.CustomEvent('adtis:authorization-changed'));}catch{}}}
- start(true);
+window.addEventListener?.('adtis:authorization-changed',reloadAuthorization);
+if(standalone)document.addEventListener('visibilitychange',()=>{
+ if(document.visibilityState==='visible'&&session&&!leaving)start(true);
 });
+window.addEventListener?.('pageshow',event=>{if(event.persisted)reloadAuthorization();});
 start();
 })();

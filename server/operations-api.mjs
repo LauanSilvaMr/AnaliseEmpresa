@@ -59,8 +59,7 @@ export async function internalSearchPage(c,filters){
  const context=(await c.query('SELECT identity.context() context')).rows[0]?.context;
  insist(context==='INTERNAL',403,'FORBIDDEN','Busca disponível apenas no ambiente interno.');
  const {terms,kind,offset}=filters;
- // Every base relation is protected by the existing RLS policies. The join also
- // requires visibility of the active company. Never search private notes or payloads.
+ // RLS protects the base relations. Opportunities use their scoped search projection.
  const result=await c.query(`
  WITH companies AS (
   SELECT id,name,sector,city FROM adtis.startup WHERE archived_at IS NULL AND deleted_at IS NULL
@@ -72,13 +71,15 @@ export async function internalSearchPage(c,filters){
   UNION ALL SELECT 'task',t.id,s.id,t.title,s.name,concat_ws(' ',t.title,t.id::text) FROM workflow.task t JOIN workflow.plan p ON p.id=t.plan_id JOIN companies s ON s.id=p.startup_id
   UNION ALL SELECT 'goal',g.id,s.id,g.title,s.name,concat_ws(' ',g.title,g.id::text) FROM workflow.goal g JOIN workflow.plan p ON p.id=g.plan_id JOIN companies s ON s.id=p.startup_id
   UNION ALL SELECT 'meeting',m.id,s.id,m.title,s.name,concat_ws(' ',m.title,m.id::text) FROM workflow.meeting m JOIN workflow.plan p ON p.id=m.plan_id JOIN companies s ON s.id=p.startup_id
-  UNION ALL SELECT 'opportunity',o.id,s.id,o.title,s.name,concat_ws(' ',o.title,o.id::text) FROM workflow.company_opportunity o JOIN companies s ON s.id=o.startup_id
+  UNION ALL SELECT 'opportunity',o.id,s.id,o.title,s.name,NULL
+  FROM workflow.search_opportunities($1::text[],$3::integer+51) o JOIN companies s ON s.id=o.startup_id
+  WHERE $2::text IN ('all','opportunity')
  )
  SELECT kind,id,startup_id,title,company_name FROM records r
- WHERE ($2::text='all' OR kind=$2) AND NOT EXISTS (
+ WHERE ($2::text='all' OR kind=$2) AND (kind='opportunity' OR NOT EXISTS (
   SELECT 1 FROM unnest($1::text[]) AS terms(term)
   WHERE strpos(translate(lower(r.searchable),'áàâãäéèêëíìîïóòôõöúùûüçñ','aaaaaeeeeiiiiooooouuuucn'),terms.term)=0
- )
+ ))
  ORDER BY kind,lower(title),id LIMIT 51 OFFSET $3`,[terms,kind,offset]);
  return {items:result.rows.slice(0,50),nextOffset:result.rows.length>50&&offset<10000?offset+50:null};
 }

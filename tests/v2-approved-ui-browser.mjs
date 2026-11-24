@@ -10,6 +10,8 @@ import { revealSecret, revealVerificationCode } from '../server/delivery-secrets
 import { chromium } from 'playwright';
 import { testRuntime } from './v2-test-runtime.mjs';
 import { artifactPath } from './artifacts.mjs';
+import { observeBrowserSession } from "./browser-session-evidence.mjs";
+let captureBrowser;
 await mkdir('.local',{recursive:true});
 const directory=await mkdtemp(resolve('.local/ui-evidence-'));
 const storage=createPrivateStorage({root:directory,scan:async()=> 'CLEAN'});
@@ -316,9 +318,51 @@ try {
   const external=await browser.newContext({viewport:{width:390,height:844}});
   await external.addCookies([{name:'adtis_session',value:enterprise.cookie.split('=')[1],url:ctx.origin,httpOnly:true,sameSite:'Strict'}]);
   const ep=await external.newPage();
+  captureBrowser = observeBrowserSession(ep, "portal-redirecionamento-navegador");
+  const restrictedRequests = [];
+  const isRestricted = path => /^\/api\/(identity\/(accounts|registrations|teams|invitations)|audit-events|environment\/integrations)(?:$|\/)/.test(path);
+  const collectRestricted = request => {
+    const path = new URL(request.url()).pathname;
+    if (isRestricted(path)) restrictedRequests.push(path);
+  };
+  ep.on('request', collectRestricted);
   await ep.goto(ctx.origin+'/pages/gestao-pessoas.html');
   await ep.waitForURL('**/pages/portal-empresa.html');
   await ep.waitForFunction(()=>document.body.dataset.portalState==='ready');
+  assert.equal(await ep.getByRole('heading', { name: 'Gestão de pessoas', exact: true }).count(), 0);
+  assert.deepEqual(restrictedRequests, []);
+  ep.off('request', collectRestricted);
+  await captureBrowser("legado");
+
+  // The legacy administrator's cookie must not override the enterprise slot selected in this tab.
+  const slot = randomUUID().replaceAll('-', '');
+  const multi = await browser.newContext();
+  await multi.addCookies([
+    { name: 'adtis_session', value: token, url: ctx.origin, httpOnly: true, sameSite: 'Strict' },
+    { name: 'adtis_session_s' + slot, value: enterprise.cookie.split('=')[1], url: ctx.origin, httpOnly: true, sameSite: 'Strict' },
+  ]);
+  const slotted = await multi.newPage();
+  await slotted.addInitScript(value => sessionStorage.setItem('adtis-account-tab-v1', value), slot);
+  const captureSlotted = observeBrowserSession(slotted, 'portal-slot-navegador');
+  try {
+    slotted.on('request', collectRestricted);
+    for (const path of ['/pages/gestao-pessoas.html', '/pages/administracao-avancada.html']) {
+      await slotted.goto(ctx.origin + path);
+      await slotted.waitForURL('**/pages/portal-empresa.html');
+      await slotted.waitForFunction(() => document.body.dataset.portalState === 'ready');
+      assert.equal(await slotted.locator('#company').innerText(), 'Empresa sintética portal');
+    }
+    assert.deepEqual(restrictedRequests, []);
+    slotted.off('request', collectRestricted);
+    const accountsStatus = await slotted.evaluate(async () => (await fetch('/api/identity/accounts', {
+      headers: { 'X-ADTIS-Account': sessionStorage.getItem('adtis-account-tab-v1') },
+    })).status);
+    assert.equal(accountsStatus, 403);
+  } finally {
+    await captureSlotted();
+    await multi.close();
+  }
+  console.log('PASS_BROWSER_ENTERPRISE_PROTECTED_ROUTES_LEGACY_AND_SELECTED_SLOT');
   assert.equal(await ep.locator('#company').innerText(),'Empresa sintética portal');
   const integrationDenied=await ep.evaluate(async()=> (await fetch('/api/environment/integrations',{credentials:'same-origin'})).status);
   assert.equal(integrationDenied,403,'diagnóstico de integrações restrito ao contexto interno autorizado');
@@ -702,6 +746,23 @@ try {
   assert.ok(!scopedSearch.items.some(x=>x.id===companyB));
   const scopedForeign=(await ctx.request('/search?q='+companyB+'&kind=company',{cookie:profileAnalyst.cookie,expected:200})).json;
   assert.equal(scopedForeign.items.length,0);
+  const privateDescription = 'Descrição interna exclusiva do cenário';
+  await ctx.root.query(
+    "INSERT INTO workflow.company_opportunity(startup_id,title,description,created_by) VALUES ($1,'Parceria de busca escopada',$3,'lsnADMIN'),($2,'Parceria de busca escopada',$3,'lsnADMIN')",
+    [companyA, companyB, privateDescription],
+  );
+  const searchAll = (await ctx.request('/search?kind=opportunity&q=parceria+de+busca+escopada',{cookie,expected:200})).json;
+  assert.deepEqual(new Set(searchAll.items.map(item => item.startup_id)), new Set([companyA, companyB]));
+  const searchScoped = (await ctx.request('/search?kind=opportunity&q=parceria+de+busca+escopada',{
+    cookie:profileAnalyst.cookie,expected:200,
+  })).json;
+  assert.deepEqual(searchScoped.items.map(item => item.startup_id), [companyA]);
+  assert.deepEqual(Object.keys(searchScoped.items[0]).sort(), ['company_name','id','kind','startup_id','title']);
+  const searchPrivate = (await ctx.request('/search?kind=opportunity&q='+encodeURIComponent(privateDescription),{cookie,expected:200})).json;
+  assert.equal(searchPrivate.items.length, 0);
+  const directRead = await ctx.root.query("SELECT has_table_privilege('app_api','workflow.company_opportunity','SELECT') allowed");
+  assert.equal(directRead.rows[0].allowed, false);
+  console.log('PASS_SEARCH_OPPORTUNITY_SCOPE: authorized titles, no private descriptions or direct table access');
   await ctx.request('/search?q=empresa',{cookie:enterprise.cookie,expected:403});
   await ctx.request('/search?q=empresa&offset=1',{cookie,expected:400});
   await home.getByRole('searchbox',{name:'Buscar',exact:true}).fill('empresa sintetica perfil');
@@ -846,11 +907,14 @@ try {
   console.log('PASS_DOCUMENT_PAGINATION: global filters, concurrent insert, internal and enterprise pages, no overlap, invalid inputs and responsive navigation');
   const deniedAdmin=await external.newPage();
   await deniedAdmin.goto(ctx.origin+'/pages/administracao-avancada.html');
-  await deniedAdmin.waitForFunction(()=>document.body.dataset.adminState==='denied');
+  await deniedAdmin.waitForURL('**/pages/portal-empresa.html');
+  await deniedAdmin.waitForFunction(()=>document.body.dataset.portalState==='ready');
+  await captureBrowser();
   await external.close();
   console.log('PASS_BROWSER_ENTERPRISE: context routing, company-scoped message, isolation, mobile');
   console.log('PASS_BROWSER_ACCESS: registration, encrypted queue, fragment, verification, pending approval, mobile');
 }finally{
+  await captureBrowser?.();
   if(browser)await browser.close();
   await ctx.close();
   await rm(directory,{recursive:true,force:true});

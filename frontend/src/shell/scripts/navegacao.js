@@ -2,6 +2,7 @@
 (function(){
   var map = {visao:'visao-geral', analises:'central-analise', pessoas:'gestao-de-pessoas', ranking:'ranking-geral', acompanhamento:'acompanhamento-empresarial'};
   var hashes = {visao:'#visao-geral', analises:'#central-analise', pessoas:'#gestao-de-pessoas', ranking:'#ranking-geral', acompanhamento:'#acompanhamento-empresarial'};
+  var authorizedViews = null;
   function lerRota(){
     if(window.location.hash===hashes.analises)return 'analises';
     if(window.location.hash===hashes.pessoas)return 'pessoas';
@@ -11,18 +12,11 @@
   }
   function mostrar(v, atualizarUrl){
     var view = map[v] ? v : 'visao';
-    var workspace = document.getElementById('adtis-workspace');
-    var geral = document.getElementById(map.visao);
-    var central = document.getElementById(map.analises);
-    var pessoas = document.getElementById(map.pessoas);
-    var ranking = document.getElementById(map.ranking);
-    var acompanhamento = document.getElementById(map.acompanhamento);
-    if(!workspace || !geral || !central || !pessoas || !ranking || !acompanhamento)return;
-    geral.hidden = view !== 'visao';
-    central.hidden = view !== 'analises';
-    pessoas.hidden = view !== 'pessoas';
-    ranking.hidden = view !== 'ranking';
-    acompanhamento.hidden = view !== 'acompanhamento';
+    if(authorizedViews&&!authorizedViews.includes(view))view=authorizedViews[0];
+    Object.keys(map).forEach(function(name){
+      var panel = document.getElementById(map[name]);
+      if(panel)panel.hidden = view !== name;
+    });
     // Each selected panel obtains a fresh authorized server projection.
     if(view==='visao'&&window.ADTIS_LIVE&&window.ADTIS_BRIDGE_STATUS==='ready')window.adtisApiReal?.refresh();
     if(view==='analises')window.adtisAtualizarAnalises?.();
@@ -35,12 +29,16 @@
       if(active)a.setAttribute('aria-current','page');
       else a.removeAttribute('aria-current');
     });
-    if(atualizarUrl){
+    if(atualizarUrl&&view){
       try{history.replaceState(null,'',hashes[view]);}catch(err){}
     }
     window.scrollTo(0,0);
   }
   window.adtisMostrarPainel=mostrar;
+  window.adtisRevalidateNavigation=function(views){
+    authorizedViews=views||null;
+    mostrar(lerRota(),false);
+  };
   document.addEventListener('click',function(event){
     var link = event.target.closest('.adtis-navigation [data-adtis-view]');
     if(!link)return;

@@ -69,7 +69,7 @@ if(typeof document!=='undefined'){
  const path=area=>'/api/workflow/startups/'+encodeURIComponent(id())+'/'+area;
  // This selector identifies the HttpOnly session cookie for this browser tab.
  // It is not a credential and must also accompany native download requests.
- const accountSlot=()=>sessionStorage.getItem('adtis-account-tab-v1')||'legacy';
+ const accountSlot=()=>sessionStorage.getItem('adtis-account-tab-v1')??'legacy';
  async function api(url,body,method=body===undefined?'GET':'POST',signal,key){
   const response=await fetch(url,{method,signal,credentials:'same-origin',cache:'no-store',headers:{'X-ADTIS-Account':accountSlot(),...(body===undefined?{}:{'Content-Type':'application/json','Idempotency-Key':key||crypto.randomUUID()})},...(body===undefined?{}:{body:JSON.stringify(body)})});
   const value=await response.json().catch(()=>null);
@@ -194,6 +194,9 @@ if(typeof document!=='undefined'){
   document.body.dataset.portalState='loading';epoch++;poll?.stop();poll=null;portal=null;session=null;profile=null;content.replaceChildren();$('company').textContent='Portal da Empresa';$('identity').textContent='Verificando sua sessão...';$('contexts').replaceChildren();session=await api('/api/session');
   $('identity').textContent=session.actor?.name||'Conta autenticada';
   $('contexts').replaceChildren();
+  if(session.activeContext?.type==='INTERNAL'){
+   $('contexts').append(button('Voltar ao ambiente interno',()=>location.replace('/')));
+  }
   for(const c of rows(session.contexts)){
    if(c.type!=='INTERNAL'&&c.type!=='ENTERPRISE')continue;
    if(c.type===session.activeContext?.type&&(c.startupId||null)===(id()||null))continue;

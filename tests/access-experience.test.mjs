@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { accountRoleLabel, contextLabel, canOpenPage, firstAvailablePage, loginGuidance } from "../shared/access-experience.mjs";
-import { futureEmailApiTransport, futureAuthenticationApi } from "../server/integrations/future-apis.mjs";
+import { accountRoleLabel, contextLabel, canOpenPage, firstAvailablePage, loginGuidance, internalDestination, accessChanged } from "../shared/access-experience.mjs";
+import { futureAuthenticationApi } from "../server/integrations/future-apis.mjs";
 const session = actions => ({activeContext:{type:"INTERNAL"},capabilities:actions.map(action=>({action,context:"INTERNAL"}))});
 test("navigation separates evaluation access from documents and administrative tools",()=>{
  const s=session(["evaluation.read"]);assert.ok(canOpenPage(s,"analyses"));assert.equal(canOpenPage(s,"documents"),false);assert.equal(canOpenPage(s,"people"),false);assert.equal(firstAvailablePage(s),"analyses");
@@ -23,4 +23,23 @@ test("role labels reflect the active assignment and company",()=>{
 test("login guidance does not assert an account exists or reveal its private status",()=>{
  assert.match(loginGuidance("INVALID_CREDENTIALS"),/mesma instância/);assert.match(loginGuidance("LOGIN_THROTTLED"),/Aguarde/);assert.equal(loginGuidance("OTHER"),"");
 });
-test("both future API slots remain disabled",()=>{assert.equal(futureEmailApiTransport,null);assert.equal(futureAuthenticationApi,null);});
+test("future external authentication remains disabled",()=>{assert.equal(futureAuthenticationApi,null);});
+
+test("the selected enterprise or unselected context routes to the portal", () => {
+ assert.equal(internalDestination({activeContext:{type:"ENTERPRISE"}}),"/pages/portal-empresa.html");
+ assert.equal(internalDestination({activeContext:{type:"NONE"},contexts:[{type:"INTERNAL"}]}),"/pages/portal-empresa.html");
+ assert.equal(internalDestination({activeContext:{type:"INTERNAL"},contexts:[{type:"ENTERPRISE"}]}),null);
+ assert.equal(internalDestination({actor:{role:"ADMIN"}}),null);
+});
+test("watching authorization distinguishes removal of effective scopes from unrelated revisions", () => {
+ const initial={...session(["account.read","invitation.create"]),actor:{id:"delegado"},authorizationVersion:1};
+ const reordered={...initial,authorizationVersion:2,capabilities:[...initial.capabilities].reverse()};
+ assert.equal(accessChanged(initial,reordered),false);
+ assert.equal(accessChanged(initial,{...initial,capabilities:[initial.capabilities[0]]}),true);
+ assert.equal(accessChanged(initial,{...initial,actor:{id:"outra-conta"}}),true);
+ assert.equal(accessChanged(initial,{...initial,activeContext:{type:"NONE"}}),true);
+});
+test("an internal analyst label includes effective startup-scoped assignments", () => {
+ const scoped={activeContext:{type:"INTERNAL"},assignments:[{role:"ANALISTA",context:"INTERNAL",startupId:"a"}]};
+ assert.equal(accountRoleLabel(scoped),"Analista");
+});

@@ -26,12 +26,12 @@
       ['Recusadas',rejected,'Pedidos recusados com justificativa']
     ];
     document.getElementById('requestStats').innerHTML=stats.map(s=>`<div class="n-stat"><span>${safe(s[0])}</span><strong>${s[1]}</strong><small>${safe(s[2])}</small></div>`).join('');
-    document.getElementById('requestsList').innerHTML=REQUESTS.filter(r=>reqShowResolved||r.status==='Pendente').map(r=>{
+    document.getElementById('requestsList').innerHTML=REQUESTS.filter(r=>reqShowResolved||['Pendente','E-mail pendente'].includes(r.status)).map(r=>{
       const resolved=['Aprovada','Rejeitada'].includes(r.status);
       const actionable=r.status==='Pendente';
       const priority = r.priority || 'Não definida';
       const priorityKind = priority==='Alta'?'priority-high':priority==='Média'?'priority-medium':'priority-none';
-      const statusClass = r.status==='Pendente'?'wait':r.status==='Rejeitada'?'danger':'approved';
+      const statusClass = !resolved?'wait':r.status==='Rejeitada'?'danger':'approved';
       const data = r.date || 'Não informada';
       const scope = r.scope || r.level || 'Não informado';
       const brief = r.support || '';
@@ -62,7 +62,7 @@
         </div>
        </div>
        <footer class="request-bottom">
-         <div class="request-safety"><strong>${resolved?'Solicitação analisada.':'Análise necessária.'}</strong> ${resolved?(r._real?'O resultado foi registrado pelo servidor.':'O resultado foi registrado somente nesta demonstração.'):'Revise os dados antes de aprovar ou recusar este pedido.'}</div>
+         <div class="request-safety"><strong>${resolved?'Solicitação analisada.':actionable?'Análise necessária.':'Confirmação de e-mail pendente.'}</strong> ${resolved?(r._real?'O resultado foi registrado pelo servidor.':'O resultado foi registrado somente nesta demonstração.'):actionable?'Revise os dados antes de aprovar ou recusar este pedido.':'A análise fica disponível após a confirmação.'}</div>
          <div class="n-actions">${!actionable?`<span class="request-resolved">${resolved?'Decisão registrada':'Aguardando verificação do e-mail'}</span>`:
           `<button class="btn" data-request="${requestId}" data-decision="Rejeitada">Recusar</button><button class="btn primary" data-request="${requestId}" data-decision="Aprovada">Analisar</button>`}
          </div>

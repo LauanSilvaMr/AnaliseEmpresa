@@ -124,6 +124,7 @@ componentDidMount(){
   window.DISEC=window.DISEC||{};
   window.DISEC.setDados=(d)=>this.setState({dadosHost:d});
   window.DISEC.setRegras=(r)=>this.setState({regrasHost:r});
+  requestAnimationFrame(()=>window.dispatchEvent(new Event('adtis:shell-mounted')));
 }
 componentWillUnmount(){window.removeEventListener('message',this._msg);}
 emitir(tipo,detalhe){
