@@ -1,4 +1,5 @@
 import { createStartup } from "./startup-service.mjs";
+import { lookupCep } from "./cep-registry.mjs";
 import { handlePublicCapture } from "./capture-api.mjs";
 import { recordDeniedRequest } from "./repository.mjs";
 import { handleAccess } from "./access-api.mjs";
@@ -545,6 +546,12 @@ export function createApp({
             ).rows,
           })),
         );
+      }
+      if (path === "/api/registry/cep" && req.method === "POST") {
+        internal(actor);
+        const data=await bodyOf(req);
+        shape(data,["cep"]);
+        return reply(res,200,await lookupCep(data.cep,actor.id));
       }
       if (path === "/api/registry/cnpj" && req.method === "POST") {
         internal(actor);
