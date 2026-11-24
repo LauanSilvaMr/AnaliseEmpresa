@@ -28,7 +28,8 @@ const accountTabKey='adtis-account-tab-v1';
 const accountSlotPattern=/^[a-f0-9]{32}$/;
 function selectedAccountSlot(){
  const slot=sessionStorage.getItem(accountTabKey);
- return slot==='legacy'||accountSlotPattern.test(slot||'')?slot:null;
+ // Missing selectors retain legacy compatibility; a malformed stored selector must never fall back to another cookie.
+ return slot===null?null:slot==='legacy'||accountSlotPattern.test(slot)?slot:'invalid';
 }
 function persistAccountSlot(slot){
  if(slot==='legacy'||accountSlotPattern.test(slot||''))sessionStorage.setItem(accountTabKey,slot);
