@@ -1552,7 +1552,7 @@ function institutionalRecords(mode,data,now=Date.now()){
   for(const d of list(data?.items)){
    if(!d.id)continue;
    const when=stamp(d.due_at);
-   records.push({id:d.id,title:d.title||'Documento',kind:'Solicitação documental',when,status:d.state,revision:Number.isInteger(d.revision)?d.revision:null,detail:d.reason||'',files:list(d.evidence).map(a=>a.name).filter(n=>typeof n==='string'),overdue:!!when&&['REQUESTED','SENT','REVIEWING','REJECTED','CORRECTION'].includes(d.state)&&Date.parse(when)<now});
+   records.push({id:d.id,title:d.title||'Documento',kind:'Solicitação documental',when,status:d.state,revision:Number.isInteger(d.revision)?d.revision:null,detail:d.reason||'',evidence:list(d.evidence).filter(a=>a&&/^[a-f0-9-]{36}$/i.test(a.id||'')&&typeof a.name==='string'),files:list(d.evidence).map(a=>a.name).filter(n=>typeof n==='string'),overdue:!!when&&['REQUESTED','SENT','REVIEWING','REJECTED','CORRECTION'].includes(d.state)&&Date.parse(when)<now});
   }
  }
  return records.sort((a,b)=>(a.when?Date.parse(a.when):Infinity)-(b.when?Date.parse(b.when):Infinity)||a.title.localeCompare(b.title,'pt-BR'));
@@ -1587,6 +1587,22 @@ function agendaUpdate(companyId,r,s,input){
  if(!analysisCan(s,'workflow.manage',companyId)||!r?.meetingId||r.status!=='SCHEDULED'||!Number.isInteger(r.revision)||r.revision<1||!['COMPLETED','CANCELLED'].includes(input.state))throw Error('Operação indisponível para este compromisso.');
  const completed=input.state==='COMPLETED';
  return {path:'/api/development/meetings/'+encodeURIComponent(r.meetingId)+'/update',body:{state:input.state,revision:r.revision,minutes:agendaText(input.minutes,completed?'ata':'justificativa',8,1500),recommendations:agendaText(input.recommendations,'recomendações',completed?8:0,2000),deliverables:agendaText(input.deliverables,'entregas',completed?3:0,2000)}};
+}
+function documentCreate(companyId,s,input){
+ if(!companyId||!analysisCan(s,'document.read',companyId)||!analysisCan(s,'document.request',companyId))throw Error('Sem autorização para solicitar documentos desta empresa.');
+ const title=typeof input.title==='string'?input.title.trim():'',reason=typeof input.reason==='string'?input.reason.trim():'';
+ if(!title||title.length>200||reason.length<8||reason.length>2000)throw Error('Informe título e motivo de 8 a 2.000 caracteres.');
+ let dueAt=null;
+ if(input.due){const raw=input.due;if(typeof raw!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(raw))throw Error('Prazo inválido.');const d=new Date(raw+'T00:00:00Z');if(!Number.isFinite(+d)||d.toISOString().slice(0,10)!==raw)throw Error('Prazo inválido.');dueAt=new Date(raw+'T23:59:59-03:00').toISOString();}
+ return {path:'/api/workflow/startups/'+encodeURIComponent(companyId)+'/documents',body:{title,reason,dueAt}};
+}
+function documentOperations(companyId,r,s){
+ if(!companyId||!analysisCan(s,'document.read',companyId)||!analysisCan(s,'document.review',companyId)||!r?.id||!Number.isInteger(r.revision)||r.revision<1)return [];
+ return workflowStates('documents',r.status);
+}
+function documentDecision(companyId,r,s,input){
+ if(!documentOperations(companyId,r,s).includes(input.state))throw Error('Decisão indisponível para este documento.');
+ return workflowChange('documents',{id:r.id,revision:r.revision,serverState:r.status},input.state,input.reason);
 }
 async function openInstitutionalRecords(){
  if(document.getElementById('adtis-institutional-records'))return;
@@ -1655,6 +1671,26 @@ async function openInstitutionalRecords(){
   };
  }
 
+ function documentEditor(record=null){
+  if(busy||area.value!=='documents')return;
+  const companyId=company.value,g=generation,allowed=record?documentOperations(companyId,record,session):[];
+  if(record?!allowed.length:!analysisCan(session,'document.request',companyId))return;
+  editor.replaceChildren();const f=node('form');f.style.cssText='display:grid;gap:10px;padding:16px;border:1px solid #e1eae6;border-radius:10px';
+  const active=()=>!closed&&g===generation&&company.value===companyId&&area.value==='documents'&&f.isConnected;
+  const values={},add=(key,label,tag,type)=>{const el=node(tag);if(type)el.type=type;values[key]=el;f.append(formField(label,el));return el;};
+  f.append(node('h3',record?'Analisar documento: '+record.title:'Solicitar documento'));
+  if(record){const choice=add('state','Decisão documental','select');for(const v of allowed)opt(choice,v,docLabels[v]);}
+  else{const title=add('title','Título do documento','input','text');title.required=true;title.maxLength=200;add('due','Prazo de envio (opcional)','input','date');}
+  const reason=add('reason',record?'Justificativa da decisão':'Motivo da solicitação','textarea');reason.required=true;reason.minLength=8;reason.maxLength=2000;reason.rows=3;
+  const message=node('p');message.setAttribute('role','alert');const save=node('button',record?'Registrar decisão':'Solicitar no servidor');save.type='submit';save.style.cssText='justify-self:start;padding:10px 16px;background:#14574b;color:white;border:0;border-radius:8px;font:inherit';
+  f.append(message,save,control('Cancelar edição',()=>{if(!busy){editor.replaceChildren();if(analysisCan(session,'document.request',companyId))editor.append(control('Solicitar documento',()=>documentEditor()));}}));editor.append(f);
+  f.onsubmit=async e=>{e.preventDefault();if(busy||!active())return;
+   try{const input=Object.fromEntries(Object.entries(values).map(([k,v])=>[k,v.value]));const change=record?documentDecision(companyId,record,session,input):documentCreate(companyId,session,input);
+    busy=true;save.disabled=true;company.disabled=true;area.disabled=true;message.textContent='';await request(change.path,{method:'POST',body:change.body});if(active()){state.value='all';query.value='';await load();}
+   }catch(e){if(active())message.textContent=e.message+' Confira os dados e atualize se necessário.';}
+   finally{busy=false;save.disabled=false;company.disabled=false;area.disabled=false;}
+  };
+ }
  const labels={SCHEDULED:'Agendada',COMPLETED:'Realizada',CANCELLED:'Cancelada',REQUESTED:'Solicitado',SENT:'Recebido',REVIEWING:'Em análise',APPROVED:'Validado',REJECTED:'Recusado',CORRECTION:'Correção solicitada',UNLINKED:'Desvinculado'};
  const fmt=v=>v?new Date(v).toLocaleString('pt-BR',{timeZone:'America/Fortaleza'}):'Sem prazo';
  function render(){
@@ -1669,7 +1705,10 @@ async function openInstitutionalRecords(){
    const title=node('strong',r.title);const meta=node('p',[r.kind,labels[r.status]||r.status||'Não informado',fmt(r.when),r.end?'Até '+fmt(r.end):'',r.revision!==null&&r.revision!==undefined?'Revisão '+r.revision:'',r.overdue?'Prazo vencido':''].filter(Boolean).join(' · '));meta.style.cssText='margin:5px 0;color:#4a625d';
    row.append(title,meta);if(r.detail)row.append(node('p',r.detail));
    if(canManage()&&r.meetingId&&r.status==='SCHEDULED'&&Number.isInteger(r.revision))row.append(control('Registrar resultado',()=>meetingEditor(r)));
-   if(r.files)row.append(node('p',r.files.length?'Arquivos registrados: '+r.files.join(', '):'Nenhum arquivo registrado.'));
+   if(r.files){row.append(node('p',r.files.length?'Arquivos registrados: '+r.files.length:'Nenhum arquivo registrado.'));
+    for(const a of list(r.evidence)){const link=node('a',a.name);link.href='/api/files/'+encodeURIComponent(a.id);link.target='_blank';link.rel='noopener noreferrer';const line=node('p');line.append(link);row.append(line);}
+    if(documentOperations(company.value,r,session).length)row.append(control('Analisar documento',()=>documentEditor(r)));
+   }
    body.append(row);
   }
   const link=node('a','Abrir Acompanhamento Empresarial 360°');link.href='/pages/acompanhamento-360.html#empresa/'+encodeURIComponent('CAD-'+company.value);link.style.cssText='display:inline-block;margin-top:12px;color:#14574b';body.append(link);
@@ -1683,7 +1722,7 @@ async function openInstitutionalRecords(){
    const data=await request('/api/workflow/startups/'+encodeURIComponent(selected.id)+'/'+(mode==='agenda'?'plans':'documents'),{signal:ac.signal});
    if(closed||g!==generation)return;
    if(!Array.isArray(data.items))throw Error('Resposta de registros inválida.');
-   records=institutionalRecords(mode,data);plans=mode==='agenda'?data.items:[];loaded=true;render();if(canManage())editor.append(control('Agendar compromisso',()=>meetingEditor()));
+   records=institutionalRecords(mode,data);plans=mode==='agenda'?data.items:[];loaded=true;render();if(canManage())editor.append(control('Agendar compromisso',()=>meetingEditor()));if(mode==='documents'&&analysisCan(session,'document.request',selected.id))editor.append(control('Solicitar documento',()=>documentEditor()));
   }catch(e){if(!closed&&g===generation)summary.textContent='Não foi possível consultar os registros: '+e.message;}
  }
  function configure(){
