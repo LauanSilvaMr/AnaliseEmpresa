@@ -11,17 +11,26 @@ export function opportunityFilters(url){
  const p=new URL(url,'http://localhost').searchParams;
  const stage=p.get('stage')||'',category=p.get('category')||'',priority=p.get('priority')||'',query=(p.get('query')||'').trim(),raw=p.get('offset')??'0';
  insist((!stage||stages.includes(stage))&&(!category||categories.includes(category))&&(!priority||priorities.includes(priority))&&query.length<=200&&/^\d{1,7}$/.test(raw)&&Number(raw)<=1000000&&Number(raw)%100===0,400,'INVALID_OPPORTUNITY_FILTER','Confira os filtros de oportunidades.');
- return {stage,category,priority,query,offset:Number(raw)};
+ const cursor=p.get('cursor');
+ insist(cursor===null||(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(cursor)&&Number(raw)===0),400,'INVALID_OPPORTUNITY_CURSOR','Cursor inválido.');
+ return {stage,category,priority,query,offset:Number(raw),...(cursor?{cursor}:{})};
 }
 // Company-scoped operations: the SECURITY DEFINER functions recheck the actor's
 // current company context, permissions and portfolio scope in PostgreSQL.
 export async function handleCompanyRelationships({ path, req, res, actor, reply, bodyOf, requestId }) {
   if (!actor.v2) return false;
+  if(path==='/api/workflow/intelligence'){
+    insist(req.method==='GET',405,'METHOD_NOT_ALLOWED','Método não permitido.');
+    const result=await transaction(actor,async c=>(await c.query('SELECT workflow.intelligence_portfolio() result')).rows[0].result);
+    reply(res,200,result);return true;
+  }
   const strategic=path.match(/^\/api\/workflow\/startups\/([a-f0-9-]{36})\/(intelligence)(?:\/([a-f0-9-]{36}))?$|^\/api\/workflow\/startups\/([a-f0-9-]{36})\/opportunities\/([a-f0-9-]{36})\/details$/);
   if(strategic){
     const sid=strategic[1]||strategic[4],id=strategic[3]||strategic[5]||null,details=Boolean(strategic[4]);
     if(req.method==='GET'&&!id&&!details){
-      const result=await transaction(actor,async c=>(await c.query('SELECT workflow.company_intelligence($1) result',[sid])).rows[0].result);
+      const p=new URL(req.url,'http://localhost').searchParams,q=(p.get('query')||'').trim(),kind=p.get('kind')||'',cursor=p.get('cursor');
+      insist(q.length<=200&&['','NEED','POTENTIAL','PARTNER','TRL'].includes(kind)&&(cursor===null||/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(cursor)),400,'INVALID_INTELLIGENCE_FILTER','Confira os filtros.');
+      let result;try{result=await transaction(actor,async c=>(await c.query('SELECT workflow.company_intelligence($1,$2,$3,$4) result',[sid,q,kind,cursor])).rows[0].result);}catch(e){if(e.message==='INVALID_INTELLIGENCE_FILTER')insist(false,400,'INVALID_INTELLIGENCE_FILTER','Página desatualizada. Retorne ao início.');throw e;}
       reply(res,200,result);return true;
     }
     insist(req.method==='POST',405,'METHOD_NOT_ALLOWED','Método não permitido.');
@@ -62,7 +71,7 @@ export async function handleCompanyRelationships({ path, req, res, actor, reply,
   if (req.method === 'GET') {
     if(kind==='opportunities'){
       const f=opportunityFilters(req.url);
-      const result=await transaction(actor,async c=>(await c.query('SELECT workflow.company_opportunity_page($1,$2,$3,$4,$5,$6) result',[startupId,f.query,f.stage,f.category,f.priority,f.offset])).rows[0].result);
+      let result;try{result=await transaction(actor,async c=>(await c.query('SELECT workflow.company_opportunity_page($1,$2,$3,$4,$5,$6,$7) result',[startupId,f.query,f.stage,f.category,f.priority,f.offset,f.cursor||null])).rows[0].result);}catch(e){if(e.message==='INVALID_OPPORTUNITY_CURSOR')insist(false,400,'INVALID_OPPORTUNITY_CURSOR','Página desatualizada. Retorne ao início.');throw e;}
       reply(res,200,result);return true;
     }
     const functionName = {

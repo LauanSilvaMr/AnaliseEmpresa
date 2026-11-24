@@ -56,3 +56,9 @@ test('opportunity filters and creation reject ambiguous dates and out-of-range p
  assert.equal(validOpportunityDate('2027-02-30'),false);
  assert.equal(validOpportunityDate('0000-01-01'),false);
 });
+
+test('strategic intelligence and opportunity editing remain scoped and internal',()=>{
+ for(const area of ['intelligence','intelligence/'+company,'opportunities/'+company+'/details'])assert.deepEqual(routeContract('POST '+root+'/'+area),{action:'workflow.manage',startupId:company});
+ assert.deepEqual(routeContract('GET /api/workflow/intelligence'),{action:'workflow.read',any:true});
+});
+test('opportunity cursors cannot mix with a legacy offset',async()=>{const {opportunityFilters}=await import('../server/company-relationship-api.mjs');assert.equal(opportunityFilters('/x?cursor='+company).cursor,company);assert.throws(()=>opportunityFilters('/x?cursor=bad'));assert.throws(()=>opportunityFilters('/x?cursor='+company+'&offset=100'));});
