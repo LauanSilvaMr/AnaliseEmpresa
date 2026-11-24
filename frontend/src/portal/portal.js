@@ -21,6 +21,16 @@ export function taskActions(plan,t,actor,allowed){
  else actions.push('DONE');
  return actions;
 }
+export function fieldGrantRequest({session,member,profile,fields,write,parentId,expiresAt},now=Date.now()){
+ const id=session?.activeContext?.startupId;
+ if(!canCompany(session,'enterprise.collaborator.manage',id)||!member?.active||member.id===session.actor?.id)throw Error('Selecione um colaborador ativo da empresa.');
+ const parent=rows(session.assignments).find(a=>a.id===parentId&&a.role==='GESTOR_STARTUP'&&a.context==='ENTERPRISE'&&a.startupId===id&&rows(a.actions).includes('enterprise.collaborator.manage'));
+ const end=Date.parse(expiresAt),limit=parent?.expiresAt==='infinity'?Infinity:Date.parse(parent?.expiresAt);
+ if(!parent||!Number.isFinite(end)||end<=now||end>now+365*86400000||!(end<=limit))throw Error('Validade inválida: respeite o prazo da autorização de origem e o máximo de um ano.');
+ const unique=[...new Set(rows(fields))];
+ if(!unique.length||unique.some(k=>!Object.hasOwn(profileFields,k)||!profile.fields?.[k]?.read||(write&&!profile.fields[k].write)))throw Error('Selecione apenas campos que você pode delegar.');
+ return {userId:member.id,resourceType:'PROFILE',resourceId:id,fields:unique,operations:write?['read','write']:['read'],parentId,expiresAt:new Date(end).toISOString()};
+}
 if(typeof document!=='undefined'){
  const $=id=>document.getElementById(id),content=$('content'),status=$('status');
  let session=null,portal=null,profile=null,tab='overview',busy=false,poll=null,epoch=0;
@@ -63,7 +73,7 @@ if(typeof document!=='undefined'){
   if(editable){const save=node('button','Salvar alterações');save.type='submit';f.append(save);f.onsubmit=async e=>{e.preventDefault();if(busy)return;setBusy(true);save.disabled=true;try{const patch=profilePatch(profile,Object.fromEntries(new FormData(f)));if(!Object.keys(patch).length){notice('Nenhuma alteração para salvar.');return;}await api('/api/enterprise/startups/'+encodeURIComponent(id())+'/profile',{patch,revision:profile.revision});notice('Perfil atualizado no servidor.');await load();}catch(e){notice(e.message,true);}finally{setBusy(false);save.disabled=false;}};}
   p.append(f);if(!g.children.length)empty(p,'Nenhum campo autorizado.');
  }
- function renderResults(){const p=panel('Resultados DISEC publicados');if(!can('enterprise.results.read'))return empty(p,'Seu perfil não possui acesso aos resultados.');const list=rows(portal.results);if(!list.length)return empty(p,'Ainda não há resultados publicados para esta empresa.');for(const r of list){const s=r.snapshot||{},d=s.result||s;const a=item(p,s.title||'Avaliação DISEC','Publicação: '+fmt(r.published_at),'PUBLISHED');const grade=d.final??d.score??s.score;a.append(node('p','Nota final: '+(grade==null?'Não informada':String(grade))));const route=d.status??s.status??d.route??s.route;if(route)a.append(node('p','Trilha: '+String(route)));const notes=d.notes??d.pillars??s.notes;const names={maturity:'Maturidade',alignment:'Alinhamento',readiness:'Prontidão'};if(notes&&typeof notes==='object'){for(const [k,v] of Object.entries(notes))if(Object.hasOwn(names,k)&&typeof v==='number')a.append(node('p',names[k]+': '+v));}}}
+ function renderResults(){const p=panel('Resultados DISEC publicados');if(!can('enterprise.results.read'))return empty(p,'Seu perfil não possui acesso aos resultados.');const list=rows(portal.results);if(!list.length)return empty(p,'Ainda não há resultados publicados para esta empresa.');if(can('enterprise.evaluation.request')){const box=node('div',undefined,'item'),reason=node('textarea');reason.maxLength=2000;reason.setAttribute('aria-label','Justificativa de reavaliação');box.append(node('h3','Solicitar reavaliação'),reason,button('Solicitar reavaliação',async()=>{if(reason.value.trim().length<10)throw Error('Informe pelo menos 10 caracteres de justificativa.');await api('/api/portal/startups/'+encodeURIComponent(id())+'/reevaluation',{reason:reason.value.trim()});reason.value='';notice('Solicitação de reavaliação registrada. Aguarde análise administrativa.');}));p.append(box);}for(const r of list){const s=r.snapshot||{},d=s.result||s;const a=item(p,s.title||'Avaliação DISEC','Publicação: '+fmt(r.published_at),'PUBLISHED');const grade=d.final??d.score??s.score;a.append(node('p','Nota final: '+(grade==null?'Não informada':String(grade))));const route=d.status??s.status??d.route??s.route;if(route)a.append(node('p','Trilha: '+String(route)));const notes=d.notes??d.pillars??s.notes;const names={maturity:'Maturidade',alignment:'Alinhamento',readiness:'Prontidão'};if(notes&&typeof notes==='object'){for(const [k,v] of Object.entries(notes))if(Object.hasOwn(names,k)&&typeof v==='number')a.append(node('p',names[k]+': '+v));}}}
  async function upload(target,file){if(!file||!file.size||file.size>10*1024*1024||!['application/pdf','image/png','image/jpeg'].includes(file.type))throw Error('Selecione um PDF, PNG ou JPEG de até 10 MB.');const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]);r.onerror=()=>reject(Error('Não foi possível ler o arquivo.'));r.readAsDataURL(file);});await api('/api/files',{...target,name:file.name,mime:file.type||'application/octet-stream',data});}
  function uploadControl(a,target){const input=node('input');input.type='file';input.accept='.pdf,.png,.jpg,.jpeg';input.setAttribute('aria-label','Selecionar evidência');const b=button('Enviar arquivo',async()=>{await upload(target,input.files[0]);notice('Arquivo recebido pelo servidor.');await load();});a.append(input,b);}
  function transition(a,kind,record,state,text){const reason=node('input');reason.placeholder='Justificativa (8 a 500 caracteres)';reason.setAttribute('aria-label','Justificativa');reason.maxLength=500;const b=button(text,async()=>{if(reason.value.trim().length<8)throw Error('Informe uma justificativa de pelo menos 8 caracteres.');await api('/api/workflow/'+kind+'/'+encodeURIComponent(record.id)+'/transition',{state,revision:record.revision,reason:reason.value.trim()});notice('Atualização registrada.');await load();});a.append(reason,b);}
@@ -85,8 +95,37 @@ if(typeof document!=='undefined'){
   if(can('enterprise.workflow.write')){const f=node('form'),wrap=node('label','Mensagem'),area=node('textarea');area.maxLength=3000;area.required=true;wrap.append(area);const send=node('button','Enviar mensagem');send.type='submit';f.append(wrap,send);p.append(f);f.onsubmit=async e=>{e.preventDefault();if(busy)return;setBusy(true);send.disabled=true;try{await api(path('messages'),{body:area.value.trim()});area.value='';await refresh();notice('Mensagem registrada.');}catch(e){notice(e.message,true);}finally{setBusy(false);send.disabled=false;}};}
   p.append(node('p','Atualização automática a cada 15 segundos.','meta'));await refresh();if(generation===epoch)poll=setInterval(()=>{if(!document.hidden&&!busy)refresh();},15000);
  }
+ async function renderMembers(){
+  const p=panel('Colaboradores e permissões por campo');
+  if(!can('enterprise.collaborator.manage'))return empty(p,'Seu perfil não pode administrar colaboradores.');
+  const gen=epoch,companyId=id(),base='/api/enterprise/startups/'+encodeURIComponent(companyId);
+  const [current,delegations]=await Promise.all([api(base+'/profile'),api(base+'/delegations')]);if(gen!==epoch)return;
+  const members=rows(portal.members);
+  for(const m of members)item(p,m.name||m.id,m.login||'',m.active?'Ativo':'Inativo');
+  if(!members.length)empty(p,'Nenhum colaborador vinculado.');
+  const grants=panel('Autorizações de campos registradas');
+  const profileGrants=rows(delegations.items).filter(d=>d.resourceType==='PROFILE'&&d.resourceId===companyId);
+  if(!profileGrants.length)empty(grants,'Nenhuma autorização de perfil registrada por esta conta.');
+  for(const d of profileGrants){const m=members.find(m=>m.id===d.userId);const a=item(grants,(m?.name||d.userId)+' · '+(profileFields[d.field]?.label||d.field),(d.operation==='write'?'Edição':'Leitura')+' · Validade: '+fmt(d.expiresAt),d.revoked?'Revogada':Date.parse(d.expiresAt)<=Date.now()?'Expirada':'Ativa');if(!d.revoked)a.append(button('Revogar autorização',async()=>{await api('/api/enterprise/delegations/'+encodeURIComponent(d.id)+'/revoke',{});notice('Autorização revogada.');await load();}));}
+  const parents=rows(session.assignments).filter(a=>a.role==='GESTOR_STARTUP'&&a.context==='ENTERPRISE'&&a.startupId===companyId&&rows(a.actions).includes('enterprise.collaborator.manage'));
+  const candidates=members.filter(m=>m.active&&m.id!==session.actor?.id);
+  if(!parents.length||!candidates.length)return;
+  const grant=panel('Delegar campos do perfil'),f=node('form');
+  const field=(caption,control)=>{const l=node('label',caption);l.append(control);f.append(l);return control;};
+  const member=node('select');for(const m of candidates){const o=node('option',m.name||m.id);o.value=m.id;member.append(o);}field('Colaborador',member);
+  const parent=node('select');for(const a of parents){const o=node('option','Gestor · '+fmt(a.expiresAt));o.value=a.id;parent.append(o);}field('Autorização de origem',parent);
+  const list=node('fieldset');list.append(node('legend','Campos autorizados'));const inputs=[];
+  for(const [key,c] of Object.entries(profileFields)){if(!current.fields?.[key]?.read)continue;const box=node('input');box.type='checkbox';box.value=key;box.style.width='auto';const wrap=node('label');wrap.style.cssText='display:flex;align-items:center;gap:8px;margin:7px 0';wrap.append(box,node('span',c.label));list.append(wrap);inputs.push(box);}f.append(list);
+  const mode=node('select');for(const [value,label] of [['read','Somente leitura'],['write','Leitura e edição']]){const o=node('option',label);o.value=value;mode.append(o);}field('Operações',mode);
+  const expiry=node('input');expiry.type='datetime-local';expiry.required=true;field('Validade (horário local)',expiry);
+  const save=node('button','Conceder autorização');save.type='submit';f.append(save);grant.append(f);
+  f.onsubmit=async e=>{e.preventDefault();if(busy)return;setBusy(true);save.disabled=true;try{
+   const spec=fieldGrantRequest({session,member:candidates.find(m=>m.id===member.value),profile:current,fields:inputs.filter(i=>i.checked).map(i=>i.value),write:mode.value==='write',parentId:parent.value,expiresAt:expiry.value});
+   await api(base+'/delegations',spec);notice('Permissões por campo registradas.');await load();
+  }catch(e){notice(e.message,true);}finally{setBusy(false);save.disabled=false;}};
+ }
  async function renderNotifications(){const p=panel('Notificações');const generation=epoch;const data=await api('/api/notifications');if(generation!==epoch)return;const list=visibleNotifications(data.items,id());if(!list.length)return empty(p,'Nenhuma notificação disponível.');for(const n of list){const a=item(p,n.kind||'Notificação',fmt(n.created_at),n.read_at?'Lida':'Não lida');if(!n.read_at)a.append(button('Marcar como lida',async()=>{await api('/api/notifications/'+encodeURIComponent(n.id)+'/read',{});await render();}));}}
- async function render(){epoch++;clearInterval(poll);poll=null;content.replaceChildren();for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false');try{await ({overview:renderOverview,profile:renderProfile,results:renderResults,plans:renderPlans,documents:renderDocuments,messages:renderMessages,notifications:renderNotifications})[tab]();}catch(e){notice(e.message,true);}}
+ async function render(){epoch++;clearInterval(poll);poll=null;content.replaceChildren();for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false');try{await ({overview:renderOverview,profile:renderProfile,results:renderResults,plans:renderPlans,documents:renderDocuments,members:renderMembers,messages:renderMessages,notifications:renderNotifications})[tab]();}catch(e){notice(e.message,true);}}
  async function load(){
   document.body.dataset.portalState='loading';epoch++;clearInterval(poll);poll=null;content.replaceChildren();session=await api('/api/session');portal=null;
   $('identity').textContent=session.actor?.name||'Conta autenticada';
@@ -99,6 +138,7 @@ if(typeof document!=='undefined'){
   }
   if(session.activeContext?.type!=='ENTERPRISE'||!id()){const p=panel('Selecione seu ambiente');empty(p,'Escolha um contexto autorizado no menu. Caso não tenha nenhum, solicite acesso ao administrador.');document.body.dataset.portalState='context';return;}
   portal=await api('/api/portal');
+  document.querySelector('[data-tab=members]').hidden=!can('enterprise.collaborator.manage');if(tab==='members'&&!can('enterprise.collaborator.manage'))tab='overview';
   if(portal.company?.id!==id())throw Error('Contexto empresarial inconsistente.');
   $('company').textContent=portal.company.name||'Minha empresa';
   await render();document.body.dataset.portalState='ready';
