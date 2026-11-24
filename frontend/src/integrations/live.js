@@ -1017,6 +1017,7 @@ function portfolioMeeting(c,m){
 }
 function portfolioWorkflowAction(target,c){
  const d=target.dataset,base='/api/workflow/startups/'+encodeURIComponent(c.realId),modal=d.modal,ext=d.ext;
+ if(ext==='open-intelligence'){openIntelligenceCenter(c.realId);return true;}
  const noPlan=()=>{if(!list(c.plans).some(p=>p.serverState==='ACTIVE')){toast('Crie um plano ativo para esta empresa antes de continuar.','warn');return true;}return false;};
  if(d.complete||d.editTask){const t=list(c.tasks).find(t=>t.id===(d.complete||d.editTask));if(t)portfolioTask(c,t);return true;}
  if(d.doc||ext==='review-evidence'){
@@ -2041,7 +2042,7 @@ function intelligenceRelationships(engagement,opportunities){
  }).map(o=>({id:o.id,title:typeof o.title==='string'&&o.title.trim()||'Oportunidade sem título',partner:typeof o.partner==='string'?o.partner:'',stage:stages.includes(o.stage)?o.stage:null,category:o.category,priority:o.priority,description:typeof o.description==='string'?o.description:'',objective:o.objective||'',nextAction:o.next_action||'',result:o.result||'',ownerId:o.owner_id||'',ownerName:o.owner_name||'',revision:Number.isSafeInteger(o.revision)?o.revision:null,history:list(o.history),dueOn:typeof o.due_on==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(o.due_on)&&Number.isFinite(Date.parse(o.due_on))&&new Date(o.due_on).toISOString().slice(0,10)===o.due_on?o.due_on:null})):null;
  return {metrics,opportunities:items,opportunityMetrics:opportunities?.metrics??null,nextCursor:opportunities?.nextCursor??null,nextOffset:opportunities?.nextOffset??null,offset:opportunities?.offset??0,filteredCount:opportunities?.filteredCount??null};
 }
-function openIntelligenceCenter(){
+function openIntelligenceCenter(focusCompanyId=null){
  if(document.getElementById('adtis-intelligence-center')||!intelligenceAccess(session,'startup.read'))return;
  const d=document.createElement('dialog');d.id='adtis-intelligence-center';d.setAttribute('aria-labelledby','adtis-intelligence-title');
  d.style.cssText='width:min(1120px,calc(100% - 32px));max-height:88vh;overflow:auto;box-sizing:border-box;border:1px solid #c5d9d0;border-radius:14px;padding:24px;color:#0d2925;background:white;font:15px "Plus Jakarta Sans",system-ui';
@@ -2052,7 +2053,7 @@ function openIntelligenceCenter(){
  const field=(name,e)=>{const l=node('label',name);l.style.cssText='display:grid;gap:6px;flex:1 1 180px;min-width:0';e.setAttribute('aria-label',name);e.style.cssText='padding:10px;min-width:0;width:100%;box-sizing:border-box;border:1px solid #b9cec5;border-radius:8px;background:white;color:#0d2925;font:inherit';l.append(e);bar.append(l);return e;};
  const opt=(el,v,label)=>{const o=node('option',label);o.value=v;el.append(o);};
  const mode=field('Visualização',node('select'));for(const [v,label] of [['all','Todas as empresas'],['candidate','Candidatas a oportunidades'],['attention','Alertas operacionais'],['unpublished','Sem resultado publicado acessível']])opt(mode,v,label);
- const city=field('Município',node('select')),sector=field('Setor',node('select')),query=field('Pesquisar',node('input'));query.type='search';
+ const city=field('Município',node('select')),sector=field('Setor',node('select')),companyFilter=field('Empresa do radar',node('select')),query=field('Pesquisar',node('input'));query.type='search';
  const summary=node('p');summary.setAttribute('role','status');summary.style.cssText='color:#14574b;font-weight:700;line-height:1.6';
  const territory=node('div');territory.style.cssText='display:grid;gap:8px;margin:12px 0 18px';
  const portfolioStats=node('section');portfolioStats.setAttribute('aria-label','Indicadores da carteira');portfolioStats.style.cssText='border:1px solid #e1eae6;border-radius:10px;padding:12px;margin:12px 0;background:#f5f9f7;overflow-wrap:anywhere';
@@ -2169,7 +2170,7 @@ function openIntelligenceCenter(){
  const score=v=>v===null?'—':v.toLocaleString('pt-BR',{maximumFractionDigits:4});
  function render(){
   if(!loaded)return;
-  const filtered=intelligenceFilter(records,mode.value,city.value,sector.value,query.value),s=intelligenceSummary(filtered);
+  const filtered=intelligenceFilter(records,mode.value,city.value,sector.value,query.value).filter(r=>!companyFilter.value||r.id===companyFilter.value),s=intelligenceSummary(filtered);
   summary.textContent=s.total+' empresa(s) · '+s.published+' com publicação · '+s.candidates+' candidata(s) · '+s.attention+' com alertas · '+s.unknown+' sem dados de pendências';
   cancelDetails();territory.replaceChildren();body.replaceChildren();
   for(const [label,groups] of [['Municípios',s.cities],['Setores',s.sectors],['Verticais',s.verticals],['Trilhas DISEC',s.routes]]){const details=node('details');details.append(node('summary',label));const bins=node('div');bins.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:8px 0';for(const g of groups){const b=node('span',(g.label||'Não informada')+' · '+g.count);b.style.cssText='padding:7px 10px;border:1px solid #e1eae6;border-radius:8px;background:#f5f9f7;overflow-wrap:anywhere';bins.append(b);}details.append(bins);territory.append(details);}
@@ -2184,7 +2185,7 @@ function openIntelligenceCenter(){
    const signal=node('p',r.alertState==='UNKNOWN'?'Dados de pendências indisponíveis':r.alertState==='CLEAR'?(r.candidate?'Candidata a oportunidade · Sem alerta no resumo':'Sem alerta no resumo'):r.overdue+' vencida(s) · '+r.blocking+' bloqueante(s) · '+r.alerts.length+' alerta(s)');
    signal.style.cssText='font-weight:650;color:'+(r.alertState==='ATTENTION'?'#94560f':'#14574b');row.append(signal);
    if(r.alerts.length){const ul=node('ul');for(const a of r.alerts)ul.append(node('li',a.label+(a.overdue?' · Vencida':'')+(a.blocking?' · Bloqueante':'')));row.append(ul);}
-   row.append(node('p','Orientação para revisão humana: '+intelligenceRecommendation(r)),node('p','TRL: não aferido nesta consulta; a nota DISEC não substitui evidências de maturidade tecnológica.'));
+   row.append(node('p','Orientação para revisão humana: '+intelligenceRecommendation(r)),node('p','TRL: consulte o relacionamento para verificar a avaliação tecnológica registrada; DISEC não substitui evidências.'));
    if(intelligenceAccess(session,'workflow.read',r.id)){
     const a=node('a','Abrir Acompanhamento 360°');a.href='/pages/acompanhamento-360.html#empresa/'+encodeURIComponent('CAD-'+r.id);a.style.color='#14574b';
     const trigger=node('button','Consultar relacionamento');trigger.type='button';trigger.style.cssText='padding:9px 12px;margin:8px 12px 8px 0;border:1px solid #b9cec5;border-radius:8px;background:white;color:#14574b;font:inherit;cursor:pointer';
@@ -2201,13 +2202,14 @@ function openIntelligenceCenter(){
    const data=await request('/api/startups',{signal:ac.signal});if(closed||g!==generation)return;
    if(!Array.isArray(data.items))throw Error('Resposta empresarial inválida.');
    records=intelligenceRows(data.items,session);const s=intelligenceSummary(records);
+   const previous=companyFilter.value||focusCompanyId||'';companyFilter.replaceChildren();opt(companyFilter,'','Todas as empresas');for(const item of records)opt(companyFilter,item.id,item.name);if([...companyFilter.options].some(o=>o.value===previous))companyFilter.value=previous;
    for(const [el,groups,label] of [[city,s.cities,'Todos os municípios'],[sector,s.sectors,'Todos os setores']]){const old=el.value;el.replaceChildren();opt(el,'',label);for(const group of groups)opt(el,group.key,group.label+' ('+group.count+')');if([...el.options].some(o=>o.value===old))el.value=old;}
    loaded=true;render();void refreshPortfolio();
   }catch(e){if(!closed&&g===generation)summary.textContent='Não foi possível consultar os indicadores: '+e.message;}
  }
- button('Atualizar',load);button('Fechar',()=>d.close());for(const el of [mode,city,sector,query])el.addEventListener('input',render);
+ button('Atualizar',load);button('Fechar',()=>d.close());for(const el of [mode,city,sector,companyFilter,query])el.addEventListener('input',render);
  const cleanup=()=>{closed=true;generation++;cancelDetails();controller?.abort();};
- d.addEventListener('close',()=>{cleanup();window.removeEventListener('pagehide',cleanup);d.remove();document.getElementById('adtis-intelligence-link')?.focus();},{once:true});window.addEventListener('pagehide',cleanup,{once:true});
+ d.addEventListener('close',()=>{cleanup();window.removeEventListener('pagehide',cleanup);d.remove();if(focusCompanyId&&section==='portfolio')void refreshSelected();document.getElementById('adtis-intelligence-link')?.focus();},{once:true});window.addEventListener('pagehide',cleanup,{once:true});
  d.append(title,intro,bar,summary,portfolioStats,territory,body,note,actions);document.body.append(d);d.showModal();load();
 }
 
