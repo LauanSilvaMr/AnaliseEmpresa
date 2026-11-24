@@ -47,3 +47,6 @@ Run 45437572684 confirmou consulta direta a 1.000 empresas (JIT on 198,41 ms, of
 
 ### Incremento 056 — parâmetro de escopo inequívoco
 Run 45438189629: migração 054 instalada; integração browser rejeitou a consulta com SQLSTATE 42702, column reference target is ambiguous. O parâmetro target conflita com workflow.goal.target; nova definição usa $1 para o identificador empresarial em todas as consultas. Não modifica a migração 054 já aplicada. Asserções originais preservadas. Novo CI necessário.
+
+### Revisão da interface — compactação dos indicadores
+A inspeção da captura 052 mostrou dezenas de cartões em coluna única no celular. O radar agora aproveita a largura até 1360px, com espaçamento adaptativo, seis indicadores prioritários e métricas detalhadas agrupadas em listas, fechamento acessível no cabeçalho e retorno de foco após filtros. Teste verifica duas colunas nos oito viewports e produz capturas do resumo e do diretório. Não equivale a auditoria WCAG integral; a inspeção do novo artefato ainda depende da homologação.

@@ -498,6 +498,9 @@ try {
   await intelligence.getByRole('button',{name:'Exportar indicadores CSV',exact:true}).waitFor();
   for(const [width,height] of [[360,800],[390,844],[768,1024],[1024,768],[1366,768],[1440,900],[1920,1080],[2560,1440]]){
     await recordsPage.setViewportSize({width,height});assert.ok(await intelligence.evaluate(e=>e.scrollWidth<=e.clientWidth+1),'directory fits '+width);
+    const primary=intelligence.locator('.adtis-intelligence-primary');await primary.waitFor();
+    assert.ok(await primary.evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length>=2),'at least two priority columns '+width);
+    await intelligence.evaluate(e=>{e.scrollTop=0;});await intelligence.screenshot({path:artifactPath('inteligencia-resumo-'+width+'x'+height+'.png'),animations:'disabled'});
     await intelligence.getByRole('heading',{name:'Instituto cadastrado pelo navegador',exact:true}).scrollIntoViewIfNeeded();
     await intelligence.screenshot({path:artifactPath('inteligencia-diretorio-'+width+'x'+height+'.png'),animations:'disabled'});
   }
