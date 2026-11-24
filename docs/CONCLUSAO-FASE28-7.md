@@ -100,3 +100,7 @@ Correções incrementais registradas exclusivamente na branch `feat/adtis-v2-fun
 A auditoria também identificou diferenças relevantes ainda não comprovadas: asserções Playwright posteriores à navegação antiga continuam a exigir seções/controles que precisam ser avaliados no novo frontend; a entrega e isolamento entre abas devem ser exercitados no navegador com autenticação real, inclusive reload, logout e permissões; a área de gestão de pessoas está dentro de um `iframe`, exigindo inspeção contextual. Não suprimir cobertura ou aprovar manualmente sem testes. Cenários exploratórios de 25 mil/50 mil empresas seguem limitados por armazenamento descartável temporário, conforme anotação anterior.
 
 **Gate da fase 28.8:** não iniciado, pois falta homologar integralmente 28.7 com os seis jobs no HEAD final, validação de UX/acessibilidade e rastreabilidade dos requisitos.
+
+## Continuidade excepcional autorizada — 24/11/2026
+
+Estado: **IMPLEMENTADA PARCIALMENTE VALIDADA — HOMOLOGAÇÃO DEFINITIVA PENDENTE.** Por decisão expressa do responsável pelo projeto, a fase 28.8 pode iniciar nesta branch sem declarar 28.7 homologada. Permanecem os bloqueios de sessões/navegação, jornada Playwright, Gestão de Pessoas, benchmarks 25.000/50.000, auditoria funcional/visual e seis jobs aprovados no mesmo HEAD. Não há autorização para produção, merge ou supressão de testes. Dependências diretas de segurança e funcionamento devem ser tratadas antes de integrar funcionalidades que delas dependam.
