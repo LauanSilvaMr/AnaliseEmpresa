@@ -956,48 +956,34 @@ try {
         },
         expected: 200,
       });
-      const interview = (
-        await req(base + "/interviews", {
-          cookie: analyst.cookie,
-          method: "POST",
-          body: {
-            revision: 6,
-            startsAt: new Date().toISOString(),
-            participants: "Analista e gestor sintéticos",
-            agenda: "Levantamento DISEC de tecnologia e alinhamento",
-          },
-          expected: 200,
-        })
-      ).json;
-      const survey = Object.fromEntries(
-        [
-          "technology",
-          "traction",
-          "team",
-          "capital",
-          "regulatory",
-          "ip",
-          "vertical",
-          "synergy",
-          "susImpact",
-          "persona",
-          "territory",
-          "intention",
-          "agenda",
-          "decisionMaker",
-        ].map((k) => [k, "Evidência sintética para " + k]),
-      );
-      await req("/journey/interviews/" + interview.id + "/complete", {
-        cookie: analyst.cookie,
-        method: "POST",
-        body: {
-          revision: 7,
-          minutes: "Ata sintética de levantamento e validação das evidências",
-          opinion: "Parecer técnico sintético favorável à admissão",
-          survey,
-        },
-        expected: 200,
-      });
+      const interviewBrowser=await chromium.launch({headless:true});
+      try{
+       const context=await interviewBrowser.newContext();
+       const [name,value]=analyst.cookie.split('=');
+       await context.addCookies([{name,value,url:ctx.origin}]);
+       const page=await context.newPage();await page.goto(ctx.origin);
+       await page.waitForFunction(()=>window.ADTIS_BRIDGE_STATUS==='ready');
+       await page.getByRole('link',{name:'Captação e Questionários',exact:true}).click();
+       const dlg=page.getByRole('dialog',{name:'Captação e Questionários',exact:true});
+       await dlg.getByLabel('Área',{exact:true}).selectOption('submissions');
+       await dlg.getByLabel('Pesquisar',{exact:true}).fill(draft.id);
+       await dlg.getByRole('button',{name:'Consultar jornada',exact:true}).click();
+       await dlg.getByLabel('Data e hora',{exact:true}).fill('2026-12-02T14:30');
+       await dlg.getByLabel('Participantes',{exact:true}).fill('Analista e gestor sintéticos');
+       await dlg.getByLabel('Pauta',{exact:true}).fill('Levantamento DISEC de tecnologia e alinhamento');
+       await dlg.getByRole('button',{name:'Agendar entrevista',exact:true}).click();
+       await dlg.getByText('Etapa atual: Entrevista agendada',{exact:true}).waitFor();
+       await dlg.getByLabel('Ata da entrevista',{exact:true}).fill('Ata sintética de levantamento e validação das evidências');
+       for(const field of ['Tecnologia','Tração','Equipe','Capital','Regulatório','Propriedade intelectual','Vertical DISEC','Sinergia com âncora','Impacto no SUS','Persona','Território','Intenção','Agenda','Decisor'])await dlg.getByLabel(field,{exact:true}).fill('Evidência sintética para '+field);
+       await dlg.getByLabel('Parecer técnico',{exact:true}).fill('Parecer técnico sintético favorável à admissão');
+       await dlg.getByRole('button',{name:'Concluir entrevista',exact:true}).click();
+       await dlg.getByText('Etapa atual: Entrevista concluída',{exact:true}).waitFor();
+       const observed=(await req(base,{cookie:analyst.cookie,expected:200})).json;
+       assert.equal(observed.process.stage,'INTERVIEW_DONE');
+       assert.equal(observed.process.revision,8);
+       assert.equal(Object.keys(observed.interviews[0].survey).length,14);
+       console.log('PASS_BROWSER_CAPTURE_INTERVIEW: schedule and complete persisted');
+      }finally{await interviewBrowser.close();}
       await req(base + "/advance", {
         cookie: analyst.cookie,
         method: "POST",

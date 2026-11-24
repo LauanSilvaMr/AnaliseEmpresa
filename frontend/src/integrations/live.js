@@ -1507,7 +1507,7 @@ function captureRows(mode,items,now=Date.now()){
     answers.push({label:q.label||q.id,value:Array.isArray(value)?value.join(', '):typeof value==='object'?JSON.stringify(value):String(value)});
    }
   }
-  return {id:r.id,title:r.definition?.title||'Resposta',status:submitted?r.triage_state||'RECEIVED':'DRAFT',author:r.author_id,publication:r.publication_id,submittedAt:r.submitted_at,linked:r.startup_id||null,submitted,answers,detail:submitted?'Resposta enviada':'Rascunho ainda não enviado'};
+  return {id:r.id,title:r.definition?.title||'Resposta',status:submitted?r.triage_state||'RECEIVED':'DRAFT',author:r.author_id,publication:r.publication_id,submittedAt:r.submitted_at,linked:r.startup_id||null,revision:r.revision,submitted,answers,detail:submitted?'Resposta enviada':'Rascunho ainda não enviado'};
  });
 }
 function captureFilter(rows,status,query){
@@ -1519,6 +1519,62 @@ function captureTransitions(row,data,s){
  if(!row?.submitted||!p||p.submission_id!==row.id||!Number.isInteger(p.revision)||p.revision<1||s?.activeContext?.type!=='INTERNAL')return [];
  if(!list(s.capabilities).some(c=>c.action==='captacao.triage'&&c.context==='INTERNAL'&&(c.scope?.type==='GLOBAL'||c.scope?.type==='STARTUP'&&!!row.linked&&c.scope.id===row.linked)))return [];
  return p.stage==='RECEIVED'?['IN_TRIAGE']:p.stage==='IN_TRIAGE'?['COMPLEMENT_REQUIRED','READY_FOR_INTERVIEW']:p.stage==='COMPLEMENT_REQUIRED'&&list(data.supplements).length?['IN_TRIAGE']:p.stage==='INTERVIEW_DONE'?['AWAITING_DECISION']:[];
+}
+const captureSurveyFields=[
+ ['technology','Tecnologia'],['traction','Tração'],['team','Equipe'],['capital','Capital'],
+ ['regulatory','Regulatório'],['ip','Propriedade intelectual'],['vertical','Vertical DISEC'],
+ ['synergy','Sinergia com âncora'],['susImpact','Impacto no SUS'],['persona','Persona'],
+ ['territory','Território'],['intention','Intenção'],['agenda','Agenda'],['decisionMaker','Decisor']
+];
+const captureDecisionLabels={ADMIT:'Admitir',COMPLEMENT:'Solicitar complementação',DEFER:'Retornar à triagem',REJECT:'Não admitir',REFER:'Encaminhar e encerrar'};
+function captureCapability(s,action,id){
+ return s?.activeContext?.type==='INTERNAL'&&list(s.capabilities).some(c=>c.context==='INTERNAL'&&c.action===action&&(c.scope?.type==='GLOBAL'||c.scope?.type==='STARTUP'&&!!id&&c.scope.id===id));
+}
+function captureAdmissionActions(row,data,s){
+ const p=data?.process;
+ if(!row?.submitted||!p||p.submission_id!==row.id||!Number.isInteger(p.revision)||p.revision<1||s?.activeContext?.type!=='INTERNAL')return [];
+ const triage=captureCapability(s,'captacao.triage',row.linked);
+ if(p.stage==='READY_FOR_INTERVIEW'&&triage)return ['schedule'];
+ if(p.stage==='INTERVIEW_SCHEDULED'&&triage&&list(data.interviews).filter(i=>i?.id&&i.submission_id===row.id&&!i.completed_at).length===1)return ['complete'];
+ if(p.stage==='AWAITING_DECISION'&&captureCapability(s,'captacao.decide',row.linked))return ['decision'];
+ if(p.stage==='ADMITTED'&&triage&&!row.linked&&Number.isInteger(row.revision)&&row.revision>0)return [
+  ...(captureCapability(s,'startup.analysis.create')?['convertNew']:[]),
+  ...(list(s.capabilities).some(c=>c.context==='INTERNAL'&&c.action==='startup.read'&&(c.scope?.type==='GLOBAL'||c.scope?.type==='STARTUP'&&!!c.scope.id))?['convertExisting']:[])
+ ];
+ return [];
+}
+function captureAdmissionRequest(action,row,data,s,input){
+ if(!captureAdmissionActions(row,data,s).includes(action))throw Error('Operação indisponível nesta etapa ou perfil.');
+ const p=data.process,base='/api/journey/submissions/'+encodeURIComponent(row.id);
+ const required=(v,label,min,max)=>{const x=typeof v==='string'?v.trim():'';if(x.length<min||x.length>max)throw Error('Confira '+label+' ('+min+' a '+max+' caracteres).');return x;};
+ if(action==='schedule'){
+  const local=required(input.startsAt,'data e hora',16,16);
+  if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(local))throw Error('Data inválida.');
+  const time=new Date(local+'-03:00');
+  if(!Number.isFinite(time.getTime())||new Date(time.getTime()-10800000).toISOString().slice(0,16)!==local)throw Error('Data inválida.');
+  return {path:base+'/interviews',body:{revision:p.revision,startsAt:time.toISOString(),participants:required(input.participants,'participantes',3,2000),agenda:required(input.agenda,'pauta',8,2000)}};
+ }
+ if(action==='complete'){
+  const interview=list(data.interviews).find(i=>i?.id&&i.submission_id===row.id&&!i.completed_at);
+  const survey=Object.fromEntries(captureSurveyFields.map(([key,label])=>[key,required(input.survey?.[key],label,1,2000)]));
+  const evidence=typeof input.evidence==='string'?input.evidence.trim():'';
+  if(evidence.length>2000)throw Error('Referência de evidências muito longa.');
+  return {path:'/api/journey/interviews/'+encodeURIComponent(interview.id)+'/complete',body:{revision:p.revision,minutes:required(input.minutes,'ata',8,10000),opinion:required(input.opinion,'parecer',8,2000),survey,evidence}};
+ }
+ if(action==='decision'){
+  if(!Object.hasOwn(captureDecisionLabels,input.outcome))throw Error('Selecione uma decisão.');
+  return {path:base+'/decision',body:{revision:p.revision,outcome:input.outcome,reason:required(input.reason,'justificativa',8,2000)}};
+ }
+ const body={revision:row.revision,reason:required(input.reason,'justificativa',8,2000),grantManager:false};
+ if(action==='convertExisting'){
+  const id=required(input.startupId,'empresa',36,36);
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)||!captureCapability(s,'startup.read',id)||!captureCapability(s,'captacao.triage',id))throw Error('Empresa fora do escopo autorizado.');
+  body.startupId=id;
+ }else{
+  if(!['CNPJ','CPF'].includes(input.documentType))throw Error('Selecione o tipo de documento.');
+  body.startup={name:required(input.name,'nome',1,80),sector:required(input.sector,'setor',1,80),city:required(input.city,'cidade',1,80),documentType:input.documentType,document:required(input.document,'documento',1,30)};
+ }
+ return {path:'/api/captacao/submissions/'+encodeURIComponent(row.id)+'/convert',body};
 }
 function openCaptureCenter(){
  if(document.getElementById('adtis-capture-center'))return;
@@ -1554,8 +1610,47 @@ function openCaptureCenter(){
    host.append(node('h3','Jornada de captação'),node('p','Etapa atual: '+(processLabels[p.stage]||'Não informada')),node('p','Responsável (ID): '+(p.responsible_id||'Não atribuído')+' · Revisão '+p.revision));
    const events=list(data.events).slice(-10);
    if(events.length){const history=node('details');history.append(node('summary','Últimos eventos da jornada'));for(const e of events)history.append(node('p',[fmt(e.created_at),processLabels[e.next_stage]||e.kind,e.reason].filter(Boolean).join(' · ')));host.append(history);}
+   const interviews=list(data.interviews);
+   if(interviews.length){const history=node('details');history.append(node('summary','Entrevistas registradas'));for(const i of interviews){const entry=node('section');entry.append(node('p',fmt(i.starts_at)+' · '+(i.completed_at?'Realizada':'Agendada')),node('p','Participantes: '+(i.participants||'Não informado')),node('p','Pauta: '+(i.agenda||'Não informada')));if(i.completed_at){entry.append(node('p','Ata: '+(i.minutes||'Não informada')),node('p','Parecer: '+(i.opinion||'Não informado')));for(const [k,label] of captureSurveyFields)if(i.survey?.[k])entry.append(node('p',label+': '+i.survey[k]));if(i.evidence)entry.append(node('p','Referências: '+i.evidence));}history.append(entry);}host.append(history);}
+   if(p.decision)host.append(node('p','Decisão registrada: '+(captureDecisionLabels[p.decision]||p.decision)),node('p','Justificativa: '+(p.justification||'Não informada')));
+   const available=captureAdmissionActions(r,data,session);
+   if(available.length){
+    const names={schedule:'Agendar entrevista',complete:'Concluir entrevista',decision:'Registrar decisão de admissão',convertNew:'Criar cadastro após admissão',convertExisting:'Vincular empresa existente'};
+    const form=node('form');form.style.cssText='display:grid;gap:12px;margin:16px 0;padding:16px;border:1px solid #e1eae6;border-radius:10px;min-width:0';
+    const action=node('select'),fields=node('div'),message=node('p'),save=node('button','Confirmar operação');
+    fields.style.cssText='display:grid;gap:10px';message.setAttribute('role','alert');save.type='submit';save.style.cssText='justify-self:start;padding:10px 16px;background:#14574b;color:white;border:0;border-radius:8px;font:inherit';
+    const label=(name,el)=>{const l=node('label',name);l.style.cssText='display:grid;gap:6px';el.style.cssText='box-sizing:border-box;width:100%;padding:10px;border:1px solid #b9cec5;border-radius:8px;color:#0d2925;background:white;font:inherit';l.append(el);return l;};
+    for(const key of available)option(action,key,names[key]);form.append(node('h4','Operação da jornada'),label('Operação',action),fields,message,save);host.append(form);
+    const controls={};
+    const add=(key,name,type='text',min=1,max=2000,options=null,required=true)=>{
+     const el=node(options?'select':type==='textarea'?'textarea':'input');el.name=key;el.required=required;
+     if(options){option(el,'','Selecione');for(const [value,text] of options)option(el,value,text);}
+     else {if(type!=='textarea')el.type=type;else el.rows=3;if(type==='text'||type==='textarea'){el.minLength=min;el.maxLength=max;}}
+     controls[key]=el;fields.append(label(name,el));return el;
+    };
+    const draw=()=>{
+     fields.replaceChildren();for(const k of Object.keys(controls))delete controls[k];message.textContent='';const a=action.value;save.textContent=names[a];
+     if(a==='schedule'){fields.append(node('p','Horário de Fortaleza (UTC−3). Este registro não envia convite externo.'));add('startsAt','Data e hora','datetime-local');add('participants','Participantes','textarea',3);add('agenda','Pauta','textarea',8);}
+     if(a==='complete'){add('minutes','Ata da entrevista','textarea',8,10000);const heading=node('h4','Levantamento DISEC — informações declaradas');fields.append(heading);for(const [key,name] of captureSurveyFields)add('survey.'+key,name,'textarea');add('opinion','Parecer técnico','textarea',8);add('evidence','Referências de evidências (opcional)','textarea',0,2000,null,false);fields.append(node('p','O levantamento não calcula nota nem publica avaliação DISEC.'));}
+     if(a==='decision'){add('outcome','Decisão','select',1,2000,Object.entries(captureDecisionLabels));add('reason','Justificativa da decisão','textarea',8);fields.append(node('p','A decisão não cria automaticamente conta, cadastro ou avaliação.'));}
+     if(a==='convertNew'){add('name','Nome empresarial','text',1,80);add('sector','Setor','text',1,80);add('city','Cidade','text',1,80);add('documentType','Tipo de documento','select',1,30,[['CNPJ','CNPJ'],['CPF','CPF']]);add('document','Documento','text',1,30);add('reason','Justificativa da vinculação','textarea',8);fields.append(node('p','Cria cadastro e análise pelo fluxo oficial, sem conceder acesso ao respondente. Complete os demais dados no perfil empresarial.'));}
+     if(a==='convertExisting'){const select=add('startupId','Empresa existente','select',1,36,[]);add('reason','Justificativa da vinculação','textarea',8);fields.append(node('p','Vincula à empresa selecionada; não concede acesso ao respondente.'));request('/api/startups',{signal:controller?.signal}).then(result=>{if(active()&&select.isConnected)for(const c of list(result.items))if(c?.id&&captureCapability(session,'startup.read',c.id)&&captureCapability(session,'captacao.triage',c.id))option(select,c.id,c.name||c.id);}).catch(()=>{if(active()&&select.isConnected)message.textContent='Não foi possível consultar empresas autorizadas.';});}
+    };
+    action.onchange=draw;draw();
+    form.onsubmit=async e=>{
+     e.preventDefault();if(save.disabled||!active())return;
+     const a=action.value,input=Object.fromEntries(Object.entries(controls).map(([k,v])=>[k,v.value]));input.survey=Object.fromEntries(captureSurveyFields.map(([k])=>[k,input['survey.'+k]]));
+     try{
+      const change=captureAdmissionRequest(a,r,data,session,input);save.disabled=true;action.disabled=true;trigger.disabled=true;message.textContent='';
+      const result=await request(change.path,{method:'POST',body:change.body});
+      if(!active())return;
+      if(a.startsWith('convert')){if(!result?.startupId)throw Error('Vinculação não confirmada. Atualize antes de repetir.');r.linked=result.startupId;r.revision=result.revision;r.status='LINKED';}
+      await processDetail(r,host,trigger);
+     }catch(e){if(active()){message.textContent=e.message+' Atualize a jornada se o registro tiver mudado.';save.disabled=false;action.disabled=false;trigger.disabled=false;}}
+    };
+   }
    const transitions=captureTransitions(r,data,session);
-   if(!transitions.length){host.append(node('p','Nenhuma transição simples disponível neste contexto. Entrevistas, atribuição, decisão e admissão exigem operações próprias.'));return;}
+   if(!transitions.length){if(!available.length)host.append(node('p',r.linked?'Empresa vinculada: '+r.linked:'Nenhuma operação disponível nesta etapa ou perfil.'));return;}
    const f=node('form');f.style.cssText='display:grid;gap:10px;margin:12px 0;max-width:100%';
    const stage=node('select'),reason=node('textarea'),message=node('p'),save=node('button','Registrar etapa no servidor');
    const label=(name,el)=>{const l=node('label',name);l.style.cssText='display:grid;gap:6px';el.style.cssText='box-sizing:border-box;width:100%;padding:10px;border:1px solid #b9cec5;border-radius:8px;color:#0d2925;background:white;font:inherit';l.append(el);return l;};
