@@ -1507,12 +1507,18 @@ function captureRows(mode,items,now=Date.now()){
     answers.push({label:q.label||q.id,value:Array.isArray(value)?value.join(', '):typeof value==='object'?JSON.stringify(value):String(value)});
    }
   }
-  return {id:r.id,title:r.definition?.title||'Resposta',status:submitted?r.triage_state||'RECEIVED':'DRAFT',author:r.author_id,publication:r.publication_id,submittedAt:r.submitted_at,linked:r.startup_id||null,answers,detail:submitted?'Resposta enviada':'Rascunho ainda não enviado'};
+  return {id:r.id,title:r.definition?.title||'Resposta',status:submitted?r.triage_state||'RECEIVED':'DRAFT',author:r.author_id,publication:r.publication_id,submittedAt:r.submitted_at,linked:r.startup_id||null,submitted,answers,detail:submitted?'Resposta enviada':'Rascunho ainda não enviado'};
  });
 }
 function captureFilter(rows,status,query){
  const fold=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
  return rows.filter(r=>(status==='all'||r.status===status)&&fold([r.title,r.id,r.author,r.publication,r.linked].join(' ')).includes(fold(query).trim()));
+}
+function captureTransitions(row,data,s){
+ const p=data?.process;
+ if(!row?.submitted||!p||p.submission_id!==row.id||!Number.isInteger(p.revision)||p.revision<1||s?.activeContext?.type!=='INTERNAL')return [];
+ if(!list(s.capabilities).some(c=>c.action==='captacao.triage'&&c.context==='INTERNAL'&&(c.scope?.type==='GLOBAL'||c.scope?.type==='STARTUP'&&!!row.linked&&c.scope.id===row.linked)))return [];
+ return p.stage==='RECEIVED'?['IN_TRIAGE']:p.stage==='IN_TRIAGE'?['COMPLEMENT_REQUIRED','READY_FOR_INTERVIEW']:p.stage==='COMPLEMENT_REQUIRED'&&list(data.supplements).length?['IN_TRIAGE']:p.stage==='INTERVIEW_DONE'?['AWAITING_DECISION']:[];
 }
 function openCaptureCenter(){
  if(document.getElementById('adtis-capture-center'))return;
@@ -1536,6 +1542,36 @@ function openCaptureCenter(){
  const actions=node('div');actions.style.cssText='display:flex;gap:12px;justify-content:flex-end;flex-wrap:wrap';
  const button=(label,fn)=>{const b=node('button',label);b.type='button';b.style.cssText='padding:10px 16px;border:1px solid #b9cec5;border-radius:8px;color:#14574b;background:white;font:inherit;cursor:pointer';b.onclick=fn;actions.append(b);return b;};
  let records=[],generation=0,controller=null,closed=false,loaded=false;
+ const processLabels={RECEIVED:'Recebida',IN_TRIAGE:'Em triagem',COMPLEMENT_REQUIRED:'Complementação solicitada',READY_FOR_INTERVIEW:'Pronta para entrevista',INTERVIEW_SCHEDULED:'Entrevista agendada',INTERVIEW_DONE:'Entrevista concluída',AWAITING_DECISION:'Aguardando decisão',ADMITTED:'Admitida',NOT_ADMITTED:'Não admitida',CLOSED:'Encerrada'};
+ async function processDetail(r,host,trigger){
+  const g=generation;trigger.disabled=true;host.replaceChildren(node('p','Consultando jornada…'));
+  const path='/api/journey/submissions/'+encodeURIComponent(r.id);
+  const active=()=>!closed&&generation===g&&host.isConnected;
+  try{
+   const data=await request(path,{signal:controller?.signal});if(!active())return;
+   host.replaceChildren();const p=data.process;
+   if(!p){host.append(node('p','Jornada não disponível para esta resposta.'));return;}
+   host.append(node('h3','Jornada de captação'),node('p','Etapa atual: '+(processLabels[p.stage]||'Não informada')),node('p','Responsável (ID): '+(p.responsible_id||'Não atribuído')+' · Revisão '+p.revision));
+   const events=list(data.events).slice(-10);
+   if(events.length){const history=node('details');history.append(node('summary','Últimos eventos da jornada'));for(const e of events)history.append(node('p',[fmt(e.created_at),processLabels[e.next_stage]||e.kind,e.reason].filter(Boolean).join(' · ')));host.append(history);}
+   const transitions=captureTransitions(r,data,session);
+   if(!transitions.length){host.append(node('p','Nenhuma transição simples disponível neste contexto. Entrevistas, atribuição, decisão e admissão exigem operações próprias.'));return;}
+   const f=node('form');f.style.cssText='display:grid;gap:10px;margin:12px 0;max-width:100%';
+   const stage=node('select'),reason=node('textarea'),message=node('p'),save=node('button','Registrar etapa no servidor');
+   const label=(name,el)=>{const l=node('label',name);l.style.cssText='display:grid;gap:6px';el.style.cssText='box-sizing:border-box;width:100%;padding:10px;border:1px solid #b9cec5;border-radius:8px;color:#0d2925;background:white;font:inherit';l.append(el);return l;};
+   stage.required=true;option(stage,'','Selecione a próxima etapa');for(const t of transitions)option(stage,t,processLabels[t]);
+   reason.required=true;reason.minLength=8;reason.maxLength=2000;reason.rows=3;message.setAttribute('role','alert');save.type='submit';save.style.cssText='justify-self:start;padding:10px 16px;background:#14574b;color:white;border:0;border-radius:8px;font:inherit';
+   f.append(label('Próxima etapa',stage),label('Justificativa da triagem',reason),message,save);host.append(f);
+   f.onsubmit=async e=>{
+    e.preventDefault();if(save.disabled||!active())return;
+    const value=stage.value,why=reason.value.trim();if(!transitions.includes(value)||why.length<8||why.length>2000){message.textContent='Selecione a etapa e informe uma justificativa de 8 a 2.000 caracteres.';return;}
+    save.disabled=true;message.textContent='';
+    try{await request(path+'/advance',{method:'POST',body:{stage:value,revision:p.revision,reason:why}});if(active())await processDetail(r,host,trigger);}
+    catch(e){if(active()){message.textContent='Não foi possível registrar a etapa. Atualize a jornada antes de tentar novamente. '+e.message;save.disabled=false;}}
+   };
+  }catch(e){if(active())host.replaceChildren(node('p','Jornada indisponível ou sem autorização.'));}
+  finally{if(active()){trigger.disabled=false;trigger.textContent='Atualizar jornada';}}
+ }
  const fmt=v=>v&&Number.isFinite(Date.parse(v))?new Date(v).toLocaleString('pt-BR',{timeZone:'America/Fortaleza'}):'Não informado';
  function render(){
   if(!loaded)return;
@@ -1549,6 +1585,7 @@ function openCaptureCenter(){
    }else if(mode.value==='questionnaires'){row.append(node('p','Última versão: '+(r.version??'—')));}
    else{
     row.append(node('p','Respondente (ID): '+(r.author||'Não informado')+' · Envio: '+fmt(r.submittedAt)),node('p',r.linked?'Empresa vinculada: '+r.linked:'Sem empresa vinculada'));
+    if(r.submitted){const trigger=node('button','Consultar jornada');trigger.type='button';trigger.style.cssText='padding:9px 12px;border:1px solid #b9cec5;border-radius:8px;color:#14574b;background:white;font:inherit';const host=node('div');host.setAttribute('aria-live','polite');trigger.onclick=()=>processDetail(r,host,trigger);row.append(trigger,host);}
     if(r.answers.length){const details=node('details');details.append(node('summary','Consultar respostas enviadas'));for(const answer of r.answers){const question=node('p');question.append(node('strong',answer.label),node('br'),node('span',answer.value));details.append(question);}row.append(details);}
    }
    if(r.detail)row.append(node('p',r.detail));body.append(row);

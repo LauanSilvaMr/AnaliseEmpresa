@@ -859,16 +859,25 @@ try {
         expected: 200,
       });
       const base = "/journey/submissions/" + draft.id;
-      await req(base + "/advance", {
-        cookie: analyst.cookie,
-        method: "POST",
-        body: {
-          revision: 2,
-          stage: "IN_TRIAGE",
-          reason: "Triagem documental inicial iniciada",
-        },
-        expected: 200,
-      });
+      // Exercise the real capture center, not an API-only simulation.
+      const captureBrowser=await chromium.launch({headless:true});
+      try{
+       const context=await captureBrowser.newContext();
+       await context.addCookies([{name:'adtis_session',value:analyst.cookie.split('=')[1],url:ctx.origin}]);
+       const page=await context.newPage();await page.goto(ctx.origin);
+       await page.waitForFunction(()=>window.ADTIS_BRIDGE_STATUS==='ready');
+       await page.getByRole('link',{name:'Captação e Questionários',exact:true}).click();
+       const dlg=page.getByRole('dialog',{name:'Captação e Questionários',exact:true});
+       await dlg.getByLabel('Área',{exact:true}).selectOption('submissions');
+       await dlg.getByLabel('Pesquisar',{exact:true}).fill(draft.id);
+       await dlg.getByRole('button',{name:'Consultar jornada',exact:true}).click();
+       await dlg.getByLabel('Próxima etapa',{exact:true}).selectOption('IN_TRIAGE');
+       await dlg.getByLabel('Justificativa da triagem',{exact:true}).fill('Triagem documental inicial iniciada');
+       await dlg.getByRole('button',{name:'Registrar etapa no servidor',exact:true}).click();
+       await dlg.getByText('Etapa atual: Em triagem',{exact:true}).waitFor();
+       assert.equal((await req(base,{cookie:analyst.cookie,expected:200})).json.process.stage,'IN_TRIAGE');
+       console.log('PASS_BROWSER_CAPTURE_TRIAGE: real transition persisted');
+      }finally{await captureBrowser.close();}
       await req(base + "/advance", {
         cookie: analyst.cookie,
         method: "POST",
@@ -1770,124 +1779,49 @@ try {
             0,
             p.name + " must use the original unified shell",
           );
-          try {
-            await page
-              .getByRole("button", {
-                name: "Startups",
-                exact: true,
-              })
-              .click({ timeout: 10000 });
-          } catch (error) {
-            await page.screenshot({
-              path: artifactPath(p.name + "-navigation-failure.png"),
-              fullPage: true,
-            });
-            throw Error(
-              `${p.name}: unified navigation unavailable; page errors=${JSON.stringify(errors)}; API errors=${JSON.stringify(httpErrors)}; ${error.message}`,
-            );
-          }
-          await page
-            .getByRole("heading", {
-              name: "Startups",
-              exact: true,
-            })
-            .waitFor();
-          await page.waitForLoadState("networkidle");
-          try {
-            await page
-              .getByLabel("Startup", { exact: true })
-              .selectOption(company.startupId, { timeout: 10000 });
-          } catch (e) {
-            await page.screenshot({
-              path: artifactPath("browser-failure.png"),
-              fullPage: true,
-            });
-            throw Error(
-              p.name + ": " + JSON.stringify(httpErrors) + " " + e.message,
-            );
-          }
-          await page.waitForLoadState("networkidle");
+          await page.waitForFunction(()=>window.ADTIS_BRIDGE_STATUS==='ready');
+          await page.getByRole('link',{name:'Acompanhamento Empresarial 360°',exact:true}).click();
+          const frame=page.frameLocator('#adtis-acompanhamento-frame');
+          await frame.locator('[data-open-company="CAD-'+company.startupId+'"]').first().waitFor({state:'visible'});
+          await frame.locator('[data-open-company="CAD-'+company.startupId+'"]').first().click();
+          await frame.getByRole('button',{name:'Voltar à carteira de empresas',exact:true}).waitFor();
         } else {
-          await page
-            .getByRole("heading", { name: "Acompanhamento", exact: true })
-            .waitFor();
+          await page.waitForURL('**/pages/portal-empresa.html');
+          await page.locator('#company').filter({hasText:'Empresa da jornada sintética'}).waitFor();
+          await page.getByRole('button',{name:'Desenvolvimento',exact:true}).waitFor();
         }
         ctx.tick();
-        if (p.name === "superadmin") {
-          await page
-            .getByRole("button", { name: "Gestão de pessoas", exact: true })
-            .click();
-          await page
-            .getByRole("heading", { name: "Contas, equipes e permissões" })
-            .waitFor();
-          await page.waitForLoadState("networkidle");
-          const email = "browser-" + randomUUID() + "@example.invalid";
-          await page
-            .getByLabel("Nome completo", { exact: true })
-            .fill("Usuário provisionado pelo navegador");
-          await page.getByLabel("E-mail", { exact: true }).fill(email);
-          await page.screenshot({
-            path: artifactPath("superadmin-provisionamento-conta.png"),
-            fullPage: true,
-          });
-          await page
-            .getByRole("button", {
-              name: "Criar usuário / Conceder acesso",
-              exact: true,
-            })
-            .click();
-          await page
-            .getByRole("status")
-            .filter({ hasText: "Convite criado e e-mail na fila." })
-            .waitFor();
-          assert.equal(
-            (
-              await root.query(
-                "SELECT count(*)::int n FROM identity.access_token WHERE login=$1",
-                [email],
-              )
-            ).rows[0].n,
-            1,
-          );
-          await page
-            .getByRole("button", {
-              name: "Startups",
-              exact: true,
-            })
-            .click();
-          await page.waitForLoadState("networkidle");
+        if (p.name === 'superadmin') {
+          await page.getByRole('link',{name:'Gestão de Pessoas',exact:true}).click();
+          const people=page.frameLocator('#adtis-superadmin-frame');
+          await people.locator('#makeInvite').waitFor({state:'visible'});
+          await people.locator('#makeInvite').click();
+          const dlg=people.getByRole('dialog',{name:'Emitir convite real',exact:true});
+          await dlg.waitFor();
+          const email='browser-'+randomUUID()+'@example.invalid';
+          await dlg.locator('[name=fullName]').fill('Usuário provisionado pelo navegador');
+          await dlg.locator('[name=login]').fill(email);
+          await dlg.locator('[name=role]').selectOption('ANALISTA');
+          await dlg.locator('[name=startupId]').selectOption('');
+          await dlg.locator('[name=expiresAt]').fill(new Date(Date.now()+30*86400000).toISOString().slice(0,10));
+          await dlg.locator('[name=actions][value="startup.read"]').check();
+          await dlg.locator('[name=reason]').fill('Convite sintético para homologação');
+          await dlg.locator('[name=password]').fill('Synthetic-only-password-12345');
+          await dlg.getByRole('button',{name:'Enviar convite',exact:true}).click();
+          await dlg.waitFor({state:'hidden'});
+          assert.equal((await root.query("SELECT count(*)::int n FROM identity.access_token WHERE login=$1",[email])).rows[0].n,1);
         }
-        if (p.name === "analista") {
-          const details = page.locator("details").filter({
-            has: page.getByText("Criar atividade e entregável", {
-              exact: true,
-            }),
-          });
-          await details.locator("summary").click();
-          await details
-            .getByLabel("Título", { exact: true })
-            .fill("Atividade criada pelo navegador");
-          await details
-            .getByLabel("Descrição e entregável", { exact: true })
-            .fill("Entregável sintético registrado pela interface.");
-          await details
-            .getByLabel("Responsável pela atividade", { exact: true })
-            .selectOption(analyst.id);
-          await details
-            .getByRole("button", { name: "Criar atividade", exact: true })
-            .click();
-          await page
-            .getByRole("status")
-            .filter({ hasText: "Registro salvo." })
-            .waitFor();
-          assert.equal(
-            (
-              await root.query(
-                "SELECT count(*)::int n FROM workflow.task WHERE title='Atividade criada pelo navegador'",
-              )
-            ).rows[0].n,
-            1,
-          );
+        if (p.name === 'analista') {
+          const frame=page.frameLocator('#adtis-acompanhamento-frame');
+          await frame.locator('[data-tab="jornada"]').first().click();
+          await frame.getByRole('button',{name:'Criar atividade',exact:true}).click();
+          const dlg=frame.getByRole('dialog',{name:'Criar atividade',exact:true});
+          await dlg.locator('[name=title]').fill('Atividade criada pelo navegador');
+          await dlg.locator('[name=description]').fill('Entregável sintético registrado pela interface.');
+          await dlg.locator('[name=assignedTo]').selectOption(analyst.id);
+          await dlg.getByRole('button',{name:'Confirmar no servidor',exact:true}).click();
+          await dlg.waitFor({state:'hidden'});
+          assert.equal((await root.query("SELECT count(*)::int n FROM workflow.task WHERE title='Atividade criada pelo navegador'")).rows[0].n,1);
         }
         await page.screenshot({
           path: artifactPath(p.name + "-desktop.png"),
