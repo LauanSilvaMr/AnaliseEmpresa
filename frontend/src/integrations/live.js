@@ -1307,6 +1307,93 @@ function filterWorkQueue(rows,owner,deadline,query,actorId){
  const fold=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
  return rows.filter(r=>(owner==='all'||owner==='mine'&&!!actorId&&r.ownerId===actorId||owner==='unassigned'&&!r.ownerId)&&(deadline==='all'||r.deadline===deadline)&&fold([r.company,r.title,r.owner].join(' ')).includes(fold(query).trim()));
 }
+function workTaskModel(planData,peopleData,now=Date.now()){
+ const people=Array.isArray(peopleData?.items)?peopleData.items.filter(x=>x?.id).map(x=>({id:x.id,name:x.name||x.id})):null;
+ if(!Array.isArray(planData?.items))return {plans:null,tasks:null,people};
+ const owners=new Map(list(people).map(x=>[x.id,x.name])),seen=new Set(),tasks=[];
+ for(const p of planData.items){if(!p?.id)continue;for(const t of list(p.tasks)){
+  if(!t?.id||seen.has(t.id))continue;seen.add(t.id);
+  const due=t.due_at&&Number.isFinite(Date.parse(t.due_at))?t.due_at:null;
+  tasks.push({id:t.id,planId:p.id,plan:p.title||'Plano',title:t.title||'Atividade',serverState:t.state,revision:t.revision,ownerId:t.assigned_to,owner:owners.get(t.assigned_to)||t.assigned_to||'Não informado',dueAt:due,overdue:!!due&&['OPEN','DOING','WAITING_EVIDENCE','REVIEW'].includes(t.state)&&Date.parse(due)<now,visibility:t.visibility,requiresEvidence:t.requires_evidence===true,evidenceCount:list(t.evidence).length,description:t.description||''});
+ }}
+ tasks.sort((a,b)=>Number(b.overdue)-Number(a.overdue)||(a.dueAt?Date.parse(a.dueAt):Infinity)-(b.dueAt?Date.parse(b.dueAt):Infinity)||a.title.localeCompare(b.title,'pt-BR'));
+ return {plans:planData.items.filter(p=>p?.id&&p.state==='ACTIVE').map(p=>({id:p.id,title:p.title||'Plano'})),tasks,people};
+}
+function workTaskCreate(companyId,model,s,input){
+ if(!analysisCan(s,'workflow.manage',companyId)||!list(model.plans).some(p=>p.id===input.planId)||!list(model.people).some(p=>p.id===input.assignedTo))throw Error('Selecione plano ativo e responsável autorizado.');
+ const title=String(input.title||'').trim(),description=String(input.description||'').trim();
+ if(!title||title.length>200||description.length>2000||!['INTERNAL','ENTERPRISE'].includes(input.visibility))throw Error('Confira título, descrição e visibilidade.');
+ let dueAt=null;
+ if(input.due){const raw=input.due;if(!/^\d{4}-\d{2}-\d{2}$/.test(raw))throw Error('Prazo inválido.');const date=new Date(raw+'T00:00:00Z');if(!Number.isFinite(+date)||date.toISOString().slice(0,10)!==raw)throw Error('Prazo inválido.');dueAt=new Date(raw+'T23:59:59-03:00').toISOString();}
+ return {path:'/api/workflow/plans/'+encodeURIComponent(input.planId)+'/tasks',body:{title,description,assignedTo:input.assignedTo,dueAt,visibility:input.visibility,requiresEvidence:input.requiresEvidence===true}};
+}
+function openWorkTasks(){
+ if(document.getElementById('adtis-work-tasks'))return;
+ const d=document.createElement('dialog');d.id='adtis-work-tasks';d.setAttribute('aria-label','Tarefas individuais');
+ d.style.cssText='width:min(960px,calc(100% - 32px));max-height:85vh;overflow:auto;box-sizing:border-box;border:1px solid #c5d9d0;border-radius:14px;padding:24px;color:#0d2925;background:white;font:15px "Plus Jakarta Sans",system-ui';
+ const node=(tag,value)=>{const el=document.createElement(tag);if(value!==undefined)el.textContent=value;return el;};
+ const label=(name,el)=>{const l=node('label',name);el.setAttribute('aria-label',name);l.style.cssText='display:grid;gap:6px;min-width:0';el.style.cssText='box-sizing:border-box;width:100%;min-width:0;padding:10px;border:1px solid #b9cec5;border-radius:8px;background:white;color:#0d2925;font:inherit';l.append(el);return l;};
+ const option=(el,value,text)=>{const o=node('option',text);o.value=value;el.append(o);};
+ const button=(text,fn)=>{const b=node('button',text);b.type='button';b.style.cssText='padding:10px 14px;border:1px solid #b9cec5;border-radius:8px;background:white;color:#14574b;font:inherit;cursor:pointer';b.onclick=fn;return b;};
+ const title=node('h2','Tarefas individuais'),intro=node('p','Consulte atividades reais dos planos de uma empresa. A atribuição é registrada na criação, com responsável vinculado, prazo e visibilidade. Contagens não são indicadores de produtividade individual.');
+ const company=node('select'),status=node('select'),owner=node('select'),query=node('input');query.type='search';
+ for(const [v,t] of [['all','Todas'],['OPEN','Pendentes'],['DOING','Em andamento'],['WAITING_EVIDENCE','Aguardando evidência'],['REVIEW','Em validação'],['DONE','Concluídas'],['CANCELLED','Canceladas'],['overdue','Vencidas']])option(status,v,t);
+ for(const [v,t] of [['all','Todos os responsáveis'],['mine','Minhas atividades']])option(owner,v,t);
+ const bar=node('div');bar.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;margin:16px 0';bar.append(label('Empresa',company),label('Situação da atividade',status),label('Responsável da atividade',owner),label('Buscar atividade',query));
+ const notice=node('p');notice.setAttribute('role','status');notice.style.color='#14574b';
+ const area=node('div'),creation=node('div'),actions=node('div');actions.style.cssText='display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;margin-top:16px';
+ let companies=[],model=null,generation=0,controller=null,closed=false,busy=false;
+ const current=()=>companies.find(c=>c.id===company.value);
+ const format=v=>v?new Date(v).toLocaleString('pt-BR',{timeZone:'America/Fortaleza'}):'Sem prazo';
+ function render(){
+  area.replaceChildren();if(!model)return;
+  if(model.tasks===null){area.append(node('p','Atividades indisponíveis ou sem autorização.'));return;}
+  const filtered=model.tasks.filter(t=>(status.value==='all'||status.value==='overdue'&&t.overdue||t.serverState===status.value)&&(owner.value==='all'||t.ownerId===session?.actor?.id)&&[t.title,t.plan,t.owner].join(' ').toLocaleLowerCase('pt-BR').includes(query.value.trim().toLocaleLowerCase('pt-BR')));
+  notice.textContent=filtered.length+' atividade(s) visível(is) · '+filtered.filter(t=>t.overdue).length+' vencida(s) · '+filtered.filter(t=>t.serverState==='DONE').length+' concluída(s)';
+  if(!filtered.length)area.append(node('p','Nenhuma atividade corresponde aos filtros.'));
+  for(const t of filtered){
+   const row=node('section');row.style.cssText='border-top:1px solid #e1eae6;padding:14px 0;overflow-wrap:anywhere';
+   row.append(node('h3',t.title),node('p',[t.plan,taskLabels[t.serverState]||'Situação não informada',t.owner,format(t.dueAt),t.overdue?'Prazo vencido':'',t.visibility==='ENTERPRISE'?'Compartilhada com empresa':'Interna',t.requiresEvidence?'Exige evidência':'',t.evidenceCount+' evidência(s)'].filter(Boolean).join(' · ')));
+   if(t.description)row.append(node('p',t.description));
+   const c=current(),states=workflowStates('tasks',t.serverState);
+   if(c&&analysisCan(session,'workflow.manage',c.id)&&states.length&&Number.isInteger(t.revision)){
+    const details=node('details');details.append(node('summary','Alterar situação da atividade'));const form=node('form');form.style.cssText='display:grid;gap:10px;padding:10px 0';
+    const next=node('select'),reason=node('textarea'),message=node('p'),save=node('button','Registrar situação');option(next,'','Selecione');for(const s of states)option(next,s,taskLabels[s]||s);next.required=true;reason.required=true;reason.minLength=8;reason.maxLength=2000;message.setAttribute('role','alert');save.type='submit';
+    form.append(label('Nova situação',next),label('Justificativa da atividade',reason),message,save);details.append(form);row.append(details);
+    form.onsubmit=async e=>{e.preventDefault();if(busy||closed||!form.isConnected)return;try{const change=workflowChange('tasks',t,next.value,reason.value);busy=true;save.disabled=true;company.disabled=true;await request(change.path,{method:'POST',body:change.body});if(!closed)await load();}catch(e){if(form.isConnected)message.textContent=e.message;}finally{busy=false;company.disabled=false;save.disabled=false;}};
+   }
+   area.append(row);
+  }
+ }
+ function drawCreate(){
+  creation.replaceChildren();const c=current();
+  if(!c||!model||!analysisCan(session,'workflow.manage',c.id))return;
+  if(!model.plans?.length||!model.people?.length){creation.append(node('p','Criação indisponível: é necessário um plano ativo e responsáveis autorizados.'));return;}
+  const details=node('details');details.append(node('summary','Criar e atribuir atividade'));const f=node('form');f.style.cssText='display:grid;gap:10px;margin:12px 0;padding:12px;border:1px solid #e1eae6;border-radius:10px';
+  const plan=node('select'),person=node('select'),name=node('input'),desc=node('textarea'),due=node('input'),visibility=node('select'),evidence=node('input'),message=node('p'),save=node('button','Criar atividade no servidor');
+  option(plan,'','Selecione o plano');for(const p of model.plans)option(plan,p.id,p.title);
+  option(person,'','Selecione o responsável');for(const p of model.people)option(person,p.id,p.name);
+  plan.required=person.required=name.required=true;name.maxLength=200;desc.maxLength=2000;due.type='date';evidence.type='checkbox';
+  option(visibility,'INTERNAL','Interna');option(visibility,'ENTERPRISE','Compartilhada com empresa');
+  const check=node('label','Exigir evidência antes da conclusão ');check.append(evidence);message.setAttribute('role','alert');save.type='submit';
+  f.append(label('Plano ativo',plan),label('Título da atividade',name),label('Responsável pela atividade',person),label('Descrição da atividade',desc),label('Prazo da atividade (Fortaleza)',due),label('Visibilidade da atividade',visibility),check,message,save);details.append(f);creation.append(details);
+  f.onsubmit=async e=>{e.preventDefault();if(busy||closed||!f.isConnected)return;try{const change=workTaskCreate(c.id,model,session,{planId:plan.value,assignedTo:person.value,title:name.value,description:desc.value,due:due.value,visibility:visibility.value,requiresEvidence:evidence.checked});busy=true;save.disabled=true;company.disabled=true;await request(change.path,{method:'POST',body:change.body});if(!closed)await load();}catch(e){if(f.isConnected)message.textContent=e.message;}finally{busy=false;company.disabled=false;save.disabled=false;}};
+ }
+ async function load(){
+  const g=++generation;controller?.abort();const ac=new AbortController();controller=ac;model=null;area.replaceChildren();creation.replaceChildren();
+  const c=current();if(!c){notice.textContent='Selecione uma empresa autorizada.';return;}
+  notice.textContent='Consultando planos e atividades…';const base='/api/workflow/startups/'+encodeURIComponent(c.id);
+  const results=await Promise.allSettled(['plans','people'].map(k=>request(base+'/'+k,{signal:ac.signal})));
+  if(closed||g!==generation)return;
+  model=workTaskModel(...results.map(x=>x.status==='fulfilled'?x.value:null));if(model.tasks===null)notice.textContent='Não foi possível consultar as atividades.';render();drawCreate();
+ }
+ actions.append(button('Atualizar',()=>{if(!busy)load();}),button('Fechar',()=>d.close()));
+ company.onchange=load;for(const el of [owner,status,query])el.oninput=render;
+ const cleanup=()=>{closed=true;generation++;controller?.abort();};
+ d.addEventListener('close',()=>{cleanup();window.removeEventListener('pagehide',cleanup);d.remove();document.getElementById('adtis-work-link')?.focus();},{once:true});window.addEventListener('pagehide',cleanup,{once:true});
+ d.append(title,intro,bar,notice,creation,area,actions);document.body.append(d);d.showModal();
+ request('/api/startups').then(data=>{if(closed)return;companies=list(data.items).filter(c=>analysisCan(session,'workflow.read',c.id));option(company,'','Selecione uma empresa');for(const c of companies)option(company,c.id,c.name||c.id);notice.textContent=companies.length?'Selecione uma empresa autorizada.':'Nenhuma empresa com atividades autorizadas.';}).catch(()=>{if(!closed)notice.textContent='Não foi possível carregar as empresas.';});
+}
 function openWorkCenter(){
  if(document.getElementById('adtis-work-center'))return;
  const d=document.createElement('dialog');d.id='adtis-work-center';d.setAttribute('aria-labelledby','adtis-work-title');
@@ -1342,6 +1429,7 @@ function openWorkCenter(){
   }
  };
  const refresh=button('Atualizar',async()=>{await load();});
+ if(session?.activeContext?.type==='INTERNAL'&&list(session.capabilities).some(c=>c.context==='INTERNAL'&&c.action==='workflow.read'))button('Tarefas individuais',()=>{d.close();openWorkTasks();});
  button('Fechar',()=>d.close());
  async function load(){
   refresh.disabled=true;loaded=false;summary.textContent='Consultando pendências no servidor…';body.replaceChildren();
