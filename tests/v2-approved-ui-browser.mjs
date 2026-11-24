@@ -63,6 +63,13 @@ try {
    await page.close();
   }
   assert.deepEqual(errors,[],'No uncaught exceptions in authenticated ZIP pages');
+  const adminPage=await context.newPage();
+  await adminPage.goto(ctx.origin+'/pages/administracao-avancada.html');
+  await adminPage.waitForFunction(()=>document.body.dataset.adminState==='ready');
+  await adminPage.getByText('Versão ativa: 1.',{exact:false}).waitFor();
+  await adminPage.getByRole('button',{name:'Simular',exact:true}).click();
+  await adminPage.getByText('Nota final: 60', {exact:false}).waitFor();
+  await adminPage.close();
   await context.close();
   const anonymous=await browser.newContext({viewport:{width:390,height:844}});
   const access=await anonymous.newPage();
@@ -118,6 +125,9 @@ try {
   const denied=await ctx.request('/workflow/startups/'+companyB+'/messages',{cookie:enterprise.cookie});
   assert.ok([403,404].includes(denied.response.status));
   assert.equal(await ep.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'portal fits mobile');
+  const deniedAdmin=await external.newPage();
+  await deniedAdmin.goto(ctx.origin+'/pages/administracao-avancada.html');
+  await deniedAdmin.waitForFunction(()=>document.body.dataset.adminState==='denied');
   await external.close();
   console.log('PASS_BROWSER_ENTERPRISE: context routing, company-scoped message, isolation, mobile');
   console.log('PASS_BROWSER_ACCESS: registration, encrypted queue, fragment, verification, pending approval, mobile');

@@ -1148,6 +1148,29 @@ function blockSyntheticWrites(){
   window.alert(m);
  },true);
 }
+
+function mountInternalControls(s){
+ const nav=document.getElementById('adtis-menu')||document.querySelector('.adtis-sidebar nav');
+ const actions=['methodology.manage','criteria.manage','audit.read','superadmin.manage','methodology.simulate'];
+ if(nav&&!document.getElementById('adtis-admin-link')&&list(s.capabilities).some(c=>actions.includes(c.action)&&c.context==='INTERNAL'&&c.scope?.type==='GLOBAL')){
+  const a=document.createElement('a');a.id='adtis-admin-link';a.className='adtis-nav-item';a.href='/pages/administracao-avancada.html';a.title='Administração avançada';a.setAttribute('aria-label',a.title);
+  a.innerHTML='<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/></svg><span class="adtis-nav-text">Administração</span>';nav.append(a);
+ }
+ const bell=document.querySelector('button[aria-label="Notificações"]');
+ if(bell&&!bell.dataset.realNotifications){bell.dataset.realNotifications='true';bell.addEventListener('click',async e=>{
+  e.preventDefault();e.stopImmediatePropagation();
+  if(document.getElementById('adtis-notification-dialog'))return;
+  const d=document.createElement('dialog');d.id='adtis-notification-dialog';d.setAttribute('aria-label','Notificações');d.style.cssText='width:min(540px,calc(100% - 24px));max-height:80vh;overflow:auto;border:1px solid #c5d9d0;border-radius:14px;padding:24px;color:#0d2925;background:#fff';
+  const title=document.createElement('h2');title.textContent='Notificações';const body=document.createElement('div');const close=document.createElement('button');close.type='button';close.textContent='Fechar';close.style.cssText='padding:10px 16px;margin-top:16px;background:#14574b;color:white;border:0;border-radius:8px;cursor:pointer';close.onclick=()=>d.close();d.append(title,body,close);d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();
+  async function render(){
+   body.textContent='Consultando o servidor...';
+   try{const data=await request('/api/notifications');body.replaceChildren();if(!list(data.items).length)body.textContent='Nenhuma notificação disponível.';
+    for(const item of list(data.items)){const row=document.createElement('section');row.style.cssText='padding:12px 0;border-bottom:1px solid #e1eae6';const p=document.createElement('p');p.textContent=String(item.kind||'Notificação')+' · '+(item.read_at?'Lida':'Não lida');row.append(p);if(!item.read_at){const b=document.createElement('button');b.textContent='Marcar como lida';b.onclick=async()=>{b.disabled=true;try{await request('/api/notifications/'+encodeURIComponent(item.id)+'/read',{method:'POST',body:{}});await render();}catch(err){p.textContent=err.message;b.disabled=false;}};row.append(b);}body.append(row);}
+   }catch(err){body.textContent=err.message||'Notificações indisponíveis.';}
+  }await render();
+ },true);}
+}
+
 async function start(reload){
  if(root&&String(location.hash||'').startsWith('#acesso/')){location.replace('/pages/acesso.html'+location.hash);return;}
  if(loading)return;loading=true;window.ADTIS_BRIDGE_STATUS='loading';
@@ -1199,7 +1222,7 @@ async function start(reload){
   document.getElementById('adtis-live-veil')?.remove();
   if(!companies.length && !root && section!=='people')emptyReal('Nenhuma empresa cadastrada neste ambiente.');
   blockSyntheticWrites();
-  if(root)label('PostgreSQL conectado · '+(s.actor.name||'Sessão autenticada'));
+  if(root){label('PostgreSQL conectado · '+(s.actor.name||'Sessão autenticada'));mountInternalControls(s);}
   window.ADTIS_BRIDGE_STATUS='ready';
  } catch(e){
   window.ADTIS_BRIDGE_STATUS='error';

@@ -254,6 +254,7 @@ export async function handleDisec({
     );
 
     shape(body, ["config", "notes"]);
+    if(actor.v2)await transaction(actor,c=>c.query("SELECT identity.require_permission($1,$2)",["methodology.simulate",null]));
 
     return reply(
       res,
