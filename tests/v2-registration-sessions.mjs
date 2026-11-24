@@ -377,22 +377,17 @@ try {
       return { status: r.status, data: await r.json() };
     });
   await login(rootPage, "lsnADMIN", "Synthetic-only-password-12345");
-  await rootPage
-    .getByRole("button", { name: "Gestão de pessoas", exact: true })
-    .click();
-  await rootPage
-    .getByRole("heading", { name: "Solicitações de cadastro", exact: true })
-    .waitFor();
+  await rootPage.getByRole("link", { name: "Gestão de Pessoas", exact: true }).click();
+  const peopleFrame = rootPage.frameLocator("#adtis-superadmin-frame");
+  await peopleFrame.getByRole("heading", { name: "Gestão de pessoas", exact: true }).waitFor();
   await login(userPage, email, recovered);
   assert.equal((await identity(rootPage)).data.actor.id, "lsnADMIN");
   assert.equal((await identity(userPage)).data.actor.id, uid);
   await rootPage.reload();
-  await rootPage
-    .getByRole("button", { name: "Gestão de pessoas", exact: true })
-    .waitFor();
+  await rootPage.getByRole("link", { name: "Gestão de Pessoas", exact: true }).waitFor();
   assert.equal((await identity(rootPage)).data.actor.id, "lsnADMIN");
   await userPage.getByRole("button", { name: "Sair", exact: true }).click();
-  await userPage.getByLabel("Usuário", { exact: true }).waitFor();
+  await userPage.getByLabel("Usuário ou e-mail", { exact: true }).waitFor();
   assert.equal((await identity(rootPage)).data.actor.id, "lsnADMIN");
   assert.equal((await identity(userPage)).status, 401);
   pass("BROWSER_TWO_TABS_RELOAD_AND_LOGOUT_PRESERVE_OTHER_ACCOUNT");
@@ -403,7 +398,7 @@ try {
     .getByRole("button", { name: /Superadmin sintético.*Abrir nesta aba/ })
     .click();
   await userPage
-    .getByRole("button", { name: "Gestão de pessoas", exact: true })
+    .getByRole("link", { name: "Gestão de Pessoas", exact: true })
     .waitFor();
   await userPage.getByText("Contas neste navegador", { exact: true }).click();
   await userPage
