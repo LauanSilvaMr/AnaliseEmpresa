@@ -106,7 +106,8 @@ export function captureIndicators({
 // The report is not a ranking: retain each stored evaluation, and compare
 // only consecutive published results of the same company and method version.
 export function historicalEvaluations(source){
- const sorted=source.filter(e=>e.evaluation_id).sort((a,b)=>String(a.published_at||a.created_at).localeCompare(String(b.published_at||b.created_at))||String(a.evaluation_id).localeCompare(String(b.evaluation_id)));
+ const instant=v=>{const ms=new Date(v).getTime();if(!Number.isFinite(ms))throw Error('INVALID_RANKING_DATE');return ms;};
+ const sorted=source.filter(e=>e.evaluation_id).sort((a,b)=>instant(a.published_at||a.created_at)-instant(b.published_at||b.created_at)||String(a.evaluation_id).localeCompare(String(b.evaluation_id)));
  const previous=new Map(),history=[];
  for(const e of sorted){
   const row=internalRanking([e])[0];
@@ -119,5 +120,5 @@ export function historicalEvaluations(source){
   }
   history.push(row);
  }
- return history.sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt))||String(b.evaluationId).localeCompare(String(a.evaluationId)));
+ return history.sort((a,b)=>instant(b.createdAt)-instant(a.createdAt)||String(b.evaluationId).localeCompare(String(a.evaluationId)));
 }

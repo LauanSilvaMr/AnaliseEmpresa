@@ -14,6 +14,13 @@ import { insist, DomainError } from "./domain.mjs";
 import { validateLegalIdentity } from "./legal-identity.mjs";
 const lookups = new Map();
 const attempts = new Map();
+let registryMinute=-1,registryCount=0,registryInflight=0;
+async function boundedRegistryBody(response){
+ const limit=256000;
+ if(!response.body?.getReader){const raw=await response.text();if(Buffer.byteLength(raw)>limit)throw Error('REGISTRY_RESPONSE_LIMIT');return raw;}
+ const reader=response.body.getReader(),chunks=[];let size=0;
+ try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>limit){await reader.cancel();throw Error('REGISTRY_RESPONSE_LIMIT');}chunks.push(Buffer.from(value));}return Buffer.concat(chunks).toString('utf8');}finally{reader.releaseLock();}
+}
 const fields = {
   legalName: 160,
   contactName: 100,
@@ -160,7 +167,8 @@ export const preTriage = evaluateTriage;
 export async function lookupCompany(document, actorId, fetcher = fetch) {
   const { document: cnpj } = validateLegalIdentity("CNPJ", document);
   const minute = Math.floor(Date.now() / 60000);
-  if (attempts.size > 2000) attempts.clear();
+  for(const [id,v] of attempts)if(v.minute!==minute)attempts.delete(id);
+  insist(attempts.has(actorId)||attempts.size<2000,429,'REGISTRY_RATE_LIMIT','Limite de consultas atingido.');
   const prior = attempts.get(actorId);
   const count = prior?.minute === minute ? prior.count + 1 : 1;
   attempts.set(actorId, { minute, count });
@@ -176,8 +184,12 @@ export async function lookupCompany(document, actorId, fetcher = fetch) {
     "PROVIDER_UNSUPPORTED",
     "O provedor atual consulta apenas CNPJ numérico. O cadastro alfanumérico pode seguir para verificação manual.",
   );
+  if(registryMinute!==minute){registryMinute=minute;registryCount=0;}
+  insist(registryCount<60&&registryInflight<6,429,'REGISTRY_RATE_LIMIT','Fonte cadastral temporariamente ocupada.');
+  registryCount++;registryInflight++;
   let response;
   try {
+    try {
     response = await fetcher("https://brasilapi.com.br/api/cnpj/v1/" + cnpj, {
       signal: AbortSignal.timeout(6000),
       redirect: "error",
@@ -209,8 +221,7 @@ export async function lookupCompany(document, actorId, fetcher = fetch) {
   );
   let data;
   try {
-    const raw = await response.text();
-    if (raw.length > 256000) throw Error();
+    const raw = await boundedRegistryBody(response);
     data = JSON.parse(raw);
   } catch {
     throw new DomainError(
@@ -267,6 +278,7 @@ export async function lookupCompany(document, actorId, fetcher = fetch) {
     expires: Date.now() + 20 * 60 * 1000,
   });
   return { registry, lookupToken: token };
+  }finally{registryInflight--;}
 }
 // Valida token, prazo, usuário e documento antes de incorporar uma consulta externa ao cadastro.
 export function resolveLookup(token, identity, actorId) {
