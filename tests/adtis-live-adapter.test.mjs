@@ -680,3 +680,23 @@ test('real registration cards preserve UUIDs and distinguish email verification 
   assert.ok(!html.includes('data-request="NaN"'));
   assert.ok(!html.includes('data-request="223e4567-e89b-42d3-a456-426614174000"'));
 });
+
+test('shell synchronization rejects foreign messages and refreshes real panels without transferring records', async()=>{
+ const code=await readFile(new URL('../frontend/src/shell/scripts/sincronizar-paineis.js',import.meta.url),'utf8');
+ const ids=['adtis-ranking-frame','adtis-analises-frame','adtis-acompanhamento-frame','adtis-superadmin-frame'];
+ const sent=[],refreshed=[],frames=new Map(ids.map(id=>[id,{contentWindow:{ADTIS_LIVE:true,ADTIS_BRIDGE_STATUS:'ready',adtisApiReal:{refresh:()=>refreshed.push(id)},postMessage:(m,o)=>sent.push([m,o])}}]));
+ const listeners=new Map(),w={location:{origin:'https://adtis.invalid'},ADTIS_LIVE:true,ADTIS_BRIDGE_STATUS:'ready',addEventListener:(n,f)=>listeners.set(n,f)};
+ const d={getElementById:id=>frames.get(id),addEventListener(){}};
+ new Script(code).runInContext(createContext({window:w,document:d}));
+ const source=frames.get('adtis-analises-frame').contentWindow;
+ listeners.get('message')({origin:'https://foreign.invalid',source,data:{tipo:'adtis:ranking-startups',items:[{id:'foreign'}]}});
+ assert.equal(sent.length,0);assert.equal(refreshed.length,0);
+ listeners.get('message')({origin:w.location.origin,source,data:{tipo:'adtis:ranking-startups',items:[{id:'not-authoritative'}]}});
+ assert.equal(sent.length,0);
+ w.adtisAtualizarRanking();
+ assert.deepEqual(refreshed,['adtis-ranking-frame']);
+ w.adtisAtualizarAcompanhamento();
+ assert.deepEqual(refreshed,['adtis-ranking-frame','adtis-acompanhamento-frame']);
+ w.adtisAtualizarPessoas();
+ assert.deepEqual(refreshed,['adtis-ranking-frame','adtis-acompanhamento-frame','adtis-superadmin-frame']);
+});
