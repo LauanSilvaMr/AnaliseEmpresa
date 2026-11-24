@@ -21,7 +21,7 @@
       refreshTimer=null;var batch=sources;sources=new Set();
       if(!window.ADTIS_LIVE)return;
       // All records are retrieved from the server; no data is sent between panels.
-      if(!batch.has(window)||batch.size>1)window.adtisApiReal?.refresh();
+      window.adtisApiReal?.refresh();
       [frameRanking(),frameAnalises(),frameAcompanhamento(),framePessoas()].forEach(function(frame){
         if(frame&&(!batch.has(frame.contentWindow)||batch.size>1))refresh(frame);
       });

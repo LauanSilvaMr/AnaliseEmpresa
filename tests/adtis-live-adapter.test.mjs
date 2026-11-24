@@ -761,3 +761,18 @@ test('shell coalesces only same-origin messages from known live panels and reval
  assert.equal(timers.length,1);timers.shift()();
  assert.deepEqual(refreshed,['root',ids[0],ids[2],ids[3]]);
 });
+
+test('agenda projects real task and goal deadlines without considering completed or cancelled records overdue',()=>{
+ const {api}=bridge();
+ const data={items:[{id:'p',title:'Plano',state:'ACTIVE',tasks:[{id:'t',title:'Atividade',state:'DOING',due_at:'2026-11-21T12:00:00Z'},{id:'d',state:'DONE',due_at:'2026-11-21T12:00:00Z'}],goals:[{id:'g',title:'Meta',state:'ACTIVE',due_at:'2026-11-27T12:00:00Z'}],meetings:[{id:'m',state:'CANCELLED',starts_at:'2026-11-21T12:00:00Z'}]}]};
+ const items=api.institutionalRecords('agenda',data,Date.parse('2026-11-24T12:00:00Z'));
+ assert.equal(items.find(x=>x.id==='task:t').overdue,true);
+ assert.equal(items.find(x=>x.id==='task:d').overdue,false);
+ assert.equal(items.find(x=>x.id==='goal:g').status,'ACTIVE');
+ assert.equal(items.find(x=>x.id==='meeting:m').overdue,false);
+});
+test('work queue deduplicates by source company, type and identifier',()=>{
+ const {api}=bridge(),pending={id:'task',type:'TASK',label:'Atividade'};
+ const rows=api.workQueue([{id:'a',pendingItems:[pending,pending]},{id:'b',pendingItems:[pending]}],{});
+ assert.equal(rows.length,2);
+});

@@ -1406,8 +1406,8 @@ function workQueue(companies,snapshot,now=Date.now()){
  for(const c of list(companies)){
   if(!c?.id)continue;
   for(const p of list(c.pendingItems)){
-   if(!p?.id||!p.label||seen.has(p.id))continue;
-   seen.add(p.id);
+   if(!p?.id||!p.label)continue;
+   const key=JSON.stringify([c.id,p.type,p.id]);if(seen.has(key))continue;seen.add(key);
    const due=p.dueAt?Date.parse(p.dueAt):NaN;
    const deadline=!Number.isFinite(due)?'NONE':due<now?'OVERDUE':due<=now+2*86400000?'UPCOMING':'LATER';
    const href=analysisTypes.includes(p.type)&&analysisCan(snapshot,'evaluation.read',c.id)?'/pages/analises.html#empresa/'+encodeURIComponent(c.id):portfolioTypes.includes(p.type)&&analysisCan(snapshot,'workflow.read',c.id)?'/pages/acompanhamento-360.html#empresa/'+encodeURIComponent('CAD-'+c.id):null;
@@ -1666,6 +1666,14 @@ function institutionalRecords(mode,data,now=Date.now()){
     const when=stamp(m.starts_at);if(!m.id||!when)continue;
     records.push({id:'meeting:'+m.id,meetingId:m.id,planId:p.id,revision:m.revision,title:m.title||'Reunião',kind:m.kind==='MENTORING'?'Mentoria':'Reunião',when,end:stamp(m.ends_at),status:m.state,detail:m.mentor_name||'',overdue:m.state==='SCHEDULED'&&Date.parse(when)<now});
    }
+   for(const t of list(p.tasks)){
+    const when=stamp(t.due_at);if(!t.id||!when)continue;
+    records.push({id:'task:'+t.id,title:t.title||'Atividade',kind:'Prazo de atividade',when,status:t.state,detail:t.assigned_to?'Responsável: '+t.assigned_to:'',overdue:p.state==='ACTIVE'&&['OPEN','DOING','WAITING_EVIDENCE','REVIEW'].includes(t.state)&&Date.parse(when)<now});
+   }
+   for(const g of list(p.goals)){
+    const when=stamp(g.due_at);if(!g.id||!when)continue;
+    records.push({id:'goal:'+g.id,title:g.title||'Meta',kind:'Prazo de meta',when,status:g.state,detail:'Meta do plano '+(p.title||''),overdue:p.state==='ACTIVE'&&g.state==='ACTIVE'&&Date.parse(when)<now});
+   }
    const when=stamp(p.next_evaluation_at);
    if(p.id&&p.state==='ACTIVE'&&when)records.push({id:'plan:'+p.id,title:p.title||'Plano de desenvolvimento',kind:'Reavaliação',when,status:'SCHEDULED',detail:'Próxima avaliação prevista no plano',overdue:Date.parse(when)<now});
   }
@@ -1824,7 +1832,7 @@ async function openInstitutionalRecords(){
    finally{busy=false;save.disabled=false;company.disabled=false;area.disabled=false;}
   };
  }
- const labels={SCHEDULED:'Agendada',COMPLETED:'Realizada',CANCELLED:'Cancelada',REQUESTED:'Solicitado',SENT:'Recebido',REVIEWING:'Em análise',APPROVED:'Validado',REJECTED:'Recusado',CORRECTION:'Correção solicitada',UNLINKED:'Desvinculado'};
+ const labels={...taskLabels,...goalLabels,SCHEDULED:'Agendada',COMPLETED:'Concluída',CANCELLED:'Cancelada',REQUESTED:'Solicitado',SENT:'Recebido',REVIEWING:'Em análise',APPROVED:'Validado',REJECTED:'Recusado',CORRECTION:'Correção solicitada',UNLINKED:'Desvinculado'};
  const fmt=v=>v?new Date(v).toLocaleString('pt-BR',{timeZone:'America/Fortaleza'}):'Sem prazo';
  function render(){
   if(!loaded)return;
@@ -1867,7 +1875,7 @@ async function openInstitutionalRecords(){
   for(const c of companies.filter(c=>institutionalAccess(session,area.value,c.id)))opt(company,c.id,c.name||'Empresa');
   if([...company.options].some(o=>o.value===previous))company.value=previous;
   month.disabled=area.value!=='agenda';state.replaceChildren();opt(state,'all','Todas');
-  for(const key of area.value==='agenda'?['SCHEDULED','COMPLETED','CANCELLED']:['REQUESTED','SENT','REVIEWING','APPROVED','REJECTED','CORRECTION','UNLINKED'])opt(state,key,labels[key]);
+  for(const key of area.value==='agenda'?['SCHEDULED','OPEN','DOING','WAITING_EVIDENCE','REVIEW','ACTIVE','DONE','COMPLETED','CANCELLED']:['REQUESTED','SENT','REVIEWING','APPROVED','REJECTED','CORRECTION','UNLINKED'])opt(state,key,labels[key]);
   load();
  }
  button('Atualizar',()=>{if(!busy)load();});button('Fechar',()=>d.close());area.onchange=()=>{day='';configure();};company.onchange=()=>{day='';load();};

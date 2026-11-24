@@ -36,3 +36,13 @@ test('message refresh serializes reads, pauses hidden tabs and stops on authoriz
 });
 
 test('mensagem não confirmada reutiliza chave até mudança de texto ou confirmação',()=>{const ck=(ok,msg)=>assert.ok(ok,msg);(create=>{let n=0;const state=create(()=>String(++n));ck(state.keyFor('a')==='1','first');ck(state.keyFor('a')==='1','retry');ck(state.keyFor('b')==='2','changed body');state.confirm();ck(state.keyFor('b')==='3','after confirmation');})(createMessageAttempt);});
+
+import {portalNotificationTab,accountDownload} from '../frontend/src/portal/portal.js';
+test('portal notification destinations are authorized for the selected company and downloads carry its selected account',()=>{
+ const s={activeContext:{type:'ENTERPRISE',startupId:'a'},capabilities:[{action:'enterprise.document.read',context:'ENTERPRISE',scope:{type:'STARTUP',id:'a'}}]};
+ assert.equal(portalNotificationTab({kind:'document',startup_reference:'a'},s),'documents');
+ assert.equal(portalNotificationTab({kind:'document',startup_reference:'b'},s),null);
+ assert.equal(portalNotificationTab({kind:'result',startup_reference:'a'},s),null);
+ assert.equal(portalNotificationTab({kind:'account'},s),null);
+ assert.equal(accountDownload('file-id','slot'),'/api/files/file-id?account=slot');
+});
