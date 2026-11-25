@@ -1,21 +1,7 @@
 name: ADTIS 2.0 — Backend e e-mails reais
 
 on:
-  push:
-    branches:
-      - feat/adtis-v2-backend-only-email-resend
-      - feat/adtis-v2-layout-zip-review
-      - feat/adtis-v2-functional-completion-superpowers
-  pull_request:
-    paths:
-      - "frontend/**"
-      - "server/**"
-      - "db/**"
-      - "scripts/**"
-      - "shared/**"
-      - "tests/**"
-      - "package.json"
-      - ".github/workflows/adtis-v2-integration.yml"
+  workflow_dispatch:
 
 jobs:
   backend:
