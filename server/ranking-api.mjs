@@ -1,15 +1,23 @@
 import {transaction} from './repository.mjs';
-import {internalRanking,historicalEvaluations,publishedCompanyRanking} from '../shared/ranking.mjs';
+import {internalRanking,historicalEvaluations,publishedCompanyRanking,publishedPositionHistory} from '../shared/ranking.mjs';
 import {filterRanking,rankingSummary} from '../shared/ranking-filters.mjs';
 import {csvCell} from '../shared/csv-cell.mjs';
 import {DomainError} from './domain.mjs';
 import {workbook} from './xlsx-report.mjs';
 export async function handleRanking({path,req,res,actor,reply}) {
- if(!actor.v2||req.method!=='GET'||!['/api/v2/ranking','/api/v2/ranking/export','/api/v2/reports','/api/v2/reports/export','/api/v2/reports/xlsx'].includes(path))return false;
+ const positionHistory=path==='/api/v2/ranking/history';
+ if(!actor.v2||req.method!=='GET'||!['/api/v2/ranking','/api/v2/ranking/export','/api/v2/reports','/api/v2/reports/export','/api/v2/reports/xlsx'].includes(path)&&!positionHistory)return false;
  const filters=Object.fromEntries(new URL(req.url,'http://localhost').searchParams);
  const historical=filters.mode==='history'&&path.startsWith('/api/v2/reports');
  if(filters.mode&&filters.mode!=='current'&&(!historical||filters.mode!=='history'))throw new DomainError(422,'INVALID_FILTER','Modo de relatório inválido.');
  const all=await transaction(actor,async c=>(await c.query('SELECT identity.ranking_source($1) items',[path.startsWith('/api/v2/reports')?'reports.read':'ranking.read'])).rows[0].items);
+ if(positionHistory){
+  const startupId=filters.startupId?.toLowerCase();
+  if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(startupId??''))throw new DomainError(422,'INVALID_FILTER','Informe o identificador da empresa.');
+  if(!all.some(row=>row.startup_id===startupId))throw new DomainError(404,'NOT_FOUND','Empresa indisponível no ranking.');
+  reply(res,200,{items:publishedPositionHistory(all,startupId),source:'CURRENT_AUTHORIZED_PORTFOLIO'});
+  return true;
+ }
  let items;try{items=filterRanking(historical?historicalEvaluations(all):path.startsWith('/api/v2/ranking')?publishedCompanyRanking(all):internalRanking(all),filters);}catch(e){throw new DomainError(422,'INVALID_FILTER',e.message);}
  if(path.endsWith('/export')||path.endsWith('/xlsx')){
   const columns=['Posição','Startup','Setor','Cidade','Versão','Nota','Estado','Trilha','Avaliação','Criação','Aprovação','Publicação','Maturidade','Alinhamento','Prontidão'];

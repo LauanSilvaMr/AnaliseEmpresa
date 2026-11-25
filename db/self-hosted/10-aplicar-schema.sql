@@ -484,6 +484,14 @@ SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='059_enterprise
 \ir ../059_enterprise_evaluation_stage.sql
 \endif
 \endif
+SELECT 60 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='060_institution_settings') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../060_institution_settings.sql
+\endif
+\endif
 RESET ROLE;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA adtis TO app_api;

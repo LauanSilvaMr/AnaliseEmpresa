@@ -4,6 +4,8 @@
 
 A referência oficial era `feat/adtis-v2-functional-completion-superpowers` no commit `faf5b01`. A cópia inicialmente disponível estava em `4176eeb`. A revisão foi feita em uma cópia isolada da branch oficial. O catálogo da base tinha 58 migrações. Esta entrega acrescenta `059_enterprise_evaluation_stage.sql`. A homologação parte das migrações 001–013, provisiona o Super Administrador de teste e continua até a 059.
 
+A continuação parte do commit local `f44ce53` e acrescenta `060_institution_settings.sql`. A migração registra versões da configuração institucional, restringe a escrita ao Super Administrador com autenticação recente e retorna ao Portal apenas o nome e o e-mail de atendimento, dentro do contexto empresarial autorizado.
+
 A Visão Geral ainda exibia conversões, faixas e minigráficos estáticos em sessão autenticada. O formulário manual anunciava CNPJ opcional, mas exigia CNPJ ao enviar. O hash do painel podia continuar visível durante a revalidação após logout. O teste de reavaliação também esperava a troca do ranking antes de uma segunda publicação, em desacordo com a regra vigente. O instalador por `psql` aplicava somente até 039 e o Portal não recebia a etapa da avaliação manual.
 
 ## Alterações
@@ -18,22 +20,30 @@ A Visão Geral ainda exibia conversões, faixas e minigráficos estáticos em se
 - Os instaladores por Node e por `psql` usam o mesmo conjunto de migrações até 059, incluindo atualização e reaplicação.
 - A imagem de hospedagem inclui health check e o executável ClamAV. O guia descreve TLS, volume privado, atualização de assinaturas, migração, e-mail, restauração e rollback.
 
+## Continuação
+
+- O cadastro inicial aceita uma referência documental pela interface. A API aceita até dez por cadastro e grava cada uma como recebida. Após o cadastro, o operador autorizado pode atribuir a análise, solicitar documentos e emitir convites individuais para representantes da mesma empresa. Os convites usam verificação e aprovação pelos fluxos de identidade existentes.
+- A Central distingue devolução de uma avaliação concluída ainda sem publicação e reavaliação de um resultado publicado. A devolução autorizada gera um rascunho com os critérios da versão original e preserva o registro concluído. A administração pode autorizar ou recusar a solicitação.
+- O Ranking e o Acompanhamento 360 exibem posições reconstruídas com as publicações da carteira atualmente autorizada. A ordem usa a nota, a versão e os mesmos critérios de desempate do ranking atual. A reconstrução usa empresas atualmente visíveis e, portanto, pode refletir mudanças posteriores de acesso ou arquivamento. A evolução por critério compara avaliações da mesma versão e preserva a diferença entre nota zero e valor ausente.
+- O Portal exibe a recomendação armazenada na publicação DISEC e a orientação da revisão documental nos estados de correção e recusa. Os estados são restritos aos documentos da empresa selecionada. A Visão Geral compara os meses correspondentes de duas janelas quando há observações publicadas.
+- A Gestão de Pessoas apresenta quatro perfis oficiais. Representante e colaborador são vínculos do perfil empresarial e mantêm as permissões próprias de cada vínculo. Na Administração Avançada, o Super Administrador configura o nome e o e-mail de atendimento exibidos no Portal. A mudança é versionada e vinculada ao responsável.
+
 ## Matriz
 
 | Fase | Estado | Evidência e limite |
 | --- | --- | --- |
 | 28.9.1 Auditoria | Concluído e validado | GitHub, histórico local, migrações, contratos de sessão e dados conferidos. |
 | 28.9.2 Navegação | Concluído e validado | Navegação principal em sessão autenticada, acesso direto por perfil e revogação testados. Módulos retirados preservados para regressão em ambiente isolado. |
-| 28.9.3 Cadastro | Parcialmente implementado | Cadastro manual com CPF ou CNPJ, duplicidade, dados tecnológicos e edição auditada. Ainda há lacunas no cadastro inicial de múltiplos representantes, documentos e paginação de todas as consultas. |
-| 28.9.4 Central de Análises | Parcialmente implementado | Triagem, atribuição, critérios, aprovação, publicação e reavaliação exercitados. Há uma ação para solicitar complementos pelo fluxo de documentos. A cobertura das ações de devolução e complementação no navegador ainda é parcial. |
+| 28.9.3 Cadastro | Concluído e validado | Cadastro, duplicidade, referência documental, convites, solicitação de arquivo e edição auditada. Os painéis de carteira e ranking paginam a apresentação da lista autorizada. |
+| 28.9.4 Central de Análises | Concluído e validado | Triagem, atribuição, critérios, aprovação, publicação, solicitação de complemento e devolução para correção. |
 | 28.9.5 DISEC | Concluído e validado | Pesos 40/40/20 e cortes em 60 preservados. Testes de pendência, escala, entrevista, publicação e versões. |
-| 28.9.6 Ranking Geral | Parcialmente implementado | Ranking publicado por versão, busca, comparação, filtros e variação entre publicações. Série histórica de posições permanece pendente. |
-| 28.9.7 Acompanhamento 360 | Parcialmente implementado | Perfil sem avaliação, leitura autorizada, histórico de publicações e eventos de cadastro. Classificação, pesos, notas e evidências vêm da versão registrada. Falta consolidar evolução por critério e histórico de posição. |
-| 28.9.8 Visão Geral | Parcialmente implementado | Contagens e distribuição reais, médias dos pilares e dos resultados, estados vazios e atividades registradas. As séries de cadastro e publicação usam datas persistidas. Comparações entre períodos sem observações ficam indisponíveis. |
-| 28.9.9 Gestão de Pessoas | Parcialmente implementado | Cadastro, aprovação, sessão, recuperação e revogação cobertos. A taxonomia de atribuições internas ainda distingue representante e colaborador, apesar de ambos pertencerem ao Portal. |
-| 28.9.10 Portal Empresarial | Parcialmente implementado | Acesso isolado por vínculo, perfil, etapa atual, documentos, pedidos complementares e histórico publicado. A cobertura de ponta a ponta dos estados de atendimento e das recomendações no navegador ainda é parcial. |
-| 28.9.11 Administração Avançada | Parcialmente implementado | Interface existente, simulação e criação de versão validadas. Configurações institucionais e monitoramento operacional precisam de validação adicional. |
-| 28.9.12 Frontend | Parcialmente implementado | Layout versionado preservado, gráficos estáticos da Visão Geral condicionados à prévia e controles revisados nos fluxos testados. Auditoria completa de acessibilidade e de controles legados pendente. |
+| 28.9.6 Ranking Geral | Concluído e validado | Ranking por versão, busca, filtros, variação de nota e histórico de posições reconstruído a partir da carteira autorizada. |
+| 28.9.7 Acompanhamento 360 | Concluído e validado | Perfil sem avaliação, histórico de publicações, notas versionadas, evolução por critério e posições reconstruídas. |
+| 28.9.8 Visão Geral | Concluído e validado | Indicadores reais, estados vazios, datas persistidas e comparação de períodos com observações. |
+| 28.9.9 Gestão de Pessoas | Concluído e validado | Quatro rótulos de perfil, permissões por vínculo, aprovação, recuperação e revogação. |
+| 28.9.10 Portal Empresarial | Concluído e validado | Etapa atual, resultados e recomendações publicados, documentos e instruções em caso de devolução. |
+| 28.9.11 Administração Avançada | Concluído e validado | Metodologia, simulação e versões, diagnóstico de integrações e configuração institucional versionada. |
+| 28.9.12 Frontend | Parcialmente implementado | Auditoria das telas prioritárias e correções de contraste, nomes acessíveis, foco, teclado, controles e alvos de toque. A conformidade integral depende de validação assistiva adicional. |
 | 28.9.13 Segurança e dados | Parcialmente implementado | Migrações, RLS, escopo de contas, concorrência e revogação cobertos em PostgreSQL descartável. Instalação persistente real não foi acessada. |
 | 28.9.14 Nuvem | Parcialmente implementado | Imagem de produção compilada e executada localmente com PostgreSQL por TLS, sessão segura, health check e armazenamento privado. A homologação em provedor, com domínio, banco gerenciado, volume e e-mail externo, está pendente. |
 | 28.9.15 Homologação integral | Parcialmente implementado | Cenários locais e evidências abaixo. Os itens pendentes da missão permanecem em aberto. |
@@ -76,6 +86,14 @@ As capturas foram feitas com a aplicação autenticada. Foram usados registros s
 ## Limites de implantação
 
 O build local usou a CA do proxy no BuildKit. A imagem executou como usuário `node` e atingiu o estado `healthy`. O teste confirmou `tlsVerified: true` em PostgreSQL 18.7, resposta HTTP 200 em `/api/auth/login`, sessão `Secure` e `HttpOnly`, diretório privado `0700` e executável ClamAV 1.4.6. A verificação do scanner com assinaturas operacionais, o armazenamento persistente, o e-mail externo e a validação no provedor estão pendentes. [Evidência do contêiner local](evidencias-homologacao-adtis/fase28-9/container-local.json)
+
+## Evidências da continuação
+
+- A suíte local de homologação cobriu 199 testes unitários, os seis grupos de testes em PostgreSQL 18 e a jornada completa até o reinício. O navegador verificou a devolução para correção, as referências e os dois convites do cadastro, a paginação da carteira, a orientação documental e a recomendação DISEC no Portal. [Execução local](evidencias-homologacao-adtis/fase28-9/continuidade/homologacao-local.json)
+- A atualização de 059 para 060 preservou as contas e sessões usadas no ensaio. A comparação dos instaladores Node e psql verificou 2.351 objetos, políticas e permissões. [Paridade dos instaladores](evidencias-homologacao-adtis/fase28-9/continuidade/instaladores-paridade.json)
+- O axe reportou 87 ocorrências iniciais e zero na última varredura dos dez estados examinados. Os testes manuais verificaram foco, Escape e reflow a 320 px. A verificação com leitor de tela permanece pendente. [Acessibilidade](evidencias-homologacao-adtis/fase28-9/continuidade/acessibilidade.json)
+- A imagem executou com PostgreSQL por TLS, sessão segura e health check saudável. O ClamAV rejeitou a assinatura sintética e aceitou o arquivo limpo, que permaneceu no volume após recriar o contêiner. Os testes usaram recursos locais descartáveis. [Contêiner e armazenamento](evidencias-homologacao-adtis/fase28-9/continuidade/container-local.json)
+- Capturas autenticadas da continuação. [Evolução por critério](evidencias-homologacao-adtis/fase28-9/continuidade/acompanhamento-360-evolucao.png) · [Recomendação no Portal](evidencias-homologacao-adtis/fase28-9/continuidade/portal-recomendacao-publicada.png) · [Configuração institucional](evidencias-homologacao-adtis/fase28-9/continuidade/administracao-configuracao-institucional.png)
 
 ## Operação
 

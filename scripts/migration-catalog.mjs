@@ -58,5 +58,6 @@ export const migrationNames = [
   "057_opportunity_references",
   "058_scoped_opportunity_search",
   "059_enterprise_evaluation_stage",
+  "060_institution_settings",
 ];
 export const latestMigration = migrationNames.length;

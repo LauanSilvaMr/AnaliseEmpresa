@@ -27,3 +27,20 @@ test('diagnóstico publicado usa a classificação e justificativa do snapshot',
  assert.match(result,/Classificação registrada na versão/);
  assert.doesNotMatch(result,/Converter/);
 });
+test('evolução por critério compara apenas publicações da mesma versão e preserva nota zero',()=>{
+ const start=source.indexOf('function criterionEvolution(');
+ assert.ok(start>=0,'função de evolução por critério indisponível');
+ const calculate=new Function(source.slice(start,source.indexOf('\nfunction ',start+1))+'\nreturn criterionEvolution;')();
+ const criteria=(score)=>[{id:'team',name:'Equipe',score},{id:'tech',name:'Tecnologia',score:null}];
+ const result=calculate([
+   {id:'a',version:'DISEC v1',status:'Publicada',publishedAt:'2026-01-01',criteria:criteria(0)},
+   {id:'b',version:'DISEC v1',status:'Publicada',publishedAt:'2026-01-03',criteria:criteria(80)},
+   {id:'c',version:'DISEC v2',status:'Publicada',publishedAt:'2026-01-05',criteria:criteria(100)},
+   {id:'d',version:'DISEC v1',status:'Em análise',publishedAt:'2026-01-09',criteria:criteria(36)},
+ ]);
+ assert.equal(result.length,1);
+ assert.equal(result[0].version,'DISEC v1');
+ assert.deepEqual(result[0].criteria.map(({id,values,delta})=>({id,values,delta})),[
+   {id:'team',values:[0,80],delta:80},
+ ]);
+});

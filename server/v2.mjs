@@ -70,6 +70,21 @@ export async function handleV2({
   if (await handleFiles({path,req,res,actor,requestId,reply,services})) return true;
   if (await handleOperations({path,req,res,actor,requestId,reply,bodyOf})) return true;
   const read = (fn) => transaction(actor, fn);
+  if(path==='/api/v2/institution'&&req.method==='GET'){
+    reply(res,200,await read(async c=>(await c.query('SELECT workflow.institution_settings_view(NULL) data')).rows[0].data));
+    return true;
+  }
+  if(path==='/api/v2/institution'&&req.method==='POST'){
+    const body=await bodyOf(req);
+    shape(body,['revision','name','supportEmail']);
+    insist(Number.isInteger(body.revision)&&body.revision>=0,422,'INVALID_REVISION','Atualize a configuração institucional.');
+    const name=text(body.name,'Nome da instituição',120,2);
+    const email=body.supportEmail===null||body.supportEmail===''?null:text(body.supportEmail,'E-mail de atendimento',120);
+    insist(email===null||/^[a-z0-9._+%-]+@[a-z0-9.-]+\.[a-z0-9-]+$/i.test(email),422,'INVALID_EMAIL','Informe um e-mail de atendimento válido.');
+    const data=await read(async c=>(await c.query('SELECT workflow.save_institution_settings($1,$2,$3,$4) data',[body.revision,name,email,requestId])).rows[0].data);
+    reply(res,200,data);
+    return true;
+  }
   if (path === "/api/auth/reauthenticate" && req.method === "POST") {
     const b = await bodyOf(req);
     shape(b, ["password"]);
@@ -324,6 +339,17 @@ export async function handleV2({
         const filters=documentFilters(req.url),offset=filters.offset;
         if(filters.cursor){insist(can('enterprise.document.read'),403,'FORBIDDEN','Acesso documental não autorizado.');await requireDocumentCursor(c,id,filters.cursor);}
         const documentRows=can("enterprise.document.read")?(await c.query("SELECT d.id,d.title,d.reason,d.state,d.due_at,d.revision,d.document_version,d.previous_document_id,EXISTS(SELECT 1 FROM workflow.document_request successor WHERE successor.previous_document_id=d.id AND successor.state='APPROVED') superseded,to_char(d.valid_until,'YYYY-MM-DD') validity_date,CASE WHEN d.valid_until IS NULL THEN 'UNKNOWN' WHEN d.valid_until < (now() AT TIME ZONE 'America/Fortaleza')::date THEN 'EXPIRED' WHEN d.valid_until <= (now() AT TIME ZONE 'America/Fortaleza')::date + 30 THEN 'EXPIRING' ELSE 'VALID' END validity_status,coalesce((SELECT jsonb_agg(jsonb_build_object('id',a.id,'name',a.name,'size',a.size,'created_at',a.created_at) ORDER BY a.created_at DESC,a.id) FROM captacao.attachment a WHERE a.document_request_id=d.id AND a.state='CLEAN'),'[]'::jsonb) evidence FROM workflow.document_request d WHERE d.startup_id=$1"+documentWhere('d')+" ORDER BY d.created_at DESC,d.id DESC LIMIT 101 OFFSET $2",[id,offset,filters.cursor,filters.state,filters.q])).rows:[];
+        const returned = documentRows.slice(0,100).filter(doc=>['CORRECTION','REJECTED'].includes(doc.state));
+        if(returned.length){
+          const decisions=(await c.query(`SELECT DISTINCT ON (target) target,next_state,reason
+            FROM workflow.state_event WHERE startup_id=$1 AND kind='document' AND target=ANY($2::uuid[])
+            ORDER BY target,id DESC`,[id,returned.map(doc=>doc.id)])).rows;
+          const latest=new Map(decisions.map(decision=>[decision.target,decision]));
+          for(const doc of returned){
+            const decision=latest.get(doc.id);
+            if(decision?.next_state===doc.state)doc.reviewFeedback=decision.reason;
+          }
+        }
         return {
           company,
           profileRevision: can("enterprise.profile.read") ? (await c.query("SELECT profile_revision FROM adtis.startup WHERE id=$1",[id])).rows[0]?.profile_revision : null,
@@ -345,6 +371,7 @@ export async function handleV2({
           evaluationStage: can("enterprise.results.read")
             ? (await c.query("SELECT workflow.enterprise_evaluation_stage($1) stage",[id])).rows[0].stage
             : null,
+          institution: (await c.query("SELECT workflow.institution_settings_view($1) data",[id])).rows[0].data,
           results: can("enterprise.results.read") ? (await c.query("SELECT id,snapshot,published_at FROM workflow.result_release WHERE startup_id=$1 ORDER BY published_at DESC,id DESC",[id])).rows : [],
           members: can("enterprise.collaborator.manage") ? (await c.query("SELECT identity.company_members($1) data",[id])).rows[0].data : [],
           documents: documentRows.slice(0,100),

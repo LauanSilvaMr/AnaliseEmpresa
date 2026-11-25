@@ -398,6 +398,29 @@ function applyOverview(companies,metrics,ranked){
  if(!update()){let times=0;const timer=setInterval(()=>{if(update()||++times>70)clearInterval(timer)},100);}
  // The original wizard calls the live API directly instead of synthetic iframe registration.
  window.adtisCriarStartupReal=async v=>request('/api/startups',{method:'POST',body:startupPayload(v)});
+ window.adtisConcluirCadastroReal=showRegistrationNextSteps;
+}
+function showRegistrationNextSteps(created,draft){
+ const region=document.getElementById('adtis-registration-completion');
+ if(!region||!session||!identityUuid.test(created?.id)||!identityUuid.test(created?.analysisId))return;
+ const startupId=created.id,can=action=>analysisCan(session,action,startupId);
+ const analysis={id:created.analysisId,startup_id:startupId,state:'EM_TRIAGEM'};
+ region.className='card';
+ region.innerHTML='<h2 class="h2">Empresa cadastrada</h2><p class="sub">'+esc(draft.nome)+'</p>'+
+  '<div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px">'+
+  (can('startup.read')?'<a class="adtis-wizard-btn soft" href="/pages/acompanhamento-360.html#empresa/'+encodeURIComponent(startupId)+'">Abrir cadastro no Acompanhamento</a>':'')+
+  (can('invitation.create')?'<button class="adtis-wizard-btn soft" type="button" data-next="invite">Convidar representante</button>':'')+
+  (can('document.request')&&can('document.read')?'<button class="adtis-wizard-btn soft" type="button" data-next="document">Solicitar documento</button>':'')+
+  (can('role.grant')?'<button class="adtis-wizard-btn soft" type="button" data-next="assign">Atribuir analista</button>':'')+
+  '<button class="adtis-wizard-btn ghost" type="button" data-next="close">Concluir</button></div>';
+ region.onclick=event=>{
+  const action=event.target.closest('button[data-next]')?.dataset.next;
+  if(action==='close'){region.hidden=true;region.replaceChildren();return;}
+  if(action==='invite'&&can('invitation.create'))identityForm(null,{startupId,name:draft.nome,contact:draft.contato,email:draft.email});
+  if(action==='document'&&can('document.request')&&can('document.read'))openAnalysisRecordAction(analysis,'documentRequest');
+  if(action==='assign'&&can('role.grant'))analysisAssign({realId:startupId,analysisId:analysis.id,n:draft.nome,assignedTo:session.actor?.id});
+ };
+ region.hidden=false;
 }
 function startupPayload(v){
 
@@ -423,6 +446,10 @@ function startupPayload(v){
     ...(summary?{summaryMode:'DESCRIBED'}:{summaryMode:'OMITTED'})
    }
   };
+  if(v.evidence?.length){
+   if(v.evidence.some(row=>row.title.length<3||row.reference.length<3))throw Error('Informe o título e a origem da referência documental.');
+   payload.evidence=v.evidence;
+  }
   if(cnpj&&v.lookupToken)payload.lookupToken=v.lookupToken;
   return payload;
 }
@@ -573,12 +600,15 @@ async function openTriage(company){
 function revisionOperations(company,history,revisions,snapshot){
  const can=a=>analysisCan(snapshot,a,company.realId),out=[];
  if(!can('evaluation.read')||!Array.isArray(revisions))return out;
- const completed=list(history?.items).find(r=>r.analysis_id===company.analysisId&&r.completed_at&&r.result?.complete===true);
- if(completed&&can('evaluation.reopen')&&!revisions.some(r=>r.original_id===completed.id&&['REQUESTED','AUTHORIZED'].includes(r.state)))out.push({key:'revision:new',label:'Solicitar reavaliação DISEC',originalId:completed.id});
+ const evaluations=list(history?.items);
+ const completed=evaluations.find(r=>r.analysis_id===company.analysisId&&r.completed_at&&r.result?.complete===true);
+ if(completed&&can('evaluation.reopen')&&!revisions.some(r=>r.original_id===completed.id&&['REQUESTED','AUTHORIZED'].includes(r.state)))out.push({key:'revision:new',label:completed.published_at?'Solicitar reavaliação DISEC':'Solicitar devolução para correção',originalId:completed.id});
  if(can('evaluation.approve'))for(const r of revisions){
   if(!r.id||!Number.isInteger(r.revision))continue;
-  if(r.state==='REQUESTED')for(const state of ['AUTHORIZED','REJECTED'])out.push({key:'revision:'+r.id+':'+state,label:(state==='AUTHORIZED'?'Autorizar':'Recusar')+' reavaliação · '+date(r.created_at),row:r,state});
-  if(r.state==='AUTHORIZED'&&list(history?.items).some(e=>e.id===r.replacement_id&&e.completed_at&&e.approved_at))out.push({key:'revision:'+r.id+':COMPLETED',label:'Encerrar reavaliação aprovada · '+date(r.created_at),row:r,state:'COMPLETED'});
+  const original=evaluations.find(e=>e.id===r.original_id);
+  const subject=original&&!original.published_at?'devolução para correção':'reavaliação';
+  if(r.state==='REQUESTED')for(const state of ['AUTHORIZED','REJECTED'])out.push({key:'revision:'+r.id+':'+state,label:(state==='AUTHORIZED'?'Autorizar ':'Recusar ')+subject+' · '+date(r.created_at),row:r,state});
+  if(r.state==='AUTHORIZED'&&evaluations.some(e=>e.id===r.replacement_id&&e.completed_at&&e.approved_at))out.push({key:'revision:'+r.id+':COMPLETED',label:'Encerrar '+subject+' · '+date(r.created_at),row:r,state:'COMPLETED'});
  }
  return out;
 }
@@ -721,7 +751,8 @@ function applyRanking(companies,rows){
 }
 
 const identityCatalog=[["startup.read","INTERNAL","STARTUP",false],["startup.create","INTERNAL","STARTUP",false],["evaluation.create","INTERNAL","STARTUP",false],["evaluation.read","INTERNAL","STARTUP",false],["evaluation.triage","INTERNAL","STARTUP",false],["evaluation.edit","INTERNAL","STARTUP",false],["evaluation.flag","INTERNAL","STARTUP",false],["evaluation.comment","INTERNAL","STARTUP",false],["evaluation.disec.edit","INTERNAL","STARTUP",false],["evaluation.submit_review","INTERNAL","STARTUP",false],["evaluation.review","INTERNAL","STARTUP",false],["evaluation.reopen","INTERNAL","STARTUP",false],["ranking.read","INTERNAL","STARTUP",false],["reports.read","INTERNAL","STARTUP",false],["retention.read","INTERNAL","STARTUP",false],["retention.archive","INTERNAL","STARTUP",false],["retention.delete","INTERNAL","STARTUP",false],["retention.restore","INTERNAL","STARTUP",false],["workflow.read","INTERNAL","STARTUP",false],["workflow.manage","INTERNAL","STARTUP",false],["document.read","INTERNAL","STARTUP",false],["document.request","INTERNAL","STARTUP",false],["document.review","INTERNAL","STARTUP",false],["startup.analysis.create","INTERNAL","GLOBAL",false],["registry.lookup","INTERNAL","STARTUP",false],["criteria.read","INTERNAL","STARTUP",false],["methodology.read","INTERNAL","STARTUP",false],["methodology.simulate","INTERNAL","GLOBAL",false],["evaluation.approve","INTERNAL","STARTUP",true],["retention.purge","INTERNAL","STARTUP",true],["criteria.manage","INTERNAL","GLOBAL",true],["methodology.manage","INTERNAL","GLOBAL",true],["audit.export","INTERNAL","GLOBAL",true],["audit.read","INTERNAL","GLOBAL",false],["environment.read","INTERNAL","GLOBAL",false],["account.read","INTERNAL","GLOBAL",false],["team.manage","INTERNAL","GLOBAL",false],["account.status","INTERNAL","STARTUP",true],["account.sessions.revoke","INTERNAL","STARTUP",true],["invitation.create","INTERNAL","STARTUP",true],["invitation.resend","INTERNAL","STARTUP",true],["invitation.revoke","INTERNAL","STARTUP",true],["role.grant","INTERNAL","STARTUP",true],["role.revoke","INTERNAL","STARTUP",true],["membership.manage","INTERNAL","STARTUP",true],["enterprise.profile.read","ENTERPRISE","STARTUP",false],["enterprise.profile.write","ENTERPRISE","STARTUP",false],["enterprise.document.read","ENTERPRISE","STARTUP",false],["enterprise.document.write","ENTERPRISE","STARTUP",false],["enterprise.workflow.read","ENTERPRISE","STARTUP",false],["enterprise.workflow.write","ENTERPRISE","STARTUP",false],["enterprise.results.read","ENTERPRISE","STARTUP",false],["enterprise.collaborator.manage","ENTERPRISE","STARTUP",true],["evaluation.publish","INTERNAL","STARTUP",true],["enterprise.evaluation.request","ENTERPRISE","STARTUP",false],["enterprise.meeting.schedule","ENTERPRISE","STARTUP",false],["startup.profile.write","INTERNAL","STARTUP",false],["enterprise.fields.read","ENTERPRISE","STARTUP",false],["enterprise.fields.write","ENTERPRISE","STARTUP",false],["account.recovery.request","INTERNAL","GLOBAL",true]];
-const identityRoles={ANALISTA:'Analista Geral',ADMIN_DELEGADO:'Administrador',GESTOR_STARTUP:'Usuário Empresa/Startup',COLABORADOR:'Usuário Empresa/Startup (colaborador)'};
+const identityRoles={ANALISTA:'Analista Geral',ADMIN_DELEGADO:'Administrador',GESTOR_STARTUP:'Usuário Empresa/Startup',COLABORADOR:'Usuário Empresa/Startup'};
+const enterpriseRelationships={GESTOR_STARTUP:'Representante',COLABORADOR:'Colaborador'};
 const identityUuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const identityEnd=v=>v==='infinity'?Infinity:Date.parse(v);
 let identityCompanies=[],identityInvitations=[],identityInvitationAccess=false,peopleInitialized=false;
@@ -816,25 +847,25 @@ function identityDialog(title,html,onSubmit,caption='Confirmar no servidor',refr
  };
  dlg.showModal();return dlg;
 }
-function identityForm(person){
+function identityForm(person,company){
  const invite=!person;
  if(!session)return;
  if(person?.id==='lsnADMIN'){toast('A conta original do Superadmin é protegida.');return;}
- const draft=invite&&typeof data==='function'?data():{};
+ const draft=company?{nome:company.contact,email:company.email}:invite&&typeof data==='function'?data():{};
  const roleMap={analista:'ANALISTA',admin:'ADMIN_DELEGADO',gestor:'GESTOR_STARTUP',colaborador:'COLABORADOR'};
- const role=roleMap[draft.perfil]||'ANALISTA';
+ const role=company?'GESTOR_STARTUP':roleMap[draft.perfil]||'ANALISTA';
  const team=typeof TEAMS!=='undefined'?TEAMS.find(t=>t.name===draft.equipe&&t.active):null;
  const info='<p style="color:#4a625d;margin:0">Selecione as permissões oficiais. As escolhas demonstrativas anteriores não serão convertidas automaticamente. '+(invite?'A conta exige aprovação administrativa após a verificação. MFA por aplicativo e inatividade não são configurados por este formulário.':'Esta operação acrescenta uma atribuição; não revoga as anteriores.')+'</p>';
  const html=info+(invite?identityField('Nome completo',identityInput('fullName',draft.nome||''))+identityField('E-mail',identityInput('login',draft.email||'','email')):'<p>Conta: <strong>'+esc(person.name)+'</strong></p>')+
- identityField('Perfil',identitySelect('role',Object.entries(identityRoles).map(([v,l])=>identityOption(v,l,v===role)).join('')))+
- identityField('Empresa do escopo',identitySelect('startupId',identityOption('','ADTIS — contexto interno global')+identityCompanies.map(c=>identityOption(c.id,c.name)).join('')))+
+ identityField('Perfil e vínculo',identitySelect('role',Object.entries(identityRoles).filter(([v])=>!company||Object.hasOwn(enterpriseRelationships,v)).map(([v,l])=>identityOption(v,enterpriseRelationships[v]?l+' · '+enterpriseRelationships[v]:l,v===role)).join('')))+
+ (company?'<p>Empresa: <strong>'+esc(company.name)+'</strong></p>'+identityInput('startupId',company.startupId,'hidden'):identityField('Empresa do escopo',identitySelect('startupId',identityOption('','ADTIS — contexto interno global')+identityCompanies.map(c=>identityOption(c.id,c.name)).join(''))))+
  identityField('Validade do acesso',identityInput('expiresAt',draft.fim||'','date'))+
  '<fieldset style="border:1px solid #e1eae6;padding:12px;border-radius:9px"><legend>Permissões oficiais delegáveis</legend><div data-identity-rights style="max-height:210px;overflow:auto;display:grid;gap:6px"></div></fieldset>'+
  (invite?identityField('Equipe',identitySelect('teamId',identityOption('','Sem equipe')+list(typeof TEAMS!=='undefined'?TEAMS:[]).filter(t=>t.active).map(t=>identityOption(t.id,t.name,t.id===team?.id)).join('')))+
  identityField('Validade do convite',identitySelect('invitationHours',[[24,'24 horas'],[48,'48 horas'],[72,'3 dias'],[168,'7 dias'],[336,'14 dias']].map(([h,l])=>identityOption(h,l,h===24)).join('')))+
  identityField('Justificativa administrativa',identityInput('reason',draft.motivo||''))+
  '<details><summary>Palavra-chave adicional (opcional)</summary>'+identityField('Palavra-chave',identityInput('phrase','','password',false))+identityField('Confirmação',identityInput('confirmation','','password',false))+'</details>':'')+identityPassword();
- const dlg=identityDialog(invite?'Emitir convite real':'Conceder permissões reais',html,async values=>{
+ const dlg=identityDialog(company?'Convidar representante da empresa':invite?'Emitir convite real':'Conceder permissões reais',html,async values=>{
   const args=Object.fromEntries(values.entries());args.actions=values.getAll('actions');
   args.expiresAt=args.expiresAt?args.expiresAt+'T23:59:59-03:00':'';
   args.userId=person?.id;
@@ -842,7 +873,8 @@ function identityForm(person){
   await identityReauth(args.password);
   const result=await request(invite?'/api/identity/invitations':'/api/identity/grants',{method:'POST',body});
   if(invite&&result.queued!==true)throw Error('O servidor não confirmou o enfileiramento.');
-  toast(invite?'Convite registrado na fila. A entrega depende do serviço de e-mail.':'Concessão registrada no servidor.');
+  const message=invite?'Convite registrado na fila. A entrega depende do serviço de e-mail.':'Concessão registrada no servidor.';
+  if(company)label(message);else toast(message);
  },invite?'Enviar convite':'Conceder acesso');
  const form=dlg.querySelector('form'),rights=form.querySelector('[data-identity-rights]');
  function draw(){
@@ -1159,11 +1191,13 @@ async function loadCompanyRelationship(){
  const selected=company(),generation=++selectedGeneration;
  if(!selected?._real||!selected.realId)return;
  const base='/api/workflow/startups/'+encodeURIComponent(selected.realId);
- const [messages,opportunities,engagement,plans,docs,timeline,people,history,profile]=await Promise.all([
+ const [messages,opportunities,engagement,plans,docs,timeline,people,history,profile,rankHistory]=await Promise.all([
   optional(base+'/messages'),optional(base+'/opportunities'),optional(base+'/engagement'),
   optional(base+'/plans'),optional(base+'/documents'),optional(base+'/timeline'),optional(base+'/people'),
   selected.analysisId?optional(analysisPath(selected.analysisId)):null,
-  optional('/api/enterprise/startups/'+encodeURIComponent(selected.realId)+'/profile')
+  optional('/api/enterprise/startups/'+encodeURIComponent(selected.realId)+'/profile'),
+  analysisCan(session,'ranking.read',selected.realId)
+   ?optional('/api/v2/ranking/history?startupId='+encodeURIComponent(selected.realId)).catch(()=>null):null,
  ]);
  if(generation!==selectedGeneration||company()!==selected)return;
  selected.messages=list(messages?.items).map(m=>({
@@ -1202,6 +1236,7 @@ async function loadCompanyRelationship(){
   }
  }
  selected._profileRead=Boolean(profile);
+ selected._rankHistory=rankHistory?.items??null;
  if(typeof renderDetail==='function')renderDetail();else if(typeof renderTab==='function')renderTab();
 }
 async function refreshSelected(){
@@ -2045,6 +2080,7 @@ async function openInstitutionalRecords(){
   else if(record){const choice=add('state','Decisão documental','select');for(const v of allowed)opt(choice,v,docLabels[v]);if(allowed.includes('APPROVED')){const validity=add('validUntil','Validade do documento (opcional)','input','date');const sync=()=>{validity.disabled=choice.value!=='APPROVED';validity.parentElement.hidden=validity.disabled;if(validity.disabled)validity.value='';};choice.onchange=sync;sync();}}
   else{const title=add('title','Título do documento','input','text');title.required=true;title.maxLength=200;add('due','Prazo de envio (opcional)','input','date');}
   const reason=add('reason',renew?'Motivo da renovação':record?'Justificativa da decisão':'Motivo da solicitação','textarea');reason.required=true;reason.minLength=8;reason.maxLength=2000;reason.rows=3;
+  if(allowed.includes('CORRECTION')||allowed.includes('REJECTED'))f.append(node('p','O motivo de devolução ou recusa fica disponível à empresa no Portal.'));
   const message=node('p');message.setAttribute('role','alert');const save=node('button',renew?'Solicitar renovação':record?'Registrar decisão':'Solicitar no servidor');save.type='submit';save.style.cssText='justify-self:start;padding:10px 16px;background:#14574b;color:white;border:0;border-radius:8px;font:inherit';
   f.append(message,save,control('Cancelar edição',()=>{if(!busy){editor.replaceChildren();if(analysisCan(session,'document.request',companyId))editor.append(control('Solicitar documento',()=>documentEditor()));}}));editor.append(f);
   f.onsubmit=async e=>{e.preventDefault();if(busy||!active())return;

@@ -43,7 +43,7 @@ if(typeof document!=='undefined'){
    const weights=node('p','Pesos institucionais: Maturidade 40% · Alinhamento 40% · Prontidão 20%. Cortes vigentes: '+draft.thresholds.maturity+' / '+draft.thresholds.alignment+'.');editor.append(weights);
    for(const [key,title] of Object.entries(pill)){
     const group=node('section',undefined,'panel');group.append(node('h3',title));const all=draft.criteria.filter(c=>c.pillar===key);
-    for(const c of all){const row=node('div',undefined,'item'),grid=node('div',undefined,'field-grid');const n=input(c.name),w=input(c.weight,'number');w.min='0.01';w.max='100';w.step='0.01';const guidance=node('textarea');guidance.value=c.guidance||'';guidance.maxLength=2000;const required=node('input');required.type='checkbox';required.checked=c.required;required.style.width='auto';for(const el of [n,w,guidance,required])el.disabled=readonly;n.oninput=()=>c.name=n.value;w.oninput=()=>c.weight=w.value===''?NaN:Number(w.value);guidance.oninput=()=>c.guidance=guidance.value;required.onchange=()=>c.required=required.checked;row.append(node('p',c.id,'meta'));grid.append(label('Critério',n),label('Peso interno (%)',w),label('Orientação',guidance),label('Obrigatório',required));row.append(grid);if(!readonly&&all.length>1)row.append(button('Remover critério',()=>{draft.criteria=draft.criteria.filter(x=>x.id!==c.id);draw(false);}));group.append(row);}
+    for(const c of all){const row=node('div',undefined,'item'),grid=node('div',undefined,'field-grid');const n=input(c.name),w=input(c.weight,'number');w.min='0.01';w.max='100';w.step='0.01';const guidance=node('textarea');guidance.value=c.guidance||'';guidance.maxLength=2000;const required=node('input');required.type='checkbox';required.checked=c.required;required.style.cssText='width:24px;height:24px;justify-self:start';for(const el of [n,w,guidance,required])el.disabled=readonly;n.oninput=()=>c.name=n.value;w.oninput=()=>c.weight=w.value===''?NaN:Number(w.value);guidance.oninput=()=>c.guidance=guidance.value;required.onchange=()=>c.required=required.checked;row.append(node('p',c.id,'meta'));grid.append(label('Critério',n),label('Peso interno (%)',w),label('Orientação',guidance),label('Obrigatório',required));row.append(grid);if(!readonly&&all.length>1)row.append(button('Remover critério',()=>{draft.criteria=draft.criteria.filter(x=>x.id!==c.id);draw(false);}));group.append(row);}
     if(!readonly)group.append(button('Adicionar critério',()=>{let index=1;while(draft.criteria.some(c=>c.id===key+'_'+index))index++;draft.criteria.push({id:key+'_'+index,pillar:key,name:'Novo critério',weight:1,guidance:'',required:true});draw(false);}));editor.append(group);
    }
    const routes=node('section',undefined,'panel');routes.append(node('h3','Encaminhamentos'));for(const key of ['Converter','Desenvolver','Conectar','Nutrir']){const area=node('textarea');area.value=draft.routes[key];area.maxLength=1000;area.disabled=readonly;area.oninput=()=>draft.routes[key]=area.value;routes.append(label(key,area));}editor.append(routes);
@@ -102,8 +102,32 @@ if(typeof document!=='undefined'){
   const submit=node('button','Consultar CEP');submit.type='submit';form.append(label('CEP',cep),submit,result);lookup.append(form);
   form.onsubmit=async e=>{e.preventDefault();submit.disabled=true;result.textContent='Consultando endereço…';try{const d=await api('/api/registry/cep',{cep:cep.value});if(gen!==generation)return;result.replaceChildren(node('p',[d.street,d.neighborhood,d.city,d.state,d.postalCode].filter(Boolean).join(' · ')),node('p','Fonte: ViaCEP. Confira os dados antes de utilizar no cadastro. Nenhuma alteração foi gravada.'));}catch(e){result.textContent=e.message;}finally{submit.disabled=false;}};
  }}
- async function render(){generation++;content.replaceChildren();for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false');try{await ({methods,audit,health,reports})[tab]();}catch(e){notify(e.message,true);}}
- async function load(){session=await api('/api/session');const destination=internalDestination(session);if(destination){location.replace(destination);return;}if(!['methodology.manage','criteria.manage','audit.read','superadmin.manage','methodology.simulate'].some(can)&&!rows(session?.capabilities).some(c=>c.action==='reports.read'&&c.context==='INTERNAL')){content.replaceChildren(node('p','Acesso administrativo não autorizado.','panel'));document.body.dataset.adminState='denied';return;} $('identity').textContent=session.actor?.name||'Conta administrativa';const reportOnly=!['methodology.manage','criteria.manage','audit.read','superadmin.manage','methodology.simulate'].some(can);document.querySelector('[data-tab=reports]').hidden=!rows(session.capabilities).some(c=>c.action==='reports.read'&&c.context==='INTERNAL');if(reportOnly){tab='reports';for(const name of ['methods','audit','health'])document.querySelector('[data-tab='+name+']').hidden=true;}document.body.dataset.adminState='ready';await render();}
+ async function institution(){
+  const gen=generation,p=panel('Configuração institucional');
+  const data=await api('/api/v2/institution');if(gen!==generation)return;
+  p.append(node('p',data.revision?'Revisão '+data.revision:'Configuração inicial'));
+  const edit=can('superadmin.manage'),form=node('form'),grid=node('div',undefined,'field-grid');
+  const name=input(data.name),email=input(data.supportEmail,'email');email.required=false;
+  name.disabled=email.disabled=!edit;
+  grid.append(label('Nome da instituição',name),label('E-mail de atendimento no Portal',email));
+  form.append(grid);p.append(form);
+  if(!edit)return;
+  const password=input('','password'),save=node('button','Salvar configuração');
+  password.autocomplete='current-password';save.type='submit';
+  form.append(label('Confirme sua senha',password),save);
+  form.onsubmit=async event=>{
+   event.preventDefault();if(busy)return;
+   busy=true;save.disabled=true;notify('');
+   try{
+    await api('/api/auth/reauthenticate',{password:password.value});
+    await api('/api/v2/institution',{revision:data.revision,name:name.value,supportEmail:email.value.trim()||null});
+    notify('Configuração institucional salva.');await render();
+   }catch(error){notify(error.message,true);}
+   finally{busy=false;save.disabled=false;password.value='';}
+  };
+ }
+ async function render(){generation++;content.replaceChildren();for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false');try{await ({methods,audit,health,reports,institution})[tab]();}catch(e){notify(e.message,true);}}
+ async function load(){session=await api('/api/session');const destination=internalDestination(session);if(destination){location.replace(destination);return;}if(!['methodology.manage','criteria.manage','audit.read','superadmin.manage','methodology.simulate'].some(can)&&!rows(session?.capabilities).some(c=>c.action==='reports.read'&&c.context==='INTERNAL')){content.replaceChildren(node('p','Acesso administrativo não autorizado.','panel'));document.body.dataset.adminState='denied';return;} $('identity').textContent=session.actor?.name||'Conta administrativa';const reportOnly=!['methodology.manage','criteria.manage','audit.read','superadmin.manage','methodology.simulate'].some(can);document.querySelector('[data-tab=institution]').hidden=reportOnly||!can('environment.read');document.querySelector('[data-tab=reports]').hidden=!rows(session.capabilities).some(c=>c.action==='reports.read'&&c.context==='INTERNAL');if(reportOnly){tab='reports';for(const name of ['methods','audit','health'])document.querySelector('[data-tab='+name+']').hidden=true;}document.body.dataset.adminState='ready';await render();}
  for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>{if(document.body.dataset.adminState==='ready'&&!busy){tab=b.dataset.tab;notify('');render();}};
  $('reload').onclick=()=>{if(!busy)load().catch(e=>notify(e.message,true));};
  load().catch(e=>{document.body.dataset.adminState='error';notify(e.message,true);if(e.status===401)location.replace('/');});

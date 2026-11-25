@@ -117,6 +117,14 @@ const seta=(n)=>(n>=0?'↑ ':'↓ ')+Math.abs(n);
 const sm=(p)=>p.map((q,i)=>{if(!i)return 'M'+q[0].toFixed(1)+' '+q[1].toFixed(1);const a=p[i-1],d=(q[0]-a[0])/2;return 'C'+(a[0]+d).toFixed(1)+' '+a[1].toFixed(1)+' '+(q[0]-d).toFixed(1)+' '+q[1].toFixed(1)+' '+q[0].toFixed(1)+' '+q[1].toFixed(1);}).join('');
 const VAZIO={period:'6m',compare:true,hover:-1,resolvidas:[],dispensadas:[],aberto:'',regrasAbertas:false,regras:null,msg:''};
 
+function publicationWindow(rows, period, today=new Date()){
+ const ordinal=month=>(Number(month.slice(0,4))*12)+Number(month.slice(5,7));
+ const month=new Intl.DateTimeFormat('sv-SE',{year:'numeric',month:'2-digit',timeZone:'America/Fortaleza'}).format(today);
+ const current=ordinal(month);
+ const byMonth=new Map(rows.map(row=>[ordinal(row.mes),row]));
+ return rows.filter(row=>{const index=ordinal(row.mes);return index>current-period&&index<=current;})
+  .map(row=>({...row,anterior:byMonth.get(ordinal(row.mes)-period)?.media??null}));
+}
 class Component extends DCLogic {
 componentDidMount(){
   this._msg=(e)=>{const d=e&&e.data;if(!d||typeof d!=='object')return;if(d.tipo==='disec:dados')this.setState({dadosHost:d.dados});if(d.tipo==='disec:regras')this.setState({regrasHost:d.regras});};
@@ -146,7 +154,7 @@ const disp=Array.from(new Set(((dados.configuracao&&dados.configuracao.dispensad
 
 // ---------- período + evolução
 const per=S.period==='3m'?3:S.period==='12m'?12:6;
-const sl=(dados.serie||[]).slice(-per), N=sl.length||1;
+const sl=real?publicationWindow(dados.serie||[],per):(dados.serie||[]).slice(-per), N=sl.length||1;
 const all=[meta].concat(sl.map(p=>p.media),sl.map(p=>p.p25),sl.map(p=>p.p75),sl.map(p=>p.anterior)).filter(num);
 const lo=Math.floor((Math.min.apply(null,all)-4)/10)*10, hi=Math.ceil((Math.max.apply(null,all)+4)/10)*10;
 const Yp=(v)=>(hi-v)/(hi-lo), X=(i)=>(i+.5)/N*1000;
@@ -160,7 +168,7 @@ const grid=[];for(let v=lo;v<=hi;v+=10)grid.push({v,top:(Yp(v)*100).toFixed(2)})
 const first=sl.length?sl[0].media:0, lastM=sl.length?sl[last].media:0, lastA=sl.length&&num(sl[last].anterior)?sl[last].anterior:lastM;
 const periods=[{k:'3m',l:'3 meses'},{k:'6m',l:'6 meses'},{k:'12m',l:'12 meses'}].map(o=>{const on=S.period===o.k;return {l:o.l,on,fw:on?700:600,bg:on?'#fff':'transparent',fg:on?'#0d2925':'#4a625d',sh:on?'0 1px 3px rgba(13,41,37,.12)':'none',click:()=>set({period:o.k,hover:-1})};});
 const pts=sl.map((p,i)=>{const big=H===i||(H<0&&i===last);return {x:((i+.5)/N*100).toFixed(2),y:(Yp(p.media)*100).toFixed(2),v:p.media,size:big?15:10,m:big?-7.5:-5,bg:big?'#7fd4bd':'#0e3a34',glow:big?'0 0 0 6px rgba(127,212,189,.25)':'none',lop:big?1:0};});
-const cols=sl.map((p,i)=>({left:(i/N*100).toFixed(2),w:(100/N).toFixed(2),bg:H===i?'rgba(255,255,255,.07)':'transparent',enter:()=>set({hover:i}),leave:()=>set({hover:-1})}));
+const cols=sl.map((p,i)=>({left:(i/N*100).toFixed(2),w:(100/N).toFixed(2),bg:H===i?'rgba(255,255,255,.07)':'transparent',label:mesNome(p.mes)+' '+p.mes.slice(0,4)+', média '+p.media+(num(p.anterior)?', período anterior '+p.anterior:''),enter:()=>set({hover:i}),leave:()=>set({hover:-1})}));
 const hp=sl[hv]||{};
 const tip={show:H>=0&&H<sl.length,left:(fx*100).toFixed(2),tx:fx>.7?'-105%':fx<.3?'5%':'-50%',mes:mesNome(hp.mes),media:hp.media,gap:fmt((hp.media||0)-meta)+' da meta',faixa:hp.p25+' a '+hp.p75,ant:num(hp.anterior)?hp.anterior:'—'};
 const ev={nLabel:sl.length+(sl.length===1?' mês':' meses'),meta,line,band,area,ant:sl.length&&sl.every(p=>num(p.anterior))?sm(P(p=>p.anterior)):'',grid,metaTop:(Yp(meta)*100).toFixed(2),antOp:S.compare&&sl.length&&sl.every(p=>num(p.anterior))?1:0,growth:sl.length>1?fmt(lastM-first):'—',gapTxt:sl.length?fmt(lastM-meta):'—',gapColor:lastM<meta?'#f2c071':'#8fe3cc',growthColor:'#8fe3cc',vs:sl.length&&num(sl[last].anterior)?fmt(lastM-lastA):'—'};
@@ -212,7 +220,7 @@ const snapshot=[
   {label:'Média geral publicada',value:formatScore(ind.indiceGeral)}
 ];
 const monthly=rows=>(rows||[]).map(r=>({label:mesNome(r.mes)+' '+r.mes.slice(0,4),total:r.total}));
-const cadastros=monthly(dados.cadastrosMensais),publicacoes=monthly(dados.publicacoesMensais);
+const cadastros=monthly(dados.cadastrosMensais),publicacoes=monthly(real?publicationWindow(dados.publicacoesMensais||[],12):dados.publicacoesMensais);
 const scoreBands=(dados.faixas||[]).map(r=>({nome:r.nome,celulas:r.valores.map(valor=>({valor,bg:valor?'#cfe7df':'#f1f5f3'})),total:r.valores.reduce((sum,v)=>sum+v,0)}));
 const queue=ind.emAnalise||0;
 const hero={queueTitle:queue===0?'Nenhuma empresa na fila de análises':queue===1?'1 empresa na fila de análises':queue+' empresas na fila de análises',publicadas:ind.publicadas,total:st.valor,pct:st.valor?Math.round(ind.publicadas/st.valor*100):0,meta:ind.metaPublicadas??'—'};

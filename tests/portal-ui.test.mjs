@@ -61,10 +61,12 @@ test('portal overview uses only current authorized published classification and 
 
 test('Portal mostra a etapa autorizada e mantém o último resultado durante reavaliação',()=>{
  const id='company-1';
- const data={company:{id},evaluationStage:'IN_EVALUATION',results:[{id:'release',published_at:'2026-11-20T00:00:00Z',snapshot:{route:'Converter',score:60}}]};
+ const data={company:{id},evaluationStage:'IN_EVALUATION',results:[{id:'release',published_at:'2026-11-20T00:00:00Z',snapshot:{route:'Converter',score:60,recommendation:'Recomendação publicada da versão DISEC.'}}]};
  const session={activeContext:{type:'ENTERPRISE',startupId:id},capabilities:[{action:'enterprise.results.read',context:'ENTERPRISE',scope:{type:'STARTUP',id}}]};
  assert.equal(portalOverviewSummary(session,data).evaluationStage,'IN_EVALUATION');
  assert.equal(portalOverviewSummary(session,data).route,'Converter');
+ assert.equal(portalOverviewSummary(session,data).recommendation,'Recomendação publicada da versão DISEC.');
+ assert.equal(portalOverviewSummary({...session,capabilities:[]},data).recommendation,null);
  assert.equal(portalOverviewSummary({...session,capabilities:[]},data).evaluationStage,null);
  assert.equal(portalOverviewSummary(session,{...data,evaluationStage:'PRIVATE_INTERNAL_DETAIL'}).evaluationStage,null);
 });

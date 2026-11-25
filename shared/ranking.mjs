@@ -125,13 +125,24 @@ export function historicalEvaluations(source){
 
 // Official current company ranking: retain one published snapshot per company,
 // including during a new evaluation. Preliminary results remain administrative only.
+const stamp = value => {
+  const n = new Date(value).getTime();
+  if (!Number.isFinite(n)) throw Error("INVALID_RANKING_DATE");
+  return n;
+};
+const fractionalMicros = value => Number((String(value).match(/:\d\d\.(\d+)/)?.[1]??'').padEnd(6,'0').slice(3,6));
+const compareTime = (a,b) => stamp(a)-stamp(b) || fractionalMicros(a)-fractionalMicros(b);
+const tie = (a,b) => String(a.evaluation_id ?? "").localeCompare(String(b.evaluation_id ?? ""));
+const eligibleRelease = e => e.evaluation_id && e.published_at && e.approved_at &&
+  e.result?.complete === true && Number.isFinite(e.result.final) &&
+  e.result.final >= 0 && e.result.final <= 100;
+const releaseOrder = (a,b) => compareTime(a.published_at,b.published_at) ||
+  compareTime(a.created_at,b.created_at) || tie(a,b);
+const rankOrder = (a,b) => (b.score ?? -1)-(a.score ?? -1) ||
+  compareTime(a.createdAt,b.createdAt) ||
+  String(a.evaluationId ?? a.startupId).localeCompare(String(b.evaluationId ?? b.startupId));
+
 export function publishedCompanyRanking(source) {
-  const stamp = value => {
-    const n = new Date(value).getTime();
-    if (!Number.isFinite(n)) throw Error("INVALID_RANKING_DATE");
-    return n;
-  };
-  const tie = (a,b) => String(a.evaluation_id ?? "").localeCompare(String(b.evaluation_id ?? ""));
   const groups = new Map();
   for (const e of source) {
     if (!groups.has(e.startup_id)) groups.set(e.startup_id, []);
@@ -141,10 +152,7 @@ export function publishedCompanyRanking(source) {
   for (const evaluations of groups.values()) {
     const ordered = [...evaluations].sort((a,b) => stamp(b.created_at)-stamp(a.created_at) || tie(b,a));
     const latest = ordered[0];
-    const releases = ordered.filter(e => e.evaluation_id && e.published_at && e.approved_at &&
-      e.result?.complete === true && Number.isFinite(e.result.final) &&
-      e.result.final >= 0 && e.result.final <= 100)
-      .sort((a,b) => stamp(b.published_at)-stamp(a.published_at) || stamp(b.created_at)-stamp(a.created_at) || tie(b,a));
+    const releases = ordered.filter(eligibleRelease).sort((a,b) => releaseOrder(b,a));
     const published = releases[0];
     const current = internalRanking([latest])[0];
     const row = published ? internalRanking([published])[0] : current;
@@ -168,9 +176,7 @@ export function publishedCompanyRanking(source) {
   rows.sort((a,b) =>
     Number(b.resultStatus === "PUBLISHED")-Number(a.resultStatus === "PUBLISHED") ||
     (a.methodVersion ?? Infinity)-(b.methodVersion ?? Infinity) ||
-    (b.score ?? -1)-(a.score ?? -1) ||
-    stamp(a.createdAt)-stamp(b.createdAt) ||
-    String(a.evaluationId ?? a.startupId).localeCompare(String(b.evaluationId ?? b.startupId)));
+    rankOrder(a,b));
   const positions = new Map();
   for (const row of rows) {
     if (row.resultStatus !== "PUBLISHED") continue;
@@ -179,4 +185,43 @@ export function publishedCompanyRanking(source) {
     row.position=next;
   }
   return rows;
+}
+
+// Reconstruct the ranking from releases retained in the caller's current portfolio.
+export function publishedPositionHistory(source, startupId) {
+  const releases = source.filter(eligibleRelease).sort(releaseOrder);
+  const positions = [];
+  const current = new Map();
+  let position;
+  for (let first=0; first<releases.length;) {
+    const date = releases[first].published_at;
+    const replacements = new Map();
+    do {
+      const release = releases[first++];
+      if (!replacements.has(release.startup_id)) {
+        replacements.set(release.startup_id,current.get(release.startup_id));
+      }
+      current.set(release.startup_id, {
+        evaluationId:release.evaluation_id,
+        methodVersion:release.method_version,
+        createdAt:release.created_at,
+        score:release.result.final,
+      });
+    } while (first<releases.length && compareTime(releases[first].published_at,date)===0);
+    const target = current.get(startupId);
+    if (!target) continue;
+    const outranks = row => Number(Boolean(row) && row.methodVersion===target.methodVersion && rankOrder(row,target)<0);
+    if (replacements.has(startupId)) {
+      position = 1;
+      for (const row of current.values()) position += outranks(row);
+    } else {
+      for (const [id,previous] of replacements) position += outranks(current.get(id))-outranks(previous);
+    }
+    const previous = positions.at(-1);
+    if (previous?.evaluationId!==target.evaluationId || previous.position!==position) {
+      const {evaluationId,methodVersion,score} = target;
+      positions.push({date,evaluationId,methodVersion,score,position});
+    }
+  }
+  return positions.reverse();
 }

@@ -443,6 +443,9 @@ test('reavaliação exige escopo, avaliação concluída e evita solicitação d
  const session={activeContext:{type:'INTERNAL'},capabilities:['evaluation.read','evaluation.reopen'].map(action=>({action,context:'INTERNAL',scope:{type:'STARTUP',id:'s1'}}))};
  const keys=(revisions,snapshot=session)=>Array.from(api.revisionOperations(company,history,revisions,snapshot),x=>x.key);
  assert.deepEqual(keys([]),['revision:new']);
+ assert.equal(api.revisionOperations(company,history,[],session)[0].label,'Solicitar devolução para correção');
+ const published={items:[{...history.items[0],published_at:'2026-11-25'}]};
+ assert.equal(api.revisionOperations(company,published,[],session)[0].label,'Solicitar reavaliação DISEC');
  assert.deepEqual(keys([{original_id:'e1',state:'REQUESTED'}]),[]);
  assert.deepEqual(keys(null),[]);
  assert.deepEqual(keys([], {...session,capabilities:session.capabilities.map(c=>({...c,scope:{type:'STARTUP',id:'s2'}}))}),[]);

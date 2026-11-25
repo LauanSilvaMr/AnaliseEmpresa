@@ -27,6 +27,13 @@ test('overview does not invent missing notes, time variation or graph lines',()=
  assert.equal(v.ev.nLabel,'0 meses');assert.equal(v.ev.area,'');assert.equal(v.ev.band,'');
  assert.equal(v.ev.growth,'—');assert.equal(v.ev.vs,'—');
 });
+test('comparison uses the same calendar month in the preceding window',()=>{
+ const start=overview.indexOf('function publicationWindow(');
+ assert.ok(start>=0,'comparação por janela ainda indisponível');
+ const compute=new Function(overview.slice(start,overview.indexOf('\nclass Component',start+1))+'\nreturn publicationWindow;')();
+ const values=compute([{mes:'2026-06',media:10},{mes:'2026-08',media:0},{mes:'2026-09',media:50},{mes:'2026-11',media:75}],3,new Date('2026-11-15T12:00:00Z'));
+ assert.deepEqual(values.map(row=>[row.mes,row.anterior]),[['2026-09',10],['2026-11',0]]);
+});
 test('empty ranking shows zero real companies and finite percentages',()=>{
  const start=ranking.indexOf('function renderCharts()');
  const body=ranking.slice(start,ranking.indexOf('\nfunction ',start+1));

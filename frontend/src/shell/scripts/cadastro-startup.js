@@ -70,7 +70,7 @@ function nextStep(){if(!validStep(step))return;showStep(step+1)}
 function closeModal(force){if(pendente)return;var dialog=$('adtis-add-dialog');if(!dialog||!dialog.open)return;if(!force&&dirty&&!stored&&!window.confirm('Há alterações não salvas. Deseja sair sem salvar o rascunho?'))return;dialog.close();unlockBackground();resetForm()}
 function mountRegistry(){
  if(!window.ADTIS_LIVE)return;
- for(const id of ['adtis-new-vertical-wrap','adtis-new-technology-wrap']){const fieldWrap=$(id);if(fieldWrap)fieldWrap.hidden=false;}
+ for(const id of ['adtis-new-vertical-wrap','adtis-new-technology-wrap','adtis-evidence-intake']){const fieldWrap=$(id);if(fieldWrap)fieldWrap.hidden=false;}
  // The server assigns the initial analysis to the authenticated creator; demo identities and logo uploads are not supported here.
  var owner=$('adtis-new-owner');
  if(owner&&!owner.dataset.realSetup){owner.dataset.realSetup='true';var initial=document.createElement('option');initial.value='';initial.textContent='Responsável pelo cadastro (atribuição inicial)';owner.replaceChildren(initial);owner.disabled=true;}
@@ -284,12 +284,14 @@ function submit(){if(pendente)return;for(var i=0;i<3;i++){if(!validStep(i))retur
   var realButton=$('adtis-wizard-submit');
   if(realButton){realButton.disabled=true;realButton.textContent='Salvando no PostgreSQL...'}
   pendente=String(++contador);
-  window.adtisCriarStartupReal(buildStartup()).then(function(){
+  const draft=buildStartup(),title=field('adtis-evidence-title'),reference=field('adtis-evidence-source');
+  if(title||reference)draft.evidence=[{type:field('adtis-evidence-type'),title,reference}];
+  window.adtisCriarStartupReal(draft).then(function(created){
    pendente=null;
    if(realButton){realButton.disabled=false;realButton.textContent='Adicionar à fila'}
    removeDraft();dirty=false;stored=false;closeModal(true);
    announce('Startup cadastrada com sucesso no PostgreSQL.');
-   window.adtisApiReal.refresh();
+   void window.adtisApiReal.refresh().then(()=>window.adtisConcluirCadastroReal?.(created,draft));
   }).catch(function(ex){
    pendente=null;
    if(realButton){realButton.disabled=false;realButton.textContent='Adicionar à fila'}

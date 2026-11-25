@@ -485,7 +485,7 @@ export function createApp({
               );
 
             const evaluation = await disecEvaluationMetrics(c, months);
-            const publishedMonths = actor.v2 ? await publishedEvaluationMonths(c, months) : null;
+            const publishedMonths = actor.v2 ? await publishedEvaluationMonths(c, months * 2) : null;
 
             const pendingApprovals = list.filter(s => s.pendingItems.some(item => item.type === "APPROVAL")).length;
 

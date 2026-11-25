@@ -1963,6 +1963,8 @@ try {
       .find(row=>row.startupId===companyId);
     assert.equal(unranked?.position,null);
     assert.equal(unranked.score,null);
+    const rankHistory='/v2/ranking/history?startupId='+companyId;
+    assert.deepEqual((await req(rankHistory,{cookie:rootCookie,expected:200})).json.items,[]);
     assert.equal((await req("/metrics",{cookie:rootCookie,expected:200})).json.startups,draftPortfolio.length);
 
     const representative=await invite(rootSession,"manual-"+randomUUID()+"@example.invalid","GESTOR_STARTUP",
@@ -1976,6 +1978,7 @@ try {
       return view;
     };
     await portal("IN_TRIAGE");
+    await req(rankHistory,{cookie:representative.cookie,expected:403});
     const foreignDigest=createHash("sha256").update(manager.cookie.split("=")[1]).digest("hex");
     await assert.rejects(ctx.sql(manager.id,foreignDigest,c=>c.query(
       "SELECT workflow.enterprise_evaluation_stage($1)",[companyId]
@@ -2076,6 +2079,39 @@ try {
     const current=(await req("/v2/ranking",{cookie:rootCookie,expected:200})).json.items.find(r=>r.startupId===companyId);
     assert.equal(current?.evaluationId,updated.id);
     assert.equal(current.scoreDelta,20);
+    const rankRows=(await req(rankHistory,{cookie:rootCookie,expected:200})).json;
+    assert.equal(rankRows.source,'CURRENT_AUTHORIZED_PORTFOLIO');
+    assert.equal(rankRows.items[0].position,current.position);
+    assert.deepEqual(rankRows.items.map(row=>row.evaluationId),[updated.id,reviewed.id]);
+    const browser=await chromium.launch({headless:true});
+    try {
+      const page=await browser.newPage({viewport:{width:1280,height:900}});
+      await page.context().addCookies([{name:'adtis_session',value:rootCookie.split('=')[1],url:ctx.origin}]);
+      await page.goto(ctx.origin+'/pages/ranking-geral.html');
+      await page.waitForFunction(()=>window.ADTIS_BRIDGE_STATUS==='ready');
+      await page.getByRole('row').filter({hasText:'Empresa manual da homologação'}).locator('[data-open]').first().click();
+      await page.locator('[data-dtab=history]').click();
+      const positionRegion=page.locator('[data-position-history]');
+      await positionRegion.getByText('80 pontos',{exact:false}).waitFor();
+      await positionRegion.getByText('60 pontos',{exact:false}).waitFor();
+      await page.goto(ctx.origin+'/pages/acompanhamento-360.html#empresa/'+companyId);
+      await page.waitForFunction(()=>window.ADTIS_BRIDGE_STATUS==='ready');
+      await page.getByRole('heading',{name:'Resumo do acompanhamento'}).waitFor();
+      await page.locator('.neo-stat-disec[data-tab=avaliacoes]').click();
+      await page.getByRole('heading',{name:'Evolução por critério',exact:true}).waitFor();
+      await page.getByRole('heading',{name:'Histórico de posições',exact:true}).waitFor();
+      await page.getByRole('row').filter({hasText:'Tecnologia e produto'}).filter({hasText:'+1 pts'}).waitFor();
+      await page.screenshot({path:artifactPath('acompanhamento-360-evolucao.png'),animations:'disabled',fullPage:true});
+      const representativePage=await browser.newPage({viewport:{width:390,height:844}});
+      await representativePage.context().addCookies([{name:'adtis_session',value:representative.cookie.split('=')[1],url:ctx.origin}]);
+      await representativePage.goto(ctx.origin+'/pages/portal-empresa.html');
+      await representativePage.waitForFunction(()=>document.body.dataset.portalState==='ready');
+      await representativePage.getByRole('button',{name:'Resultados DISEC',exact:true}).click();
+      const recommendation=history[0].snapshot.recommendation;
+      assert.ok(recommendation);
+      await representativePage.getByText(recommendation,{exact:true}).first().waitFor();
+      await representativePage.screenshot({path:artifactPath('portal-recomendacao-publicada.png'),animations:'disabled',fullPage:true});
+    } finally {await browser.close();}
     manualJourney={companyId,representativeId:representative.id,evaluations:[updated.id,reviewed.id]};
   });
   await check("PUBLISHED_SNAPSHOTS_AND_COMPANY_PERSIST_AFTER_APPLICATION_RESTART",async()=>{

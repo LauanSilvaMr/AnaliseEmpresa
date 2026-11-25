@@ -142,6 +142,18 @@ try {
   await adminPage.getByRole('heading',{name:'Integrações e IA',exact:true}).waitFor();
   await adminPage.getByRole('heading',{name:'ViaCEP',exact:true}).waitFor();
   await adminPage.getByRole('heading',{name:'Assistente de IA',exact:true}).waitFor();
+  await adminPage.getByRole('button',{name:'Instituição',exact:true}).click();
+  await adminPage.getByLabel('Nome da instituição',{exact:true}).fill('Atendimento institucional sintético');
+  await adminPage.getByLabel('E-mail de atendimento no Portal',{exact:true}).fill('atendimento@example.invalid');
+  await adminPage.getByLabel('Confirme sua senha',{exact:true}).fill('Synthetic-only-password-12345');
+  await adminPage.getByRole('button',{name:'Salvar configuração',exact:true}).click();
+  await adminPage.getByRole('status').filter({hasText:'Configuração institucional salva.'}).waitFor();
+  await adminPage.reload();
+  await adminPage.waitForFunction(()=>document.body.dataset.adminState==='ready');
+  await adminPage.getByRole('button',{name:'Instituição',exact:true}).click();
+  assert.equal(await adminPage.getByLabel('E-mail de atendimento no Portal',{exact:true}).inputValue(),'atendimento@example.invalid');
+  await adminPage.screenshot({path:artifactPath('administracao-configuracao-institucional.png'),animations:'disabled'});
+  console.log('PASS_BROWSER_INSTITUTION: saved settings survive reload');
   await adminPage.close();
   await context.close();
   const anonymous=await browser.newContext({viewport:{width:390,height:844}});
@@ -205,6 +217,7 @@ try {
   console.log('PASS_PROFILE_SCOPE: delegated account read, analyst company read and denied elevation');
   const docId=randomUUID(),planId=randomUUID(),taskId=randomUUID();
   await ctx.root.query("INSERT INTO workflow.document_request(id,startup_id,startup_reference,title,reason,state,requested_by) VALUES($1,$2,$2,'Documento sintético','Comprovação solicitada','CORRECTION','lsnADMIN')",[docId,companyA]);
+  await ctx.root.query("INSERT INTO workflow.state_event(kind,target,startup_id,startup_reference,previous_state,next_state,reason,actor_id) VALUES('document',$1,$2,$2,'REVIEWING','CORRECTION','A página de identificação precisa estar legível.','lsnADMIN')",[docId,companyA]);
   await ctx.root.query("INSERT INTO workflow.plan(id,startup_id,startup_reference,title,route,reason,owner_id) VALUES($1,$2,$2,'Plano sintético','Desenvolver','Plano de teste isolado','lsnADMIN')",[planId,companyA]);
   await ctx.root.query("INSERT INTO workflow.task(id,plan_id,title,assigned_to,visibility,requires_evidence) VALUES($1,$2,'Atividade sem evidência','portal-browser-test','ENTERPRISE',false)",[taskId,planId]);
   const recordsContext=await browser.newContext({viewport:{width:1440,height:900}});
@@ -343,6 +356,8 @@ try {
   await ep.goto(ctx.origin+'/pages/gestao-pessoas.html');
   await ep.waitForURL('**/pages/portal-empresa.html');
   await ep.waitForFunction(()=>document.body.dataset.portalState==='ready');
+  await ep.getByRole('link',{name:'atendimento@example.invalid',exact:true}).waitFor();
+  await ctx.request('/v2/institution',{cookie:enterprise.cookie,expected:403});
   assert.equal(await ep.getByRole('heading', { name: 'Gestão de pessoas', exact: true }).count(), 0);
   assert.deepEqual(restrictedRequests, []);
   ep.off('request', collectRestricted);
@@ -467,6 +482,7 @@ try {
   assert.equal(await ep.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'portal fits mobile');
   await ep.waitForFunction(()=>!document.querySelector('[data-tab=documents]').disabled);
   await ep.getByRole('button',{name:'Documentos',exact:true}).click();
+  await ep.getByText('A página de identificação precisa estar legível.',{exact:false}).waitFor();
   await ep.getByLabel('Selecionar evidência').setInputFiles({name:'comprovante.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.7\nSynthetic document')});
   await ep.getByRole('button',{name:'Enviar arquivo',exact:true}).click();
   await ep.getByRole('link',{name:'comprovante.pdf'}).waitFor();
@@ -855,6 +871,13 @@ try {
   await comment.getByRole('button',{name:'Confirmar no servidor'}).click();
   await comment.waitFor({state:'hidden'});
   assert.ok((await ctx.request(analysisPath,{cookie,expected:200})).json.comments.some(c=>c.body==='Comentário sintético registrado no navegador'));
+  const complement=await selectOperation('documentRequest','Solicitar complemento à empresa');
+  await complement.getByLabel('Título da solicitação').fill('Evidência sintética solicitada na Central');
+  await complement.getByLabel('Informação ou documento necessário').fill('Anexe uma demonstração do produto descrito.');
+  await complement.getByRole('button',{name:'Enviar solicitação',exact:true}).click();
+  await complement.waitFor({state:'hidden'});
+  const documents=(await ctx.request('/workflow/startups/'+created.id+'/documents',{cookie,expected:200})).json.items;
+  assert.ok(documents.some(d=>d.title==='Evidência sintética solicitada na Central'&&d.analysis_id===created.analysisId));
   const flag=await selectOperation('flag','Registrar alerta');
   await flag.locator('[name=title]').fill('Alerta sintético de auditoria');
   await flag.locator('[name=severity]').selectOption('ALTO');
@@ -870,7 +893,36 @@ try {
   assert.equal((await ctx.request(analysisPath,{cookie,expected:200})).json.flags.find(f=>f.id===pending.id).resolved,true);
   const externalDenied=await ctx.request(analysisPath,{cookie:enterprise.cookie});
   assert.ok([403,404].includes(externalDenied.response.status));
-  console.log('PASS_BROWSER_ANALYSIS_OPERATIONS: onboarding, comment, flag creation, resolution and external denial');
+  const disec='/disec'+analysisPath;
+  const method=(await ctx.request(disec,{cookie,expected:200})).json.methods[0];
+  const initial=(await ctx.request(disec,{cookie,method:'POST',expected:200,body:{action:'create',methodVersion:method.version}})).json.items[0];
+  const completed=(await ctx.request(disec,{cookie,method:'POST',expected:200,body:{
+    action:'complete',id:initial.id,revision:initial.revision,payload:{...initial.payload,
+      scores:initial.payload.scores.map(criterion=>({...criterion,value:3,justification:'Critério sintético conferido',evidence:'Evidência de homologação isolada'})),
+      primaryVertical:'V4',verticalReason:'Classificação da solução sintética na entrevista',interviewDate:'2026-11-21',participants:'Equipe de homologação e representante',
+    },
+  }})).json.items[0];
+  const correction=await selectOperation('revision:new','Solicitar devolução para correção');
+  await correction.locator('[name=reason]').fill('Atualizar evidências do critério tecnológico');
+  central.once('dialog',dialog=>dialog.accept());
+  await correction.getByRole('button',{name:'Confirmar no servidor'}).click();
+  await correction.waitFor({state:'hidden'});
+  const revisionPath='/workflow/startups/'+created.id+'/revisions';
+  const activeRequest=(await ctx.request(revisionPath,{cookie,expected:200})).json.items.find(item=>item.original_id===completed.id);
+  assert.equal(activeRequest?.state,'REQUESTED');
+  const decision=await openOperationalAnalysis();
+  await decision.locator('[name=operation]').selectOption('revision:'+activeRequest.id+':AUTHORIZED');
+  await decision.getByRole('button',{name:'Continuar',exact:true}).click();
+  const authorization=central.getByRole('dialog',{name:/Autorizar devolução para correção/});
+  await authorization.locator('[name=reason]').fill('Devolução autorizada para complementar a evidência');
+  await authorization.getByLabel('Confirme sua senha administrativa').fill('Synthetic-only-password-12345');
+  central.once('dialog',dialog=>dialog.accept());
+  await authorization.getByRole('button',{name:'Confirmar no servidor'}).click();
+  await authorization.waitFor({state:'hidden'});
+  const reread=(await ctx.request(disec,{cookie,expected:200})).json.items;
+  assert.ok(reread.find(item=>item.id===completed.id)?.completed_at);
+  assert.ok(reread.some(item=>item.supersedes===completed.id&&item.completed_at===null));
+  console.log('PASS_BROWSER_ANALYSIS_OPERATIONS: onboarding, complement request, flags, audited correction and external denial');
   await internal.close();
   console.log('PASS_BROWSER_INDIVIDUAL_REPORT: exact company filter and authenticated CEP validation');
   console.log('PASS_BROWSER_REPORTS: authorized filters, CSV, external denial');

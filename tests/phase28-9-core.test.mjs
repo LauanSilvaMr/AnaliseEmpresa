@@ -68,3 +68,34 @@ test("ranking compares consecutive publications only within the current methodol
   assert.equal(company.scoreDelta,5);
   assert.equal(rows.find(row=>row.startupId==="b").scoreDelta,null);
 });
+
+test("position history uses the latest release of each visible company at each publication date",async()=>{
+  const {publishedPositionHistory}=await import("../shared/ranking.mjs");
+  assert.equal(typeof publishedPositionHistory,"function");
+  const source=[
+    published("a","a1",60),
+    published("b","b1",70,{published_at:"2026-01-04"}),
+    record("c","c1",99,{approved_at:"2026-01-02"}),
+    published("b","b2",80,{method_version:2,published_at:"2026-01-05"}),
+    published("a","a2",0,{method_version:2,published_at:"2026-01-06"}),
+    published("c","c2",0,{method_version:2,published_at:"2026-01-06",created_at:"2025-12-31"}),
+  ];
+  const results=publishedPositionHistory(source,"a");
+  assert.deepEqual(results.map(({date,evaluationId,position,score})=>[date,evaluationId,position,score]),[
+    ["2026-01-06","a2",3,0],
+    ["2026-01-05","a1",1,60],
+    ["2026-01-04","a1",2,60],
+    ["2026-01-03","a1",1,60],
+  ]);
+  assert.deepEqual(publishedPositionHistory([...source].reverse(),"a"),results);
+  assert.deepEqual(publishedPositionHistory(source,"fora-da-carteira"),[]);
+});
+
+test("publication positions preserve PostgreSQL timestamps within a millisecond",async()=>{
+  const {publishedPositionHistory}=await import("../shared/ranking.mjs");
+  const source=[
+    published("a","a",50,{published_at:"2026-01-03T19:25:00.123100+00:00"}),
+    published("b","b",60,{published_at:"2026-01-03T19:25:00.123200+00:00"}),
+  ];
+  assert.deepEqual(publishedPositionHistory(source,"a").map(row=>row.position),[2,1]);
+});
