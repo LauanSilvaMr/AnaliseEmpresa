@@ -11,7 +11,9 @@ function exec(...args){
  return execFileSync('docker',['exec',id,...args],{encoding:'utf8',stdio:['ignore','pipe','pipe'],maxBuffer:4*1024*1024,timeout:180000}).trim();
 }
 function sql(database,statement){return exec('psql','-X','-qAt','-v','ON_ERROR_STOP=1','-U','postgres','-d',database,'-c',statement);}
-const tables=['adtis.startup','adtis.analysis','adtis.disec_method','adtis.disec_evaluation','adtis.schema_migration','identity.principal','identity.assignment','workflow.document_request','workflow.task','captacao.attachment','captacao.submission','identity.portfolio','workflow.company_message','workflow.company_opportunity'];
+const tables=['adtis.startup','adtis.analysis','adtis.disec_method','adtis.disec_evaluation','adtis.schema_migration','identity.principal','identity.assignment','workflow.document_request','workflow.task','captacao.attachment','captacao.submission','identity.portfolio','workflow.company_message','workflow.company_opportunity',
+ 'captacao.child_form','captacao.child_diagnostic','captacao.child_diagnostic_revision','captacao.child_visitor',
+ 'captacao.child_session','captacao.child_signal','captacao.child_opportunity','captacao.child_opportunity_event'];
 function fingerprint(db){
  const result={};
  for(const name of tables){
@@ -41,7 +43,11 @@ let created=false;
 try{
  assert.equal(sql(source,'SELECT current_database()'),source);
  const before=fingerprint(source);
- assert.ok(before['captacao.attachment'].count>0,'recovery must include attachment metadata from the browser upload');
+ if(process.argv.includes('--child-records')){
+  for(const name of tables.filter(name=>name.startsWith('captacao.child_'))){
+   assert.ok(before[name].count>0,'recovery must include populated child table '+name);
+  }
+ }else assert.ok(before['captacao.attachment'].count>0,'recovery must include attachment metadata from the browser upload');
  assert.ok(before['adtis.schema_migration'].count>=41);
  exec('pg_dump','-U','postgres','--format=custom','--file='+dump,'--dbname='+source);
  exec('createdb','-U','postgres','--template=template0',destination);

@@ -82,7 +82,7 @@ if(typeof document!=='undefined'){
  }
  async function child(){
   const gen=generation;
-  await renderChildAnalytics({api,panel,node,label,button,isCurrent:()=>gen===generation});
+  await renderChildAnalytics({api,panel,node,label,button,can,isCurrent:()=>gen===generation});
  }
  async function integrations(){
   const gen=generation;

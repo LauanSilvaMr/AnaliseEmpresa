@@ -6,7 +6,8 @@ export const childVersion = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,39}$/;
 const uuid = (value) => typeof value === "string" && childUuid.test(value);
 const version = (value) => typeof value === "string" && childVersion.test(value);
 
-const formVersion = "2026.11.1";
+export const childScoredFormVersion = "2026.11.1";
+const formVersion = childScoredFormVersion;
 const dimensions = [
   "Estratégia e gestão", "Solução e tecnologia", "Processos e operação",
   "Público e relacionamento", "Finanças e captação de recursos",

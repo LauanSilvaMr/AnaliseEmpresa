@@ -77,3 +77,9 @@ Cada resultado abaixo indica o alcance da evidência. As verificações unitári
 - Fase 07, migração 064. O painel interno mostra indicadores, funil de cinco etapas, sessões ao vivo, origem, evolução, perguntas e perfil individual paginado. Os filtros alcançam o CSV, que contém apenas os dados agregados.
 - A suíte isolada validou autorização, filtros, perfil, presença recente e exportação. O Chromium exibiu o diagnóstico recém-sincronizado, abriu seu perfil e confirmou os filtros. A consulta agregada usa JIT desativado por função após um timeout observado na primeira execução.
 - A suíte principal permaneceu com 214 testes aprovados. A paridade Node e psql foi confirmada no PostgreSQL 16 e 18. A classificação e conversão operacional de oportunidades têm uma entrega própria.
+
+## Oportunidades e restauração
+
+- Fase 08, migração 065. A conclusão do diagnóstico registra uma oportunidade com prioridade explicável. O perfil permite encaminhar, atribuir responsável, registrar contato e vincular uma empresa existente. A conversão cria a oportunidade no Acompanhamento 360 e preserva a origem e a versão externas.
+- A integração passou com reautenticação, transições, reenvio idempotente, vínculo, filtros e ausência de avaliação oficial automática. O navegador registrou a triagem a partir do diagnóstico sincronizado. O ensaio descartável restaurou 22 tabelas, incluindo dados do Filho, e conferiu papéis, RLS, funções, restrições e índices.
+- Node e psql passaram a paridade da migração 065 em 2.085 verificações no PostgreSQL 16 e 2.690 no 18.

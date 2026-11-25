@@ -3,6 +3,9 @@ import { insist } from "./domain.mjs";
 export function routeContract(route, body = {}) {
   const [method, path] = route.split(" ");
   let m;
+  if (method === "GET" && /^\/api\/filho\/(?:empresas|responsaveis)$/.test(path)) return { action:"captacao.read" };
+  if (/^\/api\/filho\/oportunidades\/[^/]+\/[^/]+$/.test(path) && ["GET","POST"].includes(method))
+    return { action: method==="GET" ? "captacao.read" : "captacao.assign" };
   if (method === "GET" && (path === "/api/filho/analitica" ||
       /^\/api\/filho\/diagnosticos\/[^/]+\/[^/]+$/.test(path))) return { action: "captacao.read" };
   if((m=path.match(/^\/api\/workflow\/startups\/([a-f0-9-]{36})\/intelligence-owners$/))&&method==='GET')return {action:'workflow.manage',startupId:m[1]};

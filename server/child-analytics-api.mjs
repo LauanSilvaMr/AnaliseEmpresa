@@ -1,4 +1,4 @@
-import { childUuid, childVersion } from "./child-payload.mjs";
+import { childScoredFormVersion, childUuid, childVersion } from "./child-payload.mjs";
 import { insist } from "./domain.mjs";
 import { transaction } from "./repository.mjs";
 import { strategicCsv } from "../shared/intelligence-csv.mjs";
@@ -8,13 +8,14 @@ const DAY = 86_400_000;
 const filtersByParameter = {
   instancia: "instance", versao: "version", etapa: "stage", setor: "sector", porte: "size",
   origem: "origin", campanha: "campaign", dispositivo: "device", nivel: "level",
+  oportunidade: "opportunityState", responsavel: "owner",
 };
 const metricLabels = {
   anonimos: "Visitas anônimas", identificados: "Visitantes identificados", pessoas: "Pessoas identificadas",
   sessoes: "Sessões com entrada", retornos: "Sessões de retorno", online: "Sessões online",
   iniciados: "Diagnósticos iniciados", concluidos: "Diagnósticos concluídos", incompletos: "Diagnósticos incompletos",
   taxa_conclusao: "Taxa de conclusão (%)", taxa_desistencia: "Taxa de desistência (%)",
-  tempo_medio: "Tempo ativo médio (s)", tempo_mediano: "Tempo ativo mediano (s)", contatos: "Solicitações de contato",
+  tempo_medio: "Tempo ativo médio (s)", tempo_mediano: "Tempo ativo mediano (s)", contatos: "Solicitações de contato", oportunidades: "Oportunidades identificadas",
 };
 
 function validDate(value) {
@@ -35,6 +36,8 @@ function visibleFilters(query) {
     campaign: (value) => /^[a-zA-Z0-9_.-]{1,60}$/.test(value),
     device: (value) => ["celular", "computador"].includes(value),
     level: (value) => ["Inicial", "Em desenvolvimento", "Estruturada", "Avançada"].includes(value),
+    opportunityState: (value) => ["IDENTIFIED","TRIAGE","CONTACT","ANALYSIS","CONVERTED","DISCARDED"].includes(value),
+    owner: (value) => /^[A-Za-z0-9._@-]{1,200}$/.test(value),
   };
   const filters = {};
   for (const [name, key] of Object.entries(filtersByParameter)) {
@@ -43,6 +46,8 @@ function visibleFilters(query) {
     insist(validators[key](value), 400, "INVALID_CHILD_FILTER", "Confira os filtros da analítica.");
     filters[key] = value;
   }
+  // Opportunities belong to scored diagnostics. This also excludes anonymous sessions from these filters.
+  if ((filters.opportunityState || filters.owner) && !filters.version) filters.version = childScoredFormVersion;
   return filters;
 }
 
@@ -145,6 +150,9 @@ export async function handleChildAnalytics({ path, req, res, actor, reply, reque
     const load = async (values) =>
       (await client.query("SELECT captacao.child_analytics($1,$2,$3) data", values)).rows[0].data;
     const report = await load(args);
+    const opportunities = (await client.query("SELECT captacao.child_opportunity_rollup($1,$2,$3) data", args)).rows[0].data;
+    report.metricas.oportunidades = Object.values(opportunities).reduce((sum, count) => sum + count, 0);
+    report.oportunidades = opportunities;
     if (format === "csv") {
       await client.query("SELECT identity.security_event('CHILD_ANALYTICS_EXPORTED','CHILD_ANALYTICS',$1)", [requestId]);
       return { csv: csv(report), filename: "adtis-analitica-do-sistema-filho.csv" };

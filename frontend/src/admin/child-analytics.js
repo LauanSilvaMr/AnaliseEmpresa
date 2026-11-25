@@ -1,3 +1,5 @@
+import { opportunityStates, renderChildOpportunity } from "./child-opportunities.js";
+
 const endpoint = "/api/filho/analitica";
 const stages = ["Sobre a organização", "Organização e gestão", "Solução e operação", "Público e finanças", "Resultado"];
 const metricLabels = {
@@ -5,14 +7,14 @@ const metricLabels = {
   sessoes: "Sessões com entrada", retornos: "Sessões de retorno", online: "Sessões online",
   iniciados: "Diagnósticos iniciados", concluidos: "Diagnósticos concluídos", incompletos: "Diagnósticos incompletos",
   taxa_conclusao: "Taxa de conclusão (%)", taxa_desistencia: "Taxa de desistência (%)",
-  tempo_medio: "Tempo ativo médio (s)", tempo_mediano: "Tempo ativo mediano (s)", contatos: "Solicitações de contato",
+  tempo_medio: "Tempo ativo médio (s)", tempo_mediano: "Tempo ativo mediano (s)", contatos: "Solicitações de contato", oportunidades: "Oportunidades identificadas",
 };
 const number = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
 const date = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
 const show = (value) => value == null ? "—" : typeof value === "number" ? number.format(value) : String(value);
 const when = (value) => value && Number.isFinite(Date.parse(value)) ? date.format(new Date(value)) : "—";
 
-export async function renderChildAnalytics({ api, panel, node, label, button, isCurrent }) {
+export async function renderChildAnalytics({ api, panel, node, label, button, can, isCurrent }) {
   const root = panel("Analítica do Sistema Filho");
   const filters = node("form");
   const grid = node("div", undefined, "field-grid");
@@ -44,9 +46,11 @@ export async function renderChildAnalytics({ api, panel, node, label, button, is
     ["inicio", "De", "date"], ["fim", "Até", "date"], ["instancia", "Instância", "text"],
     ["versao", "Versão do formulário", "text"], ["setor", "Setor", "text"], ["porte", "Porte", "text"],
     ["origem", "Origem do acesso", "text"], ["campanha", "Campanha", "text"],
+    ["responsavel", "Identificador do responsável", "text"],
   ]) filter(key, title, type);
   filter("etapa", "Etapa concluída", null, stages.map((stage, index) => [index + 1, stage]));
   filter("dispositivo", "Dispositivo", null, [["computador","Computador"],["celular","Celular"]]);
+  filter("oportunidade", "Estado da oportunidade", null, Object.entries(opportunityStates));
   filter("nivel", "Nível de diagnóstico", null,
     ["Inicial", "Em desenvolvimento", "Estruturada", "Avançada"].map(value => [value, value]));
 
@@ -170,6 +174,7 @@ export async function renderChildAnalytics({ api, panel, node, label, button, is
       addTable(activity, "Solicitações de contato", ["Canal", "Horário"], data.contatos.map(contact =>
         [contact.tipo === "contato_email" ? "E-mail" : "WhatsApp", when(contact.em)]));
       body.append(collapse("Sessões e contatos", activity));
+      await renderChildOpportunity({ root:body, record, api, node, label, button, can, when });
     } catch {
       if (dialog.open) body.replaceChildren(node("p", "Diagnóstico indisponível. Atualize a lista."));
     }
@@ -194,6 +199,10 @@ export async function renderChildAnalytics({ api, panel, node, label, button, is
       list.append(item);
     }
     metrics.append(node("p", when(data.periodo.inicio) + " a " + when(data.periodo.fim)), list);
+    const opportunities = node("div");
+    addTable(opportunities, "Oportunidades por estado", ["Estado", "Oportunidades"],
+      Object.entries(data.oportunidades ?? {}).map(([state,count]) => [opportunityStates[state],count]));
+    current.append(collapse("Oportunidades do diagnóstico", opportunities));
     const funnel = section("Funil do diagnóstico");
     const prior = new Map(data.comparacao?.funil.map(row => [row.etapa, row.conclusoes]));
     addTable(funnel, "Conversão por etapa", ["Etapa", "Entradas", "Conclusões", "Abandonos", "Conversão (%)", "Média (s)", "Mediana (s)", "Conclusões no período anterior"],

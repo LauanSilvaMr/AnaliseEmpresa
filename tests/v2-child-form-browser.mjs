@@ -131,6 +131,14 @@ try {
   await diagnosed.click();
   const profile = analytics.getByRole("dialog", { name: "Diagnóstico externo" });
   await profile.getByText("Avançada · 100%", { exact: true }).waitFor();
+  await profile.getByText("Identificada · Prioridade Baixa", { exact: true }).waitFor();
+  await profile.getByText("Registrar encaminhamento", { exact: true }).click();
+  await profile.getByLabel("Etapa da oportunidade", { exact: true }).selectOption("TRIAGE");
+  await profile.getByLabel("Justificativa do encaminhamento", { exact: true }).fill("Triagem sintética do diagnóstico externo");
+  await profile.getByLabel("Confirme sua senha para encaminhar", { exact: true }).fill("Synthetic-only-password-12345");
+  await profile.getByRole("button", { name: "Salvar encaminhamento" }).click();
+  await profile.getByText("Em triagem · Prioridade Baixa", { exact: true }).waitFor();
+
   await profile.getByRole("button", { name: "Fechar", exact: true }).click();
   await analytics.getByLabel("Instância", { exact: true }).fill("sem-diagnosticos");
   await analytics.getByRole("button", { name: "Aplicar filtros" }).click();

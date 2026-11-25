@@ -144,6 +144,7 @@ try {
   await ctx.request("/filho/analitica", { expected: 401 });
   const report = (await ctx.request("/filho/analitica?origem=portal", { cookie: admin.cookie, expected: 200 })).json;
   assert.equal(report.metricas.concluidos, 1);
+  assert.equal(report.metricas.oportunidades, 1);
   assert.equal(report.metricas.sessoes, 1);
   const live = (await ctx.request("/filho/analitica?origem=portal&formato=ao-vivo", {
     cookie: admin.cookie, expected: 200,
@@ -161,11 +162,70 @@ try {
   assert.equal(detail.identificacao.email, "diagnostico@example.invalid");
   assert.equal(detail.resultado.percentual, 100);
   assert.equal(detail.catalogo.length, 16);
+  const opportunity = "/filho/oportunidades/" + instance + "/" + person;
+  const earlier = (await ctx.request(opportunity, { cookie: admin.cookie, expected: 200 })).json;
+  assert.equal(earlier.state, "IDENTIFIED");
+  assert.equal(earlier.priority, "LOW");
+  const company = randomUUID();
+  await ctx.root.query("INSERT INTO adtis.startup(id,external_id,name,sector,city) VALUES($1,$2,$3,$4,$5)",
+    [company, "child-synthetic-"+company, "Empresa vinculada sintética", "Teste", "Município sintético"]);
+  const companies = (await ctx.request("/filho/empresas?busca=Empresa%20vinculada", {
+    cookie: admin.cookie, expected: 200,
+  })).json;
+  assert.equal(companies.items.find(row => row.id === company)?.name, "Empresa vinculada sintética");
+  const owners = (await ctx.request("/filho/responsaveis", { cookie: admin.cookie, expected: 200 })).json.items;
+  assert.ok(owners.some(owner => owner.id === "lsnADMIN"));
+
+  await ctx.request("/auth/reauthenticate", {
+    cookie: admin.cookie, method:"POST", body:{ password:"Synthetic-only-password-12345" }, expected:200,
+  });
+  const change = (body, options = {}) => ctx.request(opportunity, {
+    cookie: admin.cookie, method: "POST", body, expected: 200, ...options,
+  });
+  const reason = "Validação sintética do encaminhamento";
+  await change({ revision: earlier.revision, reason, state: "CONVERTED" }, { expected: 409 });
+  const triageKey = randomUUID();
+  const triage = { revision: earlier.revision, reason, state: "TRIAGE", ownerId: "lsnADMIN", companyId: company };
+  let relation = (await change(triage, { key: triageKey })).json;
+  const repeated = await change(triage, { key: triageKey });
+  assert.equal(repeated.json.revision, relation.revision);
+  relation = (await change({ revision: relation.revision, reason, state: "CONTACT", contactChannel: "EMAIL", interested: true })).json;
+  relation = (await change({ revision: relation.revision, reason, state: "ANALYSIS" })).json;
+  relation = (await change({ revision: relation.revision, reason, state: "CONVERTED" })).json;
+  assert.equal(relation.state, "CONVERTED");
+  assert.equal(relation.companyId, company);
+  assert.equal(relation.sourceRevision, 6);
+  const converted = (await ctx.request("/filho/analitica?oportunidade=CONVERTED&responsavel=lsnADMIN", {
+    cookie: admin.cookie, expected: 200,
+  })).json;
+  assert.equal(converted.metricas.oportunidades, 1);
+  assert.equal(converted.metricas.sessoes, 1);
+  const notConverted = (await ctx.request("/filho/analitica?oportunidade=TRIAGE", {
+    cookie: admin.cookie, expected: 200,
+  })).json;
+  assert.equal(notConverted.metricas.oportunidades, 0);
+  assert.equal(notConverted.metricas.sessoes, 0);
+
+  assert.equal(relation.history.filter(record => record.channel === "EMAIL").length, 1);
+  assert.equal((await ctx.root.query(
+    "SELECT count(*)::int n FROM workflow.company_opportunity WHERE startup_id=$1", [company],
+  )).rows[0].n, 1);
+  assert.equal((await ctx.root.query(
+    "SELECT count(*)::int n FROM adtis.disec_evaluation WHERE startup_id=$1", [company],
+  )).rows[0].n, 0, "conversion must not create an official assessment");
+
   const exported = (await ctx.request("/filho/analitica?origem=portal&formato=csv", {
     cookie: admin.cookie, expected: 200,
   })).json;
   assert.match(exported.csv, /Diagnósticos concluídos/);
   assert.ok(!exported.csv.includes("diagnostico@example.invalid"));
+  const recovery = spawn(process.execPath, ["tests/v2-backup-recovery.mjs", process.argv[2], "--child-records"], { stdio: "inherit" });
+  const restored = await new Promise((resolve, reject) => {
+    recovery.once("error", reject);
+    recovery.once("close", resolve);
+  });
+  assert.equal(restored, 0);
+
 
 
   const revoke = { ...item, item_id: randomUUID(), ts: Date.now() / 1000, tipo: "consentimento_revogado" };
@@ -181,11 +241,11 @@ try {
   assert.equal((await send("DELETE", diagnosticPath, { id_pessoa: person, em: requestedAt })).status, 200);
   assert.equal((await send("PUT", diagnosticPath, complete)).status, 410);
   assert.equal((await send("POST", "/v1/eventos", batch([{ ...event, item_id: randomUUID() }]))).status, 200);
-  for (const table of ["child_diagnostic", "child_diagnostic_revision", "child_signal", "child_session"]) {
+  for (const table of ["child_diagnostic", "child_diagnostic_revision", "child_signal", "child_session", "child_opportunity", "child_opportunity_event"]) {
     assert.equal((await ctx.root.query("SELECT count(*)::int AS n FROM captacao." + table)).rows[0].n, 0);
   }
   await assert.rejects(() => ctx.api.query("SELECT * FROM captacao.child_diagnostic"), { code: "42501" });
-  console.log("PASS CHILD_INTEGRATION: six routes, persisted revisions, deterministic scoring, deletion and retention barriers");
+  console.log("PASS CHILD_INTEGRATION: six routes, persisted revisions, deterministic scoring, deletion, retention barriers, filtered analytics, opportunity conversion and populated restore");
 } finally {
   await ctx.close();
 }

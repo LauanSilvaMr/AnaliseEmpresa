@@ -58,3 +58,11 @@ O painel distingue sessões, visitantes e pessoas. Uma visita anônima é um eve
 A presença usa 15 segundos e o abandono usa dois minutos por padrão. Configure `ADTIS_CHILD_LIVE_SECONDS` entre 5 e 60 ou `ADTIS_CHILD_IDLE_SECONDS` entre 60 e 600 no HTTP. O quadro ao vivo consulta somente as sessões recentes a cada dez segundos enquanto a página está visível. As perguntas exibem médias e medianas de tempo informado nos resumos de sessão. O percentual em branco usa as pessoas que concluíram a etapa como denominador.
 
 A indicação de possível trava segue as regras de referência do anexo. São destacados tempos médios superiores a 1,5 vez a média da versão com pelo menos duas sessões, ou 30% de respostas em branco com pelo menos três conclusões. A comparação com o período anterior aparece quando a janela correspondente cabe na retenção. Filtros por versão, setor, porte, etapa, origem, dispositivo, campanha ou nível limitam os agregados aos dados que possuem esses atributos.
+
+## Oportunidades e encaminhamento
+
+Um diagnóstico concluído cria uma oportunidade. As prioridades iniciais seguem os cortes do painel de referência. Resultado abaixo de 35% recebe prioridade alta, de 35% até abaixo de 60% recebe média e a partir de 60% recebe baixa. A nota externa descreve o autodiagnóstico e permanece separada da avaliação DISEC.
+
+No perfil do diagnóstico, a equipe autorizada pode registrar responsável, interesse, canal de contato, prazo e próxima ação. A oportunidade avança de identificada para triagem, contato, análise e conversão. O descarte exige justificativa e pode ser reaberto em triagem. Encaminhamentos registram autor, data, revisão e motivo. O painel e o CSV respeitam os filtros de estado e responsável.
+
+A conversão vincula uma empresa existente e usa a operação de oportunidades do Acompanhamento 360. O vínculo exige permissão para gerenciar a empresa. Se a empresa ainda não existe, use o cadastro empresarial vigente e selecione o registro depois da criação autorizada. A operação registra a revisão do diagnóstico como origem. Contas empresariais e publicações DISEC seguem suas jornadas de aprovação.
