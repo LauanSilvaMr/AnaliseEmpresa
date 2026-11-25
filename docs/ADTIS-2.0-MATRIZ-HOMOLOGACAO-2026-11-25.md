@@ -65,3 +65,9 @@ Cada resultado abaixo indica o alcance da evidência. As verificações unitári
 - Fases 05 e 06, migração 063. As seis rotas do receptor gravam catálogo, progresso, pontuação calculada, revisões e telemetria. Os testes descartáveis cobrem deduplicação, conflitos, rejeição de resultado incompatível, sequência, revogação e exclusão.
 - O emissor Python homologou a publicação do catálogo contra o receptor HTTP e o PostgreSQL 18. A suíte principal passou com 214 testes. Paridade dos instaladores na migração 063 em 2.020 verificações no PostgreSQL 16 e 2.610 no PostgreSQL 18.
 - A jornada do formulário externo, as consultas paginadas e a recuperação com os dados da integração seguem pendentes neste marco. [Contrato e modelo de persistência](SISTEMA-FILHO-INTEGRACAO.md)
+
+## Formulário externo
+
+- Fases 03 a 05. O serviço Python preserva o HTML das cinco etapas, vincula rascunho e prova de e-mail à sessão e envia os registros pela fila persistente no SQLite. O formulário calcula o resultado no servidor e pode retomar por link de uso único ou com nova prova de e-mail.
+- Sete testes Python passaram. A jornada Chromium percorreu as cinco etapas entre 1366×768 e 390×844, verificou rascunho, retomada, pontuação idêntica no PostgreSQL, revogação com novo aceite e exclusão sincronizada.
+- O e-mail do formulário foi verificado com transporte sintético. O recebimento por SMTP em uma caixa real e a exportação direta da telemetria detalhada do Pai pelo titular continuam pendentes. [Guia do serviço externo](../integrations/adtis-child/README.md)

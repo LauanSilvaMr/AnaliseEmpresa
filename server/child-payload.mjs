@@ -161,7 +161,15 @@ function diagnostic(body, id, now) {
   let verifiedAt = null;
   if (organization.email) {
     verifiedAt = date(body.email_verificado_em, now, { recent: false });
-    requireInput(verifiedAt <= stages[1].concluida_em, "A verificação do e-mail deve preceder o diagnóstico.");
+    const updatedProof = body.etapas[1].email_atualizado_em;
+    if (updatedProof != null) {
+      const proof = date(updatedProof, now, { recent: false });
+      requireInput(proof === verifiedAt && proof > stages[1].concluida_em && proof <= updated,
+        "Data de alteração do e-mail inválida.");
+      stages[1].email_atualizado_em = proof;
+    } else {
+      requireInput(verifiedAt <= stages[1].concluida_em, "A verificação do e-mail deve preceder o diagnóstico.");
+    }
   }
   const identification = {
     nome: organization.responsavel, organizacao: organization.organizacao,

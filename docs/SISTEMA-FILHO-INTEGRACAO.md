@@ -2,7 +2,7 @@
 
 O formulário de diagnóstico permanece em uma aplicação independente. O serviço Python envia pacotes ao ADTIS 2.0, que persiste o catálogo, os diagnósticos, as revisões e as séries de telemetria no PostgreSQL. O receptor está disponível a partir da migração 063. O resultado do formulário usa o seu catálogo e sua escala próprios. Avaliações oficiais e publicações DISEC seguem o fluxo institucional existente.
 
-O contrato HTTP está no [OpenAPI do Sistema Filho](openapi-child.json). O pacote Python [pai_client.py](../integrations/adtis-child/pai_client.py) implementa o protocolo de transporte. O teste descartável exerce a comunicação do emissor Python e as seis rotas do receptor. A conexão com o formulário do ZIP depende da atualização de seus fluxos de consentimento, identidade e fila.
+O contrato HTTP está no [OpenAPI do Sistema Filho](openapi-child.json). O pacote Python [pai_client.py](../integrations/adtis-child/pai_client.py) implementa o protocolo de transporte. O teste descartável exerce a comunicação do formulário com as seis rotas do receptor. O [guia do serviço externo](../integrations/adtis-child/README.md) descreve a execução e a atualização do Filho.
 
 ## Configurar o receptor e migrar o emissor
 
@@ -39,7 +39,7 @@ As revisões de diagnóstico são cumulativas e crescentes. Os identificadores d
 
 ## Consentimento, acesso e retenção
 
-O emissor atesta a verificação do e-mail antes do envio de um diagnóstico que contém e-mail. Cada item de telemetria individual leva a versão e a data do consentimento. As visitas anteriores ao aceite usam somente um identificador aleatório por evento, sem identificador de visitante, sessão ou pessoa. O evento `consentimento_revogado` interrompe o aceite de novos sinais relativos ao termo revogado. Envie `visitantes` no pedido de exclusão quando houver visitantes associados ainda sem vínculo registrado no Pai.
+O emissor verifica a posse do e-mail antes do envio de um diagnóstico que contém e-mail. Uma alteração posterior registra a data atualizada da verificação, preservando a conclusão original da etapa. Cada item de telemetria individual leva a versão e a data do consentimento. As visitas anteriores ao aceite usam somente um identificador aleatório por evento, sem identificador de visitante, sessão ou pessoa. O evento `consentimento_revogado` interrompe o aceite de novos sinais relativos ao termo revogado. Envie `visitantes` no pedido de exclusão quando houver visitantes associados ainda sem vínculo registrado no Pai.
 
 O receptor mantém somente campos previstos. Eventos de validação guardam o tipo, a etapa e a hora. Eventos de clique aceitam ações enumeradas. A operação registra somente o estado e o identificador técnico de cada requisição. O app usa funções SQL de entrada específicas, com RLS forçada e acesso direto às tabelas reservado ao papel proprietário da migração.
 
