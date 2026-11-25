@@ -1,0 +1,1405 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Integração ADTIS Pai–Filho",
+    "version": "2.0.0",
+    "description": "Protocolo HMAC versionado. Veja SISTEMA-FILHO-INTEGRACAO.md."
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "paths": {
+    "/v1/diagnosticos/{id}": {
+      "put": {
+        "summary": "Publicar revisão do diagnóstico",
+        "parameters": [
+          {
+            "name": "X-ADTIS-Protocol",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "2"
+            }
+          },
+          {
+            "name": "X-Child-Instance",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "X-Key-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "X-Api-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "X-Timestamp",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "X-Request-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "X-Signature",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Diagnostico"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Pacote processado ou reenvio idempotente"
+          },
+          "400": {
+            "description": "JSON inválido"
+          },
+          "401": {
+            "description": "Credencial ou assinatura inválida"
+          },
+          "404": {
+            "description": "Rota indisponível"
+          },
+          "409": {
+            "description": "Conflito, revisão repetida ou replay"
+          },
+          "410": {
+            "description": "Diagnóstico excluído"
+          },
+          "413": {
+            "description": "Corpo acima de 128 KiB"
+          },
+          "415": {
+            "description": "Formato de corpo incompatível"
+          },
+          "422": {
+            "description": "Dados incompatíveis ou catálogo ausente"
+          },
+          "429": {
+            "description": "Limite de requisições"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Excluir diagnóstico e telemetria vinculada",
+        "parameters": [
+          {
+            "name": "X-ADTIS-Protocol",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "2"
+            }
+          },
+          {
+            "name": "X-Child-Instance",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "X-Key-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "X-Api-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "X-Timestamp",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "X-Request-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "X-Signature",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Exclusao"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Pacote processado ou reenvio idempotente"
+          },
+          "400": {
+            "description": "JSON inválido"
+          },
+          "401": {
+            "description": "Credencial ou assinatura inválida"
+          },
+          "404": {
+            "description": "Rota indisponível"
+          },
+          "409": {
+            "description": "Conflito, revisão repetida ou replay"
+          },
+          "410": {
+            "description": "Diagnóstico excluído"
+          },
+          "413": {
+            "description": "Corpo acima de 128 KiB"
+          },
+          "415": {
+            "description": "Formato de corpo incompatível"
+          },
+          "422": {
+            "description": "Dados incompatíveis ou catálogo ausente"
+          },
+          "429": {
+            "description": "Limite de requisições"
+          }
+        }
+      }
+    },
+    "/v1/eventos": {
+      "post": {
+        "summary": "Registrar lote de eventos",
+        "parameters": [
+          {
+            "name": "X-ADTIS-Protocol",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "2"
+            }
+          },
+          {
+            "name": "X-Child-Instance",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "X-Key-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "X-Api-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "X-Timestamp",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "X-Request-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "X-Signature",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoteEventos"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Pacote processado ou reenvio idempotente"
+          },
+          "400": {
+            "description": "JSON inválido"
+          },
+          "401": {
+            "description": "Credencial ou assinatura inválida"
+          },
+          "404": {
+            "description": "Rota indisponível"
+          },
+          "409": {
+            "description": "Conflito, revisão repetida ou replay"
+          },
+          "410": {
+            "description": "Diagnóstico excluído"
+          },
+          "413": {
+            "description": "Corpo acima de 128 KiB"
+          },
+          "415": {
+            "description": "Formato de corpo incompatível"
+          },
+          "422": {
+            "description": "Dados incompatíveis ou catálogo ausente"
+          },
+          "429": {
+            "description": "Limite de requisições"
+          }
+        }
+      }
+    },
+    "/v1/presenca": {
+      "post": {
+        "summary": "Registrar lote de presença",
+        "parameters": [
+          {
+            "name": "X-ADTIS-Protocol",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "2"
+            }
+          },
+          {
+            "name": "X-Child-Instance",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "X-Key-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "X-Api-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "X-Timestamp",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "X-Request-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "X-Signature",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LotePresenca"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Pacote processado ou reenvio idempotente"
+          },
+          "400": {
+            "description": "JSON inválido"
+          },
+          "401": {
+            "description": "Credencial ou assinatura inválida"
+          },
+          "404": {
+            "description": "Rota indisponível"
+          },
+          "409": {
+            "description": "Conflito, revisão repetida ou replay"
+          },
+          "410": {
+            "description": "Diagnóstico excluído"
+          },
+          "413": {
+            "description": "Corpo acima de 128 KiB"
+          },
+          "415": {
+            "description": "Formato de corpo incompatível"
+          },
+          "422": {
+            "description": "Dados incompatíveis ou catálogo ausente"
+          },
+          "429": {
+            "description": "Limite de requisições"
+          }
+        }
+      }
+    },
+    "/v1/sessoes": {
+      "post": {
+        "summary": "Registrar revisões de sessões",
+        "parameters": [
+          {
+            "name": "X-ADTIS-Protocol",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "2"
+            }
+          },
+          {
+            "name": "X-Child-Instance",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "X-Key-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "X-Api-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "X-Timestamp",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "X-Request-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "X-Signature",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoteSessoes"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Pacote processado ou reenvio idempotente"
+          },
+          "400": {
+            "description": "JSON inválido"
+          },
+          "401": {
+            "description": "Credencial ou assinatura inválida"
+          },
+          "404": {
+            "description": "Rota indisponível"
+          },
+          "409": {
+            "description": "Conflito, revisão repetida ou replay"
+          },
+          "410": {
+            "description": "Diagnóstico excluído"
+          },
+          "413": {
+            "description": "Corpo acima de 128 KiB"
+          },
+          "415": {
+            "description": "Formato de corpo incompatível"
+          },
+          "422": {
+            "description": "Dados incompatíveis ou catálogo ausente"
+          },
+          "429": {
+            "description": "Limite de requisições"
+          }
+        }
+      }
+    },
+    "/v1/formularios/{versao}": {
+      "put": {
+        "summary": "Publicar catálogo imutável",
+        "parameters": [
+          {
+            "name": "X-ADTIS-Protocol",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "2"
+            }
+          },
+          {
+            "name": "X-Child-Instance",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "X-Key-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "X-Api-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "X-Timestamp",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "X-Request-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "X-Signature",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "versao",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 40
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Catalogo"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Pacote processado ou reenvio idempotente"
+          },
+          "400": {
+            "description": "JSON inválido"
+          },
+          "401": {
+            "description": "Credencial ou assinatura inválida"
+          },
+          "404": {
+            "description": "Rota indisponível"
+          },
+          "409": {
+            "description": "Conflito, revisão repetida ou replay"
+          },
+          "410": {
+            "description": "Diagnóstico excluído"
+          },
+          "413": {
+            "description": "Corpo acima de 128 KiB"
+          },
+          "415": {
+            "description": "Formato de corpo incompatível"
+          },
+          "422": {
+            "description": "Dados incompatíveis ou catálogo ausente"
+          },
+          "429": {
+            "description": "Limite de requisições"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Consentimento": {
+        "type": "object",
+        "required": [
+          "versao",
+          "em"
+        ],
+        "properties": {
+          "versao": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "em": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Catalogo": {
+        "type": "object",
+        "required": [
+          "form_versao",
+          "perguntas"
+        ],
+        "properties": {
+          "form_versao": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "perguntas": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 150,
+            "items": {
+              "type": "object",
+              "required": [
+                "indice",
+                "etapa",
+                "dimensao",
+                "texto",
+                "tipo"
+              ],
+              "properties": {
+                "indice": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 149
+                },
+                "etapa": {
+                  "type": "integer",
+                  "minimum": 2,
+                  "maximum": 4
+                },
+                "dimensao": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "texto": {
+                  "type": "string",
+                  "maxLength": 350
+                },
+                "tipo": {
+                  "enum": [
+                    "sn",
+                    "ck"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "Perfil": {
+        "type": "object",
+        "required": [
+          "organizacao",
+          "responsavel",
+          "tipo",
+          "setor",
+          "aceite_termo",
+          "declaracao_veracidade"
+        ],
+        "properties": {
+          "organizacao": {
+            "type": "string",
+            "maxLength": 180
+          },
+          "responsavel": {
+            "type": "string",
+            "maxLength": 180
+          },
+          "tipo": {
+            "type": "string",
+            "maxLength": 180
+          },
+          "setor": {
+            "type": "string",
+            "maxLength": 180
+          },
+          "porte": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "tempo": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "format": "email"
+          },
+          "telefone": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "aceite_termo": {
+            "const": true
+          },
+          "declaracao_veracidade": {
+            "const": true
+          }
+        }
+      },
+      "Respostas": {
+        "type": "array",
+        "maxItems": 6,
+        "items": {
+          "type": "object",
+          "required": [
+            "indice",
+            "valores"
+          ],
+          "properties": {
+            "indice": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 15
+            },
+            "valores": {
+              "type": "array",
+              "maxItems": 4,
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "0",
+                  "1",
+                  "2",
+                  "3"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "Diagnostico": {
+        "type": "object",
+        "required": [
+          "id_pessoa",
+          "etapa_concluida",
+          "versao",
+          "form_versao",
+          "etapas",
+          "consentimento",
+          "atualizado_em"
+        ],
+        "properties": {
+          "id_pessoa": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "identificacao": {
+            "type": "object",
+            "description": "Opcional. O receptor deriva a identificação do perfil."
+          },
+          "etapa_concluida": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "versao": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "form_versao": {
+            "const": "2026.11.1"
+          },
+          "consentimento": {
+            "$ref": "#/components/schemas/Consentimento"
+          },
+          "email_verificado_em": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "atualizado_em": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "etapas": {
+            "type": "object",
+            "minProperties": 1,
+            "maxProperties": 5,
+            "required": [
+              "1"
+            ],
+            "properties": {
+              "1": {
+                "type": "object",
+                "required": [
+                  "concluida_em",
+                  "dados"
+                ],
+                "properties": {
+                  "concluida_em": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "dados": {
+                    "$ref": "#/components/schemas/Perfil"
+                  }
+                }
+              },
+              "2": {
+                "type": "object",
+                "required": [
+                  "concluida_em",
+                  "dados"
+                ],
+                "properties": {
+                  "concluida_em": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "dados": {
+                    "$ref": "#/components/schemas/Respostas"
+                  }
+                }
+              },
+              "3": {
+                "type": "object",
+                "required": [
+                  "concluida_em",
+                  "dados"
+                ],
+                "properties": {
+                  "concluida_em": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "dados": {
+                    "$ref": "#/components/schemas/Respostas"
+                  }
+                }
+              },
+              "4": {
+                "type": "object",
+                "required": [
+                  "concluida_em",
+                  "dados"
+                ],
+                "properties": {
+                  "concluida_em": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "dados": {
+                    "$ref": "#/components/schemas/Respostas"
+                  }
+                }
+              },
+              "5": {
+                "type": "object",
+                "required": [
+                  "concluida_em"
+                ],
+                "properties": {
+                  "concluida_em": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "dados": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          "resultado": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Opcional. O receptor calcula a pontuação final."
+          }
+        }
+      },
+      "Exclusao": {
+        "type": "object",
+        "required": [
+          "id_pessoa",
+          "em"
+        ],
+        "properties": {
+          "id_pessoa": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "em": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "visitantes": {
+            "type": "array",
+            "maxItems": 200,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "Evento": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "item_id",
+              "ts",
+              "etapa",
+              "tipo"
+            ],
+            "properties": {
+              "item_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "ts": {
+                "type": "number",
+                "description": "Segundos Unix, com fração opcional"
+              },
+              "etapa": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              "tipo": {
+                "const": "visita_anonima"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "item_id",
+              "ts",
+              "etapa",
+              "tipo",
+              "sessao_id",
+              "visitante_id",
+              "consentimento"
+            ],
+            "properties": {
+              "item_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "ts": {
+                "type": "number",
+                "description": "Segundos Unix, com fração opcional"
+              },
+              "etapa": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              "sessao_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "visitante_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "pessoa_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "consentimento": {
+                "$ref": "#/components/schemas/Consentimento"
+              },
+              "tipo": {
+                "enum": [
+                  "consentimento",
+                  "consentimento_revogado",
+                  "entrada",
+                  "etapa_vista",
+                  "etapa_concluida",
+                  "voltar",
+                  "validacao_falhou",
+                  "saida",
+                  "retorno",
+                  "clique"
+                ]
+              },
+              "valor": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  {
+                    "type": "object",
+                    "required": [],
+                    "properties": {
+                      "dispositivo": {
+                        "enum": [
+                          "computador",
+                          "celular"
+                        ]
+                      },
+                      "origem": {
+                        "type": "string",
+                        "maxLength": 60
+                      },
+                      "campanha": {
+                        "type": "string",
+                        "maxLength": 60
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "Presenca": {
+        "type": "object",
+        "required": [
+          "item_id",
+          "ts",
+          "etapa",
+          "ativo",
+          "sessao_id",
+          "visitante_id",
+          "consentimento"
+        ],
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ts": {
+            "type": "number",
+            "description": "Segundos Unix, com fração opcional"
+          },
+          "etapa": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "sessao_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "visitante_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "pessoa_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "consentimento": {
+            "$ref": "#/components/schemas/Consentimento"
+          },
+          "ativo": {
+            "enum": [
+              0,
+              1
+            ]
+          }
+        }
+      },
+      "Sessao": {
+        "type": "object",
+        "required": [
+          "sessao_id",
+          "visitante_id",
+          "consentimento",
+          "revisao",
+          "ativo_seg",
+          "tempos_etapa",
+          "tempos_pergunta",
+          "inicio",
+          "ultimo_sinal"
+        ],
+        "properties": {
+          "sessao_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "visitante_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "pessoa_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "consentimento": {
+            "$ref": "#/components/schemas/Consentimento"
+          },
+          "revisao": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "inicio": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ultimo_sinal": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "etapa_atual": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ativo_seg": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 604800
+          },
+          "tempos_etapa": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 604800
+            }
+          },
+          "tempos_pergunta": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 604800
+            }
+          }
+        }
+      },
+      "LoteEventos": {
+        "type": "object",
+        "required": [
+          "origem",
+          "itens"
+        ],
+        "properties": {
+          "origem": {
+            "const": "filho"
+          },
+          "itens": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 500,
+            "items": {
+              "$ref": "#/components/schemas/Evento"
+            }
+          }
+        }
+      },
+      "LotePresenca": {
+        "type": "object",
+        "required": [
+          "origem",
+          "itens"
+        ],
+        "properties": {
+          "origem": {
+            "const": "filho"
+          },
+          "itens": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 500,
+            "items": {
+              "$ref": "#/components/schemas/Presenca"
+            }
+          }
+        }
+      },
+      "LoteSessoes": {
+        "type": "object",
+        "required": [
+          "origem",
+          "itens"
+        ],
+        "properties": {
+          "origem": {
+            "const": "filho"
+          },
+          "itens": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 500,
+            "items": {
+              "$ref": "#/components/schemas/Sessao"
+            }
+          }
+        }
+      }
+    }
+  }
+}

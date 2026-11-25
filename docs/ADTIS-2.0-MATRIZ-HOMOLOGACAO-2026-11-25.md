@@ -59,3 +59,9 @@ Cada resultado abaixo indica o alcance da evidência. As verificações unitári
 - Fases 02 e 16, migração 062. O aceite do transporte tem estado próprio. O webhook Resend autenticado confirma entrega ao servidor destinatário e registra adiamentos, devoluções, reclamações, supressões e falhas. Brevo e SMTP continuam com confirmação no nível do transporte.
 - A suíte principal passou com 214 testes. Os builds e a verificação do frontend passaram. A suíte isolada de e-mail confirmou aceite, adiamento, entrega e idempotência com HTTP e PostgreSQL 18.
 - Paridade Node e psql na migração 062 com 1.869 verificações no PostgreSQL 16 e 2.404 no PostgreSQL 18. A confirmação de recebimento real continua condicionada a configuração e caixa autorizadas.
+
+## Receptor do Sistema Filho
+
+- Fases 05 e 06, migração 063. As seis rotas do receptor gravam catálogo, progresso, pontuação calculada, revisões e telemetria. Os testes descartáveis cobrem deduplicação, conflitos, rejeição de resultado incompatível, sequência, revogação e exclusão.
+- O emissor Python homologou a publicação do catálogo contra o receptor HTTP e o PostgreSQL 18. A suíte principal passou com 214 testes. Paridade dos instaladores na migração 063 em 2.020 verificações no PostgreSQL 16 e 2.610 no PostgreSQL 18.
+- A jornada do formulário externo, as consultas paginadas e a recuperação com os dados da integração seguem pendentes neste marco. [Contrato e modelo de persistência](SISTEMA-FILHO-INTEGRACAO.md)

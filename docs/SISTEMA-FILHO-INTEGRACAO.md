@@ -1,0 +1,50 @@
+# Integração do diagnóstico externo ao ADTIS 2.0
+
+O formulário de diagnóstico permanece em uma aplicação independente. O serviço Python envia pacotes ao ADTIS 2.0, que persiste o catálogo, os diagnósticos, as revisões e as séries de telemetria no PostgreSQL. O receptor está disponível a partir da migração 063. O resultado do formulário usa o seu catálogo e sua escala próprios. Avaliações oficiais e publicações DISEC seguem o fluxo institucional existente.
+
+O contrato HTTP está no [OpenAPI do Sistema Filho](openapi-child.json). O pacote Python [pai_client.py](../integrations/adtis-child/pai_client.py) implementa o protocolo de transporte. O teste descartável exerce a comunicação do emissor Python e as seis rotas do receptor. A conexão com o formulário do ZIP depende da atualização de seus fluxos de consentimento, identidade e fila.
+
+## Configurar o receptor e migrar o emissor
+
+1. Aplique a migração 063 com o instalador Node ou psql e use o endpoint HTTPS do ADTIS para o origin do Pai.
+2. Gere uma chave de API e um segredo HMAC independentes para cada instância. Configure no processo HTTP `ADTIS_CHILD_CREDENTIALS`, um array JSON. Cada item tem `instance` e `keyId` de até 40 caracteres minúsculos alfanuméricos, hífen ou sublinhado, `apiKey` de 43 a 128 caracteres alfanuméricos, hífen ou sublinhado, e `secret` com 64 caracteres hexadecimais minúsculos.
+3. Configure o cliente Python com a mesma origem, instância, identificador e par de credenciais. O cliente mantém a validação do certificado, aceita HTTP apenas em loopback e recusa redirecionamentos.
+4. Publique o catálogo antes dos diagnósticos. Salve cada pacote normalizado e sua chave de idempotência na fila e mantenha os mesmos bytes lógicos em cada tentativa. A cada tentativa o cliente gera um identificador de requisição e uma assinatura novos.
+5. Na rotação, adicione o novo par com outro `keyId` para a mesma instância, atualize o emissor e remova o par antigo após validar a operação. O banco mantém o mesmo namespace da instância e as deduplicações após a rotação.
+
+A assinatura anterior que cobria apenas timestamp e corpo foi substituída. O receptor exige `X-ADTIS-Protocol: 2`. O HMAC-SHA256 usa o segredo decodificado de hexadecimal. O conteúdo assinado concatena as linhas abaixo com LF, incluindo o LF final, e em seguida os bytes UTF-8 do corpo JSON.
+
+```text
+ADTIS-CHILD-V2
+<X-Child-Instance>
+<X-Key-Id>
+<Método HTTP>
+<Caminho HTTP exato>
+<X-Timestamp em segundos Unix>
+<X-Request-Id UUID>
+<Idempotency-Key>
+```
+
+Envie o HMAC em hexadecimal minúsculo no cabeçalho `X-Signature`, a chave em `X-Api-Key` e use `Content-Type: application/json`. A API aceita até 128 KiB por corpo, até 500 itens por lote e até 120 requisições por instância por minuto e por processo, além do limite HTTP geral. A janela é de cinco minutos no passado e 30 segundos no futuro.
+
+## Respostas, versões e novas tentativas
+
+- `200` com `applied: true` indica gravação. `applied: false` indica um pacote conhecido ou ignorado. `duplicate: true` identifica repetição de uma entrega lógica com mesmos bytes.
+- `409` informa tentativa repetida ou conteúdo conflitante. Se houve timeout, envie uma nova tentativa com outro `X-Request-Id` e a mesma `Idempotency-Key` e corpo. Se o conteúdo mudou, use uma nova chave para nova revisão.
+- `410` informa exclusão do diagnóstico. Encerre o envio daquele identificador.
+- `422` indica catálogo ausente ou pacote inválido. Publique o catálogo correspondente ou corrija o registro antes de reenviar.
+- `429`, falhas de transporte e `5xx` permitem novas tentativas com atraso progressivo. `401` exige conferência de relógio, credenciais, método, rota e bytes assinados.
+
+As revisões de diagnóstico são cumulativas e crescentes. Os identificadores de lotes e itens são estáveis na fila. Cada sessão tem uma revisão crescente e o mesmo UUID de visitante desde o aceite. O catálogo de uma versão é imutável. A versão `2026.11.1` tem 16 perguntas distribuídas nas etapas 2 a 4 e cinco dimensões. A quinta etapa usa a pontuação calculada no receptor. Ela permite calcular o resultado a partir das respostas quando omitido e valida o resultado enviado quando presente.
+
+## Consentimento, acesso e retenção
+
+O emissor atesta a verificação do e-mail antes do envio de um diagnóstico que contém e-mail. Cada item de telemetria individual leva a versão e a data do consentimento. As visitas anteriores ao aceite usam somente um identificador aleatório por evento, sem identificador de visitante, sessão ou pessoa. O evento `consentimento_revogado` interrompe o aceite de novos sinais relativos ao termo revogado. Envie `visitantes` no pedido de exclusão quando houver visitantes associados ainda sem vínculo registrado no Pai.
+
+O receptor mantém somente campos previstos. Eventos de validação guardam o tipo, a etapa e a hora. Eventos de clique aceitam ações enumeradas. A operação registra somente o estado e o identificador técnico de cada requisição. O app usa funções SQL de entrada específicas, com RLS forçada e acesso direto às tabelas reservado ao papel proprietário da migração.
+
+A telemetria individual e os totais de sessão expiram em 30 dias. Identificadores de tentativa são descartados após um dia e comprovantes de idempotência após 31 dias. Marcadores de exclusão guardam apenas IDs aleatórios da instância, pessoa ou visitante e a expiração de 31 dias. O receptor rejeita entradas de diagnóstico e telemetria com atividade anterior a 30 dias. Pedidos de exclusão antigos continuam válidos em tentativas recém-assinadas. A origem deve emitir UUIDs novos para novos diagnósticos. Diagnósticos e suas revisões permanecem até exclusão autorizada. Marcadores e dados expirados são tratados diariamente para instâncias ativas e pelo comando `npm run worker:deadlines` para instâncias inativas.
+
+## Validar localmente
+
+Execute `npm run test:child:isolated` com Node.js, Python 3, Docker e PostgreSQL 18 disponível localmente. O roteiro usa instância descartável sem rede e credenciais sintéticas, valida o cliente Python contra o ADTIS, salva progresso parcial e resultado calculado, envia lotes e verifica revogação, exclusão e permissões.

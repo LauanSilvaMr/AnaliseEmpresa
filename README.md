@@ -44,6 +44,7 @@ node scripts/test-v2-disposable.mjs --installer-only --postgres16
 ## Referências
 
 - [Matriz de implementação e homologação](docs/ADTIS-2.0-MATRIZ-HOMOLOGACAO-2026-11-25.md)
+- [Integração do Sistema Filho](docs/SISTEMA-FILHO-INTEGRACAO.md)
 
 - [Metodologia DISEC](docs/AVALIACAO-DISEC.md)
 - [Arquitetura](docs/ADTIS-2.0-ARQUITETURA.md)

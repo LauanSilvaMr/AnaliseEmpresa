@@ -4,6 +4,7 @@ import { createResendWebhook } from "./integrations/resend-webhook.mjs";
 import { createIntegrationMonitor } from "./integrations/status.mjs";
 import { createRequestLimiter } from "./request-limits.mjs";
 import { searchCompaniesPublic } from "./company-search.mjs";
+import { createChildReceiver } from "./child-api.mjs";
 import { handlePublicCapture } from "./capture-api.mjs";
 import { recordDeniedRequest } from "./repository.mjs";
 import { handleAccess } from "./access-api.mjs";
@@ -195,6 +196,17 @@ export function createApp({
   if (authQuery && process.env.NODE_ENV !== "test")
     throw Error("Auth test query requires NODE_ENV=test");
   const auth = createAuth(authQuery);
+  const childReceiver = createChildReceiver({
+    credentials: process.env.ADTIS_CHILD_CREDENTIALS,
+    clock: now,
+    save: async ({ instance, requestId, idem, payloadHash, kind, id, payload }) => {
+      const { rows } = await pool.query(
+        "SELECT captacao.receive_child_packet($1,$2,$3,$4,$5,$6,$7) data",
+        [instance, requestId, idem, payloadHash, kind, id, payload],
+      );
+      return rows[0].data;
+    },
+  });
   const resendWebhook = createResendWebhook({
     secret: process.env.RESEND_WEBHOOK_SECRET,
     clock: now,
@@ -225,7 +237,8 @@ export function createApp({
     try {
       const url = new URL(req.url, "http://localhost");
       const path = url.pathname;
-      if (serveFrontend && (await serveFrontend(req, res, path))) return;
+      const childRoute = path.startsWith("/v1/");
+      if (!childRoute && serveFrontend && (await serveFrontend(req, res, path))) return;
       const modifying = !["GET", "HEAD"].includes(req.method);
       insist(
         limits.allow(req.socket.remoteAddress),
@@ -233,6 +246,10 @@ export function createApp({
         "RATE_LIMIT",
         "Muitas requisições. Tente novamente em um minuto.",
       );
+      if (childRoute) {
+        insist(realAuth, 404, "NOT_FOUND", "Recurso não encontrado.");
+        return reply(res, 200, await childReceiver(req, path, () => readJsonBytes(req)));
+      }
       if (req.url === "/api/webhooks/resend" && req.method === "POST" && resendWebhook &&
           (realAuth || services?.recordResendReceipt)) {
         await resendWebhook(req.headers, () => readJsonBytes(req));

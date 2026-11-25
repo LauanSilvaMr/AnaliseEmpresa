@@ -40,7 +40,8 @@
     "frontend:build": "npm --prefix frontend run build",
     "test:ui:isolated": "node scripts/test-v2-disposable.mjs --ui-only",
     "db:bootstrap:local": "node scripts/bootstrap-local.mjs",
-    "test:homologacao": "npm test && npm run test:disec:python && npm run build && npm run test:email:isolated && npm run test:registration:isolated && npm run test:access:isolated && node scripts/test-v2-disposable.mjs --company-only && npm run test:ui:isolated && npm run test:journey:isolated",
+    "test:homologacao": "npm test && npm run test:disec:python && npm run build && npm run test:email:isolated && npm run test:child:isolated && npm run test:registration:isolated && npm run test:access:isolated && node scripts/test-v2-disposable.mjs --company-only && npm run test:ui:isolated && npm run test:journey:isolated",
+    "test:child:isolated": "node scripts/test-v2-disposable.mjs --child-only",
     "test:journey:isolated": "node scripts/test-v2-disposable.mjs --journey-only"
   },
   "dependencies": {

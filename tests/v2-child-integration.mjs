@@ -1,0 +1,160 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
+import { testRuntime } from "./v2-test-runtime.mjs";
+
+const instance = "homologacao";
+const keyId = "ativa";
+const key = randomBytes(32).toString("hex");
+const secret = randomBytes(32).toString("hex");
+process.env.ADTIS_CHILD_CREDENTIALS = JSON.stringify([{ instance, keyId, apiKey: key, secret }]);
+const ctx = await testRuntime(process.argv[2], {}, { realtime: true });
+
+async function send(method, path, content, { idempotencyKey = randomUUID(), requestId = randomUUID() } = {}) {
+  const timestamp = String(Math.floor(Date.now() / 1000));
+  const body = JSON.stringify(content);
+  const prefix = ["ADTIS-CHILD-V2", instance, keyId, method, path, timestamp, requestId, idempotencyKey, ""].join("\n");
+  const signature = createHmac("sha256", Buffer.from(secret, "hex")).update(prefix).update(body).digest("hex");
+  const response = await fetch(ctx.origin + path, {
+    method, body, headers: {
+      "content-type": "application/json", "x-child-instance": instance, "x-key-id": keyId,
+      "x-api-key": key, "x-timestamp": timestamp, "x-request-id": requestId,
+      "idempotency-key": idempotencyKey, "x-signature": signature, "x-adtis-protocol": "2",
+    },
+  });
+  assert.match(response.headers.get("content-type") ?? "", /json/, method + " " + path);
+  return { status: response.status, body: await response.json() };
+}
+const dimensions = [
+  "Estratégia e gestão", "Solução e tecnologia", "Processos e operação",
+  "Público e relacionamento", "Finanças e captação de recursos",
+];
+const questionDimensions = [0,0,0,1,1,1,2,2,2,1,3,3,3,4,4,4];
+const multiple = new Set([1,4,7,12,14]);
+const formVersion = "2026.11.1";
+const form = {
+  form_versao: formVersion,
+  perguntas: questionDimensions.map((dimension, indice) => ({
+    indice, dimensao: dimensions[dimension], texto: "Pergunta sintética " + (indice + 1),
+    etapa: indice < 5 ? 2 : indice < 11 ? 3 : 4, tipo: multiple.has(indice) ? "ck" : "sn",
+  })),
+};
+
+try {
+  const python = spawn("python3", ["-B", "tests/child-python-sender.py"], {
+    env: {
+      ...process.env, TEST_CHILD_ORIGIN: ctx.origin, TEST_CHILD_INSTANCE: instance, TEST_CHILD_KEY_ID: keyId,
+      TEST_CHILD_API_KEY: key, TEST_CHILD_HMAC_SECRET: secret,
+    },
+    stdio: ["pipe", "pipe", "inherit"],
+  });
+  let pythonResponse = "";
+  python.stdout.setEncoding("utf8").on("data", (chunk) => { pythonResponse += chunk; });
+  python.stdin.end(JSON.stringify(form));
+  const pythonExit = await new Promise((resolve, reject) => {
+    python.once("error", reject);
+    python.once("close", resolve);
+  });
+  assert.equal(pythonExit, 0);
+  assert.equal(JSON.parse(pythonResponse).applied, true);
+  const formPath = "/v1/formularios/" + formVersion;
+  const idempotencyKey = randomUUID();
+  assert.equal((await send("PUT", formPath, form, { idempotencyKey })).status, 200);
+  const duplicate = await send("PUT", formPath, form, { idempotencyKey });
+  assert.equal(duplicate.status, 200);
+  assert.equal(duplicate.body.duplicate, true);
+  const changed = structuredClone(form);
+  changed.perguntas[0].texto = "Texto atualizado para outra versão";
+  assert.equal((await send("PUT", formPath, changed, { idempotencyKey })).status, 409);
+  const requestId = randomUUID();
+  assert.equal((await send("PUT", formPath, form, { requestId })).status, 200);
+  const repeatedAttempt = await send("PUT", formPath, form, { requestId });
+  assert.equal(repeatedAttempt.status, 409);
+  assert.equal(repeatedAttempt.body.code, "CHILD_REPLAY");
+
+  const person = randomUUID(), session = randomUUID(), visitor = randomUUID();
+  const date = new Date().toISOString();
+  const consent = { versao: "2026.11.1", em: date };
+  const profile = {
+    organizacao: "Organização sintética", responsavel: "Responsável sintético",
+    tipo: "Projeto", setor: "Teste", email: "diagnostico@example.invalid",
+    aceite_termo: true, declaracao_veracidade: true,
+  };
+  const diagnostic = {
+    id_pessoa: person, identificacao: { nome: profile.responsavel, organizacao: profile.organizacao, email: profile.email },
+    etapa_concluida: 1, versao: 1, form_versao: formVersion,
+    consentimento: consent, email_verificado_em: date,
+    etapas: { "1": { concluida_em: date, dados: profile } },
+    resultado: null, atualizado_em: date,
+  };
+  const diagnosticPath = "/v1/diagnosticos/" + person;
+  assert.equal((await send("PUT", diagnosticPath, diagnostic)).status, 200);
+  const complete = structuredClone(diagnostic);
+  Object.assign(complete, { etapa_concluida: 5, versao: 6 });
+  for (const stage of [2, 3, 4]) {
+    complete.etapas[stage] = { concluida_em: date, dados: form.perguntas
+      .filter(q => q.etapa === stage)
+      .map(q => ({ indice: q.indice, valores: q.tipo === "sn" ? ["1"] : ["0","1","2","3"] })) };
+  }
+  complete.etapas[5] = { concluida_em: date };
+  assert.equal((await send("PUT", diagnosticPath, { ...complete, resultado: { percentual: 20 } })).status, 422);
+  const incomplete = structuredClone(complete);
+  delete incomplete.etapas[3];
+  assert.equal((await send("PUT", diagnosticPath, incomplete)).status, 422);
+  const completed = await send("PUT", diagnosticPath, complete);
+  assert.equal(completed.status, 200);
+  assert.equal(completed.body.applied, true);
+  assert.equal((await send("PUT", diagnosticPath, { ...diagnostic, versao: 7 })).status, 409);
+  const conflictingRevision = structuredClone(diagnostic);
+  conflictingRevision.etapas[1].dados.setor = "Outro setor";
+  assert.equal((await send("PUT", diagnosticPath, conflictingRevision)).status, 409);
+
+  const item = {
+    item_id: randomUUID(), sessao_id: session, visitante_id: visitor, pessoa_id: person,
+    consentimento: consent, ts: Date.now() / 1000, etapa: 5,
+  };
+  const batch = (items) => ({ origem: "filho", itens: items });
+  const event = { ...item, tipo: "etapa_concluida" };
+  assert.equal((await send("POST", "/v1/eventos", batch([event]))).status, 200);
+  assert.equal((await send("POST", "/v1/eventos", batch([event]))).body.applied, false);
+  assert.equal((await send("POST", "/v1/eventos", batch([{ ...event, etapa: 4 }]))).status, 409);
+  assert.equal((await send("POST", "/v1/eventos", batch([{
+    ...event, item_id: randomUUID(), visitante_id: randomUUID(),
+  }]))).status, 409);
+  assert.equal((await send("POST", "/v1/presenca", batch([{ ...item, ativo: 1 }]))).status, 200);
+  const sessionSummary = {
+    sessao_id: session, visitante_id: visitor, pessoa_id: person, consentimento: consent,
+    etapa_atual: 5, ativo_seg: 1, tempos_etapa: { "5": 1 }, tempos_pergunta: {},
+    inicio: date, ultimo_sinal: date, revisao: 1,
+  };
+  assert.equal((await send("POST", "/v1/sessoes", batch([sessionSummary]))).status, 200);
+  assert.equal((await send("POST", "/v1/sessoes", batch([sessionSummary]))).body.applied, false);
+  assert.equal((await send("POST", "/v1/sessoes", batch([{ ...sessionSummary, ativo_seg: 0 }]))).status, 409);
+  const score = await ctx.root.query(
+    "SELECT resultado->>'percentual' AS score FROM captacao.child_diagnostic WHERE person_id=$1", [person],
+  );
+  assert.equal(score.rows[0].score, "100");
+  assert.equal((await ctx.root.query("SELECT count(*)::int AS n FROM captacao.child_diagnostic_revision")).rows[0].n, 2);
+  assert.equal((await ctx.root.query("SELECT count(*)::int AS n FROM captacao.child_signal")).rows[0].n, 2);
+
+  const revoke = { ...item, item_id: randomUUID(), ts: Date.now() / 1000, tipo: "consentimento_revogado" };
+  assert.equal((await send("POST", "/v1/eventos", batch([revoke]))).status, 200);
+  assert.equal((await send("POST", "/v1/eventos", batch([revoke]))).body.applied, false);
+  const afterRevocation = await send("POST", "/v1/presenca", batch([{
+    ...item, item_id: randomUUID(), ts: Date.now() / 1000, ativo: 1,
+  }]));
+  assert.equal(afterRevocation.status, 200);
+  assert.equal(afterRevocation.body.applied, false);
+
+  const requestedAt = new Date(Date.now() - 35 * 86400_000).toISOString();
+  assert.equal((await send("DELETE", diagnosticPath, { id_pessoa: person, em: requestedAt })).status, 200);
+  assert.equal((await send("PUT", diagnosticPath, complete)).status, 410);
+  assert.equal((await send("POST", "/v1/eventos", batch([{ ...event, item_id: randomUUID() }]))).status, 200);
+  for (const table of ["child_diagnostic", "child_diagnostic_revision", "child_signal", "child_session"]) {
+    assert.equal((await ctx.root.query("SELECT count(*)::int AS n FROM captacao." + table)).rows[0].n, 0);
+  }
+  await assert.rejects(() => ctx.api.query("SELECT * FROM captacao.child_diagnostic"), { code: "42501" });
+  console.log("PASS CHILD_INTEGRATION: six routes, persisted revisions, deterministic scoring, deletion and retention barriers");
+} finally {
+  await ctx.close();
+}
