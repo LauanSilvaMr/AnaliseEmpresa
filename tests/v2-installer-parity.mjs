@@ -12,7 +12,7 @@ import {
 import { hashPassword } from "../server/password.mjs";
 import { artifactPath } from "./artifacts.mjs";
 const id = process.argv[2],
-  target = disposableTarget(id),
+  target = disposableTarget(id, Number(process.argv[3] ?? 18)),
   proof = target.inspect(),
   results = [];
 const docker = (args, input) => {

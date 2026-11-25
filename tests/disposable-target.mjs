@@ -3,7 +3,16 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { Duplex } from "node:stream";
 import pg from "pg";
-export function disposableTarget(id) {
+export function disposablePostgres(major = 18) {
+  assert.ok(major === 16 || major === 18, "unsupported disposable PostgreSQL version");
+  return {
+    image: `postgres:${major}-bookworm`,
+    dataMount: major === 16 ? "/var/lib/postgresql/data" : "/var/lib/postgresql",
+  };
+}
+
+export function disposableTarget(id, major = 18) {
+  const { image, dataMount } = disposablePostgres(major);
   assert.match(
     id || "",
     /^[a-f0-9]{64}$/,
@@ -16,19 +25,22 @@ export function disposableTarget(id) {
     assert.equal(i.Id, id);
     assert.match(i.Name, /^\/adtis-v2-disposable-/);
     assert.equal(i.Config.Labels["adtis.disposable"], "true");
-    assert.equal(i.Config.Image, "postgres:18-bookworm");
+    assert.equal(i.Config.Image, image);
     assert.equal(i.HostConfig.NetworkMode, "none");
     assert.equal(i.State.Running, true);
     assert.deepEqual(i.Mounts, []);
     assert.deepEqual(i.HostConfig.PortBindings || {}, {});
     assert.deepEqual(i.NetworkSettings.Ports || {}, {});
-    assert.ok(i.HostConfig.Tmpfs["/var/lib/postgresql"]);
+    const tmpfs = i.HostConfig.Tmpfs || {};
+    assert.deepEqual(Object.keys(tmpfs), [dataMount]);
+    assert.ok(tmpfs[dataMount]);
     return {
       id,
       network: "none",
       mounts: [],
       ports: {},
       database: "adtis_v2_test",
+      postgresMajor: major,
       tmpfs: true,
     };
   };
@@ -115,7 +127,7 @@ export function disposableTarget(id) {
         "SELECT current_database() AS db, current_setting('server_version_num')::int / 10000 AS major",
       );
       assert.equal(r.rows[0].db, "adtis_v2_test");
-      assert.equal(r.rows[0].major, 18);
+      assert.equal(r.rows[0].major, major);
       const raw = c.query.bind(c);
       c.query = (...args) => {
         inspect();

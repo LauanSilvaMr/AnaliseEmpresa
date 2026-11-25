@@ -43,10 +43,12 @@ A Visão Geral ainda exibia conversões, faixas e minigráficos estáticos em se
 | 28.9.9 Gestão de Pessoas | Concluído e validado | Quatro rótulos de perfil, permissões por vínculo, aprovação, recuperação e revogação. |
 | 28.9.10 Portal Empresarial | Concluído e validado | Etapa atual, resultados e recomendações publicados, documentos e instruções em caso de devolução. |
 | 28.9.11 Administração Avançada | Concluído e validado | Metodologia, simulação e versões, diagnóstico de integrações e configuração institucional versionada. |
-| 28.9.12 Frontend | Parcialmente implementado | Auditoria das telas prioritárias e correções de contraste, nomes acessíveis, foco, teclado, controles e alvos de toque. A conformidade integral depende de validação assistiva adicional. |
+| 28.9.12 Frontend | Parcialmente implementado | Auditoria das telas prioritárias e correções de contraste, nomes acessíveis, foco e alvos de toque. Orca validado na solicitação de acesso e no cadastro empresarial. A conformidade integral depende de ensaios assistivos nas demais telas. |
 | 28.9.13 Segurança e dados | Parcialmente implementado | Migrações, RLS, escopo de contas, concorrência e revogação cobertos em PostgreSQL descartável. Instalação persistente real não foi acessada. |
-| 28.9.14 Nuvem | Parcialmente implementado | Imagem de produção compilada e executada localmente com PostgreSQL por TLS, sessão segura, health check e armazenamento privado. A homologação em provedor, com domínio, banco gerenciado, volume e e-mail externo, está pendente. |
-| 28.9.15 Homologação integral | Parcialmente implementado | Cenários locais e evidências abaixo. Os itens pendentes da missão permanecem em aberto. |
+| 28.9.14 Preparação para nuvem | Concluído e validado | Imagem de produção executada localmente com PostgreSQL por TLS, sessão segura, health check, ClamAV e volume privado. O guia descreve migração, restauração e rollback para instalação futura. |
+| 28.9.15 Homologação integral | Parcialmente implementado | Jornada aprovada localmente. A execução remota segue bloqueada antes da primeira etapa do workflow. |
+| GitHub Actions | Bloqueado | A segunda tentativa do workflow 45592465447 terminou com seis falhas sem runner e sem etapas. A causa permanece indeterminada. |
+| Homologação em provedor externo | Pendente | Requer provedor de homologação, domínio, banco, volume e serviço de e-mail. |
 | Sistema-filho e implantação em produção | Fora do escopo | Nenhuma integração externa do sistema-filho nem implantação em produção foi executada. |
 
 ## Comandos e evidências
@@ -57,6 +59,7 @@ npm run build
 npm run test:homologacao
 node scripts/test-v2-disposable.mjs --core-ui-only
 node scripts/test-v2-disposable.mjs --installer-only
+node scripts/test-v2-disposable.mjs --installer-only --postgres16
 ```
 
 A execução local usou PostgreSQL 18 descartável, Node.js 24 e Chromium do ambiente. O download do Chromium empacotado pelo Playwright recebeu HTTP 403. A evidência foi gerada com o mesmo Playwright e o executável Chromium 155 fornecido pelo ambiente. Cada pasta em `docs/testes-isolados/` registra o cenário, o identificador do contêiner descartável e o resultado das etapas. Os registros exibidos nas capturas são de testes em banco real descartável.
@@ -85,15 +88,24 @@ As capturas foram feitas com a aplicação autenticada. Foram usados registros s
 
 ## Limites de implantação
 
-O build local usou a CA do proxy no BuildKit. A imagem executou como usuário `node` e atingiu o estado `healthy`. O teste confirmou `tlsVerified: true` em PostgreSQL 18.7, resposta HTTP 200 em `/api/auth/login`, sessão `Secure` e `HttpOnly`, diretório privado `0700` e executável ClamAV 1.4.6. A verificação do scanner com assinaturas operacionais, o armazenamento persistente, o e-mail externo e a validação no provedor estão pendentes. [Evidência do contêiner local](evidencias-homologacao-adtis/fase28-9/container-local.json)
+O build local usou a CA do proxy no BuildKit. A imagem executou como usuário `node` e atingiu o estado `healthy`. O teste confirmou `tlsVerified: true` em PostgreSQL 18.7, resposta HTTP 200 em `/api/auth/login`, sessão `Secure` e `HttpOnly`, diretório privado `0700` e ClamAV 1.4.6. Na continuação, o scanner rejeitou um arquivo de teste e o arquivo limpo permaneceu no volume após recriar o contêiner. A entrega externa de e-mail e a validação em provedor continuam pendentes. [Evidência do contêiner local](evidencias-homologacao-adtis/fase28-9/continuidade/container-local.json)
 
 ## Evidências da continuação
 
 - A suíte local de homologação cobriu 199 testes unitários, os seis grupos de testes em PostgreSQL 18 e a jornada completa até o reinício. O navegador verificou a devolução para correção, as referências e os dois convites do cadastro, a paginação da carteira, a orientação documental e a recomendação DISEC no Portal. [Execução local](evidencias-homologacao-adtis/fase28-9/continuidade/homologacao-local.json)
 - A atualização de 059 para 060 preservou as contas e sessões usadas no ensaio. A comparação dos instaladores Node e psql verificou 2.351 objetos, políticas e permissões. [Paridade dos instaladores](evidencias-homologacao-adtis/fase28-9/continuidade/instaladores-paridade.json)
-- O axe reportou 87 ocorrências iniciais e zero na última varredura dos dez estados examinados. Os testes manuais verificaram foco, Escape e reflow a 320 px. A verificação com leitor de tela permanece pendente. [Acessibilidade](evidencias-homologacao-adtis/fase28-9/continuidade/acessibilidade.json)
+- O axe reportou 87 ocorrências iniciais e zero na última varredura dos dez estados examinados. Os testes manuais verificaram foco, Escape e reflow a 320 px. [Acessibilidade](evidencias-homologacao-adtis/fase28-9/continuidade/acessibilidade.json)
 - A imagem executou com PostgreSQL por TLS, sessão segura e health check saudável. O ClamAV rejeitou a assinatura sintética e aceitou o arquivo limpo, que permaneceu no volume após recriar o contêiner. Os testes usaram recursos locais descartáveis. [Contêiner e armazenamento](evidencias-homologacao-adtis/fase28-9/continuidade/container-local.json)
 - Capturas autenticadas da continuação. [Evolução por critério](evidencias-homologacao-adtis/fase28-9/continuidade/acompanhamento-360-evolucao.png) · [Recomendação no Portal](evidencias-homologacao-adtis/fase28-9/continuidade/portal-recomendacao-publicada.png) · [Configuração institucional](evidencias-homologacao-adtis/fase28-9/continuidade/administracao-configuracao-institucional.png)
+
+## Reexecução após a falha remota
+
+- A suíte `npm run test:homologacao` encerrou com código 0 em Node.js 22 e Chromium 155. Passaram 199 testes unitários e os seis grupos com PostgreSQL 18 descartável. A jornada confirmou cadastro manual, avaliação, publicação no Portal, reavaliação e persistência depois do reinício.
+- Com Node.js 22, os instaladores por Node e psql aplicaram as 60 migrações e apresentaram paridade dentro de cada versão do PostgreSQL. No 16, o teste comparou 1.828 objetos e permissões. No 18, comparou 2.351. Os dois ensaios preservaram a conta, os papéis e as sessões que existiam antes da atualização. O bootstrap local passou a informar a versão do catálogo aplicado.
+- A imagem de produção também respondeu em PostgreSQL 16.15 com TLS verificado, health check saudável, autenticação ativa e cookie de sessão `Secure` e `HttpOnly`. O ensaio usou um banco descartável. O contêiner persistente de desenvolvimento ficou fora da reexecução.
+- Com Orca 43.1 e Chromium 156, a solicitação de acesso anunciou nome e e-mail como campos obrigatórios. No painel autenticado, o Orca anunciou o botão Nova startup, o diálogo e o primeiro campo. Enter abriu o cadastro e Escape devolveu o foco ao botão. O teste registrou os anúncios na saída de depuração do Orca em Linux.
+- O benchmark passou nos cenários obrigatórios de 100, 1.000 e 10.000 empresas. O teste exploratório de 25.000 encontrou erros de tempo e espaço. O de 50.000 atingiu o limite do armazenamento temporário do banco.
+- A segunda tentativa dos seis jobs remotos terminou sem runner e sem etapas. A consulta aos logs do job de PostgreSQL 16 devolveu HTTP 404 (`BlobNotFound`). [Tentativa no GitHub Actions](https://github.com/LauanSilvaMr/AnaliseEmpresa/actions/runs/45592465447/attempts/2) · [Evidência da reexecução](evidencias-homologacao-adtis/fase28-9/continuidade/reexecucao-local.json)
 
 ## Operação
 

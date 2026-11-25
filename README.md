@@ -28,6 +28,13 @@ npm run test:homologacao
 
 O runner cria contêineres com nome único, sem rede, portas publicadas ou volumes do usuário. As capturas e resultados de cada execução são gravados em `docs/testes-isolados/`. Confira a [matriz de homologação da fase 28.9](docs/FASE28-9-HOMOLOGACAO.md).
 
+Para conferir a paridade dos instaladores Node e psql também na versão usada pelo ambiente de desenvolvimento local, execute o teste isolado do PostgreSQL 16.
+
+```sh
+docker pull postgres:16-bookworm
+node scripts/test-v2-disposable.mjs --installer-only --postgres16
+```
+
 ## Referências
 
 - [Metodologia DISEC](docs/AVALIACAO-DISEC.md)

@@ -5,8 +5,14 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { writeFile, readFile } from "node:fs/promises";
-import { disposableTarget } from "../tests/disposable-target.mjs";
+import { disposablePostgres, disposableTarget } from "../tests/disposable-target.mjs";
 process.chdir(resolve(import.meta.dirname, ".."));
+const postgresMajor = process.argv.includes("--postgres16") ? 16 : 18;
+if (postgresMajor === 16) {
+  const otherOptions = process.argv.slice(2).filter(arg => arg !== "--postgres16");
+  assert.deepEqual(otherOptions, ["--installer-only"], "use --postgres16 with --installer-only");
+}
+const postgres = disposablePostgres(postgresMajor);
 process.env.ADTIS_TEST_ARTIFACT_DIR = resolve(
   "docs/testes-isolados/run-" +
     new Date().toISOString().replaceAll(":", "-") +
@@ -20,7 +26,7 @@ const docker = (...args) =>
     encoding: "utf8",
     stdio: ["pipe", "pipe", "pipe"],
   }).trim();
-const image = JSON.parse(docker("image", "inspect", "postgres:18-bookworm"))[0];
+const image = JSON.parse(docker("image", "inspect", postgres.image))[0];
 const name = "adtis-v2-disposable-" + randomUUID();
 const id = docker(
   "run",
@@ -32,27 +38,27 @@ const id = docker(
   "--network",
   "none",
   "--tmpfs",
-  "/var/lib/postgresql:rw,size=512m",
+  `${postgres.dataMount}:rw,size=512m`,
   "--memory",
   "768m",
   "-e",
   "POSTGRES_HOST_AUTH_METHOD=trust",
   "-e",
   "POSTGRES_DB=adtis_v2_test",
-  "postgres:18-bookworm",
+  postgres.image,
 );
 let proof,
   disposed = false;
 const commands = [];
 try {
   assert.equal(JSON.parse(docker("inspect", id))[0].Image, image.Id);
-  const target = disposableTarget(id);
+  const target = disposableTarget(id, postgresMajor);
   proof = target.inspect();
   console.log("DISPOSABLE_TARGET", JSON.stringify(proof));
   let ready = false;
   for (let i = 0; i < 30; i++) {
     try {
-      docker("exec", id, "pg_isready", "-U", "postgres", "-d", "adtis_v2_test");
+      docker("exec", id, "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "adtis_v2_test");
       ready = true;
       break;
     } catch {
@@ -61,7 +67,7 @@ try {
   }
   assert.ok(ready, "fresh disposable server did not become ready");
   const focus = process.argv.includes("--focused");
-  const suite = process.argv.includes("--intelligence-benchmark") ? [["scripts/build.mjs"],["tests/v2-bootstrap.mjs",id],["tests/v2-intelligence-benchmark.mjs",id]] : process.argv.includes("--journey-only") ? [["scripts/build.mjs"],["tests/v2-bootstrap.mjs",id],["tests/v2-complete-journey.mjs",id]] : process.argv.includes("--core-ui-only") ? [["scripts/build.mjs"],["tests/v2-bootstrap.mjs",id],["tests/v2-core-browser.mjs",id]] : process.argv.includes("--ui-only") ? [["scripts/build.mjs"],["tests/v2-bootstrap.mjs",id],["tests/v2-approved-ui-integration.mjs",id],["tests/v2-approved-ui-browser.mjs",id],["tests/v2-backup-recovery.mjs",id],["tests/v2-core-browser.mjs",id]] : process.argv.includes("--email-only") ? [["scripts/build.mjs"],["tests/v2-bootstrap.mjs",id],["tests/v2-email-registration.mjs",id]] : process.argv.includes("--company-only") ? [["scripts/build.mjs"],["tests/v2-bootstrap.mjs",id],["tests/v2-company-relationships.mjs",id]] : process.argv.includes("--http-only") ? [["scripts/build.mjs"],["tests/v2-integration.mjs",id],["tests/v2-http.mjs",id,"--browser"]] : process.argv.includes("--accounts-only") ? [["scripts/build.mjs"],["tests/v2-bootstrap.mjs",id],["tests/v2-registration-sessions.mjs",id]] : process.argv.includes("--access-only") ? [["scripts/build.mjs"],["tests/v2-bootstrap.mjs",id],["tests/v2-access-experience.mjs",id]] : process.argv.includes("--browser-only") ? [["scripts/build.mjs"],["tests/v2-bootstrap.mjs",id],["tests/v2-pending-acceptance.mjs",id,"--browser-only"]] : process.argv.includes("--compatibility-only") ? [["tests/v2-legacy-compatibility.mjs",id]] : process.argv.includes("--functional-only") ? [["scripts/build.mjs"],["tests/v2-bootstrap.mjs",id],["tests/v2-functional-audit.mjs",id]] : process.argv.includes("--pending-only") ? [["scripts/build.mjs"],["tests/v2-bootstrap.mjs",id],["tests/v2-pending-acceptance.mjs",id]] : process.argv.includes("--installer-only") ? [["tests/v2-installer-parity.mjs",id]] : focus
+  const suite = process.argv.includes("--intelligence-benchmark") ? [["scripts/build.mjs"],["tests/v2-bootstrap.mjs",id],["tests/v2-intelligence-benchmark.mjs",id]] : process.argv.includes("--journey-only") ? [["scripts/build.mjs"],["tests/v2-bootstrap.mjs",id],["tests/v2-complete-journey.mjs",id]] : process.argv.includes("--core-ui-only") ? [["scripts/build.mjs"],["tests/v2-bootstrap.mjs",id],["tests/v2-core-browser.mjs",id]] : process.argv.includes("--ui-only") ? [["scripts/build.mjs"],["tests/v2-bootstrap.mjs",id],["tests/v2-approved-ui-integration.mjs",id],["tests/v2-approved-ui-browser.mjs",id],["tests/v2-backup-recovery.mjs",id],["tests/v2-core-browser.mjs",id]] : process.argv.includes("--email-only") ? [["scripts/build.mjs"],["tests/v2-bootstrap.mjs",id],["tests/v2-email-registration.mjs",id]] : process.argv.includes("--company-only") ? [["scripts/build.mjs"],["tests/v2-bootstrap.mjs",id],["tests/v2-company-relationships.mjs",id]] : process.argv.includes("--http-only") ? [["scripts/build.mjs"],["tests/v2-integration.mjs",id],["tests/v2-http.mjs",id,"--browser"]] : process.argv.includes("--accounts-only") ? [["scripts/build.mjs"],["tests/v2-bootstrap.mjs",id],["tests/v2-registration-sessions.mjs",id]] : process.argv.includes("--access-only") ? [["scripts/build.mjs"],["tests/v2-bootstrap.mjs",id],["tests/v2-access-experience.mjs",id]] : process.argv.includes("--browser-only") ? [["scripts/build.mjs"],["tests/v2-bootstrap.mjs",id],["tests/v2-pending-acceptance.mjs",id,"--browser-only"]] : process.argv.includes("--compatibility-only") ? [["tests/v2-legacy-compatibility.mjs",id]] : process.argv.includes("--functional-only") ? [["scripts/build.mjs"],["tests/v2-bootstrap.mjs",id],["tests/v2-functional-audit.mjs",id]] : process.argv.includes("--pending-only") ? [["scripts/build.mjs"],["tests/v2-bootstrap.mjs",id],["tests/v2-pending-acceptance.mjs",id]] : process.argv.includes("--installer-only") ? [["tests/v2-installer-parity.mjs",id,String(postgresMajor)]] : focus
     ? [
         ["scripts/build.mjs"],
         ["tests/v2-bootstrap.mjs", id],
@@ -96,7 +102,7 @@ try {
   }
 } finally {
   // Refuse cleanup if somebody replaced the name/identity or added any mount/port.
-  const target = disposableTarget(id);
+  const target = disposableTarget(id, postgresMajor);
   target.inspect();
   assert.equal(JSON.parse(docker("inspect", name))[0].Id, id);
   docker("rm", "-f", id);

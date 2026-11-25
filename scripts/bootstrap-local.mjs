@@ -8,7 +8,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { migrate } from "./migrate.mjs";
-import { migrationNames } from "./migration-catalog.mjs";
+import { latestMigration, migrationNames } from "./migration-catalog.mjs";
 import { connection } from "../server/config.mjs";
 import { hashPassword } from "../server/password.mjs";
 import { defaultMethod } from "../shared/disec-method.mjs";
@@ -130,7 +130,8 @@ try {
     );
     await client.query("COMMIT");
   } catch (e) { await client.query("ROLLBACK"); throw e; }
-  console.log("lsnADMIN criado com senha protegida. Executando migrações 014 a 041...");
+  const lastVersion = String(latestMigration).padStart(3, "0");
+  console.log(`lsnADMIN criado com senha protegida. Executando migrações 014 a ${lastVersion}...`);
   await migrate(client, credentials);
   await client.query("BEGIN");
   try {
@@ -148,6 +149,6 @@ try {
     );
     await client.query("COMMIT");
   } catch (e) { await client.query("ROLLBACK"); throw e; }
-  console.log("BOOTSTRAP_LOCAL_OK: migrações 001–041, superadmin original ativo, permissões v2 e DISEC inicial.");
+  console.log(`BOOTSTRAP_LOCAL_OK: migrações 001–${lastVersion}, superadmin original ativo, permissões v2 e DISEC inicial.`);
   console.log("Sem startups ou empresas fictícias. Próximo passo: npm run db:check.");
 } finally { await client.end(); }
