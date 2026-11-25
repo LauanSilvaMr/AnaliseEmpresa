@@ -103,3 +103,8 @@ Cada resultado abaixo indica o alcance da evidência. As verificações unitári
 
 - Indicador descritivo coverage-v1 calculado a partir do snapshot e da metodologia original, na consulta existente do histórico. Cobertura global e obrigatória, por pilar, lacunas de preenchimento, entrevista e enquadramento. Não altera nota, ranking ou publicação; não presume validação, atualidade ou autenticidade documental. A Central de Análises mostra a cobertura e os motivos no histórico individual.
 - Seis testes novos do módulo puro passaram; reexecução das 22 verificações da rodada anterior e dos seis testes novos: 28 aprovados, zero falhas (Node 22.16.0, Python local). A integração HTTP/DOM completa permanece sem homologação nesta rodada, pois não há checkout completo nem PostgreSQL/Docker no ambiente.
+
+## Continuidade — revisão explicável de propostas metodológicas
+
+- Revisão consultiva method-impact-v1 diferencia mudanças de cálculo, cortes, interpretação de evidências, desempates, exibição, encaminhamentos e identificação. Integra o editor e o JSON exportado; não constitui parecer ou aprovação persistida. Alerta quando a simulação de cortes é parcial e quando evidências históricas precisam ser reavaliadas.
+- Corrigida divergência na detecção de reordenação dos critérios entre o executor Node e o simulador Python, pois a ordem pode influenciar o cálculo em ponto flutuante. A proposta exige autorização explícita para comparação somente de cortes. Seis testes novos de revisão e um teste de regressão com Python efetivo. Suítes isoladas disponíveis: 35/35 aprovados, sem falhas. Integração de navegador, fluxo institucional de revisão e aprovação, persistência e recálculo de critérios permanecem pendentes.

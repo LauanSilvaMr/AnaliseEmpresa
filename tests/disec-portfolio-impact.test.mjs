@@ -49,3 +49,10 @@ test('keeps exact cutoffs and handles concurrent admission limits', async () => 
    assert.equal(result.matriz_trilha_atual_para_simulada.Converter.Converter,1);
  }
 });
+
+test('criterion reordering is explicitly treated as a calculation change', async () => {
+ const config=structuredClone(candidate);config.criteria.reverse();
+ await assert.rejects(runPortfolioImpact({...input,config}), /IMPACT_REQUIRES_CUTOFFS_ONLY/);
+ const report=await runPortfolioImpact({...input,config,cutoffsOnly:true});
+ assert.equal(report.ha_mudancas_de_calculo_fora_da_simulacao,true);
+});

@@ -38,10 +38,10 @@ def score_config(method):
     return {
         "aggregation": method["aggregation"],
         "scale": [level["value"] for level in method["scale"]],
-        "criteria": {
-            criterion["id"]: (criterion["pillar"], criterion["weight"], criterion["required"])
+        "criteria": [
+            (criterion["id"], criterion["pillar"], criterion["weight"], criterion["required"])
             for criterion in method["criteria"]
-        },
+        ],
     }
 
 

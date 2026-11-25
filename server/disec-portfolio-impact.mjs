@@ -16,7 +16,7 @@ let active = 0;
 const count = n => Number.isSafeInteger(n) && n >= 0;
 const score = n => Number.isFinite(n) && n >= 0 && n <= 100 ? n : '';
 const csv = value => '"' + String(value ?? '').replaceAll('"','""') + '"';
-const signature = m => JSON.stringify([pillars.map(p=>m.aggregation[p]),m.scale.map(s=>s.value),m.criteria.map(c=>[c.id,c.pillar,c.weight,c.required]).sort((a,b)=>a[0].localeCompare(b[0]))]);
+const signature = m => JSON.stringify([pillars.map(p=>m.aggregation[p]),m.scale.map(s=>s.value),m.criteria.map(c=>[c.id,c.pillar,c.weight,c.required])]);
 
 export async function runPortfolioImpact({baseVersion,baseline,config,rows,cutoffsOnly=false}) {
   if (!Number.isSafeInteger(baseVersion) || baseVersion < 1 || !Array.isArray(rows) || typeof cutoffsOnly !== 'boolean') throw Error('IMPACT_INVALID');

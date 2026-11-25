@@ -1,3 +1,4 @@
+import { reviewMethodImpact } from './methodology-impact.js';
 import { createPortfolioImpactPanel } from './portfolio-impact.js';
 import { diffMethod, pillars, prepareMethod, routes } from './methodology-model.js';
 
@@ -202,17 +203,23 @@ export function renderMethodologyEditor({ root, initial, versions = [], editable
     try {
       const config = prepareMethod(draft);
       const changes = diffMethod(base, config);
-      if (!changes.length && (baseVersion || preview)) {
+      const impact = reviewMethodImpact(base, config);
+      if (!changes.length && !impact.categories.length && (baseVersion || preview)) {
         diff.textContent = 'A proposta ainda está igual à configuração de referência.';
         return;
       }
       const table = comparisonTable(['Alteração', 'Referência', 'Proposta']);
       for (const change of changes) table.add([change.field, change.before, change.after]);
-      diff.replaceChildren(node('p', changes.length
-        ? changes.length + ' alteração(ões) em relação à configuração de referência.'
+      diff.replaceChildren(node('p', changes.length || impact.categories.length
+        ? changes.length + ' alteração(ões) detalhada(s) · ' + impact.categories.length + ' categoria(s) de impacto.'
         : 'A primeira versão usará a configuração inicial.'));
       if (changes.length) diff.append(table.container);
-      review = { config, changes };
+      const impactLabels = {CALCULATION:'Cálculo e composição dos pilares',CUTOFFS:'Cortes das trilhas',EVIDENCE_SEMANTICS:'Interpretação das evidências',RANKING_ORDER:'Ordem de abordagem',DISPLAY:'Precisão de exibição',ROUTING:'Encaminhamentos',METADATA:'Identificação da metodologia'};
+      if (impact.categories.length) diff.append(node('p', 'Impactos identificados: ' + impact.categories.map(key => impactLabels[key]).join(' · ')));
+      if (impact.affectedCriteria.length) diff.append(node('p', 'Critérios afetados: ' + impact.affectedCriteria.join(', ')));
+      if (impact.cohortMode === 'CUTOFF_ONLY_PARTIAL') diff.append(node('p', 'A simulação com notas publicadas só pode comparar cortes; o novo cálculo exige recálculo histórico.'));
+      if (impact.requiresEvidenceReview) diff.append(node('p', 'Revalide a interpretação das evidências históricas antes de usar a proposta como referência. A comparação numérica não comprova equivalência metodológica.'));
+      review = { config, changes, impact };
       publish.disabled = false;
       if (download) download.disabled = false;
     } catch (error) {
