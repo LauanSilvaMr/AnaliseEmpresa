@@ -40,13 +40,14 @@
     "frontend:build": "npm --prefix frontend run build",
     "test:ui:isolated": "node scripts/test-v2-disposable.mjs --ui-only",
     "db:bootstrap:local": "node scripts/bootstrap-local.mjs",
-    "test:homologacao": "npm test && npm run test:disec:python && npm run build && npm run test:email:isolated && npm run test:child:python && npm run test:child:isolated && npm run test:child:browser && npm run test:registration:isolated && npm run test:access:isolated && node scripts/test-v2-disposable.mjs --company-only && npm run test:ui:isolated && npm run test:journey:isolated",
+    "test:homologacao": "npm test && npm run test:disec:python && npm run test:disec:portfolio && npm run build && npm run test:email:isolated && npm run test:child:python && npm run test:child:isolated && npm run test:child:browser && npm run test:registration:isolated && npm run test:access:isolated && node scripts/test-v2-disposable.mjs --company-only && npm run test:ui:isolated && npm run test:journey:isolated",
     "test:child:python": "python3 -B -m unittest discover -s tests -p test_adtis_child_store.py -v",
     "test:child:browser": "node scripts/test-v2-disposable.mjs --child-browser",
     "test:child:isolated": "node scripts/test-v2-disposable.mjs --child-only",
     "test:journey:isolated": "node scripts/test-v2-disposable.mjs --journey-only",
     "email:preflight": "node scripts/email-preflight.mjs",
-    "test:email:preflight": "node --test tests/email-preflight.test.mjs tests/email-preflight-ui.test.mjs"
+    "test:email:preflight": "node --test tests/email-preflight.test.mjs tests/email-preflight-ui.test.mjs",
+    "test:disec:portfolio": "node --test tests/disec-portfolio-impact.test.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
