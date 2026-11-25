@@ -1,6 +1,6 @@
 import { artifactPath } from "./artifacts.mjs";
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdtemp, rm, mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { testRuntime } from "./v2-test-runtime.mjs";
@@ -108,7 +108,10 @@ async function invite(
   });
   return accept(login);
 }
-let admin,
+let runtimeClosed=false,
+  manualJourney,
+  newerEvaluationId,
+  admin,
   analyst,
   manager,
   collaborator,
@@ -1376,6 +1379,12 @@ try {
         interviewDate: "2026-11-12",
         participants: "Analista e decisor sintéticos",
       };
+      await req(path, {
+        cookie: analyst.cookie,
+        method: "POST",
+        body: { action: "complete", id: evaluation.id, revision: evaluation.revision, payload: evaluation.payload },
+        expected: 422,
+      });
       evaluation = (
         await req(path, {
           cookie: analyst.cookie,
@@ -1551,11 +1560,21 @@ try {
       assert.ok(
         dashboard.evolution.some((e) => e.startupId === company.startupId),
       );
-      assert.ok(ranking.json.items.some((r) => r.evaluationId === updated.id));
-      assert.equal(
-        ranking.json.items.find((r) => r.evaluationId === updated.id).route,
-        "Converter",
-      );
+      const beforePublication = ranking.json.items.find(r => r.startupId === company.startupId);
+      assert.equal(beforePublication?.evaluationId,evaluation.id);
+      assert.equal(beforePublication.currentEvaluationId,updated.id);
+      await req("/disec/evaluations/" + updated.id + "/publish", {
+        cookie: admin.cookie, method:"POST",body:{},expected:201,
+      });
+      newerEvaluationId=updated.id;
+      const currentRank = (await req("/v2/ranking?route=Converter", {cookie:admin.cookie,expected:200})).json.items
+        .find(r => r.startupId === company.startupId);
+      assert.equal(currentRank?.evaluationId,updated.id);
+      assert.equal(currentRank.route,"Converter");
+      assert.ok(currentRank.position>0);
+      assert.equal(currentRank.scoreDelta,0);
+      const resultHistory=(await req("/portal",{cookie:manager.cookie,expected:200})).json.results;
+      assert.deepEqual(resultHistory.slice(0,2).map(r=>r.snapshot.evaluationId),[updated.id,evaluation.id]);
     },
   );
   await check(
@@ -1702,6 +1721,7 @@ try {
   await check(
     "BROWSER_ALL_FIVE_PROFILES_CONNECTED_PANELS_AND_RESPONSIVE_LAYOUT",
     async () => {
+      process.env.ADTIS_TEST_LEGACY_NAVIGATION="false";
       browser = await chromium.launch({ headless: true });
       const profiles = [
         { name: "superadmin", cookie: rootSession.cookie },
@@ -1767,11 +1787,35 @@ try {
             p.name + " must use the original unified shell",
           );
           await page.waitForFunction(()=>window.ADTIS_BRIDGE_STATUS==='ready');
+          if(p.name==='superadmin'){
+            await page.getByRole('heading',{name:'Classificação por faixa de nota geral'}).waitFor();
+            await page.getByRole('table',{name:'Classificação por faixa de nota geral'}).waitFor();
+            await page.screenshot({path:artifactPath('visao-geral-publicada-desktop.png'),fullPage:true,animations:'disabled'});
+            for(const [path,artifact] of [
+              ['/pages/analises.html','central-de-analises'],
+              ['/pages/ranking-geral.html','ranking-geral'],
+              ['/pages/administracao-avancada.html','administracao-avancada'],
+            ]){
+              const panelPage=await context.newPage();
+              try {
+                await panelPage.goto(ctx.origin+path);
+                if(artifact==='administracao-avancada'){
+                  await panelPage.waitForFunction(()=>document.body.dataset.adminState==='ready');
+                  await panelPage.getByText('Versão ativa:',{exact:false}).waitFor();
+                } else {
+                  await panelPage.waitForFunction(()=>window.ADTIS_BRIDGE_STATUS==='ready');
+                }
+                await panelPage.screenshot({path:artifactPath(artifact+'-desktop.png'),fullPage:true,animations:'disabled'});
+              } finally {await panelPage.close();}
+            }
+          }
           await page.getByRole('link',{name:'Acompanhamento Empresarial 360°',exact:true}).click();
           const frame=page.frameLocator('#adtis-acompanhamento-frame');
           await frame.locator('[data-open-company="CAD-'+company.startupId+'"]').first().waitFor({state:'visible'});
           await frame.locator('[data-open-company="CAD-'+company.startupId+'"]').first().click();
           await frame.getByRole('button',{name:'Voltar à carteira de empresas',exact:true}).waitFor();
+          await frame.getByRole('heading',{name:'Resumo do acompanhamento',exact:true}).waitFor();
+          if(p.name==='superadmin')await page.screenshot({path:artifactPath('acompanhamento-360-publicado-desktop.png'),fullPage:true,animations:'disabled'});
         } else {
           await page.waitForURL('**/pages/portal-empresa.html');
           assert.equal(browserSession.activeContext.type,'ENTERPRISE',p.name+' context');
@@ -1900,9 +1944,166 @@ try {
     ).rows[0],
     credentialBefore,
   );
+  await check("MANUAL_REGISTRATION_TO_PUBLISHED_PORTAL_WITHOUT_CAPTURE", async()=>{
+    const rootCookie=rootSession.cookie;
+    const registered=(await req("/startups",{
+      cookie:rootCookie,method:"POST",expected:201,
+      body:{
+        name:"Empresa manual da homologação",sector:"Saúde digital",city:"Fortaleza",
+        documentType:"CPF",document:"52998224725",
+        profile:{contactName:"Representante sintético",email:"manual-journey@example.invalid",stage:"Validação",summaryMode:"OMITTED",verticals:"V4"},
+      },
+    })).json;
+    const companyId=registered.id;
+    const analysis="/analyses/"+registered.analysisId;
+    const evaluationPath="/disec"+analysis;
+    const draftPortfolio=(await req("/startups",{cookie:rootCookie,expected:200})).json.items;
+    assert.equal(draftPortfolio.find(row=>row.id===companyId)?.currentAnalysisState,"EM_TRIAGEM");
+    const unranked=(await req("/v2/ranking",{cookie:rootCookie,expected:200})).json.items
+      .find(row=>row.startupId===companyId);
+    assert.equal(unranked?.position,null);
+    assert.equal(unranked.score,null);
+    assert.equal((await req("/metrics",{cookie:rootCookie,expected:200})).json.startups,draftPortfolio.length);
+
+    const representative=await invite(rootSession,"manual-"+randomUUID()+"@example.invalid","GESTOR_STARTUP",
+      ["enterprise.profile.read","enterprise.results.read","enterprise.document.read"],companyId);
+    const portal=async(expectedStage, expectedScore=null)=>{
+      const view=(await req("/portal",{cookie:representative.cookie,expected:200})).json;
+      assert.equal(view.company.id,companyId);
+      assert.equal(view.evaluationStage,expectedStage);
+      assert.equal(view.results[0]?.snapshot.score??null,expectedScore);
+      assert.equal(JSON.stringify(view).includes("Evidência interna sintética"),false);
+      return view;
+    };
+    await portal("IN_TRIAGE");
+    const foreignDigest=createHash("sha256").update(manager.cookie.split("=")[1]).digest("hex");
+    await assert.rejects(ctx.sql(manager.id,foreignDigest,c=>c.query(
+      "SELECT workflow.enterprise_evaluation_stage($1)",[companyId]
+    )),{code:"42501"});
+
+    await req("/auth/reauthenticate",{
+      cookie:rootCookie,method:"POST",body:{password:"Synthetic-only-password-12345"},expected:200,
+    });
+    await req("/identity"+analysis+"/assign",{
+      cookie:rootCookie,method:"POST",body:{userId:analyst.id,reason:"Distribuição autorizada da análise manual"},expected:200,
+    });
+    const triage=(await req(analysis,{cookie:analyst.cookie,expected:200})).json;
+    await req(analysis+"/transition",{
+      cookie:analyst.cookie,method:"POST",expected:200,
+      body:{revision:triage.revision,state:"EM_AUDITORIA",justification:"Triagem manual verificada no ambiente isolado",
+        triage:{companyStatus:"ATIVA",legalName:"Empresa manual da homologação",cnae:"Desenvolvimento de software"}},
+    });
+    await portal("IN_EVALUATION");
+    const document=(await req("/workflow/startups/"+companyId+"/documents",{
+      cookie:analyst.cookie,method:"POST",expected:201,
+      body:{analysisId:registered.analysisId,title:"Esclarecimento técnico",reason:"Descreva a tecnologia utilizada e anexe a evidência disponível."},
+    })).json;
+    assert.ok((await portal("IN_EVALUATION")).documents.some(row=>row.id===document.id&&row.state==="REQUESTED"));
+    const method=(await req(evaluationPath,{cookie:analyst.cookie,expected:200})).json.methods[0];
+    const draft=(await req(evaluationPath,{cookie:analyst.cookie,method:"POST",body:{action:"create",methodVersion:method.version},expected:200})).json.items[0];
+    const partial={...draft.payload,scores:draft.payload.scores.map((criterion,i)=>i===0?{
+      ...criterion,value:3,justification:"Primeiro critério documentado",evidence:"Evidência interna sintética",
+    }:criterion)};
+    await req(evaluationPath,{
+      cookie:analyst.cookie,method:"POST",body:{action:"save",id:draft.id,revision:draft.revision,payload:partial},expected:200,
+    });
+    const saved=(await req(evaluationPath,{cookie:analyst.cookie,expected:200})).json.items[0];
+    assert.equal(saved.payload.scores[0].value,3);
+    assert.equal(saved.result.complete,false);
+    assert.equal(saved.result.final,null);
+    await portal("IN_EVALUATION");
+    const complete={...saved.payload,
+      scores:saved.payload.scores.map(criterion=>({...criterion,value:3,justification:"Critério validado na jornada manual",evidence:"Evidência interna sintética"})),
+      primaryVertical:"V4",verticalReason:"Solução digital verificada na entrevista da empresa.",
+      interviewDate:"2026-11-12",participants:"Analista e representante sintéticos",
+    };
+    const reviewed=(await req(evaluationPath,{
+      cookie:analyst.cookie,method:"POST",body:{action:"complete",id:saved.id,revision:saved.revision,payload:complete},expected:200,
+    })).json.items[0];
+    assert.equal(reviewed.result.final,60);
+    await portal("IN_REVIEW");
+    const official="/disec/evaluations/"+reviewed.id;
+    await req(official+"/approve",{
+      cookie:rootCookie,method:"POST",body:{revision:reviewed.revision,justification:"Revisão institucional do cadastro manual"},expected:201,
+    });
+    await portal("AWAITING_PUBLICATION");
+    await req(official+"/publish",{cookie:rootCookie,method:"POST",body:{},expected:201});
+    const released=await portal("PUBLISHED",60);
+    assert.equal(released.results[0].snapshot.route,"Converter");
+    const ranked=(await req("/v2/ranking",{cookie:rootCookie,expected:200})).json.items.find(r=>r.startupId===companyId);
+    assert.equal(ranked?.evaluationId,reviewed.id);
+    assert.ok(ranked.position>0);
+
+    const revision=(await req("/workflow/startups/"+companyId+"/revisions",{
+      cookie:analyst.cookie,method:"POST",expected:201,
+      body:{originalId:reviewed.id,reason:"Nova entrevista e evidências da empresa manual"},
+    })).json;
+    const replacement=(await req("/workflow/revisions/"+revision.id+"/transition",{
+      cookie:rootCookie,method:"POST",expected:200,
+      body:{state:"AUTHORIZED",revision:1,reason:"Reavaliação da empresa manual autorizada"},
+    })).json;
+    await portal("IN_TRIAGE",60);
+    const newAnalysis="/analyses/"+replacement.analysisId;
+    const newEvaluation="/disec"+newAnalysis;
+    const newTriage=(await req(newAnalysis,{cookie:analyst.cookie,expected:200})).json;
+    await req(newAnalysis+"/transition",{
+      cookie:analyst.cookie,method:"POST",expected:200,
+      body:{revision:newTriage.revision,state:"EM_AUDITORIA",justification:"Triagem da reavaliação manual confirmada",
+        triage:{companyStatus:"ATIVA",legalName:"Empresa manual da homologação",cnae:"Desenvolvimento de software"}},
+    });
+    await portal("IN_EVALUATION",60);
+    const newDraft=(await req(newEvaluation,{cookie:analyst.cookie,expected:200})).json.items
+      .find(row=>row.id===replacement.replacementId);
+    const updated=(await req(newEvaluation,{
+      cookie:analyst.cookie,method:"POST",expected:200,
+      body:{action:"complete",id:newDraft.id,revision:newDraft.revision,
+        payload:{...complete,scores:complete.scores.map(criterion=>({...criterion,value:4}))}},
+    })).json.items.find(row=>row.id===newDraft.id);
+    assert.equal(updated.result.final,80);
+    const updatedOfficial="/disec/evaluations/"+updated.id;
+    await req(updatedOfficial+"/approve",{
+      cookie:rootCookie,method:"POST",expected:201,
+      body:{revision:updated.revision,justification:"Segunda avaliação da empresa manual revisada"},
+    });
+    await portal("AWAITING_PUBLICATION",60);
+    await req("/workflow/revisions/"+revision.id+"/transition",{
+      cookie:rootCookie,method:"POST",expected:200,
+      body:{state:"COMPLETED",revision:2,reason:"Reavaliação concluída com histórico preservado"},
+    });
+    await req(updatedOfficial+"/publish",{cookie:rootCookie,method:"POST",body:{},expected:201});
+    const history=(await portal("PUBLISHED",80)).results;
+    assert.deepEqual(history.map(record=>record.snapshot.evaluationId),[updated.id,reviewed.id]);
+    const current=(await req("/v2/ranking",{cookie:rootCookie,expected:200})).json.items.find(r=>r.startupId===companyId);
+    assert.equal(current?.evaluationId,updated.id);
+    assert.equal(current.scoreDelta,20);
+    manualJourney={companyId,representativeId:representative.id,evaluations:[updated.id,reviewed.id]};
+  });
+  await check("PUBLISHED_SNAPSHOTS_AND_COMPANY_PERSIST_AFTER_APPLICATION_RESTART",async()=>{
+    await ctx.close();
+    runtimeClosed=true;
+    const reopened=await testRuntime(process.argv[2],{storage});
+    try {
+      const adminSession=await reopened.session("lsnADMIN");
+      const portfolio=(await reopened.request("/startups",{cookie:adminSession.cookie,expected:200})).json.items;
+      assert.equal(portfolio.find(row=>row.id===company.startupId)?.disecPublished?.evaluationId,newerEvaluationId);
+      const ranking=(await reopened.request("/v2/ranking",{cookie:adminSession.cookie,expected:200})).json.items;
+      assert.equal(ranking.find(row=>row.startupId===company.startupId)?.evaluationId,newerEvaluationId);
+      const overview=(await reopened.request("/metrics",{cookie:adminSession.cookie,expected:200})).json;
+      assert.equal(overview.startups,portfolio.length);
+      assert.ok(overview.published>0);
+      assert.ok(overview.publishedMonths.some(month=>month.total>=4&&month.media>=60));
+      const enterprise=await reopened.session(manager.id,"ENTERPRISE",company.startupId);
+      const portal=(await reopened.request("/portal",{cookie:enterprise.cookie,expected:200})).json;
+      assert.deepEqual(portal.results.slice(0,2).map(row=>row.snapshot.evaluationId),[newerEvaluationId,evaluation.id]);
+      const manualSession=await reopened.session(manualJourney.representativeId,"ENTERPRISE",manualJourney.companyId);
+      const manualPortal=(await reopened.request("/portal",{cookie:manualSession.cookie,expected:200})).json;
+      assert.equal(manualPortal.evaluationStage,"PUBLISHED");
+      assert.deepEqual(manualPortal.results.map(row=>row.snapshot.evaluationId),manualJourney.evaluations);
+    } finally {await reopened.close();}
+  });
 } finally {
   if (browser) await browser.close();
-  await ctx.close();
+  if(!runtimeClosed)await ctx.close();
   await rm(directory, { recursive: true, force: true });
   await writeFile(
     artifactPath("jornada-completa.json"),

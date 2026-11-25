@@ -201,7 +201,21 @@ const atv=(dados.atividades||[]).slice(0,5).map(a=>({titulo:a.titulo,detalhe:a.d
 const ind=dados.indicadores||{}, st=ind.startups||{}, im=ind.indiceMedio||{};
 const pendAbertas=(dados.avaliacoesPendentes||[]).filter(a=>!S.resolvidas.includes(a.id)).length;
 const kpi={startups:st.valor,startupsPill:num(st.variacao)?seta(st.variacao):'—',emAnalise:ind.emAnalise,analisePill:ind.emAnalise+' na fila',indice:im.valor??'—',indicePill:num(im.variacao)?seta(im.variacao)+' pts':'—',pend:pendAbertas};
-const hero={publicadas:ind.publicadas,total:st.valor,pct:st.valor?Math.round(ind.publicadas/st.valor*100):0,meta:ind.metaPublicadas??'—'};
+const formatScore=v=>Number.isFinite(v)?v.toLocaleString('pt-BR',{maximumFractionDigits:2}):'—';
+const operational=o=>Number.isInteger(o)?o:'—';
+const snapshot=[
+  {label:'Aguardando triagem',value:operational(ind.triagem)},
+  {label:'Em avaliação',value:operational(ind.emAvaliacao)},
+  {label:'Com pendências',value:operational(ind.comPendencias)},
+  {label:'Em acompanhamento',value:operational(ind.emAcompanhamento)},
+  {label:'Com pendências críticas',value:operational(ind.criticas)},
+  {label:'Média geral publicada',value:formatScore(ind.indiceGeral)}
+];
+const monthly=rows=>(rows||[]).map(r=>({label:mesNome(r.mes)+' '+r.mes.slice(0,4),total:r.total}));
+const cadastros=monthly(dados.cadastrosMensais),publicacoes=monthly(dados.publicacoesMensais);
+const scoreBands=(dados.faixas||[]).map(r=>({nome:r.nome,celulas:r.valores.map(valor=>({valor,bg:valor?'#cfe7df':'#f1f5f3'})),total:r.valores.reduce((sum,v)=>sum+v,0)}));
+const queue=ind.emAnalise||0;
+const hero={queueTitle:queue===0?'Nenhuma empresa na fila de análises':queue===1?'1 empresa na fila de análises':queue+' empresas na fila de análises',publicadas:ind.publicadas,total:st.valor,pct:st.valor?Math.round(ind.publicadas/st.valor*100):0,meta:ind.metaPublicadas??'—'};
 const tm={};trl.forEach(t=>{tm[t.id]=t;});
 const ranking=(dados.ranking||[]).slice(0,5).map((r,i)=>{const t=tm[r.trilhaId]||{nome:r.trilhaId||'',cor:'#14574b'},v=r.variacao6m;return {pos:real?(r.position??'—'):i+1,nome:r.nome,indice:r.indice,varTxt:num(v)?seta(v):'—',varCor:v>=0?'#14574b':'#94560f',trilha:t.nome,trilhaBg:t.cor+'33',trilhaFg:'#0d2925'};});
 
@@ -234,6 +248,7 @@ const rc={apAtiva:A.ativa,apHoras:String(A.horas),gAtiva:G.ativa,gFator:String(G
 
 return {
   periods,compare:S.compare,toggleCompare:()=>set({compare:!S.compare}),reset:()=>set(VAZIO),
+  demo:!real, real, hasSeries:sl.length>0, noSeries:sl.length===0, review:()=>window.adtisMostrarPainel?.('analises',true), snapshot, scoreBands, cadastros, publicacoes, hasCadastros:cadastros.length>0, hasPublicacoes:publicacoes.length>0, verticais:dados.verticais||[], hasPublished:ind.publicadas>0, noPublished:!(ind.publicadas>0), noActivity:atv.length===0,
   atv,ev,pts,cols,tip,labels:sl.map(p=>({t:mesNome(p.mes)})),
   tr,dm,dmDots,dmLabels,dmRows,kpi,hero,ranking,
   prios,noPrios:prios.length===0,rulesOpen:S.regrasAbertas,rulesToggle:()=>set({regrasAbertas:!S.regrasAbertas}),rc,

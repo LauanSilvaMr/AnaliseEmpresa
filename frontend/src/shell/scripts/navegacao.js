@@ -2,7 +2,8 @@
 (function(){
   var map = {visao:'visao-geral', analises:'central-analise', pessoas:'gestao-de-pessoas', ranking:'ranking-geral', acompanhamento:'acompanhamento-empresarial'};
   var hashes = {visao:'#visao-geral', analises:'#central-analise', pessoas:'#gestao-de-pessoas', ranking:'#ranking-geral', acompanhamento:'#acompanhamento-empresarial'};
-  var authorizedViews = null;
+  // Wait for the authenticated bridge or the explicitly identified static preview.
+  var authorizedViews = [];
   function lerRota(){
     if(window.location.hash===hashes.analises)return 'analises';
     if(window.location.hash===hashes.pessoas)return 'pessoas';

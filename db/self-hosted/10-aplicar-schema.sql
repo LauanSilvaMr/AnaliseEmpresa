@@ -1,8 +1,5 @@
 \set ON_ERROR_STOP on
-\if :{?adtis_install_through}
-\else
-\set adtis_install_through 39
-\endif
+\ir alvo-migracoes.sql
 BEGIN;
 SELECT pg_advisory_xact_lock(hashtext('adtis:migrate'));
 DO $$ BEGIN
@@ -325,6 +322,166 @@ SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='039_registrati
 \if :migration_applied
 \else
 \ir ../039_registration_supervision.sql
+\endif
+\endif
+SELECT 40 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='040_company_relationships') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../040_company_relationships.sql
+\endif
+\endif
+SELECT 41 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='041_verified_self_registration') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../041_verified_self_registration.sql
+\endif
+\endif
+SELECT 42 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='042_document_validity') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../042_document_validity.sql
+\endif
+\endif
+SELECT 43 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='043_document_validity_alerts') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../043_document_validity_alerts.sql
+\endif
+\endif
+SELECT 44 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='044_document_renewal') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../044_document_renewal.sql
+\endif
+\endif
+SELECT 45 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='045_document_replay_indexes') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../045_document_replay_indexes.sql
+\endif
+\endif
+SELECT 46 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='046_opportunity_intelligence') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../046_opportunity_intelligence.sql
+\endif
+\endif
+SELECT 47 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='047_strategic_intelligence') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../047_strategic_intelligence.sql
+\endif
+\endif
+SELECT 48 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='048_intelligence_portfolio_cursor') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../048_intelligence_portfolio_cursor.sql
+\endif
+\endif
+SELECT 49 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='049_intelligence_responsibility') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../049_intelligence_responsibility.sql
+\endif
+\endif
+SELECT 50 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='050_shared_partner_directory') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../050_shared_partner_directory.sql
+\endif
+\endif
+SELECT 51 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='051_strategic_alerts') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../051_strategic_alerts.sql
+\endif
+\endif
+SELECT 52 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='052_intelligence_filtered_metrics') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../052_intelligence_filtered_metrics.sql
+\endif
+\endif
+SELECT 53 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='053_intelligence_history_and_performance') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../053_intelligence_history_and_performance.sql
+\endif
+\endif
+SELECT 54 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='054_intelligence_explainable_recommendations') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../054_intelligence_explainable_recommendations.sql
+\endif
+\endif
+SELECT 55 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='055_intelligence_custom_plan') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../055_intelligence_custom_plan.sql
+\endif
+\endif
+SELECT 56 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='056_intelligence_scope_argument') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../056_intelligence_scope_argument.sql
+\endif
+\endif
+SELECT 57 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='057_opportunity_references') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../057_opportunity_references.sql
+\endif
+\endif
+SELECT 58 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='058_scoped_opportunity_search') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../058_scoped_opportunity_search.sql
+\endif
+\endif
+SELECT 59 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='059_enterprise_evaluation_stage') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../059_enterprise_evaluation_stage.sql
 \endif
 \endif
 RESET ROLE;

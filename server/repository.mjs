@@ -240,6 +240,7 @@ export async function startups(c, state = "ACTIVE") {
       published_disec.analysis_id AS disec_published_analysis_id,
       published_disec.result AS disec_published_result,
       published_disec.method_version AS disec_published_method_version,
+      published_disec.vertical AS disec_published_vertical,
       published_disec.published_at AS disec_published_at,
       capture.campaign_name,
       capture.capture_stage,
@@ -305,7 +306,7 @@ export async function startups(c, state = "ACTIVE") {
     ) approved_disec ON true
 
     LEFT JOIN LATERAL (
-      SELECT e.id,e.analysis_id,e.result,e.method_version,max(release.published_at) AS published_at
+      SELECT e.id,e.analysis_id,e.result,e.method_version,e.payload->>'primaryVertical' AS vertical,max(release.published_at) AS published_at
       FROM disec_evaluation e JOIN disec_approval approval ON approval.evaluation_id=e.id
       JOIN workflow.result_release release ON release.evaluation_id=e.id
       WHERE e.startup_id=s.id AND e.completed_at IS NOT NULL AND e.result->>'complete'='true'
@@ -407,6 +408,7 @@ export async function startups(c, state = "ACTIVE") {
         responsible: options.responsible || owner,
         responsibleId: options.responsibleId || ownerId,
         dueAt: options.dueAt || null,
+        ...(options.createdAt ? { createdAt: options.createdAt } : {}),
         route: options.route || "supervision",
       });
     if (
@@ -441,6 +443,7 @@ export async function startups(c, state = "ACTIVE") {
     if (row.latest_disec_completed_at && !row.latest_disec_approved_at)
       addPending("APPROVAL", "Avaliação concluída aguardando aprovação", {
         blocking: true,
+        createdAt: row.latest_disec_completed_at,
       });
     if (row.latest_disec_approved_at && !row.latest_disec_published_at)
       addPending("PUBLICATION", "Resultado aprovado aguardando liberação", {
@@ -497,6 +500,9 @@ export async function startups(c, state = "ACTIVE") {
     createdAt: row.created_at,
     responsible: owner,
     responsibleId: ownerId,
+    activePlans: row.active_plans ?? 0,
+    vertical: [row.disec_published_vertical,row.onboarding_private?.verticals,row.payload.vertical]
+      .find(value => typeof value === "string" && /^V[1-6]$/.test(value)) ?? null,
     campaignOrigin: row.campaign_name || null,
     evaluationLabel: !row.analysis_id ? "Sem avaliação DISEC" : row.latest_disec_published_at ? "DISEC atual publicado" : row.latest_disec_approved_at ? "DISEC atual aprovado — aguardando publicação" : row.latest_disec_completed_at ? "DISEC atual concluído — aguardando aprovação" : row.analysis_state === "EM_TRIAGEM" ? "Triagem da análise atual" : row.latest_disec_id ? "DISEC atual em preenchimento" : "DISEC da análise atual ainda não iniciado",
     currentEvaluationId: row.latest_disec_id || null,

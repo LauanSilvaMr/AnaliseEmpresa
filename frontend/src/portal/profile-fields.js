@@ -47,3 +47,9 @@ export const profileFields=Object.freeze({
   decisionMaker: { label: "Decisor envolvido", max: 100 },
   secondaryContact: { label: "Contato adicional", max: 300 },
 });
+
+export function profilePatch(profile,values){
+ const patch={};
+ for(const [key,value] of Object.entries(values))if(Object.hasOwn(profileFields,key)&&profile.fields?.[key]?.read&&profile.fields[key].write&&typeof value==='string'&&value.trim()!==String(profile.data?.[key]??'').trim())patch[key]=value.trim();
+ return patch;
+}

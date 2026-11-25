@@ -56,6 +56,7 @@ export const migrationNames = [
   "055_intelligence_custom_plan",
   "056_intelligence_scope_argument",
   "057_opportunity_references",
- "058_scoped_opportunity_search",
+  "058_scoped_opportunity_search",
+  "059_enterprise_evaluation_stage",
 ];
 export const latestMigration = migrationNames.length;

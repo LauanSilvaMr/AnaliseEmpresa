@@ -58,7 +58,7 @@ import {
 import { databaseStatus } from "./database-status.mjs";
 import { validateLegalIdentity } from "./legal-identity.mjs";
 
-import { disecEvaluationMetrics } from "./evaluation-metrics.mjs";
+import { disecEvaluationMetrics, publishedEvaluationMonths } from "./evaluation-metrics.mjs";
 
 import { frontendHandler } from "./frontend.mjs";
 const actors = {
@@ -485,11 +485,13 @@ export function createApp({
               );
 
             const evaluation = await disecEvaluationMetrics(c, months);
+            const publishedMonths = actor.v2 ? await publishedEvaluationMonths(c, months) : null;
 
             const pendingApprovals = list.filter(s => s.pendingItems.some(item => item.type === "APPROVAL")).length;
 
             return {
               evaluation,
+              publishedMonths,
               pendingApprovals,
               startups: list.length,
               approved: list.filter(s=>s.disecApproved?.evaluationId).length,

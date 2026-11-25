@@ -142,13 +142,12 @@ test('exportação no modo real usa CSV autorizado do servidor, não dados fict�
   const extracted = rankingSource.slice(start, end > start ? end : undefined);
   const requests = [], clicked = [];
   const sandbox = {
-    window: { ADTIS_LIVE: true },
-    state: { filters: { classification: '', city: '', analyst: '', evaluation: '' } },
-    filtered() { throw Error('Modo real não pode exportar a coleção demonstrativa'); },
-    fetch: async (url, options) => {
+    window: { ADTIS_LIVE: true, adtisApiReal: { request: async (url, options) => {
       requests.push({ url, options });
-      return { ok: true, blob: async () => ({ type: 'text/csv' }) };
-    },
+      return { type: 'text/csv' };
+    } } },
+    state: { filters: { classification: '', city: '', sector: 'Saúde', analyst: '', evaluation: '' } },
+    filtered() { throw Error('Modo real não pode exportar a coleção demonstrativa'); },
     URL: { createObjectURL: () => 'blob:ranking', revokeObjectURL() {} },
     URLSearchParams,
     document: {
@@ -164,7 +163,8 @@ test('exportação no modo real usa CSV autorizado do servidor, não dados fict�
   await promise;
   assert.equal(requests.length, 1);
   assert.ok(requests[0].url.startsWith('/api/v2/ranking/export'));
-  assert.equal(requests[0].options.credentials, 'same-origin');
+  assert.equal(new URLSearchParams(requests[0].url.split('?')[1]).get('sector'), 'Saúde');
+  assert.equal(requests[0].options.responseType, 'blob');
   assert.equal(clicked.length, 1);
 });
 
@@ -796,4 +796,67 @@ assert.equal(c.legal,'Empresa Legal');assert.equal(c.rep,'Não informado');asser
 const full=projectCompanyProfile({data:{legalName:'Empresa Legal',contactName:'Representante'},fields:{legalName:{read:true},contactName:{read:true}},identity:{type:'CNPJ',document:'12345678000199'}});
 assert.equal(full.rep,'Representante');assert.equal(full.cnpj,'12345678000199');
 
+});
+
+test('cadastro sem CNPJ usa CPF do responsável e descarta token de consulta cadastral',()=>{
+ const {api}=bridge();
+ const company={nome:'Empresa em formação',setor:'Saúde',cidade:'Fortaleza',contato:'Responsável',email:'contato@example.invalid',estagio:'MVP'};
+ const cpf=api.startupPayload({...company,cpf:'529.982.247-25',lookupToken:'cnpj-only'});
+ assert.equal(cpf.documentType,'CPF');
+ assert.equal(cpf.document,'52998224725');
+ assert.equal(cpf.lookupToken,undefined);
+ assert.throws(()=>api.startupPayload(company),/CNPJ.*CPF/);
+ const cnpj=api.startupPayload({...company,cnpj:'11.222.333/0001-81',cpf:'529.982.247-25',lookupToken:'cnpj-only'});
+ assert.equal(cnpj.documentType,'CNPJ');
+ assert.equal(cnpj.lookupToken,'cnpj-only');
+});
+
+test('Visão Geral deriva situação da carteira, média geral e faixas das notas publicadas',()=>{
+ const {api}=bridge();
+ const published=(id,score)=>({id,name:id,state:'PUBLICADA',vertical:'V4',disecPublished:{evaluationId:id,publishedAt:'2026-11-13',result:{complete:true,final:score,status:'Converter',notes:{maturity:70,alignment:60,readiness:50}}}});
+ const companies=[published('a',75.5),published('b',0),{id:'c',state:'EM_TRIAGEM'},{id:'d',state:'EM_AUDITORIA',pendingItems:[{severity:'HIGH'}],activePlans:1}];
+ const data=api.makeOverview(companies,{inProgress:2},[]);
+ assert.equal(data.indicadores.indiceGeral,37.75);
+ assert.equal(data.indicadores.triagem,1);
+ assert.equal(data.indicadores.emAvaliacao,1);
+ assert.equal(data.indicadores.comPendencias,1);
+ assert.equal(data.indicadores.criticas,1);
+ assert.equal(data.indicadores.emAcompanhamento,1);
+ assert.deepEqual(Array.from(data.faixas[0].valores),[1,0,0,1]);
+ assert.equal(api.makeOverview([],null,[]).indicadores.indiceGeral,null);
+});
+
+test('exportação binária usa a sessão selecionada e preserva erro JSON',async()=>{
+ const {api,state}=bridge();
+ const slot='1'.repeat(32);
+ state.sessionStorage.getItem=()=>slot;
+ const file={type:'text/csv'};
+ state.fetch=async (path,options)=>{
+  assert.equal(options.credentials,'same-origin');
+  assert.equal(options.headers['X-ADTIS-Account'],slot);
+  return {ok:true,blob:async()=>file};
+ };
+ const path='/api/v2/ranking/export';
+ assert.equal(await api.request(path,{responseType:'blob'}),file);
+ state.fetch=async()=>({ok:false,status:403,json:async()=>({message:'Acesso recusado'})});
+ await assert.rejects(api.request(path,{responseType:'blob'}),error=>error.status===403&&error.message==='Acesso recusado');
+});
+
+test('Visão Geral usa todas as publicações do período e datas reais de cadastro',()=>{
+ const {api}=bridge();
+ const companies=[{id:'a',name:'A',createdAt:'2026-10-04T12:01:01Z'},{id:'b',name:'B',createdAt:'2026-10-15T14:17:11Z'},{id:'c',name:'C',date:'2026-10-01'}];
+ const publishedMonths=[{mes:'2026-09',media:30,p25:20,p75:40,total:3},{mes:'2026-10',media:80,p25:70,p75:90,total:2}];
+ const overview=api.makeOverview(companies,{inProgress:0,publishedMonths},[]);
+ assert.deepEqual(Array.from(overview.serie,row=>row.media),[30,80]);
+ assert.deepEqual(Array.from(overview.cadastrosMensais,row=>[row.mes,row.total]),[['2026-10',2]]);
+ assert.deepEqual(Array.from(overview.publicacoesMensais,row=>row.total),[3,2]);
+});
+
+test('Central oferece complemento documental apenas para a empresa autorizada',()=>{
+ const {api}=bridge();
+ const analysis={id:'analysis',startup_id:'company',state:'EM_TRIAGEM'};
+ const session={activeContext:{type:'INTERNAL'},capabilities:['document.read','document.request'].map(action=>({action,context:'INTERNAL',scope:{type:'STARTUP',id:'company'}}))};
+ assert.ok(api.analysisRecordActions(analysis,session).includes('documentRequest'));
+ assert.ok(!api.analysisRecordActions({...analysis,startup_id:'other'},session).includes('documentRequest'));
+ assert.ok(!api.analysisRecordActions({...analysis,state:'SUBSTITUIDA'},session).includes('documentRequest'));
 });

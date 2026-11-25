@@ -342,6 +342,9 @@ export async function handleV2({
                 )
               ).rows
             : [],
+          evaluationStage: can("enterprise.results.read")
+            ? (await c.query("SELECT workflow.enterprise_evaluation_stage($1) stage",[id])).rows[0].stage
+            : null,
           results: can("enterprise.results.read") ? (await c.query("SELECT id,snapshot,published_at FROM workflow.result_release WHERE startup_id=$1 ORDER BY published_at DESC,id DESC",[id])).rows : [],
           members: can("enterprise.collaborator.manage") ? (await c.query("SELECT identity.company_members($1) data",[id])).rows[0].data : [],
           documents: documentRows.slice(0,100),

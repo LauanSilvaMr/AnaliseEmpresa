@@ -1,13 +1,9 @@
-import {profileFields} from './profile-fields.js';
+import {profileFields,profilePatch} from './profile-fields.js';
+export {profilePatch} from './profile-fields.js';
 import {mountCompanyChat} from './message-sync.js';
 export const rows=v=>Array.isArray(v)?v:[];
 export function canCompany(session,action,id){
  return session?.activeContext?.type==='ENTERPRISE'&&session.activeContext.startupId===id&&rows(session.capabilities).some(c=>c.action===action&&c.context==='ENTERPRISE'&&c.scope?.type==='STARTUP'&&c.scope?.id===id);
-}
-export function profilePatch(profile,values){
- const patch={};
- for(const [key,value] of Object.entries(values))if(Object.hasOwn(profileFields,key)&&profile.fields?.[key]?.read&&profile.fields[key].write&&typeof value==='string'&&value.trim()!==String(profile.data?.[key]??'').trim())patch[key]=value.trim();
- return patch;
 }
 export function visibleNotifications(items,id){return rows(items).filter(n=>!n.startup_reference||n.startup_reference===id);}
 export function portalNotificationTab(n,session){
@@ -20,6 +16,15 @@ export function accountDownload(id,slot){
  return '/api/files/'+encodeURIComponent(id)+'?account='+encodeURIComponent(slot||'legacy');
 }
 // Only released results belonging to the active authorized company inform the overview.
+const evaluationStages=Object.freeze({
+ REGISTERED:'Cadastro recebido',
+ IN_TRIAGE:'Em triagem cadastral',
+ IN_EVALUATION:'Em avaliação',
+ IN_REVIEW:'Em revisão',
+ AWAITING_PUBLICATION:'Aguardando publicação',
+ PUBLISHED:'Resultado publicado',
+ TRIAGE_CLOSED:'Triagem encerrada',
+});
 export function portalOverviewSummary(session,data,now=Date.now()){
  const id=session?.activeContext?.startupId;
  if(session?.activeContext?.type!=='ENTERPRISE'||!id||data?.company?.id!==id)return null;
@@ -32,7 +37,8 @@ export function portalOverviewSummary(session,data,now=Date.now()){
  const score=route&&typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=100?value:null;
  const tasks=allowed('enterprise.workflow.read')?rows(data.plans).filter(p=>p.state==='ACTIVE').flatMap(p=>rows(p.tasks)).filter(t=>['OPEN','DOING','WAITING_EVIDENCE','REVIEW'].includes(t.state)):[];
  const documents=allowed('enterprise.document.read')?rows(data.documents).filter(d=>['REQUESTED','CORRECTION','REJECTED'].includes(d.state)):[];
- return {route,score,publishedAt:route?release.published_at:null,hasResultAccess:allowed('enterprise.results.read'),pendingDocuments:documents.length,openTasks:tasks.length,overdueTasks:tasks.filter(t=>Number.isFinite(Date.parse(t.due_at))&&Date.parse(t.due_at)<now).length};
+ const evaluationStage=allowed('enterprise.results.read')&&Object.hasOwn(evaluationStages,data.evaluationStage)?data.evaluationStage:null;
+ return {route,score,evaluationStage,publishedAt:route?release.published_at:null,hasResultAccess:allowed('enterprise.results.read'),pendingDocuments:documents.length,openTasks:tasks.length,overdueTasks:tasks.filter(t=>Number.isFinite(Date.parse(t.due_at))&&Date.parse(t.due_at)<now).length};
 }
 export function documentActions(d,allowed){
  if(!allowed||!['REQUESTED','REJECTED','CORRECTION'].includes(d?.state))return [];
@@ -87,6 +93,10 @@ if(typeof document!=='undefined'){
   for(const [name,n,permission] of metrics){if(!can(permission))continue;const m=node('div',undefined,'metric');m.append(node('strong',n),node('small',name));g.append(m);}p.append(g);if(!g.children.length)empty(p,'Nenhum indicador disponível para suas permissões.');
   const summary=portalOverviewSummary(session,portal);
   if(summary?.hasResultAccess){
+   if(summary.evaluationStage){
+    const progress=panel('Etapa da avaliação');
+    progress.append(node('p',evaluationStages[summary.evaluationStage]));
+   }
    const released=panel('Classificação DISEC publicada');
    if(summary.route){
     released.append(node('h3',summary.route),node('p','Publicação: '+fmt(summary.publishedAt)+(summary.score===null?'':' · Nota '+summary.score)));

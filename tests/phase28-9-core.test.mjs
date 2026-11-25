@@ -53,3 +53,18 @@ test("publication ties are deterministic, independent of input order",()=>{
   assert.deepEqual(publishedCompanyRanking(source),publishedCompanyRanking([...source].reverse()));
   assert.equal(publishedCompanyRanking(source)[0].startupId,"a");
 });
+
+test("ranking compares consecutive publications only within the current methodology",()=>{
+  const rows=publishedCompanyRanking([
+    published("a","a-old",90,{method_version:1}),
+    published("a","a2",64,{method_version:2,published_at:"2026-02-03"}),
+    published("a","a3",69,{method_version:2,published_at:"2026-03-03"}),
+    record("a","a4",99,{method_version:2,created_at:"2026-04-01",in_review:true}),
+    published("b","b1",70)
+  ]);
+  const company=rows.find(row=>row.startupId==="a");
+  assert.equal(company.currentEvaluationStatus,"IN_REVIEW");
+  assert.equal(company.previousPublishedScore,64);
+  assert.equal(company.scoreDelta,5);
+  assert.equal(rows.find(row=>row.startupId==="b").scoreDelta,null);
+});

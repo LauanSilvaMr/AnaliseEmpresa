@@ -1,54 +1,36 @@
-> **Integração do novo frontend (23/11/2026):** o ZIP aprovado está em `frontend/` e a aplicação compilada é servida em `npm start` na mesma origem da API PostgreSQL, após `npm run build`. Login, leitura de empresas, DISEC/ranking, cadastro e algumas operações de gestão estão conectados; outras ações da prévia ainda aguardam backend e ficam bloqueadas no modo autenticado. Consulte [docs/FRONTEND-INTEGRACAO-REAL.md](docs/FRONTEND-INTEGRACAO-REAL.md). O preview `npm run frontend:review` continua demonstrativo. `main` preservada.
+# ADTIS 2.0
 
-# ADTIS 2.0 — revisão do frontend oficial
+O ADTIS reúne cadastro empresarial, triagem, avaliações DISEC, publicação, ranking e acompanhamento. A aplicação Node.js serve o frontend aprovado e a API autenticada na mesma origem, com PostgreSQL como fonte dos registros. O Portal Empresarial tem contexto e permissões próprios.
 
-> **Branch de homologação visual.** O frontend anterior em React foi removido e substituído pelos **arquivos-fonte exatos** enviados no ZIP `ADTIS2_codigo_fonte_corrigido(1).zip`. A `main` permanece inalterada. O backend, PostgreSQL, DISEC e o provedor de e-mail Resend continuam preservados. As cinco telas são uma demonstração visual até a integração completa às APIs reais.
+## Executar com banco já configurado
 
-## Executar e analisar o layout agora (sem banco)
+Use Node.js 22 ou 24. Configure as credenciais dos papéis `app_api` e `app_auth`, o certificado do PostgreSQL e a origem do navegador. Para os documentos, configure um diretório privado e o ClamAV. A tabela de variáveis e os procedimentos de migração, restauração e hospedagem estão no [guia de operação](docs/HOSPEDAGEM-INTEGRADA.md).
 
-No Linux/Debian:
-
-```bash
-git remote set-branches --add origin feat/adtis-v2-layout-zip-review
-git fetch origin
-git switch --track origin/feat/adtis-v2-layout-zip-review
+```sh
 npm ci
-npm run frontend:verify
-npm run frontend:review
-```
-
-Se você já estiver na branch local, use `git pull --ff-only` em vez de `git switch --track`.
-
-Abrir **http://localhost:4173**. O servidor de prévia mostra exatamente os cinco painéis do ZIP, preservando HTML, CSS, JS, fontes, dimensões, navegação e os `iframes` originais. Não exige PostgreSQL e **não envia e-mail**.
-
-Para verificar o backend e compilar o layout:
-
-```bash
 npm run build
-npm test
+ADTIS_V2_ENABLED=true npm run db:check
+APP_ORIGIN=http://localhost:3000 npm start
 ```
 
-`npm run build` valida o backend e executa a compilação estática do frontend para `frontend/dist/`. Para compilar somente o layout: `npm run frontend:build`. A prévia pode ser encerrada com `Ctrl+C`.
+Abra `http://localhost:3000` e entre com uma conta autorizada. `npm start` ativa a autenticação V2. A prévia de layout é iniciada com `npm run frontend:review` em `http://localhost:4173` e usa dados de demonstração.
 
-## Arquivos importados
+Para criar uma **instalação local nova**, `npm run db:up` prepara o PostgreSQL local e gera a configuração. Siga os avisos do comando e use `npm run db:bootstrap:local` com a senha inicial por entrada padrão. O bootstrap verifica a identidade do contêiner e recusa bancos com dados. Em instalações existentes, siga a estratégia de migração do guia de operação.
 
-- `frontend/index.html`: Visão Geral
-- `frontend/pages/analises.html`: Central de Análises
-- `frontend/pages/ranking-geral.html`: Ranking Geral
-- `frontend/pages/gestao-pessoas.html`: Gestão de Pessoas
-- `frontend/pages/acompanhamento-360.html`: Acompanhamento Empresarial 360°
-- `frontend/src/`, `frontend/vendor/`, `frontend/tools/`: estilos, scripts, renderização local e verificações
+## Homologar em banco descartável
 
-O importador `npm run frontend:import -- "/caminho/ADTIS2_codigo_fonte_corrigido(1).zip"` continua disponível para reinstalar o mesmo pacote original, verificando a identidade SHA-256 antes de copiar. Não é necessário executá-lo para usar esta branch: **o frontend já está no GitHub**.
+```sh
+npm ci
+docker pull postgres:18-bookworm
+npx playwright install chromium
+npm run test:homologacao
+```
 
-## API real, banco e e-mail
+O runner cria contêineres com nome único, sem rede, portas publicadas ou volumes do usuário. As capturas e resultados de cada execução são gravados em `docs/testes-isolados/`. Confira a [matriz de homologação da fase 28.9](docs/FASE28-9-HOMOLOGACAO.md).
 
-A API permanece disponível separadamente com `npm start` **após configurar** `APP_ORIGIN` e uma conexão PostgreSQL segura. O trabalhador `npm run worker:delivery` integra o envio Resend/SMTP de códigos reais, mediante chave válida, domínio remetente verificado e credenciais privadas.
+## Referências
 
-Consulte [docs/BACKEND-EMAIL.md](docs/BACKEND-EMAIL.md) para configurar o backend e [docs/FRONTEND-ZIP-REVIEW.md](docs/FRONTEND-ZIP-REVIEW.md) para limites e homologação do layout.
-
-## Limites desta entrega
-
-**O visual é fiel ao ZIP, mas ainda não está funcionalmente conectado ao banco.** Alguns números, botões e registros são demonstrativos e a tela de Gestão de Pessoas guarda dados no navegador. Essa interface não implementa o controle real de permissões do backend; jamais tratá-la como produção ou servir na mesma origem autenticada sem auditoria e integração.
-
-A revisão visual será aprovada antes da etapa de conexão de cada painel aos endpoints reais, preservando a aparência. Não mesclar esta PR em `main` ou implantar.
+- [Metodologia DISEC](docs/AVALIACAO-DISEC.md)
+- [Arquitetura](docs/ADTIS-2.0-ARQUITETURA.md)
+- [Guia do banco](docs/GUIA-DO-BANCO.md)
+- [Convites e entrega de e-mail](docs/BACKEND-EMAIL.md)

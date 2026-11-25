@@ -18,3 +18,12 @@ test('analistas do acompanhamento vêm da carteira real, não do protótipo',()=
  const out=new Function('window','companies','ANALYSTS',fn+'\nreturn portfolioAnalysts();')({ADTIS_LIVE:true},[{analyst:'Ana Real'},{analyst:'Ana Real'},{analyst:'Não atribuído'}],['Exemplo']);
  assert.deepEqual(out,['Ana Real']);
 });
+test('diagnóstico publicado usa a classificação e justificativa do snapshot',()=>{
+ const start=source.indexOf('function scoreQuadrant(');
+ const make=new Function('e','fmt',source.slice(start,source.indexOf('\nfunction ',start+1))+'\nreturn scoreQuadrant;');
+ const render=make(String,String);
+ const result=render({_real:true,route:'Desenvolver',maturity:80,align:80,explanation:'Classificação registrada na versão da avaliação.'});
+ assert.match(result,/Desenvolver/);
+ assert.match(result,/Classificação registrada na versão/);
+ assert.doesNotMatch(result,/Converter/);
+});

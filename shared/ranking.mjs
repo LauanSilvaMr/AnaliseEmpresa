@@ -141,10 +141,11 @@ export function publishedCompanyRanking(source) {
   for (const evaluations of groups.values()) {
     const ordered = [...evaluations].sort((a,b) => stamp(b.created_at)-stamp(a.created_at) || tie(b,a));
     const latest = ordered[0];
-    const published = ordered.filter(e => e.evaluation_id && e.published_at && e.approved_at &&
+    const releases = ordered.filter(e => e.evaluation_id && e.published_at && e.approved_at &&
       e.result?.complete === true && Number.isFinite(e.result.final) &&
       e.result.final >= 0 && e.result.final <= 100)
-      .sort((a,b) => stamp(b.published_at)-stamp(a.published_at) || stamp(b.created_at)-stamp(a.created_at) || tie(b,a))[0];
+      .sort((a,b) => stamp(b.published_at)-stamp(a.published_at) || stamp(b.created_at)-stamp(a.created_at) || tie(b,a));
+    const published = releases[0];
     const current = internalRanking([latest])[0];
     const row = published ? internalRanking([published])[0] : current;
     if (published) {
@@ -156,6 +157,9 @@ export function publishedCompanyRanking(source) {
       if (row.resultStatus === "PUBLISHED") row.resultStatus = "INCOMPLETE";
       row.publicationAt = null;
     }
+    const previous = published && releases.slice(1).find(e => e.method_version === published.method_version);
+    row.previousPublishedScore = previous?.result.final ?? null;
+    row.scoreDelta = previous ? row.score - previous.result.final : null;
     row.currentEvaluationId = latest.evaluation_id ?? null;
     row.currentEvaluationStatus = current.resultStatus;
     row.position = null;

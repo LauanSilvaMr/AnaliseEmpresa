@@ -52,10 +52,15 @@ try {
      assert.ok(real,'overview requires a real DISEC data projection');
      assert.ok(Array.isArray(real.dimensoes),'overview requires a DISEC dimensions array, including on empty databases');
      assert.equal(real.indicadores.startups.valor,0,'synthetic test database contains no real startups');
-     for(const name of ['Central de Trabalho','Comunicação','Captação e Questionários','Inteligência Empresarial']){
+     for(const name of ['Central de Trabalho','Comunicação','Captação e Questionários','Inteligência Empresarial','Agenda e Documentos']){
        assert.equal(await page.getByRole('link',{name,exact:true}).count(),0,name+' fora da navegação empresarial');
      }
      assert.equal(await page.locator('#adtis-menu [data-adtis-view]:visible').count(),5);
+     await page.getByRole('heading',{name:'Situação da carteira',exact:true}).waitFor();
+     await page.getByText('Sem publicações para exibir.',{exact:true}).waitFor();
+     assert.equal(await page.getByText('Onde as 18 startups estão concentradas',{exact:true}).count(),0);
+     assert.equal(await page.getByRole('button',{name:'Redefinir demonstração',exact:true}).count(),0);
+     assert.equal(await page.locator('#gs1,#gs2,#gs3,#gs4').count(),0);
      // Regression of retained legacy features runs only with explicit isolated test configuration.
      process.env.ADTIS_TEST_LEGACY_NAVIGATION='true';
      await page.reload({waitUntil:'domcontentloaded'});
@@ -383,9 +388,13 @@ try {
   const saved=(await ctx.root.query("SELECT name FROM adtis.startup WHERE id=$1",[companyA])).rows[0];
   assert.equal(saved.name,'Empresa sintética perfil atualizado');
   await ep.waitForFunction(()=>document.body.dataset.portalState==='ready'&&!document.querySelector('[data-tab=messages]').disabled);
+  await ep.bringToFront();
   await ep.getByRole('button',{name:'Mensagens',exact:true}).click();
   await ep.getByRole('textbox',{name:'Mensagem',exact:true}).fill('Mensagem sintética pelo portal');
+  const portalSend=ep.waitForResponse(response=>response.request().method()==='POST'&&new URL(response.url()).pathname.endsWith('/messages'));
   await ep.getByRole('button',{name:'Enviar mensagem'}).click();
+  const portalSent=await portalSend;
+  assert.equal(portalSent.status(),201,await portalSent.text());
   await ep.getByText('Mensagem sintética pelo portal',{exact:true}).waitFor();
   const stored=await ctx.request('/workflow/startups/'+companyA+'/messages',{cookie,expected:200});
   assert.equal(stored.json.items[0].body,'Mensagem sintética pelo portal');

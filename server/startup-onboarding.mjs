@@ -36,7 +36,7 @@ const fields = {
 };
 // Optional declaration fields: omit absent keys to preserve older clients and partial edits.
 // Operational intake fields are not added to the enterprise delegation catalog.
-const optionalIntakeFields = Object.freeze({"foundationYear":4,"businessModel":4000,"market":4000,"problemStatement":350,"contactRole":100,"preferredChannel":80,"contactDecisionAuthority":80,"contactWindow":80,"pilotStatus":80,"followupTiming":80,"primaryNeed":100,"intakePriority":40,"intakeOrigin":80,"intakeGoal":80,"intakeNotes":800});
+const optionalIntakeFields = Object.freeze({"foundationYear":4,"technology":4000,"verticals":2000,"secondaryContact":300,"businessModel":4000,"market":4000,"problemStatement":350,"contactRole":100,"preferredChannel":80,"contactDecisionAuthority":80,"contactWindow":80,"pilotStatus":80,"followupTiming":80,"primaryNeed":100,"intakePriority":40,"intakeOrigin":80,"intakeGoal":80,"intakeNotes":800});
 export function validFoundationDate(value) {
   return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
     Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value &&

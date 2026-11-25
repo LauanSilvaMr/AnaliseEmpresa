@@ -117,6 +117,10 @@ try {
     "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('adtis','identity','workflow','captacao') AND has_function_privilege('app_auth',p.oid,'EXECUTE')",
   );
   assert.equal(authCount, "7");
+  assert.equal(sql("SELECT has_function_privilege('app_api','workflow.enterprise_evaluation_stage(uuid)','EXECUTE')"), "t");
+  assert.equal(sql("SELECT has_function_privilege('app_auth','workflow.enterprise_evaluation_stage(uuid)','EXECUTE')"), "f");
+  assert.equal(sql("SELECT has_function_privilege('app_worker','workflow.enterprise_evaluation_stage(uuid)','EXECUTE')"), "f");
+
   const credentials = {
     appPassword: randomBytes(32).toString("hex"),
     authPassword: randomBytes(32).toString("hex"),
