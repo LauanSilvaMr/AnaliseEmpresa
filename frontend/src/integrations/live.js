@@ -2729,7 +2729,7 @@ function mountInternalControls(s){
 }
 
 const shellViews={
- visao:'overview',analises:'analyses',pessoas:'people',acompanhamento:'acompanhamento',ranking:'ranking'
+ visao:'overview',analises:'analyses',pessoas:'people',acompanhamento:'acompanhamento',ranking:'ranking',metodologia:'overview',laboratorio:'analyses'
 };
 const sectionAccess={analyses:'analyses',portfolio:'acompanhamento',ranking:'ranking',people:'people'};
 function applyShellAccess(s,canOpenPage){

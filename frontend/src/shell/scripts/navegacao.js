@@ -1,7 +1,7 @@
-/* Navegação entre as cinco interfaces, preservando o layout existente. */
+/* Navegação entre os painéis internos. */
 (function(){
-  var map = {visao:'visao-geral', analises:'central-analise', pessoas:'gestao-de-pessoas', ranking:'ranking-geral', acompanhamento:'acompanhamento-empresarial', metodologia:'metodologia'};
-  var hashes = {visao:'#visao-geral', analises:'#central-analise', pessoas:'#gestao-de-pessoas', ranking:'#ranking-geral', acompanhamento:'#acompanhamento-empresarial', metodologia:'#metodologia'};
+  var map = {visao:'visao-geral', analises:'central-analise', pessoas:'gestao-de-pessoas', ranking:'ranking-geral', acompanhamento:'acompanhamento-empresarial', metodologia:'metodologia', laboratorio:'laboratorio-inovacao'};
+  var hashes = {visao:'#visao-geral', analises:'#central-analise', pessoas:'#gestao-de-pessoas', ranking:'#ranking-geral', acompanhamento:'#acompanhamento-empresarial', metodologia:'#metodologia', laboratorio:'#laboratorio-inovacao'};
   // Wait for the authenticated bridge or the explicitly identified static preview.
   var authorizedViews = [];
   function lerRota(){
@@ -10,6 +10,7 @@
     if(window.location.hash===hashes.ranking)return 'ranking';
     if(window.location.hash===hashes.acompanhamento)return 'acompanhamento';
     if(window.location.hash===hashes.metodologia)return 'metodologia';
+    if(window.location.hash===hashes.laboratorio)return 'laboratorio';
     return 'visao';
   }
   function mostrar(v, atualizarUrl){
@@ -19,6 +20,7 @@
       var panel = document.getElementById(map[name]);
       if(panel)panel.hidden = view !== name;
     });
+    if(view==='laboratorio')window.dispatchEvent(new Event('adtis:lab-opened'));
     // Each selected panel obtains a fresh authorized server projection.
     if(view==='visao'&&window.ADTIS_LIVE&&window.ADTIS_BRIDGE_STATUS==='ready')window.adtisApiReal?.refresh();
     if(view==='analises')window.adtisAtualizarAnalises?.();
@@ -38,8 +40,13 @@
   }
   window.adtisMostrarPainel=mostrar;
   window.adtisRevalidateNavigation=function(views){
-    authorizedViews=views?.length?[...new Set([...views,'metodologia'])]:views||null;
-    document.querySelectorAll('[data-method-preview]').forEach(note=>{note.hidden=window.ADTIS_BRIDGE_STATUS!=='preview';});
+    authorizedViews=views||null;
+    document.querySelectorAll('[data-method-view]').forEach(function(button){
+      button.hidden=Boolean(authorizedViews&&!authorizedViews.includes(button.dataset.methodView));
+    });
+    document.querySelectorAll('[data-method-preview]').forEach(function(note){
+      note.hidden=window.ADTIS_BRIDGE_STATUS!=='preview';
+    });
     mostrar(lerRota(),false);
   };
   document.addEventListener('click',function(event){
