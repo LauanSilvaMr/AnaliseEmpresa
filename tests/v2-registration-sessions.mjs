@@ -281,7 +281,7 @@ try {
   await deliver();
   assert.equal(messages.length, 2);
   assert.equal(messages[1].to, email);
-  assert.equal(messages[1].subject, "Recuperação ADTIS");
+  assert.equal(messages[1].subject, "Recuperação SICE_WORKSPACE");
   const recovered = "Synthetic-recovered-password-67890";
   await raw("/identity/accept", {
     body: {

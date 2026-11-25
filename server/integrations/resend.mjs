@@ -3,7 +3,7 @@
  * No SDK, client-side credentials, logging of codes/tokens, or frontend dependency.
  * The worker controls queueing, leases, retries and secure-code unsealing.
  */
-import { sender, verificationMessage } from './email-message.mjs';
+import { emailBrand, senderAddress, verificationMessage } from './email-message.mjs';
 
 export function createResendTransport({
   apiKey,
@@ -13,14 +13,15 @@ export function createResendTransport({
 } = {}) {
   if (typeof apiKey !== 'string' || !/^re_[A-Za-z0-9_-]{8,}$/.test(apiKey))
     throw Error('RESEND_API_KEY_REQUIRED');
-  if (!sender(from)) throw Error('RESEND_FROM_REQUIRED');
+  const address = senderAddress(from);
+  if (!address) throw Error('RESEND_FROM_REQUIRED');
   if (typeof fetchImpl !== 'function') throw Error('RESEND_FETCH_REQUIRED');
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 60000)
     throw Error('RESEND_TIMEOUT_INVALID');
 
   return async function sendVerificationMail({ to, subject, url, dedupe, code }) {
     const {text,html}=verificationMessage({to,subject,url,dedupe,code});
-    const payload = { from, to: [to], subject, text, html };
+    const payload = { from: emailBrand + ' <' + address + '>', to: [to], subject, text, html };
 
     // The external provider deduplicates retried sends of the same queued
     // verification code. The database marks delivery only after provider ACK.

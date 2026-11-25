@@ -1,3 +1,4 @@
+import { emailBrand } from "./integrations/email-message.mjs";
 import {
   createCipheriv,
   createDecipheriv,
@@ -138,7 +139,7 @@ export function createDeliveryWorker({
         to: item.login,
         dedupe: item.deliveryDedupe || item.digest,
         subject:
-          item.purpose === "INVITE" ? "Convite ADTIS" : "Recuperação ADTIS",
+          (item.purpose === "INVITE" ? "Convite " : "Recuperação ") + emailBrand,
         url: origin + "/#acesso/" + item.purpose.toLowerCase() + "/" + token,
         code,
       });

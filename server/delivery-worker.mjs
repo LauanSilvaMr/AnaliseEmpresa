@@ -25,7 +25,7 @@ export function configuredDeliveryWorker(query, environment = process.env) {
       from: environment.RESEND_FROM,
     });
   } else if (provider === 'brevo') {
-    transport = createBrevoTransport({apiKey:environment.BREVO_API_KEY,fromEmail:environment.BREVO_FROM_EMAIL,fromName:environment.BREVO_FROM_NAME||'ADTIS'});
+    transport = createBrevoTransport({apiKey:environment.BREVO_API_KEY,fromEmail:environment.BREVO_FROM_EMAIL});
   } else if (provider === 'smtp') {
     transport = createSmtpTransport({
       host: environment.SMTP_HOST,

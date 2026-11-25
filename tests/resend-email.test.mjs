@@ -1,8 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createServer } from "node:net";
+import { once } from "node:events";
 import { createResendTransport } from "../server/integrations/resend.mjs";
 import { createBrevoTransport, brevoIdempotencyKey } from "../server/integrations/brevo.mjs";
 import { configuredDeliveryWorker } from "../server/delivery-worker.mjs";
+import { createSmtpTransport } from "../server/smtp.mjs";
 
 const key = "re_" + "a".repeat(32);
 const from = "ADTIS <acesso@example.com>";
@@ -32,12 +35,13 @@ test("transport calls the real Resend API contract with provider deduplication",
   assert.equal(calls[0].options.headers["Idempotency-Key"], dedupe);
   assert.equal(calls[0].options.redirect,"error");
   const payload = JSON.parse(calls[0].options.body);
-  assert.equal(payload.from,from);
+  assert.equal(payload.from,"SICE_WORKSPACE <acesso@example.com>");
   assert.deepEqual(payload.to,["usuario@example.org"]);
   assert.match(payload.text,/00412837/);
   assert.ok(payload.text.includes(details.url));
   assert.equal(payload.subject,details.subject);
-  assert.match(payload.html,/ADTIS 2\.0/);
+  assert.match(payload.text,/SICE_WORKSPACE/);
+  assert.match(payload.html,/SICE_WORKSPACE/);
   assert.match(payload.html,/00412837/);
 });
 
@@ -83,7 +87,8 @@ test('Brevo sends branded verification mail with stable provider idempotency key
  assert.deepEqual(await send(details),{accepted:true});assert.deepEqual(await send(details),{accepted:true});
  assert.equal(calls[0].url,'https://api.brevo.com/v3/smtp/email');assert.equal(calls[0].options.headers['api-key'],apiKey);assert.equal(calls[0].options.redirect,'error');
  const body=JSON.parse(calls[0].options.body),second=JSON.parse(calls[1].options.body);
- assert.deepEqual(body.sender,{email:'acesso@example.com',name:'ADTIS'});assert.deepEqual(body.to,[{email:details.to}]);assert.equal(body.subject,details.subject);
+ assert.deepEqual(body.sender,{email:'acesso@example.com',name:'SICE_WORKSPACE'});assert.deepEqual(body.to,[{email:details.to}]);assert.equal(body.subject,details.subject);
+ assert.match(body.htmlContent,/SICE_WORKSPACE/);
  assert.match(body.htmlContent,/00412837/);assert.match(body.headers.idempotencyKey,/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/);
  assert.equal(body.headers.idempotencyKey,second.headers.idempotencyKey);assert.notEqual(brevoIdempotencyKey(dedupe),brevoIdempotencyKey('b'.repeat(64)));
 });
@@ -111,4 +116,44 @@ test("a delivery worker with an invalid encryption key fails before claiming mes
    EMAIL_PROVIDER:"resend",RESEND_API_KEY:key,RESEND_FROM:from,
    APP_ORIGIN:"https://adtis.example.org",ADTIS_DELIVERY_KEY:"invalid",
  }),/DELIVERY_KEY_REQUIRED/);
+});
+
+test("SMTP uses the authorized address in the envelope and SICE_WORKSPACE in the message", async () => {
+  let dataMode = false;
+  const envelope = [];
+  const body = [];
+  const server = createServer(socket => {
+    socket.write("220 smtp.example.org\r\n");
+    let buffer = "";
+    socket.on("data", chunk => {
+      buffer += chunk.toString("utf8");
+      const lines = buffer.split("\r\n");
+      buffer = lines.pop();
+      for (const line of lines) {
+        if (dataMode && line !== ".") {
+          body.push(line);
+        } else if (line === "DATA") {
+          dataMode = true;
+          socket.write("354 Continue\r\n");
+        } else if (line === "QUIT") {
+          socket.end("221 Bye\r\n");
+        } else {
+          dataMode = false;
+          envelope.push(line);
+          socket.write("250 OK\r\n");
+        }
+      }
+    });
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  try {
+    const send = createSmtpTransport({ host:"127.0.0.1",port:server.address().port,secure:false,from });
+    await send({...details,subject:"Convite SICE_WORKSPACE"});
+    assert.ok(envelope.includes("MAIL FROM:<acesso@example.com>"));
+    assert.ok(body.includes("From: SICE_WORKSPACE <acesso@example.com>"));
+    assert.ok(body.includes("SICE_WORKSPACE — acesso seguro"));
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
 });

@@ -1,18 +1,15 @@
 import net from 'node:net';
 import tls from 'node:tls';
-const address = value => {
-  if (typeof value !== 'string' || !/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(value)) throw Error('INVALID_MAIL_ADDRESS');
-  return value;
-};
+import { emailBrand, senderAddress, verificationMessage } from './integrations/email-message.mjs';
 // No shell, log, disk spool, disabled certificate checks or raw token in an API response.
 export function createSmtpTransport({host,port=465,secure=true,starttls=false,user,password,from,timeout=10000,ca}) {
-  address(from);
+  const address = senderAddress(from);
+  if (!address) throw Error('INVALID_MAIL_ADDRESS');
   const local=['127.0.0.1','localhost','::1'].includes(host);
   if (!host || (!secure && !starttls && !local)) throw Error('SMTP_TLS_REQUIRED');
   if (user && !secure && !starttls) throw Error('SMTP_AUTH_REQUIRES_TLS');
   return async ({to,subject,url,dedupe,code}) => {
-    address(to);
-    if (/[\r\n]/.test(subject) || !/^[a-f0-9]{64}$/.test(dedupe) || (code !== undefined && !/^\d{8}$/.test(code))) throw Error('INVALID_MAIL');
+    const { text } = verificationMessage({ to, subject, url, dedupe, code });
     let socket,buffer='',pending=[],responses=[];
     const bind = s => {
       s.setTimeout(timeout,()=>s.destroy(Error('SMTP_TIMEOUT')));
@@ -45,13 +42,10 @@ export function createSmtpTransport({host,port=465,secure=true,starttls=false,us
         await command('EHLO adtis.local',250);
       }
       if(user) await command('AUTH PLAIN '+Buffer.from('\0'+user+'\0'+password).toString('base64'),235);
-      await command('MAIL FROM:<'+from+'>',250);await command('RCPT TO:<'+to+'>',[250,251]);await command('DATA',354);
-      const instructions=code
-        ? ['Código de verificação: '+code,'O código expira em poucos minutos e só pode ser usado uma vez.','',url]
-        : [url];
-      const content=['From: '+from,'To: '+to,'Subject: =?UTF-8?B?'+Buffer.from(subject).toString('base64')+'?=',
+      await command('MAIL FROM:<'+address+'>',250);await command('RCPT TO:<'+to+'>',[250,251]);await command('DATA',354);
+      const content=['From: '+emailBrand+' <'+address+'>','To: '+to,'Subject: =?UTF-8?B?'+Buffer.from(subject).toString('base64')+'?=',
         'Message-ID: <'+dedupe+'@adtis.local>','MIME-Version: 1.0','Content-Type: text/plain; charset=UTF-8','',
-        'Use este link de acesso pessoal. Não encaminhe a terceiros.',...instructions,''].join('\r\n').replace(/(^|\r\n)\./g,'$1..');
+        ...text.split('\n'),''].join('\r\n').replace(/(^|\r\n)\./g,'$1..');
       await command(content+'\r\n.',250);await command('QUIT',221);
     } finally {socket?.destroy();}
   };

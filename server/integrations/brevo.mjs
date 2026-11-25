@@ -1,17 +1,17 @@
 /** Explicitly selected Brevo transactional HTTPS transport; no external calls in tests. */
-import { email, verificationMessage } from './email-message.mjs';
+import { email, emailBrand, verificationMessage } from './email-message.mjs';
 export function brevoIdempotencyKey(dedupe){
  if(typeof dedupe!=='string'||!/^[a-f0-9]{64}$/.test(dedupe))throw Error('INVALID_VERIFICATION_EMAIL');
  return dedupe.slice(0,8)+'-'+dedupe.slice(8,12)+'-4'+dedupe.slice(13,16)+'-'+((parseInt(dedupe[16],16)&3)|8).toString(16)+dedupe.slice(17,20)+'-'+dedupe.slice(20,32);
 }
-export function createBrevoTransport({apiKey,fromEmail,fromName='ADTIS',fetchImpl=globalThis.fetch,timeoutMs=10000}={}){
+export function createBrevoTransport({apiKey,fromEmail,fetchImpl=globalThis.fetch,timeoutMs=10000}={}){
  if(typeof apiKey!=='string'||apiKey.length<16||/[\s\x00-\x1f]/.test(apiKey))throw Error('BREVO_API_KEY_REQUIRED');
- if(!email(fromEmail)||typeof fromName!=='string'||!fromName.trim()||fromName.length>80||/[\r\n<>]/.test(fromName))throw Error('BREVO_FROM_REQUIRED');
+ if(!email(fromEmail))throw Error('BREVO_FROM_REQUIRED');
  if(typeof fetchImpl!=='function')throw Error('BREVO_FETCH_REQUIRED');
  if(!Number.isInteger(timeoutMs)||timeoutMs<1000||timeoutMs>60000)throw Error('BREVO_TIMEOUT_INVALID');
  return async function sendVerificationMail({to,subject,url,dedupe,code}){
   const {html}=verificationMessage({to,subject,url,dedupe,code}),idempotencyKey=brevoIdempotencyKey(dedupe);
-  const payload={sender:{name:fromName,email:fromEmail},to:[{email:to}],subject,htmlContent:html,headers:{idempotencyKey}};
+  const payload={sender:{name:emailBrand,email:fromEmail},to:[{email:to}],subject,htmlContent:html,headers:{idempotencyKey}};
   let response;
   try{response=await fetchImpl('https://api.brevo.com/v3/smtp/email',{
     method:'POST',headers:{'api-key':apiKey,'Content-Type':'application/json','Accept':'application/json',idempotencyKey},

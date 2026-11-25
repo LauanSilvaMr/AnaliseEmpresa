@@ -1,6 +1,6 @@
 # E-mail transacional do ADTIS 2.0
 
-O ADTIS envia convites, códigos de verificação e links de recuperação por uma fila persistida no PostgreSQL. A confirmação do pedido na interface indica entrada na fila. O aceite do transporte e o recebimento em uma caixa real são etapas distintas.
+O ADTIS envia convites, códigos de verificação e links de recuperação com o nome **SICE_WORKSPACE** no remetente, no assunto e no corpo. O endereço do remetente é o autorizado no provedor. O worker processa os pedidos automaticamente a partir da fila no PostgreSQL. A confirmação da aplicação indica entrada na fila. O aceite do transporte e o recebimento em uma caixa real são etapas distintas.
 
 ## Configurar o ambiente
 
@@ -8,7 +8,7 @@ Aplique as migrações até a 061 pelo procedimento de instalação ou atualiza�
 
 | Configuração | Uso |
 | --- | --- |
-| `APP_ORIGIN` | Origem exata usada nos links de acesso, sem barra final. Use HTTPS fora de localhost. |
+| `APP_ORIGIN` | Origem HTTPS exata e acessível aos destinatários, sem barra final. Para execução exclusivamente local, use o endereço da instância local. |
 | `ADTIS_DELIVERY_KEY` | Segredo de 64 caracteres hexadecimais. Use a mesma chave na API e no worker. Preserve-a enquanto houver mensagens na fila. |
 | `DB_HOST`, `DB_PORT`, `DB_NAME` | Endereço, porta e nome do PostgreSQL de homologação ou da implantação autorizada. |
 | `DB_WORKER_PASSWORD` | Senha do papel de entrega `app_worker`. A hospedagem com worker separado mantém esta senha no ambiente do worker. |
@@ -19,7 +19,7 @@ Escolha um provedor para cada ambiente. Cadastre a credencial e o remetente no g
 | Provedor | Variáveis |
 | --- | --- |
 | Resend | `EMAIL_PROVIDER=resend`, `RESEND_API_KEY` e `RESEND_FROM` com um remetente autorizado. |
-| Brevo | `EMAIL_PROVIDER=brevo`, `BREVO_API_KEY`, `BREVO_FROM_EMAIL` e, opcionalmente, `BREVO_FROM_NAME`. |
+| Brevo | `EMAIL_PROVIDER=brevo`, `BREVO_API_KEY` e `BREVO_FROM_EMAIL` com um remetente autorizado. |
 | SMTP | `EMAIL_PROVIDER=smtp`, `SMTP_HOST`, `SMTP_PORT` e `SMTP_FROM`. Configure `SMTP_USER` e `SMTP_PASSWORD` para servidores autenticados. Para STARTTLS, use `SMTP_SECURE=false` e `SMTP_STARTTLS=true`. Use `SMTP_CA_CERT` se necessário. |
 
 ## Iniciar e acompanhar
@@ -36,6 +36,6 @@ Em hospedagem, inicie a API com `npm start` e a entrega como serviço independen
 
 Na interface, abra **Administração Avançada → APIs e integrações → E-mail transacional**. Use **Atualizar** para ver o último sinal do worker, a fila, as tentativas esgotadas e os últimos aceites e falhas. O sinal é atualizado durante o processamento e a cada 15 segundos em espera. Se o último sinal tiver mais de um minuto, a aba mostra **Sem sinal recente**.
 
-Para homologar o recebimento, solicite acesso com uma caixa que você controla. Registre o aceite do transporte e confira se o e-mail chegou. Abra o link usando a origem de homologação e confirme o código de oito dígitos. Depois da verificação, a conta ainda segue para aprovação administrativa. Repita com um convite e com recuperação. [Caso M34 do roteiro manual](HOMOLOGACAO-MANUAL.md#casos-que-dependem-de-infraestrutura)
+Para homologar o recebimento externo, solicite acesso com uma caixa real que você controla. Registre o aceite do transporte, o recebimento e o nome **SICE_WORKSPACE** exibido na mensagem. Abra o link usando a origem de homologação e confirme o código de oito dígitos. Depois da verificação, a conta segue para aprovação administrativa. Repita com um convite e com recuperação. [Caso M34 do roteiro manual](HOMOLOGACAO-MANUAL.md#casos-que-dependem-de-infraestrutura)
 
 Use o painel do provedor para acompanhar rejeições, devoluções e entregas. Guarde códigos, links completos e credenciais fora das evidências. As três consultas públicas podem ser ativadas ou pausadas na mesma aba pelo Super Administrador, com confirmação de senha e trilha de auditoria.

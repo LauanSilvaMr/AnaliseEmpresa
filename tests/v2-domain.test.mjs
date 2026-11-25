@@ -260,6 +260,7 @@ test("delivery encryption binds purpose/digest, captures retry in memory without
     captured.get(deliveryDedupe).url.endsWith("#acesso/invite/" + secret.token),
   );
   assert.equal(captured.get(deliveryDedupe).code, code);
+  assert.equal(captured.get(deliveryDedupe).subject, "Convite SICE_WORKSPACE");
   assert.equal(
     revealVerificationCode(
       { digest: secret.digest, verificationCiphertext },
