@@ -3,14 +3,19 @@ import { selectedEmailProvider } from './integrations/status.mjs';
 import { createSmtpTransport } from './smtp.mjs';
 import { createResendTransport } from './integrations/resend.mjs';
 import { createBrevoTransport } from './integrations/brevo.mjs';
-export function persistentDeliveryWorker({query,key,origin,transport}) {
+export function persistentDeliveryWorker({query,key,origin,transport,provider}) {
   validateDeliverySettings(key, origin);
   return async () => {
     let claimed;
     return createDeliveryWorker({key,origin,transport,
       claim:async()=>{claimed=(await query('SELECT identity.claim_delivery() item')).rows[0].item;return claimed;},
-      markDelivered:digest=>query('SELECT identity.finish_delivery($1,$2,true)',[digest,claimed.leaseId]),
-      release:digest=>query('SELECT identity.finish_delivery($1,$2,false)',[digest,claimed.leaseId]),
+      markDelivered: async (digest, messageId) => {
+        const { rows } = await query('SELECT identity.settle_delivery($1,$2,true,$3) settled', [
+          digest, claimed.leaseId, provider === 'resend' ? messageId ?? null : null,
+        ]);
+        return rows[0].settled;
+      },
+      release: digest => query('SELECT identity.settle_delivery($1,$2,false,NULL)', [digest, claimed.leaseId]),
     })();
   };
 }
@@ -43,6 +48,7 @@ export function configuredDeliveryWorker(query, environment = process.env) {
   return persistentDeliveryWorker({
     query,
     transport,
+    provider,
     key: environment.ADTIS_DELIVERY_KEY,
     origin: environment.APP_ORIGIN,
   });

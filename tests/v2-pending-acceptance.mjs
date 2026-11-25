@@ -1085,7 +1085,7 @@ try {
       ).rows;
       assert.equal(allowed.length, 7);
       const workerAllowed=(await root.query("SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('adtis','identity','workflow','captacao') AND has_function_privilege('app_worker',p.oid,'EXECUTE') ORDER BY p.proname")).rows.map(x=>x.proname);
-      assert.deepEqual(workerAllowed,['claim_delivery','finish_delivery','process_deadlines']);
+      assert.deepEqual(workerAllowed,['claim_delivery','finish_delivery','process_deadlines','record_delivery_worker','settle_delivery']);
 
       assert.ok(allowed.every((x) => x.proname.startsWith("auth_")));
       const policy = (

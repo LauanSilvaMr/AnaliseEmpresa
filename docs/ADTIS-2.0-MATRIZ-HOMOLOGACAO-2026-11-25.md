@@ -53,3 +53,9 @@ Cada resultado abaixo indica o alcance da evidência. As verificações unitári
 - Simulador DISEC em Python: 5 testes, zero falhas.
 - PostgreSQL 16 descartável: paridade Node e psql confirmada em 1.854 verificações na migração 061.
 - Build integrado, verificação e build do frontend: concluídos na linha de base.
+
+## Recibos Resend
+
+- Fases 02 e 16, migração 062. O aceite do transporte tem estado próprio. O webhook Resend autenticado confirma entrega ao servidor destinatário e registra adiamentos, devoluções, reclamações, supressões e falhas. Brevo e SMTP continuam com confirmação no nível do transporte.
+- A suíte principal passou com 214 testes. Os builds e a verificação do frontend passaram. A suíte isolada de e-mail confirmou aceite, adiamento, entrega e idempotência com HTTP e PostgreSQL 18.
+- Paridade Node e psql na migração 062 com 1.869 verificações no PostgreSQL 16 e 2.404 no PostgreSQL 18. A confirmação de recebimento real continua condicionada a configuração e caixa autorizadas.

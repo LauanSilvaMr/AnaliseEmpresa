@@ -10,8 +10,8 @@ export function createBrevoTransport({apiKey,fromEmail,fetchImpl=globalThis.fetc
  if(typeof fetchImpl!=='function')throw Error('BREVO_FETCH_REQUIRED');
  if(!Number.isInteger(timeoutMs)||timeoutMs<1000||timeoutMs>60000)throw Error('BREVO_TIMEOUT_INVALID');
  return async function sendVerificationMail({to,subject,url,dedupe,code}){
-  const {html}=verificationMessage({to,subject,url,dedupe,code}),idempotencyKey=brevoIdempotencyKey(dedupe);
-  const payload={sender:{name:emailBrand,email:fromEmail},to:[{email:to}],subject,htmlContent:html,headers:{idempotencyKey}};
+  const {text,html}=verificationMessage({to,subject,url,dedupe,code}),idempotencyKey=brevoIdempotencyKey(dedupe);
+  const payload={sender:{name:emailBrand,email:fromEmail},to:[{email:to}],subject,htmlContent:html,textContent:text,headers:{idempotencyKey}};
   let response;
   try{response=await fetchImpl('https://api.brevo.com/v3/smtp/email',{
     method:'POST',headers:{'api-key':apiKey,'Content-Type':'application/json','Accept':'application/json',idempotencyKey},

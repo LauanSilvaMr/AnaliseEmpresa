@@ -1,5 +1,6 @@
 import { createStartup } from "./startup-service.mjs";
 import { lookupCep } from "./cep-registry.mjs";
+import { createResendWebhook } from "./integrations/resend-webhook.mjs";
 import { createIntegrationMonitor } from "./integrations/status.mjs";
 import { createRequestLimiter } from "./request-limits.mjs";
 import { searchCompaniesPublic } from "./company-search.mjs";
@@ -85,8 +86,7 @@ function reply(res, status, data, headers = {}) {
 }
 // Lê e valida o corpo JSON dentro dos limites permitidos; protege a API antes de chegar às regras de
 // negócio.
-async function bodyOf(req) {
-  if (req.adtisParsedBody !== undefined) return req.adtisParsedBody;
+async function readJsonBytes(req) {
   insist(
     (req.headers["content-type"] || "").split(";")[0] === "application/json",
     415,
@@ -105,8 +105,14 @@ async function bodyOf(req) {
     );
     chunks.push(chunk);
   }
+  return Buffer.concat(chunks, size);
+}
+
+async function bodyOf(req) {
+  if (req.adtisParsedBody !== undefined) return req.adtisParsedBody;
+  const bytes = await readJsonBytes(req);
   try {
-    const parsed = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    const parsed = JSON.parse(bytes.toString("utf8"));
     req.adtisParsedBody = parsed;
     return parsed;
   } catch {
@@ -189,6 +195,17 @@ export function createApp({
   if (authQuery && process.env.NODE_ENV !== "test")
     throw Error("Auth test query requires NODE_ENV=test");
   const auth = createAuth(authQuery);
+  const resendWebhook = createResendWebhook({
+    secret: process.env.RESEND_WEBHOOK_SECRET,
+    clock: now,
+    record: services?.recordResendReceipt ?? (async ({ emailId, state, createdAt }) => {
+      const { rows } = await pool.query(
+        "SELECT identity.record_resend_receipt($1,$2,$3) found",
+        [emailId, state, createdAt],
+      );
+      return rows[0].found;
+    }),
+  });
   let loginWindow = 0,
     loginAttempts = 0;
   const resolveIdentity = realAuth ? auth.identity : identity;
@@ -216,6 +233,11 @@ export function createApp({
         "RATE_LIMIT",
         "Muitas requisições. Tente novamente em um minuto.",
       );
+      if (req.url === "/api/webhooks/resend" && req.method === "POST" && resendWebhook &&
+          (realAuth || services?.recordResendReceipt)) {
+        await resendWebhook(req.headers, () => readJsonBytes(req));
+        return reply(res, 200, { received: true });
+      }
       if (path !== "/api/demo/session" && path !== "/api/health") {
         try {
           actor = await resolveIdentity(req);

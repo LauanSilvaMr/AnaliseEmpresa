@@ -968,11 +968,17 @@ function invitationMutation(invite,operation){
   toast(operation==='resend'&&response?.queued?'Novo convite enfileirado.':'Alteração registrada no servidor.');
  },title);
 }
+const emailDeliveryLabels = Object.freeze({
+ QUEUED:'Aguardando processamento', SENDING:'Em envio', RETRYING:'Aguardando nova tentativa',
+ ACCEPTED:'Aceito pelo provedor', DEFERRED:'Entrega adiada', DELIVERED:'Entregue ao servidor destinatário',
+ BOUNCED:'Devolvido', COMPLAINED:'Reclamação recebida', SUPPRESSED:'Suprimido',
+ FAILED:'Falha de envio', EXPIRED:'Expirado', REVOKED:'Revogado',
+});
 function inviteManager(){
  if(!identityInvitationAccess){toast('A lista de convites não está disponível para este perfil.');return;}
  const items=identityInvitations;
  const content=items.map(i=>{
-  const state=i.revoked_at?'Revogado':i.consumed_at?'Aceito':Date.parse(i.expires_at)<=Date.now()?'Expirado':i.deliveryState||'Aguardando processamento';
+  const state=i.revoked_at?'Revogado':i.consumed_at?'Aceito':Date.parse(i.expires_at)<=Date.now()?'Expirado':(emailDeliveryLabels[i.deliveryState] || 'Aguardando processamento');
   return '<div style="padding:12px;border-bottom:1px solid #e1eae6;overflow-wrap:anywhere"><strong>'+esc(i.login)+'</strong><p style="margin:5px 0">'+esc(state)+' · '+esc(accountDateTime(i.expires_at))+'</p><p class="n-help">Verificação: '+esc(i.verifiedAt?'Confirmada':i.verificationExpiresAt?'Pendente':'Não registrada')+' · Palavra-chave: '+esc(i.phraseState||'Não informada')+'</p><div class="n-inline-actions" style="flex-wrap:wrap">'+invitationOperations(i).map(op=>'<button class="btn" type="button" data-identity-invite="'+esc(i.id)+'" data-invite-op="'+esc(op)+'">'+esc(inviteOperationLabels[op])+'</button>').join('')+'</div></div>';
  }).join('');
  modal('Convites registrados','<p class="n-sub">Consulte convites emitidos pelo servidor. A aceitação da API de e-mail não confirma a entrega na caixa do destinatário.</p>'+(content||'<p class="n-sub">Nenhum convite disponível.</p>'),null);

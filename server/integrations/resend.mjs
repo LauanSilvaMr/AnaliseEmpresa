@@ -21,10 +21,13 @@ export function createResendTransport({
 
   return async function sendVerificationMail({ to, subject, url, dedupe, code }) {
     const {text,html}=verificationMessage({to,subject,url,dedupe,code});
-    const payload = { from: emailBrand + ' <' + address + '>', to: [to], subject, text, html };
+    const payload = {
+      from: emailBrand + ' <' + address + '>', to: [to], subject, text, html,
+      tags: [{ name: 'adtis_transactional', value: '1' }],
+    };
 
     // The external provider deduplicates retried sends of the same queued
-    // verification code. The database marks delivery only after provider ACK.
+    // verification code. The database records acceptance separately from delivery receipts.
     let response;
     try {
       response = await fetchImpl('https://api.resend.com/emails', {
@@ -44,9 +47,9 @@ export function createResendTransport({
     if (!response?.ok) throw Error('RESEND_DELIVERY_REJECTED');
     let result;
     try { result = await response.json(); } catch { throw Error('RESEND_RESPONSE_INVALID'); }
-    if (typeof result?.id !== 'string' || !/^[a-zA-Z0-9-]{8,128}$/.test(result.id))
+    if (typeof result?.id !== 'string' || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(result.id))
       throw Error('RESEND_RESPONSE_INVALID');
     // Do not surface provider details, verification material or API secrets.
-    return { accepted: true };
+    return { accepted: true, providerMessageId: result.id };
   };
 }

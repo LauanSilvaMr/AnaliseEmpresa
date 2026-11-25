@@ -68,6 +68,7 @@ export async function renderIntegrations({ api, panel, node, label, button, can,
     ["Provedor", providers[delivery.provider] || (email?.status === "CONFIG_PRESENT" ? email.provider : "Não configurado neste processo")],
     ["Aguardando envio", delivery.pending],
     ["Em envio", delivery.sending],
+    ["Aguardando nova tentativa", delivery.retrying],
     ["Tentativas esgotadas", delivery.failed],
     ["Último sinal do worker", date(delivery.lastCheckAt)],
     ["Último aceite do transporte", date(delivery.lastAcceptedAt)],
@@ -77,7 +78,22 @@ export async function renderIntegrations({ api, panel, node, label, button, can,
     entry.append(node("dt", term), node("dd", value ?? "Indisponível"));
     stats.append(entry);
   }
-  mail.append(stats, node("p", "Confirme o recebimento na caixa de homologação. A escolha do provedor e suas credenciais são configuradas no serviço de entrega.", "meta"));
+  mail.append(stats);
+  if (delivery.resendReceipts && (delivery.provider === "resend" || email?.provider === "Resend" ||
+      Object.values(delivery.resendReceipts).some(count => count > 0))) {
+    const receipts = node("dl", undefined, "integration-stats");
+    for (const [label, field] of [
+      ["Aceitos pelo provedor", "accepted"], ["Entrega adiada", "deferred"],
+      ["Entregues ao servidor destinatário", "delivered"], ["Devolvidos", "bounced"],
+      ["Reclamações", "complained"], ["Suprimidos", "suppressed"], ["Falhas do provedor", "providerFailed"],
+    ]) {
+      const entry = node("div");
+      entry.append(node("dt", label), node("dd", delivery.resendReceipts[field] ?? "Indisponível"));
+      receipts.append(entry);
+    }
+    mail.append(node("h4", "Recibos Resend dos últimos 30 dias"), receipts);
+  }
+  mail.append(node("p", "Confirme o recebimento na caixa de homologação. A escolha do provedor e suas credenciais são configuradas no serviço de entrega.", "meta"));
 }
 
 function appendLookup(article, id, { api, node, label }) {

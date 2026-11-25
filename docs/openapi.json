@@ -11,6 +11,98 @@
     }
   ],
   "paths": {
+    "/webhooks/resend": {
+      "post": {
+        "summary": "Receber confirmação de entrega do Resend",
+        "description": "Valida a assinatura Svix no corpo bruto. Vincula eventos de entrega ao ID Resend registrado pelo worker.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "svix-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "svix-timestamp",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "svix-signature",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "type",
+                  "created_at",
+                  "data"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string"
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "data": {
+                    "type": "object",
+                    "properties": {
+                      "email_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "tags": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Evento recebido, duplicado ou fora do conjunto de eventos configurado"
+          },
+          "400": {
+            "description": "Evento assinado com dados inválidos"
+          },
+          "401": {
+            "description": "Assinatura ausente, inválida ou fora da janela"
+          },
+          "413": {
+            "description": "Corpo acima de 128 KiB"
+          },
+          "415": {
+            "description": "Formato de corpo incompatível"
+          },
+          "429": {
+            "description": "Limite de requisições"
+          },
+          "503": {
+            "description": "O registro de aceite do transporte ainda não está disponível"
+          }
+        }
+      }
+    },
     "/startups": {
       "get": {
         "summary": "GET /startups",

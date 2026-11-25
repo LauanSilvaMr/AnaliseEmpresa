@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:net";
 import { once } from "node:events";
+import { createHmac, randomBytes } from "node:crypto";
+import { createApp } from "../server/app.mjs";
 import { createResendTransport } from "../server/integrations/resend.mjs";
 import { createBrevoTransport, brevoIdempotencyKey } from "../server/integrations/brevo.mjs";
 import { configuredDeliveryWorker } from "../server/delivery-worker.mjs";
@@ -27,7 +29,7 @@ test("transport calls the real Resend API contract with provider deduplication",
       return {ok:true,status:200,json:async()=>({id:"4d38c01b-1111-4111-8111-bdd21ad25e3f"})};
     },
   });
-  assert.deepEqual(await send(details), {accepted:true});
+  assert.deepEqual(await send(details), {accepted:true,providerMessageId:"4d38c01b-1111-4111-8111-bdd21ad25e3f"});
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url,"https://api.resend.com/emails");
   assert.equal(calls[0].options.method,"POST");
@@ -89,6 +91,7 @@ test('Brevo sends branded verification mail with stable provider idempotency key
  const body=JSON.parse(calls[0].options.body),second=JSON.parse(calls[1].options.body);
  assert.deepEqual(body.sender,{email:'acesso@example.com',name:'SICE_WORKSPACE'});assert.deepEqual(body.to,[{email:details.to}]);assert.equal(body.subject,details.subject);
  assert.match(body.htmlContent,/SICE_WORKSPACE/);
+ assert.match(body.textContent,/00412837/);
  assert.match(body.htmlContent,/00412837/);assert.match(body.headers.idempotencyKey,/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/);
  assert.equal(body.headers.idempotencyKey,second.headers.idempotencyKey);assert.notEqual(brevoIdempotencyKey(dedupe),brevoIdempotencyKey('b'.repeat(64)));
 });
@@ -155,5 +158,54 @@ test("SMTP uses the authorized address in the envelope and SICE_WORKSPACE in the
     assert.ok(body.includes("SICE_WORKSPACE — acesso seguro"));
   } finally {
     await new Promise(resolve => server.close(resolve));
+  }
+});
+
+
+test("the Resend webhook accepts a signed receipt without a browser session or origin", async () => {
+  const previous = {
+    NODE_ENV: process.env.NODE_ENV,
+    AUTH_MODE: process.env.AUTH_MODE,
+    DEMO_MODE: process.env.DEMO_MODE,
+    RESEND_WEBHOOK_SECRET: process.env.RESEND_WEBHOOK_SECRET,
+  };
+  const secret = randomBytes(32);
+  Object.assign(process.env, {
+    NODE_ENV: "test", AUTH_MODE: "", DEMO_MODE: "true",
+    RESEND_WEBHOOK_SECRET: "whsec_" + secret.toString("base64"),
+  });
+  const receipts = [];
+  const app = createApp({ services: {
+    recordResendReceipt: async (receipt) => { receipts.push(receipt); return true; },
+  } });
+  try {
+    app.listen(0, "127.0.0.1");
+    await once(app, "listening");
+    const emailId = "4d38c01b-1111-4111-8111-bdd21ad25e3f";
+    const createdAt = new Date().toISOString();
+    const body = Buffer.from(JSON.stringify({
+      type: "email.delivered", created_at: createdAt,
+      data: { email_id: emailId, tags: { adtis_transactional: "1" }, to: ["test@example.invalid"] },
+    }) + "\n");
+    const id = "msg_adtis_test_delivery";
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const signature = createHmac("sha256", secret)
+      .update(id + "." + timestamp + ".").update(body).digest("base64");
+    const response = await fetch("http://127.0.0.1:" + app.address().port + "/api/webhooks/resend", {
+      method: "POST",
+      body,
+      headers: {
+        "content-type": "application/json", "svix-id": id,
+        "svix-timestamp": timestamp, "svix-signature": "v1," + signature,
+      },
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(receipts, [{ emailId, state: "DELIVERED", createdAt }]);
+  } finally {
+    await new Promise((resolve) => app.close(resolve));
+    for (const [name, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
   }
 });

@@ -135,7 +135,7 @@ export function createDeliveryWorker({
       const code = item.verificationCiphertext
         ? revealVerificationCode(item, key)
         : undefined;
-      await transport({
+      const receipt = await transport({
         to: item.login,
         dedupe: item.deliveryDedupe || item.digest,
         subject:
@@ -143,8 +143,7 @@ export function createDeliveryWorker({
         url: origin + "/#acesso/" + item.purpose.toLowerCase() + "/" + token,
         code,
       });
-      await markDelivered(item.digest);
-      return true;
+      return (await markDelivered(item.digest, receipt?.providerMessageId)) !== false;
     } catch {
       await release(item.digest);
       throw Error("DELIVERY_FAILED");

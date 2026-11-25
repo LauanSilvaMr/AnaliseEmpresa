@@ -4,7 +4,7 @@ O ADTIS envia convites, códigos de verificação e links de recuperação com o
 
 ## Configurar o ambiente
 
-Aplique as migrações até a 061 pelo procedimento de instalação ou atualização. Uma instalação local nova criada com `npm run db:up` e `npm run db:bootstrap:local` prepara o papel `app_worker` e gera os segredos locais. Em uma instalação existente, o responsável pelo banco habilita o login de `app_worker` com uma senha dedicada. Em um terminal `psql` administrativo na instância de homologação, use `\password app_worker` se o papel ainda não tiver senha e habilite o login com `ALTER ROLE app_worker LOGIN`. Preserve as credenciais de instalações que já enviam e-mails.
+Aplique as migrações até a 062 pelo procedimento de instalação ou atualização. Uma instalação local nova criada com `npm run db:up` e `npm run db:bootstrap:local` prepara o papel `app_worker` e gera os segredos locais. Em uma instalação existente, o responsável pelo banco habilita o login de `app_worker` com uma senha dedicada. Em um terminal `psql` administrativo na instância de homologação, use `\password app_worker` se o papel ainda não tiver senha e habilite o login com `ALTER ROLE app_worker LOGIN`. Preserve as credenciais de instalações que já enviam e-mails.
 
 | Configuração | Uso |
 | --- | --- |
@@ -39,3 +39,14 @@ Na interface, abra **Administração Avançada → APIs e integrações → E-ma
 Para homologar o recebimento externo, solicite acesso com uma caixa real que você controla. Registre o aceite do transporte, o recebimento e o nome **SICE_WORKSPACE** exibido na mensagem. Abra o link usando a origem de homologação e confirme o código de oito dígitos. Depois da verificação, a conta segue para aprovação administrativa. Repita com um convite e com recuperação. [Caso M34 do roteiro manual](HOMOLOGACAO-MANUAL.md#casos-que-dependem-de-infraestrutura)
 
 Use o painel do provedor para acompanhar rejeições, devoluções e entregas. Guarde códigos, links completos e credenciais fora das evidências. As três consultas públicas podem ser ativadas ou pausadas na mesma aba pelo Super Administrador, com confirmação de senha e trilha de auditoria.
+
+
+## Confirmações de entrega do Resend
+
+Cadastre um webhook HTTPS no Resend apontando para `/api/webhooks/resend` na origem do ADTIS. Configure `RESEND_WEBHOOK_SECRET` exclusivamente no processo HTTP com a chave de assinatura fornecida pelo Resend. Selecione os eventos `email.sent`, `email.delivery_delayed`, `email.delivered`, `email.bounced`, `email.complained`, `email.failed` e `email.suppressed`. Use o relógio do host sincronizado. As mensagens do worker incluem a tag `adtis_transactional=1`.
+
+O endpoint verifica a assinatura Svix no corpo bruto e aceita assinaturas emitidas há até cinco minutos, com a mesma tolerância para diferença futura. Vincula o evento ao ID retornado pelo Resend e atualiza o recibo somente quando o evento representa uma progressão válida. Se o recibo chegar antes do registro de aceite pelo worker, responde 503 para permitir reenvio. Mensagens de outras aplicações e eventos de abertura são ignorados. O banco guarda o ID, o vínculo interno, o estado e as datas. O worker remove os recibos com mais de 30 dias. Não guarda o corpo do webhook, o e-mail do destinatário ou os motivos enviados pelo provedor na tabela de recibos.
+
+O monitor distingue aceite, entrega adiada, entrega ao servidor do destinatário, devolução, reclamação, supressão e falha. Para Brevo e SMTP, a confirmação disponível é o aceite do transporte. A leitura na caixa de homologação continua dependendo do acesso autorizado ao destinatário. A migração converte o antigo estado de entrega em aceite porque os envios anteriores não tinham recibos.
+
+Em banco descartável, execute `npm run test:email:isolated` para conferir os estados do worker, o webhook assinado e a jornada de verificação. O teste usa um transporte sintético em memória.

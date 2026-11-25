@@ -60,5 +60,6 @@ export const migrationNames = [
   "059_enterprise_evaluation_stage",
   "060_institution_settings",
   "061_integration_management",
+  "062_resend_delivery_receipts",
 ];
 export const latestMigration = migrationNames.length;
