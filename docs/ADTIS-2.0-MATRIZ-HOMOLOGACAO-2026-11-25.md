@@ -83,3 +83,9 @@ Cada resultado abaixo indica o alcance da evidência. As verificações unitári
 - Fase 08, migração 065. A conclusão do diagnóstico registra uma oportunidade com prioridade explicável. O perfil permite encaminhar, atribuir responsável, registrar contato e vincular uma empresa existente. A conversão cria a oportunidade no Acompanhamento 360 e preserva a origem e a versão externas.
 - A integração passou com reautenticação, transições, reenvio idempotente, vínculo, filtros e ausência de avaliação oficial automática. O navegador registrou a triagem a partir do diagnóstico sincronizado. O ensaio descartável restaurou 22 tabelas, incluindo dados do Filho, e conferiu papéis, RLS, funções, restrições e índices.
 - Node e psql passaram a paridade da migração 065 em 2.085 verificações no PostgreSQL 16 e 2.690 no 18.
+
+## Continuidade — preflight de e-mail
+
+- Diagnóstico local sem disparo de mensagens, com verificações de formato, parâmetros ausentes e estados separados de transporte, aplicação, worker e webhook. A opção de banco consulta apenas contratos e TLS; não modifica a fila.
+- Node.js 22.16.0: 7 testes unitários novos aprovados. Teste de fumaça em ambiente isolado sem configuração confirmou saída sanitizada e bloqueio do acesso ao banco. A consulta PostgreSQL foi testada com adaptador sintético, não com instância real nesta rodada.
+- O checkout anterior do Codex não estava acessível. O terminal atual não resolve github.com e não possui Docker nem pg instalado. A alteração foi construída em diretório isolado e os blobs dos três arquivos novos foram conferidos pelos hashes Git antes da publicação. Não houve execução da suíte integral, banco real ou envio externo. A integração visual do preflight e a simulação DISEC seguem como pendências.

@@ -22,6 +22,14 @@ Escolha um provedor para cada ambiente. Cadastre a credencial e o remetente no g
 | Brevo | `EMAIL_PROVIDER=brevo`, `BREVO_API_KEY` e `BREVO_FROM_EMAIL` com um remetente autorizado. |
 | SMTP | `EMAIL_PROVIDER=smtp`, `SMTP_HOST`, `SMTP_PORT` e `SMTP_FROM`. Configure `SMTP_USER` e `SMTP_PASSWORD` para servidores autenticados. Para STARTTLS, use `SMTP_SECURE=false` e `SMTP_STARTTLS=true`. Use `SMTP_CA_CERT` se necessário. |
 
+## Diagnóstico local antes de enviar
+
+Execute `npm run email:preflight` no ambiente do worker para conferir presença e formato dos parâmetros. A saída JSON contém somente nomes de parâmetros e estados; não mostra credenciais nem dispara mensagens. O comando também confere a dependência PostgreSQL e a configuração de certificados fornecida. Se houver um banco de homologação autorizado, `npm run email:preflight -- --database` verifica conexão TLS, papel app_worker e permissões das funções de entrega por consulta somente leitura. Não processa a fila. A disponibilidade do worker é observada separadamente pelo painel.
+
+`CONFIGURED` significa apenas configuração sintaticamente válida; `CONTRACT_READY` significa que os contratos consultados estão disponíveis, não que o worker esteja ativo. A confirmação de entrega continua dependendo dos recibos do provedor e do teste externo autorizado. Um webhook Resend ausente é registrado separadamente porque a API HTTP e o worker podem usar ambientes distintos. Não copie os segredos do worker para o HTTP apenas para satisfazer o diagnóstico.
+
+Execute `npm run test:email:preflight` para a suíte unitária local.
+
 ## Iniciar e acompanhar
 
 Em homologação local, inicie a API e o worker juntos após configurar o provedor.
