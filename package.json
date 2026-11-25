@@ -8,7 +8,8 @@
     "build": "node scripts/build.mjs",
     "start": "node server/start.mjs",
     "start:with-email": "node server/start.mjs --with-email",
-    "test": "node --test tests/auth.test.mjs tests/account-slots.test.mjs tests/database-status.test.mjs tests/v2-domain.test.mjs tests/resend-email.test.mjs tests/company-relationships.test.mjs tests/adtis-live-adapter.test.mjs tests/access-ui.test.mjs tests/access-experience.test.mjs tests/portal-ui.test.mjs tests/admin-ui.test.mjs tests/cep-registry.test.mjs tests/xlsx-report.test.mjs tests/startup-onboarding.test.mjs tests/company-search.test.mjs tests/local-db-guard.test.mjs tests/people-projection.test.mjs tests/disec.test.mjs tests/request-limits.test.mjs tests/hosting.test.mjs tests/legal-identity.test.mjs tests/triage.test.mjs tests/triage-evidence.test.mjs tests/phase28-9-core.test.mjs tests/phase28-9-dashboard.test.mjs tests/phase28-9-portfolio.test.mjs",
+    "test": "node --test tests/auth.test.mjs tests/account-slots.test.mjs tests/database-status.test.mjs tests/v2-domain.test.mjs tests/resend-email.test.mjs tests/company-relationships.test.mjs tests/adtis-live-adapter.test.mjs tests/access-ui.test.mjs tests/access-experience.test.mjs tests/portal-ui.test.mjs tests/admin-ui.test.mjs tests/cep-registry.test.mjs tests/xlsx-report.test.mjs tests/startup-onboarding.test.mjs tests/company-search.test.mjs tests/local-db-guard.test.mjs tests/people-projection.test.mjs tests/disec.test.mjs tests/request-limits.test.mjs tests/hosting.test.mjs tests/legal-identity.test.mjs tests/triage.test.mjs tests/triage-evidence.test.mjs tests/phase28-9-core.test.mjs tests/phase28-9-dashboard.test.mjs tests/phase28-9-portfolio.test.mjs tests/methodology-editor.test.mjs tests/innovation-experiment.test.mjs tests/innovation-cycle.test.mjs",
+    "test:disec:python": "python3 -B -m unittest discover -s tests -p test_impacto_disec.py -v",
     "api": "node server/index.mjs",
     "db:up": "node scripts/dev-db.mjs",
     "db:migrate": "node scripts/migrate.mjs",
@@ -39,7 +40,7 @@
     "frontend:build": "npm --prefix frontend run build",
     "test:ui:isolated": "node scripts/test-v2-disposable.mjs --ui-only",
     "db:bootstrap:local": "node scripts/bootstrap-local.mjs",
-    "test:homologacao": "npm test && npm run build && npm run test:email:isolated && npm run test:registration:isolated && npm run test:access:isolated && node scripts/test-v2-disposable.mjs --company-only && npm run test:ui:isolated && npm run test:journey:isolated",
+    "test:homologacao": "npm test && npm run test:disec:python && npm run build && npm run test:email:isolated && npm run test:registration:isolated && npm run test:access:isolated && node scripts/test-v2-disposable.mjs --company-only && npm run test:ui:isolated && npm run test:journey:isolated",
     "test:journey:isolated": "node scripts/test-v2-disposable.mjs --journey-only"
   },
   "dependencies": {

@@ -1,0 +1,55 @@
+# Matriz de implementação e homologação do ADTIS 2.0
+
+Linha de base lida no remoto em 25 de novembro de 2026, commit `c0703b94173479d1f3cdc22fff0b1c2276e5a7ee`. Ambiente local com Node.js 24.22.1, Python 3.12.14 e Docker 29.9.2. Os READMEs e o ZIP descrevem o formulário externo, o contrato de sincronização e o painel Python usados como referências. A instalação do ADTIS carrega migrações de 001 a 061 nessa linha de base.
+
+Cada resultado abaixo indica o alcance da evidência. As verificações unitárias não substituem a homologação com banco, navegador e serviços autorizados.
+
+| Fase | Escopo | Situação na linha de base | Evidência e próxima verificação |
+|---|---|---|---|
+| 01 | Auditoria | Parcialmente implementada | Inventário da branch, testes e anexos disponível nesta matriz. Falta verificar os fluxos e contratos em execução. |
+| 02 | Verificação, convites, recuperação e e-mail | Parcialmente implementada | Transportes Resend, Brevo e SMTP, fila, worker e códigos cobertos por testes locais. O banco rotula aceite como entrega e o painel não mostra confirmação do destinatário. Homologação real bloqueada por configuração e caixa autorizada. |
+| 03 | Formulário do Sistema Filho | Parcialmente implementada | O ZIP contém formulário externo, SQLite, sincronização e testes. O código do formulário ainda não integra a branch oficial. |
+| 04 | Identidade, pontuação e privacidade do Filho | Parcialmente implementada | O ZIP contém retomada e LGPD. Sua implementação precisa exigir posse verificada do e-mail, validação da sequência e cálculo no servidor. |
+| 05 | Protocolo Pai–Filho | Não implementada | As rotas V1 do anexo pertencem ao receptor Python. A captação interna em `server/capture-api.mjs` usa contratos próprios. |
+| 06 | Persistência da integração | Não implementada | O banco existente inclui captação e oportunidades, sem o modelo de diagnósticos e telemetria do protocolo externo. |
+| 07 | Analítica do Sistema Filho | Não implementada | O painel Python define métricas, funil, presença de 15 s e inatividade de 2 min. O painel oficial precisa de consultas autorizadas sobre dados reais. |
+| 08 | Oportunidades e conversão | Parcialmente implementada | As migrações 046 a 058 cobrem inteligência, filtros e escopos. Falta ligar diagnósticos externos à triagem e à conversão. |
+| 09 | Cadastro empresarial | Parcialmente implementada | O commit `738207c` e as suítes de cadastro cobrem CNPJ, consulta e campos empresariais. Falta fechar a matriz dos provedores e a jornada real. |
+| 10 | Governança DISEC | Parcialmente implementada | Edição e comparação de metodologia, testes do editor e regras de publicação existentes. Falta validar o ciclo completo de revisão e aprovação com evidências. |
+| 11 | Simulador DISEC | Parcialmente implementada | Cinco testes do simulador Python comprovaram a classificação por cortes e a exportação. Falta integração administrativa e recálculo por critérios quando houver dados comparáveis. |
+| 12 | Laboratório e Ciclo de Evidência | Parcialmente implementada | Modelos no frontend e integração do ciclo com atividades do Acompanhamento. Falta comprovar a persistência, o histórico e as permissões próprias dos experimentos. |
+| 13 | Inteligência empresarial | Parcialmente implementada | Há recomendações explicáveis, métricas e escopos de portfólio. Faltam verificação do gêmeo digital, índice de confiança, grafo e metodologia de impacto. A previsão depende de dados históricos suficientes. |
+| 14 | Acompanhamento 360 | Parcialmente implementada | Operações e projeções cobrem carteira, atividades, documentos, planos e histórico. Falta validar a linha do tempo integrada ao diagnóstico, experimento e comunicação. |
+| 15 | Sincronização entre painéis | Parcialmente implementada | Há testes da projeção das publicações oficiais e de reavaliações. Falta executar a jornada após reinício e conferir as interfaces novas. |
+| 16 | APIs e integrações | Parcialmente implementada | Administração e migração 061 expõem configuração, tráfego local e sinal do worker. Faltam confirmação de entrega, Sistema Filho e serviços analíticos. |
+| 17 | Notificações | Parcialmente implementada | Fila autenticada e automações de prazo existentes. Falta um catálogo unificado de eventos e preferências. |
+| 18 | Observabilidade | Parcialmente implementada | Identificador de requisição, saúde HTTP e contadores de integrações presentes. Faltam histórico operacional, métricas agregadas e prontidão. |
+| 19 | Segurança e permissões | Parcialmente implementada | Sessões, permissões por escopo, RLS e teste de revogação existentes. Falta validação dos fluxos novos e revisão dos privilégios e da retenção. |
+| 20 | Layout | Implementada, mas não validada nesta rodada | O build verifica oito páginas e 56 scripts. Capturas da rodada exigem navegador local compatível. |
+| 21 | Manutenibilidade | Parcialmente implementada | A Gestão de Pessoas ainda tem 25 scripts e 31 folhas de estilo. A refatoração precisa de regressão visual. |
+| 22 | Desempenho | Implementada, mas não validada nesta rodada | `tests/v2-intelligence-benchmark.mjs` define os cenários sintéticos. Metas dependem de medições concluídas no PostgreSQL descartável. |
+| 23 | Homologação local | Parcialmente implementada | `npm test` passou com 202 testes na linha de base. Os builds e a verificação do frontend passaram. As suítes isoladas são executadas separadamente. |
+| 24 | Documentação e evidências | Parcialmente implementada | Há OpenAPI, guias de banco, e-mail e hospedagem, além de evidências históricas. O manifesto final depende dos resultados desta rodada. |
+
+## Suítes locais
+
+- A homologação inclui os testes do editor metodológico, dos experimentos e do Ciclo de Evidência, além da suíte Python pelo comando `npm run test:disec:python`.
+- Na linha de base, a execução exploratória de todos os arquivos `*.test.*` teve 251 aprovações e 10 falhas. Quatro arquivos importam módulos do frontend legado removido. Seis precisam de um banco de desenvolvimento na porta 55432. O runner descartável é o caminho para os roteiros atuais de PostgreSQL.
+- A instalação do Chromium pelo Playwright retornou HTTP 403 do CDN. Há Chromium de sistema disponível e a compatibilidade deve ser verificada no roteiro de navegador.
+- A configuração real dos provedores e do worker não estava presente no checkout dedicado. Para confirmar recebimento, a rodada real exige um ambiente autorizado e uma caixa de teste indicada pelo responsável.
+
+## Ordem de implementação
+
+1. Incorporar as suítes recentes e fixar a referência de homologação.
+2. Tratar recibos de e-mail e estados operacionais sem usar o aceite do transporte como confirmação de entrega.
+3. Integrar e proteger o formulário externo, depois validar a comunicação com o receptor e o armazenamento em PostgreSQL descartável.
+4. Provar o fluxo de analítica e conversão com permissões e dados persistidos.
+5. Completar governança, simulação, laboratório, inteligência e integração operacional com os módulos existentes.
+6. Executar a jornada integral, os cenários de falha, os benchmarks e a regressão visual, atualizando o manifesto com a evidência produzida.
+
+## Resultados desta atualização
+
+- Suíte principal ampliada: 213 testes, zero falhas.
+- Simulador DISEC em Python: 5 testes, zero falhas.
+- PostgreSQL 16 descartável: paridade Node e psql confirmada em 1.854 verificações na migração 061.
+- Build integrado, verificação e build do frontend: concluídos na linha de base.
