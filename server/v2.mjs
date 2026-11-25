@@ -4,6 +4,7 @@ import { handleJourney } from "./journey-api.mjs";
 import { handleOperations, documentFilters, documentWhere, requireDocumentCursor } from "./operations-api.mjs";
 import { handleCompanyRelationships } from "./company-relationship-api.mjs";
 import { handleFiles } from "./files-api.mjs";
+import { handleChildAnalytics } from "./child-analytics-api.mjs";
 import { handleCapture } from "./capture-api.mjs";
 import { issueInvitation } from "./access-api.mjs";
 import { randomUUID } from "node:crypto";
@@ -62,6 +63,7 @@ export async function handleV2({
   services,
 }) {
   if (!actor.v2) return false;
+  if (await handleChildAnalytics({ path, req, res, actor, requestId, reply })) return true;
   if(await handleCompanyRelationships({path,req,res,actor,requestId,reply,bodyOf}))return true;
   if(await handleEnterprise({path,req,res,actor,requestId,reply,bodyOf}))return true;
   if(await handleJourney({path,req,res,actor,requestId,reply,bodyOf}))return true;

@@ -15,6 +15,204 @@
     "url": "openapi-child.json"
   },
   "paths": {
+    "/filho/analitica": {
+      "get": {
+        "summary": "Consultar a Analítica do Sistema Filho",
+        "description": "Requer contexto interno e permissão global captacao.read. Retorna agregados, funil, perfil paginado, ou o CSV filtrado sem identificação.",
+        "parameters": [
+          {
+            "name": "inicio",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "fim",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "instancia",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 40
+            }
+          },
+          {
+            "name": "versao",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 40
+            }
+          },
+          {
+            "name": "setor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 180
+            }
+          },
+          {
+            "name": "porte",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          },
+          {
+            "name": "origem",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 60
+            }
+          },
+          {
+            "name": "campanha",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 60
+            }
+          },
+          {
+            "name": "etapa",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5
+            }
+          },
+          {
+            "name": "dispositivo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "celular",
+                "computador"
+              ]
+            }
+          },
+          {
+            "name": "nivel",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "Inicial",
+                "Em desenvolvimento",
+                "Estruturada",
+                "Avançada"
+              ]
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 260
+            }
+          },
+          {
+            "name": "formato",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "csv",
+                "ao-vivo"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Analítica, presença recente ou CSV em JSON"
+          },
+          "400": {
+            "description": "Filtro ou período inválido"
+          },
+          "401": {
+            "description": "Sessão obrigatória"
+          },
+          "403": {
+            "description": "Permissão insuficiente"
+          }
+        }
+      }
+    },
+    "/filho/diagnosticos/{instancia}/{id}": {
+      "get": {
+        "summary": "Consultar um diagnóstico externo autorizado",
+        "description": "Requer contexto interno e permissão global captacao.read. A leitura é auditada.",
+        "parameters": [
+          {
+            "name": "instancia",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 40
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Diagnóstico, resultado, respostas, sessões e contatos"
+          },
+          "401": {
+            "description": "Sessão obrigatória"
+          },
+          "403": {
+            "description": "Permissão insuficiente"
+          },
+          "404": {
+            "description": "Diagnóstico indisponível"
+          }
+        }
+      }
+    },
     "/webhooks/resend": {
       "post": {
         "summary": "Receber confirmação de entrega do Resend",

@@ -136,6 +136,37 @@ try {
   assert.equal(score.rows[0].score, "100");
   assert.equal((await ctx.root.query("SELECT count(*)::int AS n FROM captacao.child_diagnostic_revision")).rows[0].n, 2);
   assert.equal((await ctx.root.query("SELECT count(*)::int AS n FROM captacao.child_signal")).rows[0].n, 2);
+  const entry = { ...item, item_id: randomUUID(), tipo: "entrada", etapa: 1, valor: {
+    dispositivo: "computador", origem: "portal", campanha: "teste",
+  } };
+  assert.equal((await send("POST", "/v1/eventos", batch([entry]))).status, 200);
+  const admin = await ctx.session("lsnADMIN");
+  await ctx.request("/filho/analitica", { expected: 401 });
+  const report = (await ctx.request("/filho/analitica?origem=portal", { cookie: admin.cookie, expected: 200 })).json;
+  assert.equal(report.metricas.concluidos, 1);
+  assert.equal(report.metricas.sessoes, 1);
+  const live = (await ctx.request("/filho/analitica?origem=portal&formato=ao-vivo", {
+    cookie: admin.cookie, expected: 200,
+  })).json;
+  assert.equal(live.ao_vivo.length, 1);
+  assert.equal(live.ao_vivo[0].segundos_ativos, 1);
+  assert.equal(report.funil.find(row => row.etapa === 5).conclusoes, 1);
+  assert.equal(report.perguntas.length, 16);
+  assert.equal(report.diagnosticos.items[0].id, person);
+  const filtered = (await ctx.request("/filho/analitica?origem=outro", { cookie: admin.cookie, expected: 200 })).json;
+  assert.equal(filtered.metricas.concluidos, 0);
+  const detail = (await ctx.request("/filho/diagnosticos/" + instance + "/" + person, {
+    cookie: admin.cookie, expected: 200,
+  })).json;
+  assert.equal(detail.identificacao.email, "diagnostico@example.invalid");
+  assert.equal(detail.resultado.percentual, 100);
+  assert.equal(detail.catalogo.length, 16);
+  const exported = (await ctx.request("/filho/analitica?origem=portal&formato=csv", {
+    cookie: admin.cookie, expected: 200,
+  })).json;
+  assert.match(exported.csv, /Diagnósticos concluídos/);
+  assert.ok(!exported.csv.includes("diagnostico@example.invalid"));
+
 
   const revoke = { ...item, item_id: randomUUID(), ts: Date.now() / 1000, tipo: "consentimento_revogado" };
   assert.equal((await send("POST", "/v1/eventos", batch([revoke]))).status, 200);

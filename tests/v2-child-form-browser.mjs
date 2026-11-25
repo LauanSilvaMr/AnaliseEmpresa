@@ -116,6 +116,30 @@ try {
     return true;
   }, "Resultado do formulário não chegou ao PostgreSQL com a mesma pontuação");
   await resumed.screenshot({ path: artifactPath("filho-resultado-mobile.png"), fullPage: true, animations: "disabled" });
+  const admin = await ctx.session("lsnADMIN");
+  const report = (await ctx.request("/filho/analitica", { cookie: admin.cookie, expected: 200 })).json;
+  assert.equal(report.metricas.concluidos, 1);
+  const adminContext = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  await adminContext.addCookies([{
+    name: "adtis_session", value: admin.cookie.split("=")[1], url: ctx.origin, httpOnly: true, sameSite: "Strict",
+  }]);
+  const analytics = await adminContext.newPage();
+  await analytics.goto(ctx.origin + "/pages/administracao-avancada.html?area=filho");
+  await analytics.getByRole("heading", { name: "Analítica do Sistema Filho" }).waitFor();
+  await analytics.getByRole("table", { name: "Conversão por etapa" }).waitFor();
+  const diagnosed = analytics.getByRole("button", { name: "Organização sintética do teste" });
+  await diagnosed.click();
+  const profile = analytics.getByRole("dialog", { name: "Diagnóstico externo" });
+  await profile.getByText("Avançada · 100%", { exact: true }).waitFor();
+  await profile.getByRole("button", { name: "Fechar", exact: true }).click();
+  await analytics.getByLabel("Instância", { exact: true }).fill("sem-diagnosticos");
+  await analytics.getByRole("button", { name: "Aplicar filtros" }).click();
+  await analytics.getByRole("heading", { name: "Diagnósticos registrados" }).locator("..")
+    .getByText("Nenhum registro no período.", { exact: true }).waitFor();
+  await analytics.getByRole("button", { name: "Limpar filtros" }).click();
+  await diagnosed.waitFor();
+  await analytics.screenshot({ path: artifactPath("analitica-sistema-filho-desktop.png"), fullPage: true, animations: "disabled" });
+
   await resumed.getByRole("button", { name: "Meus dados", exact: true }).click();
   await resumed.getByRole("button", { name: "Revogar consentimento", exact: true }).click();
   await resumed.getByText("Registro de navegação interrompido.", { exact:true }).waitFor();

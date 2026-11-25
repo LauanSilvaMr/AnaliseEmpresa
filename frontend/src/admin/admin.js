@@ -1,5 +1,6 @@
 import { internalDestination } from '../access/session-ui.js';
 import { renderIntegrations } from './integrations.js';
+import { renderChildAnalytics } from './child-analytics.js';
 import { renderMethodologyEditor } from './methodology-editor.js';
 export { prepareMethod } from './methodology-model.js';
 export function hasGlobal(session,action){
@@ -13,7 +14,7 @@ if(typeof document!=='undefined'){
  const $=id=>document.getElementById(id),content=$('content'),status=$('status');
  const rows=v=>Array.isArray(v)?v:[],node=(tag,text,cls)=>{const x=document.createElement(tag);if(text!==undefined)x.textContent=String(text??'');if(cls)x.className=cls;return x;};
  const requestedCompany=reportCompany(location.search);
- let session=null,tab=requestedCompany?'reports':'methods',busy=false,generation=0;
+ let session=null,tab=requestedCompany?'reports':new URLSearchParams(location.search).get('area')==='filho'?'child':'methods',busy=false,generation=0;
  const can=a=>hasGlobal(session,a),notify=(m,e=false)=>{status.textContent=m;status.dataset.error=String(e);};
  const accountSlot=()=>sessionStorage.getItem('adtis-account-tab-v1')??'legacy';
  const accountUrl=path=>path+(path.includes('?')?'&':'?')+'account='+encodeURIComponent(accountSlot());
@@ -79,6 +80,10 @@ if(typeof document!=='undefined'){
    p.append(item);
   }
  }
+ async function child(){
+  const gen=generation;
+  await renderChildAnalytics({api,panel,node,label,button,isCurrent:()=>gen===generation});
+ }
  async function integrations(){
   const gen=generation;
   await renderIntegrations({api,panel,node,label,button,can,isCurrent:()=>gen===generation,
@@ -108,7 +113,7 @@ if(typeof document!=='undefined'){
    finally{busy=false;save.disabled=false;password.value='';}
   };
  }
- async function render(){generation++;content.replaceChildren();for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false');try{await ({methods,audit,health,reports,institution,integrations})[tab]();}catch(e){notify(e.message,true);}}
+ async function render(){generation++;content.replaceChildren();for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false');try{await ({methods,audit,health,reports,institution,integrations,child})[tab]();}catch(e){notify(e.message,true);}}
  async function load(){
   session=await api('/api/session');
   const destination=internalDestination(session);
@@ -121,6 +126,7 @@ if(typeof document!=='undefined'){
    health:admin||environment,
    integrations:environment,
    institution:environment,
+   child:can('captacao.read'),
    reports:rows(session?.capabilities).some(c=>c.action==='reports.read'&&c.context==='INTERNAL'),
   };
   for(const control of document.querySelectorAll('[data-tab]'))control.hidden=!available[control.dataset.tab];
@@ -129,7 +135,7 @@ if(typeof document!=='undefined'){
    document.body.dataset.adminState='denied';
    return;
   }
-  if(!available[tab])tab=environment?'integrations':'reports';
+  if(!available[tab])tab=Object.keys(available).find(key=>available[key]);
   $('identity').textContent=session.actor?.name||'Conta administrativa';
   document.body.dataset.adminState='ready';
   await render();

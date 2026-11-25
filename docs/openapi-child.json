@@ -29,7 +29,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 128
+              "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$"
             }
           },
           {
@@ -38,7 +38,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 128
+              "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$"
             }
           },
           {
@@ -47,7 +47,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 128
+              "pattern": "^[A-Za-z0-9_-]{43,128}$"
             }
           },
           {
@@ -56,7 +56,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 128
+              "pattern": "^[0-9]{10}$"
             }
           },
           {
@@ -74,7 +74,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 128
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$"
             }
           },
           {
@@ -83,7 +83,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 128
+              "pattern": "^[0-9a-f]{64}$"
             }
           },
           {
@@ -156,7 +156,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 128
+              "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$"
             }
           },
           {
@@ -165,7 +165,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 128
+              "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$"
             }
           },
           {
@@ -174,7 +174,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 128
+              "pattern": "^[A-Za-z0-9_-]{43,128}$"
             }
           },
           {
@@ -183,7 +183,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 128
+              "pattern": "^[0-9]{10}$"
             }
           },
           {
@@ -201,7 +201,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 128
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$"
             }
           },
           {
@@ -210,7 +210,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 128
+              "pattern": "^[0-9a-f]{64}$"
             }
           },
           {
@@ -285,7 +285,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 128
+              "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$"
             }
           },
           {
@@ -294,7 +294,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 128
+              "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$"
             }
           },
           {
@@ -303,7 +303,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 128
+              "pattern": "^[A-Za-z0-9_-]{43,128}$"
             }
           },
           {
@@ -312,7 +312,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 128
+              "pattern": "^[0-9]{10}$"
             }
           },
           {
@@ -330,7 +330,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 128
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$"
             }
           },
           {
@@ -339,7 +339,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 128
+              "pattern": "^[0-9a-f]{64}$"
             }
           }
         ],
@@ -405,7 +405,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 128
+              "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$"
             }
           },
           {
@@ -414,7 +414,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 128
+              "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$"
             }
           },
           {
@@ -423,7 +423,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 128
+              "pattern": "^[A-Za-z0-9_-]{43,128}$"
             }
           },
           {
@@ -432,7 +432,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 128
+              "pattern": "^[0-9]{10}$"
             }
           },
           {
@@ -450,7 +450,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 128
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$"
             }
           },
           {
@@ -459,7 +459,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 128
+              "pattern": "^[0-9a-f]{64}$"
             }
           }
         ],
@@ -525,7 +525,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 128
+              "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$"
             }
           },
           {
@@ -534,7 +534,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 128
+              "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$"
             }
           },
           {
@@ -543,7 +543,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 128
+              "pattern": "^[A-Za-z0-9_-]{43,128}$"
             }
           },
           {
@@ -552,7 +552,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 128
+              "pattern": "^[0-9]{10}$"
             }
           },
           {
@@ -570,7 +570,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 128
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$"
             }
           },
           {
@@ -579,7 +579,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 128
+              "pattern": "^[0-9a-f]{64}$"
             }
           }
         ],
@@ -645,7 +645,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 128
+              "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$"
             }
           },
           {
@@ -654,7 +654,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 128
+              "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$"
             }
           },
           {
@@ -663,7 +663,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 128
+              "pattern": "^[A-Za-z0-9_-]{43,128}$"
             }
           },
           {
@@ -672,7 +672,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 128
+              "pattern": "^[0-9]{10}$"
             }
           },
           {
@@ -690,7 +690,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 128
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$"
             }
           },
           {
@@ -699,7 +699,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 128
+              "pattern": "^[0-9a-f]{64}$"
             }
           },
           {
@@ -977,6 +977,11 @@
                   },
                   "dados": {
                     "$ref": "#/components/schemas/Perfil"
+                  },
+                  "email_atualizado_em": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "Nova verificação quando o e-mail mudou após a conclusão inicial da etapa."
                   }
                 }
               },

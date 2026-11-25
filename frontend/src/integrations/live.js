@@ -2707,6 +2707,15 @@ function mountInternalControls(s){
  const actions=['methodology.manage','criteria.manage','audit.read','superadmin.manage','methodology.simulate','environment.read'];
  const adminAccess=list(s.capabilities).some(c=>actions.includes(c.action)&&c.context==='INTERNAL'&&c.scope?.type==='GLOBAL');
  const reportsAccess=list(s.capabilities).some(c=>c.action==='reports.read'&&c.context==='INTERNAL');
+ const childAnalyticsAccess=list(s.capabilities).some(c=>c.action==='captacao.read'&&c.context==='INTERNAL'&&c.scope?.type==='GLOBAL');
+ if(!childAnalyticsAccess)document.getElementById('adtis-child-analytics-link')?.remove();
+ if(nav&&childAnalyticsAccess&&!document.getElementById('adtis-child-analytics-link')){
+  const link=document.createElement('a');link.id='adtis-child-analytics-link';link.className='adtis-nav-item';
+  link.href='/pages/administracao-avancada.html?area=filho';link.title='Analítica do Sistema Filho';link.setAttribute('aria-label',link.title);
+  const label=document.createElement('span');label.className='adtis-nav-text';label.textContent=link.title;
+  link.append(label);nav.append(link);
+ }
+
  if(nav&&!document.getElementById('adtis-admin-link')&&(adminAccess||reportsAccess)){
   const a=document.createElement('a');a.id='adtis-admin-link';a.className='adtis-nav-item';a.href='/pages/administracao-avancada.html';a.title=adminAccess?'Administração avançada':'Relatórios';a.setAttribute('aria-label',a.title);
   a.innerHTML='<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/></svg><span class="adtis-nav-text">Administração</span>';a.querySelector('.adtis-nav-text').textContent=adminAccess?'Administração':'Relatórios';nav.append(a);

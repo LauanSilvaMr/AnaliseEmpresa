@@ -48,3 +48,13 @@ A telemetria individual e os totais de sessão expiram em 30 dias. Identificador
 ## Validar localmente
 
 Execute `npm run test:child:isolated` com Node.js, Python 3, Docker e PostgreSQL 18 disponível localmente. O roteiro usa instância descartável sem rede e credenciais sintéticas, valida o cliente Python contra o ADTIS, salva progresso parcial e resultado calculado, envia lotes e verifica revogação, exclusão e permissões.
+
+## Analítica do Sistema Filho
+
+A migração 064 disponibiliza **Analítica do Sistema Filho** na navegação interna e na Administração Avançada. A consulta exige `captacao.read` global no contexto interno. A lista mostra a organização, a etapa e o nível. O perfil individual exige autorização novamente e gera um evento de auditoria. A exportação CSV inclui indicadores, funil, origens, evolução e métricas por pergunta no período e nos filtros ativos.
+
+O painel distingue sessões, visitantes e pessoas. Uma visita anônima é um evento sem identidade. Um retorno é outra sessão de entrada do mesmo visitante consentido no histórico disponível. Os diagnósticos entram no período pela data da última revisão. A taxa de conclusão divide diagnósticos concluídos por iniciados nesse conjunto. A taxa de desistência divide sessões inativas e sem resultado por sessões de entrada. O funil agrupa eventos por sessão e etapa. Tempos ativos usam apenas os sinais em que a aba estava visível e houve interação recente.
+
+A presença usa 15 segundos e o abandono usa dois minutos por padrão. Configure `ADTIS_CHILD_LIVE_SECONDS` entre 5 e 60 ou `ADTIS_CHILD_IDLE_SECONDS` entre 60 e 600 no HTTP. O quadro ao vivo consulta somente as sessões recentes a cada dez segundos enquanto a página está visível. As perguntas exibem médias e medianas de tempo informado nos resumos de sessão. O percentual em branco usa as pessoas que concluíram a etapa como denominador.
+
+A indicação de possível trava segue as regras de referência do anexo. São destacados tempos médios superiores a 1,5 vez a média da versão com pelo menos duas sessões, ou 30% de respostas em branco com pelo menos três conclusões. A comparação com o período anterior aparece quando a janela correspondente cabe na retenção. Filtros por versão, setor, porte, etapa, origem, dispositivo, campanha ou nível limitam os agregados aos dados que possuem esses atributos.

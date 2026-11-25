@@ -71,3 +71,10 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+
+.child-analytics-table{overflow-x:auto;margin:.75rem 0;max-width:100%}
+.child-analytics-table table{border-collapse:collapse;width:100%;min-width:30rem;font-size:.9rem}
+.child-analytics-table th,.child-analytics-table td{text-align:left;padding:.6rem .65rem;border-bottom:1px solid #e1eae6;vertical-align:top}
+.child-analytics-table th{color:#0e3a34;background:#f1f5f3;font-weight:700}
+.child-analytics-dialog{width:min(52rem,calc(100% - 2rem));max-height:85vh;overflow:auto;border:1px solid #e1eae6;border-radius:1rem;padding:1rem;color:#0d2925;background:#fff}
+.child-analytics-dialog::backdrop{background:#0e3a3470}

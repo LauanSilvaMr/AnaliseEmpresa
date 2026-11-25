@@ -71,3 +71,9 @@ Cada resultado abaixo indica o alcance da evidência. As verificações unitári
 - Fases 03 a 05. O serviço Python preserva o HTML das cinco etapas, vincula rascunho e prova de e-mail à sessão e envia os registros pela fila persistente no SQLite. O formulário calcula o resultado no servidor e pode retomar por link de uso único ou com nova prova de e-mail.
 - Sete testes Python passaram. A jornada Chromium percorreu as cinco etapas entre 1366×768 e 390×844, verificou rascunho, retomada, pontuação idêntica no PostgreSQL, revogação com novo aceite e exclusão sincronizada.
 - O e-mail do formulário foi verificado com transporte sintético. O recebimento por SMTP em uma caixa real e a exportação direta da telemetria detalhada do Pai pelo titular continuam pendentes. [Guia do serviço externo](../integrations/adtis-child/README.md)
+
+## Analítica
+
+- Fase 07, migração 064. O painel interno mostra indicadores, funil de cinco etapas, sessões ao vivo, origem, evolução, perguntas e perfil individual paginado. Os filtros alcançam o CSV, que contém apenas os dados agregados.
+- A suíte isolada validou autorização, filtros, perfil, presença recente e exportação. O Chromium exibiu o diagnóstico recém-sincronizado, abriu seu perfil e confirmou os filtros. A consulta agregada usa JIT desativado por função após um timeout observado na primeira execução.
+- A suíte principal permaneceu com 214 testes aprovados. A paridade Node e psql foi confirmada no PostgreSQL 16 e 18. A classificação e conversão operacional de oportunidades têm uma entrega própria.
