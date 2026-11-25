@@ -115,10 +115,12 @@ export function renderMethodologyEditor({ root, initial, versions = [], editable
   const publish = node('button', activate ? 'Ativar nova versão' : 'Baixar proposta');
   publish.type = 'submit';
   publish.disabled = true;
+  const download = activate ? action('Baixar proposta para análise em lote', exportProposal) : null;
   const reviewForm = node('form');
   reviewForm.append(label('Justificativa (mínimo 10 caracteres)', reason));
   if (password) reviewForm.append(label('Confirme sua senha', password));
   reviewForm.append(publish);
+  if (download) reviewForm.append(download);
   analysis.append(
     node('p', 'Descreva o motivo da mudança, a evidência considerada e o efeito esperado na avaliação.'),
     diff, action('Revisar proposta', inspect), reviewForm, feedback,
@@ -185,6 +187,7 @@ export function renderMethodologyEditor({ root, initial, versions = [], editable
   function markChanged() {
     review = null;
     publish.disabled = true;
+    if (download) download.disabled = true;
     feedback.textContent = '';
     diff.textContent = 'Revise a proposta para ver o que mudou.';
     clearSimulation();
@@ -207,10 +210,12 @@ export function renderMethodologyEditor({ root, initial, versions = [], editable
       if (changes.length) diff.append(table.container);
       review = { config, changes };
       publish.disabled = false;
+      if (download) download.disabled = false;
     } catch (error) {
       diff.textContent = error.message;
       review = null;
       publish.disabled = true;
+      if (download) download.disabled = true;
     }
   }
 
@@ -301,6 +306,18 @@ export function renderMethodologyEditor({ root, initial, versions = [], editable
     clearSimulation();
     draw();
   });
+  function exportProposal() {
+    if (!review || saving) return;
+    const justification = reason.value.trim();
+    if (justification.length < 10) {
+      feedback.textContent = 'Escreva uma justificativa com pelo menos 10 caracteres.';
+      reason.focus();
+      return;
+    }
+    saveFile({ baseVersion, reference: baseLabel, baseline: base, justification, ...review });
+    feedback.textContent = 'Proposta preparada para download.';
+  }
+
   reviewForm.addEventListener('submit', async event => {
     event.preventDefault();
     if (!review || saving) return;
@@ -310,8 +327,7 @@ export function renderMethodologyEditor({ root, initial, versions = [], editable
       return;
     }
     if (!activate) {
-      saveFile({ baseVersion, reference: 'configuração inicial', justification, ...review });
-      feedback.textContent = 'Proposta preparada para download.';
+      exportProposal();
       return;
     }
     saving = true;

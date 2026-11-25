@@ -1,0 +1,119 @@
+import csv
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "scripts" / "impacto-disec.py"
+HEADERS = ["Startup", "Versão", "Estado", "Trilha", "Avaliação", "Maturidade", "Alinhamento", "Prontidão"]
+
+
+class ImpactoDisecTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # Usa uma configuração gerada pelo mecanismo DISEC do ADTIS para testar a paridade.
+        cls.fixture = json.loads(subprocess.check_output(["node", "--input-type=module", "-e", """
+          import { defaultMethod, classify } from './shared/disec-method.mjs';
+          const config = structuredClone(defaultMethod);
+          config.thresholds = { maturity: 70, alignment: 65 };
+          const pairs = [[65, 80], [70, 65], [69.99999999999999, 65], [70, 64.99999999999999], [55, 62]];
+          console.log(JSON.stringify({
+            proposal: { baseVersion: 3, baseline: defaultMethod, config, justification: 'Revisão de corte em teste.' },
+            cases: pairs.map(([m,a])=>[m,a,classify(m,a,defaultMethod.thresholds),classify(m,a,config.thresholds)])
+          }));
+        """], cwd=ROOT, text=True))
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        directory = Path(self.temp.name)
+        self.json = directory / "proposal.json"
+        self.csv = directory / "portfolio.csv"
+        self.details = directory / "detalhes.csv"
+        self.proposal = json.loads(json.dumps(self.fixture["proposal"]))
+        self.write_proposal()
+
+    def write_proposal(self):
+        self.json.write_text(json.dumps(self.proposal), encoding="utf-8")
+
+    def write_rows(self, rows):
+        with self.csv.open("w", encoding="utf-8-sig", newline="") as file:
+            writer = csv.writer(file, delimiter=";")
+            writer.writerow(HEADERS)
+            writer.writerows(rows)
+
+    def simulate(self, *args):
+        return subprocess.run([sys.executable, str(SCRIPT), str(self.json), str(self.csv), *map(str, args)],
+                              capture_output=True, text=True, check=False)
+
+    def test_csv_parity_and_detail_export_at_exact_cutoffs(self):
+        cases = self.fixture["cases"]
+        self.write_rows(("Startup; publicada", 3, "PUBLISHED", current, f"id-{i}",
+                         maturity, alignment, 75)
+                        for i, (maturity, alignment, current, _) in enumerate(cases))
+        result = self.simulate("--detalhes", self.details)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        changed = sum(current != future for _, _, current, future in cases)
+        self.assertEqual(report["avaliacoes_comparaveis"], len(cases))
+        self.assertEqual(report["avaliacoes_com_mudanca_de_trilha"], changed)
+        with self.details.open(encoding="utf-8-sig", newline="") as file:
+            rows = {row["Avaliacao"]: row for row in csv.DictReader(file, delimiter=";")}
+        for i, (_, _, current, future) in enumerate(cases):
+            if future != current:
+                self.assertEqual(rows[f"id-{i}"]["Trilha simulada"], future)
+            else:
+                self.assertNotIn(f"id-{i}", rows)
+        self.assertNotIn("Startup; publicada", result.stdout + self.details.read_text())
+
+    def test_preserves_publication_and_version_boundaries(self):
+        row = ["Empresa", 3, "PUBLISHED", "Converter", "E1", 65, 80, 70]
+        self.write_rows([
+            row, row,
+            ["Empresa", 4, "PUBLISHED", "Converter", "E2", 65, 80, 70],
+            ["Empresa", 3, "IN_REVIEW", "Converter", "E3", 65, 80, 70],
+            ["Empresa", 3, "PUBLISHED", "Converter", "E4", "", 80, 70],
+            ["Empresa", 3, "PUBLISHED", "Nutrir", "E5", 65, 80, 70],
+        ])
+        result = self.simulate()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report["avaliacoes_comparaveis"], 1)
+        self.assertEqual(report["registros_excluidos"], {
+            "avaliacao_repetida": 1, "outra_versao": 1, "sem_publicacao": 1,
+            "nota_incompleta_ou_invalida": 1, "trilha_incompativel_com_referencia": 1,
+        })
+
+    def test_mixed_proposal_requires_an_explicit_partial_simulation(self):
+        self.proposal["config"]["criteria"][0]["required"] = False
+        self.write_proposal()
+        self.write_rows([])
+        refused = self.simulate()
+        self.assertEqual(refused.returncode, 2)
+        self.assertIn("--somente-cortes", refused.stderr)
+        accepted = self.simulate("--somente-cortes")
+        self.assertEqual(accepted.returncode, 0, accepted.stderr)
+        self.assertTrue(json.loads(accepted.stdout)["ha_mudancas_de_calculo_fora_da_simulacao"])
+
+    def test_does_not_overwrite_detail_files_and_prevents_formula_evaluation(self):
+        self.write_rows([["Empresa", 3, "PUBLISHED", "Converter", "=1+1", 65, 80, 70]])
+        self.assertEqual(self.simulate("--detalhes", self.details).returncode, 0)
+        original = self.details.read_bytes()
+        self.assertIn(b"'=1+1", original)
+        self.assertEqual(self.simulate("--detalhes", self.details).returncode, 2)
+        self.assertEqual(self.details.read_bytes(), original)
+
+    def test_rejects_preview_payload_without_an_official_version(self):
+        self.proposal["baseVersion"] = 0
+        self.write_proposal()
+        self.write_rows([])
+        result = self.simulate()
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("versão ativa", result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
