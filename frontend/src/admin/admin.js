@@ -1,14 +1,9 @@
 import { internalDestination } from '../access/session-ui.js';
 import { renderIntegrations } from './integrations.js';
+import { renderMethodologyEditor } from './methodology-editor.js';
+export { prepareMethod } from './methodology-model.js';
 export function hasGlobal(session,action){
  return session?.activeContext?.type==='INTERNAL'&&Array.isArray(session.capabilities)&&session.capabilities.some(c=>c.action===action&&c.context==='INTERNAL'&&c.scope?.type==='GLOBAL');
-}
-export function prepareMethod(config){
- const m=structuredClone(config);
- if(m.weights?.maturity!==40||m.weights?.alignment!==40||m.weights?.readiness!==20)throw Error('Pesos institucionais devem ser 40%, 40% e 20%.');
- const ids=new Set();for(const c of m.criteria){if(!/^[a-z][a-z0-9_-]{0,59}$/.test(c.id)||ids.has(c.id))throw Error('Identificador de critério inválido ou repetido.');ids.add(c.id);}
- for(const p of ['maturity','alignment','readiness']){const cs=m.criteria.filter(c=>c.pillar===p);if(!cs.length||cs.some(c=>!Number.isFinite(c.weight)||c.weight<=0||c.weight>100)||Math.abs(cs.reduce((sum,c)=>sum+c.weight,0)-100)>1e-8)throw Error('Os pesos internos de cada pilar devem somar 100%.');}
- return m;
 }
 export function reportCompany(search){
  const value=new URLSearchParams(search).get('empresa');
@@ -17,7 +12,6 @@ export function reportCompany(search){
 if(typeof document!=='undefined'){
  const $=id=>document.getElementById(id),content=$('content'),status=$('status');
  const rows=v=>Array.isArray(v)?v:[],node=(tag,text,cls)=>{const x=document.createElement(tag);if(text!==undefined)x.textContent=String(text??'');if(cls)x.className=cls;return x;};
- const pill={maturity:'Maturidade',alignment:'Alinhamento ao DISEC',readiness:'Prontidão'};
  const requestedCompany=reportCompany(location.search);
  let session=null,tab=requestedCompany?'reports':'methods',busy=false,generation=0;
  const can=a=>hasGlobal(session,a),notify=(m,e=false)=>{status.textContent=m;status.dataset.error=String(e);};
@@ -29,33 +23,25 @@ if(typeof document!=='undefined'){
  function input(value,type='text',max=120){const i=node('input');i.type=type;i.value=value??'';i.required=true;i.maxLength=max;return i;}
  function button(name,fn){const b=node('button',name,'secondary');b.type='button';b.onclick=fn;return b;}
  async function methods(){
-  const currentGeneration=generation,p=panel('Metodologia e versões');
-  const data=await api('/api/disec/methods');if(currentGeneration!==generation)return;
-  const list=rows(data.items),current=list[0],version=current?.version??0;
-  if(!current&&!data.initial){p.append(node('p','Nenhuma metodologia disponível.'));return;}
-  let draft=structuredClone(current?.config||data.initial);
-  const writable=can('methodology.manage')&&can('criteria.manage');
-  p.append(node('p','Versão ativa: '+(version||'Ainda não publicada')+'. A ativação cria uma nova versão; avaliações anteriores são preservadas.'));
-  const select=node('select');const init=node('option',current?'Versão '+version+' (ativa)':'Configuração inicial');init.value=String(version);select.append(init);
-  for(const v of list.slice(1)){const o=node('option','Versão '+v.version+' — '+(v.config?.name||''));o.value=String(v.version);select.append(o);}p.append(label('Consultar versão',select));
-  const editor=node('div');p.append(editor);
-  function draw(readonly){
-   editor.replaceChildren();const name=input(draft.name);name.disabled=readonly;name.oninput=()=>draft.name=name.value;editor.append(label('Nome da metodologia',name));
-   const weights=node('p','Pesos institucionais: Maturidade 40% · Alinhamento 40% · Prontidão 20%. Cortes vigentes: '+draft.thresholds.maturity+' / '+draft.thresholds.alignment+'.');editor.append(weights);
-   for(const [key,title] of Object.entries(pill)){
-    const group=node('section',undefined,'panel');group.append(node('h3',title));const all=draft.criteria.filter(c=>c.pillar===key);
-    for(const c of all){const row=node('div',undefined,'item'),grid=node('div',undefined,'field-grid');const n=input(c.name),w=input(c.weight,'number');w.min='0.01';w.max='100';w.step='0.01';const guidance=node('textarea');guidance.value=c.guidance||'';guidance.maxLength=2000;const required=node('input');required.type='checkbox';required.checked=c.required;required.style.cssText='width:24px;height:24px;justify-self:start';for(const el of [n,w,guidance,required])el.disabled=readonly;n.oninput=()=>c.name=n.value;w.oninput=()=>c.weight=w.value===''?NaN:Number(w.value);guidance.oninput=()=>c.guidance=guidance.value;required.onchange=()=>c.required=required.checked;row.append(node('p',c.id,'meta'));grid.append(label('Critério',n),label('Peso interno (%)',w),label('Orientação',guidance),label('Obrigatório',required));row.append(grid);if(!readonly&&all.length>1)row.append(button('Remover critério',()=>{draft.criteria=draft.criteria.filter(x=>x.id!==c.id);draw(false);}));group.append(row);}
-    if(!readonly)group.append(button('Adicionar critério',()=>{let index=1;while(draft.criteria.some(c=>c.id===key+'_'+index))index++;draft.criteria.push({id:key+'_'+index,pillar:key,name:'Novo critério',weight:1,guidance:'',required:true});draw(false);}));editor.append(group);
-   }
-   const routes=node('section',undefined,'panel');routes.append(node('h3','Encaminhamentos'));for(const key of ['Converter','Desenvolver','Conectar','Nutrir']){const area=node('textarea');area.value=draft.routes[key];area.maxLength=1000;area.disabled=readonly;area.oninput=()=>draft.routes[key]=area.value;routes.append(label(key,area));}editor.append(routes);
-   if(!readonly){const form=node('form'),reason=node('textarea');reason.required=true;reason.minLength=10;reason.maxLength=2000;const password=input('','password',1024);password.autocomplete='current-password';const save=node('button','Ativar nova versão');save.type='submit';form.append(label('Justificativa da alteração (mínimo 10 caracteres)',reason),label('Confirme sua senha',password),save);form.onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;save.disabled=true;try{const config=prepareMethod(draft);await api('/api/auth/reauthenticate',{password:password.value});password.value='';await api('/api/disec/methods',{config,baseVersion:version,reason:reason.value.trim()});notify('Nova versão registrada.');await render();}catch(e){notify(e.message,true);}finally{password.value='';busy=false;save.disabled=false;}};editor.append(form);}
-  }
-  draw(!writable);select.onchange=()=>{const selected=list.find(v=>v.version===Number(select.value));draft=structuredClone(selected?.config||data.initial);draw(!writable||Number(select.value)!==version);};
-  if(can('methodology.simulate')){
-   const sim=panel('Simulação de classificação'),form=node('form'),fields={};
-   for(const [key,title] of Object.entries(pill)){const i=input('60','number');i.min='0';i.max='100';i.step='any';fields[key]=i;form.append(label(title+' (0 a 100)',i));}
-   const b=node('button','Simular'),out=node('p');b.type='submit';form.append(b,out);sim.append(form);form.onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;b.disabled=true;try{const notes=Object.fromEntries(Object.entries(fields).map(([k,i])=>[k,Number(i.value)]));const r=await api('/api/disec/simulate',{config:prepareMethod(draft),notes});out.textContent='Nota final: '+r.final+' · '+r.status+' — '+r.route;}catch(e){out.textContent=e.message;}finally{busy=false;b.disabled=false;}};
-  }
+  const currentGeneration=generation;
+  const root=panel('Metodologia e versões');
+  const data=await api('/api/disec/methods');
+  if(currentGeneration!==generation)return;
+  const editable=can('methodology.manage')&&can('criteria.manage');
+  renderMethodologyEditor({
+   root,
+   initial:data.initial,
+   versions:rows(data.items),
+   editable,
+   simulate:can('methodology.simulate')?(config,notes)=>api('/api/disec/simulate',{config,notes}):null,
+   activate:editable?async({config,baseVersion,reason,password})=>{
+    await api('/api/auth/reauthenticate',{password});
+    const result=await api('/api/disec/methods',{config,baseVersion,reason});
+    notify('Versão '+result.version+' ativada.');
+    await render();
+   }:null,
+   setBusy:state=>{busy=state;},
+  });
  }
  async function audit(){const gen=generation,p=panel('Histórico de auditoria');if(!can('audit.read')){p.append(node('p','Sem autorização.'));return;}const data=await api('/api/audit-events');if(gen!==generation)return;const list=rows(data.items);if(!list.length)p.append(node('p','Nenhum registro disponível.'));for(const e of list){const a=node('article',undefined,'item');a.append(node('h3',e.action||e.event||'Evento'),node('p',[e.created_at||e.at,e.actor_name||e.actor_id||e.actor,e.target||e.entity_id].filter(Boolean).join(' · ')));p.append(a);}}
  async function reports(){

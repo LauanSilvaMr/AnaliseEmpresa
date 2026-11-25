@@ -1,0 +1,29 @@
+.method-editor {
+  display: grid;
+  gap: 12px;
+}
+.method-editor-section {
+  border-top: 1px solid #dce7e2;
+  padding: 16px 0;
+}
+.method-editor-section summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.method-editor-section summary span { font-size: .9rem; font-weight: 500; }
+.method-editor-section details, .method-editor-section form, .method-editor-section summary + label { margin-top: 10px; }
+.method-editor-section input[type=checkbox] { width: 1.15rem; height: 1.15rem; accent-color: #14574b; }
+.method-editor-section button { justify-self: start; }
+.method-editor-section .item button { align-self: end; }
+.method-editor-section > button { margin: 10px 0; }
+.method-editor-table { overflow-x: auto; margin: 10px 0; }
+.method-editor-table table { border-collapse: collapse; width: 100%; min-width: 36rem; }
+.method-editor-table th, .method-editor-table td {
+  border-bottom: 1px solid #dce7e2;
+  padding: .7rem;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.method-editor-table th { background: #f1f5f3; color: #0e3a34; }
+.method-editor-status:empty { display: none; }

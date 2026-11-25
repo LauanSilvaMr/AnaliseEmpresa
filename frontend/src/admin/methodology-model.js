@@ -1,0 +1,78 @@
+export const pillars = {
+  maturity: 'Maturidade',
+  alignment: 'Alinhamento ao DISEC',
+  readiness: 'Prontidão',
+};
+
+export const routes = ['Converter', 'Desenvolver', 'Conectar', 'Nutrir'];
+
+export function prepareMethod(config) {
+  const method = structuredClone(config);
+  if (method.weights?.maturity !== 40 || method.weights?.alignment !== 40 || method.weights?.readiness !== 20) {
+    throw Error('Pesos institucionais devem ser 40%, 40% e 20%.');
+  }
+  for (const pillar of ['maturity', 'alignment']) {
+    const cutoff = method.thresholds?.[pillar];
+    if (!Number.isFinite(cutoff) || cutoff < 0 || cutoff > 100) {
+      throw Error('Os cortes devem estar entre 0 e 100.');
+    }
+  }
+  if (!method.name.trim()) throw Error('Informe o nome da metodologia.');
+  if (!routes.every(route => method.routes[route]?.trim())) throw Error('Descreva os quatro encaminhamentos.');
+  if (method.criteria.length > 100) throw Error('Use até 100 critérios.');
+  const ids = new Set();
+  for (const criterion of method.criteria) {
+    if (!/^[a-z][a-z0-9_-]{0,59}$/.test(criterion.id) || ids.has(criterion.id)) {
+      throw Error('Identificador de critério inválido ou repetido.');
+    }
+    if (!criterion.name.trim()) throw Error('Informe o nome de todos os critérios.');
+    ids.add(criterion.id);
+  }
+  for (const [pillar, label] of Object.entries(pillars)) {
+    const criteria = method.criteria.filter(criterion => criterion.pillar === pillar);
+    const total = criteria.reduce((sum, criterion) => sum + criterion.weight, 0);
+    if (!criteria.length || !criteria.every(criterion => Number.isFinite(criterion.weight) && criterion.weight >= 0.01 && criterion.weight <= 100)
+      || Math.abs(total - 100) >= 1e-8) {
+      throw Error('Os pesos internos de ' + label + ' devem somar 100%.');
+    }
+  }
+  return method;
+}
+
+export function diffMethod(base, proposal) {
+  const changes = [];
+  const describe = (field, before, after) => {
+    if (before !== after) changes.push({ field, before: String(before), after: String(after) });
+  };
+  const required = value => value ? 'Obrigatório' : 'Opcional';
+  describe('Nome', base.name, proposal.name);
+  for (const key of ['maturity', 'alignment']) {
+    describe('Corte de ' + pillars[key], base.thresholds[key], proposal.thresholds[key]);
+  }
+  for (const key of Object.keys(pillars)) {
+    const aggregationLabel = mode => mode === 'simple' ? 'Média simples' : 'Média ponderada';
+    describe('Cálculo de ' + pillars[key], aggregationLabel(base.aggregation[key]), aggregationLabel(proposal.aggregation[key]));
+  }
+  for (const route of routes) describe('Trilha ' + route, base.routes[route], proposal.routes[route]);
+  const after = new Map(proposal.criteria.map(criterion => [criterion.id, criterion]));
+  const beforeIds = new Set();
+  for (const before of base.criteria) {
+    beforeIds.add(before.id);
+    const current = after.get(before.id);
+    if (!current) {
+      describe('Remoção de critério', before.name, 'Removido');
+      continue;
+    }
+    describe('Nome do critério ' + before.id, before.name, current.name);
+    describe('Peso de ' + current.name, before.weight + '%', current.weight + '%');
+    describe('Obrigatoriedade de ' + current.name, required(before.required), required(current.required));
+    describe('Orientação de ' + current.name, before.guidance, current.guidance);
+  }
+  for (const criterion of proposal.criteria) {
+    if (!beforeIds.has(criterion.id)) {
+      describe('Novo critério em ' + pillars[criterion.pillar], 'Ausente',
+        criterion.name + ' · ' + criterion.weight + '% · ' + required(criterion.required));
+    }
+  }
+  return changes;
+}
