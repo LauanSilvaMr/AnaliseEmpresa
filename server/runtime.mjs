@@ -37,7 +37,7 @@ export async function startApplication(options = {}) {
   for (const signal of ["SIGINT", "SIGTERM"])
     process.once(signal, () => {
       server.close(async () => {
-        await Promise.all([pool.end(), closeAuthPool()]);
+        await Promise.allSettled([pool.end(), closeAuthPool(), options.stopServices?.()]);
         process.exit(0);
       });
       server.closeIdleConnections();

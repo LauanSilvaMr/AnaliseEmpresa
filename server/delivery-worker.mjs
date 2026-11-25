@@ -1,22 +1,23 @@
-import { createDeliveryWorker } from './delivery-secrets.mjs';
+import { createDeliveryWorker, validateDeliverySettings } from './delivery-secrets.mjs';
+import { selectedEmailProvider } from './integrations/status.mjs';
 import { createSmtpTransport } from './smtp.mjs';
 import { createResendTransport } from './integrations/resend.mjs';
 import { createBrevoTransport } from './integrations/brevo.mjs';
 export function persistentDeliveryWorker({query,key,origin,transport}) {
+  validateDeliverySettings(key, origin);
   return async () => {
-  let claimed;
-  return createDeliveryWorker({key,origin,transport,
-    claim:async()=>{claimed=(await query('SELECT identity.claim_delivery() item')).rows[0].item;return claimed;},
-    markDelivered:digest=>query('SELECT identity.finish_delivery($1,$2,true)',[digest,claimed.leaseId]),
-    release:digest=>query('SELECT identity.finish_delivery($1,$2,false)',[digest,claimed.leaseId]),
-  })();
+    let claimed;
+    return createDeliveryWorker({key,origin,transport,
+      claim:async()=>{claimed=(await query('SELECT identity.claim_delivery() item')).rows[0].item;return claimed;},
+      markDelivered:digest=>query('SELECT identity.finish_delivery($1,$2,true)',[digest,claimed.leaseId]),
+      release:digest=>query('SELECT identity.finish_delivery($1,$2,false)',[digest,claimed.leaseId]),
+    })();
   };
 }
 export function configuredDeliveryWorker(query, environment = process.env) {
   // Choose a real transport explicitly. SMTP remains available for existing deployments.
   // No fallback to simulated delivery in a non-synthetic environment.
-  const provider = (environment.EMAIL_PROVIDER ||
-    (environment.RESEND_API_KEY ? 'resend' : 'smtp')).toLowerCase();
+  const provider = selectedEmailProvider(environment);
   let transport;
   if (provider === 'resend') {
     transport = createResendTransport({

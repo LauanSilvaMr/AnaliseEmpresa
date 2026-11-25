@@ -1,4 +1,5 @@
 import { internalDestination } from '../access/session-ui.js';
+import { renderIntegrations } from './integrations.js';
 export function hasGlobal(session,action){
  return session?.activeContext?.type==='INTERNAL'&&Array.isArray(session.capabilities)&&session.capabilities.some(c=>c.action===action&&c.context==='INTERNAL'&&c.scope?.type==='GLOBAL');
 }
@@ -82,26 +83,21 @@ if(typeof document!=='undefined'){
   }catch(e){if(gen===generation&&seq===requestSequence)result.textContent=e.message;}finally{if(seq===requestSequence)submit.disabled=false;}}
   form.onsubmit=e=>{e.preventDefault();fetchRows();};await fetchRows();
  }
- async function health(){const gen=generation,p=panel('Diagnóstico da aplicação');const d=await api('/api/health');if(gen!==generation)return;for(const [name,v] of [['API',d.status],['Banco de dados',d.database],['Conexão TLS',d.tlsVerified===true?'Verificada':'Não verificada'],['Modo de autenticação',d.mode]]){const a=node('article',undefined,'item');a.append(node('h3',name),node('p',v||'Não informado'));p.append(a);}p.append(node('p','O diagnóstico não testa a entrega de e-mails nem expõe credenciais.'));
- if(can('environment.read')){
-  const integrations=panel('Integrações e IA'),note=node('p','Indicadores desde a inicialização desta instância da API. Não representam cotas comerciais, disponibilidade atual ou confirmação de entrega de e-mails.');integrations.append(note);
-  const result=node('div');result.setAttribute('role','status');result.textContent='Consultando integrações…';integrations.append(result);
-  try{
-   const data=await api('/api/environment/integrations');if(gen!==generation)return;
-   if(!Array.isArray(data.items))throw Error('Resposta de integrações inválida.');result.textContent='Monitoramento local desde '+new Date(data.since).toLocaleString('pt-BR');
-   const labels={UNVERIFIED:'Sem consulta observada',SUCCESS_OBSERVED:'Último resultado observado: sucesso',ERROR_OBSERVED:'Último resultado observado: falha',CONFIG_PRESENT:'Configuração presente neste processo',CONFIG_INCOMPLETE:'Configuração incompleta neste processo',NOT_IMPLEMENTED:'Não implementada'};
-   for(const r of data.items){const a=node('article',undefined,'item');a.append(node('h3',r.name),node('p',r.purpose),node('p',labels[r.status]||'Situação desconhecida'));
-    if(r.provider)a.append(node('p','Provedor selecionado: '+r.provider));
-    if(Number.isInteger(r.requests))a.append(node('p','Consultas: '+r.requests+' · Sucessos: '+r.success+' · Limites atingidos: '+r.rateLimited+' · Falhas: '+r.failures+' · Rejeitadas: '+r.rejected),node('p','Limites locais por minuto: '+r.perActor+' por usuário / '+r.perInstance+' por instância'),node('p','Último sucesso: '+(r.lastSuccessAt?new Date(r.lastSuccessAt).toLocaleString('pt-BR'):'Não observado')));
-    a.append(node('p',r.scope));integrations.append(a);
-   }
-  }catch(e){if(gen!==generation)return;result.textContent='Diagnóstico das integrações indisponível.';}
+ async function health(){
+  const gen=generation,p=panel('Diagnóstico da aplicação');
+  const d=await api('/api/health');
+  if(gen!==generation)return;
+  for(const [name,value] of [['API',d.status],['Banco de dados',d.database],['Conexão TLS',d.tlsVerified===true?'Verificada':'Não verificada'],['Modo de autenticação',d.mode]]){
+   const item=node('article',undefined,'item');
+   item.append(node('h3',name),node('p',value||'Não informado'));
+   p.append(item);
+  }
  }
- if(can('registry.lookup')){
-  const lookup=panel('Consulta de CEP · ViaCEP'),form=node('form'),cep=input('','text',9),result=node('div');cep.inputMode='numeric';cep.pattern='[0-9]{5}-?[0-9]{3}';result.setAttribute('role','status');
-  const submit=node('button','Consultar CEP');submit.type='submit';form.append(label('CEP',cep),submit,result);lookup.append(form);
-  form.onsubmit=async e=>{e.preventDefault();submit.disabled=true;result.textContent='Consultando endereço…';try{const d=await api('/api/registry/cep',{cep:cep.value});if(gen!==generation)return;result.replaceChildren(node('p',[d.street,d.neighborhood,d.city,d.state,d.postalCode].filter(Boolean).join(' · ')),node('p','Fonte: ViaCEP. Confira os dados antes de utilizar no cadastro. Nenhuma alteração foi gravada.'));}catch(e){result.textContent=e.message;}finally{submit.disabled=false;}};
- }}
+ async function integrations(){
+  const gen=generation;
+  await renderIntegrations({api,panel,node,label,button,can,isCurrent:()=>gen===generation,
+   refresh:render,notify,setBusy:value=>{busy=value;}});
+ }
  async function institution(){
   const gen=generation,p=panel('Configuração institucional');
   const data=await api('/api/v2/institution');if(gen!==generation)return;
@@ -126,8 +122,32 @@ if(typeof document!=='undefined'){
    finally{busy=false;save.disabled=false;password.value='';}
   };
  }
- async function render(){generation++;content.replaceChildren();for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false');try{await ({methods,audit,health,reports,institution})[tab]();}catch(e){notify(e.message,true);}}
- async function load(){session=await api('/api/session');const destination=internalDestination(session);if(destination){location.replace(destination);return;}if(!['methodology.manage','criteria.manage','audit.read','superadmin.manage','methodology.simulate'].some(can)&&!rows(session?.capabilities).some(c=>c.action==='reports.read'&&c.context==='INTERNAL')){content.replaceChildren(node('p','Acesso administrativo não autorizado.','panel'));document.body.dataset.adminState='denied';return;} $('identity').textContent=session.actor?.name||'Conta administrativa';const reportOnly=!['methodology.manage','criteria.manage','audit.read','superadmin.manage','methodology.simulate'].some(can);document.querySelector('[data-tab=institution]').hidden=reportOnly||!can('environment.read');document.querySelector('[data-tab=reports]').hidden=!rows(session.capabilities).some(c=>c.action==='reports.read'&&c.context==='INTERNAL');if(reportOnly){tab='reports';for(const name of ['methods','audit','health'])document.querySelector('[data-tab='+name+']').hidden=true;}document.body.dataset.adminState='ready';await render();}
+ async function render(){generation++;content.replaceChildren();for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false');try{await ({methods,audit,health,reports,institution,integrations})[tab]();}catch(e){notify(e.message,true);}}
+ async function load(){
+  session=await api('/api/session');
+  const destination=internalDestination(session);
+  if(destination){location.replace(destination);return;}
+  const admin=['methodology.manage','criteria.manage','audit.read','superadmin.manage','methodology.simulate'].some(can);
+  const environment=can('environment.read');
+  const available={
+   methods:admin,
+   audit:admin,
+   health:admin||environment,
+   integrations:environment,
+   institution:environment,
+   reports:rows(session?.capabilities).some(c=>c.action==='reports.read'&&c.context==='INTERNAL'),
+  };
+  for(const control of document.querySelectorAll('[data-tab]'))control.hidden=!available[control.dataset.tab];
+  if(!Object.values(available).some(Boolean)){
+   content.replaceChildren(node('p','Acesso administrativo não autorizado.','panel'));
+   document.body.dataset.adminState='denied';
+   return;
+  }
+  if(!available[tab])tab=environment?'integrations':'reports';
+  $('identity').textContent=session.actor?.name||'Conta administrativa';
+  document.body.dataset.adminState='ready';
+  await render();
+ }
  for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>{if(document.body.dataset.adminState==='ready'&&!busy){tab=b.dataset.tab;notify('');render();}};
  $('reload').onclick=()=>{if(!busy)load().catch(e=>notify(e.message,true));};
  load().catch(e=>{document.body.dataset.adminState='error';notify(e.message,true);if(e.status===401)location.replace('/');});

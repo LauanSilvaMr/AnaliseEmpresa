@@ -1,80 +1,41 @@
-# ADTIS 2.0 — Backend sem frontend e e-mails reais
+# E-mail transacional do ADTIS 2.0
 
-## Estado desta branch
+O ADTIS envia convites, códigos de verificação e links de recuperação por uma fila persistida no PostgreSQL. A confirmação do pedido na interface indica entrada na fila. O aceite do transporte e o recebimento em uma caixa real são etapas distintas.
 
-A branch `feat/adtis-v2-backend-only-email-resend` substitui o frontend anterior por **nenhuma interface**: foram removidos `src/`, `public/`, `index.html`, `vite.config.js` e a compilação da prévia. O servidor continua sendo uma API Node.js, com PostgreSQL, identidade, permissões e DISEC preservados. `npm start` **não abre mais um dashboard**: apenas inicia os endpoints HTTP da API, até o novo frontend ser entregue.
+## Configurar o ambiente
 
-A versão com frontend pode ser recuperada na branch `feat/adtis-v2-layout-integrado`. Nenhum banco já implantado foi alterado nesta operação remota.
+Aplique as migrações até a 061 pelo procedimento de instalação ou atualização. Uma instalação local nova criada com `npm run db:up` e `npm run db:bootstrap:local` prepara o papel `app_worker` e gera os segredos locais. Em uma instalação existente, o responsável pelo banco habilita o login de `app_worker` com uma senha dedicada. Em um terminal `psql` administrativo na instância de homologação, use `\password app_worker` se o papel ainda não tiver senha e habilite o login com `ALTER ROLE app_worker LOGIN`. Preserve as credenciais de instalações que já enviam e-mails.
 
-## Envio verdadeiro pela API Resend
+| Configuração | Uso |
+| --- | --- |
+| `APP_ORIGIN` | Origem exata usada nos links de acesso, sem barra final. Use HTTPS fora de localhost. |
+| `ADTIS_DELIVERY_KEY` | Segredo de 64 caracteres hexadecimais. Use a mesma chave na API e no worker. Preserve-a enquanto houver mensagens na fila. |
+| `DB_HOST`, `DB_PORT`, `DB_NAME` | Endereço, porta e nome do PostgreSQL de homologação ou da implantação autorizada. |
+| `DB_WORKER_PASSWORD` | Senha do papel de entrega `app_worker`. A hospedagem com worker separado mantém esta senha no ambiente do worker. |
+| `DB_CA_PATH` ou `DB_CA_CERT`, `DB_TLS_SERVERNAME` | CA do PostgreSQL e nome TLS, quando exigido pelo certificado. |
 
-O backend já tinha geração criptográfica e validação de códigos de oito dígitos, validade configurável (5 a 30 minutos), limitação de tentativas e uma fila durável de envio. Agora a fila dispõe de um transporte HTTP real para a Resend, além de preservar SMTP TLS. A migração `041_verified_self_registration` também exige o código em cadastros públicos. A migração `040_company_relationships` é cumulativa e continua preservada.
+Escolha um provedor para cada ambiente. Cadastre a credencial e o remetente no gerenciador de segredos do serviço ou no arquivo privado `.env.local`.
 
-**Preparação externa obrigatória:** criar conta em [Resend](https://resend.com), verificar seu domínio remetente (DNS de autenticação), gerar uma chave API com escopo de envio e configurar o ambiente seguro do servidor. A Resend não envia e-mail real arbitrário sem credenciais válidas e um endereço remetente autorizado.
+| Provedor | Variáveis |
+| --- | --- |
+| Resend | `EMAIL_PROVIDER=resend`, `RESEND_API_KEY` e `RESEND_FROM` com um remetente autorizado. |
+| Brevo | `EMAIL_PROVIDER=brevo`, `BREVO_API_KEY`, `BREVO_FROM_EMAIL` e, opcionalmente, `BREVO_FROM_NAME`. |
+| SMTP | `EMAIL_PROVIDER=smtp`, `SMTP_HOST`, `SMTP_PORT` e `SMTP_FROM`. Configure `SMTP_USER` e `SMTP_PASSWORD` para servidores autenticados. Para STARTTLS, use `SMTP_SECURE=false` e `SMTP_STARTTLS=true`. Use `SMTP_CA_CERT` se necessário. |
 
-Valores necessários em `.env.local` (não versionar nem enviar em chat):
+## Iniciar e acompanhar
 
-```dotenv
-EMAIL_PROVIDER=resend
-RESEND_API_KEY=re_COLOQUE_SUA_CHAVE_AQUI
-RESEND_FROM=ADTIS <acesso@SEU-DOMINIO-VERIFICADO.com.br>
-APP_ORIGIN=https://seu-dominio-adtis.com.br
-ADTIS_DELIVERY_KEY=COLOQUE_64_CARACTERES_HEXADECIMAIS_ALEATORIOS
-ADTIS_EMAIL_CODE_TTL_MINUTES=10
-
-# Manter sua conexão PostgreSQL já existente e segura:
-DB_HOST=seu-host-postgres
-DB_PORT=5432
-DB_NAME=adtis
-DB_APP_PASSWORD=CONFIGURAR_SOMENTE_NO_SERVIDOR
-DB_AUTH_PASSWORD=CONFIGURAR_SOMENTE_NO_SERVIDOR
-DB_WORKER_PASSWORD=CONFIGURAR_SOMENTE_NO_SERVIDOR
-```
-
-A chave `ADTIS_DELIVERY_KEY` **não pode ser trocada enquanto houver convites/códigos aguardando entrega**, pois protege seus segredos criptografados em repouso. O banco da fila exige o papel isolado `app_worker`, com login e senha próprios e conexão TLS. O worker não usa a conta de administrador nem a conexão `app_api`.
-
-Para iniciar apenas a API:
+Em homologação local, inicie a API e o worker juntos após configurar o provedor.
 
 ```bash
 npm ci
 npm run build
-APP_ORIGIN=http://127.0.0.1:3000 npm start
+HOST=127.0.0.1 PORT=3000 APP_ORIGIN=http://localhost:3000 npm run start:with-email
 ```
 
-O comando `npm run build` agora verifica a sintaxe do backend e **não** recria o frontend. Em um segundo processo, com o banco e a configuração de envio disponíveis:
+Em hospedagem, inicie a API com `npm start` e a entrega como serviço independente com `npm run worker:delivery`. A configuração de origem e a chave de entrega devem coincidir entre os processos. Execute a entrega com a conta dedicada do banco. [Guia de hospedagem](HOSPEDAGEM-INTEGRADA.md)
 
-```bash
-npm run worker:delivery
-```
+Na interface, abra **Administração Avançada → APIs e integrações → E-mail transacional**. Use **Atualizar** para ver o último sinal do worker, a fila, as tentativas esgotadas e os últimos aceites e falhas. O sinal é atualizado durante o processamento e a cada 15 segundos em espera. Se o último sinal tiver mais de um minuto, a aba mostra **Sem sinal recente**.
 
-Isso inicia a leitura da fila e efetua as chamadas reais à Resend. A API retorna `{"queued":true}` quando um pedido foi aceito para processamento; isso **não equivale** à entrega da mensagem ao destinatário. O worker registra sucesso somente quando a Resend confirma que aceitou a requisição, com resposta válida. Para acompanhar bounces e entregas na caixa do destinatário, verifique o painel/eventos da Resend.
+Para homologar o recebimento, solicite acesso com uma caixa que você controla. Registre o aceite do transporte e confira se o e-mail chegou. Abra o link usando a origem de homologação e confirme o código de oito dígitos. Depois da verificação, a conta ainda segue para aprovação administrativa. Repita com um convite e com recuperação. [Caso M34 do roteiro manual](HOMOLOGACAO-MANUAL.md#casos-que-dependem-de-infraestrutura)
 
-Sem `RESEND_API_KEY` válida e `RESEND_FROM` aprovado, o transporte se recusa a iniciar: nenhum código ou link deve ser exibido como enviado sem uso de um provedor real. O ambiente de testes sintético usa sua própria caixa local por design, sem enviar e-mails externos.
-
-## Fluxos existentes
-
-- Solicitações públicas: `POST /api/identity/register` aceita nome/e-mail, cria um código de oito dígitos cifrado para entrega, exigindo verificação antes da ativação. Resposta não enumera contas existentes.
-- Convites emitidos por administradores autorizados: geram código cifrado, vinculam remetente e destinatário e aguardam a entrega real pelo worker.
-- A confirmação permanece em `POST /api/identity/verify-email`: o backend compara o verificador HMAC sem armazenar o código em texto puro. A verificação não concede permissões automaticamente.
-- A conta de cadastro público continua **suspensa até aprovação administrativa**. A migração exige prova no PostgreSQL mesmo que um cliente tente contornar a API HTTP.
-- A recuperação existente envia link de acesso (não novo código de oito dígitos), usando o mesmo provedor externo.
-
-**Frontend removido:** as URLs com `/#acesso/...` não podem ser usadas no navegador até que o novo frontend receba a tela de confirmação. O backend e os endpoints continuam disponíveis; não declarar o fluxo visual completo antes da reconstrução.
-
-## Testes sem e-mail externo e sem modificar seu banco
-
-```bash
-npm ci
-npm run build
-npm test
-docker pull postgres:18-bookworm
-npm run test:email:isolated
-```
-
-O teste com banco descartável inicializa uma instalação PostgreSQL 18 sem rede, aplica as migrações e verifica criação, encriptação, confirmação obrigatória, código errado e ativação condicionada à aprovação. O teste do transporte usa uma resposta HTTP simulada para validar os dados e cabeçalhos: **isso não representa um e-mail real entregue**.
-
-## Antes de usar em produção
-
-É indispensável verificar o domínio na Resend, armazenar as chaves e senhas apenas em variáveis privadas de ambiente, configurar o worker com reinício automático, preservar backups e restaurabilidade, auditar logs do provedor sem expor códigos e testar envio para uma conta de e-mail de sua propriedade. Os testes desta branch não executam envio externo real porque não foram fornecidas credenciais de Resend, o que é intencional.
-
-Sem frontend ativo, não publicar a plataforma como site para usuários finais. A branch não deve ser mesclada na `main` antes de receber e homologar o novo frontend.
+Use o painel do provedor para acompanhar rejeições, devoluções e entregas. Guarde códigos, links completos e credenciais fora das evidências. As três consultas públicas podem ser ativadas ou pausadas na mesma aba pelo Super Administrador, com confirmação de senha e trilha de auditoria.

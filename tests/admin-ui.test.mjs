@@ -43,3 +43,6 @@ test('monitor de integrações conta consultas e preserva dados privados e erros
 })(createIntegrationMonitor,(ok,message)=>assert.ok(ok,message));
 });
 test('diagnóstico de integrações exige permissão global de ambiente',()=>{assert.deepEqual(routeContract('GET /api/environment/integrations'),{action:'environment.read',startupId:null});});
+test('alterar uma integração exige a permissão de Super Administrador',()=>{
+ assert.deepEqual(routeContract('POST /api/environment/integrations'),{action:'superadmin.manage',startupId:null});
+});

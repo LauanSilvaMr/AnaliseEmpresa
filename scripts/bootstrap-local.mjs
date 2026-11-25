@@ -91,6 +91,9 @@ if (!existsSync(resolve(".env.local")))
   refuse(".env.local não encontrado: execute npm run db:up.");
 verifyLocalDockerTarget(config);
 const credentials = credentialsFromEnv();
+const workerPassword = process.env.DB_WORKER_PASSWORD;
+if (workerPassword !== undefined && !/^[a-f0-9]{64}$/.test(workerPassword))
+  refuse("DB_WORKER_PASSWORD inválida; confira o ambiente gerado por db:up.");
 const password = await passwordFromStdin();
 const hash = await hashPassword(password);
 // pg_isready inside Docker can succeed on the temporary init socket before
@@ -142,6 +145,11 @@ try {
       refuse("modo de identidade inesperado.");
     const count = (await client.query("SELECT count(*)::int n FROM adtis.disec_method")).rows[0].n;
     if (count) refuse("metodologia DISEC já possui registros; operação cancelada.");
+    if (workerPassword) {
+      const worker = (await client.query("SELECT rolcanlogin FROM pg_roles WHERE rolname='app_worker'")).rows[0];
+      if (worker?.rolcanlogin === false)
+        await client.query("ALTER ROLE app_worker LOGIN PASSWORD '" + workerPassword + "'");
+    }
     await client.query("UPDATE identity.authorization_mode SET mode='ENFORCED_V2' WHERE singleton=true");
     await client.query(
       "INSERT INTO adtis.disec_method(version,config,reason,created_by) VALUES(1,$1,'Metodologia inicial para desenvolvimento local','lsnADMIN')",

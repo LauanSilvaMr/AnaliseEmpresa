@@ -171,6 +171,13 @@ export function createApp({
   if (clock && process.env.NODE_ENV !== "test") throw Error("Clock injection requires NODE_ENV=test");
   const now = clock || (() => Date.now());
   const integrationMonitor = createIntegrationMonitor({clock:now});
+  const registryAvailable = async (actor, id) => {
+    if (!actor.v2) return;
+    const { rows } = await transaction(actor, c =>
+      c.query("SELECT workflow.registry_integration_enabled($1) enabled", [id]),
+    );
+    insist(rows[0].enabled === true, 503, "INTEGRATION_PAUSED", "Esta consulta foi pausada na Administração Avançada.");
+  };
   const limits = createRequestLimiter({clock:now});
   if (services && process.env.NODE_ENV !== "test") throw Error("Service injection requires NODE_ENV=test");
   if (registryFetcher && process.env.NODE_ENV !== "test")
@@ -364,7 +371,25 @@ export function createApp({
       if (path === "/api/environment/integrations" && req.method === "GET") {
         // V2 permission is checked by authorizeRoute before reaching this handler.
         insist(actor.v2 || actor.role === "ADMIN", 403, "FORBIDDEN", "Diagnóstico restrito à administração.");
-        return reply(res, 200, integrationMonitor.snapshot());
+        const management = actor.v2 ? await transaction(actor, async c =>
+          (await c.query("SELECT workflow.integration_management_view() data")).rows[0].data
+        ) : null;
+        return reply(res, 200, { ...integrationMonitor.snapshot(), management });
+      }
+      if (path === "/api/environment/integrations" && req.method === "POST") {
+        insist(actor.v2, 403, "FORBIDDEN", "A gestão de integrações requer uma conta autorizada.");
+        const data = await bodyOf(req);
+        shape(data, ["id", "enabled", "revision"]);
+        insist(["cnpj", "cep", "search"].includes(data.id) && typeof data.enabled === "boolean",
+          422, "INVALID_INTEGRATION", "Selecione uma integração de consulta válida.");
+        insist(Number.isInteger(data.revision) && data.revision >= 0 && data.revision < 2147483647,
+          422, "INVALID_REVISION", "Atualize a página de integrações.");
+        const management = await transaction(actor, async c => {
+          await c.query("SELECT workflow.save_registry_integration($1,$2,$3,$4)",
+            [data.revision, data.id, data.enabled, requestId]);
+          return (await c.query("SELECT workflow.integration_management_view() data")).rows[0].data;
+        });
+        return reply(res, 200, { ...integrationMonitor.snapshot(), management });
       }
       if (path === "/api/environment/database" && req.method === "GET") {
         insist(
@@ -555,18 +580,21 @@ export function createApp({
       if (path === "/api/registry/search" && req.method === "POST") {
         internal(actor);
         const data=await bodyOf(req);shape(data,["query"]);
+        await registryAvailable(actor, "search");
         return reply(res,200,await integrationMonitor.observe("search",()=>searchCompaniesPublic(data.query,actor.id)));
       }
       if (path === "/api/registry/cep" && req.method === "POST") {
         internal(actor);
         const data=await bodyOf(req);
         shape(data,["cep"]);
+        await registryAvailable(actor, "cep");
         return reply(res,200,await integrationMonitor.observe("cep",()=>lookupCep(data.cep,actor.id)));
       }
       if (path === "/api/registry/cnpj" && req.method === "POST") {
         internal(actor);
         const data = await bodyOf(req);
         shape(data, ["document", "analysisId"]);
+        await registryAvailable(actor, "cnpj");
         return reply(
           res,
           200,

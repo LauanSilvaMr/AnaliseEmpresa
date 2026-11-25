@@ -2698,7 +2698,7 @@ function mountInternalControls(s){
   a.innerHTML='<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l7-7"/></svg><span class="adtis-nav-text">Inteligência Empresarial</span>';
   a.addEventListener('click',e=>{e.preventDefault();openIntelligenceCenter();});nav.append(a);
  }
- const actions=['methodology.manage','criteria.manage','audit.read','superadmin.manage','methodology.simulate'];
+ const actions=['methodology.manage','criteria.manage','audit.read','superadmin.manage','methodology.simulate','environment.read'];
  const adminAccess=list(s.capabilities).some(c=>actions.includes(c.action)&&c.context==='INTERNAL'&&c.scope?.type==='GLOBAL');
  const reportsAccess=list(s.capabilities).some(c=>c.action==='reports.read'&&c.context==='INTERNAL');
  if(nav&&!document.getElementById('adtis-admin-link')&&(adminAccess||reportsAccess)){

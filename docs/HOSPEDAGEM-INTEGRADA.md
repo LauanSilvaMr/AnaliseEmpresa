@@ -4,7 +4,7 @@ Um único processo Node.js agora entrega a interface compilada e atende todas as
 
 ## Iniciar no Debian com o banco já configurado
 
-Preserve `.env.local`, certificados e banco existentes. A versão da fase 28.9 usa a migração 060. Consulte o procedimento de migração antes de iniciar esta versão em um banco existente.
+Preserve `.env.local`, certificados e banco existentes. A gestão de APIs e o acompanhamento do worker exigem a migração 061. Consulte o procedimento de migração antes de iniciar esta versão em um banco existente.
 
 ```sh
 npm ci
@@ -92,7 +92,7 @@ Configure os segredos no gerenciador da plataforma e forneça a CA como arquivo 
 
 1. Faça snapshot do PostgreSQL e dos objetos privados antes da mudança. Ensaie a restauração de ambos em homologação. Planeje a mesma janela ou ponto de recuperação para metadados e arquivos.
 2. Confirme que o PostgreSQL escolhido permite os papéis e as operações de DDL exigidos por `scripts/migrate.mjs`. Teste com uma restauração do banco atual e o mesmo tipo de usuário de migração que será usado na nuvem.
-3. Execute `node scripts/migrate.mjs` uma vez com as credenciais de migração. A versão desta entrega exige a migração 060 antes de receber tráfego. Rode `ADTIS_V2_ENABLED=true npm run db:check` com o papel da API. Em instalações migradas confira o modo V2 e faça login com o Super Administrador já existente antes de abrir o serviço.
+3. Execute `node scripts/migrate.mjs` uma vez com as credenciais de migração. A versão desta entrega exige a migração 061 antes de receber tráfego. Rode `ADTIS_V2_ENABLED=true npm run db:check` com o papel da API. Em instalações migradas confira o modo V2 e faça login com o Super Administrador já existente antes de abrir o serviço.
 4. Suba a aplicação, valide health check e TLS, conclua um cadastro e uma publicação de homologação, teste escopo do Portal e faça upload de um documento que passe pelo scanner configurado. Teste entrega de e-mail para uma caixa autorizada.
 5. Monitore falhas HTTP, capacidade e latência do PostgreSQL, disponibilidade de armazenamento, idade das assinaturas e fila de e-mail. Registre apenas metadados operacionais nos logs.
 6. Para rollback do código, implante novamente a imagem do digest anterior e valide a compatibilidade do esquema. Se a alteração de esquema exigir recuperação, restaure em um destino separado, valide registros e acessos, e faça a troca controlada. Preserve snapshot e dados da instância original até a validação.

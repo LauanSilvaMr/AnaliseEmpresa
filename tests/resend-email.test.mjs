@@ -105,3 +105,10 @@ test('Brevo is an explicitly selectable real delivery provider',async()=>{
  const worker=configuredDeliveryWorker(async()=>({rows:[{item:null}]}),{EMAIL_PROVIDER:'brevo',BREVO_API_KEY:'synthetic-test-key-no-network',BREVO_FROM_EMAIL:'acesso@example.com',APP_ORIGIN:'https://adtis.example.org',ADTIS_DELIVERY_KEY:'1'.repeat(64)});
  assert.equal(await worker(),false);
 });
+
+test("a delivery worker with an invalid encryption key fails before claiming messages",()=>{
+ assert.throws(()=>configuredDeliveryWorker(async()=>assert.fail("queue accessed"),{
+   EMAIL_PROVIDER:"resend",RESEND_API_KEY:key,RESEND_FROM:from,
+   APP_ORIGIN:"https://adtis.example.org",ADTIS_DELIVERY_KEY:"invalid",
+ }),/DELIVERY_KEY_REQUIRED/);
+});

@@ -125,9 +125,7 @@ export function createDeliveryWorker({
   key,
   origin,
 }) {
-  const location = new URL(origin);
-  if (location.protocol !== "https:" && !(location.protocol === 'http:' && ['localhost','127.0.0.1','[::1]'].includes(location.hostname)))
-    throw Error("INVALID_MAIL_ORIGIN");
+  validateDeliverySettings(key, origin);
   return async function deliverOne() {
     const item = await claim();
     if (!item) return false;
@@ -151,4 +149,17 @@ export function createDeliveryWorker({
       throw Error("DELIVERY_FAILED");
     }
   };
+}
+
+export function validateDeliverySettings(key, origin) {
+  decode(key);
+  let location;
+  try {
+    location = new URL(origin);
+  } catch {
+    throw Error("INVALID_MAIL_ORIGIN");
+  }
+  if (location.origin !== origin ||
+      (location.protocol !== "https:" && !(location.protocol === 'http:' && ['localhost','127.0.0.1','[::1]'].includes(location.hostname))))
+    throw Error("INVALID_MAIL_ORIGIN");
 }

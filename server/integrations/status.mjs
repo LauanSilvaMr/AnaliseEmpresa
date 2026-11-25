@@ -4,9 +4,12 @@ const registry = [
  {id:'cep',name:'ViaCEP',purpose:'Consulta de endereço',perActor:10,perInstance:60},
  {id:'search',name:'Data Stone',purpose:'Pesquisa empresarial',perActor:5,perInstance:30}
 ];
+export function selectedEmailProvider(env){
+ return (env.EMAIL_PROVIDER?.trim()||(env.RESEND_API_KEY?.trim()?'resend':'smtp')).toLowerCase();
+}
 function emailConfig(env){
  const present=k=>typeof env[k]==='string'&&env[k].trim().length>0;
- const selected=(env.EMAIL_PROVIDER||(present('RESEND_API_KEY')?'resend':'smtp')).toLowerCase();
+ const selected=selectedEmailProvider(env);
  const providers={resend:['Resend',['RESEND_API_KEY','RESEND_FROM']],brevo:['Brevo',['BREVO_API_KEY','BREVO_FROM_EMAIL']],smtp:['SMTP',['SMTP_HOST','SMTP_FROM']]};
  const entry=Object.hasOwn(providers,selected)?providers[selected]:null;
  const configured=!!entry&&[...entry[1],'ADTIS_DELIVERY_KEY','APP_ORIGIN'].every(present)&&!(selected==='smtp'&&present('SMTP_USER')&&!present('SMTP_PASSWORD'));

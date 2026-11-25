@@ -109,7 +109,7 @@ O build local usou a CA do proxy no BuildKit. A imagem executou como usuário `n
 
 ## Operação
 
-O `README.md` descreve a execução local. O guia de hospedagem cobre variáveis, migrações, backups, restauração e rollback do serviço integrado. [Execução local](../README.md) · [Hospedagem integrada](HOSPEDAGEM-INTEGRADA.md)
+O `README.md` descreve a execução local. O roteiro manual contém os casos e o registro de execução. O guia de hospedagem cobre variáveis, migrações, backups, restauração e rollback do serviço integrado. [Execução local](../README.md) · [Roteiro manual](HOMOLOGACAO-MANUAL.md) · [Hospedagem integrada](HOSPEDAGEM-INTEGRADA.md)
 
 ## Arquivos alterados
 
