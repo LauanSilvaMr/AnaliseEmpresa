@@ -63,10 +63,17 @@ if(typeof document!=='undefined'){
  function renderStage(){
   const step=accessStage(info);
   if(step==='email'){
-   page('Confirme seu e-mail','Informe o endereço usado na solicitação e o código de oito dígitos recebido.');
-   const {f,finish}=form('Verificar código',async data=>{await post('verify-email',{token,email:data.email,code:data.code});await refresh();});
+   page('Confirme seu e-mail','Informe o endereço usado na solicitação e o código de oito dígitos recebido. Confira também a pasta de spam. Se o código expirou, solicite um novo link ao responsável.');
+   const {f,finish}=form('Verificar código',async data=>{await post('verify-email',{token,email:data.email.trim(),code:data.code});await refresh();});
    field(f,'E-mail','email','email',{maxlength:'100',autocomplete:'email'});
-   field(f,'Código de verificação','code','text',{inputmode:'numeric',autocomplete:'one-time-code',pattern:'[0-9]{8}',minlength:'8',maxlength:'8'});finish();
+   const code=field(f,'Código de verificação','code','text',{inputmode:'numeric',autocomplete:'one-time-code',pattern:'[0-9]{8}',minlength:'8',maxlength:'8'});
+   code.addEventListener('paste',event=>{
+    const pasted=event.clipboardData?.getData('text').trim().replace(/[\s-]+/g,'');
+    if(!/^[0-9]{8}$/.test(pasted||''))return;
+    event.preventDefault();
+    code.value=pasted;
+   });
+   finish();
   }else if(step==='phrase'){
    page('Confirme a palavra-chave','Use a palavra-chave de ativação informada pelo responsável autorizado.');
    const {f,finish}=form('Confirmar palavra-chave',async data=>{await post('verify-phrase',{token,phrase:data.phrase});await refresh();});

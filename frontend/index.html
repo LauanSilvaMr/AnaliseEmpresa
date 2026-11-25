@@ -56,6 +56,7 @@
         <svg class="adtis-nav-ranking-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 19.5V12m7 7.5V5m7 14.5v-9"/><path d="M2.5 20.5h19"/><circle cx="4.5" cy="9" r="2"/><circle cx="11.5" cy="3" r="2"/><circle cx="18.5" cy="8" r="2"/></svg>
         <span class="adtis-nav-text">Ranking Geral</span>
       </a>
+      <a class="adtis-nav-item" data-adtis-view="metodologia" href="#metodologia" title="Metodologia DISEC" aria-label="Metodologia DISEC"><span class="adtis-nav-text">Metodologia</span></a>
     </nav>
   </aside>
 
@@ -320,6 +321,61 @@
   <section class="adtis-acompanhamento-view" id="acompanhamento-empresarial" aria-label="Acompanhamento Empresarial 360°" hidden>
     <iframe id="adtis-acompanhamento-frame" title="ADTIS 2.0 · Acompanhamento Empresarial 360°" loading="eager" src="/pages/acompanhamento-360.html"></iframe>
   </section>
+  <main id="metodologia" class="adtis-method" hidden>
+    <header class="adtis-method-cover">
+      <h1>Metodologia DISEC</h1>
+      <p>Da evidência coletada na análise ao próximo passo definido para cada empresa.</p>
+      <div class="adtis-method-links">
+        <button type="button" data-method-view="analises">Abrir Central de Análise</button>
+        <button type="button" data-method-view="ranking">Ver Ranking Geral</button>
+        <button type="button" data-method-view="acompanhamento">Abrir Acompanhamento</button>
+      </div>
+    </header>
+    <section aria-labelledby="method-pillars">
+      <h2 id="method-pillars">Como a nota é formada</h2>
+      <div class="adtis-method-grid">
+        <article><strong>40%</strong><h3>Maturidade</h3><p>Tecnologia, tração, equipe, capital e situação regulatória e de propriedade intelectual.</p></article>
+        <article><strong>40%</strong><h3>Alinhamento</h3><p>Aderência às verticais, à âncora, ao SUS, ao público-alvo e ao território.</p></article>
+        <article><strong>20%</strong><h3>Prontidão</h3><p>Intenção de avançar, agenda disponível e participação de quem decide.</p></article>
+      </div>
+    </section>
+    <section class="adtis-method-card" aria-labelledby="method-calc-title">
+      <h2 id="method-calc-title">Simular a nota ponderada</h2>
+      <form id="adtis-method-calc">
+        <div class="adtis-method-grid">
+          <label>Maturidade (0 a 100)<input name="maturity" type="number" min="0" max="100" step="any" required></label>
+          <label>Alinhamento (0 a 100)<input name="alignment" type="number" min="0" max="100" step="any" required></label>
+          <label>Prontidão (0 a 100)<input name="readiness" type="number" min="0" max="100" step="any" required></label>
+        </div>
+        <button type="submit">Calcular nota</button>
+        <output aria-live="polite"></output>
+      </form>
+      <p>A simulação calcula a nota. A classificação oficial depende das evidências, da revisão e dos cortes da versão aplicada.</p>
+    </section>
+    <section class="adtis-method-card" aria-labelledby="method-flow">
+      <h2 id="method-flow">Da triagem ao acompanhamento</h2>
+      <ol>
+        <li><strong>Triagem.</strong> Conferir o cadastro e registrar o que precisa ser apurado na entrevista.</li>
+        <li><strong>Avaliação.</strong> Registrar a entrevista, as verticais aplicáveis e as evidências. Manter lacunas como pendências para revisão.</li>
+        <li><strong>Revisão e publicação.</strong> Conferir a justificativa, a nota e a trilha conforme a versão utilizada. O ranking usa resultados publicados.</li>
+        <li><strong>Acompanhamento.</strong> Transformar a trilha em ações com responsável e prazo. Registrar avanços e reavaliações no histórico da empresa.</li>
+      </ol>
+    </section>
+    <section class="adtis-method-card" aria-labelledby="method-tracks">
+      <h2 id="method-tracks">Trilhas de encaminhamento</h2>
+      <dl><dt>Converter</dt><dd>Estruturar um próximo compromisso com a empresa.</dd>
+      <dt>Desenvolver</dt><dd>Trabalhar lacunas de maturidade com metas e apoio definidos.</dd>
+      <dt>Conectar</dt><dd>Encaminhar a empresa a parceiros ou oportunidades aderentes.</dd>
+      <dt>Nutrir</dt><dd>Manter contato e definir quando reavaliar a empresa.</dd></dl>
+    </section>
+    <section class="adtis-method-card" aria-labelledby="method-governance">
+      <h2 id="method-governance">Critérios, versões e responsabilidades</h2>
+      <p>A Administração Avançada do ADTIS usa a API de metodologia para consultar versões e ativar novos critérios mediante justificativa e reautenticação. O histórico de cada avaliação mantém a versão usada.</p>
+      <p>O analista registra evidências e conduz a avaliação. A revisão, a publicação e a ativação de versões exigem as permissões correspondentes.</p>
+      <p>O TRL descreve a maturidade tecnológica. TRL 1 registra princípios observados, TRL 2 formula o conceito e TRL 3 demonstra uma prova de conceito. Esse registro compõe a análise de tecnologia dentro do pilar de maturidade.</p>
+      <p data-method-preview>Esta prévia permite consultar a metodologia e simular a nota. O controle oficial de versões depende da API do ADTIS.</p>
+    </section>
+  </main>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script="" data-props="{&quot;$preview&quot;:{&quot;width&quot;:1440,&quot;height&quot;:2150},&quot;dados&quot;:{&quot;editor&quot;:null,&quot;default&quot;:null},&quot;regras&quot;:{&quot;editor&quot;:null,&quot;default&quot;:null},&quot;onAcao&quot;:{&quot;editor&quot;:null,&quot;default&quot;:null},&quot;onRegrasChange&quot;:{&quot;editor&quot;:null,&quot;default&quot;:null}}" id="adtis-controller"></script>
@@ -383,15 +439,24 @@
   <div class="adtis-step-block">
     <div class="adtis-step-block-title"><strong>Dados da startup</strong><span>Identificação e características do negócio</span></div>
     <div class="adtis-wizard-grid adtis-company-fields">
+      <div class="adtis-wizard-field"><label for="adtis-new-cnpj">CNPJ da empresa <small>Consulte para preencher os dados cadastrais</small></label><input id="adtis-new-cnpj" name="cnpj" inputmode="numeric" maxlength="18" placeholder="00.000.000/0000-00"></div>
       <div class="adtis-wizard-field wide"><label for="adtis-new-name">Qual é o nome da startup? <em>*</em></label><input id="adtis-new-name" name="nome" maxlength="100" autocomplete="organization" placeholder="Ex.: Aurora Tecnologia" required></div>
       <div class="adtis-wizard-field"><label for="adtis-new-sector">Em qual setor atua? <em>*</em></label><select id="adtis-new-sector" name="setor" required><option value="">Selecione o setor</option><option>Agtech</option><option>Climatech</option><option>Economia criativa</option><option>Educação</option><option>Energia</option><option>Fintech</option><option>Govtech</option><option>Indústria 4.0</option><option>Logística</option><option>Mobilidade</option><option>Saúde</option><option>Terceiro Setor</option><option value="Outro">Outro setor</option></select></div>
-      <div class="adtis-wizard-field"><label for="adtis-new-cnpj">A empresa possui CNPJ? <small>Opcional</small></label><input id="adtis-new-cnpj" name="cnpj" inputmode="numeric" maxlength="18" placeholder="00.000.000/0000-00"></div>
       <div class="adtis-wizard-field" id="adtis-new-cpf-wrap" hidden><label for="adtis-new-cpf">CPF do responsável legal</label><input id="adtis-new-cpf" name="cpf" inputmode="numeric" autocomplete="off" maxlength="14" pattern="[0-9]{11}|[0-9]{3}\.[0-9]{3}\.[0-9]{3}-[0-9]{2}" aria-describedby="adtis-new-cpf-guidance" disabled><small id="adtis-new-cpf-guidance">Obrigatório para empresas sem CNPJ.</small></div>
       <div class="adtis-wizard-field wide" id="adtis-new-other-wrap" hidden><label for="adtis-new-other">Qual é o setor? <em>*</em></label><input id="adtis-new-other" name="outro_setor" maxlength="60" placeholder="Informe o setor"></div>
       <div class="adtis-wizard-field"><label for="adtis-new-stage">Qual é o estágio da solução?</label><select id="adtis-new-stage" name="estagio_solucao"><option value="">Selecione o estágio</option><option>Ideia / concepção</option><option>MVP</option><option>Piloto</option><option>Operação inicial</option><option>Escala / tração</option></select></div>
       <div class="adtis-wizard-field"><label for="adtis-new-city">Onde está localizada?</label><input id="adtis-new-city" name="cidade" maxlength="90" placeholder="Ex.: Fortaleza / CE"></div>
       <div class="adtis-wizard-field"><label for="adtis-new-foundation">Em que ano começou a atuar?</label><input id="adtis-new-foundation" name="ano_fundacao" type="number" inputmode="numeric" min="1900" max="2026" placeholder="Ex.: 2022"></div>
       <div class="adtis-wizard-field"><label for="adtis-new-model">Qual é o modelo de negócio?</label><select id="adtis-new-model" name="modelo_negocio"><option value="">Selecione (opcional)</option><option>B2B — vende para empresas</option><option>B2C — atende consumidores</option><option>B2G — atende governo</option><option>B2B2C — empresas e consumidores</option><option>Impacto social / terceiro setor</option><option>Ainda em definição</option></select></div>
+    </div>
+  </div>
+  <div class="adtis-step-block">
+    <h4>Responsável pela empresa</h4>
+    <div class="adtis-wizard-grid">
+            <div class="adtis-wizard-field wide"><label for="adtis-new-contact">Nome do responsável <em>*</em></label><input id="adtis-new-contact" name="contato" maxlength="100" placeholder="Ex.: Marina Souza" autocomplete="name" required></div>
+            <div class="adtis-wizard-field"><label for="adtis-new-role">Cargo / função</label><input id="adtis-new-role" name="cargo" maxlength="80" placeholder="Ex.: Fundadora, CEO"></div>
+            <div class="adtis-wizard-field"><label for="adtis-new-email">E-mail de contato <em>*</em></label><input id="adtis-new-email" name="email" type="email" maxlength="180" autocomplete="email" placeholder="contato@empresa.com.br" required></div>
+            <div class="adtis-wizard-field"><label for="adtis-new-phone">Telefone / WhatsApp <em>*</em></label><input id="adtis-new-phone" name="telefone" inputmode="tel" maxlength="24" placeholder="(85) 99999-9999" required></div>
     </div>
   </div>
   <div class="adtis-company-lower">
@@ -414,12 +479,8 @@
 </section>
 
         <section class="adtis-wizard-panel" data-step-panel="1" aria-labelledby="adtis-title-1" hidden>
-          <div class="adtis-wizard-section-head"><span class="adtis-wizard-section-num">02</span><div><h3 id="adtis-title-1">Contato da startup</h3><p>Identifique quem representa a organização e como a equipe poderá entrar em contato.</p></div></div>
+          <div class="adtis-wizard-section-head"><span class="adtis-wizard-section-num">02</span><div><h3 id="adtis-title-1">Canais de contato</h3><p>Identifique quem representa a organização e como a equipe poderá entrar em contato.</p></div></div>
           <div class="adtis-wizard-grid">
-            <div class="adtis-wizard-field wide"><label for="adtis-new-contact">Nome do responsável <em>*</em></label><input id="adtis-new-contact" name="contato" maxlength="100" placeholder="Ex.: Marina Souza" autocomplete="name" required></div>
-            <div class="adtis-wizard-field"><label for="adtis-new-role">Cargo / função</label><input id="adtis-new-role" name="cargo" maxlength="80" placeholder="Ex.: Fundadora, CEO"></div>
-            <div class="adtis-wizard-field"><label for="adtis-new-email">E-mail de contato <em>*</em></label><input id="adtis-new-email" name="email" type="email" maxlength="180" autocomplete="email" placeholder="contato@empresa.com.br" required></div>
-            <div class="adtis-wizard-field"><label for="adtis-new-phone">Telefone / WhatsApp <em>*</em></label><input id="adtis-new-phone" name="telefone" inputmode="tel" maxlength="24" placeholder="(85) 99999-9999" required></div>
             <div class="adtis-wizard-field wide"><label for="adtis-new-site">Site ou LinkedIn <small>(opcional)</small></label><input id="adtis-new-site" name="site" maxlength="180" placeholder="https://suaempresa.com.br"></div>
           </div>
           <div class="adtis-step-block adtis-extra-questions">
@@ -469,6 +530,7 @@
 
         <section class="adtis-wizard-panel" data-step-panel="3" aria-labelledby="adtis-title-3" hidden>
           <div class="adtis-wizard-section-head"><span class="adtis-wizard-section-num">04</span><div><h3 id="adtis-title-3">Revisar cadastro</h3><p>Confira as informações antes de adicionar a startup à fila operacional.</p></div></div>
+          <p id="adtis-intake-coverage" aria-live="polite"></p>
           <div class="adtis-wizard-review-block"><h4>Empresa</h4><div class="adtis-wizard-review-rows"><div><small>Nome</small><b id="adtis-review-name">—</b></div><div><small>Setor</small><b id="adtis-review-sector">—</b></div><div><small>CNPJ</small><b id="adtis-review-cnpj">Não informado</b></div><div><small>Localização</small><b id="adtis-review-city">Não informada</b></div><div><small>Estágio</small><b id="adtis-review-stage">Não informado</b></div><div><small>Ano de início</small><b id="adtis-review-foundation">Não informado</b></div><div><small>Modelo de negócio</small><b id="adtis-review-model">Não informado</b></div><div><small>Público principal</small><b id="adtis-review-audience">Não informado</b></div><div><small>Problema abordado</small><b id="adtis-review-problem">Não informado</b></div><div><small>Logo</small><b id="adtis-review-logo">Adicionar depois</b></div><div><small>Site</small><b id="adtis-review-site">Não informado</b></div></div></div>
           <div class="adtis-wizard-review-block"><h4>Contato</h4><div class="adtis-wizard-review-rows"><div><small>Responsável</small><b id="adtis-review-contact">—</b></div><div><small>E-mail</small><b id="adtis-review-email">—</b></div><div><small>Telefone</small><b id="adtis-review-phone">—</b></div><div><small>Canal preferido</small><b id="adtis-review-channel">Não informado</b></div><div><small>Contato decisor</small><b id="adtis-review-decision">Não informado</b></div><div><small>Analista</small><b id="adtis-review-owner">Atribuir depois</b></div></div></div>
           <div class="adtis-wizard-review-block"><h4>Encaminhamento</h4><div class="adtis-wizard-review-rows"><div><small>Prioridade</small><b id="adtis-review-priority">Normal</b></div><div><small>Origem</small><b id="adtis-review-origin">Captação direta</b></div><div><small>Objetivo</small><b id="adtis-review-goal">Avaliação DISEC</b></div><div><small>Teste ou piloto</small><b id="adtis-review-pilot">Não informado</b></div><div><small>Necessidade</small><b id="adtis-review-need">Não informado</b></div><div><small>Prazo</small><b id="adtis-review-urgency">A definir</b></div><div><small>Etapa inicial</small><b>Triagem</b></div></div></div>
@@ -507,6 +569,7 @@
 <link rel="stylesheet" href="/src/shell/styles/13-cadastro-refino.css" id="adtis-cadastro-refinamento-visual">
 
 <link rel="stylesheet" href="/src/shell/styles/14-cadastro-acabamento.css" id="adtis-cadastro-acabamento-premium-2026">
+<link rel="stylesheet" href="/src/shell/styles/metodologia.css">
 <link rel="stylesheet" href="/src/shell/styles/15-acompanhamento-view.css" id="adtis-acompanhamento-iframe-style">
 <link rel="stylesheet" href="/src/shell/styles/16-ranking-view.css" id="adtis-ranking-iframe-style"><script src="/src/shell/bootstrap.js"></script>
 <script src="/src/integrations/live.js"></script></body></html>

@@ -1,7 +1,7 @@
 /* Navegação entre as cinco interfaces, preservando o layout existente. */
 (function(){
-  var map = {visao:'visao-geral', analises:'central-analise', pessoas:'gestao-de-pessoas', ranking:'ranking-geral', acompanhamento:'acompanhamento-empresarial'};
-  var hashes = {visao:'#visao-geral', analises:'#central-analise', pessoas:'#gestao-de-pessoas', ranking:'#ranking-geral', acompanhamento:'#acompanhamento-empresarial'};
+  var map = {visao:'visao-geral', analises:'central-analise', pessoas:'gestao-de-pessoas', ranking:'ranking-geral', acompanhamento:'acompanhamento-empresarial', metodologia:'metodologia'};
+  var hashes = {visao:'#visao-geral', analises:'#central-analise', pessoas:'#gestao-de-pessoas', ranking:'#ranking-geral', acompanhamento:'#acompanhamento-empresarial', metodologia:'#metodologia'};
   // Wait for the authenticated bridge or the explicitly identified static preview.
   var authorizedViews = [];
   function lerRota(){
@@ -9,6 +9,7 @@
     if(window.location.hash===hashes.pessoas)return 'pessoas';
     if(window.location.hash===hashes.ranking)return 'ranking';
     if(window.location.hash===hashes.acompanhamento)return 'acompanhamento';
+    if(window.location.hash===hashes.metodologia)return 'metodologia';
     return 'visao';
   }
   function mostrar(v, atualizarUrl){
@@ -37,14 +38,29 @@
   }
   window.adtisMostrarPainel=mostrar;
   window.adtisRevalidateNavigation=function(views){
-    authorizedViews=views||null;
+    authorizedViews=views?.length?[...new Set([...views,'metodologia'])]:views||null;
+    document.querySelectorAll('[data-method-preview]').forEach(note=>{note.hidden=window.ADTIS_BRIDGE_STATUS!=='preview';});
     mostrar(lerRota(),false);
   };
   document.addEventListener('click',function(event){
+    var methodLink=event.target.closest('[data-method-view]');
+    if(methodLink){mostrar(methodLink.dataset.methodView,true);return;}
     var link = event.target.closest('.adtis-navigation [data-adtis-view]');
     if(!link)return;
     event.preventDefault();
     mostrar(link.dataset.adtisView,true);
+  });
+  document.addEventListener('submit',function(event){
+    if(event.target.id!=='adtis-method-calc')return;
+    event.preventDefault();
+    var form=event.target;
+    if(!form.reportValidity())return;
+    var score=(form.elements.maturity.valueAsNumber*4+form.elements.alignment.valueAsNumber*4+form.elements.readiness.valueAsNumber*2)/10;
+    form.querySelector('output').textContent='Nota simulada: '+score.toLocaleString('pt-BR',{maximumFractionDigits:4})+' de 100.';
+  });
+  document.addEventListener('input',function(event){
+    var form=event.target.closest('#adtis-method-calc');
+    if(form)form.querySelector('output').textContent='';
   });
   window.addEventListener('hashchange',function(){mostrar(lerRota(),false);});
   if(document.readyState==='loading'){
