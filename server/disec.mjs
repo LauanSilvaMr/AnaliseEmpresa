@@ -7,6 +7,9 @@
  */
 
 import { randomUUID } from "node:crypto";
+import { simulatePublishedPortfolio, PortfolioImpactError } from "./disec-portfolio-api.mjs";
+import { publishedCompanyRanking } from "../shared/ranking.mjs";
+import { filterRanking } from "../shared/ranking-filters.mjs";
 
 import {
   defaultMethod,
@@ -136,6 +139,7 @@ export async function handleDisec({
   const known =
     path === "/api/disec/methods" ||
     path === "/api/disec/simulate" ||
+    path === "/api/disec/simulate-portfolio" ||
     path === "/api/disec/approach" ||
     match ||
     approvalMatch;
@@ -242,6 +246,16 @@ export async function handleDisec({
   );
 
   const body = await bodyOf(req);
+
+  if (path === "/api/disec/simulate-portfolio") {
+    try {
+      const result = await simulatePublishedPortfolio(actor, body, {transaction, validateMethod, project: publishedCompanyRanking, filter: filterRanking});
+      return reply(res, 200, result);
+    } catch (error) {
+      if (error instanceof PortfolioImpactError) throw new DomainError(error.status, error.code, error.message);
+      throw error;
+    }
+  }
 
   // Simulação da metodologia.
   // Não grava avaliações no banco.

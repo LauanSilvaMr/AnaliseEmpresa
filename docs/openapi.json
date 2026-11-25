@@ -1436,6 +1436,87 @@
           }
         }
       }
+    },
+    "/disec/simulate-portfolio": {
+      "post": {
+        "summary": "Simular impacto DISEC sobre a carteira autorizada",
+        "description": "Exige sessão institucional e permissões globais methodology.simulate, methodology.read e reports.read. Utiliza a publicação oficial mais recente de cada empresa, compara somente cortes e não altera avaliações. Período de publicação em UTC.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "baseVersion",
+                  "config"
+                ],
+                "properties": {
+                  "baseVersion": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "config": {
+                    "type": "object",
+                    "description": "Proposta de metodologia validada pelo servidor, com pesos 40/40/20."
+                  },
+                  "cutoffsOnly": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "filters": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "q": {
+                        "type": "string",
+                        "maxLength": 120
+                      },
+                      "sector": {
+                        "type": "string",
+                        "maxLength": 120
+                      },
+                      "since": {
+                        "type": "string",
+                        "description": "Data inicial inclusiva, YYYY-MM-DD ou vazio."
+                      },
+                      "until": {
+                        "type": "string",
+                        "description": "Data final inclusiva, YYYY-MM-DD ou vazio."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Contagens reconciliadas, exclusões e matriz de transição agregada."
+          },
+          "401": {
+            "description": "Sessão obrigatória."
+          },
+          "403": {
+            "description": "Permissão insuficiente."
+          },
+          "404": {
+            "description": "Versão de referência não encontrada."
+          },
+          "422": {
+            "description": "Proposta ou filtros inválidos, limite excedido ou cálculo incompatível."
+          },
+          "429": {
+            "description": "Limite de concorrência atingido."
+          },
+          "503": {
+            "description": "Fonte ou executor indisponível."
+          }
+        }
+      }
     }
   },
   "components": {

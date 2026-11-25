@@ -35,6 +35,7 @@ if(typeof document!=='undefined'){
    versions:rows(data.items),
    editable,
    simulate:can('methodology.simulate')?(config,notes)=>api('/api/disec/simulate',{config,notes}):null,
+   simulatePortfolio:can('methodology.simulate')&&can('methodology.read')&&can('reports.read')?body=>api('/api/disec/simulate-portfolio',body):null,
    activate:editable?async({config,baseVersion,reason,password})=>{
     await api('/api/auth/reauthenticate',{password});
     const result=await api('/api/disec/methods',{config,baseVersion,reason});

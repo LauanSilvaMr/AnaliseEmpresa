@@ -1,3 +1,4 @@
+import { createPortfolioImpactPanel } from './portfolio-impact.js';
 import { diffMethod, pillars, prepareMethod, routes } from './methodology-model.js';
 
 const numberFormat = new Intl.NumberFormat('pt-BR', { maximumSignificantDigits: 16 });
@@ -77,7 +78,7 @@ function saveFile(proposal) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function renderMethodologyEditor({ root, initial, versions = [], editable, simulate, activate, setBusy = () => {} }) {
+export function renderMethodologyEditor({ root, initial, versions = [], editable, simulate, simulatePortfolio, activate, setBusy = () => {} }) {
   const current = versions[0];
   const base = current?.config ?? initial;
   if (!base) {
@@ -167,6 +168,8 @@ export function renderMethodologyEditor({ root, initial, versions = [], editable
     );
   }
 
+  const portfolio = simulatePortfolio && baseVersion ? createPortfolioImpactPanel({node,label,section,comparisonTable,versions,baseVersion,simulate:simulatePortfolio,getProposal:()=>choice==='draft'&&editable?prepareMethod(draft):selectedConfig()}) : null;
+
   function selectedVersion() {
     return versions.find(version => String(version.version) === choice);
   }
@@ -182,6 +185,7 @@ export function renderMethodologyEditor({ root, initial, versions = [], editable
   function clearSimulation() {
     simulationRun++;
     simulationOutput.replaceChildren();
+    portfolio?.clear();
   }
 
   function markChanged() {
@@ -297,6 +301,7 @@ export function renderMethodologyEditor({ root, initial, versions = [], editable
     tracks.append(grid);
     editor.append(tracks);
     if (simulate) editor.append(simulation);
+    if (portfolio) editor.append(portfolio.panel);
     if (!readonly) editor.append(analysis);
   }
 

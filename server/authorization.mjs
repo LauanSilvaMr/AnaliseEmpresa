@@ -110,6 +110,7 @@ export function routeContract(route, body = {}) {
     "GET /api/disec/methods": "methodology.read",
     "POST /api/disec/methods": "methodology.manage",
     "POST /api/disec/simulate": "methodology.simulate",
+    "POST /api/disec/simulate-portfolio": "methodology.simulate",
     "GET /api/disec/approach": "ranking.read",
     "GET /api/v2/ranking": "ranking.read",
     "GET /api/v2/ranking/history": "ranking.read",
