@@ -40,7 +40,7 @@ export function inspectEmailConfiguration(env = process.env) {
   }
   const application = section({APP_ORIGIN: origin, ADTIS_DELIVERY_KEY: v => /^[a-f0-9]{64}$/.test(v)});
   const worker = section({DB_HOST: safeHost, DB_NAME: present, DB_WORKER_PASSWORD: present}, {DB_PORT: validPort});
-  const webhook = provider === 'resend' ? section({RESEND_WEBHOOK_SECRET: webhookSecret}) : {missing: [], invalid: [], status: 'NOT_APPLICABLE'};
+  const webhook = provider === 'resend' || present(env.RESEND_WEBHOOK_SECRET) ? section({RESEND_WEBHOOK_SECRET: webhookSecret}) : {missing: [], invalid: [], status: 'NOT_APPLICABLE'};
   if (provider === 'resend' && !present(env.RESEND_WEBHOOK_SECRET)) webhook.status = 'NOT_CONFIGURED';
   const hasProviderSettings = ['EMAIL_PROVIDER','RESEND_API_KEY','RESEND_FROM','BREVO_API_KEY','BREVO_FROM_EMAIL','SMTP_HOST','SMTP_FROM'].some(k => present(env[k]));
   const sections = [transport, application, worker];

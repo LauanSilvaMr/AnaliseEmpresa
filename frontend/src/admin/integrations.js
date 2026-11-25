@@ -1,3 +1,4 @@
+import { renderEmailPreflight } from './email-preflight.js';
 const endpoint = "/api/environment/integrations";
 const providers = { resend: "Resend", brevo: "Brevo", smtp: "SMTP" };
 const queries = {
@@ -79,6 +80,7 @@ export async function renderIntegrations({ api, panel, node, label, button, can,
     stats.append(entry);
   }
   mail.append(stats);
+  renderEmailPreflight({root: mail, node, report: email?.preflight, privileged: can('superadmin.manage')});
   if (delivery.resendReceipts && (delivery.provider === "resend" || email?.provider === "Resend" ||
       Object.values(delivery.resendReceipts).some(count => count > 0))) {
     const receipts = node("dl", undefined, "integration-stats");

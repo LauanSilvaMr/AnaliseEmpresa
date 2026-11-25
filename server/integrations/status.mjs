@@ -1,4 +1,5 @@
 // Process-local diagnostic counters; no secrets, personal data, raw errors or outbound probes.
+import { inspectEmailConfiguration } from './email-preflight.mjs';
 const registry = [
  {id:'cnpj',name:'BrasilAPI',purpose:'Consulta de CNPJ',perActor:10,perInstance:60},
  {id:'cep',name:'ViaCEP',purpose:'Consulta de endereço',perActor:10,perInstance:60},
@@ -13,7 +14,8 @@ function emailConfig(env){
  const providers={resend:['Resend',['RESEND_API_KEY','RESEND_FROM']],brevo:['Brevo',['BREVO_API_KEY','BREVO_FROM_EMAIL']],smtp:['SMTP',['SMTP_HOST','SMTP_FROM']]};
  const entry=Object.hasOwn(providers,selected)?providers[selected]:null;
  const configured=!!entry&&[...entry[1],'ADTIS_DELIVERY_KEY','APP_ORIGIN'].every(present)&&!(selected==='smtp'&&present('SMTP_USER')&&!present('SMTP_PASSWORD'));
- return {id:'email',name:'E-mail transacional',purpose:'Verificação, convites e recuperação de contas',provider:entry?.[0]||'Não reconhecido',status:configured?'CONFIG_PRESENT':'CONFIG_INCOMPLETE',requests:null,scope:'Configuração visível ao processo HTTP; não verifica o worker nem a entrega.'};
+ const {transport,application,webhook,selection}=inspectEmailConfiguration(env);
+ return {id:'email',name:'E-mail transacional',purpose:'Verificação, convites e recuperação de contas',provider:entry?.[0]||'Não reconhecido',status:configured?'CONFIG_PRESENT':'CONFIG_INCOMPLETE',requests:null,scope:'Configuração visível ao processo HTTP; não verifica o worker nem a entrega.',preflight:{transport,application,webhook,selection}};
 }
 export function createIntegrationMonitor({clock=Date.now,environment=process.env}={}){
  const since=new Date(clock()).toISOString(),counters=new Map(registry.map(r=>[r.id,{requests:0,success:0,rateLimited:0,failures:0,rejected:0,lastSuccessAt:null,lastFailureAt:null,status:'UNVERIFIED'}]));
