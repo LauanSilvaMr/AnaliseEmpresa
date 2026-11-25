@@ -391,6 +391,17 @@
     </header>
 
     <form id="adtis-experiment" aria-label="Ficha de experimento">
+      <section class="adtis-method-card" data-innovation-context aria-labelledby="lab-company-title" hidden>
+        <h2 id="lab-company-title">Vínculo com a empresa</h2>
+        <p data-innovation-company></p>
+        <div class="lab-fields">
+          <label>Critério da avaliação<select name="cycleCriterion"></select></label>
+          <label>Plano de desenvolvimento<select name="cyclePlan"></select></label>
+          <label>Responsável pela atividade<select name="cycleOwner"></select></label>
+          <label>Prazo da atividade<input name="cycleDue" type="date"></label>
+          <label class="lab-wide">Lacuna que o teste deve investigar<textarea name="cycleGap" maxlength="350"></textarea></label>
+        </div>
+      </section>
       <section class="adtis-method-card" aria-labelledby="lab-plan">
         <h2 id="lab-plan">Hipótese e desenho do teste</h2>
         <div class="lab-fields">
@@ -440,8 +451,10 @@
           <p data-experiment-reason>Descreva a hipótese e informe como vai medir o resultado.</p>
           <p data-experiment-comparison hidden></p>
         </div>
-        <p>Os dados ficam nesta sessão da página. Baixe a ficha para usar na revisão. A classificação TRL e a nota DISEC são registradas no fluxo oficial.</p>
+        <p>Abra o laboratório pelo perfil da empresa para registrar o experimento em um plano. A classificação TRL e a nota DISEC seguem o fluxo de avaliação.</p>
         <div class="adtis-method-links">
+          <button type="button" data-save-cycle hidden>Registrar no plano</button>
+          <button type="button" data-return-cycle hidden>Voltar ao ciclo de evidência</button>
           <button type="submit">Baixar ficha</button>
           <button type="reset">Limpar ficha</button>
         </div>
