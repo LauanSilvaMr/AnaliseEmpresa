@@ -527,6 +527,14 @@ function disecHistorySummary(row){
  }
  return {state:row.published_at?'Publicada':row.approved_at?'Aprovada':row.completed_at?'Concluída':'Rascunho',score,pending:(Array.isArray(result.requiredPending)?result.requiredPending.length:0)+(Array.isArray(result.missingContext)?result.missingContext.length:0)};
 }
+function disecCoverageHtml(row){
+ const x=row.evidenceCoverage;
+ if(!x||x.status==='UNAVAILABLE'||!Number.isFinite(x.coverage))return '<p>Cobertura de evidências: indisponível.</p>';
+ const labels={maturity:'Maturidade',alignment:'Alinhamento',readiness:'Prontidão'},fields={score:'nota',justification:'justificativa',evidence:'evidência'};
+ const gaps=list(x.gaps).map(g=>'<li>'+esc(list(row.method?.criteria).find(c=>c.id===g.id)?.name||g.id)+' · '+(g.required?'Obrigatório':'Opcional')+' · '+esc(list(g.missing).map(k=>fields[k]||k).join(', '))+'</li>').join('');
+ const context=[!x.context?.vertical?'Enquadramento em vertical':null,!x.context?.interview?'Entrevista':null,...list(x.emptyPillars).map(k=>'Sem critério utilizável: '+(labels[k]||k))].filter(Boolean);
+ return '<details><summary>Cobertura de evidências: '+esc(x.coverage)+'% (não é a nota DISEC)</summary><p>Critérios obrigatórios: '+esc(x.requiredCoverage==null?'Não se aplica':x.requiredCoverage+'%')+'. Mede apenas o preenchimento de nota, justificativa e referência de evidência; não confirma autenticidade ou validação documental.</p><p>'+Object.entries(labels).map(([k,v])=>esc(v)+': '+esc(x.pillars?.[k]?.coverage??'—')+'%').join(' · ')+'</p>'+(context.length?'<p>Pendências de contexto: '+esc(context.join(' · '))+'</p>':'')+(gaps?'<ul>'+gaps+'</ul>':'<p>Nenhuma lacuna de preenchimento identificada.</p>')+'</details>';
+}
 const analysisPath=id=>'/api/disec/analyses/'+encodeURIComponent(id);
 const disecStates={EM_TRIAGEM:'Triagem',EM_AUDITORIA:'Auditoria e DISEC',EM_REVISAO:'Em revisão',CONCLUIDA:'Concluída',PUBLICADA:'Publicada',REPROVADA_TRIAGEM:'Reprovada na triagem',SUBSTITUIDA:'Substituída'};
 const disecVerticals=[['V1','IFA'],['V2','Reativos de Diagnóstico'],['V3','Insumos Médico-Hospitalares'],['V4','Soluções Digitais'],['V5','Inovação Social'],['V6','Ciência de Fronteira']];
@@ -675,7 +683,7 @@ async function openAnalysisReal(company){
    '<p>Responsável: '+esc(company.ownerName||'Não informado')+'</p>'+
    (rows.map(r=>'<section style="border:1px solid #e1eae6;border-radius:9px;padding:10px"><strong>DISEC v'+esc(r.method_version)+'</strong> · '+esc(disecHistorySummary(r).state)+
     '<p style="margin:5px 0">Avaliador: '+esc(r.evaluator_name||'Não informado')+' · Nota: '+esc(disecHistorySummary(r).score)+(r.result?.complete===false?' · Pendências obrigatórias: '+esc(disecHistorySummary(r).pending):'')+'</p><small>'+esc(date(r.created_at))+' · revisão '+esc(r.revision)+'</small>'+
-    '<details><summary>Critérios e evidências registrados</summary>'+list(r.payload?.scores).map(sc=>'<p style="overflow-wrap:anywhere"><b>'+esc(list(r.method?.criteria).find(c=>c.id===sc.id)?.name||sc.id)+'</b> · '+esc(sc.value??'Pendente')+'<br>'+esc(sc.justification||'')+'<br>'+esc(sc.evidence||'')+'</p>').join('')+'</details></section>').join('')||'<p>Nenhuma avaliação DISEC registrada.</p>')+
+    disecCoverageHtml(r)+'<details><summary>Critérios e evidências registrados</summary>'+list(r.payload?.scores).map(sc=>'<p style="overflow-wrap:anywhere"><b>'+esc(list(r.method?.criteria).find(c=>c.id===sc.id)?.name||sc.id)+'</b> · '+esc(sc.value??'Pendente')+'<br>'+esc(sc.justification||'')+'<br>'+esc(sc.evidence||'')+'</p>').join('')+'</details></section>').join('')||'<p>Nenhuma avaliação DISEC registrada.</p>')+
    (record?'<h3>Comentários internos</h3>'+(list(record.comments).map(c=>'<p style="overflow-wrap:anywhere"><strong>'+esc(c.actor_name||'Equipe')+'</strong> · '+esc(date(c.created_at))+'<br>'+esc(c.body)+'</p>').join('')||'<p>Nenhum comentário.</p>')+'<h3>Alertas da análise</h3>'+(list(record.flags).map(f=>'<p style="overflow-wrap:anywhere"><strong>'+esc(f.title)+'</strong> · '+esc(f.severity)+' · '+(f.resolved?'Resolvido':'Aberto')+(f.resolution?'<br>'+esc(f.resolution):'')+'</p>').join('')||'<p>Nenhum alerta registrado.</p>'):'')+
    (revisionData?'<h3>Histórico de reavaliações</h3>'+(list(revisionData.items).map(r=>'<p style="overflow-wrap:anywhere"><strong>'+esc(({REQUESTED:'Solicitada',AUTHORIZED:'Autorizada',REJECTED:'Recusada',COMPLETED:'Encerrada'})[r.state]||r.state)+'</strong> · '+esc(date(r.created_at))+'<br>'+esc(r.reason||'')+'</p>').join('')||'<p>Nenhuma solicitação registrada.</p>'):'')+
    (options?identityField('Operação disponível',identitySelect('operation',options)):'<p>Nenhuma alteração disponível para seu perfil ou estado da análise.</p>');

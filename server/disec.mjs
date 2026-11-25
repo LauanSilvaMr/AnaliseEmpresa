@@ -7,6 +7,7 @@
  */
 
 import { randomUUID } from "node:crypto";
+import { evidenceCoverage } from "../shared/disec-evidence-coverage.mjs";
 import { simulatePublishedPortfolio, PortfolioImpactError } from "./disec-portfolio-api.mjs";
 import { publishedCompanyRanking } from "../shared/ranking.mjs";
 import { filterRanking } from "../shared/ranking-filters.mjs";
@@ -98,7 +99,7 @@ async function history(c, id) {
   ).rows;
 
   return {
-    items: rows,
+    items: rows.map(row => ({...row, evidenceCoverage: evidenceCoverage(row.payload, row.method)})),
     analysisId: id,
     canCreate:
       !a.archived_at &&
