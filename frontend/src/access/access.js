@@ -1,3 +1,4 @@
+import { loginIdentity } from './login-identity.js';
 // Token exclusivamente em memória; o servidor decide cada etapa.
 export function parseAccessLink(hash){
  const m=String(hash||'').match(/^#acesso\/(invite|recovery)\/([a-f0-9]{64})$/);
@@ -125,7 +126,7 @@ if(typeof document!=='undefined'){
     token=result.continuationToken;purpose='INVITE';registration={...data,email,expiresAt:Date.now()+result.expiresInSeconds*1000,resendAt:Date.now()+result.resendAfterSeconds*1000};
     info={purpose:'INVITE',requiresEmailVerification:true,emailVerified:false,requiresConsent:true};renderStage();
    }else{
-    const result=await post('recovery',{login:data.email});
+    const result=await post('recovery',{login:loginIdentity(data.email)});
     if(result.queued!==true)throw Error('O servidor não confirmou a solicitação.');
     success('Solicitação recebida','Se a solicitação puder ser processada, o e-mail será encaminhado pela fila de entrega. Isso não confirma o recebimento. Verifique sua caixa de entrada.');
    }

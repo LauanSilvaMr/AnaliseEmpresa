@@ -2,7 +2,7 @@
  * Integrates the approved ZIP frontend with the PostgreSQL-backed API.
  * No demo-data generation, no backend credentials in browser assets.
  */
-import { readdir, cp, rm, writeFile, stat } from "node:fs/promises";
+import { readdir, cp, rm, writeFile, readFile, stat } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { execFileSync } from "node:child_process";
 process.chdir(resolve(import.meta.dirname, ".."));
@@ -21,6 +21,7 @@ for(const f of [...await files("server"),...await files("shared")]) {
 for(const f of [...await files("frontend/tools")]) {
   execFileSync(process.execPath,["--check",f],{stdio:"inherit"});
 }
+await writeFile("frontend/src/access/identity-policy.js", "// Generated from shared/institutional-identity.mjs by npm run build.\n" + await readFile("shared/institutional-identity.mjs", "utf8"));
 await stat("frontend/index.html");
 execFileSync(process.execPath,["tools/verify.mjs"],{cwd:"frontend",stdio:"inherit"});
 execFileSync(process.execPath,["tools/build.mjs"],{cwd:"frontend",stdio:"inherit"});

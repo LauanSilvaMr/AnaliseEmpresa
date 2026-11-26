@@ -369,7 +369,7 @@ try {
       await page.reload();
     }
     const form = page.locator("form#adtis-live-login");
-    await form.getByLabel("Usuário ou e-mail", { exact: true }).fill(username);
+    await form.getByLabel("Identidade institucional", { exact: true }).fill(username);
     await form.getByLabel("Senha", { exact: true }).fill(pw);
     const response = page.waitForResponse(result => new URL(result.url()).pathname === "/api/auth/login");
     await form.getByRole("button", { name: "Entrar no sistema", exact: true }).click();

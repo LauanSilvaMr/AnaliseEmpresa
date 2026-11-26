@@ -143,19 +143,23 @@ function veil(title,detail,signIn=false){
  document.body.append(el);}
  gateBackground(el);
  el.innerHTML='<div style="background:white;border:1px solid #dce9e1;box-shadow:0 14px 35px #0e3a3421;border-radius:18px;max-width:460px;width:100%;padding:30px"><strong style="font-size:13px;color:#14574b">ADTIS 2.0 · Acesso protegido</strong><h2 id="adtis-access-heading" style="font-size:25px;margin:12px 0">'+esc(title)+'</h2><p style="line-height:1.6;color:#4a625d">'+esc(detail)+'</p>'+(
- signIn?'<form id="adtis-live-login" style="display:grid;gap:12px;margin-top:20px"><label>Usuário ou e-mail<input name="username" autocomplete="username" required style="display:block;width:100%;box-sizing:border-box;padding:12px;border:1px solid #c6ddd3;border-radius:9px"></label><label>Senha<input type="password" name="password" autocomplete="current-password" required style="display:block;width:100%;box-sizing:border-box;padding:12px;border:1px solid #c6ddd3;border-radius:9px"></label><button style="background:#14574b;color:white;padding:13px;border:0;border-radius:9px;cursor:pointer">Entrar no sistema</button><p role="alert" id="adtis-login-error" style="color:#9a2e2e;margin:0"></p><p role="status" id="adtis-login-guidance" hidden style="color:#4a625d;margin:0"></p></form><nav style="display:flex;flex-wrap:wrap;gap:16px;margin-top:16px"><a style="color:#14574b" href="/pages/acesso.html?mode=register">Solicitar cadastro</a><a style="color:#14574b" href="/pages/acesso.html?mode=recovery">Esqueci minha senha</a></nav>':'')+'</div>';
+ signIn?'<form id="adtis-live-login" style="display:grid;gap:12px;margin-top:20px"><label>Identidade institucional<span style="display:flex;align-items:center;border:1px solid #c6ddd3;border-radius:9px;min-width:0"><input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" aria-label="Identidade institucional" required style="display:block;min-width:0;flex:1;width:0;box-sizing:border-box;padding:12px;border:0;border-radius:9px"><span id="adtis-login-domain" aria-hidden="true" style="padding-right:12px;white-space:nowrap;color:#14574b">@adtis.org.br</span></span></label><label style="display:flex;gap:8px;align-items:center"><input name="legacy" type="checkbox">Usar identificação de uma conta anterior</label><label>Senha<input type="password" name="password" autocomplete="current-password" required style="display:block;width:100%;box-sizing:border-box;padding:12px;border:1px solid #c6ddd3;border-radius:9px"></label><button style="background:#14574b;color:white;padding:13px;border:0;border-radius:9px;cursor:pointer">Entrar no sistema</button><p role="alert" id="adtis-login-error" style="color:#9a2e2e;margin:0"></p><p role="status" id="adtis-login-guidance" hidden style="color:#4a625d;margin:0"></p></form><nav style="display:flex;flex-wrap:wrap;gap:16px;margin-top:16px"><a style="color:#14574b" href="/pages/acesso.html?mode=register">Solicitar cadastro</a><a style="color:#14574b" href="/pages/acesso.html?mode=recovery">Esqueci minha senha</a></nav>':'')+'</div>';
  if(signIn){
   const accounts=accountEntry('Contas neste navegador',accountManager);
   accounts.style.marginTop='16px';el.firstElementChild.append(accounts);
-  el.querySelector('form').onsubmit=async e=>{
+  const loginForm=el.querySelector('form'),domain=el.querySelector('#adtis-login-domain');
+  loginForm.legacy.onchange=()=>{domain.hidden=loginForm.legacy.checked;};
+  loginForm.username.oninput=()=>{const match=loginForm.username.value.trim().match(/^([^@]+)@adtis\.org\.br$/i);if(match&&!loginForm.legacy.checked)loginForm.username.value=match[1].toLowerCase();domain.hidden=loginForm.legacy.checked||loginForm.username.value.includes('@')||loginForm.username.value==='lsnADMIN';};
+  loginForm.onsubmit=async e=>{
    e.preventDefault();const form=e.currentTarget;
    const button=form.querySelector('button'),error=form.querySelector('#adtis-login-error');
    if(button.disabled)return;
    const guidance=form.querySelector('#adtis-login-guidance');
    button.disabled=true;error.textContent='';guidance.hidden=true;guidance.textContent='';
    try {
+    const {loginIdentity}=await import('../access/login-identity.js');
     const slot=crypto.randomUUID().replace(/-/g,'');
-    await request('/api/auth/login',{method:'POST',headers:{'X-ADTIS-Account':slot},body:{username:form.username.value,password:form.password.value}});
+    await request('/api/auth/login',{method:'POST',headers:{'X-ADTIS-Account':slot},body:{username:loginIdentity(form.username.value,form.legacy.checked),password:form.password.value}});
     persistAccountSlot(slot);
     location.reload();
    } catch(ex){
@@ -2869,7 +2873,7 @@ async function start(reload){
   if(section==='people'&&live){identityCompanies=[];identityInvitations=[];identityInvitationAccess=false;applyPeople({items:[]},null,null,null);}
   if(e.status===401){
    window.ADTIS_BRIDGE_STATUS='login';
-   veil('Identifique-se',root?'Entre com a sua conta autorizada para acessar dados reais.':'Entre pela página principal do ADTIS 2.0.',root);
+   veil('Entrar no ADTIS',root?'Entre com a sua conta autorizada para acessar dados reais.':'Entre pela página principal do ADTIS 2.0.',root);
   } else if(e.status===404 && !live && (page==='/'||section!=='unknown')) {
    // Only the independent static review server returns 404 for /api/session.
    if(root){await window.adtisShellReady;window.adtisRevalidateNavigation?.();}

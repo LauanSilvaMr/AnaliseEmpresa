@@ -189,8 +189,11 @@ try {
   await access.goto(ctx.origin+'/pages/acesso.html?mode=register');
   await access.locator('[name=name]').fill('Cadastro sintético de navegador');
   await access.locator('[name=email]').fill(email);
-  await access.getByRole('button',{name:'Solicitar cadastro'}).click();
-  await access.waitForFunction(()=>document.body.dataset.accessStage==='complete');
+  await access.getByLabel('Telefone',{exact:true}).fill('85999990000');
+  await access.getByLabel('Instituição ou organização',{exact:true}).fill('Instituição sintética');
+  await access.getByLabel('Finalidade da solicitação',{exact:true}).fill('Homologação de cadastro');
+  await access.getByRole('button',{name:'Continuar para verificação'}).click();
+  await access.waitForFunction(()=>document.body.dataset.accessStage==='email');
   const row=(await ctx.root.query("SELECT a.digest,s.ciphertext,s.verification_ciphertext FROM identity.access_token a JOIN identity.delivery_secret s ON s.digest=a.digest WHERE a.login=$1",[email])).rows[0];
   assert.ok(row,'registro real na fila isolada');
   const code=revealVerificationCode({digest:row.digest,verificationCiphertext:row.verification_ciphertext},process.env.ADTIS_DELIVERY_KEY);
@@ -205,6 +208,8 @@ try {
   await access.waitForFunction(()=>document.body.dataset.accessStage==='password');
   await access.locator('[name=password]').fill('Synthetic-browser-password-8491');
   await access.locator('[name=passwordConfirmation]').fill('Synthetic-browser-password-8491');
+  await access.getByLabel('Aceito os termos de uso',{exact:true}).check();
+  await access.getByLabel('Li a política de privacidade',{exact:true}).check();
   await access.getByRole('button',{name:'Confirmar senha'}).click();
   await access.waitForFunction(()=>document.body.dataset.accessStage==='complete');
   assert.match(await access.locator('#detail').innerText(),/aprovação administrativa/);

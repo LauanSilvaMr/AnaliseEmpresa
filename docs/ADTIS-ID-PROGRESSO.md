@@ -10,6 +10,7 @@ Base: `a0afd4edfb606d93e0817035be6ab33d2878c3a6`, branch `feat/adtis-v2-function
 | ID-04 | Resend / 03 | Remetente institucional não autorizado | Domínio adtis.com.br com status not_started | Administrador deve validar DNS informados pelo Resend | Plugin Resend: leitura do domínio e registros | Bloqueado | — |
 | ID-05 | Webhook / 03,25 | Segredo HTTP ausente localmente | RESEND_WEBHOOK_SECRET não configurado | Teste isolado; endpoint HTTPS institucional depende de infraestrutura | Preflight: NOT_CONFIGURED | Bloqueado operacionalmente | — |
 | ID-06 | Fila / 03,27 | Categoria do worker não persiste no banco | settle_delivery grava DELIVERY_FAILED | Migração 068; categorias sanitizadas, janela de idempotência, falhas permanentes e monitoramento | 313 testes principais; integração com 403/429, Retry-After, quarentena SMTP após crash e novo horizonte por reenvio | Aprovado no escopo local | Este commit |
+| ID-09 | Login / 05,29 | Identificação genérica sem sufixo institucional | Formulário anterior | Identidade local/completa, sufixo fixo e acesso legado explícito; recuperação usa a mesma normalização | 315/315 testes; sete cenários de acesso com PostgreSQL e Chromium | Implementado no escopo de login/recuperação; primeiro acesso/MFA pendentes | Este commit |
 | ID-07 | MFA / 05,28 | TOTP não identificado na arquitetura | Ausência de subsistema MFA confirmado | Evolução do controle atual e recuperação privilegiada | A implementar | Pendente | — |
 | ID-08 | Homologação / 33,35 | Demais jornadas precisam nova execução | Evidência histórica | Regressão descartável e navegador | Em execução incremental | Em teste | — |
 
@@ -74,3 +75,11 @@ Revisão independente identificou o intervalo entre aceite SMTP e crash, além d
 313/313 testes principais nesta revisão; testes de diagnóstico/SMTP focados aprovados. DISEC Python 8/8, portfólio 19/19 e Filho Python 7/7 aprovados. A suíte de UI integral continua em execução. Modelos privados de ambiente separados para worker e webhook HTTP foram adicionados, sem credenciais. Worker de produção recusa remetente fora de adtis.com.br; isso não afirma que o domínio foi verificado. .env.local não alterado.
 
 Este avanço executa a tarefa de fila antes da reformulação de login/MFA, porque a falha de diagnóstico persistente foi comprovada e sua correção é independente desses contratos. Login/MFA continuam pendentes, sem aprovação presumida.
+
+## Avanço 04 — login institucional e compatibilidade
+
+Tela inicial com “Entrar no ADTIS”, identidade institucional e sufixo fixo. Nome local e endereço institucional completo são aceitos; colagem completa normaliza o campo. Contas anteriores têm opção explícita de identificação legada, e lsnADMIN continua utilizando o identificador original. E-mails legados completos também preservam o identificador. Nenhuma credencial é preenchida automaticamente. A recuperação reaproveita a mesma normalização e mantém a resposta genérica e a proteção da conta original.
+
+A política canônica permanece em shared/institutional-identity.mjs; o build gera a cópia pública sem segredos usada pelo formulário, preservando a independência do backend e o empacotamento Docker. Nenhuma mudança nos cookies, na seleção de sessões por conta ou na autorização de módulos.
+
+Testes RED de módulo ausente e GREEN dos dois cenários novos; 315/315 testes principais. `test:access:isolated`: sete cenários aprovados no Chromium, com login por nome local, recuperação sem dados privados, dupla submissão, carregamento tardio, permissões limitadas, logout e revogação imediata. A regressão ampla de UI encontrou seletores antigos de cadastro; as fixtures foram atualizadas para perfil obrigatório e consentimento, sem relaxar proteções. Reexecução ampla permanece pendente. Este avanço não conclui primeiro acesso com MFA nem todo o ciclo de recuperação privilegiada.

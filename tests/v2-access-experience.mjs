@@ -21,7 +21,7 @@ async function principal(role,actions){
 }
 const pass=id=>{results.push({id,result:"PASS"});console.log("PASS",id);};
 const loginForm = page => page.locator("#adtis-live-login");
-const username = page => loginForm(page).getByLabel("Usuário ou e-mail", { exact: true });
+const username = page => loginForm(page).getByLabel("Identidade institucional", { exact: true });
 const secret = page => loginForm(page).getByLabel("Senha", { exact: true });
 const people = page => page.frameLocator("#adtis-superadmin-frame");
 const session = page => page.evaluate(() => window.adtisApiReal.request("/api/session"));
@@ -58,7 +58,7 @@ try {
   await page.getByRole("link", { name: "Esqueci minha senha", exact: true }).click();
   await page.waitForURL("**/pages/acesso.html?mode=recovery");
   await page.getByRole("heading", { name: "Recupere seu acesso", exact: true }).waitFor();
-  assert.equal(await page.getByLabel("E-mail", { exact: true }).inputValue(), "");
+  assert.equal(await page.getByLabel("Identidade de acesso ou e-mail legado", { exact: true }).inputValue(), "");
   await page.getByRole("link", { name: "Voltar ao acesso principal", exact: true }).click();
   await username(page).waitFor();
   pass("LOGIN_AND_RECOVERY_START_WITHOUT_PROTECTED_ACCOUNT_PREFILL");
@@ -168,7 +168,7 @@ try {
   await page.getByRole("button", { name: "Sair", exact: true }).click();
   await username(page).waitFor();
   ctx.tick();
-  await login(page, analyst.login);
+  await login(page, analyst.login.split("@")[0]);
   await enterInternal(page);
   await page.getByRole("link", { name: "Acompanhamento Empresarial 360°", exact: true }).waitFor();
   for (const title of ["Agenda e Documentos", "Central de Análise", "Gestão de Pessoas", "Ranking Geral · Diagnóstico 360", "Relatórios"]) {
