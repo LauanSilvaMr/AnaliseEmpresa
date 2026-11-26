@@ -22,16 +22,17 @@ if(typeof document!=='undefined'){
  let link=parseAccessLink(location.hash);
  const hadHash=Boolean(location.hash);
  let token=link?.token||null,info=null,busy=false;
- const purpose=link?.purpose;link=null;
+ let purpose=link?.purpose;link=null;
+ let registration=null,countdown=null;
  const mode=new URLSearchParams(location.search).get('mode');
  if(hadHash)history.replaceState(null,'',location.pathname);
  async function post(path,body){
   const response=await fetch('/api/identity/'+path,{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const value=await response.json().catch(()=>null);
-  if(!response.ok||!value)throw Error(value?.message||'Não foi possível concluir a solicitação. Tente novamente.');
+  if(!response.ok||!value){const problem=Error(value?.message||value?.detail||'Não foi possível concluir a solicitação. Tente novamente.');problem.code=value?.code;throw problem;}
   return value;
  }
- function page(heading,description){title.textContent=heading;detail.textContent=description;content.replaceChildren();error.textContent='';document.body.dataset.accessStage='';}
+ function page(heading,description){clearInterval(countdown);title.textContent=heading;detail.textContent=description;content.replaceChildren();error.textContent='';document.body.dataset.accessStage='';}
  function field(form,label,name,type='text',attrs={}){
   const wrapper=document.createElement('label');wrapper.textContent=label;
   const input=document.createElement('input');input.type=type;input.name=name;input.required=true;
@@ -42,7 +43,7 @@ if(typeof document!=='undefined'){
   const f=document.createElement('form'),b=document.createElement('button');b.type='submit';b.textContent=action;
   f.addEventListener('submit',async e=>{
    e.preventDefault();if(busy)return;busy=true;b.disabled=true;error.textContent='';
-   try{await submit(Object.fromEntries(new FormData(f)));}catch(e){error.textContent=e.message||'Falha na comunicação. Tente novamente.';}finally{busy=false;b.disabled=false;}
+   try{await submit(Object.fromEntries(new FormData(f)));}catch(e){if(e.code==='EMAIL_VERIFICATION_REQUIRED'&&token)await refresh();error.textContent=e.message||'Falha na comunicação. Tente novamente.';}finally{busy=false;b.disabled=false;}
   });
   content.append(f);return{f,finish(){f.append(b);}};
  }
@@ -63,9 +64,9 @@ if(typeof document!=='undefined'){
  function renderStage(){
   const step=accessStage(info);
   if(step==='email'){
-   page('Confirme seu e-mail','Informe o endereço usado na solicitação e o código de oito dígitos recebido. Confira também a pasta de spam. Se o código expirou, solicite um novo link ao responsável.');
-   const {f,finish}=form('Verificar código',async data=>{await post('verify-email',{token,email:data.email.trim(),code:data.code});await refresh();});
-   field(f,'E-mail','email','email',{maxlength:'100',autocomplete:'email'});
+   page('Confirme seu e-mail',registration?'Se a solicitação puder ser processada, o código será encaminhado para '+registration.email+'. Digite os oito dígitos aqui. A verificação não concede acesso ao sistema.':'Informe o endereço usado na solicitação e o código de oito dígitos recebido. Confira também a pasta de spam.');
+   const {f,finish}=form('Verificar código',async data=>{await post('verify-email',{token,email:registration?.email||data.email.trim(),code:data.code});await refresh();});
+   if(!registration)field(f,'E-mail','email','email',{maxlength:'100',autocomplete:'email'});
    const code=field(f,'Código de verificação','code','text',{inputmode:'numeric',autocomplete:'one-time-code',pattern:'[0-9]{8}',minlength:'8',maxlength:'8'});
    code.addEventListener('paste',event=>{
     const pasted=event.clipboardData?.getData('text').trim().replace(/[\s-]+/g,'');
@@ -74,6 +75,14 @@ if(typeof document!=='undefined'){
     code.value=pasted;
    });
    finish();
+   if(registration){
+    const status=document.createElement('p');status.className='otp-validity';status.setAttribute('role','timer');status.setAttribute('aria-live','off');
+    const resend=document.createElement('button');resend.type='button';resend.className='secondary';resend.textContent='Reenviar código';
+    const update=()=>{const left=Math.max(0,Math.ceil((registration.expiresAt-Date.now())/1000)),wait=Math.max(0,Math.ceil((registration.resendAt-Date.now())/1000));status.textContent=left?'Código válido por até '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+'. Reenvio '+(wait?'em '+wait+' segundos.':'disponível.'):'Prazo encerrado. Solicite o reenvio do código.';resend.disabled=busy||wait>0;};
+    resend.onclick=async()=>{if(busy)return;busy=true;resend.disabled=true;error.textContent='';try{const result=await post('registration/resend',{token});registration.expiresAt=Date.now()+result.expiresInSeconds*1000;registration.resendAt=Date.now()+result.resendAfterSeconds*1000;code.value='';code.focus();}catch(e){error.textContent=e.message;}finally{busy=false;update();}};
+    const correct=document.createElement('button');correct.type='button';correct.className='secondary';correct.textContent='Corrigir identidade';correct.onclick=()=>{token=null;info=null;requestForm();};
+    content.append(status,resend,correct);update();countdown=setInterval(update,1000);
+   }
   }else if(step==='phrase'){
    page('Confirme a palavra-chave','Use a palavra-chave de ativação informada pelo responsável autorizado.');
    const {f,finish}=form('Confirmar palavra-chave',async data=>{await post('verify-phrase',{token,phrase:data.phrase});await refresh();});
@@ -86,26 +95,56 @@ if(typeof document!=='undefined'){
     const body={token,password:data.password};
     if(!existing)body.passwordConfirmation=data.passwordConfirmation;
     if(data.name)body.name=data.name.trim();
+    if(info.requiresConsent){body.termsAccepted=data.termsAccepted==='on';body.privacyAcknowledged=data.privacyAcknowledged==='on';}
     const result=await post('accept',body);
-    success('Solicitação concluída',activationMessage(result.activationStatus));
+    success('Solicitação concluída',activationMessage(result.activationStatus)+(result.protocol?' Protocolo: '+result.protocol+'.':''));
    });
    if(!existing&&info.purpose==='INVITE'){const n=field(f,'Nome completo','name','text',{maxlength:'100',autocomplete:'name'});n.value=info.fullName||'';}
    field(f,existing?'Senha atual':'Nova senha','password','password',{autocomplete:existing?'current-password':'new-password',...(!existing?{minlength:'12'}:{}),maxlength:'1024'});
-   if(!existing)field(f,'Confirme a nova senha','passwordConfirmation','password',{autocomplete:'new-password',minlength:'12',maxlength:'1024'});finish();
+   if(!existing)field(f,'Confirme a nova senha','passwordConfirmation','password',{autocomplete:'new-password',minlength:'12',maxlength:'1024'});
+   if(info.requiresConsent){
+    const policies=document.createElement('details'),summary=document.createElement('summary'),copy=document.createElement('p');
+    summary.textContent='Termos de uso e política de privacidade';
+    copy.textContent='Versão 26/11/2026. O acesso é pessoal, condicionado à aprovação e às permissões concedidas. Proteja suas credenciais e utilize os dados somente nas finalidades autorizadas. Nome, identidade, telefone, organização, finalidade e eventos de segurança são registrados para verificar a identidade, analisar o acesso e manter a auditoria institucional. A solicitação não cria uma caixa de e-mail. Para exercer direitos sobre seus dados ou esclarecer as regras de retenção, procure o responsável institucional antes de continuar.';
+    policies.append(summary,copy);f.append(policies);
+    field(f,'Aceito os termos de uso','termsAccepted','checkbox');
+    field(f,'Li a política de privacidade','privacyAcknowledged','checkbox');
+   }
+   finish();
   }
   document.body.dataset.accessStage=step;
  }
  function requestForm(){
   const register=mode==='register';
-  page(register?'Solicite seu cadastro':'Recupere seu acesso',register?'O cadastro exige confirmação por e-mail e análise administrativa.':'Informe o e-mail vinculado à conta. Por segurança, não confirmamos se o endereço está cadastrado.');
-  const {f,finish}=form(register?'Solicitar cadastro':'Solicitar recuperação',async data=>{
-   const result=await post(register?'register':'recovery',register?{email:data.email,name:data.name}:{login:data.email});
-   if(result.queued!==true)throw Error('O servidor não confirmou a solicitação.');
-   success('Solicitação recebida','Se a solicitação puder ser processada, o e-mail será encaminhado pela fila de entrega. Isso não confirma o recebimento. Verifique sua caixa de entrada.');
+  page(register?'Solicite acesso institucional':'Recupere seu acesso',register?'ADTIS ID · Identificação, verificação de e-mail e análise administrativa. Você precisa de uma caixa @adtis.org.br já provisionada. Se ainda não possui uma, solicite ao responsável institucional.':'Informe a identidade vinculada à conta. Por segurança, não confirmamos se o endereço está cadastrado.');
+  const {f,finish}=form(register?'Continuar para verificação':'Solicitar recuperação',async data=>{
+   if(register){
+    const email=data.email.trim().toLowerCase()+'@adtis.org.br';
+    const result=await post('registration/start',{email,name:data.name,phone:data.phone,organization:data.organization,purpose:data.purpose});
+    if(result.queued!==true||!result.continuationToken)throw Error('O servidor não confirmou a solicitação.');
+    token=result.continuationToken;purpose='INVITE';registration={...data,email,expiresAt:Date.now()+result.expiresInSeconds*1000,resendAt:Date.now()+result.resendAfterSeconds*1000};
+    info={purpose:'INVITE',requiresEmailVerification:true,emailVerified:false,requiresConsent:true};renderStage();
+   }else{
+    const result=await post('recovery',{login:data.email});
+    if(result.queued!==true)throw Error('O servidor não confirmou a solicitação.');
+    success('Solicitação recebida','Se a solicitação puder ser processada, o e-mail será encaminhado pela fila de entrega. Isso não confirma o recebimento. Verifique sua caixa de entrada.');
+   }
   });
-  if(register)field(f,'Nome completo','name','text',{maxlength:'100',autocomplete:'name'});
-  field(f,'E-mail','email','email',{maxlength:'100',autocomplete:'email'});finish();document.body.dataset.accessStage=register?'register':'recovery';
+  if(register){
+   const name=field(f,'Nome completo','name','text',{maxlength:'100',autocomplete:'name'});name.value=registration?.name||'';
+   const input=field(f,'Identidade institucional','email','text',{maxlength:'77',autocomplete:'username',autocapitalize:'none',spellcheck:'false',pattern:'[A-Za-z0-9]+(?:[.][A-Za-z0-9]+)*',minlength:'3','aria-describedby':'identity-help','aria-label':'Identidade institucional'});
+   const group=document.createElement('span');group.className='institutional-field';input.replaceWith(group);group.append(input);
+   const suffix=document.createElement('span');suffix.textContent='@adtis.org.br';suffix.setAttribute('aria-hidden','true');group.append(suffix);
+   input.value=(registration?.email||'').split('@')[0];
+   input.addEventListener('input',()=>{const match=input.value.trim().match(/^([^@]+)@adtis\.org\.br$/i);if(match)input.value=match[1].toLowerCase();input.setCustomValidity(input.value.includes('@')?'Use somente a identidade @adtis.org.br.':'');});
+   const hint=document.createElement('small');hint.id='identity-help';hint.textContent='Use letras sem acentos, números e pontos. Você também pode colar o endereço institucional completo.';f.append(hint);
+   field(f,'Telefone','phone','tel',{maxlength:'30',minlength:'8',autocomplete:'tel'}).value=registration?.phone||'';
+   field(f,'Instituição ou organização','organization','text',{maxlength:'150',minlength:'2',autocomplete:'organization'}).value=registration?.organization||'';
+   field(f,'Finalidade da solicitação','purpose','text',{maxlength:'500',minlength:'8'}).value=registration?.purpose||'';
+  }else field(f,'Identidade de acesso ou e-mail legado','email','text',{maxlength:'100',autocomplete:'username'});
+  finish();document.body.dataset.accessStage=register?'register':'recovery';
  }
+
  if(token)refresh();
  else if(hadHash)page('Link inválido','Abra novamente o link completo recebido por e-mail ou solicite um novo acesso.');
  else if(['register','recovery'].includes(mode))requestForm();

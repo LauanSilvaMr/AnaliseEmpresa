@@ -34,6 +34,8 @@ const raw = async (
   path,
   { cookie = "", slot, body, expected = 200, key = randomUUID() } = {},
 ) => {
+  if(path==="/identity/register") body={phone:"85999990000",organization:"Instituição sintética",purpose:"Homologação de cadastro",...body};
+  if(path==="/identity/accept") body={termsAccepted:true,privacyAcknowledged:true,...body};
   const response = await fetch(ctx.origin + "/api" + path, {
     method: body === undefined ? "GET" : "POST",
     headers: {
@@ -518,7 +520,7 @@ try {
   pass("BROWSER_MULTIPLE_CONTEXTS_KEEP_SERVER_SELECTED_ENVIRONMENT_AND_ISOLATED_ADMIN_TAB");
   await limitedPage.close();
   captureBrowser = undefined;
-  // Registration UI sends only name/email; the root sees the pending request and approves it.
+  // Integrated registration verifies the code on the same page before administrative review.
   const signup = await context.newPage(),
     secondEmail = "signup." + randomUUID().replaceAll("-", "") + "@adtis.org.br";
   await signup.goto(ctx.origin);
@@ -528,12 +530,15 @@ try {
   await signup
     .getByLabel("Nome completo", { exact: true })
     .fill("Segundo cadastro supervisionado");
-  await signup.getByLabel("E-mail", { exact: true }).fill(secondEmail);
+  await signup.getByLabel("Identidade institucional", { exact: true }).fill(secondEmail);
+  await signup.getByLabel("Telefone",{exact:true}).fill("85999990000");
+  await signup.getByLabel("Instituição ou organização",{exact:true}).fill("Instituição de teste");
+  await signup.getByLabel("Finalidade da solicitação",{exact:true}).fill("Homologação de acesso institucional");
   await signup
-    .getByRole("button", { name: "Solicitar cadastro", exact: true })
+    .getByRole("button", { name: "Continuar para verificação", exact: true })
     .click();
   await signup
-    .getByRole("heading", { name: "Solicitação recebida", exact: true })
+    .getByRole("heading", { name: "Confirme seu e-mail", exact: true })
     .waitFor();
   await rootPage.getByRole("link", { name: "Gestão de Pessoas", exact: true }).click();
   await peopleFrame.getByRole("tab", { name: /Solicitações/ }).click();
@@ -555,12 +560,13 @@ try {
   await deliver();
   const message = messages.find((m) => m.to === secondEmail);
   assert.ok(message);
-  await signup.goto(message.url);
-  await signup.getByLabel("E-mail", { exact: true }).fill(secondEmail);
+  assert.equal(new URL(signup.url()).pathname,"/pages/acesso.html");
   await signup.getByLabel("Código de verificação", { exact: true }).fill(secondCode);
   await signup.getByRole("button", { name: "Verificar código", exact: true }).click();
   await signup.getByLabel("Nova senha", { exact: true }).fill(password);
   await signup.getByLabel("Confirme a nova senha", { exact: true }).fill(password);
+  await signup.getByLabel("Aceito os termos de uso",{exact:true}).check();
+  await signup.getByLabel("Li a política de privacidade",{exact:true}).check();
   await signup.getByRole("button", { name: "Confirmar senha", exact: true }).click();
   await signup.getByRole("heading", { name: "Solicitação concluída", exact: true }).waitFor();
   await signup.getByText("Aguarde a aprovação administrativa", { exact: false }).waitFor();

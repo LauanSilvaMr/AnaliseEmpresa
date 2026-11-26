@@ -48,7 +48,10 @@
     "email:preflight": "node scripts/email-preflight.mjs",
     "test:email:preflight": "node --test tests/email-preflight.test.mjs tests/email-preflight-ui.test.mjs tests/email-tls-preflight.test.mjs",
     "test:disec:portfolio": "node --test tests/disec-portfolio-impact.test.mjs tests/disec-portfolio-api.test.mjs tests/disec-portfolio-ui.test.mjs tests/disec-semantic-scope.test.mjs",
-    "audit:phase01": "node scripts/audit-local-state.mjs"
+    "audit:phase01": "node scripts/audit-local-state.mjs",
+    "test:identity:isolated": "node scripts/test-v2-disposable.mjs --identity-only",
+    "test:registration:inline:isolated": "node scripts/test-v2-disposable.mjs --inline-registration-only",
+    "test:registration:safety:isolated": "node scripts/test-v2-disposable.mjs --registration-safety-only"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

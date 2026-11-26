@@ -4,6 +4,7 @@ import { pool, transaction, shape } from "./repository.mjs";
 import { hashPassword, verifyPassword } from "./password.mjs";
 import {
   accessSecret,
+  protectAccessToken,
   emailVerificationCode,
   emailVerificationVerifier,
   sealVerificationCode,
@@ -190,26 +191,49 @@ export async function handleAccess({
 }) {
   if (process.env.ADTIS_V2_ENABLED !== "true" || req.method !== "POST")
     return false;
-  if (path === "/api/identity/register") {
+  if (path === "/api/identity/registration/start") {
     const b = await bodyOf(req);
-    shape(b, ["email", "name"]);
+    shape(b, ["email", "name", "phone", "organization", "purpose"]);
     const email = normalizeInstitutionalIdentity(b.email);
     const name = typeof b.name === "string" ? b.name.trim() : "";
-    insist(email && name.length > 0 && name.length <= 100,
-      422, "INVALID_REGISTRATION", "Informe seu nome e uma identidade válida @adtis.org.br.");
-    const deliveryKey = key();
-    const secret = accessSecret("INVITE", deliveryKey);
-    const code = emailVerificationCode();
-    const verifier = emailVerificationVerifier(
-      { code, digest: secret.digest, login: email }, deliveryKey);
-    const ciphertext = sealVerificationCode(code, secret.digest, deliveryKey);
-    const deliveryDedupe = randomBytes(32).toString("hex");
-    await pool.query("SELECT identity.request_verified_registration($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)", [
+    insist(email && name.length > 0 && name.length <= 100 &&
+      typeof b.phone === "string" && b.phone.trim().length >= 8 && b.phone.length <= 30 &&
+      typeof b.organization === "string" && b.organization.trim().length >= 2 && b.organization.length <= 150 &&
+      typeof b.purpose === "string" && b.purpose.trim().length >= 8 && b.purpose.length <= 500,
+      422, "INVALID_REGISTRATION", "Confira sua identidade institucional e os dados da solicitação.");
+    const deliveryKey = key(), secret = accessSecret("INVITE", deliveryKey), code = emailVerificationCode();
+    await pool.query("SELECT identity.start_inline_registration($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)", [
       email, name, secret.digest, secret.ciphertext, "env-v1",
-      verifier, ciphertext, deliveryDedupe, verificationTtl(), requestId,
+      emailVerificationVerifier({code, digest: secret.digest, login: email}, deliveryKey),
+      sealVerificationCode(code, secret.digest, deliveryKey), randomBytes(32).toString("hex"), verificationTtl(),
+      {phone: b.phone.trim(), organization: b.organization.trim(), purpose: b.purpose.trim()}, requestId,
     ]);
-    reply(res, 202, { queued: true });
+    reply(res, 202, {queued: true, continuationToken: secret.token, expiresInSeconds: verificationTtl()*60, resendAfterSeconds: 60});
     return true;
+  }
+  if (path === "/api/identity/registration/resend") {
+    const b = await bodyOf(req);
+    shape(b, ["token"]);
+    const digest = tokenDigest(b.token), deliveryKey = key();
+    const info = (await pool.query("SELECT identity.access_info($1) data", [digest])).rows[0].data;
+    const code = emailVerificationCode(), secret = protectAccessToken("INVITE", b.token, deliveryKey);
+    try {
+      await pool.query("SELECT identity.resend_registration($1,$2,$3,$4,$5,$6,$7)", [
+        digest, secret.ciphertext, emailVerificationVerifier({code, digest, login: info.login}, deliveryKey),
+        sealVerificationCode(code, digest, deliveryKey), randomBytes(32).toString("hex"), verificationTtl(), requestId,
+      ]);
+    } catch (error) {
+      insist(error.message !== "REGISTRATION_RESEND_WAIT", 429, "REGISTRATION_RESEND_WAIT", "Aguarde o intervalo de reenvio. São permitidos até três reenvios.");
+      throw error;
+    }
+    reply(res, 202, {queued: true, expiresInSeconds: verificationTtl()*60, resendAfterSeconds: 60});
+    return true;
+  }
+  if (path === "/api/identity/register") {
+    // Compatibility URL uses the same required profile and transactional start contract.
+    const originalReply = reply;
+    return handleAccess({path:"/api/identity/registration/start", req, res, bodyOf, requestId, authQuery,
+      reply: (response, status, data) => originalReply(response, status, status===202 ? {queued:true} : data)});
   }
   if (path === "/api/identity/recovery") {
     const b = await bodyOf(req);
@@ -242,8 +266,9 @@ export async function handleAccess({
       emailVerified: info.emailVerified === true,
       requiresActivationPhrase: info.requiresActivationPhrase === true,
       activationPhraseVerified: info.activationPhraseVerified === true,
-      existingCredential: info.existingCredential === true,
-      fullName: info.fullName || "",
+      existingCredential: info.selfRegistration && !info.emailVerified ? false : info.existingCredential === true,
+      fullName: info.selfRegistration && !info.emailVerified ? "" : info.fullName || "",
+      requiresConsent: info.selfRegistration === true,
     });
     return true;
   }
@@ -272,11 +297,11 @@ export async function handleAccess({
     ).rows[0].data;
     insist(
       result.verified === true,
-      result.reason === "ATTEMPTS_EXHAUSTED" ? 429 : 422,
-      result.reason === "ATTEMPTS_EXHAUSTED" ? "VERIFICATION_ATTEMPTS_EXHAUSTED" : "INVALID_EMAIL_VERIFICATION",
-      result.reason === "ATTEMPTS_EXHAUSTED"
+      !result.publicRegistration && result.reason === "ATTEMPTS_EXHAUSTED" ? 429 : 422,
+      !result.publicRegistration && result.reason === "ATTEMPTS_EXHAUSTED" ? "VERIFICATION_ATTEMPTS_EXHAUSTED" : "INVALID_EMAIL_VERIFICATION",
+      !result.publicRegistration && result.reason === "ATTEMPTS_EXHAUSTED"
         ? "Limite de tentativas atingido. Solicite um novo convite."
-        : "E-mail ou código inválido ou expirado.",
+        : "E-mail ou código inválido, expirado ou limite atingido. Solicite um novo código se necessário.",
     );
     reply(res, 200, { verified: true });
     return true;
@@ -345,7 +370,7 @@ export async function handleAccess({
   }
   if (path === "/api/identity/accept") {
     const b = await bodyOf(req);
-    shape(b, ["token", "password", "passwordConfirmation", "name"]);
+    shape(b, ["token", "password", "passwordConfirmation", "name", "termsAccepted", "privacyAcknowledged"]);
     const digest = tokenDigest(b.token);
     const info = (
       await pool.query("SELECT identity.access_info($1) data", [digest])
@@ -363,6 +388,8 @@ export async function handleAccess({
       "ACTIVATION_PHRASE_REQUIRED",
       "Confirme a palavra-chave antes de ativar a conta.",
     );
+    if (info.selfRegistration) insist(b.termsAccepted === true && b.privacyAcknowledged === true,
+      422, "REGISTRATION_CONSENT_REQUIRED", "Leia e confirme os termos de uso e a política de privacidade.");
     let expected = null,
       newHash = null;
     if (info.purpose === "INVITE" && info.existingCredential) {
@@ -396,11 +423,13 @@ export async function handleAccess({
         );
       }
     }
-    const result = await pool.query(
-      "SELECT identity.accept_access($1,$2,$3,$4,$5) id",
-      [digest, newHash, expected, b.name || info.fullName || "Conta ADTIS", requestId],
-    );
-    reply(res, 201, { id: result.rows[0].id, login: info.login, loginRequired: true, activationStatus: info.purpose === "RECOVERY" ? "PASSWORD_UPDATED" : info.approvalRequired ? "PENDING_APPROVAL" : info.accessStartsAt && new Date(info.accessStartsAt) > new Date() ? "WAITING_START" : "ACTIVE", publicationSlug: info.publicationSlug });
+    const result = info.selfRegistration
+      ? await pool.query("SELECT identity.complete_registration($1,$2,$3,$4,$5,$6) data",
+        [digest, newHash, b.name || info.fullName || "Conta ADTIS", b.termsAccepted, b.privacyAcknowledged, requestId])
+      : await pool.query("SELECT identity.accept_access($1,$2,$3,$4,$5) id",
+        [digest, newHash, expected, b.name || info.fullName || "Conta ADTIS", requestId]);
+    const completed = info.selfRegistration ? result.rows[0].data : result.rows[0];
+    reply(res, 201, { id: completed.id, ...(completed.protocol ? {protocol: completed.protocol} : {}), login: info.login, loginRequired: true, activationStatus: info.purpose === "RECOVERY" ? "PASSWORD_UPDATED" : info.approvalRequired ? "PENDING_APPROVAL" : info.accessStartsAt && new Date(info.accessStartsAt) > new Date() ? "WAITING_START" : "ACTIVE", publicationSlug: info.publicationSlug });
     return true;
   }
   return false;

@@ -4,10 +4,10 @@ import { testRuntime } from './v2-test-runtime.mjs';
 const ctx = await testRuntime(process.argv[2]);
 try {
   for (const email of ['joao@gmail.com','joao@adtis.com.br','joao@adtis.org.br.exemplo.com','joao@falsoadtis.org.br','joao@teste.adtis.org.br','joão.silva@adtis.org.br','admin@adtis.org.br']) {
-    await ctx.request('/identity/register',{method:'POST',body:{email,name:'Teste institucional'},expected:422});
+    await ctx.request('/identity/register',{method:'POST',body:{email,name:'Teste institucional',phone:'85999990000',organization:'Instituição sintética',purpose:'Homologação institucional'},expected:422});
   }
   const email = 'identity.'+randomBytes(8).toString('hex')+'@adtis.org.br';
-  const responses = await Promise.all(Array.from({length:6},()=>ctx.request('/identity/register',{method:'POST',body:{email:email.toUpperCase(),name:'Teste institucional'},expected:202})));
+  const responses = await Promise.all(Array.from({length:6},()=>ctx.request('/identity/register',{method:'POST',body:{email:email.toUpperCase(),name:'Teste institucional',phone:'85999990000',organization:'Instituição sintética',purpose:'Homologação institucional'},expected:202})));
   for (const r of responses) assert.deepEqual(r.json,responses[0].json);
   const registrations = (await ctx.root.query('SELECT count(*)::int n FROM identity.registration WHERE login=$1',[email])).rows[0].n;
   assert.equal(registrations,1,'Concurrent requests must have one registration');

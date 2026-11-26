@@ -187,6 +187,7 @@ export function createApp({
     insist(rows[0].enabled === true, 503, "INTEGRATION_PAUSED", "Esta consulta foi pausada na Administração Avançada.");
   };
   const limits = createRequestLimiter({clock:now});
+  const identityLimits = createRequestLimiter({clock:now, maxRequests:20});
   const operations = createOperationalMonitor({ clock: now });
   if (services && process.env.NODE_ENV !== "test") throw Error("Service injection requires NODE_ENV=test");
   if (registryFetcher && process.env.NODE_ENV !== "test")
@@ -257,6 +258,9 @@ export function createApp({
         "RATE_LIMIT",
         "Muitas requisições. Tente novamente em um minuto.",
       );
+      if (modifying && /^\/api\/identity\/(?:registration\/(?:start|resend)|register|recovery)$/.test(path)) {
+        insist(identityLimits.allow(req.socket.remoteAddress),429,"RATE_LIMIT","Muitas solicitações de identidade. Aguarde um minuto.");
+      }
       if (childRoute) {
         insist(realAuth, 404, "NOT_FOUND", "Recurso não encontrado.");
         return reply(res, 200, await childReceiver(req, path, () => readJsonBytes(req)));

@@ -11,7 +11,7 @@ const ctx = await testRuntime(process.argv[2]);
 try {
   const email = "verification." + randomUUID().replaceAll("-", "") + "@adtis.org.br";
   const response = await ctx.request("/identity/register", {
-    method:"POST", body:{email,name:"Cadastro de teste"},
+    method:"POST", body:{email,name:"Cadastro de teste",phone:"85999990000",organization:"Instituição sintética",purpose:"Homologação de cadastro"},
     expected:202,
   });
   assert.deepEqual(response.json,{queued:true});
@@ -95,7 +95,7 @@ try {
   assert.equal(info.json.login,undefined,"Public response must not reveal destination");
 
   const blocked = await ctx.request("/identity/accept", {
-    method:"POST",body:{token,password:"Synthetic-only-strong-password-4567",name:"Cadastro de teste"},expected:403,
+    method:"POST",body:{token,password:"Synthetic-only-strong-password-4567",name:"Cadastro de teste",termsAccepted:true,privacyAcknowledged:true},expected:403,
   });
   assert.equal(blocked.json.code,"EMAIL_VERIFICATION_REQUIRED");
 
@@ -114,7 +114,7 @@ try {
   assert.equal(now.json.emailVerified,true);
 
   const account = await ctx.request("/identity/accept",{
-    method:"POST",body:{token,password:"Synthetic-only-strong-password-4567",name:"Cadastro de teste"},expected:201,
+    method:"POST",body:{token,password:"Synthetic-only-strong-password-4567",name:"Cadastro de teste",termsAccepted:true,privacyAcknowledged:true},expected:201,
   });
   assert.equal(account.json.activationStatus,"PENDING_APPROVAL");
   const principal = (await ctx.root.query(

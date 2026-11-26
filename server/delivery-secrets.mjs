@@ -14,8 +14,11 @@ const decode = (key) => {
   return Buffer.from(key, "hex");
 };
 export function accessSecret(purpose, key) {
-  const token = randomBytes(32).toString("hex"),
-    digest = createHash("sha256").update(token).digest("hex");
+  return protectAccessToken(purpose, randomBytes(32).toString("hex"), key);
+}
+export function protectAccessToken(purpose, token, key) {
+  if (!["INVITE", "RECOVERY"].includes(purpose) || !/^[a-f0-9]{64}$/.test(token)) throw Error("INVALID_ACCESS_TOKEN");
+  const digest = createHash("sha256").update(token).digest("hex");
   const iv = randomBytes(12),
     cipher = createCipheriv("aes-256-gcm", decode(key), iv);
   cipher.setAAD(Buffer.from(purpose + ":" + digest));
