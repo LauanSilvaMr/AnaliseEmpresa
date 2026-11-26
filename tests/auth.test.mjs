@@ -107,6 +107,7 @@ test("HTTP Railway: demo denied, private routes require session, login origin en
     process.env.DB_APP_PASSWORD = randomBytes(32).toString("hex");
     process.env.DB_AUTH_PASSWORD = randomBytes(32).toString("hex");
     const { createApp } = await import("../server/app.mjs");
+    const { EventEmitter } = await import("node:events");
     const { Readable } = await import("node:stream");
     const server = createApp({ authQuery: async () => ({ rows: [] }), clock: () => Date.parse('2026-11-23T12:00:00Z') });
     async function request(
@@ -125,18 +126,21 @@ test("HTTP Railway: demo denied, private routes require session, login origin en
         req.headers = { origin, "content-type": "application/json" };
         req.socket = { remoteAddress: "127.0.0.1" };
         const headers = {};
-        const res = {
+        const res = Object.assign(new EventEmitter(), {
           setHeader(k, v) {
             headers[k] = v;
           },
           writeHead(status, h) {
             this.status = status;
+            this.statusCode = status;
             Object.assign(headers, h);
           },
           end(body) {
+            this.writableFinished = true;
+            this.emit("finish");
             resolve({ status: this.status, headers, body: JSON.parse(body) });
           },
-        };
+        });
         try {
           server.emit("request", req, res);
         } catch (error) {

@@ -80,6 +80,31 @@ if(typeof document!=='undefined'){
    item.append(node('h3',name),node('p',value||'Não informado'));
    p.append(item);
   }
+  if(can('environment.read')){
+   const operations=await api('/api/environment/operations');
+   if(gen!==generation)return;
+   const operational=panel('Saúde operacional');
+   const grid=node('dl',undefined,'integration-stats');
+   const bytes=value=>Number.isFinite(value)?(value/1024/1024).toLocaleString('pt-BR',{maximumFractionDigits:1})+' MiB':null;
+   const percentile=value=>value==null?(operations.latency.overTenSeconds?'Acima de 10 s ou sem amostra suficiente':null):value+' ms';
+   for(const [label,value] of [
+    ['Requisições nos últimos 60 minutos',operations.requests],
+    ['Contas ativas em cinco minutos',operations.activeAccounts+(operations.activityCapped?'+':'')],
+    ['Erros HTTP 5xx',operations.status.errors],['Falhas de autenticação',operations.authFailures],
+    ['Limites atingidos',operations.throttled],['Conexões ao PostgreSQL',operations.database.connections],
+    ['Rollbacks do PostgreSQL',operations.database.rollbacks],['Deadlocks do PostgreSQL',operations.database.deadlocks],
+    ['Limite superior do p50',percentile(operations.latency.p50UpperBoundMs)],
+    ['Limite superior do p95',percentile(operations.latency.p95UpperBoundMs)],
+    ['Limite superior do p99',percentile(operations.latency.p99UpperBoundMs)],
+    ['Memória do processo',bytes(operations.process.rssBytes)],
+    ['CPU do processo (s)',((operations.process.cpuMicros.user+operations.process.cpuMicros.system)/1e6).toLocaleString('pt-BR',{maximumFractionDigits:1})],
+    ['Worker de e-mail',operations.delivery.online?'Em execução':'Sem sinal recente'],
+    ['E-mails aguardando envio',operations.delivery.pending],['Tentativas esgotadas',operations.delivery.failed],
+   ]){
+    const stat=node('div');stat.append(node('dt',label),node('dd',value??'Sem dados'));grid.append(stat);
+   }
+   operational.append(grid);
+  }
  }
  async function child(){
   const gen=generation;

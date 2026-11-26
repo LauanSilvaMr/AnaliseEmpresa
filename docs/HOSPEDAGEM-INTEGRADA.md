@@ -79,6 +79,10 @@ O build executa os testes de integração Node–Python do simulador DISEC na et
 
 O balanceador atende HTTPS e encaminha todas as rotas à aplicação. Para a primeira implantação, use uma instância com armazenamento persistente e um PostgreSQL privado. Várias réplicas da API exigem armazenamento compartilhado para os documentos. Configure a verificação do balanceador em `GET /api/health` e confirme que a resposta indica `status: "ok"` e `tlsVerified: true`.
 
+Para decidir se uma instância pode receber tráfego de escrita, o balanceador também pode consultar `GET /api/readiness`. O endpoint responde com `{"ready":true}` e HTTP 200 quando a conexão aponta para um PostgreSQL disponível, fora de recuperação e com transações de escrita habilitadas. Em caso de falha responde com `{"ready":false}` e HTTP 503.
+
+Em Administração Avançada, **Diagnóstico** exibe requisições, erros, latência, contas ativas, recursos do processo e estado do worker de entrega. `GET /api/environment/operations` requer uma sessão interna com `environment.read`. As janelas de requisições e de atividade são aproximadas por minuto e pertencem à instância da API. Elas se reiniciam junto com o processo. Os contadores do PostgreSQL e o estado do worker vêm do banco compartilhado. O relatório não contém identificadores de contas nem payloads.
+
 | Configuração | Uso |
 | --- | --- |
 | `APP_ORIGIN`, `HOST`, `PORT` | Origem HTTPS pública exata, interface `0.0.0.0` no contêiner e porta do serviço |

@@ -2,6 +2,7 @@ import { createStartup } from "./startup-service.mjs";
 import { lookupCep } from "./cep-registry.mjs";
 import { createResendWebhook } from "./integrations/resend-webhook.mjs";
 import { createIntegrationMonitor } from "./integrations/status.mjs";
+import { createOperationalMonitor } from "./operational-monitor.mjs";
 import { createRequestLimiter } from "./request-limits.mjs";
 import { searchCompaniesPublic } from "./company-search.mjs";
 import { createChildReceiver } from "./child-api.mjs";
@@ -186,6 +187,7 @@ export function createApp({
     insist(rows[0].enabled === true, 503, "INTEGRATION_PAUSED", "Esta consulta foi pausada na Administração Avançada.");
   };
   const limits = createRequestLimiter({clock:now});
+  const operations = createOperationalMonitor({ clock: now });
   if (services && process.env.NODE_ENV !== "test") throw Error("Service injection requires NODE_ENV=test");
   if (registryFetcher && process.env.NODE_ENV !== "test")
     throw Error("Registry test fetcher requires NODE_ENV=test");
@@ -238,6 +240,15 @@ export function createApp({
       const url = new URL(req.url, "http://localhost");
       const path = url.pathname;
       const childRoute = path.startsWith("/v1/");
+      if ((childRoute || path.startsWith("/api/")) &&
+          !["/api/readiness", "/api/environment/operations"].includes(path)) {
+        const started = performance.now();
+        const record = (status) => operations.record({
+          status, ms: performance.now() - started, actor: actor?.v2 ? actor.id : undefined,
+        });
+        res.once("finish", () => record(res.statusCode));
+        res.once("close", () => { if (!res.writableFinished) record(0); });
+      }
       if (!childRoute && serveFrontend && (await serveFrontend(req, res, path))) return;
       const modifying = !["GET", "HEAD"].includes(req.method);
       insist(
@@ -254,6 +265,14 @@ export function createApp({
           (realAuth || services?.recordResendReceipt)) {
         await resendWebhook(req.headers, () => readJsonBytes(req));
         return reply(res, 200, { received: true });
+      }
+      if (path === "/api/readiness" && req.method === "GET") {
+        try {
+          const { rows } = await pool.query("SELECT NOT pg_is_in_recovery() AND current_setting('transaction_read_only')='off' ready");
+          return reply(res, rows[0]?.ready ? 200 : 503, { ready: rows[0]?.ready === true });
+        } catch {
+          return reply(res, 503, { ready: false });
+        }
       }
       if (path !== "/api/demo/session" && path !== "/api/health") {
         try {
@@ -407,6 +426,19 @@ export function createApp({
         "ADMIN_ONLY",
         "Somente Administrador está habilitado.",
       );
+      if (path === "/api/environment/operations" && req.method === "GET") {
+        insist(actor.v2, 403, "FORBIDDEN", "Diagnóstico restrito à administração.");
+        const operational = await transaction(actor, async (c) => {
+          await c.query("SELECT identity.require_permission('environment.read')");
+          const database = (await c.query(`
+            SELECT numbackends AS connections,xact_commit AS commits,xact_rollback AS rollbacks,deadlocks
+            FROM pg_stat_database WHERE datname=current_database()
+          `)).rows[0];
+          const { delivery } = (await c.query("SELECT workflow.integration_management_view() data")).rows[0].data;
+          return { database, delivery };
+        });
+        return reply(res, 200, { ...operations.snapshot(), ...operational });
+      }
       if (path === "/api/environment/integrations" && req.method === "GET") {
         // V2 permission is checked by authorizeRoute before reaching this handler.
         insist(actor.v2 || actor.role === "ADMIN", 403, "FORBIDDEN", "Diagnóstico restrito à administração.");

@@ -103,6 +103,7 @@ export function routeContract(route, body = {}) {
     "GET /api/audit-events": "audit.read",
     "GET /api/environment/database": "environment.read",
     "GET /api/environment/integrations": "environment.read",
+    "GET /api/environment/operations": "environment.read",
     "POST /api/environment/integrations": "superadmin.manage",
     "POST /api/registry/cnpj": "registry.lookup",
     "POST /api/registry/cep": "registry.lookup",

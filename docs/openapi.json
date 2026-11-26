@@ -1169,6 +1169,28 @@
         }
       }
     },
+    "/readiness": {
+      "get": {
+        "summary": "Verificar prontidão para tráfego de escrita",
+        "security": [],
+        "responses": {
+          "200": { "description": "PostgreSQL disponível para escrita", "content": { "application/json": { "schema": { "type": "object", "required": ["ready"], "properties": { "ready": { "const": true } } } } } },
+          "503": { "description": "PostgreSQL indisponível para escrita", "content": { "application/json": { "schema": { "type": "object", "required": ["ready"], "properties": { "ready": { "const": false } } } } } }
+        }
+      }
+    },
+    "/environment/operations": {
+      "get": {
+        "summary": "Consultar saúde operacional por instância",
+        "description": "Requer environment.read. Inclui requisições, latência e recursos do processo, além dos contadores agregados do PostgreSQL e do worker de e-mail.",
+        "security": [{ "sessionCookie": [] }],
+        "responses": {
+          "200": { "description": "Métricas agregadas de operação" },
+          "401": { "description": "Sessão necessária" },
+          "403": { "description": "Permissão insuficiente" }
+        }
+      }
+    },
     "/environment/database": {
       "get": {
         "summary": "Diagnóstico administrativo da conexão e do isolamento",
@@ -1521,6 +1543,11 @@
   },
   "components": {
     "securitySchemes": {
+      "sessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "adtis_session"
+      },
       "demoCookie": {
         "type": "apiKey",
         "in": "cookie",

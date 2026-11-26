@@ -80,6 +80,16 @@ try {
   assert.ok(delivery.lastAcceptedAt);
  } finally { await worker.end(); }
  console.log('PASS_INTEGRATIONS: persisted activation, reauthentication, revision conflict, paused lookup and worker status');
+ const readiness=(await ctx.request('/readiness',{expected:200})).json;
+ assert.deepEqual(readiness,{ready:true});
+ await ctx.request('/environment/operations',{expected:401});
+ const operational=(await ctx.request('/environment/operations',{cookie,expected:200})).json;
+ assert.ok(operational.requests>0);
+ assert.ok(operational.database.connections>=0);
+ assert.equal(typeof operational.delivery.online,'boolean');
+ assert.ok(!JSON.stringify(operational).includes('lsnADMIN'));
+ console.log('PASS_OPERATIONS: readiness, authorized aggregate request telemetry and worker status');
+
  console.log("PASS_UI_API: authenticated PostgreSQL startup, metric and ranking reads");
 } finally {
  await ctx.close();

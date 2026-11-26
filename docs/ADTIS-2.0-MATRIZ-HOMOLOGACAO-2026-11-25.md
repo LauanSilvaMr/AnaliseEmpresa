@@ -23,7 +23,7 @@ Cada resultado abaixo indica o alcance da evidência. As verificações unitári
 | 15 | Sincronização entre painéis | Parcialmente implementada | Há testes da projeção das publicações oficiais e de reavaliações. Falta executar a jornada após reinício e conferir as interfaces novas. |
 | 16 | APIs e integrações | Parcialmente implementada | Administração e migração 061 expõem configuração, tráfego local e sinal do worker. Faltam confirmação de entrega, Sistema Filho e serviços analíticos. |
 | 17 | Notificações | Parcialmente implementada | Fila autenticada e automações de prazo existentes. Falta um catálogo unificado de eventos e preferências. |
-| 18 | Observabilidade | Parcialmente implementada | Identificador de requisição, saúde HTTP e contadores de integrações presentes. Faltam histórico operacional, métricas agregadas e prontidão. |
+| 18 | Observabilidade | Parcialmente implementada | Prontidão de escrita, diagnóstico autorizado, agregados HTTP e histórico de 60 minutos por processo, conexões PostgreSQL e fila/worker de e-mail. Pendentes retenção persistente e alertas. |
 | 19 | Segurança e permissões | Parcialmente implementada | Sessões, permissões por escopo, RLS e teste de revogação existentes. Falta validação dos fluxos novos e revisão dos privilégios e da retenção. |
 | 20 | Layout | Implementada, mas não validada nesta rodada | O build verifica oito páginas e 56 scripts. Capturas da rodada exigem navegador local compatível. |
 | 21 | Manutenibilidade | Parcialmente implementada | A Gestão de Pessoas ainda tem 25 scripts e 31 folhas de estilo. A refatoração precisa de regressão visual. |

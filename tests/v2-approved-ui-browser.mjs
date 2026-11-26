@@ -55,7 +55,11 @@ try {
      for(const name of ['Central de Trabalho','Comunicação','Captação e Questionários','Inteligência Empresarial','Agenda e Documentos']){
        assert.equal(await page.getByRole('link',{name,exact:true}).count(),0,name+' fora da navegação empresarial');
      }
-     assert.equal(await page.locator('#adtis-menu [data-adtis-view]:visible').count(),5);
+     const primaryViews = await page.locator('#adtis-menu [data-adtis-view]:visible')
+       .evaluateAll(links => links.map(link => link.dataset.adtisView));
+     assert.deepEqual(primaryViews, [
+       'visao', 'analises', 'pessoas', 'acompanhamento', 'ranking', 'metodologia', 'laboratorio',
+     ]);
      await page.getByRole('heading',{name:'Situação da carteira',exact:true}).waitFor();
      await page.getByText('Sem publicações para exibir.',{exact:true}).waitFor();
      assert.equal(await page.getByText('Onde as 18 startups estão concentradas',{exact:true}).count(),0);
@@ -125,21 +129,30 @@ try {
   const adminPage=await context.newPage();
   await adminPage.goto(ctx.origin+'/pages/administracao-avancada.html');
   await adminPage.waitForFunction(()=>document.body.dataset.adminState==='ready');
-  await adminPage.getByText('Versão ativa: 1.',{exact:false}).waitFor();
-  await adminPage.getByRole('button',{name:'Simular',exact:true}).click();
-  await adminPage.getByText('Nota final: 60', {exact:false}).waitFor();
+  await adminPage.getByText('Versão ativa 1. Cada ativação cria uma nova versão.',{exact:false}).waitFor();
+  for(const pillar of ['Maturidade', 'Alinhamento ao DISEC', 'Prontidão']){
+    await adminPage.getByLabel(pillar + ' (0 a 100)',{exact:true}).fill('60');
+  }
+  await adminPage.getByRole('button',{name:'Comparar trilhas',exact:true}).click();
+  const scenario = adminPage.getByRole('row').filter({has:adminPage.getByRole('cell',{name:'Proposta',exact:true})});
+  await scenario.getByRole('cell',{name:'60',exact:true}).waitFor();
   await adminPage.getByLabel('Nome da metodologia',{exact:true}).fill('DISEC sintético versão 2');
-  await adminPage.getByLabel('Justificativa da alteração (mínimo 10 caracteres)').fill('Homologação sintética do editor administrativo');
+  await adminPage.getByRole('button',{name:'Revisar proposta',exact:true}).click();
+  await adminPage.getByLabel('Justificativa (mínimo 10 caracteres)').fill('Homologação sintética do editor administrativo');
   await adminPage.getByLabel('Confirme sua senha').fill('Synthetic-only-password-12345');
   await adminPage.getByRole('button',{name:'Ativar nova versão'}).click();
-  await adminPage.getByText('Versão ativa: 2.',{exact:false}).waitFor();
+  await adminPage.getByText('Versão ativa 2. Cada ativação cria uma nova versão.',{exact:false}).waitFor();
   const versions=(await ctx.root.query("SELECT version,config->>'name' name FROM adtis.disec_method ORDER BY version")).rows;
   assert.equal(versions.length,2);
   assert.equal(versions[1].name,'DISEC sintético versão 2');
   assert.notEqual(versions[0].name,versions[1].name);
+  await adminPage.getByRole('button',{name:'Simular carteira',exact:true}).click();
+  await adminPage.getByText(/^Registros analisados: \d+ · Comparáveis: 0 ·/).waitFor();
   console.log('PASS_BROWSER_ADMIN: simulation, reauthentication, new version, history retained');
   await adminPage.getByRole('button',{name:'Diagnóstico',exact:true}).click();
   await adminPage.getByRole('heading',{name:'Diagnóstico da aplicação',exact:true}).waitFor();
+  await adminPage.getByRole('heading',{name:'Saúde operacional',exact:true}).waitFor();
+  await adminPage.getByText('Requisições nos últimos 60 minutos',{exact:true}).waitFor();
   await adminPage.getByRole('button',{name:'APIs e integrações',exact:true}).click();
   await adminPage.getByRole('heading',{name:'APIs e integrações',exact:true}).waitFor();
   await adminPage.getByRole('heading',{name:'ViaCEP',exact:true}).waitFor();
@@ -306,7 +319,11 @@ try {
   const editOpp=opportunityCard.getByRole('form',{name:'Editar detalhes',exact:true});
   await editOpp.getByLabel('Próxima ação',{exact:true}).fill('Preparar proposta técnica');
   await editOpp.getByLabel('Motivo da edição',{exact:true}).fill('Atualizar próximo encaminhamento');
+  const editResponse = recordsPage.waitForResponse(response => response.request().method() === 'POST'
+    && response.url().endsWith('/opportunities/' + opportunityRow.id + '/details'));
   await editOpp.getByRole('button',{name:'Salvar detalhes',exact:true}).click();
+  const mutationResponse = await editResponse;
+  assert.equal(mutationResponse.status(), 200, JSON.stringify(await mutationResponse.json()));
   await opportunityCard.getByText('Próxima ação: Preparar proposta técnica',{exact:true}).waitFor();
   const intelligencePath='/workflow/startups/'+companyA+'/intelligence';
   const needBody={kind:'NEED',category:'Validação tecnológica',title:'Necessidade sintética',description:'Testar tecnologia em ambiente controlado',source:'Entrevista sintética',priority:'HIGH',state:'OPEN',assessment:'DECLARED',opportunityId:opportunityRow.id};
@@ -440,7 +457,11 @@ try {
   await internalChat.getByLabel('Plano do registro',{exact:true}).selectOption(planId);
   const privateNote='Nota interna sintética exclusiva da equipe';
   await internalChat.getByLabel('Nota interna',{exact:true}).fill(privateNote);
+  const noteResponse = recordsPage.waitForResponse(response => response.request().method() === 'POST'
+    && response.url().endsWith('/plans/' + planId + '/interactions'));
   await internalChat.getByRole('button',{name:'Registrar nota interna',exact:true}).click();
+  const noteMutation = await noteResponse;
+  assert.equal(noteMutation.status(), 201, JSON.stringify(await noteMutation.json()));
   await internalChat.getByRole('log',{name:'Histórico de registros internos'}).getByText(privateNote,{exact:true}).waitFor();
   const noteRows=(await ctx.root.query("SELECT visibility,kind FROM workflow.interaction WHERE plan_id=$1 AND body=$2",[planId,privateNote])).rows;
   assert.equal(noteRows.length,1);assert.equal(noteRows[0].visibility,'INTERNAL');assert.equal(noteRows[0].kind,'NOTE');
@@ -471,7 +492,11 @@ try {
   await tasks.getByLabel('Título da atividade',{exact:true}).fill('Atividade sintética da central');
   await tasks.getByLabel('Responsável pela atividade',{exact:true}).selectOption('portal-browser-test');
   await tasks.getByLabel('Descrição da atividade',{exact:true}).fill('Verificar a integração com o plano real.');
+  const taskResponse = recordsPage.waitForResponse(response => response.request().method()==='POST'
+    && response.url().endsWith('/plans/'+planId+'/tasks'));
   await tasks.getByRole('button',{name:'Criar atividade no servidor',exact:true}).click();
+  const taskMutation = await taskResponse;
+  assert.equal(taskMutation.status(), 201, JSON.stringify(await taskMutation.json()));
   await tasks.getByRole('heading',{name:'Atividade sintética da central',exact:true}).waitFor();
   const savedWorkTask=(await ctx.root.query("SELECT assigned_to,state,visibility FROM workflow.task WHERE plan_id=$1 AND title='Atividade sintética da central'",[planId])).rows;
   assert.equal(savedWorkTask.length,1);assert.equal(savedWorkTask[0].assigned_to,'portal-browser-test');assert.equal(savedWorkTask[0].state,'OPEN');assert.equal(savedWorkTask[0].visibility,'INTERNAL');
