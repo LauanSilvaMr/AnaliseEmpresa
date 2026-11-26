@@ -185,7 +185,7 @@ try {
   await context.close();
   const anonymous=await browser.newContext({viewport:{width:390,height:844}});
   const access=await anonymous.newPage();
-  const email='browser-'+randomUUID()+'@example.invalid';
+  const email='browser.' + randomUUID().replaceAll("-", "") + '@adtis.org.br';
   await access.goto(ctx.origin+'/pages/acesso.html?mode=register');
   await access.locator('[name=name]').fill('Cadastro sintético de navegador');
   await access.locator('[name=email]').fill(email);

@@ -16,7 +16,7 @@ const results = [],
   };
 let worker, browser;
 const password = "Synthetic-registration-password-12345",
-  email = "registration-" + randomUUID() + "@example.invalid";
+  email = "registration." + randomUUID().replaceAll("-", "") + "@adtis.org.br";
 const requests = [];
 // Read only the encrypted synthetic code before the worker removes its delivery secret.
 const registrationCode = async (address) => {
@@ -449,7 +449,7 @@ try {
   assert.equal((await identity(userPage)).data.actor.id, uid);
   pass("BROWSER_SWITCH_SHARED_SESSION_THEN_ADD_ACCOUNT_ALLOCATES_NEW_SLOT");
   // Keep account.read after removing SUPERADMIN: old account/session data must still disappear.
-  const limitedLogin="limited-review-"+randomUUID()+"@example.invalid", parent=(await ctx.root.query("SELECT id FROM identity.assignment WHERE user_id='lsnADMIN' AND role='SUPERADMIN' AND parent_id IS NULL LIMIT 1")).rows[0].id;
+  const limitedLogin="limited.review." + randomUUID().replaceAll("-", "") + "@adtis.org.br", parent=(await ctx.root.query("SELECT id FROM identity.assignment WHERE user_id='lsnADMIN' AND role='SUPERADMIN' AND parent_id IS NULL LIMIT 1")).rows[0].id;
   await ctx.root.query("INSERT INTO identity.principal(user_id,login) VALUES($1,$2)",[former,limitedLogin]);
   const {hashPassword}=await import("../server/password.mjs");
   await ctx.root.query("INSERT INTO adtis.admin_credential(user_id,password_hash) VALUES($1,$2)",[former,await hashPassword(password)]);
@@ -520,7 +520,7 @@ try {
   captureBrowser = undefined;
   // Registration UI sends only name/email; the root sees the pending request and approves it.
   const signup = await context.newPage(),
-    secondEmail = "signup-" + randomUUID() + "@example.invalid";
+    secondEmail = "signup." + randomUUID().replaceAll("-", "") + "@adtis.org.br";
   await signup.goto(ctx.origin);
   await signup.getByRole("link", { name: "Solicitar cadastro", exact: true }).waitFor();
   await signup.screenshot({path:artifactPath("cadastro-entrada.png"),animations:"disabled"});
@@ -605,7 +605,7 @@ try {
   pass(
     "BROWSER_REGISTRATION_EMAIL_VERIFICATION_REVIEW_AND_APPROVAL_AT_THREE_WIDTHS",
   );
-  const rejectedEmail = "rejected-" + randomUUID() + "@example.invalid";
+  const rejectedEmail = "rejected." + randomUUID().replaceAll("-", "") + "@adtis.org.br";
   await raw("/identity/register", {
     body: { email: rejectedEmail, name: "Cadastro sintético rejeitado" },
     expected: 202,

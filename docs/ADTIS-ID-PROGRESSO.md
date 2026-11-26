@@ -5,7 +5,7 @@ Base: `a0afd4edfb606d93e0817035be6ab33d2878c3a6`, branch `feat/adtis-v2-function
 | ID | Fase | Problema | Causa | Solução | Teste | Estado | Commit |
 |---|---|---|---|---|---|---|---|
 | ID-01 | Auditoria / 01,33 | Evidências históricas não certificam HEAD | Revisão atual a0afd4e | Reexecutar instalação e suítes | npm ci: 0 vulnerabilidades; npm test: 304/304; preflight: 16/16; DB: TLS 1.3, cinco contratos worker aprovados | Aprovado no escopo descrito | Este commit |
-| ID-02 | Identidade / 05,28 | Cadastro e convites aceitam domínios arbitrários | Validação genérica em access-api e funções SQL | Política exata e migração aditiva, preservar legados | A implementar | Em investigação | — |
+| ID-02 | Identidade / 05,28 | Cadastro e convites aceitam domínios arbitrários | Validação genérica em access-api e funções SQL | Módulo compartilhado e migração 066; guardas para novos principals e convites; legado intacto | 4 testes de política; suíte principal 308/308; integração de domínio/concorrência/SQL; cadastro/sessões 13 cenários com Chromium | Aprovado no escopo descrito | Este commit |
 | ID-03 | Cadastro / 05,29 | Formulário termina antes da verificação | Resposta queued e continuação somente por link | Jornada integrada com OTP e análise independente | A implementar | Pendente | — |
 | ID-04 | Resend / 03 | Remetente institucional não autorizado | Domínio adtis.com.br com status not_started | Administrador deve validar DNS informados pelo Resend | Plugin Resend: leitura do domínio e registros | Bloqueado | — |
 | ID-05 | Webhook / 03,25 | Segredo HTTP ausente localmente | RESEND_WEBHOOK_SECRET não configurado | Teste isolado; endpoint HTTPS institucional depende de infraestrutura | Preflight: NOT_CONFIGURED | Bloqueado operacionalmente | — |
@@ -32,3 +32,13 @@ Documentação atual de Resend consultada por Context7: assinatura exige corpo b
 ## Próximos passos
 
 Executar tarefas do plano `docs/superpowers/plans/2026-11-26-adtis-id.md`. Preservar lsnADMIN, identidades existentes, dados comerciais e dashboards aprovados. Domínio, MFA e homologação integral permanecem pendentes até evidências específicas.
+
+## Avanço 02 — política institucional
+
+Migração nova `066_institutional_identity.sql`, catálogo Node e instalador psql alinhados em 66. Nenhuma migração aplicada foi editada e nenhum DDL foi executado no banco existente. Cadastro aceita local ou endereço completo, normaliza ASCII e rejeita domínio diferente, subdomínio, homógrafos, pontuação irregular e nomes de serviço. Novas identidades em qualquer canal são protegidas por triggers no PostgreSQL; convites para principals legados existentes permanecem possíveis. Contatos comerciais continuam livres.
+
+Testes: RED por módulo ausente; RED de integração por ausência de rejeição SQL; GREEN com banco PostgreSQL 18 recém-criado e descartado pelo runner; 308/308 na suíte principal. `test:registration:isolated`: 13 cenários, incluindo revisão, rejeição, recuperação, sessões e cadastro no Chromium em três larguras. Fixtures de novas identidades foram adaptadas à política; contatos comerciais não foram substituídos.
+
+Transição legada: inventariar login atual e titular, obter caixa institucional provisionada, comprovar posse por OTP, executar alteração autorizada com auditoria/reautenticação, revogar sessões antigas e homologar novo acesso. Até esse fluxo completo ser implementado e homologado, preservar login legado; nenhuma renomeação em massa é autorizada. A conta lsnADMIN conserva credencial e acesso originais.
+
+Publicação: HTTPS do terminal sem autenticação e SSH sem acesso ao repositório. Auditoria publicada via plugin GitHub como `05929bb`, árvore idêntica ao commit local inicial a85ed17. Objeto remoto importado e refs locais sincronizadas após comparação de árvore; nenhuma alteração do usuário descartada e nenhum force push. Demais avanços usam o plugin com atualização fast-forward e expected_sha.

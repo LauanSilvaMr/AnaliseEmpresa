@@ -123,7 +123,7 @@ let runtimeClosed=false,
 try {
 
   await check("ACTIVATION_PHRASE_FLOW_SYNTHETIC", async () => {
-    const login = "phrase-" + randomUUID() + "@example.invalid";
+    const login = "phrase." + randomUUID().replaceAll("-", "") + "@adtis.org.br";
     const phrase = "Palavra chave sintetica ADTIS 2026";
     const expires = new Date(Date.now() + 3600000).toISOString();
 
@@ -219,7 +219,7 @@ try {
 
 
   await check("ACTIVATION_PHRASE_LOCKOUT", async () => {
-    const login = "lockout-" + randomUUID() + "@example.invalid";
+    const login = "lockout." + randomUUID().replaceAll("-", "") + "@adtis.org.br";
     const phrase = "Segredo sintetico protegido 2026";
 
     await req("/identity/invitations", {
@@ -296,7 +296,7 @@ try {
   await check(
     "INVITATION_EXPIRATION_PHRASE_REPLACEMENT_REVOCATION_AND_SAFE_LIST",
     async () => {
-      const login = "phrase-admin-" + randomUUID() + "@example.invalid";
+      const login = "phrase.admin." + randomUUID().replaceAll("-", "") + "@adtis.org.br";
       const originalPhrase = "Segredo sintetico administrativo inicial";
       const replacementPhrase = "Segredo sintetico administrativo substituto";
       await req("/identity/invitations", {
@@ -450,7 +450,7 @@ try {
         )
       ).rows[0];
     };
-    const login = "verified-" + randomUUID() + "@example.invalid";
+    const login = "verified." + randomUUID().replaceAll("-", "") + "@adtis.org.br";
     const item = await makeInvitation(login);
     const token = revealSecret(
       { ...item, purpose: "INVITE" },
@@ -489,7 +489,7 @@ try {
       expected: 422,
     });
 
-    const lockedLogin = "locked-" + randomUUID() + "@example.invalid";
+    const lockedLogin = "locked." + randomUUID().replaceAll("-", "") + "@adtis.org.br";
     const lockedItem = await makeInvitation(lockedLogin);
     const lockedToken = revealSecret(
       { ...lockedItem, purpose: "INVITE" },
@@ -509,7 +509,7 @@ try {
       expected: 429,
     });
 
-    const resendLogin = "resend-" + randomUUID() + "@example.invalid";
+    const resendLogin = "resend." + randomUUID().replaceAll("-", "") + "@adtis.org.br";
     const oldItem = await makeInvitation(resendLogin);
     const oldToken = revealSecret(
       { ...oldItem, purpose: "INVITE" },
@@ -554,7 +554,7 @@ try {
       .map((p) => p.action);
     admin = await invite(
       rootSession,
-      "admin-" + randomUUID() + "@example.invalid",
+      "gestor." + randomUUID().replaceAll("-", "") + "@adtis.org.br",
       "ADMIN_DELEGADO",
       rights,
     );
@@ -583,7 +583,7 @@ try {
     );
     analyst = await invite(
       admin,
-      "analyst-" + randomUUID() + "@example.invalid",
+      "analyst." + randomUUID().replaceAll("-", "") + "@adtis.org.br",
       "ANALISTA",
       roleActions.ANALISTA,
       null,
@@ -648,7 +648,7 @@ try {
         expected: 201,
       })
     ).json;
-    const login = "lifecycle-" + randomUUID() + "@example.invalid";
+    const login = "lifecycle." + randomUUID().replaceAll("-", "") + "@adtis.org.br";
     const expiresAt = new Date(Date.now() + 2 * 86400000).toISOString();
     await req("/identity/invitations", {
       cookie: rootSession.cookie,
@@ -810,7 +810,7 @@ try {
         })
       ).json;
       publicSlug = campaign.slug;
-      const login = "prospect-" + randomUUID() + "@example.invalid";
+      const login = "prospect." + randomUUID().replaceAll("-", "") + "@adtis.org.br";
       await req("/captacao/register", {
         method: "POST",
         body: { slug: publicSlug, email: login },
@@ -1086,7 +1086,7 @@ try {
       ).id;
       collaborator = await invite(
         manager,
-        "collaborator-" + randomUUID() + "@example.invalid",
+        "collaborator." + randomUUID().replaceAll("-", "") + "@adtis.org.br",
         "COLABORADOR",
         roleActions.COLABORADOR,
         company.startupId,
@@ -1863,7 +1863,7 @@ try {
           await people.locator('#makeInvite').click();
           const dlg=people.getByRole('dialog',{name:'Emitir convite real',exact:true});
           await dlg.waitFor();
-          const email='browser-'+randomUUID()+'@example.invalid';
+          const email='browser.' + randomUUID().replaceAll("-", "") + '@adtis.org.br';
           await dlg.locator('[name=fullName]').fill('Usuário provisionado pelo navegador');
           await dlg.locator('[name=login]').fill(email);
           await dlg.locator('[name=role]').selectOption('ANALISTA');
@@ -1915,7 +1915,7 @@ try {
     async () => {
       const second = await invite(
         admin,
-        "portfolio-" + randomUUID() + "@example.invalid",
+        "portfolio." + randomUUID().replaceAll("-", "") + "@adtis.org.br",
         "ANALISTA",
         roleActions.ANALISTA,
         null,
@@ -1992,7 +1992,7 @@ try {
     assert.deepEqual((await req(rankHistory,{cookie:rootCookie,expected:200})).json.items,[]);
     assert.equal((await req("/metrics",{cookie:rootCookie,expected:200})).json.startups,draftPortfolio.length);
 
-    const representative=await invite(rootSession,"manual-"+randomUUID()+"@example.invalid","GESTOR_STARTUP",
+    const representative=await invite(rootSession,"manual." + randomUUID().replaceAll("-", "") + "@adtis.org.br","GESTOR_STARTUP",
       ["enterprise.profile.read","enterprise.results.read","enterprise.document.read"],companyId);
     const portal=async(expectedStage, expectedScore=null)=>{
       const view=(await req("/portal",{cookie:representative.cookie,expected:200})).json;

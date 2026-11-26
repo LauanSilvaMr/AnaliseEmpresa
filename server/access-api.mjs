@@ -10,6 +10,7 @@ import {
   activationPhraseVerifier,
 } from "./delivery-secrets.mjs";
 import { insist } from "./domain.mjs";
+import { normalizeInstitutionalIdentity } from "../shared/institutional-identity.mjs";
 const tokenDigest = (t) => {
   insist(
     typeof t === "string" && /^[a-f0-9]{64}$/.test(t),
@@ -192,10 +193,10 @@ export async function handleAccess({
   if (path === "/api/identity/register") {
     const b = await bodyOf(req);
     shape(b, ["email", "name"]);
-    const email = typeof b.email === "string" ? b.email.trim().toLowerCase() : "";
+    const email = normalizeInstitutionalIdentity(b.email);
     const name = typeof b.name === "string" ? b.name.trim() : "";
-    insist(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 100 && name.length > 0 && name.length <= 100,
-      422, "INVALID_REGISTRATION", "Informe seu nome e um e-mail válido.");
+    insist(email && name.length > 0 && name.length <= 100,
+      422, "INVALID_REGISTRATION", "Informe seu nome e uma identidade válida @adtis.org.br.");
     const deliveryKey = key();
     const secret = accessSecret("INVITE", deliveryKey);
     const code = emailVerificationCode();

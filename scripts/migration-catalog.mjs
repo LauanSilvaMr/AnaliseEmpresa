@@ -64,5 +64,6 @@ export const migrationNames = [
   "063_child_integration",
   "064_child_analytics",
   "065_child_opportunities",
+  "066_institutional_identity",
 ];
 export const latestMigration = migrationNames.length;

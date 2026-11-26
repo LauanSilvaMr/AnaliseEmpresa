@@ -12,7 +12,7 @@ const password="Synthetic-access-experience-12345",hash=await hashPassword(passw
 const sa=await ctx.session("lsnADMIN");let browser;
 const parent=(await ctx.root.query("SELECT id FROM identity.assignment WHERE user_id='lsnADMIN' AND parent_id IS NULL")).rows[0].id;
 async function principal(role,actions){
- const id="u_"+randomUUID(),login="access-"+randomUUID()+"@example.invalid";
+ const id="u_"+randomUUID(),login="access." + randomUUID().replaceAll("-", "") + "@adtis.org.br";
  await ctx.root.query("INSERT INTO adtis.app_user(id,name,role,active) VALUES($1,$2,'USUARIO',true)",[id,"Perfil sintético "+role]);
  await ctx.root.query("INSERT INTO identity.principal(user_id,login) VALUES($1,$2)",[id,login]);
  await ctx.root.query("INSERT INTO adtis.admin_credential(user_id,password_hash) VALUES($1,$2)",[id,hash]);

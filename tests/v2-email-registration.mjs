@@ -9,7 +9,7 @@ const webhookSecret = randomBytes(32);
 process.env.RESEND_WEBHOOK_SECRET = "whsec_" + webhookSecret.toString("base64");
 const ctx = await testRuntime(process.argv[2]);
 try {
-  const email = "verification-" + randomUUID() + "@example.invalid";
+  const email = "verification." + randomUUID().replaceAll("-", "") + "@adtis.org.br";
   const response = await ctx.request("/identity/register", {
     method:"POST", body:{email,name:"Cadastro de teste"},
     expected:202,
