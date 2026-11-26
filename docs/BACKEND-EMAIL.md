@@ -62,3 +62,7 @@ Em banco descartável, execute `npm run test:email:isolated` para conferir os es
 ### Validação da CA no preflight
 
 O comando `npm run email:preflight` verifica a estrutura de todos os certificados PEM configurados para o PostgreSQL e, quando SMTP estiver selecionado, `SMTP_CA_CERT`. A precedência é `DB_CA_CERT`, `DB_CA_PATH` e, na ausência de ambos, `.local/certs/server.crt` quando existente. A ausência de CA personalizada não impede a cadeia de confiança padrão. Certificados vazios, incompletos ou malformados são sinalizados por nome de parâmetro, sem valores. Essa verificação não comprova vigência, cadeia de confiança do servidor, conectividade ou entrega; use `-- --database` para testar a sessão TLS do worker em homologação autorizada.
+
+### Aceite SMTP e encerramento
+
+A resposta 250 após DATA confirma o aceite pelo relay SMTP, não a entrega na caixa postal. Uma falha posterior de QUIT não é motivo para reenviar a mensagem. Se o aceite não puder ser observado (por exemplo, queda durante DATA), a tentativa permanece inconclusiva e pode ser repetida pela fila. O Message-ID estável não garante deduplicação pelo servidor destinatário. Teste local: `node --test tests/smtp-acceptance.test.mjs`.

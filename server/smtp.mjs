@@ -25,7 +25,7 @@ export function createSmtpTransport({host,port=465,secure=true,starttls=false,us
       s.on('error',()=>{for(const w of pending.splice(0)) w.reject(Error('SMTP_FAILED'));});
       s.on('close',()=>{for(const w of pending.splice(0)) w.reject(Error('SMTP_CLOSED'));});
     };
-    const response = () => responses.length ? Promise.resolve(responses.shift()) : new Promise((resolve,reject)=>pending.push({resolve,reject}));
+    const response = () => responses.length ? Promise.resolve(responses.shift()) : socket.destroyed ? Promise.reject(Error('SMTP_CLOSED')) : new Promise((resolve,reject)=>pending.push({resolve,reject}));
     const command = async (line,expected) => {
       socket.write(line+'\r\n');
       const code=await response();
@@ -46,7 +46,10 @@ export function createSmtpTransport({host,port=465,secure=true,starttls=false,us
       const content=['From: '+emailBrand+' <'+address+'>','To: '+to,'Subject: =?UTF-8?B?'+Buffer.from(subject).toString('base64')+'?=',
         'Message-ID: <'+dedupe+'@adtis.local>','MIME-Version: 1.0','Content-Type: text/plain; charset=UTF-8','',
         ...text.split('\n'),''].join('\r\n').replace(/(^|\r\n)\./g,'$1..');
-      await command(content+'\r\n.',250);await command('QUIT',221);
+      await command(content+'\r\n.',250);
+      // DATA 250 means the relay accepted responsibility. QUIT is only cleanup.
+      try { await command('QUIT',221); } catch { /* never retry solely because of cleanup */ }
+      return { accepted:true };
     } finally {socket?.destroy();}
   };
 }
