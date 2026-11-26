@@ -42,3 +42,7 @@ Base remota auditada: `090dd4667a3c23eca14156db9688a74073c4f2ad`. As fases são 
 | 33.01 | Homologação | Suíte integral e jornada | Parcial | 214 aprovações históricas; regressões isoladas posteriores | Crítica | Checkout, Docker, PG, navegador | Suítes completas com evidências do HEAD | test:homologacao | 090dd46 |
 | 34.01 | Produção | Preparação de implantação | Bloqueado | Dockerfile e guias; infraestrutura não autorizada/configurada | Alta | Ambiente autorizado | Imagem, HTTPS, worker, backup e recuperação; sem deploy | Homologação pré-produção | e8daf3b |
 | 35.01 | Documentação | Manifesto final | Parcial | OpenAPI parcial e matriz histórica de 24 fases | Alta | Todas as fases | Manifesto por commit com evidências e bloqueios | Conferência de contratos e documentação | 090dd46 |
+
+## Continuidade institucional — 26/11/2026
+
+A missão ADTIS ID amplia o trabalho das fases 03, 05, 24, 25, 27, 28, 29, 32, 33 e 35 sem renumerar esta matriz. Acompanhar problemas, causas, testes e commits em [ADTIS-ID-PROGRESSO.md](ADTIS-ID-PROGRESSO.md) e o plano em [2026-11-26-adtis-id.md](superpowers/plans/2026-11-26-adtis-id.md). Auditoria inicial do HEAD a0afd4e: 304/304 testes principais, 16/16 preflight, TLS 1.3 e cinco contratos worker aprovados. Isso não aprova MFA, domínio institucional, recebimento externo ou a plataforma integral. Resend adtis.com.br: not_started; caixas adtis.org.br não comprovadas.
