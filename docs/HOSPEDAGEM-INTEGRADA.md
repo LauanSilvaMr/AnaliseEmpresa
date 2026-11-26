@@ -4,7 +4,7 @@ Um único processo Node.js agora entrega a interface compilada e atende todas as
 
 ## Iniciar no Debian com o banco já configurado
 
-Preserve `.env.local`, certificados e banco existentes. A gestão de APIs e o acompanhamento do worker exigem a migração 061. Consulte o procedimento de migração antes de iniciar esta versão em um banco existente.
+Preserve `.env.local`, certificados e banco existentes. Esta versão exige o catálogo de migrações completo, até 065 (`065_child_opportunities.sql`). A gestão de APIs foi introduzida na 061; recibos de entrega, integração e analítica do Filho e oportunidades exigem as migrações posteriores. Consulte o procedimento de migração antes de iniciar esta versão em um banco existente.
 
 ```sh
 npm ci
@@ -20,7 +20,7 @@ Abra `http://localhost:3000`. Esse comando substitui a execução separada de AP
 
 ## Configuração da hospedagem
 
-Use servidor ou hospedagem com Node.js 22.13+; a versão recomendada é Node.js 24 LTS. Configure o build como `npm ci && npm run build` e a inicialização como `npm start`. Entregue o projeto com `dist`, `server`, `shared`, `package.json` e as dependências de execução instaladas. Subir somente `dist` para hospedagem estática não inicia a API.
+Use servidor ou hospedagem com Node.js 22.13+ e Python 3 com o módulo padrão `resource` em Linux; a versão recomendada é Node.js 24 LTS. Configure o build como `npm ci && npm run build` e a inicialização como `npm start`. Entregue o projeto com `dist`, `server`, `shared`, `scripts`, `db`, `package.json` e as dependências de execução instaladas. Subir somente `dist` para hospedagem estática não inicia a API.
 
 | Variável                                                         | Valor                                                                                   |
 | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
@@ -69,11 +69,13 @@ Após iniciar, abra a aplicação e confira `/api/health` no mesmo endereço. No
 
 ## Operação em nuvem com a imagem de produção
 
-A imagem contém a interface compilada, a API Node.js, os scripts de migração e os executáveis do ClamAV. Ela executa com usuário sem privilégios, e seu health check consulta `/api/health` na porta configurada. O Docker com BuildKit instala as dependências a partir de `package-lock.json`. Em um ambiente de build cujo proxy requer uma CA própria para o npm, acrescente `--secret id=npm_ca,src=/caminho/ca.pem` ao comando `docker build`. O certificado é montado durante o `npm ci`. Use a imagem identificada pelo digest para promover o mesmo build entre homologação e produção.
+A imagem contém a interface compilada, a API Node.js, os scripts de migração, Python 3 para o simulador DISEC e os executáveis do ClamAV. Ela executa com usuário sem privilégios, e seu health check consulta `/api/health` na porta configurada. O Docker com BuildKit instala as dependências a partir de `package-lock.json`. Em um ambiente de build cujo proxy requer uma CA própria para o npm, acrescente `--secret id=npm_ca,src=/caminho/ca.pem` ao comando `docker build`. O certificado é montado durante o `npm ci`. Use a imagem identificada pelo digest para promover o mesmo build entre homologação e produção.
 
 ```sh
 docker build -t adtis:homologacao .
 ```
+
+O build executa os testes de integração Node–Python do simulador DISEC na etapa operacional, como usuário `node` e sem rede. Os testes utilizam dados sintéticos, não usam credenciais nem banco e são montados temporariamente a partir do estágio de build. Para conferir a configuração sem Docker, execute `node --test tests/docker-runtime.test.mjs`. A verificação estática não substitui o build real.
 
 O balanceador atende HTTPS e encaminha todas as rotas à aplicação. Para a primeira implantação, use uma instância com armazenamento persistente e um PostgreSQL privado. Várias réplicas da API exigem armazenamento compartilhado para os documentos. Configure a verificação do balanceador em `GET /api/health` e confirme que a resposta indica `status: "ok"` e `tlsVerified: true`.
 
@@ -92,7 +94,7 @@ Configure os segredos no gerenciador da plataforma e forneça a CA como arquivo 
 
 1. Faça snapshot do PostgreSQL e dos objetos privados antes da mudança. Ensaie a restauração de ambos em homologação. Planeje a mesma janela ou ponto de recuperação para metadados e arquivos.
 2. Confirme que o PostgreSQL escolhido permite os papéis e as operações de DDL exigidos por `scripts/migrate.mjs`. Teste com uma restauração do banco atual e o mesmo tipo de usuário de migração que será usado na nuvem.
-3. Execute `node scripts/migrate.mjs` uma vez com as credenciais de migração. A versão desta entrega exige a migração 061 antes de receber tráfego. Rode `ADTIS_V2_ENABLED=true npm run db:check` com o papel da API. Em instalações migradas confira o modo V2 e faça login com o Super Administrador já existente antes de abrir o serviço.
+3. Execute `node scripts/migrate.mjs` uma vez com as credenciais de migração. A versão desta entrega exige todas as migrações até 065 antes de receber tráfego. Rode `ADTIS_V2_ENABLED=true npm run db:check` com o papel da API. Em instalações migradas confira o modo V2 e faça login com o Super Administrador já existente antes de abrir o serviço.
 4. Suba a aplicação, valide health check e TLS, conclua um cadastro e uma publicação de homologação, teste escopo do Portal e faça upload de um documento que passe pelo scanner configurado. Teste entrega de e-mail para uma caixa autorizada.
 5. Monitore falhas HTTP, capacidade e latência do PostgreSQL, disponibilidade de armazenamento, idade das assinaturas e fila de e-mail. Registre apenas metadados operacionais nos logs.
 6. Para rollback do código, implante novamente a imagem do digest anterior e valide a compatibilidade do esquema. Se a alteração de esquema exigir recuperação, restaure em um destino separado, valide registros e acessos, e faça a troca controlada. Preserve snapshot e dados da instância original até a validação.

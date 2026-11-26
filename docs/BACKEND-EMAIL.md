@@ -4,7 +4,7 @@ O ADTIS envia convites, códigos de verificação e links de recuperação com o
 
 ## Configurar o ambiente
 
-Aplique as migrações até a 062 pelo procedimento de instalação ou atualização. Uma instalação local nova criada com `npm run db:up` e `npm run db:bootstrap:local` prepara o papel `app_worker` e gera os segredos locais. Em uma instalação existente, o responsável pelo banco habilita o login de `app_worker` com uma senha dedicada. Em um terminal `psql` administrativo na instância de homologação, use `\password app_worker` se o papel ainda não tiver senha e habilite o login com `ALTER ROLE app_worker LOGIN`. Preserve as credenciais de instalações que já enviam e-mails.
+Aplique o catálogo integral de migrações pelo procedimento de instalação ou atualização (até 065 nesta versão). A migração 062 introduziu os recibos de entrega Resend. Uma instalação local nova criada com `npm run db:up` e `npm run db:bootstrap:local` prepara o papel `app_worker` e gera os segredos locais. Em uma instalação existente, o responsável pelo banco habilita o login de `app_worker` com uma senha dedicada. Em um terminal `psql` administrativo na instância de homologação, use `\password app_worker` se o papel ainda não tiver senha e habilite o login com `ALTER ROLE app_worker LOGIN`. Preserve as credenciais de instalações que já enviam e-mails.
 
 | Configuração | Uso |
 | --- | --- |

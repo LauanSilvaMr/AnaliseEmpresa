@@ -29,10 +29,14 @@ COPY --from=build --chown=node:node /app/db ./db
 COPY --from=build --chown=node:node /app/scripts ./scripts
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates clamav \
+    && apt-get install -y --no-install-recommends ca-certificates clamav python3 \
     && rm -rf /var/lib/apt/lists/* \
     && install -d -m 0700 -o node -g node /app/.local/private-objects
 USER node
+
+# Verifica o executor Python real na camada operacional, sem rede nem banco.
+RUN --network=none --mount=type=bind,from=build,source=/app/tests,target=/app/tests,ro \
+    node --test tests/disec-portfolio-impact.test.mjs
 
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=6s --start-period=20s \

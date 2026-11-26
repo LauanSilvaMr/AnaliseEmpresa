@@ -108,3 +108,9 @@ Cada resultado abaixo indica o alcance da evidência. As verificações unitári
 
 - Revisão consultiva method-impact-v1 diferencia mudanças de cálculo, cortes, interpretação de evidências, desempates, exibição, encaminhamentos e identificação. Integra o editor e o JSON exportado; não constitui parecer ou aprovação persistida. Alerta quando a simulação de cortes é parcial e quando evidências históricas precisam ser reavaliadas.
 - Corrigida divergência na detecção de reordenação dos critérios entre o executor Node e o simulador Python, pois a ordem pode influenciar o cálculo em ponto flutuante. A proposta exige autorização explícita para comparação somente de cortes. Seis testes novos de revisão e um teste de regressão com Python efetivo. Suítes isoladas disponíveis: 35/35 aprovados, sem falhas. Integração de navegador, fluxo institucional de revisão e aprovação, persistência e recálculo de critérios permanecem pendentes.
+
+## Continuidade — infraestrutura do simulador
+
+- Base auditada: `b8e2b87f9a49ef2676f57f931f2e4c516908cb2b`, migração 065. Confirmada ausência de Python no estágio operacional do Dockerfile. Adicionada a dependência `python3` e verificação de execução real com os seis testes existentes do simulador, durante o build, como usuário `node`, sem rede e sem banco.
+- Evidência local: Node.js 22.16.0, `node --test tests/docker-runtime.test.mjs`, 2 falhas esperadas antes da correção e 2 aprovações depois. Teste estático incluído em `npm test`. O build Docker e a suíte integral não foram executados: ambiente sem Docker e sem resolução de github.com para clone. Não se declara homologação da imagem. Nenhuma migração, dado, workflow ou configuração externa foi alterada.
+- Guias de hospedagem e e-mail atualizados para o catálogo 065; referências históricas preservadas. Fase 02 permanece parcialmente validada; é necessário construir a imagem e executar a homologação completa em ambiente autorizado.
