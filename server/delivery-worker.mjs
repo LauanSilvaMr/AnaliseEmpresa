@@ -2,20 +2,25 @@ import { createDeliveryWorker, validateDeliverySettings } from './delivery-secre
 import { selectedEmailProvider } from './integrations/status.mjs';
 import { createSmtpTransport } from './smtp.mjs';
 import { createResendTransport } from './integrations/resend.mjs';
+import { senderAddress } from './integrations/email-message.mjs';
 import { createBrevoTransport } from './integrations/brevo.mjs';
 export function persistentDeliveryWorker({query,key,origin,transport,provider}) {
   validateDeliverySettings(key, origin);
   return async () => {
     let claimed;
     return createDeliveryWorker({key,origin,transport,
-      claim:async()=>{claimed=(await query('SELECT identity.claim_delivery() item')).rows[0].item;return claimed;},
+      claim:async()=>{claimed=(await query('SELECT identity.claim_delivery($1) item',[provider||null])).rows[0].item;return claimed;},
       markDelivered: async (digest, messageId) => {
         const { rows } = await query('SELECT identity.settle_delivery($1,$2,true,$3) settled', [
           digest, claimed.leaseId, provider === 'resend' ? messageId ?? null : null,
         ]);
         return rows[0].settled;
       },
-      release: digest => query('SELECT identity.settle_delivery($1,$2,false,NULL)', [digest, claimed.leaseId]),
+      release: (digest, diagnostic) => query('SELECT identity.fail_delivery($1,$2,$3,$4,$5,$6)', [
+        digest, claimed.leaseId, diagnostic.category,
+        diagnostic.retryable && !(provider !== 'resend' && diagnostic.acceptanceUncertain),
+        diagnostic.acceptanceUncertain, diagnostic.retryAfterSeconds,
+      ]),
     })();
   };
 }
@@ -25,6 +30,8 @@ export function configuredDeliveryWorker(query, environment = process.env) {
   const provider = selectedEmailProvider(environment);
   let transport;
   if (provider === 'resend') {
+    const production = environment.NODE_ENV==='production' || environment.VERCEL==='1' || Boolean(environment.RAILWAY_ENVIRONMENT_ID || environment.RAILWAY_PROJECT_ID);
+    if (production && senderAddress(environment.RESEND_FROM)?.split('@')[1] !== 'adtis.com.br') throw Error('RESEND_INSTITUTIONAL_FROM_REQUIRED');
     transport = createResendTransport({
       apiKey: environment.RESEND_API_KEY,
       from: environment.RESEND_FROM,

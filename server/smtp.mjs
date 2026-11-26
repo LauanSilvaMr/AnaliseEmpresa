@@ -1,4 +1,5 @@
 import net from 'node:net';
+import { providerNetworkError, smtpDeliveryError } from './delivery-diagnostics.mjs';
 import tls from 'node:tls';
 import { emailBrand, senderAddress, verificationMessage } from './integrations/email-message.mjs';
 // No shell, log, disk spool, disabled certificate checks or raw token in an API response.
@@ -22,14 +23,14 @@ export function createSmtpTransport({host,port=465,secure=true,starttls=false,us
           if(waiter) waiter.resolve(code);else responses.push(code);
         }
       });
-      s.on('error',()=>{for(const w of pending.splice(0)) w.reject(Error('SMTP_FAILED'));});
+      s.on('error',error=>{for(const w of pending.splice(0)) w.reject(providerNetworkError('SMTP_FAILED',error));});
       s.on('close',()=>{for(const w of pending.splice(0)) w.reject(Error('SMTP_CLOSED'));});
     };
     const response = () => responses.length ? Promise.resolve(responses.shift()) : socket.destroyed ? Promise.reject(Error('SMTP_CLOSED')) : new Promise((resolve,reject)=>pending.push({resolve,reject}));
     const command = async (line,expected) => {
       socket.write(line+'\r\n');
       const code=await response();
-      if(!(Array.isArray(expected)?expected:[expected]).includes(code)) throw Error('SMTP_REJECTED');
+      if(!(Array.isArray(expected)?expected:[expected]).includes(code)) throw smtpDeliveryError(code,line.startsWith('AUTH '));
     };
     try {
       socket=secure?tls.connect({host,port,servername:net.isIP(host)?undefined:host,rejectUnauthorized:true,...(ca?{ca}:{})}):net.connect({host,port});bind(socket);

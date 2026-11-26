@@ -9,7 +9,7 @@ Base: `a0afd4edfb606d93e0817035be6ab33d2878c3a6`, branch `feat/adtis-v2-function
 | ID-03 | Cadastro / 05,29 | Formulário termina antes da verificação | Continuação somente por link | Migração 067, API pública com segredo em memória, OTP no formulário, reenvio, consentimento, protocolo e perfil declarado | 13 cenários prévios + 2 de jornada integrada + 3 de segurança; Chromium 1440/390 e regressão em três larguras; suíte 308/308 | Aprovado no escopo local | Este commit |
 | ID-04 | Resend / 03 | Remetente institucional não autorizado | Domínio adtis.com.br com status not_started | Administrador deve validar DNS informados pelo Resend | Plugin Resend: leitura do domínio e registros | Bloqueado | — |
 | ID-05 | Webhook / 03,25 | Segredo HTTP ausente localmente | RESEND_WEBHOOK_SECRET não configurado | Teste isolado; endpoint HTTPS institucional depende de infraestrutura | Preflight: NOT_CONFIGURED | Bloqueado operacionalmente | — |
-| ID-06 | Fila / 03,27 | Categoria do worker não persiste no banco | settle_delivery grava DELIVERY_FAILED | Migração aditiva de diagnóstico/retries e monitoramento | A implementar | Pendente | — |
+| ID-06 | Fila / 03,27 | Categoria do worker não persiste no banco | settle_delivery grava DELIVERY_FAILED | Migração 068; categorias sanitizadas, janela de idempotência, falhas permanentes e monitoramento | 313 testes principais; integração com 403/429, Retry-After, quarentena SMTP após crash e novo horizonte por reenvio | Aprovado no escopo local | Este commit |
 | ID-07 | MFA / 05,28 | TOTP não identificado na arquitetura | Ausência de subsistema MFA confirmado | Evolução do controle atual e recuperação privilegiada | A implementar | Pendente | — |
 | ID-08 | Homologação / 33,35 | Demais jornadas precisam nova execução | Evidência histórica | Regressão descartável e navegador | Em execução incremental | Em teste | — |
 
@@ -60,3 +60,17 @@ Impeccable aplicado à superfície existente; inspeção de desktop/mobile. Dete
 DNS somente leitura: adtis.org.br possui MX smtp.google.com, prioridade 1. Isso não confirma propriedade, caixas individuais, autorização de provisionamento ou recebimento. Consulta _dmarc.adtis.com.br retornou ENOTFOUND nesta rodada. Remetente configurado localmente ainda tem domínio resend.dev; .env.local foi preservado. Resend informa limites 100 mensagens/dia, 3000/mês e 10 requisições/segundo; uso observado 1 mensagem, anterior a esta missão. Nenhum envio externo novo realizado.
 
 Pendências de revisão fora deste avanço: recebimento e domínio externos; governança final dos termos; política MFA; transição automática de legados; provisionamento autorizado; demais tarefas do plano. Não há certificação de produção.
+
+## Avanço 05 — diagnóstico e confiabilidade de envio
+
+Migração nova `068_delivery_diagnostics.sql`; catálogos em 68. Tabela de falhas com RLS forçado registra somente categoria, instante, tentativa e flags operacionais vinculados ao identificador interno. O painel existente de integrações exibe causas e orientações fixas e distingue ausência de falhas de banco sem monitoramento. Retenção de 30 dias, limpeza limitada pelo heartbeat.
+
+HTTP 400/401/403/409/422 são permanentes; 429 e 5xx podem receber retry controlado. Backoff exponencial, jitter e Retry-After sanitizado de até 24h. DNS, conexão, TLS, timeout, resposta inválida, SMTP, preparação, persistência e liberação de lease permanecem categorias fechadas. Não são expostos corpos dos provedores nem destinatários nos agregados. Material criptografado desnecessário é removido após falha permanente; reenvio autorizado cria novo material.
+
+A seleção do provedor é persistida antes do transporte. Após crash, leases expirados de SMTP/Brevo/provedor desconhecido são encerrados como aceite incerto, sem envio automático. Troca de provedor durante uma tentativa também exige revisão. Resend pode recuperar seu lease com a mesma chave, limitado a 23h (janela documentada de 24h do provedor). Expiração segura limpa segredos e impede envio; um novo OTP recebe outra chave e reinicia seu próprio horizonte, de forma atômica. Nenhum failover automático.
+
+Revisão independente identificou o intervalo entre aceite SMTP e crash, além da herança incorreta do horizonte pelo novo OTP. Corrigidos com estado durável anterior ao transporte, quarentena e wrapper aditivo de reenvio. Integração real no PostgreSQL descartável confirmou falha 403 terminal e sem código persistido, 429 com espera >=120s, expiração de idempotência, crash SMTP sem duplicação automática, retry Resend com a mesma chave e reinício do horizonte em nova solicitação.
+
+313/313 testes principais nesta revisão; testes de diagnóstico/SMTP focados aprovados. DISEC Python 8/8, portfólio 19/19 e Filho Python 7/7 aprovados. A suíte de UI integral continua em execução. Modelos privados de ambiente separados para worker e webhook HTTP foram adicionados, sem credenciais. Worker de produção recusa remetente fora de adtis.com.br; isso não afirma que o domínio foi verificado. .env.local não alterado.
+
+Este avanço executa a tarefa de fila antes da reformulação de login/MFA, porque a falha de diagnóstico persistente foi comprovada e sua correção é independente desses contratos. Login/MFA continuam pendentes, sem aprovação presumida.

@@ -67,7 +67,9 @@ try {
   }
   assert.ok(ready, "fresh disposable server did not become ready");
   const focus = process.argv.includes("--focused");
-  const suite = process.argv.includes("--registration-safety-only")
+  const suite = process.argv.includes("--delivery-policy-only")
+    ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-delivery-diagnostics.mjs", id]]
+    : process.argv.includes("--registration-safety-only")
     ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-registration-safety.mjs", id]]
     : process.argv.includes("--inline-registration-only")
     ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-inline-registration.mjs", id]]

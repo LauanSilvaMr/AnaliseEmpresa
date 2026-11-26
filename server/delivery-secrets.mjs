@@ -1,5 +1,5 @@
 import { emailBrand } from "./integrations/email-message.mjs";
-import { deliveryFailure } from "./delivery-diagnostics.mjs";
+import { deliveryFailure, deliveryDiagnostic } from "./delivery-diagnostics.mjs";
 import {
   createCipheriv,
   createDecipheriv,
@@ -152,8 +152,10 @@ export function createDeliveryWorker({
       stage = "settle";
       return (await markDelivered(item.digest, receipt?.providerMessageId)) !== false;
     } catch (error) {
-      await release(item.digest);
-      throw deliveryFailure(error, stage);
+      const failure=deliveryFailure(error, stage);
+      try { await release(item.digest, deliveryDiagnostic(failure)); }
+      catch { throw deliveryFailure(null, "release"); }
+      throw failure;
     }
   };
 }

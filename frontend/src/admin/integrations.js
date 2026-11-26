@@ -1,3 +1,4 @@
+import { deliveryDiagnosticCopy } from './delivery-diagnostic.js';
 import { renderEmailPreflight } from './email-preflight.js';
 const endpoint = "/api/environment/integrations";
 const providers = { resend: "Resend", brevo: "Brevo", smtp: "SMTP" };
@@ -80,6 +81,19 @@ export async function renderIntegrations({ api, panel, node, label, button, can,
     stats.append(entry);
   }
   mail.append(stats);
+  if(Array.isArray(delivery.diagnostics)){
+    mail.append(node('h4','Diagnóstico dos últimos 30 dias'));
+    if(!delivery.diagnostics.length)mail.append(node('p','Nenhuma falha registrada nesse período.'));
+    for(const diagnostic of delivery.diagnostics){
+      const copy=deliveryDiagnosticCopy(diagnostic.category),entry=node('article');
+      entry.append(node('h5',copy.cause+' · '+diagnostic.count+' ocorrência(s)'),
+        node('p',diagnostic.transient?'Há falhas transitórias com novas tentativas controladas.':'Falhas permanentes ou tentativas encerradas; o envio requer revisão.'),
+        node('p',copy.resolution),node('p','Último registro · '+date(diagnostic.lastOccurredAt),'meta'));
+      if(diagnostic.acceptanceUncertain)entry.append(node('p','Aceite incerto: confira o provedor antes de solicitar novo envio.'));
+      mail.append(entry);
+    }
+  }else mail.append(node('p','Diagnóstico persistente indisponível nesta revisão do banco.'));
+
   renderEmailPreflight({root: mail, node, report: email?.preflight, privileged: can('superadmin.manage')});
   if (delivery.resendReceipts && (delivery.provider === "resend" || email?.provider === "Resend" ||
       Object.values(delivery.resendReceipts).some(count => count > 0))) {

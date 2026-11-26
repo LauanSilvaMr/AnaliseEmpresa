@@ -24,6 +24,6 @@ END $$;
 -- Background jobs have a separate, bounded identity without business-table access.
 GRANT USAGE ON SCHEMA identity,workflow TO app_worker;
 DO $$ DECLARE entry record;BEGIN
- FOR entry IN SELECT p.oid::regprocedure signature FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE (n.nspname='identity' AND p.proname IN ('claim_delivery','finish_delivery','record_delivery_worker','settle_delivery')) OR (n.nspname='workflow' AND p.proname='process_deadlines') OR (n.nspname='captacao' AND p.proname='prune_idle_child_telemetry') LOOP EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO app_worker',entry.signature);END LOOP;
+ FOR entry IN SELECT p.oid::regprocedure signature FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE (n.nspname='identity' AND p.proname IN ('claim_delivery','finish_delivery','record_delivery_worker','settle_delivery','fail_delivery')) OR (n.nspname='workflow' AND p.proname='process_deadlines') OR (n.nspname='captacao' AND p.proname='prune_idle_child_telemetry') LOOP EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO app_worker',entry.signature);END LOOP;
 END $$;
 REVOKE ALL ON ALL TABLES IN SCHEMA identity,workflow,captacao,adtis FROM app_worker;
