@@ -58,3 +58,7 @@ O endpoint verifica a assinatura Svix no corpo bruto e aceita assinaturas emitid
 O monitor distingue aceite, entrega adiada, entrega ao servidor do destinatário, devolução, reclamação, supressão e falha. Para Brevo e SMTP, a confirmação disponível é o aceite do transporte. A leitura na caixa de homologação continua dependendo do acesso autorizado ao destinatário. A migração converte o antigo estado de entrega em aceite porque os envios anteriores não tinham recibos.
 
 Em banco descartável, execute `npm run test:email:isolated` para conferir os estados do worker, o webhook assinado e a jornada de verificação. O teste usa um transporte sintético em memória.
+
+### Validação da CA no preflight
+
+O comando `npm run email:preflight` verifica a estrutura de todos os certificados PEM configurados para o PostgreSQL e, quando SMTP estiver selecionado, `SMTP_CA_CERT`. A precedência é `DB_CA_CERT`, `DB_CA_PATH` e, na ausência de ambos, `.local/certs/server.crt` quando existente. A ausência de CA personalizada não impede a cadeia de confiança padrão. Certificados vazios, incompletos ou malformados são sinalizados por nome de parâmetro, sem valores. Essa verificação não comprova vigência, cadeia de confiança do servidor, conectividade ou entrega; use `-- --database` para testar a sessão TLS do worker em homologação autorizada.

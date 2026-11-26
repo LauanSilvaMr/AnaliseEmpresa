@@ -1,6 +1,5 @@
 import { inspectEmailConfiguration, inspectWorkerContract } from '../server/integrations/email-preflight.mjs';
-import { readFileSync } from 'node:fs';
-import { createSecureContext } from 'node:tls';
+import { inspectEmailTls } from '../server/integrations/email-tls-preflight.mjs';
 
 async function main() {
   const args = process.argv.slice(2);
@@ -11,15 +10,8 @@ async function main() {
   }
   const { workerConnection } = await import('../server/config.mjs');
   const report = inspectEmailConfiguration();
-  const invalidTls = [];
-  const checkCa = (name, read) => {
-    try { createSecureContext({ca: read()}); }
-    catch { invalidTls.push(name); }
-  };
-  if (process.env.DB_CA_CERT) checkCa('DB_CA_CERT', () => process.env.DB_CA_CERT.replace(/\\n/g, '\n'));
-  else if (process.env.DB_CA_PATH) checkCa('DB_CA_PATH', () => readFileSync(process.env.DB_CA_PATH, 'utf8'));
-  if (report.provider === 'smtp' && process.env.SMTP_CA_CERT) checkCa('SMTP_CA_CERT', () => process.env.SMTP_CA_CERT.replace(/\\n/g, '\n'));
-  report.tls = {status: invalidTls.length ? 'CONFIG_INVALID' : 'TLS_REQUIRED', invalid: invalidTls};
+  report.tls = inspectEmailTls(process.env, report.provider);
+  const invalidTls = report.tls.invalid;
   try { import.meta.resolve('pg'); report.dependency = 'AVAILABLE'; }
   catch { report.dependency = 'MISSING_PG'; }
   report.database = {status: 'NOT_CHECKED'};
