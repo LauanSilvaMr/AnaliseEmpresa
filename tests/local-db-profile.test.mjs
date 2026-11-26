@@ -4,7 +4,7 @@ import { localDbProfile, profileSettings, assertProfileEnvironment } from '../sc
 
 const secret = 'a'.repeat(64);
 const emailConfig = {
-  ADTIS_LOCAL_PROFILE: 'email-homologacao', DB_HOST: 'localhost', DB_PORT: '55433',
+  ADTIS_LOCAL_PROFILE: 'email-homologacao', DB_HOST: 'localhost', DB_PORT: '55434',
   DB_NAME: 'adtis_email_homologacao', DB_ADMIN_USER: 'adtis_bootstrap',
   DB_CA_PATH: '.local/email-homologacao/certs/server.crt',
   DB_ADMIN_PASSWORD: secret, DB_APP_PASSWORD: secret, DB_AUTH_PASSWORD: secret,
@@ -12,7 +12,7 @@ const emailConfig = {
 };
 test('explicit email profile has independent database, volume, container, port and CA path', () => {
   const profile = localDbProfile(['--email-homologacao']);
-  assert.deepEqual(profile, { id: 'email-homologacao', name: 'adtis-email-homologacao-db', volume: 'adtis_email_homologacao_pgdata', port: 55433, database: 'adtis_email_homologacao', certDir: '.local/email-homologacao/certs' });
+  assert.deepEqual(profile, { id: 'email-homologacao', name: 'adtis-email-homologacao-db-55434', volume: 'adtis_email_homologacao_pgdata_55434', port: 55434, database: 'adtis_email_homologacao', certDir: '.local/email-homologacao/certs' });
   assert.equal(profileSettings(profile).DB_CA_PATH, emailConfig.DB_CA_PATH);
 });
 test('default target remains unchanged and unknown arguments are rejected', () => {
@@ -38,4 +38,7 @@ test('new profile refuses inherited connection overrides, missing secrets and CA
   }
   assert.throws(() => assertProfileEnvironment(p, {...emailConfig, DB_WORKER_PASSWORD:''}, {}), /LOCAL_DB_REFUSED/);
   assert.throws(() => assertProfileEnvironment(p, {...emailConfig, DB_CA_CERT:'custom'}, {}), /LOCAL_DB_REFUSED/);
+});
+test('refuses the previous conflicting port even with otherwise valid credentials', () => {
+  assert.throws(() => assertProfileEnvironment(localDbProfile(['--email-homologacao']), {...emailConfig, DB_PORT:'55433'}, {}), /LOCAL_DB_REFUSED/);
 });

@@ -2,7 +2,7 @@
 function refuse() { throw Error('LOCAL_DB_REFUSED: perfil ou configuração local incompatível; preserve os recursos existentes.'); }
 export function localDbProfile(args) {
   if (args.length === 0) return Object.freeze({ id: 'default', name: 'adtis-postgres', volume: 'adtis_pgdata', port: 55432, database: 'adtis', certDir: '.local/certs' });
-  if (args.length === 1 && args[0] === '--email-homologacao') return Object.freeze({ id: 'email-homologacao', name: 'adtis-email-homologacao-db', volume: 'adtis_email_homologacao_pgdata', port: 55433, database: 'adtis_email_homologacao', certDir: '.local/email-homologacao/certs' });
+  if (args.length === 1 && args[0] === '--email-homologacao') return Object.freeze({ id: 'email-homologacao', name: 'adtis-email-homologacao-db-55434', volume: 'adtis_email_homologacao_pgdata_55434', port: 55434, database: 'adtis_email_homologacao', certDir: '.local/email-homologacao/certs' });
   refuse();
 }
 export function profileSettings(profile) {
