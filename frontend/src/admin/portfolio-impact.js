@@ -29,6 +29,8 @@ export function createPortfolioImpactPanel({node,label,section,comparisonTable,v
       for(const from of routes)matrix.add([from,...routes.map(to=>result.matriz_trilha_atual_para_simulada?.[from]?.[to]??0)]);
       output.replaceChildren(node('p','Registros analisados: '+result.registros_lidos+' · Comparáveis: '+result.avaliacoes_comparaveis+' · Mudam de trilha: '+result.avaliacoes_com_mudanca_de_trilha+' · Sem mudança: '+result.avaliacoes_sem_mudanca_de_trilha),matrix.container);
       if(result.ha_mudancas_de_calculo_fora_da_simulacao)output.append(node('p','Somente os cortes foram comparados. As mudanças no cálculo dos critérios não estão incluídas.'));
+      if(result.evidenceReview==='REQUIRED')output.append(node('p','Revalide as evidências históricas: a proposta altera critérios ou escalas de interpretação. A comparação de cortes não comprova equivalência.'));
+      else if(result.evidenceReview!=='NO_CHANGE_DETECTED')output.append(node('p','Equivalência das evidências não verificada.'));
       const skipped=Object.entries(result.registros_excluidos||{}).map(([key,value])=>(exclusions[key]||'Outra exclusão')+': '+value);
       if(skipped.length)output.append(node('p','Exclusões: '+skipped.join(' · ')));
     }catch(error){if(run===generation)output.replaceChildren(node('p',error.message||'Simulação indisponível.'));}

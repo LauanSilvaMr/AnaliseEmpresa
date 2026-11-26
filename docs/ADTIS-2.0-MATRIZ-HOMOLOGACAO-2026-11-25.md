@@ -126,3 +126,8 @@ Cada resultado abaixo indica o alcance da evidência. As verificações unitári
 - Reproduzido o reenvio potencial: depois de receber 250 ao finalizar DATA, uma recusa de QUIT ou encerramento da conexão era tratado como falha pelo transporte, acionando a liberação para nova tentativa no worker.
 - O aceite DATA é preservado; falha de encerramento não reverte a aceitação. Respostas pendentes em socket destruído não ficam aguardando novo evento. Recusa antes do aceite continua sendo falha. Isso não resolve a ambiguidade se a conexão cair antes de receber 250 ou a persistência falhar após aceite.
 - Testes com conexão TCP e servidor SMTP sintético local, sem entrega externa: 2 falhas esperadas e 2 aprovações antes da correção; 4/4 após. Reexecução conjunta dos três novos arquivos desta rodada: 11/11, zero falhas, Node.js 22.16.0. Suíte integral, PostgreSQL e provedor real não executados. Fase 03 parcial; sem evidência de chegada em caixa postal.
+
+## Continuidade — interpretação de evidências em simulações
+
+- A API compara os campos semânticos da metodologia persistida com a proposta e retorna `evidenceReview`: REQUIRED, NO_CHANGE_DETECTED ou UNDETERMINED. O painel alerta sobre revisão de evidências ou ausência de informação, mesmo quando o cálculo não muda. Nenhum resultado oficial é alterado.
+- Testes locais de contrato com adaptadores sintéticos de banco/DOM e executor injetado: 5 falhas antes e 5 aprovações após a correção, Node 22.16.0. Os arquivos de API e interface da baseline foram conferidos por hash Git. Sem execução de PostgreSQL, Python nesta suíte específica, navegador ou suíte integral. Fases 07–09 continuam parcialmente implementadas; recálculo histórico e governança persistente não foram concluídos.

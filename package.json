@@ -47,7 +47,7 @@
     "test:journey:isolated": "node scripts/test-v2-disposable.mjs --journey-only",
     "email:preflight": "node scripts/email-preflight.mjs",
     "test:email:preflight": "node --test tests/email-preflight.test.mjs tests/email-preflight-ui.test.mjs tests/email-tls-preflight.test.mjs",
-    "test:disec:portfolio": "node --test tests/disec-portfolio-impact.test.mjs tests/disec-portfolio-api.test.mjs tests/disec-portfolio-ui.test.mjs"
+    "test:disec:portfolio": "node --test tests/disec-portfolio-impact.test.mjs tests/disec-portfolio-api.test.mjs tests/disec-portfolio-ui.test.mjs tests/disec-semantic-scope.test.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
