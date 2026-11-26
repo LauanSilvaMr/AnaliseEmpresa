@@ -146,8 +146,10 @@ try {
   assert.equal(versions.length,2);
   assert.equal(versions[1].name,'DISEC sintético versão 2');
   assert.notEqual(versions[0].name,versions[1].name);
+  await adminPage.getByLabel('Justificativa da simulação',{exact:true}).fill('Comparação sintética da carteira');
   await adminPage.getByRole('button',{name:'Simular carteira',exact:true}).click();
   await adminPage.getByText(/^Registros analisados: \d+ · Comparáveis: 0 ·/).waitFor();
+  await adminPage.getByRole('link',{name:'Baixar CSV da simulação',exact:true}).waitFor();
   console.log('PASS_BROWSER_ADMIN: simulation, reauthentication, new version, history retained');
   await adminPage.getByRole('button',{name:'Diagnóstico',exact:true}).click();
   await adminPage.getByRole('heading',{name:'Diagnóstico da aplicação',exact:true}).waitFor();

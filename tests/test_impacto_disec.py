@@ -106,6 +106,72 @@ class ImpactoDisecTest(unittest.TestCase):
         self.assertEqual(self.simulate("--detalhes", self.details).returncode, 2)
         self.assertEqual(self.details.read_bytes(), original)
 
+    def simulate_service(self, source):
+        return subprocess.run(
+            [sys.executable, "-B", str(SCRIPT), "--servico"], input=json.dumps(source),
+            capture_output=True, text=True, check=False,
+        )
+
+    def test_service_aggregates_published_cutoffs_and_keeps_version_boundaries(self):
+        matches = self.fixture["cases"]
+        rows = [{
+            "id": "evaluation-" + str(i), "version": 3, "status": current, "sector": "Sintético",
+            "vertical": "V1", "notes": {"maturity": maturity, "alignment": alignment, "readiness": 70},
+        } for i, (maturity, alignment, current, simulated) in enumerate(matches)]
+        rows += [dict(rows[0], id="other-method", version=4)]
+        result = self.simulate_service({"proposal": self.proposal, "rows": rows})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report["avaliacoes_comparaveis"], len(matches))
+        self.assertEqual(report["registros_excluidos"], {"outra_versao": 1})
+        self.assertEqual(report["grupos"]["setor"][0]["avaliacoes"], len(matches))
+        self.assertEqual(report["grupos"]["setor"][0]["variacao_media"], 0)
+
+    def test_service_marks_missing_evidence_and_uses_criterion_results_when_available(self):
+        config = self.proposal["config"]
+        config["criteria"][0]["required"] = not config["criteria"][0]["required"]
+        baseline = self.proposal["baseline"]
+        scale = baseline["scale"][-1]["value"]
+        marks = [{"id": c["id"], "value": scale, "evidence": True} for c in baseline["criteria"]]
+        all_filled = {
+            "id": "complete", "version": 3, "status": "Converter",
+            "notes": dict.fromkeys(["maturity", "alignment", "readiness"], 100), "criteria": marks,
+        }
+        result = self.simulate_service({
+            "proposal": self.proposal,
+            "rows": [all_filled, dict(all_filled, id="missing", criteria=marks[1:])],
+        })
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report["avaliacoes_comparaveis"], 1)
+        self.assertEqual(report["registros_excluidos"], {"criterios_sem_evidencia_comparavel": 1})
+        self.assertEqual(report["modo"], "SIMULACAO_COM_RECALCULO")
+
+    def test_service_keeps_node_scoring_at_exact_weighted_cutoff(self):
+        config = self.proposal["config"]
+        weights = [5, 0.2, 19.9, 5.8, 2.3, 66.8]
+        config["thresholds"]["maturity"] = 60
+        config["aggregation"]["maturity"] = "weighted"
+        config["criteria"] = [c for c in config["criteria"] if c["pillar"] != "maturity"] + [
+            {"id": "weighted-" + str(i), "pillar": "maturity", "required": True, "weight": w}
+            for i, w in enumerate(weights)
+        ]
+        self.proposal["baseline"] = json.loads(json.dumps(config))
+        self.proposal["baseline"]["thresholds"] = {"maturity": 60, "alignment": 60}
+        self.proposal["baseline"]["aggregation"]["maturity"] = "simple"
+        config["thresholds"]["alignment"] = 65
+        scale = config["scale"]
+        high = scale[-1]["value"]
+        result = self.simulate_service({
+            "proposal": self.proposal,
+            "rows": [{"id": "boundary", "version": 3, "status": "Converter",
+                      "notes": {"maturity": 60, "alignment": 100, "readiness": 100},
+                      "criteria": [{"id": c["id"], "value": 3 if c["pillar"] == "maturity" else high, "evidence": True}
+                                   for c in config["criteria"]]}],
+        })
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["matriz_trilha_atual_para_simulada"]["Converter"]["Converter"], 1)
+
     def test_rejects_preview_payload_without_an_official_version(self):
         self.proposal["baseVersion"] = 0
         self.write_proposal()

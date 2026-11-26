@@ -1434,6 +1434,31 @@ try {
       });
       assert.equal(portal.json.results[0].snapshot.evaluationId, evaluation.id);
       assert.equal(portal.json.results[0].snapshot.score, 60);
+      const proposal = structuredClone(method.config || defaultMethod);
+      proposal.aggregation.maturity = proposal.aggregation.maturity === "weighted" ? "simple" : "weighted";
+      proposal.thresholds.maturity = 70;
+      const simulation = {
+        baseVersion: method.version, config: proposal, reason: "Comparação sintética de ponderação e corte",
+      };
+      await req("/disec/simulate-portfolio", {
+        cookie: manager.cookie, method: "POST", body: simulation, expected: 403,
+      });
+      const {response, json:impact} = await req("/disec/simulate-portfolio", {
+        cookie: rootSession.cookie, method: "POST", body: simulation, expected: 200,
+      });
+      const change = impact.mudancas.find(item => item.id === evaluation.id);
+      assert.equal(impact.modo, "SIMULACAO_COM_RECALCULO");
+      assert.equal(change?.nota_atual, 60);
+      assert.equal(change?.nota_simulada, 60);
+      assert.notEqual(change.trilha_atual, change.trilha_simulada);
+      assert.ok(impact.grupos.vertical.some(group => group.nome === "V4"));
+      assert.match(impact.exportacao.csv, /Transição/);
+      assert.deepEqual((await root.query(
+        "SELECT payload,result,completed_at FROM adtis.disec_evaluation WHERE id=$1", [evaluation.id],
+      )).rows[0], immutable);
+      assert.equal((await root.query("SELECT after_data->>'reason' reason FROM adtis.audit_event WHERE request_id=$1 AND action='DISEC_PORTFOLIO_SIMULATED'",
+        [response.headers.get("x-request-id")])).rows[0]?.reason, simulation.reason);
+      console.log("PASS_DISEC_PORTFOLIO_RECALCULATION");
       const revision = (
         await req("/workflow/startups/" + company.startupId + "/revisions", {
           cookie: analyst.cookie,
@@ -1801,7 +1826,7 @@ try {
                 await panelPage.goto(ctx.origin+path);
                 if(artifact==='administracao-avancada'){
                   await panelPage.waitForFunction(()=>document.body.dataset.adminState==='ready');
-                  await panelPage.getByText('Versão ativa:',{exact:false}).waitFor();
+                  await panelPage.getByText(/Versão ativa \d+\. Cada ativação cria uma nova versão/).waitFor();
                 } else {
                   await panelPage.waitForFunction(()=>window.ADTIS_BRIDGE_STATUS==='ready');
                 }

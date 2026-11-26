@@ -56,3 +56,42 @@ test('criterion reordering is explicitly treated as a calculation change', async
  const report=await runPortfolioImpact({...input,config,cutoffsOnly:true});
  assert.equal(report.ha_mudancas_de_calculo_fora_da_simulacao,true);
 });
+
+test('recalculates a weighted criterion from checked marks and excludes missing or irreproducible results', async () => {
+ const reference=structuredClone(baseline);
+ reference.scale=[0,1,3,5].map(value=>({value}));
+ reference.criteria[0].weight=50;
+ reference.criteria.unshift({...reference.criteria[0],id:'additional'});
+ const config=structuredClone(reference);
+ config.criteria[0].weight=75;config.criteria[1].weight=25;
+ const values={additional:1,maturity:5,alignment:3,readiness:3};
+ const criteria=Object.entries(values).map(([id,value])=>({id,value,evidence:true}));
+ const company={...rows[0],sector:'Sintético',vertical:'V4',pillars:{maturity:60,alignment:60,readiness:60},criteria};
+ const report=await runPortfolioImpact({baseVersion:3,baseline:reference,config,advanced:true,rows:[
+  company,{...company,evaluationId:'missing',criteria:criteria.slice(1)},
+  {...company,evaluationId:'incompatible',pillars:{...company.pillars,maturity:61}},
+ ]});
+ assert.equal(report.avaliacoes_comparaveis,1);
+ assert.equal(report.avaliacoes_com_mudanca_de_nota,1);
+ assert.deepEqual(report.registros_excluidos,{criterios_sem_evidencia_comparavel:1,notas_historicas_nao_reproduzidas:1});
+ assert.equal(report.matriz_trilha_atual_para_simulada.Converter.Desenvolver,1);
+ assert.equal(report.grupos.vertical[0].nome,'V4');
+ assert.deepEqual(report.mudancas[0],{id:'a',trilha_atual:'Converter',trilha_simulada:'Desenvolver',nota_atual:60,nota_simulada:52,variacao:-8});
+ const changed=await runPortfolioImpact({baseVersion:3,baseline:reference,config,advanced:true,semanticChange:true,rows:[company]});
+ assert.deepEqual(changed.registros_excluidos,{metodologia_sem_equivalencia:1});
+});
+
+test('calculation ignores unrelated keys and excludes a proposal outside the official numeric range', async () => {
+ const extended=structuredClone(baseline);
+ extended.aggregation.ignored='another setting';
+ const compatibility=await runPortfolioImpact({...input,config:extended,advanced:true,cutoffsOnly:true,rows:[]});
+ assert.equal(compatibility.ha_mudancas_de_calculo_fora_da_simulacao,false);
+ const config=structuredClone(baseline);
+ config.criteria.splice(0,1,...[19.75,22.13,36.85,1.85,19.42].map((weight,i)=>({pillar:'maturity',required:true,id:'criterion-'+i,weight})));
+ const reference=structuredClone(config);
+ reference.aggregation.maturity='simple';
+ const company={...rows[0],pillars:{maturity:100,alignment:100,readiness:100},score:100,
+  criteria:config.criteria.map(({id})=>({id,value:5,evidence:true}))};
+ const report=await runPortfolioImpact({baseVersion:3,baseline:reference,config,advanced:true,rows:[company]});
+ assert.deepEqual(report.registros_excluidos,{pilar_proposto_fora_do_intervalo:1});
+});

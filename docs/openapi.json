@@ -1462,7 +1462,8 @@
     "/disec/simulate-portfolio": {
       "post": {
         "summary": "Simular impacto DISEC sobre a carteira autorizada",
-        "description": "Exige sessão institucional e permissões globais methodology.simulate, methodology.read e reports.read. Utiliza a publicação oficial mais recente de cada empresa, compara somente cortes e não altera avaliações. Período de publicação em UTC.",
+        "description": "Exige sessão institucional e permissões globais methodology.simulate, methodology.read e reports.read. Usa a publicação oficial mais recente de cada empresa e filtra datas em UTC. Informe reason para executar a análise detalhada auditada, com recálculo quando houver equivalência e evidências suficientes. Avaliações oficiais permanecem preservadas.",
+        "security": [{ "sessionCookie": [] }],
         "requestBody": {
           "required": true,
           "content": {
@@ -1487,6 +1488,12 @@
                   "cutoffsOnly": {
                     "type": "boolean",
                     "default": false
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 2000,
+                    "description": "Justificativa para o relatório detalhado auditado, limitado a 500 empresas."
                   },
                   "filters": {
                     "type": "object",
@@ -1517,7 +1524,7 @@
         },
         "responses": {
           "200": {
-            "description": "Contagens reconciliadas, exclusões e matriz de transição agregada."
+            "description": "Contagens reconciliadas, exclusões e matriz de transição. A análise detalhada inclui grupos, variações, sensibilidade e CSV."
           },
           "401": {
             "description": "Sessão obrigatória."

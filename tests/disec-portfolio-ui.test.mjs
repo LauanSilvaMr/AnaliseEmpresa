@@ -12,8 +12,9 @@ const setup=simulate=>createPortfolioImpactPanel({node:createNode,label,section,
 
 test('portfolio panel sends explicit reference and renders counts, matrix and partial-mode warning',async()=>{
  const calls=[];const {panel}=setup(async payload=>{calls.push(payload);return response;});
+ find(panel,'textarea').value='Justificativa sintética';
  await find(panel,'form').onsubmit({preventDefault(){}});
- assert.deepEqual(calls[0],{baseVersion:3,config:{name:'Proposta'},filters:{q:'',sector:'',since:'',until:''},cutoffsOnly:false});
+ assert.deepEqual(calls[0],{baseVersion:3,config:{name:'Proposta'},filters:{q:'',sector:'',since:'',until:''},cutoffsOnly:false,reason:'Justificativa sintética'});
  const text=allText(panel);assert.match(text,/Comparáveis: 1/);assert.match(text,/Mudam de trilha: 1/);assert.match(text,/Somente os cortes/);assert.match(text,/Outra versão: 1/);
 });
 

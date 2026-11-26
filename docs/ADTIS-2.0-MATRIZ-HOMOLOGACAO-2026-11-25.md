@@ -4,7 +4,7 @@ Linha de base lida no remoto em 25 de novembro de 2026, commit `c0703b94173479d1
 
 Cada resultado abaixo indica o alcance da evidência. As verificações unitárias não substituem a homologação com banco, navegador e serviços autorizados.
 
-| Fase | Escopo | Situação na linha de base | Evidência e próxima verificação |
+| Fase | Escopo | Situação registrada | Evidência e próxima verificação |
 |---|---|---|---|
 | 01 | Auditoria | Parcialmente implementada | Inventário da branch, testes e anexos disponível nesta matriz. Falta verificar os fluxos e contratos em execução. |
 | 02 | Verificação, convites, recuperação e e-mail | Parcialmente implementada | Transportes Resend, Brevo e SMTP, fila, worker e códigos cobertos por testes locais. O banco rotula aceite como entrega e o painel não mostra confirmação do destinatário. Homologação real bloqueada por configuração e caixa autorizada. |
@@ -16,7 +16,7 @@ Cada resultado abaixo indica o alcance da evidência. As verificações unitári
 | 08 | Oportunidades e conversão | Parcialmente implementada | As migrações 046 a 058 cobrem inteligência, filtros e escopos. Falta ligar diagnósticos externos à triagem e à conversão. |
 | 09 | Cadastro empresarial | Parcialmente implementada | O commit `738207c` e as suítes de cadastro cobrem CNPJ, consulta e campos empresariais. Falta fechar a matriz dos provedores e a jornada real. |
 | 10 | Governança DISEC | Parcialmente implementada | Edição e comparação de metodologia, testes do editor e regras de publicação existentes. Falta validar o ciclo completo de revisão e aprovação com evidências. |
-| 11 | Simulador DISEC | Parcialmente implementada | Cinco testes do simulador Python comprovaram a classificação por cortes e a exportação. Falta integração administrativa e recálculo por critérios quando houver dados comparáveis. |
+| 11 | Simulador DISEC | Implementada | Administração Avançada compara cortes e recalcula critérios comparáveis usando Python. O relatório registra justificativa, exclusões, transições, variações e sensibilidade, com exportação CSV. |
 | 12 | Laboratório e Ciclo de Evidência | Parcialmente implementada | Modelos no frontend e integração do ciclo com atividades do Acompanhamento. Falta comprovar a persistência, o histórico e as permissões próprias dos experimentos. |
 | 13 | Inteligência empresarial | Parcialmente implementada | Há recomendações explicáveis, métricas e escopos de portfólio. Faltam verificação do gêmeo digital, índice de confiança, grafo e metodologia de impacto. A previsão depende de dados históricos suficientes. |
 | 14 | Acompanhamento 360 | Parcialmente implementada | Operações e projeções cobrem carteira, atividades, documentos, planos e histórico. Falta validar a linha do tempo integrada ao diagnóstico, experimento e comunicação. |

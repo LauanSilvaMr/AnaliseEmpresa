@@ -250,7 +250,7 @@ export async function handleDisec({
 
   if (path === "/api/disec/simulate-portfolio") {
     try {
-      const result = await simulatePublishedPortfolio(actor, body, {transaction, validateMethod, project: publishedCompanyRanking, filter: filterRanking});
+      const result = await simulatePublishedPortfolio(actor, body, {transaction, validateMethod, project: publishedCompanyRanking, filter: filterRanking,requestId});
       return reply(res, 200, result);
     } catch (error) {
       if (error instanceof PortfolioImpactError) throw new DomainError(error.status, error.code, error.message);

@@ -33,10 +33,10 @@ def classify(maturity, alignment, thresholds):
 
 def score_config(method):
     """Extract only settings that can affect previously consolidated pillar scores."""
-    if method["weights"] != WEIGHTS:
+    if {pillar: method["weights"][pillar] for pillar in PILLARS} != WEIGHTS:
         raise ValueError("A referência e a proposta devem usar os pesos institucionais 40/40/20.")
     return {
-        "aggregation": method["aggregation"],
+        "aggregation": [method["aggregation"][pillar] for pillar in PILLARS],
         "scale": [level["value"] for level in method["scale"]],
         "criteria": [
             (criterion["id"], criterion["pillar"], criterion["weight"], criterion["required"])
@@ -129,6 +129,168 @@ def csv_safe(value):
     return value
 
 
+def ordered_sum(values):
+    # The JS DISEC engine adds from left to right. Compensated sums can change a cut at its exact boundary.
+    total = 0.0
+    for value in values:
+        total += value
+    return total
+
+
+def portfolio_notes(criteria_rows, method):
+    scale = {level["value"] for level in method["scale"]}
+    if len({item["id"] for item in criteria_rows}) != len(criteria_rows):
+        raise ValueError("Critérios repetidos.")
+    available = {
+        item["id"]: item["value"] for item in criteria_rows
+        if isinstance(item.get("value"), (int, float)) and not isinstance(item["value"], bool)
+        and item["value"] in scale and item.get("evidence") is True
+    }
+    notes = {}
+    for pillar in PILLARS:
+        criteria = [criterion for criterion in method["criteria"] if criterion["pillar"] == pillar]
+        if any(c["required"] and c["id"] not in available for c in criteria):
+            raise ValueError("Critérios obrigatórios sem evidência comparável.")
+        criteria = [c for c in criteria if c["id"] in available]
+        if not criteria:
+            raise ValueError("Pilar sem evidência comparável.")
+        simple = method["aggregation"][pillar] == "simple"
+        weights = [1 if simple else criterion["weight"] for criterion in criteria]
+        notes[pillar] = ordered_sum(available[criterion["id"]] * weight for criterion, weight in zip(criteria, weights)) * 100 / (max(scale) * ordered_sum(weights))
+    return notes
+
+
+def total_score(notes):
+    return ordered_sum(notes[pillar] * WEIGHTS[pillar] / 100 for pillar in PILLARS)
+
+
+def criterion_sensitivity(method):
+    scale = [level["value"] for level in method["scale"]]
+    limits = []
+    for pillar in PILLARS:
+        criteria = [criterion for criterion in method["criteria"] if criterion["pillar"] == pillar]
+        simple = method["aggregation"][pillar] == "simple"
+        weight_sum = len(criteria) if simple else sum(criterion["weight"] for criterion in criteria)
+        for criterion in criteria:
+            part = (1 if simple else criterion["weight"]) / weight_sum
+            amplitude = (max(scale) - min(scale)) / max(scale) * WEIGHTS[pillar] * part
+            limits.append({"id": criterion["id"], "pilar": pillar, "amplitude_pontos": round(amplitude, 6)})
+    return sorted(limits, key=lambda item: (-item["amplitude_pontos"], item["id"]))
+
+
+def service_report(data):
+    proposal, rows = data["proposal"], data["rows"]
+    version, baseline, candidate = proposal["baseVersion"], proposal["baseline"], proposal["config"]
+    if type(version) is not int or version < 1 or not isinstance(rows, list) or len(rows) > 500:
+        raise ValueError("Carteira ou versão inválida.")
+    changed_config = score_config(baseline) != score_config(candidate)
+    semantic_change = data.get("semanticChange", False)
+    cutoff_only = data.get("cutoffsOnly", False)
+    recalculate = not cutoff_only and (changed_config or semantic_change)
+    thresholds = [
+        {key: number_score(method["thresholds"][key]) for key in PILLARS[:2]} for method in (baseline, candidate)
+    ]
+    matrix = {route: dict.fromkeys(ROUTES, 0) for route in ROUTES}
+    skipped = Counter()
+    groups = {key: {} for key in ("setor", "vertical", "faixa_maturidade")}
+    transitions, excluded, seen = [], [], set()
+    comparable = changed_route = changed_score = 0
+    for row in rows:
+        identifier = row.get("id")
+        reason = None
+        if row.get("publication", "PUBLISHED") != "PUBLISHED":
+            reason = "sem_publicacao"
+        elif not isinstance(identifier, str) or not identifier:
+            reason = "sem_identificador"
+        elif identifier in seen:
+            reason = "avaliacao_repetida"
+        elif row["version"] != version:
+            reason = "outra_versao"
+        else:
+            try:
+                initial = {key: number_score(row["notes"][key]) for key in PILLARS}
+            except (KeyError, TypeError, ValueError):
+                reason = "nota_incompleta_ou_invalida"
+        if not reason:
+            before = classify(initial["maturity"], initial["alignment"], thresholds[0])
+            if before != row.get("status"):
+                reason = "trilha_incompativel_com_referencia"
+            elif "officialScore" in row and row["officialScore"] != total_score(initial):
+                reason = "notas_historicas_nao_reproduzidas"
+        if not reason and recalculate:
+            if semantic_change:
+                reason = "metodologia_sem_equivalencia"
+            else:
+                try:
+                    marks = row.get("criteria", [])
+                    reconstructed = portfolio_notes(marks, baseline)
+                    if reconstructed != initial:
+                        reason = "notas_historicas_nao_reproduzidas"
+                    final = portfolio_notes(marks, candidate)
+                except (KeyError, TypeError, ValueError, ZeroDivisionError):
+                    reason = "criterios_sem_evidencia_comparavel"
+                else:
+                    if not reason and any(not math.isfinite(value) or not 0 <= value <= 100 for value in final.values()):
+                        reason = "pilar_proposto_fora_do_intervalo"
+        elif not reason:
+            final = initial
+        if reason:
+            skipped[reason] += 1
+            excluded.append({"id": identifier, "motivo": reason})
+            continue
+        seen.add(identifier)
+        after = classify(final["maturity"], final["alignment"], thresholds[1])
+        previous_score, scenario_score = total_score(initial), total_score(final)
+        difference = scenario_score - previous_score
+        different_score = not math.isclose(difference, 0.0, rel_tol=0.0, abs_tol=1e-12)
+        comparable += 1
+        changed_route += before != after
+        changed_score += different_score
+        matrix[before][after] += 1
+        for key, group in (
+            ("setor", row.get("sector") or "Não informado"), ("vertical", row.get("vertical") or "Não informada"),
+            ("faixa_maturidade", "Abaixo de 40" if initial["maturity"] < 40 else "40 a menos de 70" if initial["maturity"] < 70 else "70 a 100"),
+        ):
+            item = groups[key].setdefault(group, {"nome": group, "avaliacoes": 0, "mudaram_trilha": 0, "variacao": 0})
+            item["avaliacoes"] += 1
+            item["mudaram_trilha"] += before != after
+            item["variacao"] += difference
+        if before != after or different_score:
+            transitions.append({"id": identifier, "trilha_atual": before, "trilha_simulada": after,
+                                "nota_atual": previous_score, "nota_simulada": scenario_score, "variacao": difference})
+    for group in groups.values():
+        for item in group.values():
+            item["variacao_media"] = round(item.pop("variacao") / item["avaliacoes"], 8)
+    return {
+        "modo": "SIMULACAO_COM_RECALCULO" if recalculate else "SIMULACAO_COM_NOTAS_PUBLICADAS",
+        "ha_mudancas_de_calculo_fora_da_simulacao": cutoff_only and (changed_config or semantic_change),
+        "versao_referencia": version, "registros_lidos": len(rows), "avaliacoes_comparaveis": comparable,
+        "avaliacoes_com_mudanca_de_trilha": changed_route,
+        "avaliacoes_sem_mudanca_de_trilha": comparable - changed_route,
+        "avaliacoes_com_mudanca_de_nota": changed_score,
+        "registros_excluidos": dict(skipped), "matriz_trilha_atual_para_simulada": matrix,
+        "grupos": {key: sorted(group.values(), key=lambda item: item["nome"].lower()) for key, group in groups.items()},
+        "mudancas": transitions, "nao_comparaveis": excluded, "sensibilidade": criterion_sensitivity(candidate),
+    }
+
+
+def run_service(path=None):
+    try:
+        limit = 2 * 1024 * 1024
+        if path is None:
+            raw = sys.stdin.buffer.read(limit + 1)
+        else:
+            with Path(path).open("rb") as file:
+                raw = file.read(limit + 1)
+        if len(raw) > limit:
+            raise ValueError("Entrada acima do limite.")
+        print(json.dumps(service_report(json.loads(raw)), ensure_ascii=False, allow_nan=False))
+    except (AttributeError, KeyError, TypeError, ValueError, MemoryError, OverflowError, OSError, RecursionError):
+        print("Entrada da simulação incompatível ou processamento indisponível.", file=sys.stderr)
+        return 2
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("proposta", type=Path, help="JSON baixado no editor DISEC da versão ativa")
@@ -155,4 +317,6 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--servico"] and len(sys.argv) <= 3:
+        sys.exit(run_service(sys.argv[2] if len(sys.argv) == 3 else None))
     sys.exit(main())
