@@ -6,7 +6,7 @@ O contrato HTTP está no [OpenAPI do Sistema Filho](openapi-child.json). O pacot
 
 ## Configurar o receptor e migrar o emissor
 
-1. Aplique a migração 063 com o instalador Node ou psql e use o endpoint HTTPS do ADTIS para o origin do Pai.
+1. Aplique o catálogo completo de migrações com o instalador Node ou psql (até 065 nesta revisão) e use o endpoint HTTPS do ADTIS para o origin do Pai. A migração 063 introduziu o receptor, a 064 a analítica e a 065 as oportunidades; não interrompa a instalação atual na 063.
 2. Gere uma chave de API e um segredo HMAC independentes para cada instância. Configure no processo HTTP `ADTIS_CHILD_CREDENTIALS`, um array JSON. Cada item tem `instance` e `keyId` de até 40 caracteres minúsculos alfanuméricos, hífen ou sublinhado, `apiKey` de 43 a 128 caracteres alfanuméricos, hífen ou sublinhado, e `secret` com 64 caracteres hexadecimais minúsculos.
 3. Configure o cliente Python com a mesma origem, instância, identificador e par de credenciais. O cliente mantém a validação do certificado, aceita HTTP apenas em loopback e recusa redirecionamentos.
 4. Publique o catálogo antes dos diagnósticos. Salve cada pacote normalizado e sua chave de idempotência na fila e mantenha os mesmos bytes lógicos em cada tentativa. A cada tentativa o cliente gera um identificador de requisição e uma assinatura novos.

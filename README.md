@@ -4,7 +4,7 @@ O ADTIS reúne cadastro empresarial, triagem, avaliações DISEC, publicação, 
 
 ## Executar com banco já configurado
 
-Use Node.js 22 ou 24. Configure as credenciais dos papéis `app_api` e `app_auth`, o certificado do PostgreSQL e a origem do navegador. Para os documentos, configure um diretório privado e o ClamAV. A tabela de variáveis e os procedimentos de migração, restauração e hospedagem estão no [guia de operação](docs/HOSPEDAGEM-INTEGRADA.md).
+Use Node.js 22.13+ ou 24 e Python 3 em Linux (módulo padrão `resource`, necessário ao simulador DISEC). A instalação atual deve estar no catálogo completo de migrações 001–065 (`065_child_opportunities.sql`); consulte o guia antes de atualizar um banco existente. Configure as credenciais dos papéis `app_api` e `app_auth`, o certificado do PostgreSQL e a origem do navegador. Para os documentos, configure um diretório privado e o ClamAV. A tabela de variáveis e os procedimentos de migração, restauração e hospedagem estão no [guia de operação](docs/HOSPEDAGEM-INTEGRADA.md).
 
 ```sh
 npm ci
@@ -17,7 +17,7 @@ Abra `http://localhost:3000` e entre com uma conta autorizada. `npm start` ativa
 
 Para criar uma **instalação local nova**, `npm run db:up` prepara o PostgreSQL local e gera a configuração. Siga os avisos do comando e use `npm run db:bootstrap:local` com a senha inicial por entrada padrão. O bootstrap verifica a identidade do contêiner e recusa bancos com dados. Em instalações existentes, siga a estratégia de migração do guia de operação.
 
-Com a migração 062 aplicada e o provedor configurado, `npm run start:with-email` inicia a aplicação e o worker juntos em homologação local. Em **Administração Avançada → APIs e integrações**, consulte o status de entrega e gerencie BrasilAPI, ViaCEP e Data Stone. [Configuração de e-mail](docs/BACKEND-EMAIL.md)
+Com o catálogo completo aplicado (065 nesta revisão) e o provedor configurado — os recibos Resend foram introduzidos na 062 —, `npm run start:with-email` inicia a aplicação e o worker juntos em homologação local. Em **Administração Avançada → APIs e integrações**, consulte o status de entrega e gerencie BrasilAPI, ViaCEP e Data Stone. [Configuração de e-mail](docs/BACKEND-EMAIL.md)
 
 ## Homologar manualmente
 
