@@ -131,3 +131,7 @@ Cada resultado abaixo indica o alcance da evidência. As verificações unitári
 
 - A API compara os campos semânticos da metodologia persistida com a proposta e retorna `evidenceReview`: REQUIRED, NO_CHANGE_DETECTED ou UNDETERMINED. O painel alerta sobre revisão de evidências ou ausência de informação, mesmo quando o cálculo não muda. Nenhum resultado oficial é alterado.
 - Testes locais de contrato com adaptadores sintéticos de banco/DOM e executor injetado: 5 falhas antes e 5 aprovações após a correção, Node 22.16.0. Os arquivos de API e interface da baseline foram conferidos por hash Git. Sem execução de PostgreSQL, Python nesta suíte específica, navegador ou suíte integral. Fases 07–09 continuam parcialmente implementadas; recálculo histórico e governança persistente não foram concluídos.
+
+## Fase 01 da missão de 35 fases — nova referência
+
+A numeração anterior permanece histórica. A [auditoria e recuperação](FASE01-AUDITORIA-RECUPERACAO-35-FASES.md) e a [matriz de 35 fases](ADTIS-2.0-MATRIZ-35-FASES.md) registram os resultados da base 090dd46. Auditoria remota e recuperação disponível verificadas; inspeção do checkout original bloqueada. A fase 01 geral não está aprovada. Não iniciar a fase 02 até reconciliar o checkout original.
