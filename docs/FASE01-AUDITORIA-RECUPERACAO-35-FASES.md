@@ -2,7 +2,7 @@
 
 ## Referência e decisão
 
-Branch: `feat/adtis-v2-functional-completion-superpowers`. Base remota confirmada: `090dd4667a3c23eca14156db9688a74073c4f2ad`; árvore `3d3537dd8d189dfa94d4ac175420f6de606476e6`, não truncada. Escopo estrito: inventário, riscos, recuperação e critérios de aceite. Não executar fase 02. **Veredito: auditoria remota aprovada; fase 01 geral parcial, bloqueada na verificação do checkout original.** A recuperação é condicionada à disponibilidade de arquivos; não se presume que o diretório temporário recuperado contenha todo o trabalho do Codex.
+Branch: `feat/adtis-v2-functional-completion-superpowers`. Base remota confirmada: `090dd4667a3c23eca14156db9688a74073c4f2ad`; árvore `3d3537dd8d189dfa94d4ac175420f6de606476e6`, não truncada. Escopo estrito: inventário, riscos, recuperação e critérios de aceite. Não executar fase 02. **Veredito atualizado: APROVADA no escopo auditado.** O registro de fechamento abaixo substitui o bloqueio inicial; a aprovação não certifica a recuperação de cópias indisponíveis nem a homologação da aplicação. A recuperação é condicionada à disponibilidade de arquivos; não se presume que o diretório temporário recuperado contenha todo o trabalho do Codex.
 
 ## Inventário verificado nesta rodada
 
@@ -50,10 +50,10 @@ Teste `node --test tests/audit-local-state.test.mjs`: 3 falhas com implementaç�
 | Matriz das 35 fases com critérios | Aprovado como organização |
 | Recuperação dos arquivos disponíveis | Aprovado no escopo disponível |
 | Auditor local testado | Aprovado em repositórios descartáveis |
-| Inspeção do checkout original (status, log, diff, reflog, stash e worktrees) | Bloqueado |
-| Reconciliação de trabalhos não publicados eventualmente existentes nesse checkout | Bloqueado |
+| Inspeção do checkout ativo apresentado (status, reflog, stash e worktrees) | Aprovado por evidência do operador |
+| Reconciliação de trabalhos disponíveis no escopo pesquisado | Aprovado; limitações registradas |
 
-Para fechar a fase 01: executar o auditor no checkout original autorizado, comparar o HEAD com a branch oficial atual, revisar **localmente** todos os diffs, stashes e worktrees existentes sem compartilhar segredos, arquivar/reconciliar alterações pendentes e registrar a decisão. Não exige executar toda a homologação da fase 33, mas exige inventário honesto da situação local. Não avançar à fase 02 até essa decisão.
+O fechamento foi registrado com os resultados do operador no checkout ativo e busca limitada de outros repositórios. Não exige execução da homologação da fase 33. Se surgir cópia anterior ou trabalho não publicado, preservar e reabrir a recuperação antes de incorporá-lo. Nenhuma mudança de implementação foi realizada para a fase 02.
 
 ## Inventário dos testes .test.mjs na base auditada
 
@@ -123,3 +123,20 @@ Para fechar a fase 01: executar o auditor no checkout original autorizado, compa
 | `tests/xlsx-report.test.mjs` | `test` | Suíte principal |
 
 A suíte integral não foi executada. Não usar GitHub Actions, não executar deploy, não modificar banco ou migração.
+
+## Fechamento com evidência do operador — 25/11/2026
+
+Fonte: resultados de terminal fornecidos pelo responsável nesta conversa; não são execução remota independente no computador do operador. Referência testada: `7ce2313cd58153f4141d33b9ef31af151b65b94d`.
+
+| Verificação | Resultado observado |
+|---|---|
+| npm run audit:phase01 | Branch oficial, HEAD e upstreamHead iguais à referência testada; ahead=0, behind=0, clean=true; staged=0, unstaged=0, untracked=0, conflicts=0, stashes=0, worktrees=1; reflogEntries=3; remoteFreshness=NOT_CHECKED |
+| node --test tests/audit-local-state.test.mjs | 3 testes, 3 aprovações, 0 falhas, 0 ignorados, 622.719841 ms |
+| git fetch origin + git status -sb | Sem erro informado; branch local e referência origin sem indicador de divergência |
+| git reflog -5 | Dois registros de HEAD exibidos: clone e checkout na mesma branch, ambos 7ce2313. O total do auditor inclui outras referências; não equivale apenas ao reflog de HEAD |
+| Busca find no HOME até profundidade 5 | Uma cópia ativa identificada de AnaliseEmpresa; demais caminhos referentes a temas/plugins e um .git na lixeira |
+| Lixeira: remote get-url origin, remote, rev-parse --verify HEAD, log --all -5 --oneline, ls-files para quatro arquivos característicos | Sem origin, nenhum remoto listado, HEAD sem revisão válida (fatal: Needed a single revision), nenhum commit exibido e nenhum dos quatro arquivos rastreados exibido |
+
+**Decisão:** APROVADA no escopo da auditoria e recuperação disponível. O checkout ativo é um clone recente, limpo e sincronizado; não foi identificado trabalho Git pendente na pesquisa realizada. A lixeira não apresentou evidência de histórico Git do ADTIS nos comandos executados. Isso não comprova ausência de arquivos não rastreados na lixeira, cópias fora do HOME, além da profundidade pesquisada ou em ambientes antigos/inacessíveis. O checkout histórico do Codex não foi recuperado integralmente. Os cinco arquivos recuperados do recálculo permanecem separados no backup informado acima, com integração reservada à fase 08. Não apagar nenhum arquivo por causa desta decisão.
+
+A aprovação encerra a Fase 01, não aprova fases 02–35 nem certifica funcionamento integral, produção, segurança, banco ou navegador. Fase 02 não iniciada neste fechamento. Nenhum deploy, merge, workflow, migração ou código de execução alterado.

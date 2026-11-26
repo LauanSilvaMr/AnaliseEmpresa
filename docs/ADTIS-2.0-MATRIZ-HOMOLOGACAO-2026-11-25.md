@@ -135,3 +135,7 @@ Cada resultado abaixo indica o alcance da evidência. As verificações unitári
 ## Fase 01 da missão de 35 fases — nova referência
 
 A numeração anterior permanece histórica. A [auditoria e recuperação](FASE01-AUDITORIA-RECUPERACAO-35-FASES.md) e a [matriz de 35 fases](ADTIS-2.0-MATRIZ-35-FASES.md) registram os resultados da base 090dd46. Auditoria remota e recuperação disponível verificadas; inspeção do checkout original bloqueada. A fase 01 geral não está aprovada. Não iniciar a fase 02 até reconciliar o checkout original.
+
+## Fechamento da Fase 01 — escopo auditado
+
+O responsável executou o auditor no checkout ativo da referência `7ce2313cd58153f4141d33b9ef31af151b65b94d`: estado limpo, nenhuma divergência, stash ou conflito; 3/3 testes aprovados (622,719841 ms). Fetch e reflog confirmaram o clone ativo. Pesquisa HOME até cinco níveis e inspeção do Git na lixeira não identificaram outra cópia com histórico do ADTIS. **Fase 01 APROVADA no escopo auditado**, conforme [registro de fechamento](FASE01-AUDITORIA-RECUPERACAO-35-FASES.md#fechamento-com-evidência-do-operador--25112026). Esta decisão substitui o bloqueio da seção anterior somente no escopo disponível; checkout histórico inacessível e cópias fora da pesquisa permanecem não verificados. Recálculo recuperado não integrado. Fases 02–35 permanecem pendentes de seus próprios critérios.
