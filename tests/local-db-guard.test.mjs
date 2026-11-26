@@ -11,6 +11,7 @@ function run(scenario){
  try{
   mkdirSync(join(root,'scripts'));mkdirSync(join(root,'bin'));
   copyFileSync(source,join(root,'scripts/dev-db.mjs'));
+  copyFileSync(resolve(import.meta.dirname,'../scripts/local-db-profile.mjs'),join(root,'scripts/local-db-profile.mjs'));
   const docker=join(root,'bin','docker');
   writeFileSync(docker,'#!/usr/bin/env node\n'+
    'const a=process.argv.slice(3),s=process.env.SCENARIO;'+

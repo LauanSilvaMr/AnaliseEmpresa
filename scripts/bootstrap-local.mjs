@@ -5,7 +5,9 @@
  */
 import pg from "pg";
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { parseEnv } from "node:util";
+import { localDbProfile, assertProfileEnvironment } from "./local-db-profile.mjs";
 import { resolve } from "node:path";
 import { migrate } from "./migrate.mjs";
 import { latestMigration, migrationNames } from "./migration-catalog.mjs";
@@ -14,27 +16,29 @@ import { hashPassword } from "../server/password.mjs";
 import { defaultMethod } from "../shared/disec-method.mjs";
 
 process.chdir(resolve(import.meta.dirname, ".."));
+const profile = localDbProfile(process.argv.slice(2));
 function refuse(message) { throw new Error("LOCAL_BOOTSTRAP_REFUSED: " + message); }
 function verifyLocalDockerTarget(config) {
   if (!["localhost", "127.0.0.1"].includes(config.host) ||
-      config.port !== 55432 || config.database !== "adtis" ||
+      config.port !== profile.port || config.database !== profile.database ||
       config.user !== "adtis_bootstrap" || process.env.NODE_ENV === "production" ||
       process.env.VERCEL || process.env.RAILWAY_PROJECT_ID || process.env.RAILWAY_ENVIRONMENT_ID)
-    refuse("alvo deve ser o PostgreSQL local adtis_bootstrap@localhost:55432/adtis.");
+    refuse("alvo deve corresponder ao perfil local selecionado.");
   let info;
   try {
     info = JSON.parse(execFileSync("docker",
-      ["--host=unix:///var/run/docker.sock", "inspect", "adtis-postgres"],
+      ["--host=unix:///var/run/docker.sock", "inspect", profile.name],
       { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }
     ))[0];
-  } catch { refuse("container local adtis-postgres ausente. Execute npm run db:up."); }
+  } catch { refuse("contêiner do perfil selecionado ausente. Execute db:up com o mesmo perfil."); }
   const binds = info.HostConfig?.PortBindings?.["5432/tcp"];
   const mounts = info.Mounts || [];
-  if (info.Name !== "/adtis-postgres" || info.Config?.Image !== "postgres:16-bookworm" ||
+  if (info.Name !== `/${profile.name}` || info.Config?.Image !== "postgres:16-bookworm" ||
       info.State?.Running !== true || !Array.isArray(binds) || binds.length !== 1 ||
-      binds[0].HostIp !== "127.0.0.1" || binds[0].HostPort !== "55432" ||
-      !mounts.some(m => m.Type === "volume" && m.Name === "adtis_pgdata") ||
-      mounts.some(m => m.Type !== "volume" && m.Destination !== "/run/dev-certs"))
+      binds[0].HostIp !== "127.0.0.1" || binds[0].HostPort !== String(profile.port) ||
+      mounts.length !== 2 ||
+      !mounts.some(m => m.Type === "volume" && m.Name === profile.volume && m.Destination === "/var/lib/postgresql/data") ||
+      !mounts.some(m => m.Type === "bind" && m.Source === resolve(profile.certDir) && m.Destination === "/run/dev-certs"))
     refuse("contêiner, volume ou porta não correspondem ao banco local esperado.");
 }
 async function passwordFromStdin() {
@@ -61,7 +65,7 @@ async function verifyFreshOr013(client) {
   const info = (await client.query(
     "SELECT current_database() db,current_user username,current_setting('server_version_num')::int/10000 major,(SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()) tls"
   )).rows[0];
-  if (info.db !== "adtis" || info.username !== "adtis_bootstrap" ||
+  if (info.db !== profile.database || info.username !== "adtis_bootstrap" ||
       info.major !== 16 || info.tls !== true)
     refuse("conexão não corresponde ao PostgreSQL 16 local com TLS.");
   const other = (await client.query(
@@ -89,6 +93,7 @@ async function verifyFreshOr013(client) {
 const config = connection(true);
 if (!existsSync(resolve(".env.local")))
   refuse(".env.local não encontrado: execute npm run db:up.");
+assertProfileEnvironment(profile, parseEnv(readFileSync(resolve(".env.local"), "utf8")), process.env);
 verifyLocalDockerTarget(config);
 const credentials = credentialsFromEnv();
 const workerPassword = process.env.DB_WORKER_PASSWORD;
