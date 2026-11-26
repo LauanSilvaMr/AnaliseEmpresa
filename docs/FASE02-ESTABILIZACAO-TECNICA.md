@@ -17,3 +17,26 @@ HEAD inspecionado: fb2fc887754e05b7b4fd9c81d0bdff53fa34233a. O commit de observa
 ## Gates pendentes
 
 Fase 02 permanece PARCIAL: revisar dependências não utilizadas, imports, scripts e testes legados/arquivos órfãos; confirmar compatibilidade e construção no HEAD atualizado; validar operação isolada sem banco legado, e documentar decisão. Não iniciar fase 03 nem utilizar Actions/deploy. A homologação funcional completa permanece em fases próprias.
+
+## Revalidação e triagem de manutenção
+
+- Revisão 1b00b666dd5fd177d67379bc4d7949e20fb1e7b5: npm ci sem vulnerabilidades detectadas, npm ls --all sem erro obrigatório reportado (opcionais de plataformas e integrações ausentes são esperados), node --check dos JS rastreados sem erro reportado, npm test 252/252 em 2,434 s, build 8 páginas/61 scripts.
+- Revisão 2fbaa13c117ad26aa50b755cdaa9ff494f2a2eed: npm ci zero vulnerabilidades detectadas; 12 arquivos complementares executados pelo operador, 32/32 em 0,308 s; motor DISEC Python 8/8 em 0,802 s, portfolio Node/Python 19/19 em 0,827 s. Total acumulado 865 execuções, não casos únicos nem aprovação automática de revisão posterior.
+- Build integrado usa scripts/build.mjs e frontend/tools/build.mjs (cópia de arquivos estáticos, inclusive vendor), não Vite. pg é importado por código de acesso ao banco; Playwright é usado nos testes de navegador e Prettier no comando format. Busca por imports exatos de react, react-dom, lucide-react e vite fora de vendor não retornou ocorrências. React/React DOM/lucide-react via npm são candidatos a remoção, não dependências comprovadamente órfãs. Vite ainda é chamado por scripts/test-browser.mjs e declarado em vercel.json. Preservar todas as dependências e vendor nesta alteração; remover somente após prova em build/teste isolado e revisão dos contratos de hospedagem e legado (fase 30). Nenhuma mudança de lockfile.
+- Arquivos vazios rastreados na raiz: node e adtis-maturidade@0.1.0. Não apagar sem confirmar ausência de referências; não são evidência de falha do runtime.
+- Auditoria de scripts: scripts/test-browser.mjs é executor legado que acessa o banco configurado e inicia Vite; não executar contra banco operacional. scripts/dev.mjs inicia apenas backend, enquanto npm start serve frontend integrado e API autenticada. Não confundir esses comandos.
+- 12 arquivos sem referência direta no package.json passam e passam a integrar a lista explícita de npm test: `tests/analysis-queue.test.mjs`, `tests/criteria.test.mjs`, `tests/dashboard-navigation.test.mjs`, `tests/evaluation-metrics.test.mjs`, `tests/input-preflight.test.mjs`, `tests/overview-projection.test.mjs`, `tests/portfolio-360.test.mjs`, `tests/portfolio-access.test.mjs`, `tests/portfolio-tabs.test.mjs`, `tests/ranking-panorama.test.mjs`, `tests/sectors.test.mjs`, `tests/workbench.test.mjs`. A suíte principal esperada contém 284 casos/entradas, sujeito a reexecução na revisão publicada.
+
+### Testes históricos fora da suíte principal
+
+| Grupo | Arquivos | Decisão |
+|---|---|---|
+| PostgreSQL configurado pelo ambiente | admin-archive, criteria-integration, disec-integration, integration, retention-purge, retention-upgrade | Preservar; não executar genericamente. Importam server/config.mjs e criam bancos via conexão administrativa. Adaptar/reconciliar com executor descartável nas fases 32–33; cobertura legada não homologada. |
+| Frontend removido | preview, session-client, workspace | Preservar como referência histórica; imports src/api.js, src/data.js e src/workspace.js não existem; preview também depende de dist/demo-data.json. Reconciliar casos com frontend vigente nas fases 29–33; não contar como aprovados. |
+| Complementares ativos | 12 arquivos listados acima | Incluídos no npm test após evidência 32/32. |
+
+Não utilizar `node --test` sem lista explícita nem glob genérico dos testes. Usar scripts npm oficiais e executor descartável para integração. Não houve exclusão de cobertura nem alteração de implementação funcional.
+
+### Fechamento ainda pendente
+
+Reexecutar suíte expandida, testes Python/portfolio e build na revisão final; verificar Node 24 na mesma revisão, reconstruir imagem Docker (agora motor histórico alterado), executar validação real isolada do PostgreSQL/API e registrar evidências. A fase permanece PARCIAL; não iniciar fase 03.
