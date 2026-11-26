@@ -1,4 +1,5 @@
 import { emailBrand } from "./integrations/email-message.mjs";
+import { deliveryFailure } from "./delivery-diagnostics.mjs";
 import {
   createCipheriv,
   createDecipheriv,
@@ -130,11 +131,13 @@ export function createDeliveryWorker({
   return async function deliverOne() {
     const item = await claim();
     if (!item) return false;
+    let stage = 'decode';
     try {
       const token = revealSecret(item, key);
       const code = item.verificationCiphertext
         ? revealVerificationCode(item, key)
         : undefined;
+      stage = 'transport';
       const receipt = await transport({
         to: item.login,
         dedupe: item.deliveryDedupe || item.digest,
@@ -143,10 +146,11 @@ export function createDeliveryWorker({
         url: origin + "/#acesso/" + item.purpose.toLowerCase() + "/" + token,
         code,
       });
+      stage = "settle";
       return (await markDelivered(item.digest, receipt?.providerMessageId)) !== false;
-    } catch {
+    } catch (error) {
       await release(item.digest);
-      throw Error("DELIVERY_FAILED");
+      throw deliveryFailure(error, stage);
     }
   };
 }

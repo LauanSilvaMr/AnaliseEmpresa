@@ -4,6 +4,7 @@
  * The worker controls queueing, leases, retries and secure-code unsealing.
  */
 import { emailBrand, senderAddress, verificationMessage } from './email-message.mjs';
+import { providerHttpError } from '../delivery-diagnostics.mjs';
 
 export function createResendTransport({
   apiKey,
@@ -44,7 +45,7 @@ export function createResendTransport({
     } catch {
       throw Error('RESEND_NETWORK_FAILURE');
     }
-    if (!response?.ok) throw Error('RESEND_DELIVERY_REJECTED');
+    if (!response?.ok) throw providerHttpError('RESEND_DELIVERY_REJECTED', response?.status);
     let result;
     try { result = await response.json(); } catch { throw Error('RESEND_RESPONSE_INVALID'); }
     if (typeof result?.id !== 'string' || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(result.id))

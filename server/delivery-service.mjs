@@ -2,6 +2,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import pg from "pg";
 import { workerConnection } from "./config.mjs";
 import { configuredDeliveryWorker } from "./delivery-worker.mjs";
+import { formatDeliveryFailure } from "./delivery-diagnostics.mjs";
 import { selectedEmailProvider } from "./integrations/status.mjs";
 
 const heartbeatInterval = 15_000;
@@ -23,7 +24,7 @@ export function startDeliveryService() {
           outcome = (await deliver()) ? "accepted" : "idle";
         } catch (error) {
           if (error.message === "DELIVERY_FAILED") outcome = "failed";
-          console.error(outcome ? "DELIVERY_FAILED" : "DELIVERY_QUEUE_UNAVAILABLE");
+          console.error(outcome ? formatDeliveryFailure(error) : "DELIVERY_QUEUE_UNAVAILABLE");
         }
 
         if (outcome && (outcome !== "idle" || Date.now() >= nextHeartbeat)) {
