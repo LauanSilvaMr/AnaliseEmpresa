@@ -1845,6 +1845,67 @@
           }
         ]
       }
+    },
+    "/captacao/register": {
+      "post": {
+        "summary": "Iniciar cadastro institucional vinculado à captação",
+        "description": "Chamada pública aberta. Reutiliza OTP de oito dígitos, consentimento e revisão administrativa. Não cria acesso ativo nem concede papel.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "slug",
+                  "email",
+                  "name",
+                  "phone",
+                  "organization",
+                  "purpose"
+                ],
+                "properties": {
+                  "slug": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "email": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "phone": {
+                    "type": "string"
+                  },
+                  "organization": {
+                    "type": "string"
+                  },
+                  "purpose": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Continuação opaca recebida; envio e ativação não confirmados"
+          },
+          "404": {
+            "description": "Chamada pública indisponível"
+          },
+          "422": {
+            "description": "Identidade institucional ou perfil inválido/incompleto"
+          },
+          "429": {
+            "description": "Limite de solicitações de identidade"
+          }
+        }
+      }
     }
   },
   "components": {

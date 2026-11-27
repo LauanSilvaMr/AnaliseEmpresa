@@ -34,6 +34,14 @@ Eventos relevantes retornam 200 somente após persistência. O histórico conser
 
 `GET /environment/integrations` mantém `environment.read` e retorna em `management.delivery.webhookHistory` apenas contagens `pending`, `applied`, `ignored`, `lastReceivedAt` e `retentionDays`. Retenção de 30 dias, limpeza limitada a 200 eventos por sinal do worker. Instalação da função anterior de recibo não concede execução ao app_api após a migração. Homologação pública depende do domínio autorizado, endpoint HTTPS e segredo operacional.
 
+### Identidade pela captação (migração 071)
+
+`POST /captacao/register` recebe `slug` UUID de uma chamada pública aberta, `email` institucional, `name`, `phone`, `organization` e `purpose`. Reutiliza o cadastro institucional: 202 com `queued`, `continuationToken`, `expiresInSeconds` e `resendAfterSeconds`. Solicitações somente com slug/e-mail retornam 422. Campanhas privadas, fechadas ou inexistentes retornam 404. O mesmo limite público de solicitações de identidade inclui esta rota.
+
+Use `/pages/acesso.html?mode=register&publication={slug}` para a jornada no formulário existente. OTP, reenvio, senha, consentimento e protocolo usam os endpoints institucionais. A confirmação cria conta inativa e participante sem papel/permissão; aprovação administrativa explícita ativa a conta. Rejeição mantém acesso bloqueado. Aprovação não concede ações internas ou empresariais.
+
+Token histórico de captação não cria principal novo por link sem OTP. `/identity/access-info` informa `requiresInstitutionalRegistration` e o contexto público para reiniciar o cadastro. Convite histórico a principal já existente continua exigindo sua senha atual, preservando as regras anteriores. O caminho SQL antigo recusa novos principals, inclusive se chamado diretamente. Nenhuma conta legada é desativada ou renomeada em lote.
+
 Toda mutação exige `Origin` exatamente igual a `APP_ORIGIN` (padrão local `http://localhost:5173`). Exceto a criação de sessão, mutações exigem `Idempotency-Key` UUID e `Content-Type: application/json`. Mesma chave e conteúdo retornam a resposta original; outro conteúdo com a mesma chave retorna 409. Os registros de idempotência são conservados nesta versão, sem rotina de expiração.
 
 ## Rotas

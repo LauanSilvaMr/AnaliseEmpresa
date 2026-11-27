@@ -8,6 +8,7 @@ import {
   text,
   version,
 } from "./repository.mjs";
+import { startInstitutionalRegistration } from "./access-api.mjs";
 import { accessSecret } from "./delivery-secrets.mjs";
 import { validateAnswers } from "../shared/questionnaire.mjs";
 import { roleActions } from "../shared/permissions.mjs";
@@ -49,13 +50,9 @@ export async function handlePublicCapture({
   }
   if (path === "/api/captacao/register" && req.method === "POST") {
     const b = await bodyOf(req);
-    shape(b, ["slug", "email"]);
-    const s = secret();
-    await pool.query(
-      "SELECT captacao.register_prospect($1,$2,$3,$4,$5,false,$6)",
-      [b.slug, b.email, s.digest, s.ciphertext, "env-v1", requestId],
-    );
-    reply(res, 202, { queued: true });
+    shape(b, ["slug", "email", "name", "phone", "organization", "purpose"]);
+    insist(typeof b.slug==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(b.slug),422,'INVALID_PUBLICATION','Selecione uma chamada pública válida.');
+    reply(res,202,await startInstitutionalRegistration(b,requestId,b.slug));
     return true;
   }
   return false;

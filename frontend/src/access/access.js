@@ -25,10 +25,11 @@ if(typeof document!=='undefined'){
  let token=link?.token||null,info=null,busy=false;
  let purpose=link?.purpose;link=null;
  let registration=null,countdown=null;
- const mode=new URLSearchParams(location.search).get('mode');
+ const params=new URLSearchParams(location.search),mode=params.get('mode'),rawPublication=params.get('publication');
+ const publication=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(rawPublication||'')?rawPublication:null;
  if(hadHash)history.replaceState(null,'',location.pathname);
  async function post(path,body){
-  const response=await fetch('/api/identity/'+path,{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const response=await fetch(path.startsWith('/api/')?path:'/api/identity/'+path,{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const value=await response.json().catch(()=>null);
   if(!response.ok||!value){const problem=Error(value?.message||value?.detail||'Não foi possível concluir a solicitação. Tente novamente.');problem.code=value?.code;throw problem;}
   return value;
@@ -63,6 +64,10 @@ if(typeof document!=='undefined'){
   }
  }
  function renderStage(){
+  if(info.requiresInstitutionalRegistration){
+   page('Continue pelo cadastro institucional','Este convite de captação precisa ser atualizado. Confirme o e-mail por código e aguarde a análise administrativa para obter acesso.');
+   const start=document.createElement('a');start.className='action';start.textContent='Iniciar cadastro institucional';start.href='/pages/acesso.html?mode=register&publication='+encodeURIComponent(info.publicationSlug);content.append(start);return;
+  }
   const step=accessStage(info);
   if(step==='email'){
    page('Confirme seu e-mail',registration?'Se a solicitação puder ser processada, o código será encaminhado para '+registration.email+'. Digite os oito dígitos aqui. A verificação não concede acesso ao sistema.':'Informe o endereço usado na solicitação e o código de oito dígitos recebido. Confira também a pasta de spam.');
@@ -117,11 +122,12 @@ if(typeof document!=='undefined'){
  }
  function requestForm(){
   const register=mode==='register';
+  if(register&&rawPublication&&!publication){page('Chamada inválida','Solicite ao responsável um link válido para o cadastro institucional.');return;}
   page(register?'Solicite acesso institucional':'Recupere seu acesso',register?'ADTIS ID · Identificação, verificação de e-mail e análise administrativa. Você precisa de uma caixa @adtis.org.br já provisionada. Se ainda não possui uma, solicite ao responsável institucional.':'Informe a identidade vinculada à conta. Por segurança, não confirmamos se o endereço está cadastrado.');
   const {f,finish}=form(register?'Continuar para verificação':'Solicitar recuperação',async data=>{
    if(register){
     const email=data.email.trim().toLowerCase()+'@adtis.org.br';
-    const result=await post('registration/start',{email,name:data.name,phone:data.phone,organization:data.organization,purpose:data.purpose});
+    const result=await post(publication?'/api/captacao/register':'registration/start',{email,name:data.name,phone:data.phone,organization:data.organization,purpose:data.purpose,...(publication?{slug:publication}:{})});
     if(result.queued!==true||!result.continuationToken)throw Error('O servidor não confirmou a solicitação.');
     token=result.continuationToken;purpose='INVITE';registration={...data,email,expiresAt:Date.now()+result.expiresInSeconds*1000,resendAt:Date.now()+result.resendAfterSeconds*1000};
     info={purpose:'INVITE',requiresEmailVerification:true,emailVerified:false,requiresConsent:true};renderStage();

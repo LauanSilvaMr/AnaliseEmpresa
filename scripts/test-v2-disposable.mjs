@@ -67,7 +67,9 @@ try {
   }
   assert.ok(ready, "fresh disposable server did not become ready");
   const focus = process.argv.includes("--focused");
-  const suite = process.argv.includes("--resend-history-only")
+  const suite = process.argv.includes("--capture-identity-only")
+    ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-capture-identity.mjs", id]]
+    : process.argv.includes("--resend-history-only")
     ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-resend-history.mjs", id]]
     : process.argv.includes("--sidebar-only")
     ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-sidebar-browser.mjs", id]]

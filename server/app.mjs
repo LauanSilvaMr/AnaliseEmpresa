@@ -258,7 +258,7 @@ export function createApp({
         "RATE_LIMIT",
         "Muitas requisições. Tente novamente em um minuto.",
       );
-      if (modifying && /^\/api\/identity\/(?:registration\/(?:start|resend)|register|recovery)$/.test(path)) {
+      if (modifying && (/^\/api\/identity\/(?:registration\/(?:start|resend)|register|recovery)$/.test(path)||path==="/api/captacao/register")) {
         insist(identityLimits.allow(req.socket.remoteAddress),429,"RATE_LIMIT","Muitas solicitações de identidade. Aguarde um minuto.");
       }
       if (childRoute) {

@@ -179,6 +179,25 @@ export async function issueInvitation(actor, b, requestId) {
   );
   return { queued: true };
 }
+export async function startInstitutionalRegistration(b,requestId,publicationSlug=null){
+    const email = normalizeInstitutionalIdentity(b.email);
+    const name = typeof b.name === "string" ? b.name.trim() : "";
+    insist(email && name.length > 0 && name.length <= 100 &&
+      typeof b.phone === "string" && b.phone.trim().length >= 8 && b.phone.length <= 30 &&
+      typeof b.organization === "string" && b.organization.trim().length >= 2 && b.organization.length <= 150 &&
+      typeof b.purpose === "string" && b.purpose.trim().length >= 8 && b.purpose.length <= 500,
+      422, "INVALID_REGISTRATION", "Confira sua identidade institucional e os dados da solicitação.");
+    const deliveryKey = key(), secret = accessSecret("INVITE", deliveryKey), code = emailVerificationCode();
+    const params=[
+      email, name, secret.digest, secret.ciphertext, "env-v1",
+      emailVerificationVerifier({code, digest: secret.digest, login: email}, deliveryKey),
+      sealVerificationCode(code, secret.digest, deliveryKey), randomBytes(32).toString("hex"), verificationTtl(),
+      {phone: b.phone.trim(), organization: b.organization.trim(), purpose: b.purpose.trim()}, requestId,
+    ];
+    if(publicationSlug)await pool.query("SELECT captacao.start_institutional_registration($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)",[publicationSlug,...params]);
+    else await pool.query("SELECT identity.start_inline_registration($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",params);
+    return {queued: true, continuationToken: secret.token, expiresInSeconds: verificationTtl()*60, resendAfterSeconds: 60};
+}
 // Public endpoints are present only in explicit v2 mode; tokens stay in fragments until POST.
 export async function handleAccess({
   path,
@@ -194,21 +213,7 @@ export async function handleAccess({
   if (path === "/api/identity/registration/start") {
     const b = await bodyOf(req);
     shape(b, ["email", "name", "phone", "organization", "purpose"]);
-    const email = normalizeInstitutionalIdentity(b.email);
-    const name = typeof b.name === "string" ? b.name.trim() : "";
-    insist(email && name.length > 0 && name.length <= 100 &&
-      typeof b.phone === "string" && b.phone.trim().length >= 8 && b.phone.length <= 30 &&
-      typeof b.organization === "string" && b.organization.trim().length >= 2 && b.organization.length <= 150 &&
-      typeof b.purpose === "string" && b.purpose.trim().length >= 8 && b.purpose.length <= 500,
-      422, "INVALID_REGISTRATION", "Confira sua identidade institucional e os dados da solicitação.");
-    const deliveryKey = key(), secret = accessSecret("INVITE", deliveryKey), code = emailVerificationCode();
-    await pool.query("SELECT identity.start_inline_registration($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)", [
-      email, name, secret.digest, secret.ciphertext, "env-v1",
-      emailVerificationVerifier({code, digest: secret.digest, login: email}, deliveryKey),
-      sealVerificationCode(code, secret.digest, deliveryKey), randomBytes(32).toString("hex"), verificationTtl(),
-      {phone: b.phone.trim(), organization: b.organization.trim(), purpose: b.purpose.trim()}, requestId,
-    ]);
-    reply(res, 202, {queued: true, continuationToken: secret.token, expiresInSeconds: verificationTtl()*60, resendAfterSeconds: 60});
+    reply(res,202,await startInstitutionalRegistration(b,requestId));
     return true;
   }
   if (path === "/api/identity/registration/resend") {
@@ -269,6 +274,8 @@ export async function handleAccess({
       existingCredential: info.selfRegistration && !info.emailVerified ? false : info.existingCredential === true,
       fullName: info.selfRegistration && !info.emailVerified ? "" : info.fullName || "",
       requiresConsent: info.selfRegistration === true,
+      requiresInstitutionalRegistration: info.requiresInstitutionalRegistration === true,
+      ...(info.requiresInstitutionalRegistration ? {publicationSlug:info.publicationSlug} : {}),
     });
     return true;
   }

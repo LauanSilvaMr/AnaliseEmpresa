@@ -14,6 +14,8 @@
 - [x] Ampliar monitor existente com `delivery.webhookHistory` agregado: pending/applied/ignored/lastReceivedAt/retentionDays; conservar environment.read. Interface administrativa usa os mesmos campos, sem detalhes pessoais.
 - [x] GREEN no teste HTTP/worker/PostgreSQL: entrega antecipada, oito replays concorrentes sem duplicação, mesmo ID/outro hash 409, bounce/reclamação antigos prevalecem, estado menor ignorado, assinaturas alteradas/expiradas 401, eventos irrelevantes ignorados, grants privados e retenção.
 - [x] Executar `npm test`, `npm run test:email:isolated` e instaladores descartáveis PG16/18; esperado PASS. Registrar falhas encontradas sem relaxar controles.
-- [ ] Revisar locks, deadlocks, input inválido e exceções; atualizar progresso/API e commit/push incremental via GitHub com expected_sha.
+- [x] Revisar locks, deadlocks, input inválido e exceções; atualizar progresso/API e commit/push incremental via GitHub com expected_sha.
 
 Foco de revisão: corrida webhook/worker em transações distintas; colisão de ID com corpo diferente; gravidade maior com timestamp antigo; replay após limpeza; ausência de vínculo/worker nunca confirmado. Não persistir corpo bruto, destinatários ou tokens e não presumir que entrega confirma leitura ou aprovação de conta.
+
+Publicado via GitHub em 73da1ca, árvore e parent confirmados, fast-forward na branch autorizada.
