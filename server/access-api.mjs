@@ -216,6 +216,14 @@ export async function handleAccess({
     reply(res,202,await startInstitutionalRegistration(b,requestId));
     return true;
   }
+  if (path === "/api/identity/registration/status") {
+    const b = await bodyOf(req);
+    shape(b, ["token"]);
+    const data = (await pool.query("SELECT identity.own_registration_status($1) data", [tokenDigest(b.token)])).rows[0].data;
+    insist(data, 422, "INVALID_TOKEN", "Link inválido ou expirado.");
+    reply(res, 200, data);
+    return true;
+  }
   if (path === "/api/identity/registration/resend") {
     const b = await bodyOf(req);
     shape(b, ["token"]);

@@ -2290,6 +2290,98 @@
           }
         }
       }
+    },
+    "/identity/registration/status": {
+      "post": {
+        "summary": "Acompanhar a própria solicitação concluída",
+        "description": "Consulta somente leitura por continuação privada, sem sessão ou concessão de acesso. Exige cadastro inline concluído, consentimento e prova de e-mail consumida, com vínculos completos. Validade original da continuação (até48h); prova OTP validada historicamente. Não aceita protocolo/e-mail como credencial e não retorna PII, justificativa interna, conta, sessão ou permissões. Origem e limites gerais existentes aplicam-se.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "token"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$",
+                    "minLength": 64,
+                    "maxLength": 64
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Estado administrativo da solicitação vinculada; resposta sem cache. Aprovação não confirma ativação/permissões.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "protocol",
+                    "state",
+                    "requestedAt",
+                    "verifiedAt",
+                    "reviewedAt",
+                    "expiresAt"
+                  ],
+                  "properties": {
+                    "protocol": {
+                      "type": "string",
+                      "pattern": "^ADTIS-[a-f0-9]{32}$"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "PENDING_REVIEW",
+                        "APPROVED",
+                        "REJECTED"
+                      ]
+                    },
+                    "requestedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "verifiedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "reviewedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "expiresAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Origem não autorizada."
+          },
+          "422": {
+            "description": "INVALID_TOKEN uniforme para continuação inválida, não concluída, decoy, desconhecida, expirada ou revogada; corpo inválido também rejeitado."
+          },
+          "429": {
+            "description": "Limite de requisições excedido."
+          }
+        }
+      }
     }
   },
   "components": {

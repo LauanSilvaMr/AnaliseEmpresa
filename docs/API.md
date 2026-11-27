@@ -4,6 +4,14 @@ Base: `/api`. Requisições da interface passam pelo proxy Vite. A API escuta em
 
 ## Sessão e identidade
 
+### Acompanhamento próprio (migração074)
+
+`POST /identity/registration/status` recebe somente `{token}`, a continuação privada de64caracteres hexadecimais. Permite leitura após o cadastro inline SELF/CAPTURE concluir OTP, senha e consentimento; não autentica a pessoa nem concede acesso. O SQL verifica token/registro/principal/destinatário/prova, consumo dentro da validade OTP original, ausência de revogação e validade atual do token. A validade curta da prova consumida pode já ter terminado; não é estendida a continuação original de até48h. Reabertura depois disso exige novo fluxo de comprovação, ainda pendente.
+
+Resposta sem cache: somente `protocol`, `state` (PENDING_REVIEW/APPROVED/REJECTED), `requestedAt`, `verifiedAt`, `reviewedAt` e `expiresAt`. Não contém PII, justificativa/revisor, estado de conta, sessão ou permissão. Continuação ausente, inválida, não concluída, desconhecida, decoy, expirada ou revogada retorna422 INVALID_TOKEN; origem estrangeira403 e excesso de requisições429. Shape rejeita parâmetros para escolher outra solicitação. Protocolo e e-mail não autorizam consulta.
+
+A página de acesso oferece link privado `?mode=status#solicitacao/TOKEN` após a conclusão. Fragmento removido antes do POST; segredo não é gravado em storage nem enviado na URL da API. Modo status aceita o link completo ou código. Pagehide limpa campos/links/dados e invalida respostas em curso de cadastro, verificação, reenvio e acompanhamento; página restaurada orienta reabrir o link. Aprovação exibida não afirma ativação ou permissões. Nenhum e-mail novo é enviado por esta consulta.
+
 `POST /demo/session`, com `{ "profile": "ADMIN" }`, só funciona no modo demonstrativo explícito. A operação institucional usa `AUTH_MODE=admin`, credencial validada no PostgreSQL e MFA conforme a política abaixo. Não se aceitam papéis ou identidade em cabeçalhos de mutações.
 
 ### ADTIS ID e MFA (migrações 066–069)

@@ -30,6 +30,8 @@ try{
  await ctx.request('/identity/accept',{method:'POST',body:{token,password,name:profile.name},expected:422});
  const accepted=(await ctx.request('/identity/accept',{method:'POST',body:{token,password,name:profile.name,termsAccepted:true,privacyAcknowledged:true},expected:201})).json;
  assert.equal(accepted.activationStatus,'PENDING_APPROVAL');assert.match(accepted.protocol,/^ADTIS-/);
+ const ownStatus=(await ctx.request('/identity/registration/status',{method:'POST',body:{token},expected:200})).json;
+ assert.equal(ownStatus.protocol,accepted.protocol);assert.equal(ownStatus.state,'PENDING_REVIEW');
  assert.equal((await ctx.root.query('SELECT active FROM adtis.app_user WHERE id=$1',[accepted.id])).rows[0].active,false);
  assert.equal((await ctx.root.query('SELECT count(*)::int n FROM identity.assignment WHERE user_id=$1',[accepted.id])).rows[0].n,0);
  assert.equal((await ctx.root.query('SELECT count(*)::int n FROM captacao.participant WHERE user_id=$1 AND publication_id=$2',[accepted.id,publication.id])).rows[0].n,1);
@@ -38,6 +40,7 @@ try{
  await ctx.request('/auth/login',{method:'POST',body:{username:email,password},expected:401});
  const registration=(await ctx.root.query('SELECT id,source,revision FROM identity.registration WHERE user_id=$1',[accepted.id])).rows[0];assert.equal(registration.source,'CAPTURE');
  await ctx.request('/identity/registrations/'+registration.id+'/review',{cookie:sa.cookie,method:'POST',body:{decision:'APPROVED',revision:registration.revision,reason:'Identidade sintética conferida para a chamada'},expected:200});
+ assert.equal((await ctx.request('/identity/registration/status',{method:'POST',body:{token},expected:200})).json.state,'APPROVED');
  const login=await ctx.request('/auth/login',{method:'POST',body:{username:email,password},expected:200});
  const cookie=login.response.headers.get('set-cookie').split(';')[0];
  await ctx.request('/captacao/forms/'+publication.slug+'/draft',{cookie,method:'POST',body:{},expected:201});

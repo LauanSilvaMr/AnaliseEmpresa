@@ -1,5 +1,5 @@
 -- Keep this target aligned with scripts/migration-catalog.mjs.
 \if :{?adtis_install_through}
 \else
-\set adtis_install_through 73
+\set adtis_install_through 74
 \endif

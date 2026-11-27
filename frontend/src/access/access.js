@@ -4,6 +4,10 @@ export function parseAccessLink(hash){
  const m=String(hash||'').match(/^#acesso\/(invite|recovery)\/([a-f0-9]{64})$/);
  return m?{purpose:m[1]==='invite'?'INVITE':'RECOVERY',token:m[2]}:null;
 }
+export function parseRegistrationTrackingLink(hash){
+ const match=String(hash||'').match(/^#solicitacao\/([a-f0-9]{64})$/);
+ return match?match[1]:null;
+}
 export function accessStage(info){
  if(!info||!['INVITE','RECOVERY'].includes(info.purpose))throw Error('Link inválido.');
  if(info.requiresEmailVerification&&!info.emailVerified)return 'email';
@@ -21,16 +25,20 @@ export function activationMessage(status){
 if(typeof document!=='undefined'){
  const title=document.getElementById('title'),detail=document.getElementById('detail'),content=document.getElementById('content'),error=document.getElementById('error');
  let link=parseAccessLink(location.hash);
+ let trackingLink=parseRegistrationTrackingLink(location.hash);
  const hadHash=Boolean(location.hash);
  let token=link?.token||null,info=null,busy=false;
  let purpose=link?.purpose;link=null;
- let registration=null,countdown=null;
+ let registration=null,countdown=null,lifecycle=0,leaving=false,trackingSecret=null;
+ const live=generation=>!leaving&&generation===lifecycle;
  const params=new URLSearchParams(location.search),mode=params.get('mode'),rawPublication=params.get('publication');
  const publication=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(rawPublication||'')?rawPublication:null;
- if(hadHash)history.replaceState(null,'',location.pathname);
+ if(hadHash)history.replaceState(null,'',location.pathname+(trackingLink?'?mode=status':''));
  async function post(path,body){
+  const generation=lifecycle;
   const response=await fetch(path.startsWith('/api/')?path:'/api/identity/'+path,{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const value=await response.json().catch(()=>null);
+  if(!live(generation))throw Error('Página encerrada.');
   if(!response.ok||!value){const problem=Error(value?.message||value?.detail||'Não foi possível concluir a solicitação. Tente novamente.');problem.code=value?.code;throw problem;}
   return value;
  }
@@ -44,8 +52,8 @@ if(typeof document!=='undefined'){
  function form(action,submit){
   const f=document.createElement('form'),b=document.createElement('button');b.type='submit';b.textContent=action;
   f.addEventListener('submit',async e=>{
-   e.preventDefault();if(busy)return;busy=true;b.disabled=true;error.textContent='';
-   try{await submit(Object.fromEntries(new FormData(f)));}catch(e){if(e.code==='EMAIL_VERIFICATION_REQUIRED'&&token)await refresh();error.textContent=e.message||'Falha na comunicação. Tente novamente.';}finally{busy=false;b.disabled=false;}
+   e.preventDefault();if(busy||leaving)return;const generation=lifecycle;busy=true;b.disabled=true;error.textContent='';
+   try{await submit(Object.fromEntries(new FormData(f)));}catch(e){if(!live(generation))return;if(e.code==='EMAIL_VERIFICATION_REQUIRED'&&token)await refresh();if(live(generation))error.textContent=e.message||'Falha na comunicação. Tente novamente.';}finally{if(live(generation)){busy=false;b.disabled=false;}}
   });
   content.append(f);return{f,finish(){f.append(b);}};
  }
@@ -54,11 +62,13 @@ if(typeof document!=='undefined'){
   const a=document.createElement('a');a.href='/';a.className='action';a.textContent='Ir para o acesso principal';content.append(a);
  }
  async function refresh(){
+  const generation=lifecycle;
   try{
    info=await post('access-info',{token});
    if(info.purpose!==purpose)throw Error('Link incompatível com a solicitação.');
    renderStage();
   }catch(e){
+   if(!live(generation))return;
    page('Não foi possível continuar',e.message||'Link inválido ou expirado.');
    const b=document.createElement('button');b.type='button';b.textContent='Consultar novamente';b.onclick=()=>{b.disabled=true;refresh();};content.append(b);
   }
@@ -85,8 +95,8 @@ if(typeof document!=='undefined'){
     const status=document.createElement('p');status.className='otp-validity';status.setAttribute('role','timer');status.setAttribute('aria-live','off');
     const resend=document.createElement('button');resend.type='button';resend.className='secondary';resend.textContent='Reenviar código';
     const update=()=>{const left=Math.max(0,Math.ceil((registration.expiresAt-Date.now())/1000)),wait=Math.max(0,Math.ceil((registration.resendAt-Date.now())/1000));status.textContent=left?'Código válido por até '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+'. Reenvio '+(wait?'em '+wait+' segundos.':'disponível.'):'Prazo encerrado. Solicite o reenvio do código.';resend.disabled=busy||wait>0;};
-    resend.onclick=async()=>{if(busy)return;busy=true;resend.disabled=true;error.textContent='';try{const result=await post('registration/resend',{token});registration.expiresAt=Date.now()+result.expiresInSeconds*1000;registration.resendAt=Date.now()+result.resendAfterSeconds*1000;code.value='';code.focus();}catch(e){error.textContent=e.message;}finally{busy=false;update();}};
-    const correct=document.createElement('button');correct.type='button';correct.className='secondary';correct.textContent='Corrigir identidade';correct.onclick=()=>{token=null;info=null;requestForm();};
+    resend.onclick=async()=>{if(busy||leaving)return;const generation=lifecycle;busy=true;resend.disabled=true;error.textContent='';try{const result=await post('registration/resend',{token});registration.expiresAt=Date.now()+result.expiresInSeconds*1000;registration.resendAt=Date.now()+result.resendAfterSeconds*1000;code.value='';code.focus();}catch(e){if(live(generation))error.textContent=e.message;}finally{if(live(generation)){busy=false;update();}}};
+    const correct=document.createElement('button');correct.type='button';correct.className='secondary';correct.textContent='Corrigir identidade';correct.onclick=()=>{lifecycle++;busy=false;token=null;info=null;requestForm();};
     content.append(status,resend,correct);update();countdown=setInterval(update,1000);
    }
   }else if(step==='phrase'){
@@ -102,8 +112,9 @@ if(typeof document!=='undefined'){
     if(!existing)body.passwordConfirmation=data.passwordConfirmation;
     if(data.name)body.name=data.name.trim();
     if(info.requiresConsent){body.termsAccepted=data.termsAccepted==='on';body.privacyAcknowledged=data.privacyAcknowledged==='on';}
-    const result=await post('accept',body);
+    const continuation=token,result=await post('accept',body);
     success('Solicitação concluída',activationMessage(result.activationStatus)+(result.protocol?' Protocolo: '+result.protocol+'.':''));
+    if(result.protocol){trackingSecret=continuation;const note=document.createElement('p');note.textContent='Guarde seu link privado de acompanhamento. Ele expira com a solicitação original, até 48 horas após seu envio. Não compartilhe o link.';const open=document.createElement('button');open.type='button';open.className='secondary';open.textContent='Acompanhar solicitação';open.onclick=()=>renderTracking(trackingSecret);content.append(note,open,trackingAnchor());}
    });
    if(!existing&&info.purpose==='INVITE'){const n=field(f,'Nome completo','name','text',{maxlength:'100',autocomplete:'name'});n.value=info.fullName||'';}
    field(f,existing?'Senha atual':'Nova senha','password','password',{autocomplete:existing?'current-password':'new-password',...(!existing?{minlength:'12'}:{}),maxlength:'1024'});
@@ -152,8 +163,38 @@ if(typeof document!=='undefined'){
   finish();document.body.dataset.accessStage=register?'register':'recovery';
  }
 
- if(token)refresh();
+ function trackingAnchor(){const anchor=document.createElement('a');anchor.className='action';anchor.textContent='Link de acompanhamento';anchor.href='/pages/acesso.html?mode=status#solicitacao/'+trackingSecret;return anchor;}
+ function trackingForm(){
+  page('Acompanhe sua solicitação','Abra o link privado guardado ao concluir o cadastro ou informe o link ou código abaixo. O protocolo e o e-mail não permitem consultar solicitações.');
+  const {f,finish}=form('Consultar solicitação',async data=>{
+   let secret=data.tracking.trim();
+   if(!/^[a-f0-9]{64}$/.test(secret)){try{const url=new URL(secret,location.origin);secret=url.origin===location.origin&&url.pathname===location.pathname?parseRegistrationTrackingLink(url.hash):null;}catch{secret=null;}}
+   if(!secret)throw Error('Informe seu link ou código de acompanhamento válido.');
+   await renderTracking(secret);
+  });
+  field(f,'Link ou código de acompanhamento','tracking','password',{maxlength:'2048',autocomplete:'off',spellcheck:'false'});finish();document.body.dataset.accessStage='tracking-entry';
+ }
+ async function renderTracking(secret){
+  if(leaving||!secret)return;
+  const generation=lifecycle;trackingSecret=secret;
+  page('Consultando solicitação','Verificando seu link de acompanhamento.');document.body.dataset.accessStage='tracking-loading';
+  try{
+   const data=await post('registration/status',{token:secret});
+   if(!live(generation))return;
+   page('Acompanhe sua solicitação','A consulta informa a análise administrativa. Ela não concede acesso ao sistema nem confirma permissões.');
+   const state=document.createElement('p');state.id='tracking-state';state.dataset.state=data.state;state.textContent=({PENDING_REVIEW:'Em análise administrativa',APPROVED:'Solicitação aprovada',REJECTED:'Solicitação rejeitada'})[data.state]||'Situação indisponível';state.setAttribute('role','status');
+   const protocol=document.createElement('p');protocol.textContent='Protocolo: '+data.protocol;protocol.style.overflowWrap='anywhere';
+   const expiry=document.createElement('p');expiry.textContent='Link válido até '+new Date(data.expiresAt).toLocaleString('pt-BR')+'.';
+   const reload=document.createElement('button');reload.type='button';reload.className='secondary';reload.textContent='Atualizar situação';reload.onclick=()=>renderTracking(trackingSecret);
+   const home=document.createElement('a');home.className='action';home.href='/';home.textContent='Ir para o acesso principal';
+   content.append(state,protocol,expiry,reload,trackingAnchor(),home);document.body.dataset.accessStage='tracking';
+  }catch(problem){if(!live(generation))return;trackingSecret=null;page('Não foi possível acompanhar',problem.message);const retry=document.createElement('button');retry.type='button';retry.textContent='Informar outro link';retry.onclick=trackingForm;content.append(retry);document.body.dataset.accessStage='tracking-error';}
+ }
+ window.addEventListener('pagehide',()=>{lifecycle++;leaving=true;busy=false;token=null;info=null;registration=null;trackingSecret=null;page('Acesso protegido','Por segurança, reabra seu link privado ou volte ao acesso principal para continuar.');document.body.dataset.accessStage='closed';const home=document.createElement('a');home.href='/';home.className='action';home.textContent='Ir para o acesso principal';content.append(home);});
+ if(trackingLink){renderTracking(trackingLink);trackingLink=null;}
+ else if(token)refresh();
  else if(hadHash)page('Link inválido','Abra novamente o link completo recebido por e-mail ou solicite um novo acesso.');
+ else if(mode==='status')trackingForm();
  else if(['register','recovery'].includes(mode))requestForm();
  else page('Acesso seguro','Abra o link recebido por e-mail ou volte à página principal para solicitar acesso.');
 }
