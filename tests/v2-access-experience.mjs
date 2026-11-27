@@ -6,6 +6,7 @@ import { testRuntime } from "./v2-test-runtime.mjs";
 import { hashPassword } from "../server/password.mjs";
 import { artifactPath } from "./artifacts.mjs";
 import { observeBrowserSession } from "./browser-session-evidence.mjs";
+import { finishBrowserMfa,captureLogin } from './mfa-fixtures.mjs';
 let captureBrowser;
 const ctx=await testRuntime(process.argv[2]),results=[];
 const password="Synthetic-access-experience-12345",hash=await hashPassword(password);
@@ -29,7 +30,9 @@ async function login(page, user, passwordValue = password) {
   await page.goto(ctx.origin, { waitUntil: "domcontentloaded" });
   await username(page).fill(user);
   await secret(page).fill(passwordValue);
+  const response=await captureLogin(page);
   await loginForm(page).getByRole("button", { name: "Entrar no sistema", exact: true }).click();
+  const result=await response.promise;if(result.status===200)await finishBrowserMfa(ctx,page,result.json,user);
 }
 async function enterInternal(page) {
   await page.waitForURL("**/pages/portal-empresa.html");

@@ -86,7 +86,7 @@ async function user(
   issuer = "lsnADMIN",
 ) {
   const uid = "u_" + randomUUID(),
-    login = "pending-" + randomUUID() + "@example.invalid",
+    login = "pending." + randomUUID().replaceAll("-", "") + "@adtis.org.br",
     enterprise = ["GESTOR_STARTUP", "COLABORADOR"].includes(role);
   await root.query(
     "INSERT INTO adtis.app_user(id,name,role,active) VALUES($1,$2,'USUARIO',true)",
@@ -734,7 +734,7 @@ try {
     });
   });
   await check(
-    "F06_19_REAUTH_299_301_PASSWORD_FACTOR_AND_SESSION_PRESERVATION",
+    "F06_19_REAUTH_299_301_PASSWORD_VERIFIED_FACTOR_AND_SESSION_PRESERVATION",
     async () => {
       const s = await ctx.session("lsnADMIN");
       const recent = (seconds) =>
@@ -787,7 +787,7 @@ try {
             c.query("SELECT identity.recent() ok"),
           )
         ).rows[0].ok,
-        false,
+        true,
       );
       await root.query(
         "UPDATE identity.session_security SET factor_level=1 WHERE token_hash=$1",
@@ -808,7 +808,7 @@ try {
         cookie: manager.cookie,
         method: "POST",
         body: { password },
-        expected: 403,
+        expected: 401,
       });
       await root.query(
         "DELETE FROM identity.auth_requirement WHERE user_id=$1",
@@ -1083,11 +1083,12 @@ try {
           "SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('adtis','identity','workflow','captacao') AND has_function_privilege('app_auth',p.oid,'EXECUTE')",
         )
       ).rows;
-      assert.equal(allowed.length, 7);
+      assert.equal(allowed.length, 13);
       const workerAllowed=(await root.query("SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('adtis','identity','workflow','captacao') AND has_function_privilege('app_worker',p.oid,'EXECUTE') ORDER BY p.proname")).rows.map(x=>x.proname);
-      assert.deepEqual(workerAllowed,['claim_delivery','finish_delivery','process_deadlines','prune_idle_child_telemetry','record_delivery_worker','settle_delivery']);
+      assert.deepEqual(workerAllowed,['claim_delivery','claim_delivery','fail_delivery','finish_delivery','process_deadlines','prune_idle_child_telemetry','record_delivery_worker','settle_delivery']);
 
-      assert.ok(allowed.every((x) => x.proname.startsWith("auth_")));
+      const mfaFunctions=new Set(['mfa_context','mfa_password_confirm','mfa_begin','mfa_failure','mfa_finish','mfa_recover']);
+      assert.ok(allowed.every((x) => x.proname.startsWith("auth_")||mfaFunctions.has(x.proname)));
       const policy = (
         await root.query(
           "SELECT schemaname,tablename FROM pg_policies WHERE schemaname IN ('adtis','identity','workflow','captacao') AND roles::text[] @> ARRAY['public']",
@@ -1204,7 +1205,7 @@ try {
         "UPDATE identity.delivery_secret SET next_attempt_at='infinity'",
       );
       const secret = accessSecret("INVITE", process.env.ADTIS_DELIVERY_KEY),
-        login = "smtp-" + randomUUID() + "@example.invalid";
+        login = "smtp." + randomUUID().replaceAll("-", "") + "@adtis.org.br";
       await ctx.sql("lsnADMIN", sa.digest, (c) =>
         c.query("SELECT identity.issue_access($1,$2,$3,$4,$5,$6,$7,$8)", [
           "INVITE",
@@ -1285,7 +1286,7 @@ try {
       );
       await root.query(
         "INSERT INTO identity.principal(user_id,login) VALUES($1,$2)",
-        [uid, uid + "@example.invalid"],
+        [uid, "forged." + randomUUID().replaceAll("-", "") + "@adtis.org.br"],
       );
       await root.query(
         "INSERT INTO adtis.admin_credential(user_id,password_hash) VALUES($1,$2)",
@@ -1316,7 +1317,7 @@ try {
           .filter((p) => p.context === "INTERNAL" && p.delegable)
           .map((p) => p.action),
       );
-      const login = "ancestor-" + randomUUID() + "@example.invalid";
+      const login = "ancestor." + randomUUID().replaceAll("-", "") + "@adtis.org.br";
       await request("/identity/invitations", {
         cookie: issuer.cookie,
         method: "POST",

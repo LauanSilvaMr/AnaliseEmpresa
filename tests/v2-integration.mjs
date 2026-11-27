@@ -145,7 +145,7 @@ try {
           "SELECT count(*)::int n FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('adtis','identity','captacao','workflow') AND has_function_privilege('app_auth',p.oid,'EXECUTE')",
         )
       ).rows[0].n,
-      7,
+      13,
     );
     await assert.rejects(auth.query("SELECT * FROM adtis.startup"), {
       code: "42501",

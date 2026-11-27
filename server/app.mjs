@@ -318,9 +318,25 @@ export function createApp({
         return reply(
           res,
           200,
-          { actor: result.actor, mode: "PRIVATE_TEST" },
+          { actor: result.mfaRequired ? null : result.actor, mode: "PRIVATE_TEST", mfaRequired: result.mfaRequired, setupRequired: result.setupRequired },
           { "Set-Cookie": sessionCookie(result.token, req) },
         );
+      }
+      if (path === "/api/auth/mfa/setup" && req.method === "POST") {
+        insist(realAuth,404,"NOT_FOUND","Recurso não encontrado.");
+        const body=await bodyOf(req);
+        insist(body && typeof body==='object' && !Array.isArray(body) && Object.keys(body).length===0,400,"INVALID_BODY","Solicitação inválida.");
+        return reply(res,200,await auth.mfaSetup(req));
+      }
+      if (path === "/api/auth/mfa/status" && req.method === "GET") {
+        insist(realAuth,404,"NOT_FOUND","Recurso não encontrado.");
+        return reply(res,200,await auth.mfaStatus(req));
+      }
+      if (path === "/api/auth/mfa/verify" && req.method === "POST") {
+        insist(realAuth,404,"NOT_FOUND","Recurso não encontrado.");
+        const body=await bodyOf(req);
+        insist(body && typeof body==='object' && !Array.isArray(body) && Object.keys(body).every(k=>['code','password','recoveryCode','regenerateRecovery'].includes(k)) && ((body.code!==undefined)!==(body.recoveryCode!==undefined)) && (body.regenerateRecovery===undefined||body.regenerateRecovery===true),400,"INVALID_BODY","Informe um código do autenticador ou de recuperação.");
+        return reply(res,200,await auth.mfaVerify(req,body));
       }
       if (path === "/api/auth/logout" && req.method === "POST") {
         insist(realAuth, 404, "NOT_FOUND", "Recurso não encontrado.");

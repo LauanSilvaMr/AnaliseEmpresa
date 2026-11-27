@@ -67,5 +67,6 @@ export const migrationNames = [
   "066_institutional_identity",
   "067_inline_registration",
   "068_delivery_diagnostics",
+  "069_totp_mfa",
 ];
 export const latestMigration = migrationNames.length;

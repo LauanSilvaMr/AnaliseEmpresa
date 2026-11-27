@@ -151,6 +151,14 @@ export async function handleOperations({
     await get(async c => ({ items: (await c.query("SELECT identity.account_sessions($1) data",[decodeURIComponent(m[1])])).rows[0].data }));
     return true;
   }
+  if ((m = path.match(/^\/api\/identity\/accounts\/([^/]+)\/mfa-reset$/)) && req.method === "POST") {
+    await mutate(async (c,b) => {
+      shape(b,["reason"]);
+      await c.query('SELECT identity.reset_mfa($1,$2,$3)',[decodeURIComponent(m[1]),b.reason,requestId]);
+      return {status:200,data:{ok:true}};
+    });
+    return true;
+  }
   if ((m = path.match(/^\/api\/identity\/accounts\/([^/]+)\/recovery$/)) && req.method === "POST") {
     const secret = accessSecret("RECOVERY", phraseKey());
     await mutate(async (c,b) => {

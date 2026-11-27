@@ -7,6 +7,7 @@ import { persistentDeliveryWorker } from "../server/delivery-worker.mjs";
 import { revealVerificationCode } from "../server/delivery-secrets.mjs";
 import { artifactPath } from "./artifacts.mjs";
 import { observeBrowserSession } from "./browser-session-evidence.mjs";
+import { captureLogin,finishBrowserMfa } from './mfa-fixtures.mjs';
 let captureBrowser;
 const ctx = await testRuntime(process.argv[2]);
 const results = [],
@@ -371,11 +372,12 @@ try {
     const form = page.locator("form#adtis-live-login");
     await form.getByLabel("Identidade institucional", { exact: true }).fill(username);
     await form.getByLabel("Senha", { exact: true }).fill(pw);
-    const response = page.waitForResponse(result => new URL(result.url()).pathname === "/api/auth/login");
+    const response = await captureLogin(page);
     await form.getByRole("button", { name: "Entrar no sistema", exact: true }).click();
-    assert.equal((await response).status(), 200);
+    const result=await response.promise;assert.equal(result.status,200);
+    await finishBrowserMfa(ctx,page,result.json,username);
     await page.waitForFunction(() => window.ADTIS_BRIDGE_STATUS === "ready" ||
-      ["ready", "context"].includes(document.body.dataset.portalState));
+      ["ready", "context"].includes(document.body?.dataset.portalState));
   };
   const identity = (page) =>
     page.evaluate(async () => {
@@ -419,7 +421,7 @@ try {
   await rootPage.reload();
   await rootPage.getByRole("link", { name: "Gestão de Pessoas", exact: true }).waitFor();
   assert.equal((await identity(rootPage)).data.actor.id, "lsnADMIN");
-  await userPage.waitForFunction(()=>["ready","context"].includes(document.body.dataset.portalState));
+  await userPage.waitForFunction(()=>["ready","context"].includes(document.body?.dataset.portalState));
   await userPage.getByRole("button", { name: "Sair da conta", exact: true }).click();
   await userPage.locator('form#adtis-live-login input[name="username"]').waitFor();
   assert.equal((await identity(rootPage)).data.actor.id, "lsnADMIN");
@@ -446,7 +448,7 @@ try {
   await add.getByLabel("Senha", { exact: true }).fill(recovered);
   await add.getByRole("button", { name: "Confirmar", exact: true }).click();
   await add.waitFor({ state: "hidden" });
-  await userPage.waitForFunction(() => ["ready", "context"].includes(document.body.dataset.portalState));
+  await userPage.waitForFunction(() => ["ready", "context"].includes(document.body?.dataset.portalState));
   assert.equal((await identity(rootPage)).data.actor.id, "lsnADMIN");
   assert.equal((await identity(userPage)).data.actor.id, uid);
   pass("BROWSER_SWITCH_SHARED_SESSION_THEN_ADD_ACCOUNT_ALLOCATES_NEW_SLOT");

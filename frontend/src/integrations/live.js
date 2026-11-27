@@ -66,6 +66,11 @@ async function accountManager(){
    content.append(accountEntry('Trocar ambiente',()=>location.assign('/pages/portal-empresa.html')));
   }
   content.append(accountEntry('Adicionar outra conta',()=>{dialog.close();accountLoginModal();}));
+  content.append(accountEntry('Segurança da minha conta',async()=>{
+   try{
+    const {manageMfa}=await import('../access/mfa-dialog.js');await manageMfa(request);dialog.close();
+   }catch(err){status.textContent=err.message;}
+  }));
  }catch(err){status.textContent=err.message||'Não foi possível consultar contas.';}
 }
 function accountLoginModal(){
@@ -84,7 +89,9 @@ function accountLoginModal(){
   e.preventDefault();confirm.disabled=true;status.textContent='';
   try{
    const slot=crypto.randomUUID().replace(/-/g,'');
-   await request('/api/auth/login',{method:'POST',headers:{'X-ADTIS-Account':slot},body:{username:username.value,password:password.value}});
+   const {loginIdentity}=await import('../access/login-identity.js');
+   const result=await request('/api/auth/login',{method:'POST',headers:{'X-ADTIS-Account':slot},body:{username:loginIdentity(username.value),password:password.value}});
+   password.value='';await finishLoginMfa(result,slot);
    persistAccountSlot(slot);dialog.close();location.reload();
   }catch(err){status.textContent=err.message||'Falha ao adicionar conta.';confirm.disabled=false;}
  });
@@ -98,6 +105,12 @@ function mountAccountControl(){
  trigger.addEventListener('click',accountManager);sidebar.append(trigger);
  const logout=logoutControl();
  logout.id='adtis-logout-control';logout.style.marginTop='8px';sidebar.append(logout);
+}
+async function finishLoginMfa(result,slot){
+ if(!result.mfaRequired)return;
+ const scoped=(path,options={})=>request(path,{...options,headers:{...options.headers,'X-ADTIS-Account':slot}});
+ try{const {completeMfa}=await import('../access/mfa-dialog.js');await completeMfa(scoped,{setupRequired:result.setupRequired});}
+ catch(error){await scoped('/api/auth/logout',{method:'POST',body:{}}).catch(()=>{});throw error;}
 }
 function logoutControl(){
  const logout=accountEntry('Sair',async()=>{
@@ -159,7 +172,8 @@ function veil(title,detail,signIn=false){
    try {
     const {loginIdentity}=await import('../access/login-identity.js');
     const slot=crypto.randomUUID().replace(/-/g,'');
-    await request('/api/auth/login',{method:'POST',headers:{'X-ADTIS-Account':slot},body:{username:loginIdentity(form.username.value,form.legacy.checked),password:form.password.value}});
+    const result=await request('/api/auth/login',{method:'POST',headers:{'X-ADTIS-Account':slot},body:{username:loginIdentity(form.username.value,form.legacy.checked),password:form.password.value}});
+    form.password.value='';await finishLoginMfa(result,slot);
     persistAccountSlot(slot);
     location.reload();
    } catch(ex){
@@ -198,6 +212,11 @@ async function request(path, options={}){
  if(res.ok&&responseType==='blob')return res.blob();
  let value;try{value=await res.json();}catch{value={};}
  if(!res.ok){
+  if(value.code==='MFA_REAUTH_REQUIRED'&&path==='/api/auth/reauthenticate'){
+   const {completeMfa}=await import('../access/mfa-dialog.js');
+   await completeMfa(request,{password:options.body?.password});
+   return request(path,options);
+  }
   const error=new Error(value.message || value.detail || value.error || 'A API retornou HTTP '+res.status);
   error.status=res.status;error.code=value.code;throw error;
  }
@@ -1066,7 +1085,7 @@ function applyPeople(accounts,registrations,teams,audit){
   org:list(a.assignments).some(x=>x.context==='ENTERPRISE')?'Empresa vinculada':'ADTIS',status:a.activationPending?'Pendente':a.state==='ACTIVE'&&a.active===true?'Ativo':a.state==='SUSPENDED'?'Suspenso':a.state==='DISABLED'?'Revogado':'Pendente',
   expires:date(a.accessExpiresAt)||'Sem prazo',expiryAt:a.accessExpiresAt||null,rights:a.activationPending||a.state!=='ACTIVE'||a.active!==true?0:list(a.assignments).length,
   permissions:[],assignments:list(a.assignments),accountApproved:a.registrationState==='APPROVED'||(!a.registrationState&&a.state==='ACTIVE'),accessReleased:!a.activationPending&&a.state==='ACTIVE'&&a.active===true,
-  teamRecords:list(a.teams),startsAt:a.startsAt||null,lastAccessAt:a.lastAccessAt||null,activeSessionCount:a.activeSessionCount??null,
+  teamRecords:list(a.teams),startsAt:a.startsAt||null,lastAccessAt:a.lastAccessAt||null,activeSessionCount:a.activeSessionCount??null,mfaRequired:a.mfaRequired,mfaEnrolled:a.mfaEnrolled,
   scope:'Conforme permissões no servidor',revision:a.revision,_real:true
  })));
  REQUESTS.splice(0,REQUESTS.length,...projectRegistrations(registrations?.items));
@@ -1548,6 +1567,7 @@ function accountActionRequest(person,operation,input={},now=Date.now()){
   return {path:base+'/recovery',body:{reason}};
  }
  if(operation==='revokeSessions')return {path:base+'/sessions',body:{}};
+ if(operation==='mfaReset'){needReason();if(reason.length<12)throw Error('Informe justificativa de pelo menos 12 caracteres.');return {path:base+'/mfa-reset',body:{reason}};}
  if(operation==='validity'){
   needReason();
   const teams=list(person.teamRecords);
@@ -1569,7 +1589,7 @@ const accountReasonField=()=>identityField('Justificativa administrativa','<text
 const accountDateTime=v=>{const d=new Date(v);return v&&Number.isFinite(d.getTime())?d.toLocaleString('pt-BR'):v==='infinity'?'Sem prazo':'Não registrado';};
 function accountMutation(person,operation){
  if(!person?._real||person.id==='lsnADMIN'){toast('A conta original do Superadmin é protegida.');return;}
- const names={edit:'Editar nome',state:person.status==='Ativo'?'Suspender acesso':'Reativar acesso',recovery:'Solicitar recuperação',revokeSessions:'Revogar sessões',validity:'Alterar validade'};
+ const names={edit:'Editar nome',state:person.status==='Ativo'?'Suspender acesso':'Reativar acesso',recovery:'Solicitar recuperação',revokeSessions:'Revogar sessões',validity:'Alterar validade',mfaReset:'Redefinir autenticador'};
  if(!Object.hasOwn(names,operation))return;
  const info='<p style="margin:0;overflow-wrap:anywhere">Conta: <strong>'+esc(person.name)+'</strong> · '+esc(person.email)+'</p>';
  let fields='';
@@ -1577,6 +1597,7 @@ function accountMutation(person,operation){
  else if(operation==='validity')fields='<p>O prazo também limita as concessões registradas. Uma ampliação de permissão individual não será feita nesta operação.</p>'+identityField('Nova validade (horário local)',identityInput('expiresAt','','datetime-local'))+accountReasonField();
  else if(operation==='state')fields='<p>A mudança será registrada e poderá interromper sessões. A reativação não concede novas permissões.</p>'+accountReasonField();
  else if(operation==='recovery')fields='<p>Será solicitada recuperação por e-mail pela fila de entrega. Enfileiramento não confirma envio.</p>'+accountReasonField();
+ else if(operation==='mfaReset')fields='<p>As sessões serão revogadas. A pessoa deverá cadastrar outro autenticador no próximo login. Exige sua senha, MFA recente e justificativa com pelo menos 12 caracteres.</p>'+accountReasonField();
  else fields='<p>Todas as sessões desta identidade serão revogadas. A pessoa precisará entrar novamente.</p>';
  identityDialog(names[operation],info+fields+identityPassword(),async values=>{
   const input=Object.fromEntries(values);
@@ -1592,7 +1613,7 @@ async function accountRead(person,operation){
  try{
   const result=await request('/api/identity/accounts/'+encodeURIComponent(person.id)+'/'+suffix);
   const rows=list(result?.items);
-  const content=rows.map(r=>'<div class="n-viewgrid" style="margin-bottom:10px"><div><strong>'+esc(operation==='sessions'?'Contexto':'Evento')+'</strong><span style="overflow-wrap:anywhere">'+esc(operation==='sessions'?r.context:r.action)+'</span></div><div><strong>'+esc(operation==='sessions'?'Situação':'Responsável')+'</strong><span>'+esc(operation==='sessions'?(r.active?'Ativa':r.revoked_at?'Revogada':'Encerrada'):r.actor_id||'Sistema')+'</span></div><div><strong>Registro</strong><span>'+esc(accountDateTime(r.created_at))+'</span></div><div><strong>'+esc(operation==='sessions'?'Validade':'Alvo')+'</strong><span style="overflow-wrap:anywhere">'+esc(operation==='sessions'?accountDateTime(r.expires_at):r.target||'Não informado')+'</span></div></div>').join('');
+  const content=rows.map(r=>'<div class="n-viewgrid" style="margin-bottom:10px"><div><strong>'+esc(operation==='sessions'?'Contexto':'Evento')+'</strong><span style="overflow-wrap:anywhere">'+esc(operation==='sessions'?r.context:r.action)+'</span></div><div><strong>'+esc(operation==='sessions'?'Situação':'Responsável')+'</strong><span>'+esc(operation==='sessions'?(r.active?'Ativa':r.revoked_at?'Revogada':'Encerrada'):r.actor_id||'Sistema')+'</span></div><div><strong>Registro</strong><span>'+esc(accountDateTime(r.created_at))+'</span></div><div><strong>'+esc(operation==='sessions'?'Validade':'Alvo')+'</strong><span style="overflow-wrap:anywhere">'+esc(operation==='sessions'?accountDateTime(r.expires_at):r.target||'Não informado')+'</span></div>'+(operation==='sessions'?'<div><strong>Segundo fator</strong><span>'+esc(r.mfaVerified?'Autenticador verificado':'Sem confirmação de autenticador')+'</span></div>':r.reason?'<div><strong>Justificativa</strong><span style="overflow-wrap:anywhere">'+esc(r.reason)+'</span></div>':'')+'</div>').join('');
   modal(heading+' · '+person.name,content||'<p class="n-sub">Nenhum registro disponível.</p>',null);
  }catch(e){modal(heading,'<p role="alert" class="n-sub">'+esc(e.message||'Não foi possível consultar os registros.')+'</p>',null);}
 }
@@ -1601,8 +1622,8 @@ window.adtisOpenAccountReal=function(person){
  const protectedAccount=person.id==='lsnADMIN';
  const can=action=>session?.actor?.id==='lsnADMIN'||list(session?.capabilities).some(c=>c.action===action);
  const button=(op,label)=>'<button type="button" class="btn" data-identity-account="'+op+'">'+esc(label)+'</button>';
- const fields=[['Nome',person.name],['Perfil',person.role],['E-mail',person.email],['Situação',person.status],['Equipe',person.team],['Vínculo',person.org],['Validade',accountDateTime(person.expiryAt)],['Sessões ativas',person.activeSessionCount??'Não informado'],['Atribuições registradas',list(person.assignments).length],['Último acesso',accountDateTime(person.lastAccessAt)]];
- const controls=button('sessions','Consultar sessões')+(can('audit.read')?button('audit','Consultar histórico'):'')+(!protectedAccount?((can('account.status')?button('edit','Editar nome')+(['Ativo','Suspenso'].includes(person.status)?button('state',person.status==='Ativo'?'Suspender acesso':'Reativar acesso'):'')+button('validity','Alterar validade'):'')+(can('role.grant')&&person.status==='Ativo'?button('grants','Editar permissões'):'')+(can('account.sessions.revoke')?button('revokeSessions','Revogar sessões'):'')+(can('account.recovery.request')&&person.status==='Ativo'?button('recovery','Solicitar recuperação'):'')):'');
+ const fields=[['Nome',person.name],['Perfil',person.role],['E-mail',person.email],['Situação',person.status],['Equipe',person.team],['Vínculo',person.org],['Validade',accountDateTime(person.expiryAt)],['MFA',person.mfaEnrolled?'Autenticador cadastrado':person.mfaRequired?'Cadastro obrigatório no próximo acesso':'Adesão disponível'],['Sessões ativas',person.activeSessionCount??'Não informado'],['Atribuições registradas',list(person.assignments).length],['Último acesso',accountDateTime(person.lastAccessAt)]];
+ const controls=button('sessions','Consultar sessões')+(can('audit.read')?button('audit','Consultar histórico'):'')+(!protectedAccount?((can('account.status')?button('edit','Editar nome')+(['Ativo','Suspenso'].includes(person.status)?button('state',person.status==='Ativo'?'Suspender acesso':'Reativar acesso'):'')+button('validity','Alterar validade'):'')+(can('role.grant')&&person.status==='Ativo'?button('grants','Editar permissões'):'')+(can('account.sessions.revoke')?button('revokeSessions','Revogar sessões'):'')+(can('account.recovery.request')&&person.status==='Ativo'?button('recovery','Solicitar recuperação')+(person.mfaEnrolled&&person.id!==session?.actor?.id?button('mfaReset','Redefinir autenticador'):''):'')):'');
  modal('Conta e permissões', '<div class="n-viewgrid">'+fields.map(([label,value])=>'<div><strong>'+esc(label)+'</strong><span style="overflow-wrap:anywhere">'+esc(value)+'</span></div>').join('')+'</div><div class="n-inline-actions" style="flex-wrap:wrap">'+controls+'</div><p class="n-help">'+(protectedAccount?'A conta original do Superadmin é protegida contra alterações administrativas.':'Ações administrativas exigem autorização e confirmação da senha. Atribuições registradas não significam permissões efetivas.')+'</p>',null);
  document.getElementById('editBody').querySelectorAll('[data-identity-account]').forEach(button=>{
   button.onclick=()=>{const op=button.dataset.identityAccount;closeModal();if(op==='sessions'||op==='audit')accountRead(person,op);else if(op==='grants')grantManager(person);else accountMutation(person,op);};

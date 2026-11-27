@@ -1,5 +1,6 @@
 import { artifactPath } from "./artifacts.mjs";
 import assert from "node:assert/strict";
+import { finishSyntheticMfa } from './mfa-fixtures.mjs';
 import { createHash, randomUUID } from "node:crypto";
 import { mkdtemp, rm, mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -71,6 +72,7 @@ async function accept(login) {
     expected: 200,
   });
   const cookie = loginResponse.response.headers.get("set-cookie").split(";")[0];
+  await finishSyntheticMfa(ctx,loginResponse,login);
   let snapshot = (await req("/session", { cookie, expected: 200 })).json;
   const context =
     snapshot.contexts.find((c) => c.type === "INTERNAL") ||
@@ -1739,7 +1741,7 @@ try {
             "SELECT count(*)::int n FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('adtis','identity','captacao','workflow') AND has_function_privilege('app_auth',p.oid,'EXECUTE')",
           )
         ).rows[0].n,
-        7,
+        13,
       );
     },
   );

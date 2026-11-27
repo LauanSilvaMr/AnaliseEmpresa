@@ -3,7 +3,7 @@
   "info": {
     "title": "ADTIS API de desenvolvimento",
     "version": "0.1.0",
-    "description": "Contrato parcial de rotas. Login demo não deve ser publicado em produção. Payloads documentados em API.md; schemas detalhados pendentes. Nesta etapa somente ADMIN está habilitado."
+    "description": "Contrato parcial de rotas institucionais e de desenvolvimento. Autenticação real com PostgreSQL e MFA; modo demonstrativo somente quando explicitamente habilitado. Demais payloads documentados em API.md."
   },
   "servers": [
     {
@@ -1174,8 +1174,42 @@
         "summary": "Verificar prontidão para tráfego de escrita",
         "security": [],
         "responses": {
-          "200": { "description": "PostgreSQL disponível para escrita", "content": { "application/json": { "schema": { "type": "object", "required": ["ready"], "properties": { "ready": { "const": true } } } } } },
-          "503": { "description": "PostgreSQL indisponível para escrita", "content": { "application/json": { "schema": { "type": "object", "required": ["ready"], "properties": { "ready": { "const": false } } } } } }
+          "200": {
+            "description": "PostgreSQL disponível para escrita",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ready"
+                  ],
+                  "properties": {
+                    "ready": {
+                      "const": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PostgreSQL indisponível para escrita",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ready"
+                  ],
+                  "properties": {
+                    "ready": {
+                      "const": false
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1183,11 +1217,21 @@
       "get": {
         "summary": "Consultar saúde operacional por instância",
         "description": "Requer environment.read. Inclui requisições, latência e recursos do processo, além dos contadores agregados do PostgreSQL e do worker de e-mail.",
-        "security": [{ "sessionCookie": [] }],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
         "responses": {
-          "200": { "description": "Métricas agregadas de operação" },
-          "401": { "description": "Sessão necessária" },
-          "403": { "description": "Permissão insuficiente" }
+          "200": {
+            "description": "Métricas agregadas de operação"
+          },
+          "401": {
+            "description": "Sessão necessária"
+          },
+          "403": {
+            "description": "Permissão insuficiente"
+          }
         }
       }
     },
@@ -1463,7 +1507,11 @@
       "post": {
         "summary": "Simular impacto DISEC sobre a carteira autorizada",
         "description": "Exige sessão institucional e permissões globais methodology.simulate, methodology.read e reports.read. Usa a publicação oficial mais recente de cada empresa e filtra datas em UTC. Informe reason para executar a análise detalhada auditada, com recálculo quando houver equivalência e evidências suficientes. Avaliações oficiais permanecem preservadas.",
-        "security": [{ "sessionCookie": [] }],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1545,6 +1593,254 @@
             "description": "Fonte ou executor indisponível."
           }
         }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "summary": "Entrar no ADTIS ID",
+        "description": "Origin obrigatório. X-ADTIS-Account seleciona um cookie HttpOnly. Se mfaRequired=true, actor é nulo e a sessão permanece restrita.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "username": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "password": {
+                    "type": "string",
+                    "format": "password"
+                  }
+                },
+                "required": [
+                  "username",
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Cookie de sessão e flags mfaRequired/setupRequired"
+          },
+          "401": {
+            "description": "Sessão ausente, restrita ou expirada"
+          },
+          "403": {
+            "description": "Confirmação de senha, MFA ou autorização necessária"
+          },
+          "422": {
+            "description": "Código inválido ou já utilizado"
+          },
+          "429": {
+            "description": "Limite de tentativas"
+          },
+          "503": {
+            "description": "Chave de criptografia MFA não configurada"
+          }
+        }
+      }
+    },
+    "/auth/mfa/status": {
+      "get": {
+        "summary": "Consultar segurança da própria conta",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Flags MFA e contagem de backups, sem segredos"
+          },
+          "401": {
+            "description": "Sessão ausente, restrita ou expirada"
+          },
+          "403": {
+            "description": "Confirmação de senha, MFA ou autorização necessária"
+          },
+          "422": {
+            "description": "Código inválido ou já utilizado"
+          },
+          "429": {
+            "description": "Limite de tentativas"
+          },
+          "503": {
+            "description": "Chave de criptografia MFA não configurada"
+          }
+        }
+      }
+    },
+    "/auth/mfa/setup": {
+      "post": {
+        "summary": "Cadastrar autenticador próprio",
+        "description": "Origin e senha recente obrigatórios; dispositivo ainda não confirmado.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {},
+                "required": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Chave e otpauth para matrícula, sem armazenamento no cliente"
+          },
+          "401": {
+            "description": "Sessão ausente, restrita ou expirada"
+          },
+          "403": {
+            "description": "Confirmação de senha, MFA ou autorização necessária"
+          },
+          "422": {
+            "description": "Código inválido ou já utilizado"
+          },
+          "429": {
+            "description": "Limite de tentativas"
+          },
+          "503": {
+            "description": "Chave de criptografia MFA não configurada"
+          }
+        }
+      }
+    },
+    "/auth/mfa/verify": {
+      "post": {
+        "summary": "Verificar segundo fator",
+        "description": "Exatamente um de code/recoveryCode. Sessão já verificada exige password atual. Cinco falhas bloqueiam a conta. Origin obrigatório.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "pattern": "^[0-9]{6}$"
+                  },
+                  "recoveryCode": {
+                    "type": "string",
+                    "pattern": "^[a-fA-F0-9]{20}$"
+                  },
+                  "password": {
+                    "type": "string",
+                    "format": "password"
+                  },
+                  "regenerateRecovery": {
+                    "const": true
+                  }
+                },
+                "required": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Segundo fator confirmado; dez recoveryCodes somente na primeira emissão ou renovação"
+          },
+          "401": {
+            "description": "Sessão ausente, restrita ou expirada"
+          },
+          "403": {
+            "description": "Confirmação de senha, MFA ou autorização necessária"
+          },
+          "422": {
+            "description": "Código inválido ou já utilizado"
+          },
+          "429": {
+            "description": "Limite de tentativas"
+          },
+          "503": {
+            "description": "Chave de criptografia MFA não configurada"
+          }
+        }
+      }
+    },
+    "/identity/accounts/{id}/mfa-reset": {
+      "post": {
+        "summary": "Redefinir autenticador sob autoridade administrativa",
+        "description": "Origin, Idempotency-Key, account.recovery.request, escopo, senha e MFA recentes. lsnADMIN e o próprio ator são protegidos.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 12,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "reason"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Dispositivo removido e sessões do alvo revogadas"
+          },
+          "401": {
+            "description": "Sessão ausente, restrita ou expirada"
+          },
+          "403": {
+            "description": "Confirmação de senha, MFA ou autorização necessária"
+          },
+          "422": {
+            "description": "Código inválido ou já utilizado"
+          },
+          "429": {
+            "description": "Limite de tentativas"
+          },
+          "503": {
+            "description": "Chave de criptografia MFA não configurada"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       }
     }
   },

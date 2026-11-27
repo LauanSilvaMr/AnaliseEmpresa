@@ -4,6 +4,13 @@ DO $$ DECLARE entry record; BEGIN
  FOR entry IN SELECT p.oid::regprocedure signature FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='adtis' AND p.proname=ANY(ARRAY['actor_id','actor_role','can_edit','startup_in_vault','startup_vault_date','startup_storage_state','startup_identity_reserved','permanently_delete_startup','valid_criteria_items','valid_legal_document']) LOOP EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO app_api',entry.signature); END LOOP;
 END $$;
 GRANT USAGE ON SCHEMA adtis TO app_auth;
+GRANT USAGE ON SCHEMA identity TO app_auth;
+DO $$ BEGIN
+ IF to_regprocedure('identity.mfa_context(text)') IS NOT NULL THEN
+  GRANT EXECUTE ON FUNCTION identity.mfa_context(text),identity.mfa_password_confirm(text,text),identity.mfa_begin(text,text,text),identity.mfa_failure(text),identity.mfa_finish(text,text,bigint,text,text[],uuid),identity.mfa_recover(text,text,text[],uuid) TO app_auth;
+  GRANT EXECUTE ON FUNCTION identity.reset_mfa(text,text,uuid) TO app_api;
+ END IF;
+END $$;
 GRANT EXECUTE ON FUNCTION adtis.auth_credential(text),adtis.auth_create_session(text,text,text),adtis.auth_session(text),adtis.auth_revoke_session(text),adtis.auth_confirm_recent_session(text,text),adtis.auth_login_gate(text),adtis.auth_record_login_result(text,boolean) TO app_auth;
 GRANT EXECUTE ON FUNCTION identity.actor(),identity.context(),identity.can(text,uuid),identity.can_analysis(text,uuid),identity.integrated_create(),identity.recent(),identity.require_permission(text,uuid),identity.snapshot(),identity.select_context(text,uuid,uuid),identity.set_state(text,text,bigint,text,uuid),identity.grant_role(text,text,text[],text,uuid,uuid,timestamptz,uuid),identity.revoke_assignment(uuid,uuid),identity.accounts(integer),identity.security_event(text,text,uuid),captacao.can_submission(uuid,boolean),workflow.can_plan(uuid,boolean) TO app_api;
 REVOKE ALL ON adtis.admin_credential,adtis.admin_session FROM app_api,app_auth;

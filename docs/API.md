@@ -4,7 +4,27 @@ Base: `/api`. Requisições da interface passam pelo proxy Vite. A API escuta em
 
 ## Sessão e identidade
 
-`POST /demo/session`, com `{ "profile": "ADMIN" }`, cria sessão aleatória em cookie HttpOnly, SameSite=Strict, Path=/api, com expiração de 15 minutos. Somente `ADMIN` está disponível; outros perfis retornam 403 ADMIN_ONLY. Não se aceitam papéis ou identidade em cabeçalhos de mutações. A sessão de administrador é demonstrativa e aberta nesta demonstração e deverá ser substituída por OIDC/MFA.
+`POST /demo/session`, com `{ "profile": "ADMIN" }`, só funciona no modo demonstrativo explícito. A operação institucional usa `AUTH_MODE=admin`, credencial validada no PostgreSQL e MFA conforme a política abaixo. Não se aceitam papéis ou identidade em cabeçalhos de mutações.
+
+### ADTIS ID e MFA (migrações 066–069)
+
+`POST /auth/login` recebe apenas `username` e `password`. Responde `mfaRequired` e `setupRequired`; quando MFA é obrigatório, `actor` é nulo e o cookie criado fica restrito. A consulta `/session` e todas as operações protegidas recusam esse cookie até a verificação. O cabeçalho `X-ADTIS-Account` seleciona exclusivamente um cookie HttpOnly da conta; o seletor aleatório não é uma credencial. Cancelar o MFA revoga somente a sessão pendente.
+
+| Método e rota | Contrato |
+| --- | --- |
+| GET `/auth/mfa/status` | Própria sessão por senha; flags de exigência, inscrição e verificação, quantidade de backups restantes e validade da confirmação de senha. Nunca retorna segredo ou códigos. |
+| POST `/auth/mfa/setup` | Corpo vazio; própria senha confirmada nos últimos cinco minutos e dispositivo ainda não confirmado. Retorna chave base32 e URI otpauth somente para matrícula. |
+| POST `/auth/mfa/verify` | Exatamente um de `code` (seis dígitos) ou `recoveryCode` (20 caracteres hexadecimais). Sessão restrita exige senha recente; sessão já verificada exige `password` atual. `regenerateRecovery:true` substitui todos os backups atomicamente. |
+| POST `/auth/reauthenticate` | `password` atual; exige também MFA confirmado nos últimos cinco minutos quando requerido. `MFA_REAUTH_REQUIRED` orienta nova verificação e repetição. |
+| POST `/identity/accounts/{id}/mfa-reset` | `account.recovery.request`, escopo de gestão, senha e MFA recentes; justificativa de 12–500 caracteres e Idempotency-Key. Protege lsnADMIN e o próprio ator. Revoga todas as sessões do alvo e exige nova matrícula. |
+
+A primeira confirmação ou renovação retorna dez `recoveryCodes`, exibidos uma vez. Eles não usam localStorage nem cache de idempotência. Contadores TOTP e consumo de backups são protegidos por lock no banco. Cinco falhas em quinze minutos bloqueiam novas tentativas. Confirmar a matrícula revoga as outras sessões da identidade. A recuperação de senha não remove MFA.
+
+Novas concessões Superadmin/Administrador e concessões de qualquer ação marcada como crítica exigem MFA, inclusive em perfil Analista. A regra também acompanha alterações das ações de uma concessão. Contas privilegiadas anteriores conservam transição explícita, e lsnADMIN preserva acesso original até adesão pelo titular. O painel de pessoas distingue exigência e dispositivo confirmado. Essa compatibilidade não equivale à homologação do MFA real dos titulares.
+
+O HTTP precisa de `ADTIS_MFA_KEY` ou `ADTIS_MFA_KEY_PATH`, independente da chave de entrega de e-mail. `npm run mfa:key` gera uma chave local privada com CSPRNG e preserva arquivos existentes. Em produção, o caminho é explícito; ausência/configuração inválida retorna 503 MFA_UNAVAILABLE. Incluir a chave em backup seguro junto ao banco; sua perda impede decifrar os autenticadores. Modelo sem credenciais em `.env.mfa-http.example`.
+
+TOTP segue [RFC 6238](https://www.rfc-editor.org/rfc/rfc6238), com SHA1, seis dígitos e passo de 30 segundos, janela de um passo. Passkeys e múltiplos dispositivos por pessoa permanecem pendentes. A substituição do autenticador existente depende do reset administrativo controlado.
 
 Toda mutação exige `Origin` exatamente igual a `APP_ORIGIN` (padrão local `http://localhost:5173`). Exceto a criação de sessão, mutações exigem `Idempotency-Key` UUID e `Content-Type: application/json`. Mesma chave e conteúdo retornam a resposta original; outro conteúdo com a mesma chave retorna 409. Os registros de idempotência são conservados nesta versão, sem rotina de expiração.
 

@@ -31,6 +31,7 @@ export function routeContract(route, body = {}) {
   if (path === "/api/identity/registrations") return { action: "account.read" };
   if (/^\/api\/identity\/registrations\/[a-f0-9-]{36}\/review$/.test(path)) return { action: "account.review" };
   if (/^\/api\/identity\/accounts\/[^/]+\/recovery$/.test(path)) return { action: "account.recovery.request" };
+  if (method==='POST' && /^\/api\/identity\/accounts\/[^/]+\/mfa-reset$/.test(path)) return {action:'account.recovery.request'};
   if (method === "GET" && /^\/api\/identity\/accounts\/[^/]+\/sessions$/.test(path)) return { action: "account.read" };
   if(/^\/api\/development\/mentors\/[a-f0-9-]{36}\/availability$/.test(path))return {action:"workflow.manage",any:true};
   if ((m=path.match(/^\/api\/enterprise\/startups\/([a-f0-9-]{36})\/(profile|submissions\/([a-f0-9-]{36}))$/))) return {granular:true,startupId:m[1],resourceType:m[2]==="profile"?"PROFILE":"SUBMISSION",resourceId:m[3]||m[1]};

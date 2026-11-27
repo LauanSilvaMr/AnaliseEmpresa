@@ -21,6 +21,7 @@ export async function testRuntime(
     DB_AUTH_PASSWORD: randomBytes(32).toString("hex"),
     APP_ORIGIN: "http://127.0.0.1",
     ADTIS_DELIVERY_KEY: randomBytes(32).toString("hex"),
+    ADTIS_MFA_KEY: process.env.ADTIS_MFA_KEY || randomBytes(32).toString("hex"),
   });
   const { useDisposableDatabaseForTests } =
     await import("../server/repository.mjs");
@@ -53,6 +54,14 @@ export async function testRuntime(
     services: testServices,
     clock: realtime ? () => Date.now() + realtimeOffset : () => clock,
     frontendDirectory: existsSync(resolve("dist/index.html")) ? resolve("dist") : undefined,
+  });
+  // An aborted browser connection can finish before its async handler. Drain
+  // those handlers before closing database tunnels, without timing sleeps.
+  const handler=server.listeners('request')[0],pendingRequests=new Set();
+  server.removeListener('request',handler);
+  server.on('request',(req,res)=>{
+    const task=Promise.resolve(handler(req,res)).catch(error=>{testServices.onError(error);res.destroy();});
+    pendingRequests.add(task);task.then(()=>pendingRequests.delete(task));
   });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   const origin = "http://127.0.0.1:" + server.address().port;
@@ -96,8 +105,10 @@ export async function testRuntime(
       [digest, uid],
     );
     await root.query(
-      "INSERT INTO identity.session_security(token_hash,active_context,context_startup_id) VALUES($1,$2,$3)",
-      [digest, context, startupId],
+      // This helper injects a fully authenticated synthetic session for authorization
+      // tests. Password/MFA contracts are exercised through HTTP in v2-mfa.mjs.
+      "INSERT INTO identity.session_security(token_hash,active_context,context_startup_id,factor_level,mfa_verified_at) VALUES($1,$2,$3,CASE WHEN identity.mfa_needed($4) THEN 2 ELSE 1 END,CASE WHEN identity.mfa_needed($4) THEN now() END)",
+      [digest, context, startupId, uid],
     );
     return { cookie: "adtis_session=" + raw, digest };
   };
@@ -137,6 +148,8 @@ export async function testRuntime(
     },
     async close() {
       await new Promise((r) => server.close(r));
+      await Promise.all([...pendingRequests]);
+      await queue;
       await Promise.all([root.end(), auth.end(), api.end(), runtime.end()]);
     },
   };

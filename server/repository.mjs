@@ -46,7 +46,7 @@ export async function transaction(
   try {
     await c.query("BEGIN");
     await c.query("SELECT set_config('adtis.actor_id',$1,true)", [actor.id]);
-    if (actor.v2) {
+    if (actor.v2 || actor.mfaAuthenticated) {
       await c.query(
         authorizationWrite
           ? "SELECT pg_advisory_xact_lock(hashtext('adtis:authorization'))"
