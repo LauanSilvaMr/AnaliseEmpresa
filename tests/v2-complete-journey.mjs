@@ -39,7 +39,7 @@ const rootGrant = (
   )
 ).rows[0].id;
 const password = "Synthetic-only-journey-password-12345";
-async function accept(login) {
+async function accept(login,{registrationReview=false}={}) {
   const secret = (
     await root.query(
       "SELECT t.purpose,t.digest,s.ciphertext,s.verification_ciphertext \"verificationCiphertext\" FROM identity.access_token t JOIN identity.delivery_secret s ON s.digest=t.digest WHERE t.login=$1 AND t.consumed_at IS NULL AND t.revoked_at IS NULL ORDER BY t.created_at DESC LIMIT 1",
@@ -58,14 +58,18 @@ async function accept(login) {
   }
   const accepted = await req("/identity/accept", {
     method: "POST",
-    body: { token, password, name: "Conta de teste " + login.split("@")[0] },
+    body: { token, password, name: "Conta de teste " + login.split("@")[0],...(registrationReview?{termsAccepted:true,privacyAcknowledged:true}:{}) },
     expected: 201,
   });
   await req("/identity/accept", {
     method: "POST",
-    body: { token, password },
+    body: { token, password,...(registrationReview?{termsAccepted:true,privacyAcknowledged:true}:{}) },
     expected: 409,
   });
+  if(registrationReview){
+    const registration=(await root.query('SELECT id,revision FROM identity.registration WHERE user_id=$1',[accepted.json.id])).rows[0];
+    await req('/identity/registrations/'+registration.id+'/review',{cookie:rootSession.cookie,method:'POST',body:{decision:'APPROVED',revision:registration.revision,reason:'Cadastro institucional de captação conferido na jornada sintética'},expected:200});
+  }
   const loginResponse = await req("/auth/login", {
     method: "POST",
     body: { username: login, password },
@@ -815,10 +819,10 @@ try {
       const login = "prospect." + randomUUID().replaceAll("-", "") + "@adtis.org.br";
       await req("/captacao/register", {
         method: "POST",
-        body: { slug: publicSlug, email: login },
+        body: { slug: publicSlug, email: login, name:'Solicitante sintético de captação',phone:'85999990000',organization:'Instituição sintética',purpose:'Participar da campanha institucional' },
         expected: 202,
       });
-      prospect = await accept(login);
+      prospect = await accept(login,{registrationReview:true});
       draft = (
         await req("/captacao/forms/" + publicSlug + "/draft", {
           cookie: prospect.cookie,
@@ -1041,6 +1045,13 @@ try {
           expected: 201,
         })
       ).json;
+      // Admission grants a critical enterprise capability. The prior password-only
+      // session must be replaced by a real login and MFA enrollment.
+      await req('/session',{cookie:prospect.cookie,expected:401});
+      const promotedLogin=await req('/auth/login',{method:'POST',body:{username:prospect.login,password},expected:200});
+      assert.equal(promotedLogin.json.mfaRequired,true);
+      await finishSyntheticMfa(ctx,promotedLogin,prospect.login);
+      prospect.cookie=promotedLogin.response.headers.get('set-cookie').split(';')[0];
       await req("/identity/context", {
         cookie: prospect.cookie,
         method: "POST",
@@ -1838,7 +1849,12 @@ try {
           }
           await page.getByRole('link',{name:'Acompanhamento Empresarial 360°',exact:true}).click();
           const frame=page.frameLocator('#adtis-acompanhamento-frame');
-          await frame.locator('[data-open-company="CAD-'+company.startupId+'"]').first().waitFor({state:'visible'});
+          try {
+            await frame.locator('[data-open-company="CAD-'+company.startupId+'"]').first().waitFor({state:'visible'});
+          } catch(error) {
+            await page.screenshot({path:artifactPath(p.name+'-portfolio-failure.png'),fullPage:true});
+            throw Error(p.name+' portfolio failed: '+error.message+'; HTTP '+JSON.stringify(httpErrors.map(({url,status})=>({url,status})))+'; panel '+(await frame.locator('body').innerText()).slice(0,3000),{cause:error});
+          }
           await frame.locator('[data-open-company="CAD-'+company.startupId+'"]').first().click();
           await frame.getByRole('button',{name:'Voltar à carteira de empresas',exact:true}).waitFor();
           await frame.getByRole('heading',{name:'Resumo do acompanhamento',exact:true}).waitFor();

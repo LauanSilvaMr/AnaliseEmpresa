@@ -29,6 +29,8 @@ try {
     await registration.locator('#adtis-new-email').fill('manual@example.invalid');
     await registration.locator('#adtis-new-phone').fill('85999999999');
     await registration.locator('#adtis-wizard-next').click();
+    await registration.getByRole('heading',{name:'Canais de contato',exact:true}).waitFor();
+    await registration.locator('#adtis-wizard-next').click();
     await registration.getByLabel('Título da referência documental').fill('Referência documental sintética');
     await registration.getByLabel('Origem ou referência do documento').fill('Arquivo institucional sintético');
     await registration.locator('#adtis-wizard-next').click();
@@ -41,7 +43,7 @@ try {
     assert.ok(initialAnalysis.onboarding.evidence.some(row=>row.title==='Referência documental sintética'&&row.status==='RECEBIDO'));
     const nextSteps=registration.getByRole('region',{name:'Próximas etapas do cadastro'});
     await nextSteps.getByRole('link',{name:'Abrir cadastro no Acompanhamento'}).waitFor();
-    for(const email of ['manual@example.invalid','outro-representante@example.invalid']){
+    for(const email of ['manual.representante@adtis.org.br','outro.representante@adtis.org.br']){
       await nextSteps.getByRole('button',{name:'Convidar representante'}).click();
       const invite=registration.getByRole('dialog',{name:'Convidar representante da empresa'});
       await invite.getByLabel('E-mail',{exact:true}).waitFor();
@@ -59,7 +61,7 @@ try {
       await invite.waitFor({state:'hidden'});
     }
     const recipients=(await ctx.root.query("SELECT login FROM identity.access_token WHERE template->>'startupId'=$1 ORDER BY login",[created.id])).rows;
-    assert.deepEqual(recipients.map(row=>row.login),['manual@example.invalid','outro-representante@example.invalid']);
+    assert.deepEqual(recipients.map(row=>row.login),['manual.representante@adtis.org.br','outro.representante@adtis.org.br']);
     await nextSteps.getByRole('button',{name:'Solicitar documento'}).click();
     const documentDialog=registration.getByRole('dialog',{name:'Solicitar complemento à empresa'});
     await documentDialog.getByLabel('Título da solicitação').fill('Documento de cadastro sintético');

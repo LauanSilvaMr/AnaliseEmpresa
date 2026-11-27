@@ -29,6 +29,7 @@ try {
    '/pages/gestao-pessoas.html', '/pages/acompanhamento-360.html'
   ];
   for(const path of paths){
+   ctx.tick(); // Independent page contract; keep admission limits deterministic.
    const page=await context.newPage();
    page.on('pageerror',error=>errors.push({page:path,error:String(error.message).slice(0,250)}));
    if(path==='/')process.env.ADTIS_TEST_LEGACY_NAVIGATION='false';
@@ -126,6 +127,7 @@ try {
    await page.close();
   }
   assert.deepEqual(errors,[],'No uncaught exceptions in authenticated ZIP pages');
+  ctx.tick();
   const adminPage=await context.newPage();
   await adminPage.goto(ctx.origin+'/pages/administracao-avancada.html');
   await adminPage.waitForFunction(()=>document.body.dataset.adminState==='ready');
@@ -252,6 +254,7 @@ try {
   await ctx.root.query("INSERT INTO workflow.state_event(kind,target,startup_id,startup_reference,previous_state,next_state,reason,actor_id) VALUES('document',$1,$2,$2,'REVIEWING','CORRECTION','A página de identificação precisa estar legível.','lsnADMIN')",[docId,companyA]);
   await ctx.root.query("INSERT INTO workflow.plan(id,startup_id,startup_reference,title,route,reason,owner_id) VALUES($1,$2,$2,'Plano sintético','Desenvolver','Plano de teste isolado','lsnADMIN')",[planId,companyA]);
   await ctx.root.query("INSERT INTO workflow.task(id,plan_id,title,assigned_to,visibility,requires_evidence) VALUES($1,$2,'Atividade sem evidência','portal-browser-test','ENTERPRISE',false)",[taskId,planId]);
+  ctx.tick();
   const recordsContext=await browser.newContext({viewport:{width:1440,height:900}});
   const recordsSession=await ctx.session('lsnADMIN');
   await recordsContext.addCookies([{name:'adtis_session',value:recordsSession.cookie.split('=')[1],url:ctx.origin,httpOnly:true,sameSite:'Strict'}]);
@@ -288,6 +291,7 @@ try {
   await recordsDialog.getByRole('button',{name:'Fechar',exact:true}).click();
   await recordsDialog.waitFor({state:'hidden'});
   assert.equal(await recordsPage.locator('dialog[open]').count(),0,'Agenda deve encerrar antes de navegar');
+  ctx.tick();
   await ctx.request('/workflow/startups/'+companyA+'/opportunities',{cookie:recordsSession.cookie,method:'POST',expected:201,body:{title:'Oportunidade sintética de integração',partner:'Parceiro sintético'}});
   await recordsPage.getByRole('link',{name:'Inteligência Empresarial',exact:true}).click();
   const intelligence=recordsPage.getByRole('dialog',{name:'Inteligência Empresarial',exact:true});
@@ -377,6 +381,9 @@ try {
   await intelligence.waitFor({state:'hidden'});
   console.log('PASS_BROWSER_INSTITUTIONAL_NAVIGATION: documents and intelligence with native dialog dismissal');
   // Keep the independent internal session for the bidirectional communication scenario below.
+  // Start the independent portal scenario in a new injected admission window.
+  // Otherwise machine speed makes >240 loopback requests exhaust the same minute.
+  ctx.tick();
   const enterprise=await ctx.session('portal-browser-test','ENTERPRISE',companyA);
   const external=await browser.newContext({viewport:{width:390,height:844}});
   await external.addCookies([{name:'adtis_session',value:enterprise.cookie.split('=')[1],url:ctx.origin,httpOnly:true,sameSite:'Strict'}]);
@@ -450,6 +457,7 @@ try {
   const stored=await ctx.request('/workflow/startups/'+companyA+'/messages',{cookie,expected:200});
   assert.equal(stored.json.items[0].body,'Mensagem sintética pelo portal');
   await recordsPage.bringToFront();
+  ctx.tick();
   await recordsPage.getByRole('link',{name:'Comunicação',exact:true}).click();
   const internalChat=recordsPage.getByRole('dialog',{name:'Comunicação empresarial',exact:true});
   const companySelect=internalChat.getByLabel('Empresa',{exact:true});
