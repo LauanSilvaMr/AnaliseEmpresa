@@ -188,6 +188,7 @@ export function createApp({
   };
   const limits = createRequestLimiter({clock:now});
   const identityLimits = createRequestLimiter({clock:now, maxRequests:20});
+  const loginLimits = createRequestLimiter({clock:now, maxRequests:10});
   const operations = createOperationalMonitor({ clock: now });
   if (services && process.env.NODE_ENV !== "test") throw Error("Service injection requires NODE_ENV=test");
   if (registryFetcher && process.env.NODE_ENV !== "test")
@@ -221,8 +222,6 @@ export function createApp({
       return rows[0].found;
     }),
   });
-  let loginWindow = 0,
-    loginAttempts = 0;
   const resolveIdentity = realAuth ? auth.identity : identity;
   insist(
     realAuth ||
@@ -303,13 +302,8 @@ export function createApp({
       }
       if (path === "/api/auth/login" && req.method === "POST") {
         insist(realAuth, 404, "NOT_FOUND", "Recurso não encontrado.");
-        const minute = Math.floor(now() / 60000);
-        if (minute !== loginWindow) {
-          loginWindow = minute;
-          loginAttempts = 0;
-        }
         insist(
-          ++loginAttempts <= 10,
+          loginLimits.allow(req.socket.remoteAddress),
           429,
           "RATE_LIMIT",
           "Aguarde um minuto antes de tentar novamente.",

@@ -15,7 +15,8 @@ Base: `a0afd4edfb606d93e0817035be6ab33d2878c3a6`, branch `feat/adtis-v2-function
 | ID-08 | Homologação / 33,35 | Demais jornadas precisam nova execução | Evidência histórica | Regressão descartável e navegador | Em execução incremental | Em teste | — |
 | ID-10 | Webhooks / 03,25 | Evento antecipado e duplicação sem histórico | Recibo anterior ao worker retornava 503; svix-id descartado | Migração 070, histórico mínimo, reconciliação e monitor agregado | HTTP assinado; concorrência em duas ordens; Chromium; instaladores PG16/18 | Aprovado no escopo local; homologação pública bloqueada | 73da1ca |
 | ID-11 | Captação / 05,29 | Nova conta criada ativa antes de OTP/análise | Caminho histórico register_prospect e guarda de status exclusiva de SELF | Migração 071 reutiliza cadastro institucional, fecha aceite antigo e exige revisão explícita | RED/GREEN SQL/HTTP/Chromium; reinício legado; instaladores PG16/18; suíte principal | Aprovado no escopo local | ce94191 |
-| ID-12 | Homologação / 33,35 | Fixtures antigas e limite compartilhado entre cenários | Avanço do wizard, novo domínio/OTP/revisão/MFA e excesso de chamadas loopback na mesma janela | Ajustar jornada real e separar cenários no relógio injetado | Cadastro, UI integral com backup/restore e jornada com reinício aprovados na migração071 | Aprovado nas suítes executadas | Este avanço |
+| ID-12 | Homologação / 33,35 | Fixtures antigas e limite compartilhado entre cenários | Avanço do wizard, novo domínio/OTP/revisão/MFA e excesso de chamadas loopback na mesma janela | Ajustar jornada real e separar cenários no relógio injetado | Cadastro, UI integral com backup/restore e jornada com reinício aprovados na migração071 | Aprovado nas suítes executadas | fff0cff |
+| ID-13 | Login / 05,28 | Dez tentativas bloqueiam outras origens | Contador global no HTTP | Limitador existente por peer TCP, capacidade limitada | RED429vs401; GREEN HTTP, 319/319 e sete cenários de acesso | Aprovado por processo/origem TCP; proxy compartilhado pendente | Este avanço |
 
 ## Auditoria operacional
 
@@ -152,3 +153,12 @@ UI integral aprovada, incluindo páginas, administração, agenda, inteligência
 Jornada completa aprovada na migração071 (`run-2026-11-27T02-11-06.320Z-0a68f3c4`): captação com OTP/consentimento/revisão, admissão com novo login e MFA após concessão crítica, colaboradores, documentos, metas, DISEC, isolamento, cinco papéis técnicos nos painéis, transferência de carteira, cadastro manual e persistência depois do reinício HTTP. Os perfis institucionais exibidos continuam quatro; Representante/Colaborador são vínculos técnicos empresariais, sem criação de perfil adicional neste avanço. A consolidação do catálogo inteiro continua sujeita à revisão transversal.
 
 Um timeout do painel do Analista na rodada anterior não se reproduziu na reexecução; não é declarado como defeito corrigido. O teste agora salva captura e detalhes HTTP/painel em nova ocorrência. A jornada não recebeu relaxamento de expectativas ou permissões. Suíte ampliada de aceitação dependente de scanner continua sem aprovação, conforme registro anterior. Evidência de entrega/recebimento externo, titulares MFA reais e upgrade do banco existente continuam pendentes.
+
+
+## Avanço 11 — limite de login por origem
+
+Contador global de createApp substituído pelo limitador já usado nas outras entradas: dez tentativas/minuto por endereço do peer TCP, mapa limitado a2000 origens, saturação fecha entrada de novas origens sem apagar bloqueios. Origin continua validado antes da autenticação. Cabeçalhos X-Forwarded-For não são considerados confiáveis. Não grava IP, credencial ou outro dado novo; nenhuma migração.
+
+RED comprovou que outra origem recebia429 sem ter tentado autenticar. GREEN HTTP verifica401 nas primeiras dez tentativas,429 depois, outra origem401, cabeçalho forjado sem contornar bloqueio e recuperação na janela seguinte. Testes focados6/6 e suíte principal319/319 após revisão. Sete cenários de acesso com PostgreSQL/Chromium aprovados em `run-2026-11-27T02-17-53.323Z-24147719`. Revisão independente sem achados importantes; melhoria de teste para detectar bloqueio antecipado aplicada e revalidada.
+
+Limitação explícita: contagem por processo; NAT ou proxy compartilhado ainda pode agrupar vários usuários no mesmo peer. Distribuição e extração de IP por proxy autenticado exigem configuração operacional específica. Não é apresentada como solução de rate limiting distribuído ou homologação de produção. Publicação da regressão anterior confirmada em fff0cff; sem Actions/PR/merge/deploy.

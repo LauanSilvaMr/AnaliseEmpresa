@@ -109,11 +109,14 @@ test("HTTP Railway: demo denied, private routes require session, login origin en
     const { createApp } = await import("../server/app.mjs");
     const { EventEmitter } = await import("node:events");
     const { Readable } = await import("node:stream");
-    const server = createApp({ authQuery: async () => ({ rows: [] }), clock: () => Date.parse('2026-11-23T12:00:00Z') });
+    let now=Date.parse('2026-11-23T12:00:00Z');
+    const server = createApp({ authQuery: async () => ({ rows: [] }), clock: () => now });
     async function request(
       path,
       method = "GET",
       origin = process.env.APP_ORIGIN,
+      remoteAddress = '127.0.0.1',
+      forwardedFor,
     ) {
       return new Promise((resolve, reject) => {
         const req = Readable.from([
@@ -123,8 +126,8 @@ test("HTTP Railway: demo denied, private routes require session, login origin en
         ]);
         req.url = path;
         req.method = method;
-        req.headers = { origin, "content-type": "application/json" };
-        req.socket = { remoteAddress: "127.0.0.1" };
+        req.headers = { origin, "content-type": "application/json", ...(forwardedFor?{'x-forwarded-for':forwardedFor}:{}) };
+        req.socket = { remoteAddress };
         const headers = {};
         const res = Object.assign(new EventEmitter(), {
           setHeader(k, v) {
@@ -156,8 +159,12 @@ test("HTTP Railway: demo denied, private routes require session, login origin en
     );
     assert.equal((await request("/api/auth/login", "POST")).status, 401);
     assert.equal((await request("/api/auth/logout", "POST")).status, 200);
-    for (let i = 0; i < 9; i++) await request("/api/auth/login", "POST");
+    for (let i = 0; i < 9; i++) assert.equal((await request("/api/auth/login", "POST")).status,401,'first ten attempts remain eligible for authentication');
     assert.equal((await request("/api/auth/login", "POST")).status, 429);
+    assert.equal((await request('/api/auth/login','POST',process.env.APP_ORIGIN,'127.0.0.2')).status,401,'one peer cannot exhaust another peer login budget');
+    assert.equal((await request('/api/auth/login','POST',process.env.APP_ORIGIN,'127.0.0.1','127.0.0.3')).status,429,'forwarded header cannot bypass the TCP peer limit');
+    now+=60000;
+    assert.equal((await request('/api/auth/login','POST')).status,401,'login budget resets in the next window');
   } finally {
     process.env = saved;
   }
