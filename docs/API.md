@@ -26,6 +26,14 @@ O HTTP precisa de `ADTIS_MFA_KEY` ou `ADTIS_MFA_KEY_PATH`, independente da chave
 
 TOTP segue [RFC 6238](https://www.rfc-editor.org/rfc/rfc6238), com SHA1, seis dígitos e passo de 30 segundos, janela de um passo. Passkeys e múltiplos dispositivos por pessoa permanecem pendentes. A substituição do autenticador existente depende do reset administrativo controlado.
 
+### Recibos Resend (migração 070)
+
+`POST /webhooks/resend` recebe bytes JSON brutos assinados por Svix. Exige `svix-id`, `svix-timestamp` dentro de cinco minutos e `svix-signature` válida com `RESEND_WEBHOOK_SECRET`; não usa sessão de navegador. Eventos de entrega reconhecidos precisam da tag `adtis_transactional: "1"`, UUID da mensagem e data nos últimos 30 dias. Eventos irrelevantes são reconhecidos sem registro; assinaturas inválidas retornam 401.
+
+Eventos relevantes retornam 200 somente após persistência. O histórico conserva ID, hash SHA256, mensagem, estado, horários e resultado, sem destinatário ou corpo. Replay do mesmo ID/corpo não duplica efeitos; outro corpo com o mesmo ID retorna 409. Recibo anterior ao aceite fica PENDING e converge atomicamente quando o worker registra a mensagem. APPLIED/IGNORED distinguem avanço e evento sem alteração de estado. A precedência de reclamação/supressão/devolução sobre entrega e desta sobre falha/atraso/aceite vale também para eventos fora de ordem. Entrega não confirma leitura, aprovação ou ativação de conta.
+
+`GET /environment/integrations` mantém `environment.read` e retorna em `management.delivery.webhookHistory` apenas contagens `pending`, `applied`, `ignored`, `lastReceivedAt` e `retentionDays`. Retenção de 30 dias, limpeza limitada a 200 eventos por sinal do worker. Instalação da função anterior de recibo não concede execução ao app_api após a migração. Homologação pública depende do domínio autorizado, endpoint HTTPS e segredo operacional.
+
 Toda mutação exige `Origin` exatamente igual a `APP_ORIGIN` (padrão local `http://localhost:5173`). Exceto a criação de sessão, mutações exigem `Idempotency-Key` UUID e `Content-Type: application/json`. Mesma chave e conteúdo retornam a resposta original; outro conteúdo com a mesma chave retorna 409. Os registros de idempotência são conservados nesta versão, sem rotina de expiração.
 
 ## Rotas

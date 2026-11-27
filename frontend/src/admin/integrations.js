@@ -95,6 +95,19 @@ export async function renderIntegrations({ api, panel, node, label, button, can,
   }else mail.append(node('p','Diagnóstico persistente indisponível nesta revisão do banco.'));
 
   renderEmailPreflight({root: mail, node, report: email?.preflight, privileged: can('superadmin.manage')});
+  if(delivery.webhookHistory){
+    const history=node('section'),stats=node('dl',undefined,'integration-stats');
+    history.setAttribute('aria-label','Histórico de eventos Resend');
+    history.append(node('h4','Histórico de eventos Resend'));
+    for(const [label,value] of [
+      ['Aguardando registro do transporte',delivery.webhookHistory.pending],
+      ['Eventos aplicados',delivery.webhookHistory.applied],
+      ['Eventos sem alteração de estado',delivery.webhookHistory.ignored],
+      ['Último evento recebido',date(delivery.webhookHistory.lastReceivedAt)],
+    ]){const entry=node('div');entry.append(node('dt',label),node('dd',value??'Indisponível'));stats.append(entry);}
+    history.append(stats,node('p','Histórico dos últimos 30 dias. Repetições do mesmo evento são reconhecidas sem duplicar efeitos.','meta'));
+    mail.append(history);
+  }
   if (delivery.resendReceipts && (delivery.provider === "resend" || email?.provider === "Resend" ||
       Object.values(delivery.resendReceipts).some(count => count > 0))) {
     const receipts = node("dl", undefined, "integration-stats");

@@ -392,7 +392,7 @@
     "/webhooks/resend": {
       "post": {
         "summary": "Receber confirmação de entrega do Resend",
-        "description": "Valida a assinatura Svix no corpo bruto. Vincula eventos de entrega ao ID Resend registrado pelo worker.",
+        "description": "Valida assinatura Svix sobre bytes brutos antes de interpretar JSON. Deduplica por svix-id e SHA256; outro corpo com o mesmo ID retorna 409. Eventos anteriores ao aceite ficam pendentes e convergem quando o worker registra a mensagem. Histórico mínimo retido por 30 dias; entrega não implica leitura ou ativação.",
         "security": [],
         "parameters": [
           {
@@ -458,7 +458,7 @@
         },
         "responses": {
           "200": {
-            "description": "Evento recebido, duplicado ou fora do conjunto de eventos configurado"
+            "description": "Evento persistido, replay reconhecido ou evento fora do escopo ignorado"
           },
           "400": {
             "description": "Evento assinado com dados inválidos"
@@ -476,7 +476,10 @@
             "description": "Limite de requisições"
           },
           "503": {
-            "description": "O registro de aceite do transporte ainda não está disponível"
+            "description": "Persistência temporariamente indisponível"
+          },
+          "409": {
+            "description": "Mesmo ID de evento com outro corpo"
           }
         }
       }

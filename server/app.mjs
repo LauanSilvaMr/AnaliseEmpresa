@@ -213,10 +213,10 @@ export function createApp({
   const resendWebhook = createResendWebhook({
     secret: process.env.RESEND_WEBHOOK_SECRET,
     clock: now,
-    record: services?.recordResendReceipt ?? (async ({ emailId, state, createdAt }) => {
+    record: services?.recordResendReceipt ?? (async ({ eventId, payloadHash, emailId, state, createdAt }) => {
       const { rows } = await pool.query(
-        "SELECT identity.record_resend_receipt($1,$2,$3) found",
-        [emailId, state, createdAt],
+        "SELECT identity.record_resend_event($1,$2,$3,$4,$5) found",
+        [eventId, payloadHash, emailId, state, createdAt],
       );
       return rows[0].found;
     }),

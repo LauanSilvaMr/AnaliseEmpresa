@@ -68,5 +68,6 @@ export const migrationNames = [
   "067_inline_registration",
   "068_delivery_diagnostics",
   "069_totp_mfa",
+  "070_resend_webhook_history",
 ];
 export const latestMigration = migrationNames.length;

@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { DomainError, insist } from "../domain.mjs";
 
 const states = new Map([
@@ -55,8 +55,7 @@ export function createResendWebhook({ secret, clock, record }) {
       400, "INVALID_WEBHOOK_PAYLOAD", "Evento do webhook inválido.",
     );
     if (eventTime < now - 30 * 86400_000) return;
-    const found = await record({ emailId, state, createdAt });
-    // The webhook can arrive before the provider response reaches the worker.
-    insist(found, 503, "DELIVERY_RECEIPT_PENDING", "Aguarde o registro do transporte para reenviar o evento.");
+    const found = await record({ eventId:id, payloadHash:createHash('sha256').update(bytes).digest('hex'), emailId, state, createdAt });
+    insist(found, 503, "DELIVERY_RECEIPT_PENDING", "Não foi possível persistir o recibo de entrega.");
   };
 }

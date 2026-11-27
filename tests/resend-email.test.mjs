@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:net";
 import { once } from "node:events";
-import { createHmac, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import { createApp } from "../server/app.mjs";
 import { createResendTransport } from "../server/integrations/resend.mjs";
 import { createBrevoTransport, brevoIdempotencyKey } from "../server/integrations/brevo.mjs";
@@ -200,7 +200,7 @@ test("the Resend webhook accepts a signed receipt without a browser session or o
       },
     });
     assert.equal(response.status, 200);
-    assert.deepEqual(receipts, [{ emailId, state: "DELIVERED", createdAt }]);
+    assert.deepEqual(receipts, [{ eventId:id, payloadHash:createHash('sha256').update(body).digest('hex'), emailId, state: "DELIVERED", createdAt }]);
   } finally {
     await new Promise((resolve) => app.close(resolve));
     for (const [name, value] of Object.entries(previous)) {
