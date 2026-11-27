@@ -67,7 +67,9 @@ try {
   }
   assert.ok(ready, "fresh disposable server did not become ready");
   const focus = process.argv.includes("--focused");
-  const suite = process.argv.includes("--mfa-policy-only")
+  const suite = process.argv.includes("--sidebar-only")
+    ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-sidebar-browser.mjs", id]]
+    : process.argv.includes("--mfa-policy-only")
     ? [["tests/v2-bootstrap.mjs", id], ["tests/v2-mfa-policy.mjs", id]]
     : process.argv.includes("--mfa-only")
     ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-mfa-policy.mjs", id], ["tests/v2-mfa.mjs", id], ["tests/v2-mfa-browser.mjs", id]]
