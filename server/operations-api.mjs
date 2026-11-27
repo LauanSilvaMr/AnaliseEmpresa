@@ -139,6 +139,18 @@ export async function handleOperations({
     await get(async c => ({ items: (await c.query("SELECT identity.registrations(100,$1) data", [state])).rows[0].data }));
     return true;
   }
+  if ((m = path.match(/^\/api\/identity\/registrations\/([a-f0-9-]{36})\/complements(\/cancel)?$/)) && req.method === "POST") {
+    await mutate(async (c,b) => {
+      const cancel=Boolean(m[2]);
+      shape(b,cancel?["revision","reason"]:["revision","message"]);
+      insist(Number.isSafeInteger(b.revision)&&b.revision>0,422,"INVALID_REVISION","Atualize a solicitação antes de continuar.");
+      const text=cancel?b.reason:b.message,max=cancel?500:2000;
+      insist(typeof text==="string"&&text.trim().length>=12&&text.trim().length<=max,422,"INVALID_COMPLEMENT","Confira o texto e tente novamente.");
+      await c.query(cancel?"SELECT identity.cancel_registration_complement($1,$2,$3,$4)":"SELECT identity.request_registration_complement($1,$2,$3,$4)",[m[1],b.revision,text.trim(),requestId]);
+      return {status:200,data:{ok:true}};
+    });
+    return true;
+  }
   if ((m = path.match(/^\/api\/identity\/registrations\/([a-f0-9-]{36})\/review$/)) && req.method === "POST") {
     await mutate(async (c,b) => {
       shape(b,["decision","revision","reason"]);

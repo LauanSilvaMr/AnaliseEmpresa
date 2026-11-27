@@ -788,16 +788,16 @@ const identityUuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 const identityEnd=v=>v==='infinity'?Infinity:Date.parse(v);
 let identityCompanies=[],identityInvitations=[],identityInvitationAccess=false,peopleInitialized=false;
 function projectRegistrations(rows){
- const states={PENDING_REVIEW:'Pendente',APPROVED:'Aprovada',REJECTED:'Rejeitada',EMAIL_PENDING:'E-mail pendente'};
+ const states={PENDING_REVIEW:'Pendente',COMPLEMENT_REQUIRED:'Complemento pendente',APPROVED:'Aprovada',REJECTED:'Rejeitada',EMAIL_PENDING:'E-mail pendente'};
  return list(rows).filter(r=>Object.hasOwn(states,r.state)).map(r=>({
  id:r.id,person:r.full_name||r.login,email:r.login,team:'Cadastro público',ask:'Solicitação de cadastro',
- reason:r.reason||(r.state==='EMAIL_PENDING'?(r.emailVerification?.state==='VERIFIED'?'Aguardando senha e consentimento':'Aguardando verificação do e-mail'):r.state==='PENDING_REVIEW'?'Aguardando decisão administrativa':'Decisão registrada'),
+ reason:r.reason||(r.state==='EMAIL_PENDING'?(r.emailVerification?.state==='VERIFIED'?'Aguardando senha e consentimento':'Aguardando verificação do e-mail'):r.state==='PENDING_REVIEW'?'Aguardando decisão administrativa':r.state==='COMPLEMENT_REQUIRED'?'Aguardando esclarecimentos do solicitante':'Decisão registrada'),
  level:'Conta de usuário',requestedPermissionIds:[],requestKind:'registration',
  status:r.state==='EMAIL_PENDING'&&r.emailVerification?.state==='VERIFIED'?'Segurança pendente':states[r.state],
- revision:r.revision,date:date(r.requested_at),
+ revision:r.revision,date:date(r.requested_at),canRequestComplement:r.canRequestComplement===true,
  registration:{protocol:r.protocol,source:r.source,requestedAt:r.requested_at,completedAt:r.verified_at,reviewedAt:r.reviewed_at,
   reviewedBy:r.reviewed_by,reason:r.reason,userId:r.user_id,profile:r.declaredProfile,consentAt:r.consentAt,
-  termsVersion:r.termsVersion,privacyVersion:r.privacyVersion,emailVerification:r.emailVerification},_real:true
+  termsVersion:r.termsVersion,privacyVersion:r.privacyVersion,emailVerification:r.emailVerification,complements:r.complements,trackingExpiresAt:r.trackingExpiresAt},_real:true
  }));
 }
 async function loadAccounts(){
@@ -1650,6 +1650,10 @@ function registrationDetails(row){
   ['Conta vinculada',r.userId],['Decisão registrada em',accountDateTime(r.reviewedAt)],['Responsável pela decisão',r.reviewedBy],['Justificativa da decisão',r.reason]];
  return '<p>Os dados de telefone, organização e finalidade são declarações do solicitante. A aprovação e a concessão de permissões são etapas separadas.</p>'+
   '<div class="n-viewgrid">'+fields.map(([label,value])=>'<div><strong>'+esc(label)+'</strong><span style="overflow-wrap:anywhere">'+esc(value||'Não registrado')+'</span></div>').join('')+'</div>'+
+  '<h3>Complementos do cadastro</h3><p>Validade do acompanhamento: '+esc(accountDateTime(r.trackingExpiresAt))+'. Após expirar, um pedido aberto pode ser encerrado com justificativa; isso não aprova o cadastro.</p>'+
+  (list(r.complements).map(c=>'<section><p style="white-space:pre-wrap;overflow-wrap:anywhere"><strong>Pedido:</strong> '+esc(c.message)+'</p><p>Solicitado em '+esc(accountDateTime(c.requestedAt))+' por '+esc(c.requestedBy)+'</p>'+
+   (c.response?'<p style="white-space:pre-wrap;overflow-wrap:anywhere"><strong>Resposta:</strong> '+esc(c.response)+'</p><p>Respondido em '+esc(accountDateTime(c.respondedAt))+'</p>':'')+
+   (c.cancelledAt?'<p>Encerrado em '+esc(accountDateTime(c.cancelledAt))+' por '+esc(c.cancelledBy)+'</p><p style="overflow-wrap:anywhere">Justificativa interna: '+esc(c.cancellationReason)+'</p>':'')+'</section>').join('')||'<p>Nenhum complemento solicitado.</p>')+
   '<p class="n-help">Aceite pelo transporte não comprova recebimento na caixa postal. Códigos e segredos não são disponibilizados nesta consulta.</p>';
 }
 let registrationOpening=0;
@@ -1669,6 +1673,20 @@ async function peopleLiveAction(target){
   if(!row)throw Error('Solicitação indisponível. Atualize a lista.');
  }catch(error){if(active())toast(error.message||'Não foi possível consultar a solicitação.');return;}
  if(requestButton.hasAttribute('data-registration-details')){modal('Detalhes do cadastro',registrationDetails(row),null);return;}
+ const complementAction=requestButton.dataset.decision;
+ if(complementAction==='Complemento'||complementAction==='Encerrar complemento'){
+  const cancel=complementAction==='Encerrar complemento';
+  if(cancel?row.status!=='Complemento pendente':!row.canRequestComplement){toast('Atualize a solicitação e confira a validade do acompanhamento.');return;}
+  const title=cancel?'Encerrar pedido de complemento':'Solicitar complemento cadastral';
+  const field=cancel?identityField('Justificativa interna do encerramento','<textarea class="control" name="reason" rows="3" minlength="12" maxlength="500" required></textarea>'):identityField('Mensagem ao solicitante','<textarea class="control" name="message" rows="4" minlength="12" maxlength="2000" required></textarea>');
+  identityDialog(title,registrationDetails(row)+'<p>'+(cancel?'O pedido ficará no histórico e o cadastro voltará à análise, sem aprovação automática.':'O solicitante verá esta mensagem pelo link privado, dentro da validade informada. Não inclua informações internas.')+'</p>'+field+identityPassword(),async values=>{
+   const value=String(values.get(cancel?'reason':'message')||'').trim();if(value.length<12||value.length>(cancel?500:2000))throw Error('Confira o texto e tente novamente.');
+   await identityReauth(values.get('password'));
+   if(leaving||session!==snapshot||selectedAccountSlot()!==slot||requestsPage.hidden)throw Error('O contexto mudou. Atualize a solicitação.');
+   await request('/api/identity/registrations/'+encodeURIComponent(row.id)+'/complements'+(cancel?'/cancel':''),{method:'POST',body:cancel?{revision:row.revision,reason:value}:{revision:row.revision,message:value}});
+   toast(cancel?'Pedido encerrado; cadastro devolvido à análise.':'Complemento solicitado no servidor.');
+  },cancel?'Encerrar pedido':'Solicitar complemento');return;
+ }
  if(row.status!=='Pendente'){toast('Esta solicitação ainda não permite decisão ou já foi analisada. Atualize a lista.');return;}
  let decision;try{decision=registrationDecision(requestButton.dataset.decision);}catch(e){toast(e.message);return;}
  const title=decision==='APPROVED'?'Aprovar cadastro':'Recusar cadastro';

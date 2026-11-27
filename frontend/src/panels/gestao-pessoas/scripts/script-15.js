@@ -16,17 +16,17 @@
   if(hero){const note=document.createElement('div');note.className='request-process-note';note.innerHTML='<span class="note-stripe" aria-hidden="true"></span><span><strong>Como funciona:</strong> confira quem está solicitando, o acesso pretendido e o motivo. Toda aprovação deve ser analisada individualmente e justificada. Nenhuma autorização é concedida automaticamente.</span>';hero.insertAdjacentElement('afterend',note)}
   function renderRequestsFocused(){
     if(!window.ADTIS_LIVE)seedRequestDetails();
-    const pend=REQUESTS.filter(r=>r.status==='Pendente').length;
+    const pend=REQUESTS.filter(r=>['Pendente','Complemento pendente'].includes(r.status)).length;
     const approved=REQUESTS.filter(r=>r.status==='Aprovada'&&!r.appliedAt).length;
     const rejected=REQUESTS.filter(r=>r.status==='Rejeitada').length;
     const stats=[
       ['Solicitações',REQUESTS.length,window.ADTIS_LIVE?'Registros autorizados pelo servidor':'Total de pedidos registrados no protótipo'],
-      ['Aguardando análise',pend,'Pedidos que ainda exigem uma decisão'],
+      ['Análise ou complemento',pend,'Pedidos que ainda exigem uma decisão'],
       ['Aprovadas',approved,window.ADTIS_LIVE?'Decisões registradas; não concedem permissões':'Aguardam aplicação das permissões ou vínculos'],
       ['Recusadas',rejected,'Pedidos recusados com justificativa']
     ];
     document.getElementById('requestStats').innerHTML=stats.map(s=>`<div class="n-stat"><span>${safe(s[0])}</span><strong>${s[1]}</strong><small>${safe(s[2])}</small></div>`).join('');
-    document.getElementById('requestsList').innerHTML=REQUESTS.filter(r=>reqShowResolved||['Pendente','E-mail pendente','Segurança pendente'].includes(r.status)).map(r=>{
+    document.getElementById('requestsList').innerHTML=REQUESTS.filter(r=>reqShowResolved||['Pendente','Complemento pendente','E-mail pendente','Segurança pendente'].includes(r.status)).map(r=>{
       const resolved=['Aprovada','Rejeitada'].includes(r.status);
       const actionable=r.status==='Pendente';
       const priority = r.priority || 'Não definida';
@@ -62,8 +62,8 @@
         </div>
        </div>
        <footer class="request-bottom">
-         <div class="request-safety"><strong>${resolved?'Solicitação analisada.':actionable?'Análise necessária.':r.status==='Segurança pendente'?'Configuração de segurança pendente.':'Confirmação de e-mail pendente.'}</strong> ${resolved?(r._real?'O resultado foi registrado pelo servidor.':'O resultado foi registrado somente nesta demonstração.'):actionable?'Revise os dados antes de aprovar ou recusar este pedido.':'A análise fica disponível após a conclusão do cadastro.'}</div>
-         <div class="n-actions">${r._real?`<button class="btn" type="button" data-registration-details="${requestId}">Detalhes do cadastro</button>`:''}${!actionable?`<span class="request-resolved">${resolved?'Decisão registrada':r.status==='Segurança pendente'?'Aguardando senha e consentimento':'Aguardando verificação do e-mail'}</span>`:
+         <div class="request-safety"><strong>${resolved?'Solicitação analisada.':actionable?'Análise necessária.':r.status==='Complemento pendente'?'Complemento cadastral solicitado.':r.status==='Segurança pendente'?'Configuração de segurança pendente.':'Confirmação de e-mail pendente.'}</strong> ${resolved?(r._real?'O resultado foi registrado pelo servidor.':'O resultado foi registrado somente nesta demonstração.'):actionable?'Revise os dados antes de aprovar ou recusar este pedido.':r.status==='Complemento pendente'?'Aguarde a resposta ou encerre o pedido com justificativa.':'A análise fica disponível após a conclusão do cadastro.'}</div>
+         <div class="n-actions">${r._real?`<button class="btn" type="button" data-registration-details="${requestId}">Detalhes do cadastro</button>`:''}${r._real&&r.canRequestComplement?`<button class="btn" type="button" data-request="${requestId}" data-decision="Complemento">Solicitar complemento</button>`:''}${r._real&&r.status==='Complemento pendente'?`<button class="btn" type="button" data-request="${requestId}" data-decision="Encerrar complemento">Encerrar pedido</button>`:''}${!actionable?`<span class="request-resolved">${resolved?'Decisão registrada':r.status==='Complemento pendente'?'Aguardando resposta':r.status==='Segurança pendente'?'Aguardando senha e consentimento':'Aguardando verificação do e-mail'}</span>`:
           `<button class="btn" data-request="${requestId}" data-decision="Rejeitada">Recusar</button><button class="btn primary" data-request="${requestId}" data-decision="Aprovada">Analisar</button>`}
          </div>
        </footer>

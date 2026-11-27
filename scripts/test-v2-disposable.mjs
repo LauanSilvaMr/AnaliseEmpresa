@@ -67,7 +67,9 @@ try {
   }
   assert.ok(ready, "fresh disposable server did not become ready");
   const focus = process.argv.includes("--focused");
-  const suite = process.argv.includes("--registration-tracking-only")
+  const suite = process.argv.includes("--registration-complement-only")
+    ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-registration-complement.mjs", id]]
+    : process.argv.includes("--registration-tracking-only")
     ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-registration-tracking.mjs", id]]
     : process.argv.includes("--registration-metrics-only")
     ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-registration-metrics.mjs", id]]

@@ -38,7 +38,7 @@ export async function renderRegistrationMetrics({api,panel,node,label,can,isCurr
     ['Aguardando verificação',number(report.pendingEmail)],
     ['Aguardando definição de segurança',number(report.pendingSecurity)],
     ['Cadastros concluídos',number(report.securityCompleted)],
-    ['Aguardando análise',number(report.pendingReview)],
+    ['Aguardando análise ou complemento',number(report.pendingReview)],
     ['Solicitações aprovadas',number(report.approved)],
     ['Solicitações rejeitadas',number(report.rejected)],
     ['Conclusão do cadastro',report.completionPercent===null?'Sem solicitações para calcular':number(report.completionPercent)+'%'],

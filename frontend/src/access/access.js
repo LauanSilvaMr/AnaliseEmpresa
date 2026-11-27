@@ -176,18 +176,39 @@ if(typeof document!=='undefined'){
  }
  async function renderTracking(secret){
   if(leaving||!secret)return;
-  const generation=lifecycle;trackingSecret=secret;
+  const generation=++lifecycle;busy=false;trackingSecret=secret;
   page('Consultando solicitação','Verificando seu link de acompanhamento.');document.body.dataset.accessStage='tracking-loading';
   try{
    const data=await post('registration/status',{token:secret});
+   const complement=await post('registration/complement',{token:secret});
+   data.state=complement.state;
    if(!live(generation))return;
    page('Acompanhe sua solicitação','A consulta informa a análise administrativa. Ela não concede acesso ao sistema nem confirma permissões.');
-   const state=document.createElement('p');state.id='tracking-state';state.dataset.state=data.state;state.textContent=({PENDING_REVIEW:'Em análise administrativa',APPROVED:'Solicitação aprovada',REJECTED:'Solicitação rejeitada'})[data.state]||'Situação indisponível';state.setAttribute('role','status');
+   const state=document.createElement('p');state.id='tracking-state';state.dataset.state=data.state;state.textContent=({PENDING_REVIEW:'Em análise administrativa',COMPLEMENT_REQUIRED:'Complemento cadastral solicitado',APPROVED:'Solicitação aprovada',REJECTED:'Solicitação rejeitada'})[data.state]||'Situação indisponível';state.setAttribute('role','status');
    const protocol=document.createElement('p');protocol.textContent='Protocolo: '+data.protocol;protocol.style.overflowWrap='anywhere';
    const expiry=document.createElement('p');expiry.textContent='Link válido até '+new Date(data.expiresAt).toLocaleString('pt-BR')+'.';
    const reload=document.createElement('button');reload.type='button';reload.className='secondary';reload.textContent='Atualizar situação';reload.onclick=()=>renderTracking(trackingSecret);
    const home=document.createElement('a');home.className='action';home.href='/';home.textContent='Ir para o acesso principal';
-   content.append(state,protocol,expiry,reload,trackingAnchor(),home);document.body.dataset.accessStage='tracking';
+   content.append(state,protocol,expiry);
+   if(complement.items.length){
+    const heading=document.createElement('h2');heading.textContent='Complementos do cadastro';content.append(heading);
+    for(const item of complement.items){
+     const section=document.createElement('section'),request=document.createElement('p'),date=document.createElement('p');
+     request.textContent=item.message;request.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere';date.textContent='Solicitado em '+new Date(item.requestedAt).toLocaleString('pt-BR')+'.';section.append(date,request);
+     if(item.response){const reply=document.createElement('p');reply.textContent='Sua resposta: '+item.response;reply.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere';section.append(reply);}
+     if(item.cancelledAt){const closed=document.createElement('p');closed.textContent='Pedido encerrado administrativamente em '+new Date(item.cancelledAt).toLocaleString('pt-BR')+'.';section.append(closed);}
+     content.append(section);
+    }
+   }
+   const open=complement.items.find(item=>!item.respondedAt&&!item.cancelledAt);
+   if(complement.canReply&&open){
+    const {f,finish}=form('Enviar complemento',async values=>{
+     await post('registration/complement/reply',{token:secret,complementId:open.id,revision:complement.revision,response:values.response});
+     await renderTracking(secret);
+    });
+    const label=document.createElement('label'),answer=document.createElement('textarea');label.textContent='Resposta ao complemento';answer.name='response';answer.required=true;answer.minLength=12;answer.maxLength=2000;answer.rows=5;label.append(answer);f.append(label);finish();
+   }
+   content.append(reload,trackingAnchor(),home);document.body.dataset.accessStage='tracking';
   }catch(problem){if(!live(generation))return;trackingSecret=null;page('Não foi possível acompanhar',problem.message);const retry=document.createElement('button');retry.type='button';retry.textContent='Informar outro link';retry.onclick=trackingForm;content.append(retry);document.body.dataset.accessStage='tracking-error';}
  }
  window.addEventListener('pagehide',()=>{lifecycle++;leaving=true;busy=false;token=null;info=null;registration=null;trackingSecret=null;page('Acesso protegido','Por segurança, reabra seu link privado ou volte ao acesso principal para continuar.');document.body.dataset.accessStage='closed';const home=document.createElement('a');home.href='/';home.className='action';home.textContent='Ir para o acesso principal';content.append(home);});

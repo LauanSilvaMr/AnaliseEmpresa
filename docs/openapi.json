@@ -2343,6 +2343,7 @@
                       "type": "string",
                       "enum": [
                         "PENDING_REVIEW",
+                        "COMPLEMENT_REQUIRED",
                         "APPROVED",
                         "REJECTED"
                       ]
@@ -2382,6 +2383,234 @@
           }
         }
       }
+    },
+    "/identity/registration/complement": {
+      "post": {
+        "summary": "Consultar os próprios complementos",
+        "description": "Requer a mesma prova integral de acompanhamento. Retorna state, revision cadastral, expiresAt, canReply e items(id,message,requestedAt,response,respondedAt,cancelledAt). Até dez rodadas; sem autor, justificativas internas ou segredos. Validade original de48h, sem renovação.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "token"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$",
+                    "minLength": 64,
+                    "maxLength": 64
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operação confirmada pelo servidor; resposta sem cache."
+          },
+          "403": {
+            "description": "Origem ou autoridade negada."
+          },
+          "409": {
+            "description": "Revisão desatualizada, rodada encerrada ou prova vencida no pedido administrativo."
+          },
+          "422": {
+            "description": "Corpo inválido; nos endpoints públicos, continuação inválida/expirada/revogada ou rodada incompatível."
+          },
+          "429": {
+            "description": "Limite geral de requisições excedido."
+          }
+        },
+        "security": []
+      }
+    },
+    "/identity/registration/complement/reply": {
+      "post": {
+        "summary": "Responder a um complemento próprio",
+        "description": "Resposta de12–2000 caracteres. COMPLEMENT_REQUIRED volta a PENDING_REVIEW; conta continua suspensa. Resposta idêntica repetida retorna ok sem novo evento/notificação; resposta diferente após conclusão falha. Notificação interna REGISTRATION aos superadministradores atuais, deduplicada e atômica com a resposta. Sem envio externo.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "token",
+                  "complementId",
+                  "revision",
+                  "response"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$",
+                    "minLength": 64,
+                    "maxLength": 64
+                  },
+                  "complementId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "response": {
+                    "type": "string",
+                    "minLength": 12,
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operação confirmada pelo servidor; resposta sem cache."
+          },
+          "403": {
+            "description": "Origem ou autoridade negada."
+          },
+          "409": {
+            "description": "Revisão desatualizada, rodada encerrada ou prova vencida no pedido administrativo."
+          },
+          "422": {
+            "description": "Corpo inválido; nos endpoints públicos, continuação inválida/expirada/revogada ou rodada incompatível."
+          },
+          "429": {
+            "description": "Limite geral de requisições excedido."
+          }
+        },
+        "security": []
+      }
+    },
+    "/identity/registrations/{registrationId}/complements": {
+      "post": {
+        "summary": "Solicitar complemento cadastral",
+        "description": "Exige account.review, superadmin.manage, reautenticação, revisão atual e Idempotency-Key. Somente SELF/CAPTURE concluído e prova de acompanhamento vigente; até dez rodadas. Mensagem explícita ao solicitante, separada da razão interna. Não ativa conta ou concede permissão.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "revision",
+                  "message"
+                ],
+                "properties": {
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 12,
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operação confirmada pelo servidor; resposta sem cache."
+          },
+          "403": {
+            "description": "Origem ou autoridade negada."
+          },
+          "409": {
+            "description": "Revisão desatualizada, rodada encerrada ou prova vencida no pedido administrativo."
+          },
+          "422": {
+            "description": "Corpo inválido; nos endpoints públicos, continuação inválida/expirada/revogada ou rodada incompatível."
+          },
+          "429": {
+            "description": "Limite geral de requisições excedido."
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "registrationId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ]
+    },
+    "/identity/registrations/{registrationId}/complements/cancel": {
+      "post": {
+        "summary": "Encerrar pedido de complemento",
+        "description": "Exige account.review, superadmin.manage, reautenticação, revisão atual e Idempotency-Key. Encerramento independe de link vigente, guarda razão interna e devolve à análise sem aprovar.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "revision",
+                  "reason"
+                ],
+                "properties": {
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 12,
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operação confirmada pelo servidor; resposta sem cache."
+          },
+          "403": {
+            "description": "Origem ou autoridade negada."
+          },
+          "409": {
+            "description": "Revisão desatualizada, rodada encerrada ou prova vencida no pedido administrativo."
+          },
+          "422": {
+            "description": "Corpo inválido; nos endpoints públicos, continuação inválida/expirada/revogada ou rodada incompatível."
+          },
+          "429": {
+            "description": "Limite geral de requisições excedido."
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "registrationId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ]
     }
   },
   "components": {

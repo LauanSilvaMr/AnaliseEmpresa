@@ -213,3 +213,16 @@ Cada item preserva identidade, UUID, protocolo, origem, revisão, datas e decis�
 A UI apresenta Segurança pendente para EMAIL_PENDING com prova VERIFIED, aguardando senha/consentimento; não cria novo estado persistido. A decisão permanece indisponível até PENDING_REVIEW e exige justificativa, revisão e reautenticação existentes. Detalhes em qualquer fase consultam novamente a API e descartam resposta atrasada se mudou aba, solicitação, sessão ou slot de conta. Textos não confiáveis são escapados.
 
 ACCEPTED é aceite pelo transporte; DEFERRED é adiamento, DELIVERED confirma servidor destinatário, BOUNCED devolução, COMPLAINED reclamação e SUPPRESSED supressão. Nenhum desses estados comprova leitura na caixa postal. Integração externa continua dependente do domínio/infraestrutura autorizados.
+
+### Complementos cadastrais (migração075)
+
+O estado `COMPLEMENT_REQUIRED` indica esclarecimentos pendentes e integra o contador `pendingReview` de análise ou complemento. A aprovação/rejeição continua restrita a `PENDING_REVIEW`; ativação direta não contorna a pendência.
+
+- `POST /api/identity/registrations/:id/complements`: `{revision,message}`, mensagem pública de12–2000 caracteres, até dez rodadas. Exige `account.review`, `superadmin.manage`, reautenticação e `Idempotency-Key`, cadastro SELF/CAPTURE concluído e link de acompanhamento ainda válido.
+- `POST /api/identity/registrations/:id/complements/cancel`: `{revision,reason}`, motivo interno de12–500 caracteres e mesmas autoridades. Encerra a rodada, preserva histórico e retorna à análise. Pode ser executado após expiração do link; não renova credencial nem aprova cadastro.
+- `POST /api/identity/registration/complement`: `{token}`; envelope `{state,revision,expiresAt,canReply,items}`. Cada item tem somente `id,message,requestedAt,response,respondedAt,cancelledAt`. Mesmas provas e validade original do acompanhamento074; não expõe autores ou razões internas.
+- `POST /api/identity/registration/complement/reply`: `{token,complementId,revision,response}`; texto de12–2000 caracteres. Responder retorna à análise, sem sessão, ativação ou perfil. Reenvio idêntico é idempotente; alteração posterior falha409. Estado/revisão/rodada incompatível, token inválido, escopo indevido e expiração são recusados.
+
+A resposta e a notificação interna REGISTRATION aos superadministradores vigentes são atômicas e deduplicadas. Nenhum e-mail externo é disparado por este avanço. A listagem administrativa conserva metadados anteriores e acrescenta `complements` com autor e razão de encerramento internos, `trackingExpiresAt` e `canRequestComplement`. Público só lê o texto explicitamente destinado ao titular.
+
+O link continua válido por até48h desde a solicitação original. Renovação com nova prova de posse permanece pendente; não estender a validade administrativamente. Após expirar uma rodada aberta, usar encerramento justificado e prosseguir na análise administrativa.

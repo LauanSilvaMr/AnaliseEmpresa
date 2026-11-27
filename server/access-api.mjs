@@ -224,6 +224,20 @@ export async function handleAccess({
     reply(res, 200, data);
     return true;
   }
+  if (path === "/api/identity/registration/complement" || path === "/api/identity/registration/complement/reply") {
+    const b=await bodyOf(req),answer=path.endsWith("/reply");
+    shape(b,answer?["token","complementId","revision","response"]:["token"]);
+    const digest=tokenDigest(b.token);
+    if(answer){
+      insist(typeof b.complementId==="string"&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(b.complementId)&&Number.isSafeInteger(b.revision)&&b.revision>0&&typeof b.response==="string"&&b.response.trim().length>=12&&b.response.trim().length<=2000,422,"INVALID_COMPLEMENT","Confira a resposta e atualize a solicitação.");
+      await pool.query("SELECT identity.reply_registration_complement($1,$2,$3,$4,$5)",[digest,b.complementId,b.revision,b.response.trim(),requestId]);
+      reply(res,200,{ok:true});
+    }else{
+      const data=(await pool.query("SELECT identity.registration_complement_view($1) data",[digest])).rows[0].data;
+      insist(data,422,"INVALID_TOKEN","Link inválido ou expirado.");reply(res,200,data);
+    }
+    return true;
+  }
   if (path === "/api/identity/registration/resend") {
     const b = await bodyOf(req);
     shape(b, ["token"]);

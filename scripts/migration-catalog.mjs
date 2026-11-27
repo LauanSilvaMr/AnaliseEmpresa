@@ -73,5 +73,6 @@ export const migrationNames = [
   "072_registration_metrics",
   "073_registration_review_metadata",
   "074_registration_own_status",
+  "075_registration_complement",
 ];
 export const latestMigration = migrationNames.length;
