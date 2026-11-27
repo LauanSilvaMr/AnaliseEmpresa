@@ -791,8 +791,13 @@ function projectRegistrations(rows){
  const states={PENDING_REVIEW:'Pendente',APPROVED:'Aprovada',REJECTED:'Rejeitada',EMAIL_PENDING:'E-mail pendente'};
  return list(rows).filter(r=>Object.hasOwn(states,r.state)).map(r=>({
  id:r.id,person:r.full_name||r.login,email:r.login,team:'Cadastro público',ask:'Solicitação de cadastro',
- reason:r.reason||(r.state==='EMAIL_PENDING'?'Aguardando verificação do e-mail':r.state==='PENDING_REVIEW'?'Aguardando decisão administrativa':'Decisão registrada'),
- level:'Conta de usuário',requestedPermissionIds:[],requestKind:'registration',status:states[r.state],revision:r.revision,_real:true
+ reason:r.reason||(r.state==='EMAIL_PENDING'?(r.emailVerification?.state==='VERIFIED'?'Aguardando senha e consentimento':'Aguardando verificação do e-mail'):r.state==='PENDING_REVIEW'?'Aguardando decisão administrativa':'Decisão registrada'),
+ level:'Conta de usuário',requestedPermissionIds:[],requestKind:'registration',
+ status:r.state==='EMAIL_PENDING'&&r.emailVerification?.state==='VERIFIED'?'Segurança pendente':states[r.state],
+ revision:r.revision,date:date(r.requested_at),
+ registration:{protocol:r.protocol,source:r.source,requestedAt:r.requested_at,completedAt:r.verified_at,reviewedAt:r.reviewed_at,
+  reviewedBy:r.reviewed_by,reason:r.reason,userId:r.user_id,profile:r.declaredProfile,consentAt:r.consentAt,
+  termsVersion:r.termsVersion,privacyVersion:r.privacyVersion,emailVerification:r.emailVerification},_real:true
  }));
 }
 async function loadAccounts(){
@@ -1630,14 +1635,44 @@ window.adtisOpenAccountReal=function(person){
  });
 };
 window.adtisChangeUserStateReal=person=>accountMutation(person,'state');
-function peopleLiveAction(target){
- const requestButton=target.closest('[data-request]');
- if(!requestButton)return;
- const row=REQUESTS.find(item=>String(item.id)===String(requestButton.dataset.request));
- if(!row||!row._real||row.status!=='Pendente')return;
+function registrationDetails(row){
+ const r=row.registration||{},profile=r.profile||{},proof=r.emailVerification||{};
+ const proofStates={PENDING:'Aguardando código',VERIFIED:'Verificada; aguardando conclusão do cadastro',CONSUMED:'Verificação utilizada no cadastro',EXPIRED:'Prova expirada',REVOKED:'Prova revogada',NOT_RECORDED:'Sem prova registrada'};
+ const deliveryStates={QUEUED:'Na fila',SENDING:'Em envio',ACCEPTED:'Aceita pelo transporte',DEFERRED:'Entrega adiada',DELIVERED:'Entregue ao servidor destinatário',BOUNCED:'Devolvida pelo servidor destinatário',COMPLAINED:'Reclamação registrada',SUPPRESSED:'Envio suprimido',RETRYING:'Nova tentativa agendada',FAILED:'Falha definitiva',EXPIRED:'Expirada',REVOKED:'Revogada'};
+ const sources={SELF:'Cadastro institucional',CAPTURE:'Chamada de captação',INVITATION:'Convite administrativo'};
+ const fields=[['Solicitante',row.person],['Identidade de acesso',row.email],['Protocolo',r.protocol],['Origem',sources[r.source]],
+  ['Situação administrativa',row.status],['Solicitação registrada em',accountDateTime(r.requestedAt)],
+  ['Telefone declarado',profile.phone],['Instituição ou organização',profile.organization],['Finalidade declarada',profile.purpose],
+  ['Verificação de e-mail',proofStates[proof.state]],['Verificação registrada em',accountDateTime(proof.verifiedAt)],
+  ['Validade da prova',accountDateTime(proof.expiresAt)],['Mensagem de verificação',deliveryStates[proof.deliveryState]],
+  ['Última falha de envio',accountDateTime(proof.lastFailureAt)],['Cadastro concluído em',accountDateTime(r.completedAt)],
+  ['Consentimento registrado em',accountDateTime(r.consentAt)],['Versão dos termos',r.termsVersion],['Versão da privacidade',r.privacyVersion],
+  ['Conta vinculada',r.userId],['Decisão registrada em',accountDateTime(r.reviewedAt)],['Responsável pela decisão',r.reviewedBy],['Justificativa da decisão',r.reason]];
+ return '<p>Os dados de telefone, organização e finalidade são declarações do solicitante. A aprovação e a concessão de permissões são etapas separadas.</p>'+
+  '<div class="n-viewgrid">'+fields.map(([label,value])=>'<div><strong>'+esc(label)+'</strong><span style="overflow-wrap:anywhere">'+esc(value||'Não registrado')+'</span></div>').join('')+'</div>'+
+  '<p class="n-help">Aceite pelo transporte não comprova recebimento na caixa postal. Códigos e segredos não são disponibilizados nesta consulta.</p>';
+}
+let registrationOpening=0;
+async function peopleLiveAction(target){
+ const requestButton=target.closest('[data-request],[data-registration-details]');
+ if(!requestButton?.isConnected)return;
+ const id=requestButton.dataset.request||requestButton.dataset.registrationDetails;
+ if(!REQUESTS.some(item=>String(item.id)===String(id)&&item._real))return;
+ const generation=++registrationOpening,snapshot=session,slot=selectedAccountSlot(),requestsPage=document.getElementById('pageRequests');
+ const active=()=>generation===registrationOpening&&!leaving&&live&&session===snapshot&&session?.activeContext?.type==='INTERNAL'&&selectedAccountSlot()===slot&&requestsPage?.isConnected&&!requestsPage.hidden&&REQUESTS.some(item=>String(item.id)===String(id)&&item._real);
+ if(!active())return;
+ let row;
+ try{
+  const result=await request('/api/identity/registrations');
+  if(!active())return;
+  row=projectRegistrations(result.items).find(item=>String(item.id)===String(id));
+  if(!row)throw Error('Solicitação indisponível. Atualize a lista.');
+ }catch(error){if(active())toast(error.message||'Não foi possível consultar a solicitação.');return;}
+ if(requestButton.hasAttribute('data-registration-details')){modal('Detalhes do cadastro',registrationDetails(row),null);return;}
+ if(row.status!=='Pendente'){toast('Esta solicitação ainda não permite decisão ou já foi analisada. Atualize a lista.');return;}
  let decision;try{decision=registrationDecision(requestButton.dataset.decision);}catch(e){toast(e.message);return;}
  const title=decision==='APPROVED'?'Aprovar cadastro':'Recusar cadastro';
- identityDialog(title,'<p>Solicitante: <strong>'+esc(row.person)+'</strong>. A decisão será registrada no PostgreSQL com auditoria.</p>'+accountReasonField()+identityPassword(),async values=>{
+ identityDialog(title,registrationDetails(row)+accountReasonField()+identityPassword(),async values=>{
   const reason=String(values.get('reason')||'').trim();if(reason.length<8||reason.length>500)throw Error('Informe uma justificativa de 8 a 500 caracteres.');
   await identityReauth(values.get('password'));
   await request('/api/identity/registrations/'+encodeURIComponent(row.id)+'/review',{method:'POST',body:{decision,revision:row.revision,reason}});
@@ -1653,11 +1688,12 @@ function blockSyntheticWrites(){
  document.addEventListener('click',event=>{
   const target=event.target instanceof Element?event.target.closest('button,[data-action],[data-dir],[data-act],[data-ext],[data-modal],[data-complete],[data-resolve-issue],[data-edit-task],[data-doc],[data-report],[data-account-action]'):null;
   if(!target)return;
+  if(section==='people')registrationOpening++;
   const action=String(target.dataset.action||target.dataset.act||'');
   let block=false;
   if(section==='analyses')block=Boolean(target.closest('[data-act],#sv,#cc,#bperm,#bacc,#bout'));
   else if(section==='people'){
-   block=Boolean(target.closest('[data-request],[data-account-action],[data-grants-user],[data-adtis-create-invite],#dialogConfirm,#teamNew,#downloadPeople,#downloadAudit,#teamDelete,#inviteSend,#sendInvite,#makeInvite,[data-team],[data-delete-team],#actGrant,#requestNew,#pgSave'))
+   block=Boolean(target.closest('[data-request],[data-registration-details],[data-account-action],[data-grants-user],[data-adtis-create-invite],#dialogConfirm,#teamNew,#downloadPeople,#downloadAudit,#teamDelete,#inviteSend,#sendInvite,#makeInvite,[data-team],[data-delete-team],#actGrant,#requestNew,#pgSave'))
     ||/(approve|reject|delete|send|create|edit|change|revoke|permission|grant|state)/i.test(action);
   }
   else if(section==='portfolio'){
@@ -1672,7 +1708,7 @@ function blockSyntheticWrites(){
   if(!block)return;
   event.preventDefault();event.stopImmediatePropagation();
   if(section==='people'){
-   if(target.closest('[data-request]')){peopleLiveAction(target);return;}
+   if(target.closest('[data-request],[data-registration-details]')){peopleLiveAction(target);return;}
    if(session){
     if(target.id==='makeInvite'){identityForm();return;}
     if(target.id==='teamNew'){teamDialog(null,'create');return;}

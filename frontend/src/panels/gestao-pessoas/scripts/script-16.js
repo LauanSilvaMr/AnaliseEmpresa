@@ -8,7 +8,7 @@
   let filter='Pendente';
   const statusSnapshot=new Map(REQUESTS.map(r=>[r.id,r.status]));
   const applicationSnapshot=new Map(REQUESTS.map(r=>[r.id,Boolean(r.appliedAt)]));
-  const options=[['Pendente','Pendentes'],['E-mail pendente','E-mail pendente'],['Aprovada','Aprovadas'],['__completed__','Concluídas'],['Rejeitada','Recusadas'],['all','Todas']];
+  const options=[['Pendente','Pendentes'],['E-mail pendente','E-mail pendente'],['Segurança pendente','Segurança pendente'],['Aprovada','Aprovadas'],['__completed__','Concluídas'],['Rejeitada','Recusadas'],['all','Todas']];
   const filterBar=document.createElement('nav');
   filterBar.className='adtis-request-filters';
   filterBar.setAttribute('aria-label','Filtrar solicitações por situação');
@@ -58,12 +58,13 @@
     filterHelp.textContent=filter==='Pendente'
       ?'Pedidos aguardando uma decisão. Após aprovar ou recusar, o pedido passa para a lista correspondente.'
       :filter==='Aprovada'
-      ?'Pedidos aprovados que ainda aguardam a aplicação efetiva das permissões ou vínculos.'
+      ?window.ADTIS_LIVE?'Cadastros aprovados. Permissões e vínculos são definidos em operações autorizadas separadas.':'Pedidos aprovados que ainda aguardam a aplicação efetiva das permissões ou vínculos.'
       :filter==='__completed__'
       ?'Pedidos já aplicados ao cadastro. Permanecem disponíveis para consulta, mas não exigem nova ação.'
       :filter==='Rejeitada'
       ?'Pedidos recusados. A decisão e o parecer permanecem no histórico demonstrativo.'
-      :filter==='E-mail pendente'?'Cadastros aguardando verificação de e-mail; nenhuma decisão administrativa pode ser registrada ainda.':'Todos os pedidos, com situação e acompanhamento de cada decisão.';
+      :filter==='E-mail pendente'?'Cadastros aguardando verificação de e-mail; nenhuma decisão administrativa pode ser registrada ainda.'
+      :filter==='Segurança pendente'?'E-mail verificado; aguardando senha e consentimento. A análise administrativa começa após a conclusão do cadastro.':'Todos os pedidos, com situação e acompanhamento de cada decisão.';
   }
   function decorateCards(){
     for(const card of list.querySelectorAll('.request-person-card')){

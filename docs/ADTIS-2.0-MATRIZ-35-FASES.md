@@ -54,3 +54,6 @@ Sem renumerar ou aprovar globalmente fases: política institucional066, cadastro
 
 
 Indicadores de identidade072 acrescentados na área administrativa existente (ID-14 da matriz ADTIS-ID-PROGRESSO): coorte inline7/30/90dias, estado global com legado, verificação, segurança, análise, taxa e tempo; SQL/HTTP/Chromium e instalação16/18 validados. Não aprova série histórica diária, catálogo completo de comunicações ou infraestrutura externa.
+
+
+Continuidade073: detalhes de cadastro e decisão no painel existente passam a apresentar perfil declarado, protocolo, consentimento e situação de verificação/entrega. Segurança pendente diferencia OTP da conclusão, preservando estados e bloqueios. Revisão independente concluída; 325testes principais, cadastro/sessões/inline/segurança e UI integral aprovados, com instaladores PG16/18. Não encerra fase05 ou homologação35.

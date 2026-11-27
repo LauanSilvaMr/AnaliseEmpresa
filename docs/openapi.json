@@ -2054,6 +2054,242 @@
           }
         }
       }
+    },
+    "/identity/registrations": {
+      "get": {
+        "summary": "Consultar cadastros para revisão administrativa",
+        "description": "Contexto interno, account.read e superadmin.manage. Até100 registros, filtro persistido; Segurança pendente é apresentação de EMAIL_PENDING com prova VERIFIED. Inclui perfil declarado, prova/entrega e consentimento; omite códigos e segredos. verified_at é conclusão do cadastro; emailVerification.verifiedAt é verificação do OTP. ACCEPTED confirma transporte e DELIVERED o servidor destinatário, sem comprovar leitura.",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "EMAIL_PENDING",
+                "PENDING_REVIEW",
+                "APPROVED",
+                "REJECTED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista autorizada; sem registro de prova retorna NOT_RECORDED e metadados nulos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "maxItems": 100,
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "login": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "full_name": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "user_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "reviewed_by": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "reason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "termsVersion": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "privacyVersion": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "EMAIL_PENDING",
+                              "PENDING_REVIEW",
+                              "APPROVED",
+                              "REJECTED"
+                            ]
+                          },
+                          "source": {
+                            "type": "string",
+                            "enum": [
+                              "SELF",
+                              "CAPTURE",
+                              "INVITATION"
+                            ]
+                          },
+                          "revision": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "protocol": {
+                            "type": "string"
+                          },
+                          "declaredProfile": {
+                            "type": "object",
+                            "description": "Dados declarados; pode ser vazio em solicitação legada.",
+                            "properties": {
+                              "phone": {
+                                "type": "string"
+                              },
+                              "organization": {
+                                "type": "string"
+                              },
+                              "purpose": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "consentAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "requested_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "verified_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "reviewed_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "emailVerification": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "state",
+                              "verifiedAt",
+                              "expiresAt",
+                              "deliveryState",
+                              "lastFailureAt"
+                            ],
+                            "properties": {
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "NOT_RECORDED",
+                                  "PENDING",
+                                  "VERIFIED",
+                                  "CONSUMED",
+                                  "EXPIRED",
+                                  "REVOKED"
+                                ]
+                              },
+                              "verifiedAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              },
+                              "expiresAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              },
+                              "deliveryState": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "enum": [
+                                  null,
+                                  "QUEUED",
+                                  "SENDING",
+                                  "RETRYING",
+                                  "ACCEPTED",
+                                  "DEFERRED",
+                                  "DELIVERED",
+                                  "BOUNCED",
+                                  "COMPLAINED",
+                                  "SUPPRESSED",
+                                  "FAILED",
+                                  "EXPIRED",
+                                  "REVOKED"
+                                ]
+                              },
+                              "lastFailureAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida"
+          },
+          "403": {
+            "description": "Permissões insuficientes"
+          },
+          "422": {
+            "description": "Filtro inválido"
+          }
+        }
+      }
     }
   },
   "components": {

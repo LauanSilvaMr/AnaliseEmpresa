@@ -7,7 +7,7 @@ const source = await readFile(new URL('../frontend/src/integrations/live.js', im
 const marker = /\nstart\(\);\s*\}\)\(\);\s*$/;
 assert.match(source, marker, 'test harness must not execute the HTTP bootstrap');
 const testSource = source.replace(marker, `
-window.__adtisBridgeTest = { request, activateForMutationTest:()=>{live=true;session={actor:{id:'synthetic'},activeContext:{type:'INTERNAL'}};}, companyFromHash: typeof companyFromHash === 'function' ? companyFromHash : null, optional, applyRanking, applyPortfolio, projectCompanyProfile, blockSyntheticWrites, verticalOf: typeof verticalOf === 'function' ? verticalOf : null, sourcesFor: typeof sourcesFor === 'function' ? sourcesFor : null, emptyReal, projectRegistrations: typeof projectRegistrations === 'function' ? projectRegistrations : null, identityPayload: typeof identityPayload === 'function' ? identityPayload : null, teamChange: typeof teamChange === 'function' ? teamChange : null, loadAccounts: typeof loadAccounts === 'function' ? loadAccounts : null, disecPayload: typeof disecPayload === 'function' ? disecPayload : null, analysisProjection: typeof analysisProjection === 'function' ? analysisProjection : null, analysisOperations: typeof analysisOperations === 'function' ? analysisOperations : null, projectWorkflow: typeof projectWorkflow === 'function' ? projectWorkflow : null, workflowChange: typeof workflowChange === 'function' ? workflowChange : null, projectPublishedHistory: typeof projectPublishedHistory === 'function' ? projectPublishedHistory : null, applyPeople, accountActionRequest, registrationDecision, invitationActionRequest, invitationOperations, searchCompanies, revisionOperations, analysisRecordActions, startupStage, disecHistorySummary, makeOverview, overviewRanking, workQueue, filterWorkQueue, institutionalAccess, institutionalRecords, filterInstitutionalRecords, captureTabs, captureRows, captureFilter, intelligenceAccess, intelligenceRows, intelligenceFilter, intelligenceSummary, intelligenceRecommendation, startupPayload, preparePeopleControls, intelligenceRelationships, analysisCan, captureTransitions, captureAdmissionActions, captureAdmissionRequest, captureSurveyFields, workTaskModel, workTaskCreate, internalNotesModel, internalNoteRequest, agendaCalendar, agendaCreate, agendaUpdate, documentCreate:typeof documentCreate==='function'?documentCreate:null, documentOperations:typeof documentOperations==='function'?documentOperations:null, documentDecision:typeof documentDecision==='function'?documentDecision:null, documentEvidenceHistory:typeof documentEvidenceHistory==='function'?documentEvidenceHistory:null, documentValidityDate:typeof documentValidityDate==='function'?documentValidityDate:null, canRenew:typeof canRenew==='function'?canRenew:null, documentRenew:typeof documentRenew==='function'?documentRenew:null };
+window.__adtisBridgeTest = { request, registrationDetails, peopleLiveAction, activateForMutationTest:()=>{live=true;session={actor:{id:'synthetic'},activeContext:{type:'INTERNAL'}};}, companyFromHash: typeof companyFromHash === 'function' ? companyFromHash : null, optional, applyRanking, applyPortfolio, projectCompanyProfile, blockSyntheticWrites, verticalOf: typeof verticalOf === 'function' ? verticalOf : null, sourcesFor: typeof sourcesFor === 'function' ? sourcesFor : null, emptyReal, projectRegistrations: typeof projectRegistrations === 'function' ? projectRegistrations : null, identityPayload: typeof identityPayload === 'function' ? identityPayload : null, teamChange: typeof teamChange === 'function' ? teamChange : null, loadAccounts: typeof loadAccounts === 'function' ? loadAccounts : null, disecPayload: typeof disecPayload === 'function' ? disecPayload : null, analysisProjection: typeof analysisProjection === 'function' ? analysisProjection : null, analysisOperations: typeof analysisOperations === 'function' ? analysisOperations : null, projectWorkflow: typeof projectWorkflow === 'function' ? projectWorkflow : null, workflowChange: typeof workflowChange === 'function' ? workflowChange : null, projectPublishedHistory: typeof projectPublishedHistory === 'function' ? projectPublishedHistory : null, applyPeople, accountActionRequest, registrationDecision, invitationActionRequest, invitationOperations, searchCompanies, revisionOperations, analysisRecordActions, startupStage, disecHistorySummary, makeOverview, overviewRanking, workQueue, filterWorkQueue, institutionalAccess, institutionalRecords, filterInstitutionalRecords, captureTabs, captureRows, captureFilter, intelligenceAccess, intelligenceRows, intelligenceFilter, intelligenceSummary, intelligenceRecommendation, startupPayload, preparePeopleControls, intelligenceRelationships, analysisCan, captureTransitions, captureAdmissionActions, captureAdmissionRequest, captureSurveyFields, workTaskModel, workTaskCreate, internalNotesModel, internalNoteRequest, agendaCalendar, agendaCreate, agendaUpdate, documentCreate:typeof documentCreate==='function'?documentCreate:null, documentOperations:typeof documentOperations==='function'?documentOperations:null, documentDecision:typeof documentDecision==='function'?documentDecision:null, documentEvidenceHistory:typeof documentEvidenceHistory==='function'?documentEvidenceHistory:null, documentValidityDate:typeof documentValidityDate==='function'?documentValidityDate:null, canRenew:typeof canRenew==='function'?canRenew:null, documentRenew:typeof documentRenew==='function'?documentRenew:null };
 })();`);
 
 function bridge({ status = 200, pathname = '/', onEvent } = {}) {
@@ -862,4 +862,73 @@ test('Central oferece complemento documental apenas para a empresa autorizada',(
  assert.ok(api.analysisRecordActions(analysis,session).includes('documentRequest'));
  assert.ok(!api.analysisRecordActions({...analysis,startup_id:'other'},session).includes('documentRequest'));
  assert.ok(!api.analysisRecordActions({...analysis,state:'SUBSTITUIDA'},session).includes('documentRequest'));
+});
+
+
+test('detalhes distinguem aceite, entrega confirmada e rejeição do servidor',()=>{
+ const {api}=bridge();
+ const render=deliveryState=>api.registrationDetails({registration:{emailVerification:{deliveryState}}});
+ assert.match(render('ACCEPTED'),/Aceita pelo transporte/);
+ assert.match(render('DELIVERED'),/Entregue ao servidor destinatário/);
+ assert.match(render('DEFERRED'),/Entrega adiada/);
+ assert.match(render('BOUNCED'),/Devolvida pelo servidor destinatário/);
+ assert.match(render('COMPLAINED'),/Reclamação registrada/);
+ assert.match(render('SUPPRESSED'),/Envio suprimido/);
+});
+
+test('e-mail verificado informa a etapa de segurança pendente no cartão',()=>{
+ const {api}=bridge();
+ const [row]=api.projectRegistrations([{id:'one',state:'EMAIL_PENDING',emailVerification:{state:'VERIFIED'}}]);
+ assert.equal(row.status,'Segurança pendente');
+ assert.match(row.reason,/senha e consentimento/);
+ assert.doesNotMatch(row.reason,/Aguardando verificação do e-mail/);
+});
+
+function pendingRegistrationDetails(onEvent){
+ const b=bridge({onEvent,pathname:'/pages/gestao-pessoas.html'}), pending=[],opened=[];
+ b.api.activateForMutationTest();
+ const page={hidden:false,isConnected:true};b.children.set('pageRequests',page);
+ b.state.REQUESTS.push({id:'one',_real:true},{id:'two',_real:true});
+ b.state.modal=(title,html)=>opened.push(html);b.state.toast=()=>{};
+ b.state.fetch=()=>new Promise(resolve=>pending.push(items=>resolve({ok:true,json:async()=>({items})})));
+ const button=id=>({dataset:{registrationDetails:id},isConnected:true,closest(){return this;},hasAttribute:()=>true});
+ const response=id=>[{id,state:'APPROVED',full_name:id}];
+ return {...b,pending,opened,page,button,response};
+}
+
+test('resposta de detalhes não abre modal após sair da aba de solicitações',async()=>{
+ const b=pendingRegistrationDetails();
+ const operation=b.api.peopleLiveAction(b.button('one'));
+ b.page.hidden=true;b.pending.shift()(b.response('one'));await operation;
+ assert.equal(b.opened.length,0);
+});
+
+test('detalhes de outra solicitação prevalecem sobre resposta anterior atrasada',async()=>{
+ const b=pendingRegistrationDetails();
+ const first=b.api.peopleLiveAction(b.button('one')),second=b.api.peopleLiveAction(b.button('two'));
+ b.pending[1](b.response('two'));await second;
+ b.pending[0](b.response('one'));await first;
+ assert.equal(b.opened.length,1);
+ assert.match(b.opened[0],/>two</);
+});
+
+test('recriar o cartão na mesma aba mantém a consulta autorizada em andamento',async()=>{
+ const b=pendingRegistrationDetails(),button=b.button('one');
+ const operation=b.api.peopleLiveAction(button);
+ button.isConnected=false; // renderer replaced its markup while the tab/account stayed active
+ b.pending.shift()(b.response('one'));await operation;
+ assert.equal(b.opened.length,1);
+ assert.match(b.opened[0],/>one</);
+});
+
+
+test('voltar à mesma aba não revalida uma consulta cancelada por navegação',async()=>{
+ let listener;
+ const b=pendingRegistrationDetails((type,callback)=>{if(type==='click')listener=callback;});
+ b.state.Element=class{constructor(){this.dataset={};}closest(selector){return selector.startsWith('button,')?this:null;}};
+ b.api.blockSyntheticWrites();
+ const operation=b.api.peopleLiveAction(b.button('one'));
+ b.page.hidden=true;listener({target:new b.state.Element()});b.page.hidden=false;
+ b.pending.shift()(b.response('one'));await operation;
+ assert.equal(b.opened.length,0);
 });

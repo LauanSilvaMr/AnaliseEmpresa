@@ -26,7 +26,7 @@
       ['Recusadas',rejected,'Pedidos recusados com justificativa']
     ];
     document.getElementById('requestStats').innerHTML=stats.map(s=>`<div class="n-stat"><span>${safe(s[0])}</span><strong>${s[1]}</strong><small>${safe(s[2])}</small></div>`).join('');
-    document.getElementById('requestsList').innerHTML=REQUESTS.filter(r=>reqShowResolved||['Pendente','E-mail pendente'].includes(r.status)).map(r=>{
+    document.getElementById('requestsList').innerHTML=REQUESTS.filter(r=>reqShowResolved||['Pendente','E-mail pendente','Segurança pendente'].includes(r.status)).map(r=>{
       const resolved=['Aprovada','Rejeitada'].includes(r.status);
       const actionable=r.status==='Pendente';
       const priority = r.priority || 'Não definida';
@@ -62,8 +62,8 @@
         </div>
        </div>
        <footer class="request-bottom">
-         <div class="request-safety"><strong>${resolved?'Solicitação analisada.':actionable?'Análise necessária.':'Confirmação de e-mail pendente.'}</strong> ${resolved?(r._real?'O resultado foi registrado pelo servidor.':'O resultado foi registrado somente nesta demonstração.'):actionable?'Revise os dados antes de aprovar ou recusar este pedido.':'A análise fica disponível após a confirmação.'}</div>
-         <div class="n-actions">${!actionable?`<span class="request-resolved">${resolved?'Decisão registrada':'Aguardando verificação do e-mail'}</span>`:
+         <div class="request-safety"><strong>${resolved?'Solicitação analisada.':actionable?'Análise necessária.':r.status==='Segurança pendente'?'Configuração de segurança pendente.':'Confirmação de e-mail pendente.'}</strong> ${resolved?(r._real?'O resultado foi registrado pelo servidor.':'O resultado foi registrado somente nesta demonstração.'):actionable?'Revise os dados antes de aprovar ou recusar este pedido.':'A análise fica disponível após a conclusão do cadastro.'}</div>
+         <div class="n-actions">${r._real?`<button class="btn" type="button" data-registration-details="${requestId}">Detalhes do cadastro</button>`:''}${!actionable?`<span class="request-resolved">${resolved?'Decisão registrada':r.status==='Segurança pendente'?'Aguardando senha e consentimento':'Aguardando verificação do e-mail'}</span>`:
           `<button class="btn" data-request="${requestId}" data-decision="Rejeitada">Recusar</button><button class="btn primary" data-request="${requestId}" data-decision="Aprovada">Analisar</button>`}
          </div>
        </footer>

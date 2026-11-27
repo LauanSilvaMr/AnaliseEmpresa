@@ -83,6 +83,19 @@ try {
   let registration = registrations.find((r) => r.login === email);
   assert.equal(registration.state, "EMAIL_PENDING");
   assert.equal(registration.user_id, null);
+  assert.equal(registration.emailVerification?.state,'PENDING');
+  assert.equal(registration.termsVersion,null);assert.equal(registration.privacyVersion,null);
+  const originalProof=(await ctx.root.query('SELECT created_at,expires_at FROM identity.email_verification WHERE recipient=$1',[email])).rows[0];
+  const proofState=async()=>(await raw('/identity/registrations',{cookie:sa.cookie})).json.items.find(row=>row.id===registration.id).emailVerification.state;
+  await ctx.root.query("UPDATE identity.email_verification SET created_at=now()-interval '12 minutes',expires_at=now()-interval '1 minute' WHERE recipient=$1",[email]);
+  assert.equal(await proofState(),'EXPIRED');
+  await ctx.root.query('UPDATE identity.email_verification SET created_at=$2,expires_at=$3,revoked_at=now() WHERE recipient=$1',[email,originalProof.created_at,originalProof.expires_at]);
+  assert.equal(await proofState(),'REVOKED');
+  await ctx.root.query('UPDATE identity.email_verification SET revoked_at=NULL WHERE recipient=$1',[email]);
+  const noProofEmail='legacy.proof.'+randomUUID().replaceAll('-','')+'@adtis.org.br';
+  await ctx.root.query("INSERT INTO identity.access_token(digest,purpose,login,template,expires_at) VALUES($1,'INVITE',$2,'{\"selfRegistration\":true}',now()+interval '1 hour')",[randomBytes(32).toString('hex'),noProofEmail]);
+  assert.equal((await raw('/identity/registrations',{cookie:sa.cookie})).json.items.find(row=>row.login===noProofEmail).emailVerification.state,'NOT_RECORDED');
+  assert.equal((await ctx.root.query("SELECT has_function_privilege('app_api','identity.registrations_072(integer,text)','EXECUTE') allowed")).rows[0].allowed,false);
   assert.ok(
     (await raw("/notifications", { cookie: sa.cookie })).json.items.some(
       (n) => n.kind === "REGISTRATION" && n.target === registration.id,
@@ -113,6 +126,8 @@ try {
     body: { token, email, code: firstCode },
   });
   assert.equal(verified.json.verified, true);
+  const verifiedRegistration=(await raw('/identity/registrations',{cookie:sa.cookie})).json.items.find(row=>row.id===registration.id);
+  assert.equal(verifiedRegistration.emailVerification.state,'VERIFIED');
   const accepted = await raw("/identity/accept", {
     body: {
       token,
@@ -123,6 +138,10 @@ try {
     expected: 201,
   });
   const uid = accepted.json.id;
+  const completedRegistration=(await raw('/identity/registrations',{cookie:sa.cookie})).json.items.find(row=>row.id===registration.id);
+  assert.equal(completedRegistration.emailVerification.state,'CONSUMED');
+  assert.equal(completedRegistration.termsVersion,'2026-11-26');assert.equal(completedRegistration.privacyVersion,'2026-11-26');
+  assert.ok(!Object.keys(completedRegistration.emailVerification).some(key=>/token|digest|cipher|code|verifier/i.test(key)));
   assert.equal(accepted.json.activationStatus, "PENDING_APPROVAL");
   await raw("/auth/login", {
     body: { username: email, password },
@@ -525,6 +544,7 @@ try {
   // Integrated registration verifies the code on the same page before administrative review.
   const signup = await context.newPage(),
     secondEmail = "signup." + randomUUID().replaceAll("-", "") + "@adtis.org.br";
+  const declaredOrganization='Instituição de teste <img src=x onerror=window.__registrationXss=1>';
   await signup.goto(ctx.origin);
   await signup.getByRole("link", { name: "Solicitar cadastro", exact: true }).waitFor();
   await signup.screenshot({path:artifactPath("cadastro-entrada.png"),animations:"disabled"});
@@ -534,7 +554,7 @@ try {
     .fill("Segundo cadastro supervisionado");
   await signup.getByLabel("Identidade institucional", { exact: true }).fill(secondEmail);
   await signup.getByLabel("Telefone",{exact:true}).fill("85999990000");
-  await signup.getByLabel("Instituição ou organização",{exact:true}).fill("Instituição de teste");
+  await signup.getByLabel("Instituição ou organização",{exact:true}).fill(declaredOrganization);
   await signup.getByLabel("Finalidade da solicitação",{exact:true}).fill("Homologação de acesso institucional");
   await signup
     .getByRole("button", { name: "Continuar para verificação", exact: true })
@@ -544,14 +564,31 @@ try {
     .waitFor();
   await rootPage.getByRole("link", { name: "Gestão de Pessoas", exact: true }).click();
   await peopleFrame.getByRole("tab", { name: /Solicitações/ }).click();
-  await peopleFrame
-    .getByRole("button", { name: "Atualizar solicitações", exact: true })
-    .click();
+  const refreshRegistrations=async()=>{
+    await peopleFrame.getByRole('button',{name:'Atualizar solicitações',exact:true}).click();
+    await rootPage.waitForFunction(()=>document.getElementById('adtis-superadmin-frame')?.contentWindow?.ADTIS_BRIDGE_STATUS==='ready');
+  };
+  await refreshRegistrations();
   const filters = peopleFrame.getByRole("navigation", { name: "Filtrar solicitações por situação" });
   const row = peopleFrame.locator("#pageRequests .request-person-card").filter({ hasText: secondEmail });
   const state = row.locator(".request-person-state");
   await filters.getByRole("button", { name: /^E-mail pendente/ }).click();
   await state.getByText("E-mail pendente", { exact: true }).waitFor();
+  const firstDetailsResponse=rootPage.waitForResponse(response=>new URL(response.url()).pathname==='/api/identity/registrations');
+  await row.getByRole('button',{name:'Detalhes do cadastro',exact:true}).click();
+  const firstDetails=await (await firstDetailsResponse).json();
+  assert.equal(firstDetails.items.find(item=>item.login===secondEmail).declaredProfile.organization,declaredOrganization);
+  const requestDetails=peopleFrame.getByRole('dialog',{name:'Detalhes do cadastro',exact:true});
+  try{await requestDetails.getByText(declaredOrganization,{exact:true}).waitFor({timeout:5000});}
+  catch(error){
+    const frame=rootPage.frames().find(frame=>frame.url().includes('/pages/gestao-pessoas.html'));
+    const diagnostic=await frame.evaluate(()=>({status:window.ADTIS_BRIDGE_STATUS,title:document.getElementById('editTitle')?.textContent,open:document.getElementById('editModal')?.open,label:document.getElementById('editModal')?.getAttribute('aria-labelledby'),body:document.getElementById('editBody')?.textContent,pageHidden:document.getElementById('pageRequests')?.hidden,currentContext:window.adtisApiReal.getSession()?.activeContext?.type}));
+    await writeFile(artifactPath('cadastro-detalhes-diagnostico.json'),JSON.stringify(diagnostic,null,2));
+    await rootPage.screenshot({path:artifactPath('cadastro-detalhes-falha.png'),animations:'disabled'});throw error;
+  }
+  await requestDetails.getByText('Aguardando código',{exact:true}).waitFor();
+  assert.equal(await requestDetails.locator('img[src="x"]').count(),0);
+  await peopleFrame.locator('#closeDialog').click();
   assert.equal(
     await row
       .getByRole("button", { name: /^(Analisar|Recusar)$/ })
@@ -565,6 +602,10 @@ try {
   assert.equal(new URL(signup.url()).pathname,"/pages/acesso.html");
   await signup.getByLabel("Código de verificação", { exact: true }).fill(secondCode);
   await signup.getByRole("button", { name: "Verificar código", exact: true }).click();
+  await refreshRegistrations();
+  await filters.getByRole('button',{name:/^Segurança pendente/}).click();
+  await state.getByText('Segurança pendente',{exact:true}).waitFor();
+  assert.equal(await row.getByRole('button',{name:/^(Analisar|Recusar)$/}).count(),0);
   await signup.getByLabel("Nova senha", { exact: true }).fill(password);
   await signup.getByLabel("Confirme a nova senha", { exact: true }).fill(password);
   await signup.getByLabel("Aceito os termos de uso",{exact:true}).check();
@@ -572,13 +613,16 @@ try {
   await signup.getByRole("button", { name: "Confirmar senha", exact: true }).click();
   await signup.getByRole("heading", { name: "Solicitação concluída", exact: true }).waitFor();
   await signup.getByText("Aguarde a aprovação administrativa", { exact: false }).waitFor();
-  await peopleFrame
-    .getByRole("button", { name: "Atualizar solicitações", exact: true })
-    .click();
+  await refreshRegistrations();
   await filters.getByRole("button", { name: /^Pendentes/ }).click();
   await state.getByText("Pendente", { exact: true }).waitFor();
   await row.getByRole("button", { name: "Analisar", exact: true }).click();
   const review = peopleFrame.getByRole("dialog", { name: "Aprovar cadastro", exact: true });
+  await review.getByText(declaredOrganization,{exact:true}).waitFor({timeout:3000});
+  await review.getByText('85999990000',{exact:true}).waitFor();
+  await review.getByText('Homologação de acesso institucional',{exact:true}).waitFor();
+  assert.equal(await review.locator('img[src="x"]').count(),0);
+  assert.equal(await review.evaluate(node=>node.ownerDocument.defaultView.__registrationXss),undefined);
   await review.getByLabel("Justificativa administrativa", { exact: true })
     .fill("Cadastro verificado e aprovado pelo Superadmin sintético");
   await review.getByLabel("Confirme sua senha administrativa", { exact: true })
@@ -609,7 +653,41 @@ try {
       fullPage: false,
       animations: "disabled",
     });
+    await row.getByRole('button',{name:'Detalhes do cadastro',exact:true}).click();
+    await requestDetails.getByText(declaredOrganization,{exact:true}).waitFor();
+    await requestDetails.getByText('Cadastro verificado e aprovado pelo Superadmin sintético',{exact:true}).waitFor();
+    await requestDetails.getByText('Aceita pelo transporte',{exact:true}).waitFor();
+    assert.ok(await requestDetails.evaluate(node=>node.ownerDocument.documentElement.scrollWidth<=node.ownerDocument.defaultView.innerWidth));
+    await rootPage.screenshot({path:artifactPath('cadastro-detalhes-'+width+'.png'),animations:'disabled'});
+    await peopleFrame.locator('#closeDialog').click();
   }
+  // An authorized response arriving after navigation must not reopen personal data.
+  let releaseDetails,noticeDetails;
+  const detailsGate=new Promise(resolve=>{releaseDetails=resolve;}),detailsStarted=new Promise(resolve=>{noticeDetails=resolve;});
+  await rootPage.route('**/api/identity/registrations',async route=>{
+    const response=await route.fetch();noticeDetails();await detailsGate;await route.fulfill({response});
+  });
+  await row.getByRole('button',{name:'Detalhes do cadastro',exact:true}).click();
+  await detailsStarted;
+  await peopleFrame.getByRole('tab',{name:/^Pessoas/}).click();
+  const delayedDetails=rootPage.waitForResponse(response=>new URL(response.url()).pathname==='/api/identity/registrations');
+  releaseDetails();await delayedDetails;
+  await peopleFrame.locator('#pagePeople').evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  assert.equal(await requestDetails.isVisible(),false,'late authorized response does not reopen details in another tab');
+  await rootPage.unroute('**/api/identity/registrations');
+  await peopleFrame.getByRole('tab',{name:/Solicitações/}).click();
+  await filters.getByRole('button',{name:/^Aprovadas/}).click();
+  // A stale visible card must fetch authorized data before reopening private details.
+  const restrictedDetailReader=await ctx.session(uid,'NONE');
+  await raw('/identity/registrations',{cookie:restrictedDetailReader.cookie,expected:403});
+  await rootPage.route('**/api/identity/registrations',async route=>{const response=await route.fetch({headers:{...route.request().headers(),cookie:restrictedDetailReader.cookie,'x-adtis-account':'legacy'}});await route.fulfill({response});});
+  const refusedDetails=rootPage.waitForResponse(response=>new URL(response.url()).pathname==='/api/identity/registrations');
+  await row.getByRole('button',{name:'Detalhes do cadastro',exact:true}).click();
+  const refusedResponse=await refusedDetails;assert.equal(refusedResponse.status(),403);
+  const refusal=await refusedResponse.json();
+  await peopleFrame.getByText(refusal.message||refusal.detail,{exact:true}).waitFor();
+  assert.equal(await requestDetails.isVisible(),false,'stale card never opens a detail dialog after authorization denial');
+  await rootPage.unroute('**/api/identity/registrations');
   pass(
     "BROWSER_REGISTRATION_EMAIL_VERIFICATION_REVIEW_AND_APPROVAL_AT_THREE_WIDTHS",
   );

@@ -71,5 +71,6 @@ export const migrationNames = [
   "070_resend_webhook_history",
   "071_capture_institutional_registration",
   "072_registration_metrics",
+  "073_registration_review_metadata",
 ];
 export const latestMigration = migrationNames.length;
