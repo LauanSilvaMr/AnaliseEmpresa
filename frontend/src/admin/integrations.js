@@ -1,5 +1,6 @@
 import { deliveryDiagnosticCopy } from './delivery-diagnostic.js';
 import { renderEmailPreflight } from './email-preflight.js';
+import { renderRegistrationMetrics } from './registration-metrics.js';
 const endpoint = "/api/environment/integrations";
 const providers = { resend: "Resend", brevo: "Brevo", smtp: "SMTP" };
 const queries = {
@@ -61,6 +62,8 @@ export async function renderIntegrations({ api, panel, node, label, button, can,
     list.append(article);
   }
 
+  await renderRegistrationMetrics({api,panel,node,label,can,isCurrent});
+  if(!isCurrent())return;
   const email = data.items.find(item => item.id === "email");
   const mail = panel("E-mail transacional");
   mail.append(node("p", "Convites, verificação de e-mail e recuperação de acesso."));

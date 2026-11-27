@@ -29,6 +29,7 @@ export function routeContract(route, body = {}) {
     };
   }
   if (path === "/api/identity/registrations") return { action: "account.read" };
+  if(method==='GET'&&path==='/api/identity/registration-metrics')return {action:'environment.read'};
   if (/^\/api\/identity\/registrations\/[a-f0-9-]{36}\/review$/.test(path)) return { action: "account.review" };
   if (/^\/api\/identity\/accounts\/[^/]+\/recovery$/.test(path)) return { action: "account.recovery.request" };
   if (method==='POST' && /^\/api\/identity\/accounts\/[^/]+\/mfa-reset$/.test(path)) return {action:'account.recovery.request'};

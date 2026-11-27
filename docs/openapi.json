@@ -1906,6 +1906,154 @@
           }
         }
       }
+    },
+    "/identity/registration-metrics": {
+      "get": {
+        "summary": "Indicadores agregados de cadastro institucional",
+        "description": "Exige environment.read, account.read e superadmin.manage no contexto interno. Coorte pela primeira solicitação em7/30/90 dias; snapshot atual. Contas são totais globais. Não devolve dados individuais.",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "enum": [
+                7,
+                30,
+                90
+              ],
+              "default": 30
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Indicadores reais; taxas sem denominador e tempos sem aprovações consistentes são null.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "requests",
+                    "emailVerified",
+                    "securityCompleted",
+                    "pendingEmail",
+                    "pendingSecurity",
+                    "pendingReview",
+                    "approved",
+                    "rejected",
+                    "periodDays",
+                    "asOf",
+                    "since",
+                    "completionPercent",
+                    "averageApprovalHours",
+                    "accounts"
+                  ],
+                  "properties": {
+                    "requests": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "emailVerified": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "securityCompleted": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "pendingEmail": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "pendingSecurity": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "pendingReview": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "approved": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "rejected": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "periodDays": {
+                      "type": "integer",
+                      "enum": [
+                        7,
+                        30,
+                        90
+                      ]
+                    },
+                    "asOf": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "since": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "completionPercent": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    "averageApprovalHours": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "minimum": 0
+                    },
+                    "accounts": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "active",
+                        "suspended",
+                        "disabled"
+                      ],
+                      "properties": {
+                        "active": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "suspended": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "disabled": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida"
+          },
+          "403": {
+            "description": "Permissões insuficientes"
+          },
+          "422": {
+            "description": "Período inválido ou parâmetro desconhecido/duplicado"
+          }
+        }
+      }
     }
   },
   "components": {

@@ -74,6 +74,13 @@ export async function handleV2({
   if (await handleFiles({path,req,res,actor,requestId,reply,services})) return true;
   if (await handleOperations({path,req,res,actor,requestId,reply,bodyOf})) return true;
   const read = (fn) => transaction(actor, fn);
+  if(path==='/api/identity/registration-metrics'&&req.method==='GET'){
+    const query=new URL(req.url,'http://localhost').searchParams;
+    const days=Number(query.get('days')??30);
+    insist([...query.keys()].every(key=>key==='days')&&query.getAll('days').length<=1&&[7,30,90].includes(days),422,'INVALID_PERIOD','Selecione um período de 7, 30 ou 90 dias.');
+    reply(res,200,await read(async c=>(await c.query('SELECT identity.registration_metrics($1) data',[days])).rows[0].data));
+    return true;
+  }
   if(path==='/api/v2/institution'&&req.method==='GET'){
     reply(res,200,await read(async c=>(await c.query('SELECT workflow.institution_settings_view(NULL) data')).rows[0].data));
     return true;

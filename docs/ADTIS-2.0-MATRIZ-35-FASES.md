@@ -51,3 +51,6 @@ A missão ADTIS ID amplia o trabalho das fases 03, 05, 24, 25, 27, 28, 29, 32, 3
 ### Continuação ADTIS ID — revisão ce94191
 
 Sem renumerar ou aprovar globalmente fases: política institucional066, cadastro067, diagnóstico068, MFA069, webhooks070 e captação071 publicados. 319/319 testes principais; cadastro, UI integral (incluindo backup/restore sintético de22 tabelas) e jornada com reinício aprovados na071. Instaladores Node/psql PostgreSQL16/18 e grants privados aprovados. Evidências e limitações detalhadas em ADTIS-ID-PROGRESSO.md, avanços09/10. Timeout anterior no painel de Analista não se repetiu; captura diagnóstica acrescentada, causa não encerrada. Aceitação com scanner, infraestrutura externa, domínio Resend e recebimento continuam pendentes. Banco de homologação existente preservado em065; nenhuma certificação de produção.
+
+
+Indicadores de identidade072 acrescentados na área administrativa existente (ID-14 da matriz ADTIS-ID-PROGRESSO): coorte inline7/30/90dias, estado global com legado, verificação, segurança, análise, taxa e tempo; SQL/HTTP/Chromium e instalação16/18 validados. Não aprova série histórica diária, catálogo completo de comunicações ou infraestrutura externa.

@@ -187,3 +187,10 @@ O campo `sector` no cadastro agora aceita o catálogo amplo de `shared/sectors.m
 A lista interna de startups inclui `triageSummary` somente em EM_TRIAGEM: status, priority, pendingCount e completion. A análise interna contém o detalhamento, próximas ações e tarefas humanas. O acesso a dados privados continua sujeito ao RLS.
 
 Situações cadastrais são normalizadas pelos códigos da fonte: 1=NULA, 2=ATIVA, 3=SUSPENSA, 4=INAPTA, 8=BAIXADA. Código desconhecido permanece não identificado, sem aprovação automática. CNAEs numéricos preservam sete dígitos com zero inicial quando necessário. Datas impossíveis são rejeitadas.
+
+
+### Indicadores de cadastro institucional (migração072)
+
+GET /api/identity/registration-metrics?days=30 exige environment.read, account.read e superadmin.manage, no contexto INTERNAL. days aceita7/30/90; inválido, repetido ou parâmetro desconhecido recebe422. Snapshot somente agregado de cadastros inline SELF/CAPTURE com primeira requested_at na janela; convites administrativos, decoys e solicitações legadas sem perfil inline excluídos. Não representa série histórica.
+
+requests é o denominador; emailVerified requer conta concluída ou prova atual válida/verificada/não revogada. securityCompleted exige conta e consentimento; pendingEmail/pendingSecurity são preliminares e pendingReview/approved/rejected refletem revisão administrativa. completionPercent=100*securityCompleted/requests (null quando vazio). averageApprovalHours mede verified_at→reviewed_at de aprovações com intervalo consistente, null quando ausente. accounts contém totais globais active/suspended/disabled do estado persistido, separados da coorte. Sem nomes, identidades, protocolos ou justificativas. UI usa seção na área Integrações existente; disponibilidade depende da migração e permissões, sem valores inventados em erro.
