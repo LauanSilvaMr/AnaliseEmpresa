@@ -1,6 +1,7 @@
 import {profileFields,profilePatch} from './profile-fields.js';
 export {profilePatch} from './profile-fields.js';
 import {mountCompanyChat} from './message-sync.js';
+import {accessChanged} from '../access/session-ui.js';
 export const rows=v=>Array.isArray(v)?v:[];
 export function canCompany(session,action,id){
  return session?.activeContext?.type==='ENTERPRISE'&&session.activeContext.startupId===id&&rows(session.capabilities).some(c=>c.action===action&&c.context==='ENTERPRISE'&&c.scope?.type==='STARTUP'&&c.scope?.id===id);
@@ -67,7 +68,7 @@ export function fieldGrantRequest({session,member,profile,fields,write,parentId,
 }
 if(typeof document!=='undefined'){
  const $=id=>document.getElementById(id),content=$('content'),status=$('status');
- let session=null,portal=null,profile=null,tab='overview',busy=false,poll=null,epoch=0,documentTrail=[null],documentQuery='',documentState='all',notificationTrail=[null];
+ let session=null,portal=null,profile=null,sessionSlot=null,tab='overview',busy=false,poll=null,epoch=0,authorityEpoch=0,documentTrail=[null],documentQuery='',documentState='all',notificationTrail=[null],leaving=false;
  const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=String(text??'');if(cls)n.className=cls;return n;};
  function setBusy(value){busy=value;for(const control of document.querySelectorAll('nav button,#reload,#logout,#contexts button'))control.disabled=value;}
  const notice=(text,error=false)=>{status.textContent=text||'';status.dataset.error=String(error);};
@@ -79,10 +80,20 @@ if(typeof document!=='undefined'){
  // This selector identifies the HttpOnly session cookie for this browser tab.
  // It is not a credential and must also accompany native download requests.
  const accountSlot=()=>sessionStorage.getItem('adtis-account-tab-v1')??'legacy';
+ function clearPrivate(){
+  authorityEpoch++;epoch++;poll?.stop();poll=null;session=null;portal=null;profile=null;sessionSlot=null;content.replaceChildren();
+  documentTrail=[null];documentQuery='';documentState='all';notificationTrail=[null];notice('');
+  $('company').textContent='Portal da Empresa';$('identity').textContent='Verificando sua sessão...';$('contexts').replaceChildren();
+  document.querySelector('[data-tab=members]').hidden=true;
+ }
+ function endSession(){
+  if(leaving)return;leaving=true;clearPrivate();document.body.dataset.portalState='login';location.replace('/');
+ }
  async function api(url,body,method=body===undefined?'GET':'POST',signal,key){
-  const response=await fetch(url,{method,signal,credentials:'same-origin',cache:'no-store',headers:{'X-ADTIS-Account':accountSlot(),...(body===undefined?{}:{'Content-Type':'application/json','Idempotency-Key':key||crypto.randomUUID()})},...(body===undefined?{}:{body:JSON.stringify(body)})});
+  const generation=authorityEpoch,slot=accountSlot();
+  const response=await fetch(url,{method,signal,credentials:'same-origin',cache:'no-store',headers:{'X-ADTIS-Account':slot,...(body===undefined?{}:{'Content-Type':'application/json','Idempotency-Key':key||crypto.randomUUID()})},...(body===undefined?{}:{body:JSON.stringify(body)})});
   const value=await response.json().catch(()=>null);
-  if(!response.ok||!value){const e=Error(value?.message||value?.detail||'Falha na comunicação com o servidor.');e.status=response.status;e.code=value?.code;throw e;}
+  if(!response.ok||!value){if(response.status===401&&generation===authorityEpoch&&slot===accountSlot())endSession();const e=Error(value?.message||value?.detail||'Falha na comunicação com o servidor.');e.status=response.status;e.code=value?.code;throw e;}
   return value;
  }
  function panel(title){const p=node('section',undefined,'panel');p.append(node('h2',title));content.append(p);return p;}
@@ -128,13 +139,13 @@ if(typeof document!=='undefined'){
    input.name=key;input.value=profile.data?.[key]??'';input.disabled=!profile.fields[key].write;input.required=Boolean(field.required&&!input.disabled&&String(input.value).trim());if(!input.disabled)editable++;wrap.append(input);g.append(wrap);
   }
   f.append(g);if(profile.identity){const legal=node('p','Identificação legal: '+(profile.identity.type||'')+' · '+(profile.identity.document||'Não informada'));f.append(legal);}
-  if(editable){const save=node('button','Salvar alterações');save.type='submit';f.append(save);f.onsubmit=async e=>{e.preventDefault();if(busy)return;setBusy(true);save.disabled=true;try{const patch=profilePatch(profile,Object.fromEntries(new FormData(f)));if(!Object.keys(patch).length){notice('Nenhuma alteração para salvar.');return;}await api('/api/enterprise/startups/'+encodeURIComponent(id())+'/profile',{patch,revision:profile.revision});notice('Perfil atualizado no servidor.');await load();}catch(e){notice(e.message,true);}finally{setBusy(false);save.disabled=false;}};}
+  if(editable){const save=node('button','Salvar alterações');save.type='submit';f.append(save);f.onsubmit=async e=>{e.preventDefault();if(busy)return;setBusy(true);save.disabled=true;try{const patch=profilePatch(profile,Object.fromEntries(new FormData(f)));if(!Object.keys(patch).length){notice('Nenhuma alteração para salvar.');return;}await api('/api/enterprise/startups/'+encodeURIComponent(id())+'/profile',{patch,revision:profile.revision});await load();notice('Perfil atualizado no servidor.');}catch(e){notice(e.message,true);}finally{setBusy(false);save.disabled=false;}};}
   p.append(f);if(!g.children.length)empty(p,'Nenhum campo autorizado.');
  }
  function renderResults(){const p=panel('Resultados DISEC publicados');if(!can('enterprise.results.read'))return empty(p,'Seu perfil não possui acesso aos resultados.');const list=rows(portal.results);if(!list.length)return empty(p,'Ainda não há resultados publicados para esta empresa.');if(can('enterprise.evaluation.request')){const box=node('div',undefined,'item'),reason=node('textarea');reason.maxLength=2000;reason.setAttribute('aria-label','Justificativa de reavaliação');box.append(node('h3','Solicitar reavaliação'),reason,button('Solicitar reavaliação',async()=>{if(reason.value.trim().length<10)throw Error('Informe pelo menos 10 caracteres de justificativa.');await api('/api/portal/startups/'+encodeURIComponent(id())+'/reevaluation',{reason:reason.value.trim()});reason.value='';notice('Solicitação de reavaliação registrada. Aguarde análise administrativa.');}));p.append(box);}for(const r of list){const s=r.snapshot||{},d=s.result||s;const a=item(p,s.title||'Avaliação DISEC','Publicação: '+fmt(r.published_at),'PUBLISHED');const grade=d.final??d.score??s.score;a.append(node('p','Nota final: '+(grade==null?'Não informada':String(grade))));const route=d.status??s.status??d.route??s.route;if(route)a.append(node('p','Trilha: '+String(route)));const recommendation=publishedRecommendation(s);if(recommendation)a.append(node('h4','Recomendação publicada'),node('p',recommendation));const notes=d.notes??d.pillars??s.notes;const names={maturity:'Maturidade',alignment:'Alinhamento',readiness:'Prontidão'};if(notes&&typeof notes==='object'){for(const [k,v] of Object.entries(notes))if(Object.hasOwn(names,k)&&typeof v==='number')a.append(node('p',names[k]+': '+v));}}}
  async function upload(target,file){if(!file||!file.size||file.size>10*1024*1024||!['application/pdf','image/png','image/jpeg'].includes(file.type))throw Error('Selecione um PDF, PNG ou JPEG de até 10 MB.');const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]);r.onerror=()=>reject(Error('Não foi possível ler o arquivo.'));r.readAsDataURL(file);});await api('/api/files',{...target,name:file.name,mime:file.type||'application/octet-stream',data});}
- function uploadControl(a,target){const input=node('input');input.type='file';input.accept='.pdf,.png,.jpg,.jpeg';input.setAttribute('aria-label','Selecionar evidência');const b=button('Enviar arquivo',async()=>{await upload(target,input.files[0]);notice('Arquivo recebido pelo servidor.');await load();});a.append(input,b);}
- function transition(a,kind,record,state,text){const reason=node('input');reason.placeholder='Justificativa (8 a 500 caracteres)';reason.setAttribute('aria-label','Justificativa');reason.maxLength=500;const b=button(text,async()=>{if(reason.value.trim().length<8)throw Error('Informe uma justificativa de pelo menos 8 caracteres.');await api('/api/workflow/'+kind+'/'+encodeURIComponent(record.id)+'/transition',{state,revision:record.revision,reason:reason.value.trim()});notice('Atualização registrada.');await load();});a.append(reason,b);}
+ function uploadControl(a,target){const input=node('input');input.type='file';input.accept='.pdf,.png,.jpg,.jpeg';input.setAttribute('aria-label','Selecionar evidência');const b=button('Enviar arquivo',async()=>{await upload(target,input.files[0]);await load();notice('Arquivo recebido pelo servidor.');});a.append(input,b);}
+ function transition(a,kind,record,state,text){const reason=node('input');reason.placeholder='Justificativa (8 a 500 caracteres)';reason.setAttribute('aria-label','Justificativa');reason.maxLength=500;const b=button(text,async()=>{if(reason.value.trim().length<8)throw Error('Informe uma justificativa de pelo menos 8 caracteres.');await api('/api/workflow/'+kind+'/'+encodeURIComponent(record.id)+'/transition',{state,revision:record.revision,reason:reason.value.trim()});await load();notice('Atualização registrada.');});a.append(reason,b);}
  function renderPlans(){
   const p=panel('Planos, metas e atividades');if(!can('enterprise.workflow.read'))return empty(p,'Seu perfil não possui acesso aos planos.');const list=rows(portal.plans);if(!list.length)return empty(p,'Nenhum plano registrado.');
   for(const plan of list){const a=item(p,plan.title,plan.objectives||'',plan.state);if(plan.route)a.append(node('p','Trilha: '+plan.route));if(plan.next_evaluation_at)a.append(node('p','Próxima avaliação: '+fmt(plan.next_evaluation_at)));
@@ -168,7 +179,7 @@ if(typeof document!=='undefined'){
   const grants=panel('Autorizações de campos registradas');
   const profileGrants=rows(delegations.items).filter(d=>d.resourceType==='PROFILE'&&d.resourceId===companyId);
   if(!profileGrants.length)empty(grants,'Nenhuma autorização de perfil registrada por esta conta.');
-  for(const d of profileGrants){const m=members.find(m=>m.id===d.userId);const a=item(grants,(m?.name||d.userId)+' · '+(profileFields[d.field]?.label||d.field),(d.operation==='write'?'Edição':'Leitura')+' · Validade: '+fmt(d.expiresAt),d.revoked?'Revogada':Date.parse(d.expiresAt)<=Date.now()?'Expirada':'Ativa');if(!d.revoked)a.append(button('Revogar autorização',async()=>{await api('/api/enterprise/delegations/'+encodeURIComponent(d.id)+'/revoke',{});notice('Autorização revogada.');await load();}));}
+  for(const d of profileGrants){const m=members.find(m=>m.id===d.userId);const a=item(grants,(m?.name||d.userId)+' · '+(profileFields[d.field]?.label||d.field),(d.operation==='write'?'Edição':'Leitura')+' · Validade: '+fmt(d.expiresAt),d.revoked?'Revogada':Date.parse(d.expiresAt)<=Date.now()?'Expirada':'Ativa');if(!d.revoked)a.append(button('Revogar autorização',async()=>{await api('/api/enterprise/delegations/'+encodeURIComponent(d.id)+'/revoke',{});await load();notice('Autorização revogada.');}));}
   const parents=rows(session.assignments).filter(a=>a.role==='GESTOR_STARTUP'&&a.context==='ENTERPRISE'&&a.startupId===companyId&&rows(a.actions).includes('enterprise.collaborator.manage'));
   const candidates=members.filter(m=>m.active&&m.id!==session.actor?.id);
   if(!parents.length||!candidates.length)return;
@@ -183,7 +194,7 @@ if(typeof document!=='undefined'){
   const save=node('button','Conceder autorização');save.type='submit';f.append(save);grant.append(f);
   f.onsubmit=async e=>{e.preventDefault();if(busy)return;setBusy(true);save.disabled=true;try{
    const spec=fieldGrantRequest({session,member:candidates.find(m=>m.id===member.value),profile:current,fields:inputs.filter(i=>i.checked).map(i=>i.value),write:mode.value==='write',parentId:parent.value,expiresAt:expiry.value});
-   await api(base+'/delegations',spec);notice('Permissões por campo registradas.');await load();
+   await api(base+'/delegations',spec);await load();notice('Permissões por campo registradas.');
   }catch(e){notice(e.message,true);}finally{setBusy(false);save.disabled=false;}};
  }
  async function renderNotifications(){
@@ -206,10 +217,16 @@ if(typeof document!=='undefined'){
   if(data.nextCursor)nav.append(button('Próxima página de notificações',async()=>{notificationTrail.push(data.nextCursor);await render();}));
   p.append(nav);
  }
- async function render(){epoch++;poll?.stop();poll=null;content.replaceChildren();for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false');try{await ({overview:renderOverview,profile:renderProfile,results:renderResults,plans:renderPlans,documents:renderDocuments,members:renderMembers,messages:renderMessages,notifications:renderNotifications})[tab]();}catch(e){notice(e.message,true);}}
+ async function render(){const generation=++epoch;poll?.stop();poll=null;content.replaceChildren();for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false');try{await ({overview:renderOverview,profile:renderProfile,results:renderResults,plans:renderPlans,documents:renderDocuments,members:renderMembers,messages:renderMessages,notifications:renderNotifications})[tab]();}catch(e){if(!leaving&&generation===epoch)notice(e.message,true);}}
  async function load(trail=[null],query='',state='all'){
+  if(leaving)return;
+  clearPrivate();const generation=epoch,slot=accountSlot();
   documentTrail=trail;documentQuery=query;documentState=state;notificationTrail=[null];
-  document.body.dataset.portalState='loading';epoch++;poll?.stop();poll=null;portal=null;session=null;profile=null;content.replaceChildren();$('company').textContent='Portal da Empresa';$('identity').textContent='Verificando sua sessão...';$('contexts').replaceChildren();session=await api('/api/session');
+  document.body.dataset.portalState='loading';
+  try{
+  const current=await api('/api/session');
+  if(leaving||generation!==epoch||slot!==accountSlot())return;
+  session=current;sessionSlot=slot;
   $('identity').textContent=session.actor?.name||'Conta autenticada';
   $('contexts').replaceChildren();
   if(session.activeContext?.type==='INTERNAL'){
@@ -223,15 +240,39 @@ if(typeof document!=='undefined'){
   }
   if(session.activeContext?.type!=='ENTERPRISE'||!id()){const p=panel('Selecione seu ambiente');empty(p,'Escolha um contexto autorizado no menu. Caso não tenha nenhum, solicite acesso ao administrador.');document.body.dataset.portalState='context';return;}
   const params=new URLSearchParams({documentQuery:query,documentState:state});const cursor=trail[trail.length-1];if(cursor)params.set('documentCursor',cursor);
-  try{portal=await api('/api/portal?'+params);}catch(e){if(e.code==='INVALID_DOCUMENT_CURSOR'&&cursor){await load([null],query,state);notice('A página não está mais disponível. Exibindo o início da consulta.');return;}throw e;}
+  let data;
+  try{data=await api('/api/portal?'+params);}catch(e){if(generation!==epoch||leaving)return;if(e.code==='INVALID_DOCUMENT_CURSOR'&&cursor){await load([null],query,state);notice('A página não está mais disponível. Exibindo o início da consulta.');return;}throw e;}
+  if(leaving||generation!==epoch||slot!==accountSlot())return;
+  portal=data;
   document.querySelector('[data-tab=members]').hidden=!can('enterprise.collaborator.manage');if(tab==='members'&&!can('enterprise.collaborator.manage'))tab='overview';
   if(portal.company?.id!==id()){portal=null;throw Error('Contexto empresarial inconsistente.');}
   $('company').textContent=portal.company.name||'Minha empresa';
-  await render();document.body.dataset.portalState='ready';
+  await render();if(!leaving&&session===current&&slot===accountSlot())document.body.dataset.portalState='ready';
+  }catch(error){if(!leaving&&generation===epoch&&slot===accountSlot())throw error;}
+ }
+ function showSessionError(error){if(leaving)return;document.body.dataset.portalState='error';notice(error.message,true);}
+ async function revalidate(restored=false){
+  if(leaving)return;
+  const slot=accountSlot();
+  if(restored||!session||sessionSlot!==slot)return load();
+  const generation=authorityEpoch,current=session;
+  let fresh;
+  try{fresh=await api('/api/session');}
+  catch(error){if(!leaving&&generation===authorityEpoch&&slot===accountSlot()&&session===current)throw error;return;}
+  if(leaving||generation!==authorityEpoch||slot!==accountSlot()||session!==current)return;
+  // Field delegations can change without changing the coarse capabilities.
+  if(accessChanged(current,fresh)||current.authorizationVersion!==fresh.authorizationVersion)await load();
+ }
+ function sessionEvent(event){
+  revalidate(event.type==='adtis:session-restored').then(()=>{if(typeof event.detail?.resolve==='function')event.detail.resolve();},error=>{showSessionError(error);if(typeof event.detail?.reject==='function')event.detail.reject(error);});
  }
  for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>{if(!portal||busy)return;if(tab!==b.dataset.tab)notificationTrail=[null];tab=b.dataset.tab;notice('');render();};
  $('reload').onclick=async()=>{if(busy)return;setBusy(true);try{await load();notice('Dados atualizados.');}catch(e){document.body.dataset.portalState='error';notice(e.message,true);if(e.status===401)location.replace('/');}finally{setBusy(false);}};
  $('logout').onclick=async()=>{if(busy)return;setBusy(true);try{await api('/api/auth/logout',{});location.replace('/');}catch(e){notice(e.message,true);}finally{setBusy(false);}};
- window.addEventListener('pagehide',()=>poll?.stop());
- load().catch(e=>{document.body.dataset.portalState='error';notice(e.message,true);if(e.status===401)location.replace('/');});
+ window.addEventListener('adtis:session-restored',sessionEvent);
+ window.addEventListener('adtis:authorization-changed',sessionEvent);
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')revalidate().catch(showSessionError);});
+ window.addEventListener('pagehide',()=>{clearPrivate();document.body.dataset.portalState='loading';});
+ window.addEventListener('pageshow',event=>{if(event.persisted){leaving=false;load().catch(showSessionError);}});
+ load().catch(showSessionError);
 }
