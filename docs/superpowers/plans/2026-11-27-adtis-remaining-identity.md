@@ -17,9 +17,9 @@ Desafios antigos/decoy/revogados não renovam autoridade. Troca legada mantém u
 
 - [x] Continuidade: testes RED;076/módulos próprios; integrar rotas/UI; GREEN e negativos.
 - [x] Caixas: testes RED;077/módulos próprios; integrar entrada/admin/RLS; GREEN e negativos.
-- [ ] Comunicação: testes RED; catálogo/templates/envelope/outbox/preferências/worker/recibos; GREEN e negativos.
-- [ ] Integração: catálogos/grants/instaladores, navegação, API/OpenAPI, testes desktop/celular e regressões serializadas.
-- [ ] Revisão independente; backup/restore/ensaio; migração local controlada; documentação, commit e push confirmado na branch autorizada.
+- [x] Comunicação: testes RED; catálogo/templates/envelope/outbox/preferências/worker/recibos; GREEN e negativos.
+- [x] Integração: catálogos/grants/instaladores, navegação, API/OpenAPI, testes desktop/celular e regressões serializadas.
+- [x] Revisão independente; backup/restore/ensaio; migração local controlada; documentação, commit e push confirmado na branch autorizada.
 
 
 ## Registro de integração
@@ -40,3 +40,10 @@ Desafios antigos/decoy/revogados não renovam autoridade. Troca legada mantém u
 -Instaladores finaisPG16/18 aprovados; banco local078 aplicado preservando101tabelas/215linhas originais e arquivos protegidos; servidor3000 ativo sem worker de envio.
 -Regressão geral incompleta: `v2-functional-audit.mjs:25` ainda usaformulário antigo; `v2-http.mjs:468` ainda procura botão de navegação antigo. Corrigir e rerodar também as etapas não alcançadas, cadastro/complemento/MFA.
 -O usuário pediu commit imediato e relatório do realizado/pendente. Registrar checkpoint sem marcar integração completa, semmerge/PR/deploy e sem certificar dependências externas. A seção mais recente do progresso é a autoridade para este estado.
+
+
+## Fechamento local — 28/11/2026
+
+339/339 unidades,11runners isolados aprovados e descartados, incluindo076–078, complemento, cadastro/MFA, e-mail, UI/restauração, filho e aceitação/instaladorPG18. Evidências e ressalvas noAvanço17 do progresso. O runner--focused permaneceu interrompido na expectativa de grants anterior à078; suas etapas de jornada/funcional/acesso passaram, e a aceitação corrigida e o instalador foram validados em instâncias próprias. Não declarar esse comando completo comoPASS. ClamAV com assinatura sintética permaneceLIMITED.
+
+Código publicado em77110e9 (paiscd2742c/431ce36), com árvores dos checkpoints locais conferidas e originais preservados em bundle privado. Esta consolidação documental e os dois ajustes restantes de testes são o avanço final. Sem nova migração, DDL local, worker real, DNS, envio externo, Actions/PR/merge/deploy. Dependências externas permanecem bloqueadas por infraestrutura/autorizações/dados institucionais; não encerram a missão nem as35fases.

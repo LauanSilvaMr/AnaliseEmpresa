@@ -739,7 +739,16 @@ try {
   assert.ok(notifications.json.items.some(n=>n.target===docId&&n.event_type==='DOCUMENT_EXPIRING'&&n.priority==='NORMAL'),'validity warning');
   assert.ok(!notifications.json.items.some(n=>n.target===foreignDoc),'no cross-company validity notification');
   assert.ok(notifications.json.items.some(n=>n.target===expiredDocument&&n.event_type==='DOCUMENT_EXPIRED'&&n.priority==='HIGH'),'expired document high priority');
-  assert.ok(!notifications.json.items.some(n=>n.target===supersededDocument||n.target===futureDocument),'no alert for superseded or outside window');
+  // 078 also emits document-created notices; only deadline events belong to
+  // this expiry-window assertion. Creation notices must not be mistaken for alerts.
+  assert.ok(!notifications.json.items.some(n=>
+   (n.target===supersededDocument||n.target===futureDocument)&&
+   ['DOCUMENT_EXPIRING','DOCUMENT_EXPIRED'].includes(n.event_type)),
+   'no validity alert for superseded or outside window');
+  assert.equal(Number((await ctx.root.query(
+   "SELECT count(*) n FROM workflow.deadline_event WHERE kind='document_validity' AND target=ANY($1::uuid[])",
+   [[supersededDocument,futureDocument]])).rows[0].n),0,
+   'deadline worker must not materialize superseded or outside-window validity events');
   await ep.waitForFunction(()=>!document.querySelector('[data-tab=notifications]').disabled);
   await ep.getByRole('button',{name:'Notificações',exact:true}).click();
   await ep.getByText(/Prioridade alta/).first().waitFor();

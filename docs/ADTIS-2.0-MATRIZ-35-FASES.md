@@ -65,3 +65,16 @@ Continuidade074: acompanhamento próprio após cadastro completo, com continuaç
 ### Continuidade075 — complemento cadastral
 
 Fases05/28/29: pedido administrativo com permissão crítica e reautenticação, mensagem pública explícita, histórico separado e resposta própria mediante prova integral074. `COMPLEMENT_REQUIRED` bloqueia decisão final e ativação genérica; responder devolve à análise sem conceder acesso. Encerramento governado com razão interna permite tratar link expirado sem apagamento do histórico ou prorrogação de autoridade. Lista de pendências, filtro, indicador, audit trail e notificação interna deduplicada integrados. Renovação após48h, transição legada, caixas institucionais e catálogo integral de comunicações permanecem pendentes. Evidências finais vinculadas no progresso, sem aprovação global da missão.
+
+
+## Continuidade076–078 — escopo de identidade e comunicação
+
+| ID | Fase | Problema | Causa | Solução | Teste | Estado | Marco Git |
+|---|---|---|---|---|---|---|---|
+| ID076 | 05/28/29 | Retomada expirada e identidade legada | Prova074 limitada a48h; login legado não institucional | Nova provaOTP e grant independente; troca própria preservauser_id e revoga sessões | v2-identity-continuity; HTTP/SQL/Chromium1440/390 | Aprovado no ensaio isolado; homologação externa pendente | cd2742c |
+| ID077 | 05/28/29 | Pedido operacional de caixa sem fluxo próprio | Provedor institucional não integrado | Protocolo/capacidade/consentimento, complemento, encaminhamento e relato manual separado de provisionamento | v2-mailbox-requests; HTTP/SQL/Chromium1440/390 | Implementado e validado em isolamento; criação real bloqueada por provedor | cd2742c |
+| ID078 | 03/05/28/29 | Comunicação sem catálogo/preferências/fila unificada | Eventos e entrega dispersos | Catálogo33eventos; SECURITY obrigatório; preferências; outbox com leases/retries/CAS/recibos e revalidação de escopo | v2-communications; unidades339; instaladoresPG16/18 | Implementado e validado em isolamento; remetente/webhook/entrega externa pendentes | cd2742c |
+
+O checkpoint078 não aprova globalmente as35fases. As referências anteriores são históricas. A autoria de questionários permanece validada porAPI; o shell aprovado oferece catálogo de leitura na navegação de regressão, sem editor visual. Renovação076 não altera o prazo da prova original e pedidos077 não criam contas nem caixas. A seção mais recente deADTIS-ID-PROGRESSO.md registra a regressão final e a publicação.
+
+Fechamento local28/11:339unidades e11runners isolados aprovados, incluindo aceitação e instaladorPG18. Jornada/funcional/acesso passaram no runner amplo interrompido por allowlist de teste anterior à078; correção revalidada em aceitação própria, sem declarar--focused completo aprovado. Scanner com assinatura sintéticaLIMITED. Código publicado77110e9; registro final e IDs noAvanço17 do progresso. DNS/not_started,0webhooks, entrega e provisionamento reais continuam pendentes.

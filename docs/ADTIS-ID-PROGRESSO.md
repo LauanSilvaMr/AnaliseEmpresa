@@ -244,3 +244,46 @@ A jornada ampla `run-2026-11-27T21-58-54.123Z-399e6137` passou convite/OTP, equi
 Banco local atualizado075→078 após backup privado, restauração e ensaio final. Foram conferidas101tabelas/215linhas originais, hashes das senhas técnicas, .env.local, certificados e arquivos protegidos. Evidência privada: `local-db-upgrade-2026-11-27T21-51-27.758Z`. Servidor em http://localhost:3000; saúde e novas páginas responderam200. Worker real não iniciado, nenhum e-mail externo enviado e nenhuma mudançaDNS/credencial/Actions/PR/merge/deploy.
 
 Pendências para concluir a missão: fechar as regressões indicadas e sua revisão final; validarDNS/remetenteadtis.com.br no Resend (última leitura:not_started), configurar/homologar webhookHTTPS com segredo autorizado e entrega real a destinatário autorizado; confirmar provedor/responsável e execução real do provisionamento das caixas; adesãoMFA real e governança institucional dos termos/políticas. Código local não equivale à homologação dessas dependências externas. Publicação remota deste checkpoint não é afirmada por este registro.
+
+
+## Avanço17 — fechamento local de identidade e comunicação (28/11/2026)
+
+Os fluxos075–078 foram consolidados e publicados na branch exclusiva: complemento cadastral, renovação do acompanhamento porOTP, transição da própria identidade legada, pedidos operacionais de caixas e comunicações institucionais. Nenhuma caixa foi provisionada nem houve envio externo. Banco local permanece078; esta rodada não executouDDL, bootstrap, rotação de segredos ou alteração de contêiner/volume existente. Servidor integrado reiniciado em127.0.0.1:3000 sem worker de entrega real.
+
+As duas falhas de navegação do checkpoint foram resolvidas nos testes: cadastro agora usa o wizard aprovado e ranking real; captação consulta o catálogo persistido na navegação de regressão explicitamente habilitada somente emNODE_ENV=test. A autoria de questionários continua testada pelaAPI; não há editor visual de autoria no shell aprovado. Oito larguras320/390/768/1366/1440/1920/2560/3440 foram verificadas após a transição responsiva. O teste de promoção a gestor agora prova a recusa da sessão anterior e realiza novo login comMFA antes do contexto empresarial.
+
+A regressão encontrou duas expectativas antigas adicionais: aviso de criação de documento confundido com alerta de vencimento e allowlist do worker anterior à fila078. O primeiro teste passou a filtrarDOCUMENT_EXPIRING/EXPIRED e conferir diretamente a ausência de deadline_event para documentos substituídos/fora da janela. O segundo acrescentou somenteclaim_communication,settle_communication,fail_communication; mantidos bloqueios a tabelas privadas, funçõesPUBLIC e privilégiosauth. Não foram alteradas regras de vencimento nem ampliados grants para acomodar testes.
+
+### Evidência final desta rodada
+
+Suíte principal339/339; transportes de e-mail, preflight, DISEC/Python8, portfólio19 e sistema filho/Python7 aprovados. Build integrado10páginas/71scripts. Onze execuções isoladas abaixo tiveram todos os comandos aprovados e descarte confirmado; destino sem rede, volumes persistentes ou portas publicadas.
+
+| Suíte | Evidência privada local | Resultado |
+|---|---|---|
+| core-regression | `run-2026-11-28T10-14-04.474Z-d444d1e7` | 5 comandos PASS; disposed=true |
+| identity-completion | `run-2026-11-28T10-15-20.491Z-55c7793a` | 5 comandos PASS; disposed=true |
+| registration-complement | `run-2026-11-28T10-16-42.927Z-edb98b14` | 3 comandos PASS; disposed=true |
+| registration | `run-2026-11-28T10-17-29.034Z-cc89e444` | 5 comandos PASS; disposed=true |
+| mfa | `run-2026-11-28T10-18-58.132Z-0c8475c9` | 5 comandos PASS; disposed=true |
+| email | `run-2026-11-28T10-19-55.549Z-f1ead42c` | 3 comandos PASS; disposed=true |
+| ui | `run-2026-11-28T10-23-39.581Z-fadd1e4e` | 6 comandos PASS; disposed=true |
+| child | `run-2026-11-28T10-27-23.257Z-a21e6665` | 3 comandos PASS; disposed=true |
+| child-browser | `run-2026-11-28T10-28-08.735Z-8fb57f8d` | 3 comandos PASS; disposed=true |
+| pending | `run-2026-11-28T10-34-37.350Z-0249ef35` | 3 comandos PASS; disposed=true |
+| installer18 | `run-2026-11-28T10-37-02.032Z-73a7586d` | 1 comandos PASS; disposed=true |
+
+O runner amplo `run-2026-11-28T10-28-49.419Z-03ad4088` **não é declaradoPASS**: passou bootstrap, jornada completa, auditoria funcional e acesso; parou na expectativa desatualizada de grants em aceitação. Depois da correção exclusiva do teste, aceitação e instalador passaram em execuções próprias listadas acima. A evidência é consolidada por etapas; não representa uma única invocação verde de--focused. A jornada já aprovada inclui captação/entrevista/admissão, cinco perfis, documentos privados, reuniões/metas, DISEC aprovado/publicado/reavaliado, transferência de carteira e persistência após reinício.
+
+ClamAV executou o motor real com assinatura sintética controlada; CLAMAV_SCOPE=LIMITED permanece registrado, pois atualização das bases oficiais não foi exercitada. InstaladoresPG16/18 do mesmoDDL078 já haviam passado em27/11;PG18 foi novamente conferido nesta rodada com3249objetos, atualização/reaplicação/preservação e paridadeNode/psql. Capturas atuais de renovação1440, preferências390 e caixa390 foram inspecionadas.
+
+### Publicação e decisões
+
+Publicação confirmada viaGitHub, semforce push/Actions/PR/merge/deploy: código emcd2742c, exceção tipográfica institucional em431ce36 e regressões em77110e9. O conector gerou commits com árvores exatamente iguais aos checkpoints locais1b2d975/acf0477/cd54dbd; os originais foram preservados em bundle privado verificado antes de sincronizar a branch, mantendo a alteração documental pendente. Os últimos ajustes de teste e esta consolidação seguem no commit final, cujo hash e leitura remota são informados no relatório da execução.
+
+Decisões de escopo: preservar a branch e interface aprovadas implica serializar o build e manter autoria de questionários porAPI; aguardar a transição responsiva valida o layout final, não ausência de overflow transitório durante animação; distinguir criação de vencimento preserva avisos legítimos; retestar aceitação/instalador separadamente evita repetir etapas inalteradas, com a limitação do runner amplo explicitada acima. Revisão independente de076–078 não identificou defeitos críticos/importantes no escopo examinado; não executou os testes por conta própria.
+
+### Pendências externas e limite de conclusão
+
+LeituraResend em28/11/2026: adtis.com.br=not_started e0webhooks. Preflight local: parâmetros do transporte configurados, conexão/permissõesapp_worker/TLS aprovadas, RESEND_WEBHOOK_SECRET ausente. Faltam autorização/acessoDNS, URLHTTPS institucional, segredo do webhook e destinatário@adtis.org.br autorizado para comprovar envio/recebimento; provedor e responsável pelo provisionamento real das caixas; adesãoMFA dos titulares e governança dos termos/políticas. O scanner requer homologação operacional com suas bases oficiais. Não houve envio real, alteraçãoDNS ou inscriçãoMFA de usuários reais.
+
+O fechamento é local e restrito a identidade/comunicação e regressões relacionadas. A matriz das35fases conserva seus estados parciais/não implementados; esta rodada não aprova globalmente a plataforma nem produção.

@@ -1279,13 +1279,16 @@ try {
         )
       ).rows.map((x) => x.proname);
       assert.deepEqual(workerAllowed, [
+        "claim_communication",
         "claim_delivery",
         "claim_delivery",
+        "fail_communication",
         "fail_delivery",
         "finish_delivery",
         "process_deadlines",
         "prune_idle_child_telemetry",
         "record_delivery_worker",
+        "settle_communication",
         "settle_delivery",
       ]);
 
