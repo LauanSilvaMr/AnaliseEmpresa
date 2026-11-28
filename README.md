@@ -17,7 +17,7 @@ Abra `http://localhost:3000` e entre com uma conta autorizada. `npm start` ativa
 
 Para criar uma **instalação local nova**, `npm run db:up` prepara o PostgreSQL local e gera a configuração. Siga os avisos do comando e use `npm run db:bootstrap:local` com a senha inicial por entrada padrão. O bootstrap verifica a identidade do contêiner e recusa bancos com dados. Em instalações existentes, siga a estratégia de migração do guia de operação.
 
-Com o catálogo completo aplicado (065 nesta revisão) e o provedor configurado — os recibos Resend foram introduzidos na 062 —, `npm run start:with-email` inicia a aplicação e o worker juntos em homologação local. Em **Administração Avançada → APIs e integrações**, consulte o status de entrega e gerencie BrasilAPI, ViaCEP e Data Stone. [Configuração de e-mail](docs/BACKEND-EMAIL.md)
+Com o catálogo completo aplicado (078 nesta revisão) e o provedor configurado — os recibos Resend foram introduzidos na 062 —, `npm run start:with-email` inicia a aplicação e o worker juntos em homologação local. Em **Administração Avançada → APIs e integrações**, consulte o status de entrega e gerencie BrasilAPI, ViaCEP e Data Stone. [Configuração de e-mail](docs/BACKEND-EMAIL.md)
 
 ## Homologar manualmente
 

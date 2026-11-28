@@ -11,6 +11,7 @@ import {persistentDeliveryWorker} from '../server/delivery-worker.mjs';
 import {hashPassword} from '../server/password.mjs';
 import {roleActions} from '../shared/permissions.mjs';
 import {revealVerificationCode} from '../server/delivery-secrets.mjs';
+import {finishSyntheticMfa} from './mfa-fixtures.mjs';
 
 await mkdir(resolve(".local"),{recursive:true});
 const directory=await mkdtemp(resolve('.local/adtis-disposable-files-'));
@@ -116,10 +117,18 @@ try {
   await request(journeyPath+'/advance',{cookie:rootSession.cookie,method:'POST',body:{revision:5,stage:'AWAITING_DECISION',reason:'Parecer técnico encaminhado à autoridade'},expected:200});
   await request(journeyPath+'/decision',{cookie:rootSession.cookie,method:'POST',body:{revision:6,outcome:'ADMIT',reason:'Admissão institucional aprovada no teste'},expected:200});
   const converted=await request('/captacao/submissions/'+draft.id+'/convert',{cookie:rootSession.cookie,method:'POST',body:{revision:4,startup:{name:'Nova empresa sintética',city:'Fortaleza, CE',sector:'Saúde digital',documentType:'CPF',document:'52998224725'},grantManager:true,reason:'Cadastro inicial aprovado pela equipe'},expected:201});
-  assert.ok(converted.json.startupId);const identity=await request('/session',{cookie,expected:200});
+  assert.ok(converted.json.startupId);
+  // Granting GESTOR_STARTUP includes critical enterprise.collaborator.manage,
+  // invalidating the prior factor-1 session until MFA enrollment and login.
+  await request('/session',{cookie,expected:401});
+  const promotedLogin=await request('/auth/login',{method:'POST',body:{username:email,password},expected:200});
+  assert.equal(promotedLogin.json.mfaRequired,true);
+  await finishSyntheticMfa(ctx,promotedLogin,email);
+  const managerCookie=promotedLogin.response.headers.get('set-cookie').split(';')[0];
+  const identity=await request('/session',{cookie:managerCookie,expected:200});
   assert.ok(identity.json.contexts.some(c=>c.startupId===converted.json.startupId));
-  await request('/identity/context',{cookie,method:'POST',body:{type:'ENTERPRISE',startupId:converted.json.startupId},expected:200});
-  const portal=await request('/portal',{cookie,expected:200});assert.equal(portal.json.company.name,'Nova empresa sintética');
+  await request('/identity/context',{cookie:managerCookie,method:'POST',body:{type:'ENTERPRISE',startupId:converted.json.startupId},expected:200});
+  const portal=await request('/portal',{cookie:managerCookie,expected:200});assert.equal(portal.json.company.name,'Nova empresa sintética');
   assert.equal((await root.query('SELECT answers FROM captacao.submission WHERE id=$1',[draft.id])).rows[0].answers.solution,'Solução sintética com informações suficientes para avaliação humana.');
   assert.equal(accepted.json.publicationSlug,pub.slug);
  });

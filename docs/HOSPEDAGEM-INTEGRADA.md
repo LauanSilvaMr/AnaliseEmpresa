@@ -4,7 +4,7 @@ Um único processo Node.js agora entrega a interface compilada e atende todas as
 
 ## Iniciar no Debian com o banco já configurado
 
-Preserve `.env.local`, certificados e banco existentes. Esta versão exige o catálogo de migrações completo, até 065 (`065_child_opportunities.sql`). A gestão de APIs foi introduzida na 061; recibos de entrega, integração e analítica do Filho e oportunidades exigem as migrações posteriores. Consulte o procedimento de migração antes de iniciar esta versão em um banco existente.
+Preserve `.env.local`, certificados e banco existentes. Esta versão exige o catálogo de migrações completo, até 078 (`078_institutional_communications.sql`). A gestão de APIs foi introduzida na 061; recibos de entrega, integração e analítica do Filho e oportunidades exigem as migrações posteriores. Consulte o procedimento de migração antes de iniciar esta versão em um banco existente.
 
 ```sh
 npm ci

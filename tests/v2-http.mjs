@@ -9,6 +9,8 @@ target.inspect();
 process.env.NODE_ENV = "test";
 process.env.AUTH_MODE = "admin";
 process.env.ADTIS_V2_ENABLED = "true";
+// Exercise the retained capture builder only in the explicit test environment.
+process.env.ADTIS_TEST_LEGACY_NAVIGATION = "true";
 process.env.DB_HOST = "never-connect.invalid";
 process.env.DB_NAME = "never_connect";
 process.env.DB_APP_PASSWORD = randomBytes(32).toString("hex");
@@ -461,10 +463,10 @@ try {
       if (r.url().includes("/api/") && r.status() >= 400)
         console.log("BROWSER_API_ERROR", new URL(r.url()).pathname, r.status());
     });
-    await check("BROWSER_UNIFIED_SUPERADMIN_AND_BUILDER", async () => {
+    await check("BROWSER_UNIFIED_SUPERADMIN_AND_QUESTIONNAIRE_CATALOG", async () => {
       await page.goto(origin);
       await page
-        .getByRole("button", { name: "Campanhas e questionários", exact: true })
+        .getByRole("link", { name: "Captação e Questionários", exact: true })
         .click({ timeout: 10000 })
         .catch(async (e) => {
           await page.screenshot({
@@ -478,35 +480,76 @@ try {
           );
           throw e;
         });
-      await page
-        .getByRole("heading", { name: "Construtor de questionários" })
-        .waitFor();
-      await page
-        .getByRole("button", { name: "Adicionar pergunta", exact: true })
-        .click();
-      assert.equal(
-        await page.getByText("Pergunta 1", { exact: true }).count(),
-        1,
-      );
+      const catalog = page.getByRole("dialog", {
+        name: "Captação e Questionários", exact: true,
+      });
+      await catalog.getByLabel("Área", { exact: true }).selectOption("questionnaires");
+      await catalog.getByRole("status").filter({ hasText: "registro(s) visível(is)" }).waitFor();
+      // The approved shell exposes the catalog; builder mutation and versioning
+      // are exercised above through the real HTTP API, not a removed editor.
+      await catalog.getByText(form.title, { exact: true }).waitFor();
       assert.deepEqual(errors, []);
-      assert.ok(
-        (
-          await page
-            .getByRole("heading", { name: "Construtor de questionários" })
-            .locator("..")
-            .locator("..")
-            .boundingBox()
-        ).width > 900,
-      );
-      await page.setViewportSize({ width: 390, height: 844 });
-      assert.ok(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= window.innerWidth,
-        ),
-      );
+      assert.ok((await catalog.boundingBox()).width > 900);
+      for (const [width, height] of [
+        [320, 568],
+        [390, 844],
+        [768, 1024],
+        [1366, 768],
+        [1440, 900],
+        [1920, 1080],
+        [2560, 1440],
+        [3440, 1440],
+      ]) {
+        await page.setViewportSize({ width, height });
+        // Sidebar width animates over 0.25s; wait for transitions and layout to settle.
+        await page
+          .waitForFunction(
+            (expectedWidth) =>
+              window.innerWidth === expectedWidth &&
+              document.documentElement.scrollWidth <= window.innerWidth,
+            width,
+            { timeout: 3000 },
+          )
+          .catch(() => {});
+        const layout = await page.evaluate(() => ({
+          viewport: innerWidth,
+          height: innerHeight,
+          width: document.documentElement.scrollWidth,
+          overflow: [...document.querySelectorAll("body *")]
+            .map((el) => ({
+              id: el.id,
+              tag: el.tagName,
+              class: el.className?.toString().slice(0, 100),
+              left: el.getBoundingClientRect().left,
+              right: el.getBoundingClientRect().right,
+            }))
+            .filter((el) => el.right > innerWidth + 1 && el.right > el.left)
+            .slice(0, 15),
+        }));
+        if (layout.width > layout.viewport) {
+          console.log("BROWSER_VIEWPORT_OVERFLOW", JSON.stringify(layout));
+        }
+        if (width === 390) {
+          await page.screenshot({
+            path: artifactPath("ADTIS-2.0-CATALOGO-MOBILE.png"),
+            fullPage: true,
+          });
+        }
+        assert.ok(
+          layout.width <= layout.viewport,
+          `Horizontal overflow at ${width}x${height}: scrollWidth=${layout.width} > innerWidth=${layout.viewport}`,
+        );
+      }
       await page.setViewportSize({ width: 1440, height: 1000 });
+      await page.waitForFunction(
+        () =>
+          window.innerWidth === 1440 &&
+          document.documentElement.scrollWidth <= window.innerWidth,
+        null,
+        { timeout: 3000 },
+      );
       await page.screenshot({
-        path: artifactPath('ADTIS-2.0-CONSTRUTOR.png'),
+        path: artifactPath('ADTIS-2.0-CATALOGO-QUESTIONARIOS.png'),
         fullPage: true,
       });
     });
