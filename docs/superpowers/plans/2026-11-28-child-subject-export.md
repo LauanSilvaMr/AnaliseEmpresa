@@ -1,6 +1,6 @@
 # Exportação dos dados retidos do Sistema Filho
 
-Escopo autorizado: concluir 10.02 da matriz, na branch atual, sem alterar migrações aplicadas, banco existente, credenciais, DNS ou enviar mensagens reais.
+Escopo autorizado: concluir 10.02 da matriz, na branch atual, preservando migrações já aplicadas, dados e credenciais existentes, sem alterar DNS ou enviar mensagens reais. A única alteração de schema local é a nova migração 079, após backup e ensaio de restauração.
 
 O titular é autenticado pelo cookie HttpOnly existente. Recuperar a sessão exige o link de uso único ou a comprovação do e-mail existente; um e-mail ou UUID informado não autoriza exportação. O navegador não escolhe pessoa, visitantes ou cursor. A chamada ao Pai usa o protocolo V2 assinado e vincula a instância da credencial. Consentimento revogado não impede exercício de acesso aos dados.
 
