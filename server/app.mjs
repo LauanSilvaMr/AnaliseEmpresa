@@ -209,6 +209,11 @@ export function createApp({
     credentials: process.env.ADTIS_CHILD_CREDENTIALS,
     clock: now,
     save: async ({ instance, requestId, idem, payloadHash, kind, id, payload }) => {
+      if (kind === "exportacao") {
+        const { rows } = await pool.query("SELECT captacao.export_child_subject($1,$2,$3,$4,$5) data",
+          [instance, requestId, payload.id_pessoa, payload.visitantes, payload.depois]);
+        return rows[0].data;
+      }
       const { rows } = await pool.query(
         "SELECT captacao.receive_child_packet($1,$2,$3,$4,$5,$6,$7) data",
         [instance, requestId, idem, payloadHash, kind, id, payload],

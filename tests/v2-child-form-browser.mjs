@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright";
@@ -149,8 +149,48 @@ try {
   await analytics.screenshot({ path: artifactPath("analitica-sistema-filho-desktop.png"), fullPage: true, animations: "disabled" });
 
   await resumed.getByRole("button", { name: "Meus dados", exact: true }).click();
+  const blockedExport = await fetch(origin + "/api/lgpd/exportar", {
+    method: "POST", headers: { Origin: origin, "content-type": "application/json" }, body: "{}",
+  });
+  assert.equal(blockedExport.status, 403, "an unknown browser cannot export a subject");
+  const forgedExport = await resumed.evaluate(async () => {
+    const response = await fetch("/api/lgpd/exportar", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id_pessoa: "another-subject" }),
+    });
+    return response.status;
+  });
+  assert.equal(forgedExport, 422);
+  await resumed.evaluate(async () => {
+    for (let batch = 0; batch < 2; batch++) {
+      const response = await fetch("/api/eventos", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ sessao_id: crypto.randomUUID(), itens: Array.from({ length: 30 }, () => ({ tipo: "voltar", etapa: 5 })) }),
+      });
+      if (!response.ok) throw Error("synthetic telemetry rejected");
+    }
+  });
+  await waitFor(async () => {
+    const { rows } = await ctx.root.query("SELECT count(*)::int n FROM captacao.child_signal WHERE instance_id=$1", [credentials.instance]);
+    return rows[0].n >= 60;
+  }, "Extra retained telemetry did not arrive before export");
+  const downloadPromise = resumed.waitForEvent("download");
+  await resumed.getByRole("button", { name: "Exportar meus dados", exact: true }).click();
+  const download = await downloadPromise;
+  assert.equal(download.suggestedFilename(), "meus-dados-adtis.json");
+  const exportedData = JSON.parse(await readFile(await download.path(), "utf8"));
+  assert.equal(exportedData.alcance, "pai_e_filho");
+  assert.equal(exportedData.diagnostico.resultado.percentual, 100);
+  assert.equal(exportedData.pai.revisoes.length, 5);
+  assert.ok(exportedData.pai.sinais.length >= 60, "the Python client must retrieve every page");
+  assert.ok(!JSON.stringify(exportedData).includes("token_hash"));
   await resumed.getByRole("button", { name: "Revogar consentimento", exact: true }).click();
   await resumed.getByText("Registro de navegação interrompido.", { exact:true }).waitFor();
+  assert.equal((await resumed.evaluate(async () => {
+    const response = await fetch("/api/lgpd/exportar", {
+      method: "POST", headers: { "content-type": "application/json" }, body: "{}",
+    });
+    return response.status;
+  })), 200, "revocation must not remove the subject's right to export retained data");
   await resumed.reload();
   await resumed.getByRole("button", { name: "Meus dados", exact: true }).waitFor();
   assert.equal(await resumed.locator("#aceite").isChecked(), false);

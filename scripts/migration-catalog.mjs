@@ -77,5 +77,6 @@ export const migrationNames = [
   "076_identity_continuity",
   "077_mailbox_request",
   "078_institutional_communications",
+  "079_child_subject_export",
 ];
 export const latestMigration = migrationNames.length;

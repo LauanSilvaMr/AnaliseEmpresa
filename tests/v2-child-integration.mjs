@@ -7,18 +7,20 @@ const instance = "homologacao";
 const keyId = "ativa";
 const key = randomBytes(32).toString("hex");
 const secret = randomBytes(32).toString("hex");
-process.env.ADTIS_CHILD_CREDENTIALS = JSON.stringify([{ instance, keyId, apiKey: key, secret }]);
+const alternate = { instance: "another-instance", keyId, apiKey: randomBytes(32).toString("hex"), secret: randomBytes(32).toString("hex") };
+process.env.ADTIS_CHILD_CREDENTIALS = JSON.stringify([{ instance, keyId, apiKey: key, secret }, alternate]);
 const ctx = await testRuntime(process.argv[2], {}, { realtime: true });
 
-async function send(method, path, content, { idempotencyKey = randomUUID(), requestId = randomUUID() } = {}) {
+async function send(method, path, content, { idempotencyKey = randomUUID(), requestId = randomUUID(), connection = { instance, keyId, apiKey: key, secret } } = {}) {
   const timestamp = String(Math.floor(Date.now() / 1000));
   const body = JSON.stringify(content);
-  const prefix = ["ADTIS-CHILD-V2", instance, keyId, method, path, timestamp, requestId, idempotencyKey, ""].join("\n");
-  const signature = createHmac("sha256", Buffer.from(secret, "hex")).update(prefix).update(body).digest("hex");
+  const signingInstance = connection.instance;
+  const prefix = ["ADTIS-CHILD-V2", signingInstance, connection.keyId, method, path, timestamp, requestId, idempotencyKey, ""].join("\n");
+  const signature = createHmac("sha256", Buffer.from(connection.secret, "hex")).update(prefix).update(body).digest("hex");
   const response = await fetch(ctx.origin + path, {
     method, body, headers: {
-      "content-type": "application/json", "x-child-instance": instance, "x-key-id": keyId,
-      "x-api-key": key, "x-timestamp": timestamp, "x-request-id": requestId,
+      "content-type": "application/json", "x-child-instance": connection.instance, "x-key-id": connection.keyId,
+      "x-api-key": connection.apiKey, "x-timestamp": timestamp, "x-request-id": requestId,
       "idempotency-key": idempotencyKey, "x-signature": signature, "x-adtis-protocol": "2",
     },
   });
@@ -130,12 +132,47 @@ try {
   assert.equal((await send("POST", "/v1/sessoes", batch([sessionSummary]))).status, 200);
   assert.equal((await send("POST", "/v1/sessoes", batch([sessionSummary]))).body.applied, false);
   assert.equal((await send("POST", "/v1/sessoes", batch([{ ...sessionSummary, ativo_seg: 0 }]))).status, 409);
+  // A signed instance may export its own subject; other people/instances stay isolated.
+  const exportPath = "/v1/titular/exportar";
+  const exportInput = { id_pessoa: person, visitantes: [visitor], depois: "" };
+  const firstExport = await send("POST", exportPath, exportInput);
+  assert.equal(firstExport.status, 200, "subject export route must exist");
+  assert.equal(firstExport.body.itens.filter(r => r.secao === "revisoes").length, 2);
+  assert.equal(firstExport.body.itens.filter(r => r.secao === "sinais").length, 2);
+  assert.equal((await send("POST", exportPath, { ...exportInput, id_pessoa: randomUUID() })).body.itens.length, 0,
+    "a supplied visitor already owned by another subject must not confer access");
+  assert.equal((await send("POST", exportPath, exportInput, { connection: alternate })).body.itens.length, 0,
+    "another valid integration credential cannot read this instance's subject");
+  const exportAttempt = randomUUID();
+  assert.equal((await send("POST", exportPath, exportInput, { requestId: exportAttempt })).status, 200);
+  assert.equal((await send("POST", exportPath, exportInput, { requestId: exportAttempt })).status, 409);
+  assert.equal((await send("POST", exportPath, { ...exportInput, depois: 10 })).status, 422);
+  const originalHeaders = await fetch(ctx.origin + exportPath, { method: "POST", body: "{}" });
+  assert.equal(originalHeaders.status, 401);
+
   const score = await ctx.root.query(
     "SELECT resultado->>'percentual' AS score FROM captacao.child_diagnostic WHERE person_id=$1", [person],
   );
   assert.equal(score.rows[0].score, "100");
   assert.equal((await ctx.root.query("SELECT count(*)::int AS n FROM captacao.child_diagnostic_revision")).rows[0].n, 2);
   assert.equal((await ctx.root.query("SELECT count(*)::int AS n FROM captacao.child_signal")).rows[0].n, 2);
+  const extraEvents = Array.from({ length: 55 }, () => ({ ...item, item_id: randomUUID(), tipo: "voltar" }));
+  assert.equal((await send("POST", "/v1/eventos", batch(extraEvents))).status, 200);
+  let after = "", exportedRecords = [];
+  do {
+    const page = await send("POST", exportPath, { ...exportInput, depois: after });
+    assert.equal(page.status, 200);
+    assert.ok(page.body.itens.length <= 50);
+    exportedRecords.push(...page.body.itens);
+    after = page.body.proxima;
+  } while (after);
+  assert.equal(exportedRecords.filter(r => r.secao === "sinais").length, 57);
+  assert.equal(new Set(exportedRecords.map(r => r.chave)).size, exportedRecords.length);
+  assert.ok(!JSON.stringify(exportedRecords).includes("payload_hash"));
+  for (const role of ["app_auth", "app_worker"]) {
+    const rights = await ctx.root.query("SELECT has_function_privilege($1,'captacao.export_child_subject(text,uuid,uuid,uuid[],text)','EXECUTE') allowed", [role]);
+    assert.equal(rights.rows[0].allowed, false);
+  }
   const entry = { ...item, item_id: randomUUID(), tipo: "entrada", etapa: 1, valor: {
     dispositivo: "computador", origem: "portal", campanha: "teste",
   } };
@@ -240,6 +277,7 @@ try {
   const requestedAt = new Date(Date.now() - 35 * 86400_000).toISOString();
   assert.equal((await send("DELETE", diagnosticPath, { id_pessoa: person, em: requestedAt })).status, 200);
   assert.equal((await send("PUT", diagnosticPath, complete)).status, 410);
+  assert.equal((await send("POST", exportPath, exportInput)).status, 410);
   assert.equal((await send("POST", "/v1/eventos", batch([{ ...event, item_id: randomUUID() }]))).status, 200);
   for (const table of ["child_diagnostic", "child_diagnostic_revision", "child_signal", "child_session", "child_opportunity", "child_opportunity_event"]) {
     assert.equal((await ctx.root.query("SELECT count(*)::int AS n FROM captacao." + table)).rows[0].n, 0);

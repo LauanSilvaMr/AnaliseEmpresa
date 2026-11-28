@@ -287,3 +287,31 @@ Decisões de escopo: preservar a branch e interface aprovadas implica serializar
 LeituraResend em28/11/2026: adtis.com.br=not_started e0webhooks. Preflight local: parâmetros do transporte configurados, conexão/permissõesapp_worker/TLS aprovadas, RESEND_WEBHOOK_SECRET ausente. Faltam autorização/acessoDNS, URLHTTPS institucional, segredo do webhook e destinatário@adtis.org.br autorizado para comprovar envio/recebimento; provedor e responsável pelo provisionamento real das caixas; adesãoMFA dos titulares e governança dos termos/políticas. O scanner requer homologação operacional com suas bases oficiais. Não houve envio real, alteraçãoDNS ou inscriçãoMFA de usuários reais.
 
 O fechamento é local e restrito a identidade/comunicação e regressões relacionadas. A matriz das35fases conserva seus estados parciais/não implementados; esta rodada não aprova globalmente a plataforma nem produção.
+
+
+## Avanço 18 — exportação integral dos dados retidos pelo titular
+
+A lacuna 10.02 foi implementada. **Meus dados → Exportar meus dados** agora reúne o diagnóstico, rascunhos, resumos e cargas pendentes do Filho com as revisões, catálogos, consentimentos, sessões e sinais detalhados ainda retidos no Pai. A migração nova `079_child_subject_export.sql` acrescenta uma função privada, concedida apenas a `app_api`, sem abrir leitura das tabelas para os papéis técnicos. Migrações anteriores permanecem intactas.
+
+A pessoa e os visitantes são resolvidos pela sessão HttpOnly no serviço Filho, não por UUID/e-mail escolhido no navegador. Cada página do Pai usa assinatura V2 e novo request UUID; a instância vem da credencial autenticada. Visitante já vinculado a outro titular não dá acesso aos seus registros. A sessão é revalidada após a coleta; revogar consentimento não bloqueia o acesso aos dados retidos. Exclusão/expiração invalidam o acesso. O download só começa após todas as páginas terem sido recebidas; falha do Pai produz erro explícito. Sem integração, o arquivo declara o alcance local.
+
+Limites declarados no guia: páginas de 50 registros, resposta de até 8 MiB, arquivo de até 32 MiB, até 100 páginas/30 segundos (mais a chamada em andamento), até 200 navegadores comprovados. Excesso exige atendimento; não há truncamento silencioso. A exportação registra intervalo de geração e não promete snapshot transacional distribuído. Não reconstrói registros eliminados pela retenção, nem inclui material de autenticação ou registros administrativos de terceiros.
+
+### Evidências de verificação
+
+- RED Python: payloads pendentes ausentes e exportação composta inexistente. RED PostgreSQL: nova rota retornava404 (`run-2026-11-28T12-26-09.332Z-e92f4712`), sem falha ocultada.
+- GREEN: 339/339 testes Node e 11/11 testes Python. Isolamento entre titulares, retomada, revogação, sessão expirada durante coleta, exclusão e falha do Pai exercitados.
+- `run-2026-11-28T12-28-23.606Z-b824ee40`: integração PostgreSQL18, exportação de57sinais em mais de uma página sem perda/duplicação, replay409, assinatura ausente401, outra instância/titular sem dados, exclusão410, grants e restore existentes aprovados.
+- `run-2026-11-28T12-35-36.202Z-e6431827`: Chromium desktop/mobile, download JSON pelo serviço Python com mais de60sinais do Pai, rejeição de seleção forjada e de navegador sem cookie, acesso após revogação e exclusão sincronizada aprovados. Build de10páginas/71scripts aprovado.
+- Instaladores equivalentes Node/psql em PostgreSQL16 (`run-2026-11-28T12-34-44.591Z-3dfe2d92`) e18 (`run-2026-11-28T12-34-44.597Z-3768d434`); 2549/3250objetos. Todas as quatro execuções finais têm comandos PASS e `disposed=true`, sem rede, porta publicada ou volume persistente.
+- Revisão independente final do diff e da migração079: nenhum achado crítico, importante ou menor; nenhum comportamento deixado de julgar no escopo. O revisor não executou os testes.
+
+### Banco e execução locais
+
+Backup privado de28/11/2026às12:36UTC em `.local/adtis-id-audit/local-db-upgrade-2026-11-28T12-36-16.692Z`, seguido de restauração em PostgreSQL16 novo/descartável e ensaio078→079. Aplicação local concluída às12:37UTC:112tabelas e251linhas existentes comparadas e preservadas, assim como senhas dos papéis, `.env.local`, certificados e arquivos protegidos. Contêiner/volume/porta55434 mantidos. Servidor institucional iniciado em http://localhost:3000, bind127.0.0.1, sem worker de envio.
+
+### O que continua pendente
+
+Resend consultado somente em leitura: `adtis.com.br` permanece `not_started`, sem comprovação de envio real. Homologação externa ainda depende de DNS autorizado, origemHTTPS, webhook/segredo, destinatário institucional autorizado e administração das caixas. Nenhuma mensagem real, DNS ou MFA de titular foi alterado.
+
+A matriz global continua parcial. Entre os módulos ainda não implementados estão cenários reutilizáveis persistidos, snapshots temporais do gêmeo digital, grafos autorizados, agregados territoriais avançados, previsões responsáveis e IA fundamentada opcional. Esta entrega conclui o código da exportação10.02 e sua validação local; não declara as35fases concluídas.

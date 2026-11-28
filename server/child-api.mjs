@@ -43,6 +43,7 @@ function credentialMap(raw) {
 function route(method, pathname) {
   const [, namespace, resource, id, extra] = pathname.split("/");
   if (namespace !== "v1" || extra !== undefined) return null;
+  if (method === "POST" && resource === "titular" && id === "exportar") return { kind: "exportacao", id: null };
   if (resource === "diagnosticos" && childUuid.test(id ?? "")) {
     if (method === "PUT") return { kind: "diagnostico", id };
     if (method === "DELETE") return { kind: "exclusao", id };

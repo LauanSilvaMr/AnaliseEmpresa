@@ -115,6 +115,60 @@ class ChildStoreTest(unittest.TestCase):
                                     "dados": profile(email)}, cookie) as response:
             self.assertEqual(json.load(response)["etapa_concluida"], 1)
 
+    def test_export_contains_pending_payloads_without_authentication_material(self):
+        cookie = self.session()
+        other = self.session()
+        self.store.complete(cookie, 1, FORM_VERSION, 0, profile())
+        self.store.complete(other, 1, FORM_VERSION, 0, {**profile(), "organizacao": "Outro titular"})
+        self.store.events(cookie, str(uuid.uuid4()), [{"tipo": "entrada", "etapa": 1}])
+        self.store.issue_resume(cookie)
+        self.store.request_code(cookie, "private@example.invalid")
+        data = self.store.export(cookie)
+        self.assertEqual(len(data["pendencias_sincronizacao"]), 2)
+        encoded = json.dumps(data)
+        self.assertIn('entrada', encoded)
+        self.assertNotIn('Outro titular', encoded)
+        for secret in ('token_hash', 'verifier', 'private@example.invalid', cookie, 'lease_token'):
+            self.assertNotIn(secret, encoded)
+
+    def test_integral_export_uses_owned_subject_and_rejects_parent_failure(self):
+        cookie = self.session()
+        self.store.complete(cookie, 1, FORM_VERSION, 0, profile())
+        class Unavailable:
+            def export_subject(self, person, visitors):
+                raise OSError("synthetic outage")
+        with self.assertRaises(ChildError) as error:
+            self.store.export(cookie, Unavailable())
+        self.assertEqual(error.exception.code, "EXPORT_UNAVAILABLE")
+        self.assertEqual(self.store.state(cookie)["versao"], 1)
+
+    def test_export_revalidates_the_session_after_reading_the_parent(self):
+        cookie = self.session()
+        self.store.complete(cookie, 1, FORM_VERSION, 0, profile())
+        store = self.store
+        class SessionExpired:
+            def export_subject(self, person, visitors):
+                store.db.execute("UPDATE browsers SET expires=0")
+                return {"sinais": []}
+        with self.assertRaises(ChildError) as error:
+            self.store.export(cookie, SessionExpired())
+        self.assertEqual(error.exception.status, 403)
+
+    def test_export_from_resumed_browser_excludes_unrelated_draft_and_works_after_revocation(self):
+        first, other = self.session(), self.session()
+        self.store.complete(first, 1, FORM_VERSION, 0, profile())
+        self.store.save_draft(other, {"perfil": {"organizacao": "Rascunho de outro titular"}})
+        resumed = self.session()
+        self.store.resume(resumed, self.store.issue_resume(first))
+        self.store.revoke(resumed, str(uuid.uuid4()), 1)
+        data = self.store.export(resumed)
+        self.assertEqual(data["diagnostico"]["versao"], 1)
+        self.assertEqual(len(data["navegadores"]), 2)
+        self.assertNotIn("Rascunho de outro titular", json.dumps(data))
+        self.store.delete(first)
+        with self.assertRaises(ChildError):
+            self.store.export(resumed)
+
     def test_restart_preserves_progress_and_clears_successful_delivery_bodies(self):
         cookie = self.session()
         self.store.complete(cookie, 1, FORM_VERSION, 0, profile())

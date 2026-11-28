@@ -2,11 +2,11 @@
 
 O formulário de diagnóstico permanece em uma aplicação independente. O serviço Python envia pacotes ao ADTIS 2.0, que persiste o catálogo, os diagnósticos, as revisões e as séries de telemetria no PostgreSQL. O receptor está disponível a partir da migração 063. O resultado do formulário usa o seu catálogo e sua escala próprios. Avaliações oficiais e publicações DISEC seguem o fluxo institucional existente.
 
-O contrato HTTP está no [OpenAPI do Sistema Filho](openapi-child.json). O pacote Python [pai_client.py](../integrations/adtis-child/pai_client.py) implementa o protocolo de transporte. O teste descartável exerce a comunicação do formulário com as seis rotas do receptor. O [guia do serviço externo](../integrations/adtis-child/README.md) descreve a execução e a atualização do Filho.
+O contrato HTTP está no [OpenAPI do Sistema Filho](openapi-child.json). O pacote Python [pai_client.py](../integrations/adtis-child/pai_client.py) implementa o protocolo de transporte. O teste descartável exerce a comunicação do formulário com as rotas de ingestão e exportação do receptor. O [guia do serviço externo](../integrations/adtis-child/README.md) descreve a execução e a atualização do Filho.
 
 ## Configurar o receptor e migrar o emissor
 
-1. Aplique o catálogo completo de migrações com o instalador Node ou psql (até 065 nesta revisão) e use o endpoint HTTPS do ADTIS para o origin do Pai. A migração 063 introduziu o receptor, a 064 a analítica e a 065 as oportunidades; não interrompa a instalação atual na 063.
+1. Aplique o catálogo completo de migrações com o instalador Node ou psql (até 079 nesta revisão) e use o endpoint HTTPS do ADTIS para o origin do Pai. A migração 063 introduziu o receptor, a 064 a analítica e a 065 as oportunidades; a 079 acrescenta a exportação individual dos dados retidos; não interrompa a instalação atual na 063.
 2. Gere uma chave de API e um segredo HMAC independentes para cada instância. Configure no processo HTTP `ADTIS_CHILD_CREDENTIALS`, um array JSON. Cada item tem `instance` e `keyId` de até 40 caracteres minúsculos alfanuméricos, hífen ou sublinhado, `apiKey` de 43 a 128 caracteres alfanuméricos, hífen ou sublinhado, e `secret` com 64 caracteres hexadecimais minúsculos.
 3. Configure o cliente Python com a mesma origem, instância, identificador e par de credenciais. O cliente mantém a validação do certificado, aceita HTTP apenas em loopback e recusa redirecionamentos.
 4. Publique o catálogo antes dos diagnósticos. Salve cada pacote normalizado e sua chave de idempotência na fila e mantenha os mesmos bytes lógicos em cada tentativa. A cada tentativa o cliente gera um identificador de requisição e uma assinatura novos.
@@ -66,3 +66,13 @@ Um diagnóstico concluído cria uma oportunidade. As prioridades iniciais seguem
 No perfil do diagnóstico, a equipe autorizada pode registrar responsável, interesse, canal de contato, prazo e próxima ação. A oportunidade avança de identificada para triagem, contato, análise e conversão. O descarte exige justificativa e pode ser reaberto em triagem. Encaminhamentos registram autor, data, revisão e motivo. O painel e o CSV respeitam os filtros de estado e responsável.
 
 A conversão vincula uma empresa existente e usa a operação de oportunidades do Acompanhamento 360. O vínculo exige permissão para gerenciar a empresa. Se a empresa ainda não existe, use o cadastro empresarial vigente e selecione o registro depois da criação autorizada. A operação registra a revisão do diagnóstico como origem. Contas empresariais e publicações DISEC seguem suas jornadas de aprovação.
+
+## Exportação pelo titular — migração 079
+
+O botão existente **Meus dados → Exportar meus dados** chama `POST /api/lgpd/exportar` com `{}` e a sessão HttpOnly do Filho. Campos de seleção de pessoa são rejeitados. O serviço resolve a pessoa e seus navegadores no SQLite privado e chama `POST /v1/titular/exportar` pelo protocolo V2. Cada página exige assinatura nova e request UUID novo; a chave de API/HMAC permanece exclusivamente no serviço.
+
+O corpo assinado contém `id_pessoa` (UUID resolvido no servidor), `visitantes` (até 200 UUIDs comprovados pelo armazenamento local) e `depois` (vazio na primeira página, depois `proxima`). O Pai limita o escopo à instância autenticada. Um visitante fornecido que já pertence a outro titular não confere acesso. Visitantes ainda anônimos podem ser incluídos apenas por essa comprovação do serviço. Eventos sem qualquer identificador não são atribuídos retroativamente ao titular.
+
+A resposta tem `itens` de até 50 registros `{secao,chave,dados}` e `proxima` (string ou null). Seções: `diagnostico`, `revisoes`, `catalogos`, `visitantes`, `sessoes`, `sinais`. A chave tem ordem ASCII estável. O cliente coleta todas as páginas; indisponibilidade, limite de volume, exclusão no Pai ou mudança/expiração da sessão interrompem a entrega. O arquivo inclui também os dados locais ainda não sincronizados, identificando as pendências separadamente, sem expor chaves de idempotência nem material de autenticação.
+
+As janelas de retenção existentes continuam válidas. Leia os [limites de recursos e alcance](../integrations/adtis-child/README.md#limites-da-exportação). A exportação dos dados coletados pelo formulário não é uma exportação das notas internas da equipe, das credenciais ou dos dados comerciais de outras empresas.

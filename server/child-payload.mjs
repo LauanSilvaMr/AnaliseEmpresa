@@ -255,6 +255,13 @@ function signal(item, now, kind) {
 
 export function childPayload(kind, id, body, now) {
   requireInput(object(body), "Envie um objeto JSON.");
+  if (kind === "exportacao") {
+    requireInput(uuid(body.id_pessoa) && Array.isArray(body.visitantes) && body.visitantes.length <= 200 &&
+      body.visitantes.every(uuid) && new Set(body.visitantes).size === body.visitantes.length &&
+      typeof body.depois === "string" && body.depois.length <= 100 && /^[a-zA-Z0-9:._-]*$/.test(body.depois),
+      "Identificação de exportação inválida.");
+    return { id_pessoa: body.id_pessoa, visitantes: body.visitantes, depois: body.depois };
+  }
   if (kind === "formulario") return catalog(body, id);
   if (kind === "diagnostico") return diagnostic(body, id, now);
   if (kind === "exclusao") {

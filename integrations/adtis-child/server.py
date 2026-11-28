@@ -47,7 +47,7 @@ def mailer_from_environment(env):
     return send
 
 
-def create_server(host, port, origin, store, mailer=None, admin_token=None):
+def create_server(host, port, origin, store, mailer=None, admin_token=None, parent=None):
     parsed_origin = urlsplit(origin)
     if (
         not parsed_origin.hostname or parsed_origin.username is not None or parsed_origin.password is not None
@@ -228,7 +228,9 @@ def create_server(host, port, origin, store, mailer=None, admin_token=None):
             elif path == "/api/presenca":
                 store.presence(token, data.get("sessao_id"), data.get("ticks"), data.get("perguntas"))
             elif path == "/api/lgpd/exportar":
-                return self.output(store.export(token), attachment=True)
+                if data:
+                    raise ChildError(422, "INVALID_EXPORT", "A exportação utiliza somente sua sessão atual.")
+                return self.output(store.export(token, parent), attachment=True)
             elif path == "/api/lgpd/excluir":
                 store.delete(token)
                 return self.output({"ok": True}, cookie="")
@@ -279,7 +281,7 @@ def main():
         raise ValueError("Configure FILHO_CHALLENGE_KEY com 64 caracteres hexadecimais.")
     store = ChildStore(path, bytes.fromhex(key))
     stopped = threading.Event()
-    server = create_server(env.get("FILHO_HOST", "127.0.0.1"), port, origin, store, mailer, env.get("FILHO_ADMIN_TOKEN"))
+    server = create_server(env.get("FILHO_HOST", "127.0.0.1"), port, origin, store, mailer, env.get("FILHO_ADMIN_TOKEN"), client)
     worker = threading.Thread(target=work, args=(store, client, stopped), daemon=True)
     worker.start()
     print("FILHO_READY " + server.origin, flush=True)

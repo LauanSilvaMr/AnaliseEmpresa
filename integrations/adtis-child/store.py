@@ -1,5 +1,6 @@
 """SQLite storage for the external form and its transactional outbox."""
 import hashlib
+import http.client
 import hmac
 import json
 import re
@@ -462,11 +463,19 @@ class ChildStore:
             self.enqueue("POST", "/v1/eventos", {"origem": "filho", "itens": [event]}, "revoke",
                          row["person_id"], row["visitor_id"])
 
-    def export(self, token):
-        with self._lock:
+    def export(self, token, parent=None):
+        started = stamp()
+        with self.transaction():
             row = self.browser(token, consent=False)
+            person = row["person_id"]
+            proven_visitors = [v["visitor_id"] for v in self.db.execute(
+                "SELECT visitor_id FROM browsers WHERE person_id=? ORDER BY visitor_id", (person,))]
+            if len(proven_visitors) > 200:
+                raise ChildError(413, "EXPORT_TOO_LARGE", "Solicite atendimento para exportar este volume de dados.")
             visitors = self.db.execute("SELECT consented_at,revoked_at,draft FROM browsers WHERE person_id=?", (row["person_id"],))
-            return {
+            result = {
+                "formato": "adtis-titular-v1", "inicio_em": started,
+                "alcance": "pai_e_filho" if parent is not None else "somente_filho_sem_integracao",
                 "diagnostico": self.snapshot(row),
                 "navegadores": [
                     {"consentimento_em": v["consented_at"], "revogacao_em": v["revoked_at"],
@@ -476,7 +485,28 @@ class ChildStore:
                 "sessoes": [json.loads(s["summary"]) for s in self.db.execute("""
                   SELECT s.summary FROM sessions s JOIN browsers b ON b.visitor_id=s.visitor_id WHERE b.person_id=?
                 """, (row["person_id"],))],
+                "pendencias_sincronizacao": [
+                    {"tipo": p["kind"], "estado": p["state"], "dados": json.loads(p["body"])}
+                    for p in self.db.execute("""
+                      SELECT kind,state,body FROM outbox WHERE body IS NOT NULL AND kind IN ('progress','telemetry','summary','revoke')
+                        AND (person_id=? OR visitor_id IN (SELECT visitor_id FROM browsers WHERE person_id=?))
+                      ORDER BY created,idempotency_key
+                    """, (person, person))
+                ],
             }
+        if parent is not None:
+            try:
+                result["pai"] = parent.export_subject(person, proven_visitors)
+            except (OSError, ValueError, http.client.HTTPException):
+                raise ChildError(503, "EXPORT_UNAVAILABLE", "Não foi possível reunir todos os dados. Tente novamente ou solicite atendimento.") from None
+        with self._lock:
+            current = self.browser(token, consent=False)
+            if current["person_id"] != person:
+                raise ChildError(409, "EXPORT_SESSION_CHANGED", "Sua sessão mudou. Solicite a exportação novamente.")
+        result["concluido_em"] = stamp()
+        if len(encode(result).encode("utf-8")) > 32 * 1024 * 1024:
+            raise ChildError(413, "EXPORT_TOO_LARGE", "Solicite atendimento para exportar este volume de dados.")
+        return result
 
     def erase(self, person):
         visitors = [v["visitor_id"] for v in self.db.execute("SELECT visitor_id FROM browsers WHERE person_id=?", (person,))]

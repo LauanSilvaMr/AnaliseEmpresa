@@ -48,6 +48,7 @@ class PaiClient:
             (method in {"PUT", "DELETE"} and _DIAGNOSTIC.fullmatch(path))
             or (method == "PUT" and _FORM.fullmatch(path))
             or (method == "POST" and path in _BATCHES)
+            or (method == "POST" and path == "/v1/titular/exportar")
         )
         if not allowed or not _IDEMPOTENCY.fullmatch(idempotency_key):
             raise ValueError("Rota ou chave de idempotência inválida.")
@@ -73,8 +74,39 @@ class PaiClient:
             "Idempotency-Key": idempotency_key,
             "X-Signature": signature.hexdigest(),
         })
+        limit = 8 * 1024 * 1024 if path == "/v1/titular/exportar" else 16 * 1024
         with self._opener.open(request, timeout=self._timeout) as response:
-            received = response.read(16 * 1024 + 1)
-        if len(received) > 16 * 1024:
+            received = response.read(limit + 1)
+        if len(received) > limit:
             raise ValueError("Resposta do Pai acima do limite.")
         return json.loads(received)
+
+    def export_subject(self, person, visitors):
+        """Read retained subject data, never return a truncated successful export."""
+        result = {section: [] for section in ("diagnostico", "revisoes", "catalogos", "visitantes", "sessoes", "sinais")}
+        cursor, size, deadline = "", 0, time.monotonic() + 30
+        for _ in range(100):
+            if time.monotonic() > deadline:
+                raise ValueError("Tempo de exportação excedido.")
+            page = self.send("POST", "/v1/titular/exportar",
+                             {"id_pessoa": person, "visitantes": visitors, "depois": cursor}, str(uuid.uuid4()))
+            if not isinstance(page, dict) or not isinstance(page.get("itens"), list) or len(page["itens"]) > 50:
+                raise ValueError("Resposta de exportação inválida.")
+            size += len(json.dumps(page, ensure_ascii=False).encode("utf-8"))
+            if size > 32 * 1024 * 1024:
+                raise ValueError("Exportação acima do limite.")
+            previous = cursor
+            for item in page["itens"]:
+                if (not isinstance(item, dict) or item.get("secao") not in result
+                        or not isinstance(item.get("chave"), str) or item["chave"] <= previous
+                        or not isinstance(item.get("dados"), dict)):
+                    raise ValueError("Página de exportação inválida.")
+                previous = item["chave"]
+                result[item["secao"]].append(item["dados"])
+            following = page.get("proxima")
+            if following is None:
+                return result
+            if not page["itens"] or following != previous or following <= cursor:
+                raise ValueError("Cursor de exportação inválido.")
+            cursor = following
+        raise ValueError("Exportação acima do limite de páginas.")

@@ -374,12 +374,16 @@
       feedback.textContent = "Link copiado. Ele pode ser usado uma vez, em até 24 horas.";
     }
     async function download() {
+      feedback.textContent = "Reunindo seus dados. Aguarde a conclusão para baixar o arquivo.";
       const data = await request("/lgpd/exportar", {});
       const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
       const a = document.createElement("a");
       a.href = url;
       a.download = "meus-dados-adtis.json";
       a.click();
+      feedback.textContent = data.alcance === "pai_e_filho"
+        ? "Arquivo gerado com os dados retidos no formulário e no sistema institucional."
+        : "Arquivo gerado com os dados locais. Este formulário está sem integração com o sistema institucional.";
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
     const handle = (operation) => () => void operation().catch((error) => { feedback.textContent = error.message; });
