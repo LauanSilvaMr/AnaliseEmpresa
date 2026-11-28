@@ -1,5 +1,6 @@
+import { transactionalMessage } from '../communication-message.mjs';
 /** Explicitly selected Brevo transactional HTTPS transport; no external calls in tests. */
-import { email, emailBrand, verificationMessage } from './email-message.mjs';
+import { email, emailBrand } from './email-message.mjs';
 import { providerHttpError, providerNetworkError } from '../delivery-diagnostics.mjs';
 export function brevoIdempotencyKey(dedupe){
  if(typeof dedupe!=='string'||!/^[a-f0-9]{64}$/.test(dedupe))throw Error('INVALID_VERIFICATION_EMAIL');
@@ -10,8 +11,8 @@ export function createBrevoTransport({apiKey,fromEmail,fetchImpl=globalThis.fetc
  if(!email(fromEmail))throw Error('BREVO_FROM_REQUIRED');
  if(typeof fetchImpl!=='function')throw Error('BREVO_FETCH_REQUIRED');
  if(!Number.isInteger(timeoutMs)||timeoutMs<1000||timeoutMs>60000)throw Error('BREVO_TIMEOUT_INVALID');
- return async function sendVerificationMail({to,subject,url,dedupe,code}){
-  const {text,html}=verificationMessage({to,subject,url,dedupe,code}),idempotencyKey=brevoIdempotencyKey(dedupe);
+ return async function sendVerificationMail({to,subject,url,dedupe,code,communication}){
+  const {text,html}=transactionalMessage({to,subject,url,dedupe,code,communication}),idempotencyKey=brevoIdempotencyKey(dedupe);
   const payload={sender:{name:emailBrand,email:fromEmail},to:[{email:to}],subject,htmlContent:html,textContent:text,headers:{idempotencyKey}};
   let response;
   try{response=await fetchImpl('https://api.brevo.com/v3/smtp/email',{

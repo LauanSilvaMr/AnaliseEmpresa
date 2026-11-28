@@ -91,6 +91,12 @@ try {
     "INSERT INTO adtis.admin_session(token_hash,user_id,expires_at) VALUES($1,'lsnADMIN',now()+interval '15 minutes')",
     [digest],
   );
+  // This direct session is an authenticated authorization fixture, matching
+  // testRuntime's MFA-aware session helper rather than bypassing the v2 policy.
+  await root.query(
+    "INSERT INTO identity.session_security(token_hash,active_context,recent_auth_at,password_verified_at,factor_level,mfa_verified_at) VALUES($1,'INTERNAL',now(),now(),CASE WHEN identity.mfa_needed('lsnADMIN') THEN 2 ELSE 1 END,CASE WHEN identity.mfa_needed('lsnADMIN') THEN now() END)",
+    [digest],
+  );
   cookie = "adtis_session=" + token;
   await check("SESSION_HTTP", async () => {
     const { r, json } = await req("/session");
@@ -187,7 +193,7 @@ try {
     ).rows[0].id;
     const secret = accessSecret("INVITE", process.env.ADTIS_DELIVERY_KEY),
       code = emailVerificationCode(),
-      login = "synthetic-" + randomUUID() + "@example.invalid";
+      login = "synthetic." + randomUUID().replaceAll("-", "") + "@adtis.org.br";
     const company = (
       await root.query(
         "SELECT id FROM adtis.startup WHERE archived_at IS NULL LIMIT 1",
@@ -244,6 +250,7 @@ try {
     const accept = await req("/identity/accept", "POST", {
       token: secret.token,
       password,
+      passwordConfirmation: password,
       name: "Synthetic Manager",
     });
     assert.equal(accept.r.status, 201, JSON.stringify(accept.json));

@@ -155,7 +155,10 @@ test("SMTP uses the authorized address in the envelope and SICE_WORKSPACE in the
     await send({...details,subject:"Convite SICE_WORKSPACE"});
     assert.ok(envelope.includes("MAIL FROM:<acesso@example.com>"));
     assert.ok(body.includes("From: SICE_WORKSPACE <acesso@example.com>"));
-    assert.ok(body.includes("SICE_WORKSPACE — acesso seguro"));
+    const parts=body.join("\r\n").split("Content-Transfer-Encoding: base64\r\n\r\n").slice(1).map(value=>Buffer.from(value.split("\r\n--")[0].replaceAll("\r\n",""),"base64").toString("utf8"));
+    assert.equal(parts.length,2);
+    assert.ok(parts[0].includes("SICE_WORKSPACE — acesso seguro"));
+    assert.match(parts[1],/lang="pt-BR"/);
   } finally {
     await new Promise(resolve => server.close(resolve));
   }

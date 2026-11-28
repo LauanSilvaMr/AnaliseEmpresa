@@ -1,9 +1,10 @@
+import { transactionalMessage } from '../communication-message.mjs';
 /**
  * Real, server-side Resend email transport.
  * No SDK, client-side credentials, logging of codes/tokens, or frontend dependency.
  * The worker controls queueing, leases, retries and secure-code unsealing.
  */
-import { emailBrand, senderAddress, verificationMessage } from './email-message.mjs';
+import { emailBrand, senderAddress } from './email-message.mjs';
 import { providerHttpError, providerNetworkError } from '../delivery-diagnostics.mjs';
 
 export function createResendTransport({
@@ -20,8 +21,8 @@ export function createResendTransport({
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 60000)
     throw Error('RESEND_TIMEOUT_INVALID');
 
-  return async function sendVerificationMail({ to, subject, url, dedupe, code }) {
-    const {text,html}=verificationMessage({to,subject,url,dedupe,code});
+  return async function sendVerificationMail({ to, subject, url, dedupe, code, communication }) {
+    const {text,html}=transactionalMessage({to,subject,url,dedupe,code,communication});
     const payload = {
       from: emailBrand + ' <' + address + '>', to: [to], subject, text, html,
       tags: [{ name: 'adtis_transactional', value: '1' }],

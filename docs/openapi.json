@@ -2387,7 +2387,7 @@
     "/identity/registration/complement": {
       "post": {
         "summary": "Consultar os próprios complementos",
-        "description": "Requer a mesma prova integral de acompanhamento. Retorna state, revision cadastral, expiresAt, canReply e items(id,message,requestedAt,response,respondedAt,cancelledAt). Até dez rodadas; sem autor, justificativas internas ou segredos. Validade original de48h, sem renovação.",
+        "description": "Requer a mesma prova integral de acompanhamento. Retorna state, revision cadastral, expiresAt, canReply e items(id,message,requestedAt,response,respondedAt,cancelledAt). Até dez rodadas; sem autor, justificativas internas ou segredos. Aceita a continuação original válida ou um grant separado de48h obtido por nova prova OTP em tracking/renew.",
         "requestBody": {
           "required": true,
           "content": {
@@ -2611,6 +2611,922 @@
           }
         }
       ]
+    },
+    "/identity/registration/tracking/renew": {
+      "post": {
+        "summary": "Renovar acompanhamento por nova prova",
+        "description": "OTP próprio de8dígitos por10min,5tentativas,60s entre envios e3por15min. Retorna queued,challengeToken,expiresInSeconds e resendAfterSeconds também em decoys. Nenhuma consulta ou ativação por protocolo/e-mail.",
+        "security": [],
+        "responses": {
+          "202": {
+            "description": "Operação confirmada; resposta sem cache."
+          },
+          "401": {
+            "description": "Sessão ausente, expirada ou revogada."
+          },
+          "403": {
+            "description": "Origem ou autoridade negada; reautenticação/MFA podem ser exigidos."
+          },
+          "409": {
+            "description": "Conflito de revisão, autoridade ou idempotência."
+          },
+          "422": {
+            "description": "Dados ou prova inválidos. Desafios públicos não revelam existência."
+          },
+          "429": {
+            "description": "Limite de tentativas ou solicitações."
+          },
+          "503": {
+            "description": "Dependência transacional indisponível."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "email",
+                  "protocol"
+                ],
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "maxLength": 100
+                  },
+                  "protocol": {
+                    "type": "string",
+                    "pattern": "^ADTIS-[a-f0-9]{32}$"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/identity/registration/tracking/renew/confirm": {
+      "post": {
+        "summary": "Confirmar renovação do acompanhamento",
+        "description": "Consumo único da prova. Retorna verified,trackingToken e expiresInSeconds172800. Novo grant separado; o token original e seus prazos não são alterados. Não cria sessão nem concede acesso.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada; resposta sem cache."
+          },
+          "401": {
+            "description": "Sessão ausente, expirada ou revogada."
+          },
+          "403": {
+            "description": "Origem ou autoridade negada; reautenticação/MFA podem ser exigidos."
+          },
+          "409": {
+            "description": "Conflito de revisão, autoridade ou idempotência."
+          },
+          "422": {
+            "description": "Dados ou prova inválidos. Desafios públicos não revelam existência."
+          },
+          "429": {
+            "description": "Limite de tentativas ou solicitações."
+          },
+          "503": {
+            "description": "Dependência transacional indisponível."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "challengeToken",
+                  "email",
+                  "protocol",
+                  "code"
+                ],
+                "properties": {
+                  "challengeToken": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$",
+                    "minLength": 64,
+                    "maxLength": 64
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "maxLength": 100
+                  },
+                  "protocol": {
+                    "type": "string",
+                    "pattern": "^ADTIS-[a-f0-9]{32}$"
+                  },
+                  "code": {
+                    "type": "string",
+                    "pattern": "^[0-9]{8}$"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/identity/principal/transition": {
+      "post": {
+        "summary": "Iniciar transição da própria identidade legada",
+        "description": "Somente titular autenticado com senha atual e MFA fresco quando exigido. Exclui lsnADMIN. Retorna desafio opaco de10min vinculado à sessão, credencial e nova caixa institucional.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Operação confirmada; resposta sem cache."
+          },
+          "401": {
+            "description": "Sessão ausente, expirada ou revogada."
+          },
+          "403": {
+            "description": "Origem ou autoridade negada; reautenticação/MFA podem ser exigidos."
+          },
+          "409": {
+            "description": "Conflito de revisão, autoridade ou idempotência."
+          },
+          "422": {
+            "description": "Dados ou prova inválidos. Desafios públicos não revelam existência."
+          },
+          "429": {
+            "description": "Limite de tentativas ou solicitações."
+          },
+          "503": {
+            "description": "Dependência transacional indisponível."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "newLogin",
+                  "password"
+                ],
+                "properties": {
+                  "newLogin": {
+                    "type": "string",
+                    "format": "email",
+                    "maxLength": 100
+                  },
+                  "password": {
+                    "type": "string",
+                    "maxLength": 1024
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/identity/principal/transition/confirm": {
+      "post": {
+        "summary": "Confirmar identidade institucional própria",
+        "description": "Revalida senha/MFA recentes, sessão original, credencial e unicidade. Preserva user_id, senha, MFA e vínculos; audita e revoga sessões, materiais anteriores e grants de acompanhamento. Retorna changed/signInRequired; limpa somente o cookie selecionado.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada; resposta sem cache."
+          },
+          "401": {
+            "description": "Sessão ausente, expirada ou revogada."
+          },
+          "403": {
+            "description": "Origem ou autoridade negada; reautenticação/MFA podem ser exigidos."
+          },
+          "409": {
+            "description": "Conflito de revisão, autoridade ou idempotência."
+          },
+          "422": {
+            "description": "Dados ou prova inválidos. Desafios públicos não revelam existência."
+          },
+          "429": {
+            "description": "Limite de tentativas ou solicitações."
+          },
+          "503": {
+            "description": "Dependência transacional indisponível."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "challengeToken",
+                  "newLogin",
+                  "code"
+                ],
+                "properties": {
+                  "challengeToken": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$",
+                    "minLength": 64,
+                    "maxLength": 64
+                  },
+                  "newLogin": {
+                    "type": "string",
+                    "format": "email",
+                    "maxLength": 100
+                  },
+                  "code": {
+                    "type": "string",
+                    "pattern": "^[0-9]{8}$"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/identity/mailbox-request/prepare": {
+      "post": {
+        "summary": "Preparar pedido operacional de caixa",
+        "description": "Retorna token aleatório por30min; não coleta PII, não cria conta e não envia mensagem.",
+        "security": [],
+        "responses": {
+          "202": {
+            "description": "Operação confirmada; resposta sem cache."
+          },
+          "401": {
+            "description": "Sessão ausente, expirada ou revogada."
+          },
+          "403": {
+            "description": "Origem ou autoridade negada; reautenticação/MFA podem ser exigidos."
+          },
+          "409": {
+            "description": "Conflito de revisão, autoridade ou idempotência."
+          },
+          "422": {
+            "description": "Dados ou prova inválidos. Desafios públicos não revelam existência."
+          },
+          "429": {
+            "description": "Limite de tentativas ou solicitações."
+          },
+          "503": {
+            "description": "Dependência transacional indisponível."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/identity/mailbox-request/submit": {
+      "post": {
+        "summary": "Registrar pedido operacional de caixa",
+        "description": "Consentimento específico obrigatório; contato externo opcional, não verificado e com consentimento separado. Retorna protocolo próprio e prazo de acompanhamento30dias. Reenvio idêntico pelo mesmo token é idempotente; dados diferentes conflitam. Não provisiona caixa/identidade/acesso.",
+        "security": [],
+        "responses": {
+          "202": {
+            "description": "Operação confirmada; resposta sem cache."
+          },
+          "401": {
+            "description": "Sessão ausente, expirada ou revogada."
+          },
+          "403": {
+            "description": "Origem ou autoridade negada; reautenticação/MFA podem ser exigidos."
+          },
+          "409": {
+            "description": "Conflito de revisão, autoridade ou idempotência."
+          },
+          "422": {
+            "description": "Dados ou prova inválidos. Desafios públicos não revelam existência."
+          },
+          "429": {
+            "description": "Limite de tentativas ou solicitações."
+          },
+          "503": {
+            "description": "Dependência transacional indisponível."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "token",
+                  "name",
+                  "organization",
+                  "purpose",
+                  "requestedIdentity",
+                  "externalContact",
+                  "requestConsent",
+                  "contactConsent",
+                  "noticeVersion"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$",
+                    "minLength": 64,
+                    "maxLength": 64
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "organization": {
+                    "type": "string",
+                    "maxLength": 150
+                  },
+                  "purpose": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "requestedIdentity": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 100
+                  },
+                  "externalContact": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 254
+                  },
+                  "requestConsent": {
+                    "const": true
+                  },
+                  "contactConsent": {
+                    "type": "boolean"
+                  },
+                  "noticeVersion": {
+                    "const": "2026-11-27"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/identity/mailbox-request/status": {
+      "post": {
+        "summary": "Consultar o próprio pedido de caixa",
+        "description": "Token privado em corpo; retorna apenas mensagens públicas explícitas, estados e complementos próprios. Nunca retorna contato externo, notas internas, responsável ou identidade autenticada.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada; resposta sem cache."
+          },
+          "401": {
+            "description": "Sessão ausente, expirada ou revogada."
+          },
+          "403": {
+            "description": "Origem ou autoridade negada; reautenticação/MFA podem ser exigidos."
+          },
+          "409": {
+            "description": "Conflito de revisão, autoridade ou idempotência."
+          },
+          "422": {
+            "description": "Dados ou prova inválidos. Desafios públicos não revelam existência."
+          },
+          "429": {
+            "description": "Limite de tentativas ou solicitações."
+          },
+          "503": {
+            "description": "Dependência transacional indisponível."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "token"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$",
+                    "minLength": 64,
+                    "maxLength": 64
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/identity/mailbox-request/reply": {
+      "post": {
+        "summary": "Responder complemento operacional",
+        "description": "Uma rodada aberta, até10rodadas; revisão otimista. Resposta idêntica é idempotente. Não concede acesso.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada; resposta sem cache."
+          },
+          "401": {
+            "description": "Sessão ausente, expirada ou revogada."
+          },
+          "403": {
+            "description": "Origem ou autoridade negada; reautenticação/MFA podem ser exigidos."
+          },
+          "409": {
+            "description": "Conflito de revisão, autoridade ou idempotência."
+          },
+          "422": {
+            "description": "Dados ou prova inválidos. Desafios públicos não revelam existência."
+          },
+          "429": {
+            "description": "Limite de tentativas ou solicitações."
+          },
+          "503": {
+            "description": "Dependência transacional indisponível."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "token",
+                  "complementId",
+                  "revision",
+                  "response"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$",
+                    "minLength": 64,
+                    "maxLength": 64
+                  },
+                  "complementId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "response": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/identity/mailbox-request/withdraw": {
+      "post": {
+        "summary": "Retirar o próprio pedido operacional",
+        "description": "Somente pedido não terminal. Encerra mutações; leitura mínima permanece até o prazo original.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada; resposta sem cache."
+          },
+          "401": {
+            "description": "Sessão ausente, expirada ou revogada."
+          },
+          "403": {
+            "description": "Origem ou autoridade negada; reautenticação/MFA podem ser exigidos."
+          },
+          "409": {
+            "description": "Conflito de revisão, autoridade ou idempotência."
+          },
+          "422": {
+            "description": "Dados ou prova inválidos. Desafios públicos não revelam existência."
+          },
+          "429": {
+            "description": "Limite de tentativas ou solicitações."
+          },
+          "503": {
+            "description": "Dependência transacional indisponível."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "token",
+                  "revision"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$",
+                    "minLength": 64,
+                    "maxLength": 64
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/identity/mailbox-requests": {
+      "get": {
+        "summary": "Listar pedidos institucionais de caixa",
+        "description": "account.read+superadmin.manage globais internos. Filtros state/limit1..100 e cursor JSON opaco; ordenação estável. Contato externo declarado nunca significa caixa verificada.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada; resposta sem cache."
+          },
+          "401": {
+            "description": "Sessão ausente, expirada ou revogada."
+          },
+          "403": {
+            "description": "Origem ou autoridade negada; reautenticação/MFA podem ser exigidos."
+          },
+          "409": {
+            "description": "Conflito de revisão, autoridade ou idempotência."
+          },
+          "422": {
+            "description": "Dados ou prova inválidos. Desafios públicos não revelam existência."
+          },
+          "429": {
+            "description": "Limite de tentativas ou solicitações."
+          },
+          "503": {
+            "description": "Dependência transacional indisponível."
+          }
+        }
+      }
+    },
+    "/identity/mailbox-requests/{id}": {
+      "get": {
+        "summary": "Examinar pedido institucional de caixa",
+        "description": "Mesmas permissões globais da lista. Projeção administrativa com histórico público/interno e possível repetição declarada.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada; resposta sem cache."
+          },
+          "401": {
+            "description": "Sessão ausente, expirada ou revogada."
+          },
+          "403": {
+            "description": "Origem ou autoridade negada; reautenticação/MFA podem ser exigidos."
+          },
+          "409": {
+            "description": "Conflito de revisão, autoridade ou idempotência."
+          },
+          "422": {
+            "description": "Dados ou prova inválidos. Desafios públicos não revelam existência."
+          },
+          "429": {
+            "description": "Limite de tentativas ou solicitações."
+          },
+          "503": {
+            "description": "Dependência transacional indisponível."
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/identity/mailbox-requests/{id}/action": {
+      "post": {
+        "summary": "Governar pedido operacional de caixa",
+        "description": "account.review+superadmin.manage e reautenticação recente. Idempotency-Key obrigatório; revisão e autoridade atuais revalidadas. Ações START_REVIEW,REQUEST_COMPLEMENT,CANCEL_COMPLEMENT,FORWARD,RECORD_EXTERNAL_REPORT,CLOSE. Retorno externo é evidência manual, sem teste de entrega ou concessão de acesso.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada; resposta sem cache."
+          },
+          "401": {
+            "description": "Sessão ausente, expirada ou revogada."
+          },
+          "403": {
+            "description": "Origem ou autoridade negada; reautenticação/MFA podem ser exigidos."
+          },
+          "409": {
+            "description": "Conflito de revisão, autoridade ou idempotência."
+          },
+          "422": {
+            "description": "Dados ou prova inválidos. Desafios públicos não revelam existência."
+          },
+          "429": {
+            "description": "Limite de tentativas ou solicitações."
+          },
+          "503": {
+            "description": "Dependência transacional indisponível."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "revision",
+                  "action"
+                ],
+                "properties": {
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "action": {
+                    "enum": [
+                      "START_REVIEW",
+                      "REQUEST_COMPLEMENT",
+                      "CANCEL_COMPLEMENT",
+                      "FORWARD",
+                      "RECORD_EXTERNAL_REPORT",
+                      "CLOSE"
+                    ]
+                  },
+                  "message": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "internalNote": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "publicMessage": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "responsibleId": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "occurredAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "reference": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/communication/preferences": {
+      "get": {
+        "summary": "Consultar preferências próprias",
+        "description": "Somente titular da sessão atual. Retorna revision e items(category,email,inbox,required). SECURITY obrigatório; negócios/DISEC/oportunidades/admin sem e-mail por padrão.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada; resposta sem cache."
+          },
+          "401": {
+            "description": "Sessão ausente, expirada ou revogada."
+          },
+          "403": {
+            "description": "Origem ou autoridade negada; reautenticação/MFA podem ser exigidos."
+          },
+          "409": {
+            "description": "Conflito de revisão, autoridade ou idempotência."
+          },
+          "422": {
+            "description": "Dados ou prova inválidos. Desafios públicos não revelam existência."
+          },
+          "429": {
+            "description": "Limite de tentativas ou solicitações."
+          },
+          "503": {
+            "description": "Dependência transacional indisponível."
+          }
+        }
+      },
+      "post": {
+        "summary": "Atualizar preferências próprias",
+        "description": "Idempotency-Key obrigatório, revisão otimista e contexto atual. Segurança não pode ser desativada. Preferências são revalidadas no claim e na leitura das notificações opcionais.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada; resposta sem cache."
+          },
+          "401": {
+            "description": "Sessão ausente, expirada ou revogada."
+          },
+          "403": {
+            "description": "Origem ou autoridade negada; reautenticação/MFA podem ser exigidos."
+          },
+          "409": {
+            "description": "Conflito de revisão, autoridade ou idempotência."
+          },
+          "422": {
+            "description": "Dados ou prova inválidos. Desafios públicos não revelam existência."
+          },
+          "429": {
+            "description": "Limite de tentativas ou solicitações."
+          },
+          "503": {
+            "description": "Dependência transacional indisponível."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "category",
+                  "email",
+                  "inbox",
+                  "revision"
+                ],
+                "properties": {
+                  "category": {
+                    "enum": [
+                      "REGISTRATION",
+                      "BUSINESS",
+                      "DISEC",
+                      "OPPORTUNITIES",
+                      "ADMINISTRATION"
+                    ]
+                  },
+                  "email": {
+                    "type": "boolean"
+                  },
+                  "inbox": {
+                    "type": "boolean"
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/communication/catalog": {
+      "get": {
+        "summary": "Consultar catálogo transacional versionado",
+        "description": "Lista fechada de eventos com categoria, título, version1 e criticidade. Sem destinatários ou segredos.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada; resposta sem cache."
+          },
+          "401": {
+            "description": "Sessão ausente, expirada ou revogada."
+          },
+          "403": {
+            "description": "Origem ou autoridade negada; reautenticação/MFA podem ser exigidos."
+          },
+          "409": {
+            "description": "Conflito de revisão, autoridade ou idempotência."
+          },
+          "422": {
+            "description": "Dados ou prova inválidos. Desafios públicos não revelam existência."
+          },
+          "429": {
+            "description": "Limite de tentativas ou solicitações."
+          },
+          "503": {
+            "description": "Dependência transacional indisponível."
+          }
+        }
+      }
+    },
+    "/communication/operations": {
+      "get": {
+        "summary": "Consultar operação de comunicações",
+        "description": "account.read+environment.read+superadmin.manage globais. Agregação por kind/state dos últimos30dias, retenção90dias; sem destinatário, OTP, payload ou token.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada; resposta sem cache."
+          },
+          "401": {
+            "description": "Sessão ausente, expirada ou revogada."
+          },
+          "403": {
+            "description": "Origem ou autoridade negada; reautenticação/MFA podem ser exigidos."
+          },
+          "409": {
+            "description": "Conflito de revisão, autoridade ou idempotência."
+          },
+          "422": {
+            "description": "Dados ou prova inválidos. Desafios públicos não revelam existência."
+          },
+          "429": {
+            "description": "Limite de tentativas ou solicitações."
+          },
+          "503": {
+            "description": "Dependência transacional indisponível."
+          }
+        }
+      }
     }
   },
   "components": {

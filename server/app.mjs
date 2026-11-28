@@ -1,3 +1,5 @@
+import {createIdentityContinuityService} from './identity-continuity-api.mjs';
+import {handleMailboxRequest} from './mailbox-request-api.mjs';
 import { createStartup } from "./startup-service.mjs";
 import { lookupCep } from "./cep-registry.mjs";
 import { createResendWebhook } from "./integrations/resend-webhook.mjs";
@@ -13,6 +15,7 @@ import { handleV2 } from "./v2.mjs";
 import { authorizeRoute, routeContract } from "./authorization.mjs";
 import {
   createAuth,
+  authPool,
   realAuthEnabled,
   validateAuthConfig,
   sessionCookie,
@@ -200,6 +203,8 @@ export function createApp({
   if (authQuery && process.env.NODE_ENV !== "test")
     throw Error("Auth test query requires NODE_ENV=test");
   const auth = createAuth(authQuery);
+  const continuityLimits=createRequestLimiter({clock:now,maxRequests:10});
+  const continuity=createIdentityContinuityService({query:(sql,args)=>pool.query(sql,args),authQuery:authQuery||((sql,args)=>authPool().query(sql,args)),transaction,deliveryKey:()=>process.env.ADTIS_DELIVERY_KEY});
   const childReceiver = createChildReceiver({
     credentials: process.env.ADTIS_CHILD_CREDENTIALS,
     clock: now,
@@ -290,6 +295,19 @@ export function createApp({
           "Origem da requisição não permitida.",
         );
       }
+      if(realAuth&&process.env.ADTIS_V2_ENABLED==='true'&&req.method==='POST'){
+        const renew=path.match(/^\/api\/identity\/registration\/tracking\/renew(\/confirm)?$/);
+        const transition=path.match(/^\/api\/identity\/principal\/transition(\/confirm)?$/);
+        if(renew||transition){
+          insist(continuityLimits.allow(req.socket.remoteAddress),429,'RATE_LIMIT','Aguarde um minuto antes de tentar novamente.');
+          const body=await bodyOf(req);
+          if(renew)return reply(res,renew[1]?200:202,await continuity[renew[1]?'confirmTrackingRenewal':'startTrackingRenewal'](body,requestId));
+          insist(actor?.v2,401,'SESSION_REQUIRED','Entre novamente para continuar.');
+          const result=await continuity[transition[1]?'confirmPrincipalTransition':'startPrincipalTransition'](actor,body,requestId);
+          return reply(res,transition[1]?200:202,result,transition[1]?{'Set-Cookie':sessionCookie('',req)}:{});
+        }
+      }
+      if(realAuth&&await handleMailboxRequest({path,req,res,reply,bodyOf,requestId,clock:now}))return;
       if (
         realAuth &&
         (await handleAccess({ path, req, res, reply, bodyOf, requestId, authQuery }))

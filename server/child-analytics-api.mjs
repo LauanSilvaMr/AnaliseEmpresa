@@ -154,7 +154,7 @@ export async function handleChildAnalytics({ path, req, res, actor, reply, reque
     report.metricas.oportunidades = Object.values(opportunities).reduce((sum, count) => sum + count, 0);
     report.oportunidades = opportunities;
     if (format === "csv") {
-      await client.query("SELECT identity.security_event('CHILD_ANALYTICS_EXPORTED','CHILD_ANALYTICS',$1)", [requestId]);
+      await client.query("SELECT identity.record_api_event('CHILD_ANALYTICS_EXPORTED','CHILD_ANALYTICS',$1)", [requestId]);
       return { csv: csv(report), filename: "adtis-analitica-do-sistema-filho.csv" };
     }
     const page = (await client.query("SELECT captacao.child_diagnostic_page($1,$2,$3,$4,$5,$6,$7) data",

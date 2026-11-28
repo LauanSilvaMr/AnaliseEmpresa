@@ -1,3 +1,5 @@
+import {handleMailboxRequestAdmin} from './mailbox-request-admin-api.mjs';
+import {handleCommunications} from './communications-api.mjs';
 import { handleEnterprise } from "./enterprise-api.mjs";
 import { handleRanking } from "./ranking-api.mjs";
 import { handleJourney } from "./journey-api.mjs";
@@ -64,6 +66,8 @@ export async function handleV2({
   services,
 }) {
   if (!actor.v2) return false;
+  if(await handleMailboxRequestAdmin({path,req,res,actor,requestId,reply,bodyOf}))return true;
+  if(await handleCommunications({path,req,res,actor,requestId,reply,bodyOf}))return true;
   if (await handleChildOpportunity({ path,req,res,actor,requestId,reply,bodyOf })) return true;
   if (await handleChildAnalytics({ path, req, res, actor, requestId, reply })) return true;
   if(await handleCompanyRelationships({path,req,res,actor,requestId,reply,bodyOf}))return true;

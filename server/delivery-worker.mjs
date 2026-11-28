@@ -1,3 +1,4 @@
+import {persistentCommunicationWorker} from './communication-worker.mjs';
 import { createDeliveryWorker, validateDeliverySettings } from './delivery-secrets.mjs';
 import { selectedEmailProvider } from './integrations/status.mjs';
 import { createSmtpTransport } from './smtp.mjs';
@@ -24,7 +25,7 @@ export function persistentDeliveryWorker({query,key,origin,transport,provider}) 
     })();
   };
 }
-export function configuredDeliveryWorker(query, environment = process.env) {
+export function configuredEmailTransport(environment = process.env) {
   // Choose a real transport explicitly. SMTP remains available for existing deployments.
   // No fallback to simulated delivery in a non-synthetic environment.
   const provider = selectedEmailProvider(environment);
@@ -52,11 +53,21 @@ export function configuredDeliveryWorker(query, environment = process.env) {
   } else {
     throw Error('EMAIL_PROVIDER_UNSUPPORTED');
   }
-  return persistentDeliveryWorker({
-    query,
-    transport,
-    provider,
-    key: environment.ADTIS_DELIVERY_KEY,
-    origin: environment.APP_ORIGIN,
-  });
+  return {transport,provider};
+}
+
+export function configuredDeliveryWorker(query, environment = process.env) {
+  const {transport,provider}=configuredEmailTransport(environment);
+  return persistentDeliveryWorker({query,transport,provider,key:environment.ADTIS_DELIVERY_KEY,origin:environment.APP_ORIGIN});
+}
+export function configuredTransactionalWorker(query,environment=process.env){
+ const {transport,provider}=configuredEmailTransport(environment);
+ const options={query,transport,provider,key:environment.ADTIS_DELIVERY_KEY,origin:environment.APP_ORIGIN};
+ const workers=[persistentDeliveryWorker(options),persistentCommunicationWorker(options)];
+ let next=0;
+ return async()=>{
+  const first=next;next=1-next;
+  if(await workers[first]())return true;
+  return workers[1-first]();
+ };
 }

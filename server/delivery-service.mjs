@@ -1,7 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import pg from "pg";
 import { workerConnection } from "./config.mjs";
-import { configuredDeliveryWorker } from "./delivery-worker.mjs";
+import { configuredTransactionalWorker } from "./delivery-worker.mjs";
 import { formatDeliveryFailure } from "./delivery-diagnostics.mjs";
 import { selectedEmailProvider } from "./integrations/status.mjs";
 
@@ -11,7 +11,7 @@ export function startDeliveryService() {
   const connection = workerConnection();
   const pool = new pg.Pool(connection);
   const query = (sql, args) => pool.query(sql, args);
-  const deliver = configuredDeliveryWorker(query);
+  const deliver = configuredTransactionalWorker(query);
   const provider = selectedEmailProvider(process.env);
   const controller = new AbortController();
   let nextHeartbeat = 0;

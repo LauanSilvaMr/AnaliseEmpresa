@@ -612,6 +612,30 @@ SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='075_registrati
 \ir ../075_registration_complement.sql
 \endif
 \endif
+SELECT 76 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='076_identity_continuity') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../076_identity_continuity.sql
+\endif
+\endif
+SELECT 77 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='077_mailbox_request') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../077_mailbox_request.sql
+\endif
+\endif
+SELECT 78 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='078_institutional_communications') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../078_institutional_communications.sql
+\endif
+\endif
 RESET ROLE;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA adtis TO app_api;

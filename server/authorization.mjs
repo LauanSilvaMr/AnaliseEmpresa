@@ -3,6 +3,10 @@ import { insist } from "./domain.mjs";
 export function routeContract(route, body = {}) {
   const [method, path] = route.split(" ");
   let m;
+  if(/^\/api\/identity\/mailbox-requests(?:\/[a-f0-9-]{36})?$/.test(path)&&method==='GET')return {action:'account.read'};
+  if(/^\/api\/identity\/mailbox-requests\/[a-f0-9-]{36}\/action$/.test(path)&&method==='POST')return {action:'account.review'};
+  if(["GET /api/communication/preferences","POST /api/communication/preferences","GET /api/communication/catalog"].includes(route))return {self:true};
+  if(route==="GET /api/communication/operations")return {action:"environment.read"};
   if (method === "GET" && /^\/api\/filho\/(?:empresas|responsaveis)$/.test(path)) return { action:"captacao.read" };
   if (/^\/api\/filho\/oportunidades\/[^/]+\/[^/]+$/.test(path) && ["GET","POST"].includes(method))
     return { action: method==="GET" ? "captacao.read" : "captacao.assign" };

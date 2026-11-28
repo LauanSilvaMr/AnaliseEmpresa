@@ -100,10 +100,16 @@ try {
     ["d".repeat(64)],
   );
   await root.query(
-    "INSERT INTO identity.session_security(token_hash,active_context,recent_auth_at) VALUES($1,'INTERNAL',now()) ON CONFLICT(token_hash) DO UPDATE SET recent_auth_at=now()",
+    "INSERT INTO identity.session_security(token_hash,active_context,recent_auth_at,password_verified_at,factor_level,mfa_verified_at) VALUES($1,'INTERNAL',now(),now(),CASE WHEN identity.mfa_needed('lsnADMIN') THEN 2 ELSE 1 END,CASE WHEN identity.mfa_needed('lsnADMIN') THEN now() END) ON CONFLICT(token_hash) DO UPDATE SET recent_auth_at=excluded.recent_auth_at,password_verified_at=excluded.password_verified_at,factor_level=excluded.factor_level,mfa_verified_at=excluded.mfa_verified_at",
     ["d".repeat(64)],
   );
 
+  // Authorization fixtures represent completed authentication. Real password/TOTP
+  // admission remains exercised by the dedicated HTTP/MFA scenarios.
+  const syntheticSecurity = async (digest, uid, context = "INTERNAL", startupId = null) => root.query(
+    "INSERT INTO identity.session_security(token_hash,active_context,context_startup_id,recent_auth_at,password_verified_at,factor_level,mfa_verified_at) VALUES($1,$2,$3,now(),now(),CASE WHEN identity.mfa_needed($4) THEN 2 ELSE 1 END,CASE WHEN identity.mfa_needed($4) THEN now() END) ON CONFLICT(token_hash) DO UPDATE SET active_context=excluded.active_context,context_startup_id=excluded.context_startup_id,recent_auth_at=excluded.recent_auth_at,password_verified_at=excluded.password_verified_at,factor_level=excluded.factor_level,mfa_verified_at=excluded.mfa_verified_at",
+    [digest,context,startupId,uid],
+  );
   const begin = async (c, uid = "lsnADMIN", digest = "d".repeat(64)) => {
     await c.query("BEGIN");
     await c.query(
@@ -180,10 +186,7 @@ try {
       "INSERT INTO adtis.admin_session(token_hash,user_id,expires_at) VALUES($1,'limited',now()+interval '15 minutes') ON CONFLICT DO NOTHING",
       ["c".repeat(64)],
     );
-    await root.query(
-      "INSERT INTO identity.session_security(token_hash,active_context) VALUES($1,'INTERNAL') ON CONFLICT DO NOTHING",
-      ["c".repeat(64)],
-    );
+    await syntheticSecurity("c".repeat(64), "limited");
     const n = (await root.query("SELECT count(*) n FROM adtis.startup")).rows[0]
       .n;
     await begin(api, "limited", "c".repeat(64));
@@ -298,10 +301,7 @@ try {
     "INSERT INTO adtis.admin_session(token_hash,user_id,expires_at) VALUES($1,'enterprise',now()+interval '15 minutes') ON CONFLICT DO NOTHING",
     ["e".repeat(64)],
   );
-  await root.query(
-    "INSERT INTO identity.session_security(token_hash,active_context,context_startup_id) VALUES($1,'ENTERPRISE',$2) ON CONFLICT(token_hash) DO UPDATE SET context_startup_id=$2",
-    ["e".repeat(64), a.id],
-  );
+  await syntheticSecurity("e".repeat(64), "enterprise", "ENTERPRISE", a.id);
   await check("T06_ENTERPRISE_RLS_ISOLATION", async () => {
     await begin(api, "enterprise", "e".repeat(64));
     assert.deepEqual(
@@ -518,10 +518,7 @@ try {
       "INSERT INTO adtis.admin_session(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '15 minutes')",
       ["f".repeat(64), uid],
     );
-    await root.query(
-      "INSERT INTO identity.session_security(token_hash,active_context) VALUES($1,'INTERNAL')",
-      ["f".repeat(64)],
-    );
+    await syntheticSecurity("f".repeat(64), uid);
     await begin(api, uid, "f".repeat(64));
     assert.equal((await api.query("SELECT id FROM adtis.startup")).rowCount, 0);
     await api.query("ROLLBACK");

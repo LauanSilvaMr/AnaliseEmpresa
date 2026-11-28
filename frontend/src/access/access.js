@@ -135,6 +135,7 @@ if(typeof document!=='undefined'){
   const register=mode==='register';
   if(register&&rawPublication&&!publication){page('Chamada inválida','Solicite ao responsável um link válido para o cadastro institucional.');return;}
   page(register?'Solicite acesso institucional':'Recupere seu acesso',register?'ADTIS ID · Identificação, verificação de e-mail e análise administrativa. Você precisa de uma caixa @adtis.org.br já provisionada. Se ainda não possui uma, solicite ao responsável institucional.':'Informe a identidade vinculada à conta. Por segurança, não confirmamos se o endereço está cadastrado.');
+  if(register){const mailbox=document.createElement('a');mailbox.href='/pages/caixa-institucional.html';mailbox.className='action secondary';mailbox.textContent='Solicitar caixa institucional';content.append(mailbox);}
   const {f,finish}=form(register?'Continuar para verificação':'Solicitar recuperação',async data=>{
    if(register){
     const email=data.email.trim().toLowerCase()+'@adtis.org.br';
@@ -165,14 +166,14 @@ if(typeof document!=='undefined'){
 
  function trackingAnchor(){const anchor=document.createElement('a');anchor.className='action';anchor.textContent='Link de acompanhamento';anchor.href='/pages/acesso.html?mode=status#solicitacao/'+trackingSecret;return anchor;}
  function trackingForm(){
-  page('Acompanhe sua solicitação','Abra o link privado guardado ao concluir o cadastro ou informe o link ou código abaixo. O protocolo e o e-mail não permitem consultar solicitações.');
+  page('Acompanhe sua solicitação','Abra o link privado guardado ao concluir o cadastro ou informe o link ou código abaixo. O protocolo e o e-mail permitem iniciar uma nova verificação, necessária para renovar o acompanhamento.');
   const {f,finish}=form('Consultar solicitação',async data=>{
    let secret=data.tracking.trim();
    if(!/^[a-f0-9]{64}$/.test(secret)){try{const url=new URL(secret,location.origin);secret=url.origin===location.origin&&url.pathname===location.pathname?parseRegistrationTrackingLink(url.hash):null;}catch{secret=null;}}
    if(!secret)throw Error('Informe seu link ou código de acompanhamento válido.');
    await renderTracking(secret);
   });
-  field(f,'Link ou código de acompanhamento','tracking','password',{maxlength:'2048',autocomplete:'off',spellcheck:'false'});finish();document.body.dataset.accessStage='tracking-entry';
+  field(f,'Link ou código de acompanhamento','tracking','password',{maxlength:'2048',autocomplete:'off',spellcheck:'false'});finish();const renew=document.createElement('a');renew.href='/pages/identity-continuity.html';renew.className='action secondary';renew.textContent='Renovar acompanhamento com nova verificação';content.append(renew);document.body.dataset.accessStage='tracking-entry';
  }
  async function renderTracking(secret){
   if(leaving||!secret)return;
@@ -209,7 +210,7 @@ if(typeof document!=='undefined'){
     const label=document.createElement('label'),answer=document.createElement('textarea');label.textContent='Resposta ao complemento';answer.name='response';answer.required=true;answer.minLength=12;answer.maxLength=2000;answer.rows=5;label.append(answer);f.append(label);finish();
    }
    content.append(reload,trackingAnchor(),home);document.body.dataset.accessStage='tracking';
-  }catch(problem){if(!live(generation))return;trackingSecret=null;page('Não foi possível acompanhar',problem.message);const retry=document.createElement('button');retry.type='button';retry.textContent='Informar outro link';retry.onclick=trackingForm;content.append(retry);document.body.dataset.accessStage='tracking-error';}
+  }catch(problem){if(!live(generation))return;trackingSecret=null;page('Não foi possível acompanhar',problem.message);const retry=document.createElement('button');retry.type='button';retry.textContent='Informar outro link';retry.onclick=trackingForm;const renew=document.createElement('a');renew.href='/pages/identity-continuity.html';renew.className='action secondary';renew.textContent='Renovar acompanhamento';content.append(retry,renew);document.body.dataset.accessStage='tracking-error';}
  }
  window.addEventListener('pagehide',()=>{lifecycle++;leaving=true;busy=false;token=null;info=null;registration=null;trackingSecret=null;page('Acesso protegido','Por segurança, reabra seu link privado ou volte ao acesso principal para continuar.');document.body.dataset.accessStage='closed';const home=document.createElement('a');home.href='/';home.className='action';home.textContent='Ir para o acesso principal';content.append(home);});
  if(trackingLink){renderTracking(trackingLink);trackingLink=null;}

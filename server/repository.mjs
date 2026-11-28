@@ -171,7 +171,7 @@ export async function mutation(actor, route, key, body, requestId, fn) {
     {
       authorizationWrite:
         / \/api\/enterprise\/.*(?:delegations)/.test(route) ||
-        / \/api\/identity\/(?:registrations|grants|accounts|memberships|teams|analyses|startups)/.test(route) || / \/api\/captacao\/submissions\/[a-f0-9-]{36}\/convert$/.test(route) || / \/api\/portal\/startups\/[^/]+\/collaborators\//.test(route) || / \/api\/journey\/submissions\/[^/]+\/assign$/.test(route),
+        / \/api\/identity\/(?:registrations|mailbox-requests|grants|accounts|memberships|teams|analyses|startups)/.test(route) || / \/api\/captacao\/submissions\/[a-f0-9-]{36}\/convert$/.test(route) || / \/api\/portal\/startups\/[^/]+\/collaborators\//.test(route) || / \/api\/journey\/submissions\/[^/]+\/assign$/.test(route),
     },
   );
 }
@@ -728,7 +728,7 @@ export async function recordDeniedRequest(actor, target, requestId) {
       "SELECT set_config('adtis.actor_id',$1,true),set_config('adtis.session_hash',$2,true)",
       [actor.id, actor.sessionHash],
     );
-    await c.query("SELECT identity.security_event($1,$2,$3)", [
+    await c.query("SELECT identity.record_api_event($1,$2,$3)", [
       "REQUEST_DENIED",
       target,
       requestId,

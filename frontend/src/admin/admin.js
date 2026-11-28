@@ -1,3 +1,4 @@
+import {renderMailboxRequests} from './mailbox-requests.js';
 import { internalDestination } from '../access/session-ui.js';
 import { renderIntegrations } from './integrations.js';
 import { renderChildAnalytics } from './child-analytics.js';
@@ -14,7 +15,7 @@ if(typeof document!=='undefined'){
  const $=id=>document.getElementById(id),content=$('content'),status=$('status');
  const rows=v=>Array.isArray(v)?v:[],node=(tag,text,cls)=>{const x=document.createElement(tag);if(text!==undefined)x.textContent=String(text??'');if(cls)x.className=cls;return x;};
  const requestedCompany=reportCompany(location.search);
- let session=null,tab=requestedCompany?'reports':new URLSearchParams(location.search).get('area')==='filho'?'child':'methods',busy=false,generation=0;
+ let session=null,tab=requestedCompany?'reports':new URLSearchParams(location.search).get('area')==='filho'?'child':new URLSearchParams(location.search).get('area')==='caixas'?'mailboxes':'methods',busy=false,generation=0;
  const can=a=>hasGlobal(session,a),notify=(m,e=false)=>{status.textContent=m;status.dataset.error=String(e);};
  const accountSlot=()=>sessionStorage.getItem('adtis-account-tab-v1')??'legacy';
  const accountUrl=path=>path+(path.includes('?')?'&':'?')+'account='+encodeURIComponent(accountSlot());
@@ -105,6 +106,12 @@ if(typeof document!=='undefined'){
    }
    operational.append(grid);
   }
+  if(can('account.read')&&can('superadmin.manage')){
+   const report=await api('/api/communication/operations');if(gen!==generation)return;
+   const p=panel('Comunicações institucionais');p.append(node('p','Últimos 30 dias · retenção de '+report.retentionDays+' dias. Aceite do provedor e entrega ao destinatário são estados diferentes.'));
+   if(!rows(report.items).length)p.append(node('p','Nenhum evento de comunicação registrado.'));
+   for(const item of rows(report.items))p.append(node('p',item.kind+' · '+item.state+' · '+item.count));
+  }
  }
  async function child(){
   const gen=generation;
@@ -114,6 +121,10 @@ if(typeof document!=='undefined'){
   const gen=generation;
   await renderIntegrations({api,panel,node,label,button,can,isCurrent:()=>gen===generation,
    refresh:render,notify,setBusy:value=>{busy=value;}});
+ }
+ async function mailboxes(){
+  const gen=generation;
+  await renderMailboxRequests({api,panel,node,label,button,can,isCurrent:()=>gen===generation,refresh:render,notify,setBusy:value=>{busy=value;}});
  }
  async function institution(){
   const gen=generation,p=panel('Configuração institucional');
@@ -139,7 +150,7 @@ if(typeof document!=='undefined'){
    finally{busy=false;save.disabled=false;password.value='';}
   };
  }
- async function render(){generation++;content.replaceChildren();for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false');try{await ({methods,audit,health,reports,institution,integrations,child})[tab]();}catch(e){notify(e.message,true);}}
+ async function render(){generation++;content.replaceChildren();for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false');try{await ({methods,audit,health,reports,institution,integrations,child,mailboxes})[tab]();}catch(e){notify(e.message,true);}}
  async function load(){
   session=await api('/api/session');
   const destination=internalDestination(session);
@@ -151,6 +162,7 @@ if(typeof document!=='undefined'){
    audit:admin,
    health:admin||environment,
    integrations:environment,
+   mailboxes:can('account.read')&&can('superadmin.manage'),
    institution:environment,
    child:can('captacao.read'),
    reports:rows(session?.capabilities).some(c=>c.action==='reports.read'&&c.context==='INTERNAL'),

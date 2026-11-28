@@ -1,3 +1,4 @@
+import {renderCommunicationPreferences} from '../access/communication-preferences.js';
 import {profileFields,profilePatch} from './profile-fields.js';
 export {profilePatch} from './profile-fields.js';
 import {mountCompanyChat} from './message-sync.js';
@@ -205,8 +206,8 @@ if(typeof document!=='undefined'){
   const list=visibleNotifications(data.items,id());
   if(!list.length)empty(p,'Nenhuma notificação disponível.');
   for(const n of list){
-   const names={task:'Atividade',goal:'Meta',meeting:'Reunião',document:'Documento',plan:'Plano de desenvolvimento',result:'Resultado DISEC',profile:'Perfil empresarial',account:'Conta'};
-   const a=item(p,n.event_type==='DOCUMENT_EXPIRING'?'Documento próximo do vencimento':n.event_type==='DOCUMENT_EXPIRED'?'Documento vencido':names[n.kind]||'Notificação',fmt(n.created_at)+(n.priority==='HIGH'?' · Prioridade alta':''),n.resolved_at?'Resolvida':n.read_at?'Lida':'Não lida');
+   const names={task:'Atividade',goal:'Meta',meeting:'Reunião',document:'Documento',plan:'Plano de desenvolvimento',result:'Resultado DISEC',profile:'Perfil empresarial',account:'Conta',SECURITY:'Segurança da conta'};
+   const a=item(p,n.communication_title||(n.event_type==='DOCUMENT_EXPIRING'?'Documento próximo do vencimento':n.event_type==='DOCUMENT_EXPIRED'?'Documento vencido':names[n.kind]||'Notificação'),fmt(n.created_at)+(n.priority==='HIGH'?' · Prioridade alta':''),n.resolved_at?'Resolvida':n.read_at?'Lida':'Não lida');
    const target=portalNotificationTab(n,session);
    if(target)a.append(button('Abrir área relacionada',async()=>{tab=target;await load();}));
    if(!n.read_at&&!n.resolved_at)a.append(button('Marcar como lida',async()=>{await api('/api/notifications/'+encodeURIComponent(n.id)+'/read',{});await render();}));
@@ -216,6 +217,8 @@ if(typeof document!=='undefined'){
   nav.append(node('span','Página '+notificationTrail.length));
   if(data.nextCursor)nav.append(button('Próxima página de notificações',async()=>{notificationTrail.push(data.nextCursor);await render();}));
   p.append(nav);
+  if(session?.login&&!/@adtis\.org\.br$/i.test(session.login)){const transition=node('a','Atualizar identidade legada','action secondary');transition.href='/pages/identity-continuity.html?mode=transition';p.append(transition);}
+  await renderCommunicationPreferences({root:p,api,isCurrent:()=>!leaving&&generation===epoch});
  }
  async function render(){const generation=++epoch;poll?.stop();poll=null;content.replaceChildren();for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false');try{await ({overview:renderOverview,profile:renderProfile,results:renderResults,plans:renderPlans,documents:renderDocuments,members:renderMembers,messages:renderMessages,notifications:renderNotifications})[tab]();}catch(e){if(!leaving&&generation===epoch)notice(e.message,true);}}
  async function load(trail=[null],query='',state='all'){

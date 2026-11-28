@@ -218,6 +218,8 @@ export function createAuth(
         const security=(await query('SELECT identity.mfa_context($1) data',[actor.sessionHash])).rows[0]?.data;
         insist(security?.recentMfa,403,'MFA_REAUTH_REQUIRED','Confirme um novo código do autenticador para continuar.');
       }
+      const proof=await query('SELECT identity.mfa_password_confirm($1,$2) AS ok',[actor.sessionHash,user.password_hash]);
+      insist(proof.rows[0]?.ok,403,'REAUTH_FAILED','Confirmação inválida.');
       const r = await query(
         "SELECT adtis.auth_confirm_recent_session($1,$2) AS ok",
         [actor.sessionHash, user.password_hash],

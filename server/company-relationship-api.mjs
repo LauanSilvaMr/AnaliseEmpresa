@@ -57,7 +57,7 @@ export async function handleCompanyRelationships({ path, req, res, actor, reply,
       const columns=['Gerado em','Origem','Critérios',...headers],values=rows.map(row=>[generatedAt,'ADTIS 2.0 / PostgreSQL',criteria,...row]);
       const csv=strategicCsv(columns,values);
       insist(Buffer.byteLength(csv,'utf8')<=20*1024*1024,413,'EXPORT_LIMIT','Arquivo maior que 20 MiB. Refine os filtros.');
-      await c.query("SELECT identity.security_event('INTELLIGENCE_EXPORTED',$1,$2)",[sid||kind,requestId]);
+      await c.query("SELECT identity.record_api_event('INTELLIGENCE_EXPORTED',$1,$2)",[sid||kind,requestId]);
       const meta={generatedAt,criteria:JSON.parse(criteria),count:rows.length,filename:'adtis-inteligencia-'+kind.toLowerCase()+'.'+format};
       if(format==='xlsx'){const bytes=workbook([columns,...values],'Inteligência');insist(bytes.length<=20*1024*1024,413,'EXPORT_LIMIT','Arquivo maior que 20 MiB. Refine os filtros.');return {...meta,base64:bytes.toString('base64')};}
       return {...meta,csv};

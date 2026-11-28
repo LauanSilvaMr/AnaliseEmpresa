@@ -1,6 +1,6 @@
 import {artifactPath} from './artifacts.mjs';
 import assert from 'node:assert/strict';
-import {randomUUID} from 'node:crypto';
+import {randomUUID,createHash} from 'node:crypto';
 import {writeFile,mkdtemp,rm,mkdir} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import net from 'node:net';
@@ -10,6 +10,7 @@ import {createSmtpTransport} from '../server/smtp.mjs';
 import {persistentDeliveryWorker} from '../server/delivery-worker.mjs';
 import {hashPassword} from '../server/password.mjs';
 import {roleActions} from '../shared/permissions.mjs';
+import {revealVerificationCode} from '../server/delivery-secrets.mjs';
 
 await mkdir(resolve(".local"),{recursive:true});
 const directory=await mkdtemp(resolve('.local/adtis-disposable-files-'));
@@ -25,7 +26,7 @@ const company=(await root.query('SELECT id FROM adtis.startup WHERE archived_at 
 const password='Synthetic-journey-password-12345';
 const profile={};let mailServer;
 async function user(role,actions,scope=null) {
- const id='u_'+randomUUID(),login='journey-'+randomUUID()+'@example.invalid';
+ const id='u_'+randomUUID(),login='journey.'+randomUUID().replaceAll('-','')+'@adtis.org.br';
  await root.query('INSERT INTO adtis.app_user(id,name,role,active) VALUES($1,$2,$3,true)',[id,role,role==='ANALISTA'?'ANALISTA':'USUARIO']);
  await root.query('INSERT INTO identity.principal(user_id,login) VALUES($1,$2)',[id,login]);
  await root.query('INSERT INTO adtis.admin_credential(user_id,password_hash) VALUES($1,$2)',[id,await hashPassword(password)]);
@@ -77,12 +78,29 @@ try {
   await request('/captacao/versions/'+q.versionId+'/review',{cookie:rootSession.cookie,method:'POST',body:{revision:1},expected:200});
   const pub=(await request('/captacao/versions/'+q.versionId+'/publish',{cookie:rootSession.cookie,method:'POST',body:{revision:2,audience:'PUBLIC'},expected:201})).json;
   await request('/captacao/forms/'+pub.slug,{expected:200});
-  const email='prospect-'+randomUUID()+'@example.invalid';
-  await request('/captacao/register',{method:'POST',body:{slug:pub.slug,email},expected:202});
+  const email='prospect.'+randomUUID().replaceAll('-','')+'@adtis.org.br';
+  const registered=await request('/captacao/register',{method:'POST',body:{slug:pub.slug,email,name:'Prospect sintético',phone:'85999990000',organization:'Instituição sintética da jornada',purpose:'Avaliação institucional de candidatura sintética'},expected:202});
+  const token=registered.json.continuationToken;
+  assert.match(token,/^[a-f0-9]{64}$/);
+  const verification=(await root.query('SELECT digest,verification_ciphertext FROM identity.delivery_secret WHERE digest=$1',[createHash('sha256').update(token).digest('hex')])).rows[0];
+  const code=revealVerificationCode({digest:verification.digest,verificationCiphertext:verification.verification_ciphertext},process.env.ADTIS_DELIVERY_KEY);
   assert.equal(await delivery(),true);assert.equal(captured.length,1);assert.ok(captured[0].includes('To: '+email));
-  const token=captured[0].match(/#acesso\/invite\/([a-f0-9]{64})/)[1];
-  const accepted=await request('/identity/accept',{method:'POST',body:{token,password,name:'Prospect sintético'},expected:201});
-  await request('/identity/accept',{method:'POST',body:{token,password,name:'Repetido'},expected:409});
+  const plainPart=captured[0].match(/Content-Type: text\/plain;[^\n]*\nContent-Transfer-Encoding: base64\n\n([\s\S]*?)\n--/);
+  assert.ok(plainPart,'SMTP must carry the accessible text alternative');
+  const mailText=Buffer.from(plainPart[1].replace(/\s/g,''),'base64').toString('utf8');
+  assert.equal(mailText.match(/#acesso\/invite\/([a-f0-9]{64})/)[1],token);
+  assert.ok(mailText.includes('Código de verificação: '+code));
+  await request('/identity/verify-email',{method:'POST',body:{token,email,code},expected:200});
+  await request('/identity/accept',{method:'POST',body:{token,password,passwordConfirmation:password,name:'Prospect sintético'},expected:422});
+  const acceptance={token,password,passwordConfirmation:password,name:'Prospect sintético',termsAccepted:true,privacyAcknowledged:true};
+  const accepted=await request('/identity/accept',{method:'POST',body:acceptance,expected:201});
+  assert.equal(accepted.json.activationStatus,'PENDING_APPROVAL');
+  await request('/identity/accept',{method:'POST',body:{...acceptance,name:'Repetido'},expected:409});
+  // Mailbox proof and consent do not activate a public applicant. Review through
+  // the real administrative facade before exercising the original capture journey.
+  await request('/auth/login',{method:'POST',body:{username:email,password},expected:401});
+  const registration=(await root.query('SELECT id,revision FROM identity.registration WHERE user_id=$1',[accepted.json.id])).rows[0];
+  await request('/identity/registrations/'+registration.id+'/review',{cookie:rootSession.cookie,method:'POST',body:{revision:Number(registration.revision),decision:'APPROVED',reason:'Cadastro institucional validado para a jornada sintética'},expected:200});
   const login=await request('/auth/login',{method:'POST',body:{username:email,password},expected:200});const cookie=login.response.headers.get('set-cookie').split(';')[0];
   const snapshot=await request('/session',{cookie,expected:200});assert.equal(snapshot.json.capabilities.length,0);
   const draft=(await request('/captacao/forms/'+pub.slug+'/draft',{cookie,method:'POST',body:{},expected:201})).json;
