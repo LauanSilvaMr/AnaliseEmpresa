@@ -2,6 +2,75 @@ import { reviewMethodImpact } from './methodology-impact.js';
 import { createPortfolioImpactPanel } from './portfolio-impact.js';
 import { diffMethod, pillars, prepareMethod, routes } from './methodology-model.js';
 
+// Sugestões de investigação; só integram uma versão após revisão e ativação.
+const suggestedQuestions = {
+  "technology": [
+    "Existe protótipo funcional?",
+    "Existem testes técnicos documentados?",
+    "A solução foi validada em ambiente relevante?",
+    "Qual é o TRL declarado e quais evidências o sustentam?"
+  ],
+  "traction": [
+    "A empresa possui clientes ativos?",
+    "Existem receitas ou contratos comprovados?",
+    "Existem pilotos ou provas de conceito realizados?"
+  ],
+  "team": [
+    "A equipe possui competências técnicas compatíveis?",
+    "Existem profissionais dedicados ao projeto?",
+    "Há capacidade de execução demonstrada?"
+  ],
+  "regulatory": [
+    "Quais exigências regulatórias se aplicam?",
+    "Há estratégia de regularização?",
+    "Quais evidências sustentam a titularidade ou os direitos de uso?"
+  ],
+  "capital": [
+    "Há recursos para sustentar as operações?",
+    "Existe planejamento financeiro?",
+    "Há capacidade de financiar um piloto?"
+  ],
+  "vertical": [
+    "Qual vertical principal se aplica e por quê?",
+    "Há verticais secundárias?",
+    "O enquadramento é direto, complementar ou adjacente?"
+  ],
+  "anchor": [
+    "Existe complementaridade com a instituição âncora?",
+    "Há possibilidade de cooperação científica ou tecnológica?",
+    "Quais oportunidades concretas foram identificadas?"
+  ],
+  "sus": [
+    "Qual problema do SUS a solução enfrenta?",
+    "Há potencial de ampliar acesso ou reduzir custos?",
+    "Quais evidências sustentam o impacto declarado?"
+  ],
+  "persona": [
+    "Quem utiliza a solução?",
+    "Quem decide a aquisição?",
+    "Qual necessidade da persona estratégica é atendida?"
+  ],
+  "territory": [
+    "Onde a empresa atua?",
+    "Há interesse em atuar no território estratégico do DISEC?",
+    "Qual contribuição local pode ser demonstrada?"
+  ],
+  "intention": [
+    "O interesse no DISEC foi confirmado em entrevista?",
+    "Há interesse em parceria ou piloto?",
+    "Qual oportunidade a empresa busca?"
+  ],
+  "availability": [
+    "Há disponibilidade para reuniões?",
+    "Quais restrições de prazo existem?",
+    "Quando seria possível iniciar a cooperação?"
+  ],
+  "decision": [
+    "Quem possui autoridade para negociar?",
+    "O decisor participou da entrevista?",
+    "Quais aprovações adicionais são necessárias?"
+  ]
+};
 const numberFormat = new Intl.NumberFormat('pt-BR', { maximumSignificantDigits: 16 });
 
 function node(tag, text, className) {
@@ -257,6 +326,15 @@ export function renderMethodologyEditor({ root, initial, versions = [], editable
     }
     heading.append(summary, node('p', 'Pesos institucionais · Maturidade 40% · Alinhamento 40% · Prontidão 20%.'));
     editor.replaceChildren(heading);
+    if (!readonly) heading.append(action('Adicionar sugestões de perguntas DISEC', () => {
+      for (const criterion of draft.criteria) {
+        if (criterion.questions !== undefined) continue;
+        const suggestions = suggestedQuestions[criterion.id];
+        if (suggestions) criterion.questions = suggestions.map((text,i)=>({id:'q'+(i+1),text,required:false}));
+      }
+      markChanged(); draw(keepOpen);
+    }));
+    heading.append(node('p','Perguntas orientam a entrevista. A nota é sempre atribuída manualmente, com justificativa e evidência. Sugestões exigem revisão institucional.'));
     for (const [key, title] of Object.entries(pillars)) {
       const group = node('details', undefined, 'method-editor-section');
       group.open = keepOpen === key;
@@ -288,7 +366,17 @@ export function renderMethodologyEditor({ root, initial, versions = [], editable
           markChanged();
           draw(key);
         }));
-        group.append(row);
+        const questions = node('div', undefined, 'method-question-bank');
+        questions.append(node('h4','Perguntas manuais · '+criterion.name));
+        for (const question of criterion.questions || []) {
+          const entry=node('div',undefined,'method-question');
+          entry.append(label('Pergunta',bind(control(question.text,{tag:'textarea',disabled:readonly,maxLength:500}),input=>question.text=input.value)),label('Resposta obrigatória',bind(control(question.required,{type:'checkbox',disabled:readonly}),input=>question.required=input.checked)));
+          if(!readonly) entry.append(action('Remover pergunta',()=>{criterion.questions=criterion.questions.filter(q=>q.id!==question.id);markChanged();draw(key);}));
+          questions.append(entry);
+        }
+        if(!readonly && (criterion.questions||[]).length<20) questions.append(action('Adicionar pergunta manual',()=>{criterion.questions??=[];criterion.questions.push({id:'q_'+crypto.randomUUID(),text:'',required:false});markChanged();draw(key);}));
+        if(readonly && !criterion.questions?.length) questions.append(node('p','Esta versão não contém perguntas cadastradas.'));
+        group.append(row,questions);
       }
       if (!readonly && config.criteria.length < 100) group.append(action('Adicionar critério', () => {
         let index = 1;

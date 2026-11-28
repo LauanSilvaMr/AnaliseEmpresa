@@ -49,3 +49,13 @@ test('the diff tracks additions and removals even when the criterion weight is u
   assert.match(changes[1].after, /Validação técnica/);
   assert.deepEqual(diffMethod(defaultMethod, defaultMethod), []);
 });
+
+
+test('versioned manual questions are validated and changes are reviewed',()=>{
+ const proposal=structuredClone(defaultMethod);
+ proposal.criteria[0].questions=[{id:'q1',text:'Existe protótipo?',required:true}];
+ assert.deepEqual(validateMethod(prepareMethod(proposal)),proposal);
+ assert.match(diffMethod(defaultMethod,proposal)[0].field,/Perguntas/);
+ proposal.criteria[0].questions.push({...proposal.criteria[0].questions[0]});
+ assert.throws(()=>validateMethod(proposal),/Pergunta/);
+});

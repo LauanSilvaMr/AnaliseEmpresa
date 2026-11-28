@@ -27,6 +27,10 @@ export function prepareMethod(config) {
     }
     if (!criterion.name.trim()) throw Error('Informe o nome de todos os critérios.');
     ids.add(criterion.id);
+    if (criterion.questions !== undefined) {
+      const qs=criterion.questions;
+      if (!Array.isArray(qs)||qs.length>20||qs.some(q=>!q||typeof q.id!=='string'||!/^[a-z][a-z0-9_-]{0,59}$/.test(q.id)||typeof q.text!=='string'||!q.text.trim()||q.text.length>500||typeof q.required!=='boolean')||new Set(qs.map(q=>q.id)).size!==qs.length) throw Error('Revise as perguntas manuais do critério.');
+    }
   }
   for (const [pillar, label] of Object.entries(pillars)) {
     const criteria = method.criteria.filter(criterion => criterion.pillar === pillar);
@@ -67,6 +71,8 @@ export function diffMethod(base, proposal) {
     describe('Peso de ' + current.name, before.weight + '%', current.weight + '%');
     describe('Obrigatoriedade de ' + current.name, required(before.required), required(current.required));
     describe('Orientação de ' + current.name, before.guidance, current.guidance);
+    const questions = c => (c.questions || []).map(q=>q.id+' · '+q.text+(q.required?' (obrigatória)':' (opcional)')).join('\n');
+    describe('Perguntas de ' + current.name, questions(before), questions(current));
   }
   for (const criterion of proposal.criteria) {
     if (!beforeIds.has(criterion.id)) {

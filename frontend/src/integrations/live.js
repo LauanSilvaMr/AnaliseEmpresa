@@ -534,7 +534,7 @@ function disecPayload(method,fields){
    const option=method.scale.find(x=>String(x.value)===raw);
    if(raw&&!option)throw Error('Nota fora da escala: '+c.id);
    const n=raw?option.value:null;
-   return {id:c.id,value:n,justification:value('justification:'+c.id),evidence:value('evidence:'+c.id)};
+   return {id:c.id,value:n,justification:value('justification:'+c.id),evidence:value('evidence:'+c.id),...(c.questions?.length?{answers:c.questions.map(q=>({id:q.id,text:value('answer:'+c.id+':'+q.id)}))}:{})};
   }),primaryVertical:value('primaryVertical'),secondaryVerticals:fields.getAll('secondaryVerticals').map(String),
   verticalReason:value('verticalReason'),interviewDate:value('interviewDate'),participants:value('participants'),
   strengths:value('strengths'),limitations:value('limitations')};
@@ -585,6 +585,7 @@ async function openDisecEditor(company,row){
  method.criteria.map(c=>{
   const r=scores.find(x=>x.id===c.id)||{};
   return '<section style="border:1px solid #e1eae6;border-radius:9px;padding:12px;display:grid;gap:8px"><strong>'+esc(c.name||c.id)+'</strong><small>'+esc(c.guidance||'')+'</small>'+
+   (c.questions||[]).map(q=>identityField(q.text+(q.required?' · obrigatória':''),analysisText('answer:'+c.id+':'+q.id,list(r.answers).find(a=>a.id===q.id)?.text||'',1000))).join('')+
    identityField('Nota',identitySelect('score:'+c.id,identityOption('','Pendente',r.value==null)+method.scale.map(v=>identityOption(v.value,v.value+' — '+v.label,r.value===v.value)).join('')))+
    identityField('Justificativa',analysisText('justification:'+c.id,r.justification))+
    identityField('Evidência',analysisText('evidence:'+c.id,r.evidence,4000))+'</section>';
@@ -706,7 +707,7 @@ async function openAnalysisReal(company){
    '<p>Responsável: '+esc(company.ownerName||'Não informado')+'</p>'+
    (rows.map(r=>'<section style="border:1px solid #e1eae6;border-radius:9px;padding:10px"><strong>DISEC v'+esc(r.method_version)+'</strong> · '+esc(disecHistorySummary(r).state)+
     '<p style="margin:5px 0">Avaliador: '+esc(r.evaluator_name||'Não informado')+' · Nota: '+esc(disecHistorySummary(r).score)+(r.result?.complete===false?' · Pendências obrigatórias: '+esc(disecHistorySummary(r).pending):'')+'</p><small>'+esc(date(r.created_at))+' · revisão '+esc(r.revision)+'</small>'+
-    disecCoverageHtml(r)+'<details><summary>Critérios e evidências registrados</summary>'+list(r.payload?.scores).map(sc=>'<p style="overflow-wrap:anywhere"><b>'+esc(list(r.method?.criteria).find(c=>c.id===sc.id)?.name||sc.id)+'</b> · '+esc(sc.value??'Pendente')+'<br>'+esc(sc.justification||'')+'<br>'+esc(sc.evidence||'')+'</p>').join('')+'</details></section>').join('')||'<p>Nenhuma avaliação DISEC registrada.</p>')+
+    disecCoverageHtml(r)+'<details><summary>Critérios e evidências registrados</summary>'+list(r.payload?.scores).map(sc=>'<p style="overflow-wrap:anywhere"><b>'+esc(list(r.method?.criteria).find(c=>c.id===sc.id)?.name||sc.id)+'</b> · '+esc(sc.value??'Pendente')+'<br>'+esc(sc.justification||'')+'<br>'+esc(sc.evidence||'')+list(sc.answers).map(a=>'<br><small>'+esc(list(list(r.method?.criteria).find(c=>c.id===sc.id)?.questions).find(q=>q.id===a.id)?.text||a.id)+': '+esc(a.text)+'</small>').join('')+'</p>').join('')+'</details></section>').join('')||'<p>Nenhuma avaliação DISEC registrada.</p>')+
    (record?'<h3>Comentários internos</h3>'+(list(record.comments).map(c=>'<p style="overflow-wrap:anywhere"><strong>'+esc(c.actor_name||'Equipe')+'</strong> · '+esc(date(c.created_at))+'<br>'+esc(c.body)+'</p>').join('')||'<p>Nenhum comentário.</p>')+'<h3>Alertas da análise</h3>'+(list(record.flags).map(f=>'<p style="overflow-wrap:anywhere"><strong>'+esc(f.title)+'</strong> · '+esc(f.severity)+' · '+(f.resolved?'Resolvido':'Aberto')+(f.resolution?'<br>'+esc(f.resolution):'')+'</p>').join('')||'<p>Nenhum alerta registrado.</p>'):'')+
    (revisionData?'<h3>Histórico de reavaliações</h3>'+(list(revisionData.items).map(r=>'<p style="overflow-wrap:anywhere"><strong>'+esc(({REQUESTED:'Solicitada',AUTHORIZED:'Autorizada',REJECTED:'Recusada',COMPLETED:'Encerrada'})[r.state]||r.state)+'</strong> · '+esc(date(r.created_at))+'<br>'+esc(r.reason||'')+'</p>').join('')||'<p>Nenhuma solicitação registrada.</p>'):'')+
    (options?identityField('Operação disponível',identitySelect('operation',options)):'<p>Nenhuma alteração disponível para seu perfil ou estado da análise.</p>');

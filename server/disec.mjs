@@ -780,6 +780,7 @@ export async function handleDisec({
             "value",
             "justification",
             "evidence",
+            ...(s && Object.hasOwn(s,'answers')?['answers']:[]),
           ]);
         }
 

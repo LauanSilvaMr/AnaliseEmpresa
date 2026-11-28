@@ -81,3 +81,7 @@ Sessão e permissões são verificadas no servidor; POST exige Origin permitido.
 Testes de regras: `node tests/disec.test.mjs`. Integração HTTP/PostgreSQL com banco descartável: `node tests/disec-integration.test.mjs`. Ambos estão nas suítes padrão. O instalador independente também verifica a instalação limpa e repetição sem perda de dados.
 
 Para verificar o simulador integrado, use `npm run test:disec:python`, `npm run test:disec:portfolio` e `npm run test:journey:isolated`.
+
+## Perguntas manuais versionadas (primeira entrega)
+
+Na Governança DISEC, abra a proposta e use **Adicionar sugestões de perguntas DISEC**. As sugestões são instrumentos de investigação derivados dos 13 critérios, não um questionário oficial aprovado. Edite, adicione, remova e marque perguntas obrigatórias. A revisão de diferenças registra mudanças nas perguntas. A ativação existente, mediante justificativa e senha, persiste a configuração na nova versão; versões anteriores não são alteradas. A Central de Análise apresenta as perguntas da versão vinculada à avaliação e salva as respostas textuais no payload do critério. Perguntas obrigatórias sem resposta impedem a conclusão do critério obrigatório. Respostas não produzem notas automáticas; cálculo, justificativa e evidência permanecem manuais. A comparação de carteira sinaliza mudança semântica. Não há aprovação independente, vigência programada ou banco separado de perguntas nesta entrega. Testes de integração e navegador ainda precisam ser executados na aplicação completa.

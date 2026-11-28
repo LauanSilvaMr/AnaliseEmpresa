@@ -66,7 +66,7 @@ function semanticSignature(method) {
     !scale.every(s=>Number.isFinite(s?.value)&&typeof s.label==='string'&&s.label.trim()) ||
     !criteria.every(c=>typeof c?.id==='string'&&c.id&&typeof c.pillar==='string'&&typeof c.name==='string'&&c.name.trim()&&typeof c.guidance==='string'&&typeof c.required==='boolean') ||
     new Set(criteria.map(c=>c.id)).size!==criteria.length) return null;
-  return JSON.stringify([scale.map(s=>[s.value,s.label]),criteria.map(c=>[c.id,c.pillar,c.name,c.guidance,c.required]).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0)]);
+  return JSON.stringify([scale.map(s=>[s.value,s.label]),criteria.map(c=>[c.id,c.pillar,c.name,c.guidance,c.required,c.questions||[]]).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0)]);
 }
 function evidenceReview(base,proposal) {
   const a=semanticSignature(base),b=semanticSignature(proposal);

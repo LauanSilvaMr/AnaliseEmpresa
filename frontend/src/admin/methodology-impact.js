@@ -12,7 +12,7 @@ export function reviewMethodImpact(base,proposal){
  for(const id of new Set([...old.keys(),...next.keys()])){
   const a=old.get(id),b=next.get(id);
   const calc=!a||!b||['pillar','weight','required'].some(k=>a[k]!==b[k]);
-  const semantic=!a||!b||['pillar','name','guidance','required'].some(k=>a[k]!==b[k]);
+  const semantic=!a||!b||['pillar','name','guidance','required'].some(k=>a[k]!==b[k])||!same(a.questions||[],b.questions||[]);
   set('CALCULATION',calc);set('EVIDENCE_SEMANTICS',semantic);
   if(calc||semantic)affected.add(id);
  }
