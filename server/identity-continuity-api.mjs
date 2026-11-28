@@ -1,10 +1,12 @@
 import {DomainError,insist} from './domain.mjs';
+import {normalizeRegistrationEmail} from '../shared/institutional-identity.mjs';
 import {verifyPassword} from './password.mjs';
 import {sealCommunicationSecret} from './communication-secrets.mjs';
 import {strictInstitutionalLogin,continuityTokenDigest,continuityCodeVerifier,continuitySubjectKey,continuityToken,continuityCode,continuityCredentialFingerprint} from './identity-continuity-secrets.mjs';
 const invalid=()=>new DomainError(422,'INVALID_CONTINUITY_CODE','Código inválido ou expirado. Solicite uma nova confirmação.');
 function shape(body,keys){insist(body&&typeof body==='object'&&!Array.isArray(body)&&Object.keys(body).length===keys.length&&Object.keys(body).every(k=>keys.includes(k)),422,'INVALID_CONTINUITY_INPUT','Confira os campos da confirmação.');}
 function login(value){const result=strictInstitutionalLogin(value);insist(result,422,'INVALID_INSTITUTIONAL_IDENTITY','Informe seu endereço completo em adtis.org.br.');return result;}
+function trackingLogin(value){const result=normalizeRegistrationEmail(value);insist(result,422,'INVALID_EMAIL','Informe seu e-mail completo.');return result;}
 function protocol(value){insist(typeof value==='string'&&/^ADTIS-[a-f0-9]{32}$/i.test(value),422,'INVALID_PROTOCOL','Informe o protocolo ADTIS recebido.');return 'ADTIS-'+value.slice(6).toLowerCase();}
 function token(value){try{return continuityTokenDigest(value);}catch{throw invalid();}}
 function code(value){if(typeof value!=='string'||!/^\d{8}$/.test(value))throw invalid();return value;}
@@ -18,11 +20,11 @@ export function createIdentityContinuityService({query,authQuery,transaction,del
  const queued=m=>({queued:true,challengeToken:m.challengeToken,expiresInSeconds:600,resendAfterSeconds:60});
  return {
   async startTrackingRenewal(body,requestId){
-   shape(body,['email','protocol']);const email=login(body.email),p=protocol(body.protocol),m=material('TRACKING_RENEWAL',email,p);
+   shape(body,['email','protocol']);const email=trackingLogin(body.email),p=protocol(body.protocol),m=material('TRACKING_RENEWAL',email,p);
    await query('SELECT identity.start_tracking_renewal($1,$2,$3,$4,$5,$6,$7,$8)',[email,p,m.digest,m.subject,m.verifier,m.ciphertext,m.dedupe,requestId]);return queued(m);
   },
   async confirmTrackingRenewal(body,requestId){
-   shape(body,['challengeToken','email','protocol','code']);const digest=token(body.challengeToken),email=login(body.email),p=protocol(body.protocol),otp=code(body.code),trackingToken=continuityToken();
+   shape(body,['challengeToken','email','protocol','code']);const digest=token(body.challengeToken),email=trackingLogin(body.email),p=protocol(body.protocol),otp=code(body.code),trackingToken=continuityToken();
    const verifier=continuityCodeVerifier({kind:'TRACKING_RENEWAL',digest,recipient:email,protocol:p,code:otp},key());
    const r=await query('SELECT identity.confirm_tracking_renewal($1,$2,$3,$4) ok',[digest,verifier,continuityTokenDigest(trackingToken),requestId]);if(!r.rows[0]?.ok)throw invalid();
    return {verified:true,trackingToken,expiresInSeconds:172800};

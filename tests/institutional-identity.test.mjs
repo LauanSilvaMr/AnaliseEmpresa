@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeInstitutionalIdentity, institutionalLogin } from '../shared/institutional-identity.mjs';
+import { normalizeInstitutionalIdentity, institutionalLogin, normalizeRegistrationEmail } from '../shared/institutional-identity.mjs';
 
 test('normalizes ASCII institutional identities and local names', () => {
   assert.equal(normalizeInstitutionalIdentity('  Joao.Silva@ADTIS.ORG.BR  '), 'joao.silva@adtis.org.br');
@@ -19,4 +19,10 @@ test('login expands institutional local names while retaining explicit legacy id
   assert.equal(institutionalLogin(' Joao.Silva '),'joao.silva@adtis.org.br');
   assert.equal(institutionalLogin('lsnADMIN'),'lsnADMIN');
   assert.equal(institutionalLogin('legacy@example.invalid'),'legacy@example.invalid');
+});
+
+test('public registration accepts complete external email without relaxing institutional aliases',()=>{
+  for(const [input,expected] of [[' Joao.Silva@GMAIL.COM ','joao.silva@gmail.com'],['usuario+cadastro@empresa.com.br','usuario+cadastro@empresa.com.br'],['ab@outlook.com','ab@outlook.com'],['joao.silva@adtis.org.br','joao.silva@adtis.org.br']]) assert.equal(normalizeRegistrationEmail(input),expected);
+  for(const input of ['joao','joao@@gmail.com','joao..silva@gmail.com','joao@-gmail.com','joao@gmail..com','joao@gmail.com.','joão@gmail.com','admin@adtis.org.br','joao\n@gmail.com',null]) assert.equal(normalizeRegistrationEmail(input),null,String(input));
+  assert.equal(normalizeInstitutionalIdentity('joao@gmail.com'),null);
 });

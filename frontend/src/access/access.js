@@ -1,4 +1,5 @@
 import { loginIdentity } from './login-identity.js';
+import { normalizeRegistrationEmail } from './identity-policy.js';
 // Token exclusivamente em memória; o servidor decide cada etapa.
 export function parseAccessLink(hash){
  const m=String(hash||'').match(/^#acesso\/(invite|recovery)\/([a-f0-9]{64})$/);
@@ -134,11 +135,11 @@ if(typeof document!=='undefined'){
  function requestForm(){
   const register=mode==='register';
   if(register&&rawPublication&&!publication){page('Chamada inválida','Solicite ao responsável um link válido para o cadastro institucional.');return;}
-  page(register?'Solicite acesso institucional':'Recupere seu acesso',register?'ADTIS ID · Identificação, verificação de e-mail e análise administrativa. Você precisa de uma caixa @adtis.org.br já provisionada. Se ainda não possui uma, solicite ao responsável institucional.':'Informe a identidade vinculada à conta. Por segurança, não confirmamos se o endereço está cadastrado.');
-  if(register){const mailbox=document.createElement('a');mailbox.href='/pages/caixa-institucional.html';mailbox.className='action secondary';mailbox.textContent='Solicitar caixa institucional';content.append(mailbox);}
+  page(register?'Solicite acesso institucional':'Recupere seu acesso',register?'Informe um e-mail ao qual você tenha acesso. A solicitação exige confirmação por código e aprovação administrativa.':'Informe a identidade vinculada à conta. Por segurança, não confirmamos se o endereço está cadastrado.');
   const {f,finish}=form(register?'Continuar para verificação':'Solicitar recuperação',async data=>{
    if(register){
-    const email=data.email.trim().toLowerCase()+'@adtis.org.br';
+    const email=normalizeRegistrationEmail(data.email);
+     if(!email)throw Error('Informe um e-mail completo e válido.');
     const result=await post(publication?'/api/captacao/register':'registration/start',{email,name:data.name,phone:data.phone,organization:data.organization,purpose:data.purpose,...(publication?{slug:publication}:{})});
     if(result.queued!==true||!result.continuationToken)throw Error('O servidor não confirmou a solicitação.');
     token=result.continuationToken;purpose='INVITE';registration={...data,email,expiresAt:Date.now()+result.expiresInSeconds*1000,resendAt:Date.now()+result.resendAfterSeconds*1000};
@@ -151,12 +152,9 @@ if(typeof document!=='undefined'){
   });
   if(register){
    const name=field(f,'Nome completo','name','text',{maxlength:'100',autocomplete:'name'});name.value=registration?.name||'';
-   const input=field(f,'Identidade institucional','email','text',{maxlength:'77',autocomplete:'username',autocapitalize:'none',spellcheck:'false',pattern:'[A-Za-z0-9]+(?:[.][A-Za-z0-9]+)*',minlength:'3','aria-describedby':'identity-help','aria-label':'Identidade institucional'});
-   const group=document.createElement('span');group.className='institutional-field';input.replaceWith(group);group.append(input);
-   const suffix=document.createElement('span');suffix.textContent='@adtis.org.br';suffix.setAttribute('aria-hidden','true');group.append(suffix);
-   input.value=(registration?.email||'').split('@')[0];
-   input.addEventListener('input',()=>{const match=input.value.trim().match(/^([^@]+)@adtis\.org\.br$/i);if(match)input.value=match[1].toLowerCase();input.setCustomValidity(input.value.includes('@')?'Use somente a identidade @adtis.org.br.':'');});
-   const hint=document.createElement('small');hint.id='identity-help';hint.textContent='Use letras sem acentos, números e pontos. Você também pode colar o endereço institucional completo.';f.append(hint);
+   const input=field(f,'E-mail','email','email',{maxlength:'100',autocomplete:'email',autocapitalize:'none',spellcheck:'false','aria-describedby':'identity-help','aria-label':'E-mail',placeholder:'voce@empresa.com.br'});
+   input.value=registration?.email||'';
+   const hint=document.createElement('small');hint.id='identity-help';hint.textContent='Use um endereço completo ao qual você tenha acesso. Enviaremos um código de verificação.';f.append(hint);
    field(f,'Telefone','phone','tel',{maxlength:'30',minlength:'8',autocomplete:'tel'}).value=registration?.phone||'';
    field(f,'Instituição ou organização','organization','text',{maxlength:'150',minlength:'2',autocomplete:'organization'}).value=registration?.organization||'';
    field(f,'Finalidade da solicitação','purpose','text',{maxlength:'500',minlength:'8'}).value=registration?.purpose||'';

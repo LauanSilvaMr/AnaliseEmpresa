@@ -3,7 +3,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { testRuntime } from './v2-test-runtime.mjs';
 const ctx = await testRuntime(process.argv[2]);
 try {
-  for (const email of ['joao@gmail.com','joao@adtis.com.br','joao@adtis.org.br.exemplo.com','joao@falsoadtis.org.br','joao@teste.adtis.org.br','joão.silva@adtis.org.br','admin@adtis.org.br']) {
+  for (const email of ['joao','joao@@gmail.com','joao@-gmail.com','joao@gmail..com','joão.silva@adtis.org.br','admin@adtis.org.br']) {
     await ctx.request('/identity/register',{method:'POST',body:{email,name:'Teste institucional',phone:'85999990000',organization:'Instituição sintética',purpose:'Homologação institucional'},expected:422});
   }
   const email = 'identity.'+randomBytes(8).toString('hex')+'@adtis.org.br';
@@ -16,7 +16,7 @@ try {
   const api = await ctx.target.client('app_api');
   try {
     await assert.rejects(api.query('SELECT identity.request_verified_registration($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',[
-      'bypass@example.invalid','Bypass attempt',randomBytes(32).toString('hex'),'encrypted','env-v1',randomBytes(32).toString('hex'),'encrypted',randomBytes(32).toString('hex'),10,randomUUID()
+      'invalid-email','Bypass attempt',randomBytes(32).toString('hex'),'encrypted','env-v1',randomBytes(32).toString('hex'),'encrypted',randomBytes(32).toString('hex'),10,randomUUID()
     ]), /INVALID_INSTITUTIONAL_IDENTITY/);
     await assert.rejects(api.query('SELECT identity.request_registration($1,$2,$3,$4,$5,$6)', ['bypass@example.invalid','Bypass',randomBytes(32).toString('hex'),'encrypted','env-v1',randomUUID()]), /permission denied/);
   } finally { await api.end(); }
@@ -26,5 +26,5 @@ try {
   assert.equal(original.active,true);
   const originalSession=await ctx.session('lsnADMIN');
   await ctx.request('/session',{cookie:originalSession.cookie,expected:200});
-  console.log('PASS INSTITUTIONAL_IDENTITY: exact domain, SQL boundary, concurrent uniqueness, legacy original account');
+  console.log('PASS INSTITUTIONAL_IDENTITY: reserved institutional aliases, SQL boundary, concurrent uniqueness, legacy original account');
 } finally { await ctx.close(); }

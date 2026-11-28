@@ -22,7 +22,7 @@ async function principal(role,actions){
 }
 const pass=id=>{results.push({id,result:"PASS"});console.log("PASS",id);};
 const loginForm = page => page.locator("#adtis-live-login");
-const username = page => loginForm(page).getByLabel("Identidade institucional", { exact: true });
+const username = page => loginForm(page).getByLabel("E-mail ou identificação de acesso", { exact: true });
 const secret = page => loginForm(page).getByLabel("Senha", { exact: true });
 const people = page => page.frameLocator("#adtis-superadmin-frame");
 const session = page => page.evaluate(() => window.adtisApiReal.request("/api/session"));

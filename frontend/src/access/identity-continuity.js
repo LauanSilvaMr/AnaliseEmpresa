@@ -29,12 +29,12 @@ if(typeof document!=='undefined'){
   try{await run(Object.fromEntries(new FormData(f)));}catch(err){if(live(generation))error.textContent=err.message||'Não foi possível concluir. Tente novamente.';}finally{if(live(generation)){busy=false;submit.disabled=false;f.querySelectorAll('input[type="password"],input[name="code"]').forEach(x=>{x.value='';});}}
  };return {f,finish(){f.append(submit);}};}
  function otp(f){field(f,'Código recebido por e-mail','code',{inputmode:'numeric',autocomplete:'one-time-code',pattern:'[0-9]{8}',minlength:'8',maxlength:'8'});}
- function mail(f,name,value,label='Endereço institucional completo'){field(f,label,name,{type:'email',value,autocomplete:'email',maxlength:'100',placeholder:'nome.sobrenome@adtis.org.br'});}
+ function mail(f,name,value,label='E-mail completo'){field(f,label,name,{type:'email',value,autocomplete:'email',maxlength:'100',placeholder:name==='newLogin'?'nome.sobrenome@adtis.org.br':'voce@empresa.com.br'});}
  function protocolField(f){field(f,'Protocolo da solicitação','protocol',{value:protocol,autocomplete:'off',maxlength:'38',pattern:'[Aa][Dd][Tt][Ii][Ss]-[a-fA-F0-9]{32}'});}
  function password(f){field(f,'Senha atual','password',{type:'password',autocomplete:'current-password',maxlength:'1024'});}
  async function freshPassword(value){try{await api('/api/auth/reauthenticate',{body:{password:value}});}catch(err){if(err.code!=='MFA_REAUTH_REQUIRED')throw err;await completeMfa(api,{password:value});await api('/api/auth/reauthenticate',{body:{password:value}});}}
  function renewStart(){
-  show('Renove seu acompanhamento','Confirme o mesmo endereço institucional e o protocolo da solicitação. Se os dados corresponderem a um cadastro elegível, você receberá um código. O novo acompanhamento vale por 48 horas após a confirmação.');
+  show('Renove seu acompanhamento','Confirme o mesmo e-mail utilizado no cadastro e o protocolo da solicitação. Se os dados corresponderem a um cadastro elegível, você receberá um código. O novo acompanhamento vale por 48 horas após a confirmação.');
   const {f,finish}=form('Solicitar código',async data=>{email=data.email.trim();protocol=data.protocol.trim();const result=await api('/api/identity/registration/tracking/renew',{body:{email,protocol}});challengeToken=result.challengeToken;renewAfter=Date.now()+result.resendAfterSeconds*1000;renewConfirm();});mail(f,'email',email);protocolField(f);finish();
  }
  function renewConfirm(){

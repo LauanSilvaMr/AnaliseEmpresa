@@ -249,7 +249,7 @@ try{
   const requestedUrls=[];page.on('request',request=>requestedUrls.push(request.url()));
   await page.goto(ctx.origin+'/pages/identity-continuity.html?mode=renew');
   await page.getByRole('heading',{name:'Renove seu acompanhamento',exact:true}).waitFor();
-  await page.getByLabel('Endereço institucional completo',{exact:true}).fill(browserRegistration.email);
+  await page.getByLabel('E-mail completo',{exact:true}).fill(browserRegistration.email);
   await page.getByLabel('Protocolo da solicitação',{exact:true}).fill(browserRegistration.protocol);
   const renewalResponse=page.waitForResponse(response=>new URL(response.url()).pathname==='/api'+renewPath&&response.request().method()==='POST');
   await page.getByRole('button',{name:'Solicitar código',exact:true}).click();
@@ -260,8 +260,8 @@ try{
   await page.goto(ctx.origin+'/pages/identity-continuity.html#renew/'+browserChallenge);
   await page.getByRole('heading',{name:'Confirme o acompanhamento',exact:true}).waitFor();
   await assertBrowserSecrets(page,[browserChallenge,browserProof.code,password]);
-  assert.equal(await page.getByLabel('Endereço institucional completo',{exact:true}).inputValue(),'');
-  await page.getByLabel('Endereço institucional completo',{exact:true}).fill(browserRegistration.email);
+  assert.equal(await page.getByLabel('E-mail completo',{exact:true}).inputValue(),'');
+  await page.getByLabel('E-mail completo',{exact:true}).fill(browserRegistration.email);
   await page.getByLabel('Protocolo da solicitação',{exact:true}).fill(browserRegistration.protocol);
   await page.getByLabel('Código recebido por e-mail',{exact:true}).fill(browserProof.code);
   await screenshotWithoutInputs(page,'identity-continuity-renew-otp-'+width+'.png');
@@ -349,7 +349,7 @@ try{
   await page.goto(ctx.origin+'/pages/identity-continuity.html#'+mode+'/'+started.challengeToken);
   await page.getByRole('heading',{name:mode==='renew'?'Confirme o acompanhamento':'Confirme a nova identidade',exact:true}).waitFor();
   if(mode==='renew'){
-   await page.getByLabel('Endereço institucional completo',{exact:true}).fill(own.email);
+   await page.getByLabel('E-mail completo',{exact:true}).fill(own.email);
    await page.getByLabel('Protocolo da solicitação',{exact:true}).fill(own.protocol);
   }else{
    await page.getByLabel('Nova identidade institucional',{exact:true}).fill(own.newLogin);

@@ -18,3 +18,19 @@ export function institutionalLogin(value) {
   if (typeof value !== 'string') return value;
   return normalizeInstitutionalIdentity(value) || value.trim();
 }
+
+// Registration accepts an explicit, complete email; institutional aliases keep their stricter rules.
+export function normalizeRegistrationEmail(value) {
+  if (typeof value !== 'string') return null;
+  const input=value.trim();
+  if (input.length>100 || !/^[\x21-\x7e]+$/.test(input)) return null;
+  const normalized=input.toLowerCase();
+  const parts=normalized.split('@');
+  if(parts.length!==2) return null;
+  const [local,domain]=parts;
+  if(domain===institutionalDomain) return normalizeInstitutionalIdentity(normalized);
+  if(local.length>64 || !/^[a-z0-9_+%-]+(?:\.[a-z0-9_+%-]+)*$/.test(local)) return null;
+  const labels=domain.split('.');
+  if(labels.length<2 || !labels.every(x=>/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(x)) || !/^[a-z]{2,63}$/.test(labels.at(-1))) return null;
+  return normalized;
+}

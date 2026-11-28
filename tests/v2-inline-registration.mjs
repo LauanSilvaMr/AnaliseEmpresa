@@ -13,7 +13,7 @@ const codeFor=async(email)=>{
  return revealVerificationCode({digest:row.digest,verificationCiphertext:row.verification_ciphertext},process.env.ADTIS_DELIVERY_KEY);
 };
 try{
- const email='inline.'+randomBytes(8).toString('hex')+'@adtis.org.br';
+ const email='inline.'+randomBytes(8).toString('hex')+'@example.invalid';
  const first=await start(email),token=first.json.continuationToken;
  assert.match(token,/^[a-f0-9]{64}$/); assert.equal(first.json.queued,true); assert.equal(first.json.expiresInSeconds,600);
  const before=await ctx.request('/identity/access-info',{method:'POST',body:{token},expected:200});
@@ -45,8 +45,8 @@ try{
   const context=await browser.newContext({viewport:{width,height:900}}),page=await context.newPage();
   await page.goto(ctx.origin+'/pages/acesso.html?mode=register');
   await page.getByLabel('Nome completo',{exact:true}).fill(profile.name);
-  const identity='browser.'+randomBytes(8).toString('hex')+'@adtis.org.br';
-  await page.getByLabel('Identidade institucional',{exact:true}).fill(identity);
+  const identity='browser.'+randomBytes(8).toString('hex')+'@example.invalid';
+  await page.getByLabel('E-mail',{exact:true}).fill(identity);
   await page.getByLabel('Telefone',{exact:true}).fill(profile.phone);
   await page.getByLabel('Instituição ou organização',{exact:true}).fill(profile.organization);
   await page.getByLabel('Finalidade da solicitação',{exact:true}).fill(profile.purpose);

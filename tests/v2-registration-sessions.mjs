@@ -389,7 +389,7 @@ try {
       await page.reload();
     }
     const form = page.locator("form#adtis-live-login");
-    await form.getByLabel("Identidade institucional", { exact: true }).fill(username);
+    await form.getByLabel("E-mail ou identificação de acesso", { exact: true }).fill(username);
     await form.getByLabel("Senha", { exact: true }).fill(pw);
     const response = await captureLogin(page);
     await form.getByRole("button", { name: "Entrar no sistema", exact: true }).click();
@@ -552,7 +552,7 @@ try {
   await signup
     .getByLabel("Nome completo", { exact: true })
     .fill("Segundo cadastro supervisionado");
-  await signup.getByLabel("Identidade institucional", { exact: true }).fill(secondEmail);
+  await signup.getByLabel("E-mail", { exact: true }).fill(secondEmail);
   await signup.getByLabel("Telefone",{exact:true}).fill("85999990000");
   await signup.getByLabel("Instituição ou organização",{exact:true}).fill(declaredOrganization);
   await signup.getByLabel("Finalidade da solicitação",{exact:true}).fill("Homologação de acesso institucional");

@@ -265,7 +265,7 @@ try {
       "tracking.browser." + randomBytes(6).toString("hex") + "@adtis.org.br";
     await page.getByLabel("Nome completo", { exact: true }).fill(profile.name);
     await page
-      .getByLabel("Identidade institucional", { exact: true })
+      .getByLabel("E-mail", { exact: true })
       .fill(email);
     await page.getByLabel("Telefone", { exact: true }).fill(profile.phone);
     await page

@@ -11,7 +11,7 @@ import {
   activationPhraseVerifier,
 } from "./delivery-secrets.mjs";
 import { insist } from "./domain.mjs";
-import { normalizeInstitutionalIdentity } from "../shared/institutional-identity.mjs";
+import { normalizeRegistrationEmail } from "../shared/institutional-identity.mjs";
 const tokenDigest = (t) => {
   insist(
     typeof t === "string" && /^[a-f0-9]{64}$/.test(t),
@@ -180,13 +180,13 @@ export async function issueInvitation(actor, b, requestId) {
   return { queued: true };
 }
 export async function startInstitutionalRegistration(b,requestId,publicationSlug=null){
-    const email = normalizeInstitutionalIdentity(b.email);
+    const email = normalizeRegistrationEmail(b.email);
     const name = typeof b.name === "string" ? b.name.trim() : "";
     insist(email && name.length > 0 && name.length <= 100 &&
       typeof b.phone === "string" && b.phone.trim().length >= 8 && b.phone.length <= 30 &&
       typeof b.organization === "string" && b.organization.trim().length >= 2 && b.organization.length <= 150 &&
       typeof b.purpose === "string" && b.purpose.trim().length >= 8 && b.purpose.length <= 500,
-      422, "INVALID_REGISTRATION", "Confira sua identidade institucional e os dados da solicitação.");
+      422, "INVALID_REGISTRATION", "Confira o e-mail completo e os dados da solicitação.");
     const deliveryKey = key(), secret = accessSecret("INVITE", deliveryKey), code = emailVerificationCode();
     const params=[
       email, name, secret.digest, secret.ciphertext, "env-v1",

@@ -45,7 +45,7 @@ try{
  const cookie=login.response.headers.get('set-cookie').split(';')[0];
  await ctx.request('/captacao/forms/'+publication.slug+'/draft',{cookie,method:'POST',body:{},expected:201});
  await ctx.request('/captacao/register',{method:'POST',body:{slug:publication.slug,email},expected:422});
- await ctx.request('/captacao/register',{method:'POST',body:{slug:publication.slug,email:'foreign@example.invalid',...profile},expected:422});
+ await ctx.request('/captacao/register',{method:'POST',body:{slug:publication.slug,email:'invalid-email',...profile},expected:422});
  const oldInfo=(await ctx.request('/identity/access-info',{method:'POST',body:{token:legacy.token},expected:200})).json;
  assert.equal(oldInfo.requiresInstitutionalRegistration,true);
  const direct=accessSecret('INVITE',process.env.ADTIS_DELIVERY_KEY);
@@ -71,7 +71,7 @@ try{
   }else await page.goto(ctx.origin+'/pages/acesso.html?mode=register&publication='+publication.slug);
   const browserEmail='browser.capture.'+randomUUID().replaceAll('-','')+'@adtis.org.br';
   await page.getByLabel('Nome completo',{exact:true}).fill(profile.name);
-  await page.getByLabel('Identidade institucional',{exact:true}).fill(browserEmail);
+  await page.getByLabel('E-mail',{exact:true}).fill(browserEmail);
   await page.getByLabel('Telefone',{exact:true}).fill(profile.phone);
   await page.getByLabel('Instituição ou organização',{exact:true}).fill(profile.organization);
   await page.getByLabel('Finalidade da solicitação',{exact:true}).fill(profile.purpose);
