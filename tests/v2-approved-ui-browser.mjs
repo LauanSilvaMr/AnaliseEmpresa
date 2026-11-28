@@ -59,8 +59,10 @@ try {
      const primaryViews = await page.locator('#adtis-menu [data-adtis-view]:visible')
        .evaluateAll(links => links.map(link => link.dataset.adtisView));
      assert.deepEqual(primaryViews, [
-       'visao', 'analises', 'pessoas', 'acompanhamento', 'ranking', 'metodologia', 'laboratorio', 'administracao',
+       'visao', 'analises', 'pessoas', 'acompanhamento', 'ranking', 'metodologia', 'laboratorio',
      ]);
+     assert.equal(await page.locator('#adtis-admin-menu').isVisible(),true);
+     assert.equal(await page.locator('#adtis-admin-link').getAttribute('role'),'heading');
      await page.getByRole('heading',{name:'Situação da carteira',exact:true}).waitFor();
      await page.getByText('Sem publicações para exibir.',{exact:true}).waitFor();
      assert.equal(await page.getByText('Onde as 18 startups estão concentradas',{exact:true}).count(),0);

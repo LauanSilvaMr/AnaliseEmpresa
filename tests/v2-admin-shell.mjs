@@ -13,7 +13,8 @@ try{
   await context.addCookies([{name:'adtis_session',value:admin.cookie.split('=')[1],url:ctx.origin,httpOnly:true,sameSite:'Strict'}]);
   const page=await context.newPage();await page.route('https://fonts.googleapis.com/**',r=>r.abort());
   await page.goto(ctx.origin);await page.waitForFunction(()=>window.ADTIS_BRIDGE_STATUS==='ready');
-  await page.locator('#adtis-admin-link').click();const body=page.frameLocator('#adtis-admin-frame');
+  assert.equal(await page.locator('#adtis-admin-menu').isVisible(),true);
+  await page.locator('[data-admin-tab=methods]').click();const body=page.frameLocator('#adtis-admin-frame');
   await body.getByRole('heading',{name:'Metodologia e versões',exact:true}).waitFor();
   assert.equal(await body.locator('body>aside').isVisible(),false);
   const areas=[['audit','Histórico de auditoria'],['health','Diagnóstico da aplicação'],['integrations','APIs e integrações'],['mailboxes','Pedidos de caixa institucional'],['institution','Configuração institucional'],['reports','Relatórios DISEC'],['child','Analítica do Sistema Filho']];
@@ -30,6 +31,7 @@ try{
   await page.screenshot({path:artifactPath('admin-shell-'+width+'.png'),fullPage:true});
   await page.getByRole('link',{name:'Visão Geral',exact:true}).click();
   assert.equal(await page.locator('#administracao').isVisible(),false);
+  assert.equal(await page.locator('#adtis-admin-menu').isVisible(),true);
   await context.close();
  }
  const company=randomUUID();

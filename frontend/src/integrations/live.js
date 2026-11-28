@@ -2824,11 +2824,11 @@ const shellViews={
 const sectionAccess={analyses:'analyses',portfolio:'acompanhamento',ranking:'ranking',people:'people'};
 function applyShellAccess(s,canOpenPage){
  const allowedViews=[];
- for(const link of document.querySelectorAll('#adtis-menu [data-adtis-view]')){
-  const view=link.dataset.adtisView;
+ for(const link of document.querySelectorAll('#adtis-menu [data-adtis-view], #adtis-menu [data-adtis-availability]')){
+  const view=link.dataset.adtisView||link.dataset.adtisAvailability;
   const allowed=view==='administracao'?s.activeContext?.type==='INTERNAL'&&list(s.capabilities).some(c=>c.context==='INTERNAL'&&(c.action==='reports.read'||c.scope?.type==='GLOBAL'&&['methodology.manage','criteria.manage','audit.read','superadmin.manage','methodology.simulate','environment.read','captacao.read'].includes(c.action))):canOpenPage(s,shellViews[view]);
   link.hidden=!allowed;link.inert=!allowed;
-  document.getElementById(link.hash.slice(1))?.toggleAttribute('data-adtis-panel-denied',!allowed);
+  document.getElementById(view==='administracao'?'administracao':link.hash.slice(1))?.toggleAttribute('data-adtis-panel-denied',!allowed);
   if(allowed)allowedViews.push(view);
  }
  return allowedViews;

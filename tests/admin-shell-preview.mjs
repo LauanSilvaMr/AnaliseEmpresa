@@ -10,7 +10,10 @@ try {
   const writes=[];page.on('request',r=>{if(r.url().startsWith(origin+'/api/')&&!['GET','HEAD'].includes(r.method()))writes.push(r.url());});
   await page.goto(origin);await page.waitForFunction(()=>window.ADTIS_BRIDGE_STATUS==='preview');
   assert.equal(await page.locator('#adtis-admin-link').count(),1,'Administration must be inside the main sidebar');
-  await page.locator('#adtis-admin-link').click();
+  assert.equal(await page.locator('#adtis-admin-menu').isVisible(),true,'administrative choices are exposed from the overview');
+  assert.equal(await page.locator('#adtis-admin-link').getAttribute('role'),'heading');
+  assert.equal(await page.locator('#adtis-admin-link').isVisible(),true);
+  await page.locator('[data-admin-tab=methods]').click();
   const admin=page.frameLocator('#adtis-admin-frame');
   await admin.getByRole('heading',{name:'Metodologia e versões',exact:true}).waitFor();
   assert.ok(new URL(page.url()).hash.startsWith('#administracao'));
@@ -28,6 +31,7 @@ try {
   assert.deepEqual(writes,[],'visual examples never call API mutations');
   await page.getByRole('link',{name:'Visão Geral',exact:true}).click();
   assert.equal(await page.locator('#administracao').isVisible(),false);
+  assert.equal(await page.locator('#adtis-admin-menu').isVisible(),true,'leaving Administration must not collapse its choices');
   await page.close();
  }
  console.log('PASS ADMIN_PREVIEW: single sidebar, eight internal areas, desktop/mobile, no API writes');

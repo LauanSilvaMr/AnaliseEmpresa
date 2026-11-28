@@ -17,11 +17,11 @@ function enforcePanel(){
 function selectedParams(){return new URLSearchParams(location.hash.split('?').slice(1).join('?'));}
 function selectCurrent(){
   enforcePanel();
-  menu.hidden=!inAdmin()||!available.length;
+  menu.hidden=!available.length;
   const params=selectedParams(),area=params.get('area');
   const active=available.find(a=>a.area===area)||(params.has('empresa')?available.find(a=>a.id==='reports'):null)||available[0];
   for(const button of menu.querySelectorAll('[data-admin-tab]')){
-    if(button.dataset.adminTab===active?.id)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
+    if(inAdmin()&&button.dataset.adminTab===active?.id)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
   }
   if(!inAdmin()||!available.length)return;
   const query=new URLSearchParams(adminDestination(params.toString()).split('?')[1]||'');
@@ -38,12 +38,9 @@ function updateAccess(){
   for(const item of available){
     const button=document.createElement('button');button.type='button';button.dataset.adminTab=item.id;
     button.className='adtis-admin-subitem';button.title=item.label;button.setAttribute('aria-label',item.label);
-    const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');
-    icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');
-    const path=document.createElementNS(icon.namespaceURI,'path');path.setAttribute('d','m9 5 7 7-7 7');icon.append(path);
     const text=document.createElement('span');text.className='adtis-nav-text';text.textContent=item.label;
     const compact=document.createElement('span');compact.className='adtis-admin-short';compact.textContent=compactAdminLabels[item.id];compact.setAttribute('aria-hidden','true');
-    button.append(icon,text,compact);button.onclick=()=>window.adtisOpenAdministration('?area='+item.area);menu.append(button);
+    button.append(text,compact);button.onclick=()=>window.adtisOpenAdministration('?area='+item.area);menu.append(button);
   }
   selectCurrent();
 }

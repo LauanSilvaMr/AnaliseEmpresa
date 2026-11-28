@@ -2,7 +2,10 @@
 .adtis-admin-view[hidden]{display:none!important}
 .adtis-workspace:has(#administracao:not([hidden])) > #visao-geral{display:none!important}
 .adtis-admin-view iframe{display:block;width:100%;height:100%;border:0;background:#f1f5f3}
-#adtis-admin-menu{display:grid;gap:3px;padding:0 0 4px 12px;min-width:0}
+.adtis-admin-heading{padding:16px 8px 4px;border-top:1px solid #dbe7e2;color:#4a625d;font-size:11px;font-weight:750;letter-spacing:.06em;text-transform:uppercase}
+.adtis-admin-heading[hidden]{display:none}
+.adtis-admin-heading-short{display:none}
+#adtis-admin-menu{display:grid;gap:3px;padding:0 0 4px;min-width:0}
 #adtis-admin-menu[hidden]{display:none}
 .adtis-admin-subitem{display:flex;align-items:center;gap:8px;min-height:44px;width:100%;min-width:0;padding:8px 10px;border:0;border-radius:8px;background:transparent;color:#184c41;text-align:left;font:inherit;cursor:pointer}
 .adtis-admin-subitem:hover{background:#eaf4f0}
@@ -12,6 +15,9 @@
 .adtis-sidebar .adtis-admin-subitem .adtis-nav-text{font-size:12px!important;white-space:normal;line-height:1.4}
 .adtis-admin-short{display:none}
 .adtis-is-collapsed #adtis-admin-menu{padding-left:0}
+.adtis-is-collapsed .adtis-admin-heading-full{display:none}
+.adtis-is-collapsed .adtis-admin-heading-short{display:block;font-size:10px;letter-spacing:0;text-align:center}
 .adtis-is-collapsed .adtis-admin-subitem{flex-direction:column;justify-content:center;gap:4px;padding:8px 2px}
 .adtis-is-collapsed .adtis-admin-subitem .adtis-admin-short{display:block;font-size:11px;font-weight:650;line-height:1.3;text-align:center;overflow-wrap:anywhere}
 @media(max-width:779px){#adtis-admin-menu{padding-left:0}.adtis-admin-subitem{flex-direction:column;justify-content:center;gap:4px;padding:8px 2px}.adtis-workspace .adtis-sidebar #adtis-admin-menu .adtis-admin-subitem .adtis-nav-text{display:none!important}.adtis-admin-subitem .adtis-admin-short{display:block;font-size:11px;font-weight:650;line-height:1.3;text-align:center;overflow-wrap:anywhere}}
+@media(max-width:779px){.adtis-admin-heading{padding:12px 0 3px}.adtis-admin-heading-full{display:none}.adtis-admin-heading-short{display:block;font-size:10px;letter-spacing:0;text-align:center}}

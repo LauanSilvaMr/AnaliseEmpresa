@@ -27,3 +27,8 @@ A fonte institucional Plus Jakarta Sans foi preservada. A exceção do detector 
 Entrega local implementada e validada por341unidades, navegador da prévia em desktop/celular, quatro regressões e ensaio autenticado/conta restrita em PostgreSQL18 descartável. Filtro individual reproduzido RED e corrigido GREEN no ensaio final. Nenhum achado da revisão permaneceu sem correção.
 
 A regressão ampla passou nas etapas iniciais e parou por timeout de Inteligência Empresarial em `v2-approved-ui-browser.mjs:298`; não está integralmente aprovada. Evidência, limites e IDs no avanço19 de `docs/ADTIS-ID-PROGRESSO.md`. Servidores3000/4173 disponíveis. Sem mudança de schema/dados existentes ou envio externo.
+
+
+## Correção de entendimento — opções expostas
+
+O usuário esclareceu que não deseja grupo expansível. Administração agora é apenas título de seção; todos os destinos autorizados ficam permanentemente expostos na barra lateral, inclusive na Visão Geral. Retiradas as setas de expansão e o link do título. Roteamento e autorização mantidos por um marcador de disponibilidade sem interação. A nova exigência teve RED/GREEN no navegador;341 unidades, prévia desktop/mobile, quatro regressões e ensaio autenticado/negativo passaram. Evidência no avanço20.

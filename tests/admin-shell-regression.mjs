@@ -8,7 +8,8 @@ test('a deep link renders only Administration after the initial shell mount',asy
   const page=await browser.newPage();await page.goto(origin+'/#administracao?area=caixas');
   await page.frameLocator('#adtis-admin-frame').getByRole('heading',{name:'Caixas institucionais',exact:true}).waitFor();
   assert.equal(await page.locator('#visao-geral').isVisible(),false);
-  assert.equal(await page.locator('.adtis-navigation [data-adtis-view][aria-current=page]').count(),1);
+  assert.equal(await page.locator('.adtis-navigation [data-adtis-view][aria-current=page]').count(),0);
+  assert.equal(await page.locator('#adtis-admin-menu [aria-current=page]').count(),1);
  }finally{await browser.close();}
 });
 
@@ -28,7 +29,7 @@ test('a late hidden Administration frame cannot change the current route',async(
   // Drain the child's queued postMessage rather than racing its dispatch.
   await page.evaluate(()=>new Promise(resolve=>setTimeout(resolve,100)));
   assert.equal(new URL(page.url()).hash,'#visao-geral');
-  assert.equal(await page.locator('#adtis-admin-menu').isVisible(),false);
+  assert.equal(await page.locator('#adtis-admin-menu').isVisible(),true);
  }finally{release();await browser.close();}
 });
 
@@ -36,7 +37,7 @@ test('collapsed navigation keeps readable labels for administrative choices',asy
  const browser=await chromium.launch();try{
   const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'});
   await page.goto(origin);await page.waitForFunction(()=>window.ADTIS_BRIDGE_STATUS==='preview');
-  await page.locator('#adtis-admin-link').click();
+  await page.locator('[data-admin-tab=methods]').click();
   await page.frameLocator('#adtis-admin-frame').locator('body[data-admin-state=ready]').waitFor();
   await page.locator('.adtis-workspace').evaluate(e=>e.classList.add('adtis-is-collapsed'));
   assert.match(await page.locator('[data-admin-tab=mailboxes]').innerText(),/Caixas/);
