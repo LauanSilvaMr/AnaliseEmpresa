@@ -1,5 +1,5 @@
 export const adminAreas = [
-  {id:'methods',area:'methods',label:'Metodologia DISEC'},
+  {id:'methods',area:'methods',label:'Governança DISEC'},
   {id:'audit',area:'audit',label:'Auditoria'},
   {id:'health',area:'health',label:'Diagnóstico'},
   {id:'integrations',area:'integrations',label:'APIs e integrações'},

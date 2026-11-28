@@ -21,3 +21,194 @@
 .adtis-is-collapsed .adtis-admin-subitem .adtis-admin-short{display:block;font-size:11px;font-weight:650;line-height:1.3;text-align:center;overflow-wrap:anywhere}
 @media(max-width:779px){#adtis-admin-menu{padding-left:0}.adtis-admin-subitem{flex-direction:column;justify-content:center;gap:4px;padding:8px 2px}.adtis-workspace .adtis-sidebar #adtis-admin-menu .adtis-admin-subitem .adtis-nav-text{display:none!important}.adtis-admin-subitem .adtis-admin-short{display:block;font-size:11px;font-weight:650;line-height:1.3;text-align:center;overflow-wrap:anywhere}}
 @media(max-width:779px){.adtis-admin-heading{padding:12px 0 3px}.adtis-admin-heading-full{display:none}.adtis-admin-heading-short{display:block;font-size:10px;letter-spacing:0;text-align:center}}
+
+
+/* Unified institutional sidebar. Loaded after the legacy panel styles.
+   Keep the existing route/permission DOM and the workspace widths intact. */
+#adtis-workspace > .adtis-sidebar {
+  background:#fff;
+  box-shadow:none;
+  border-right:1px solid #e1eae6;
+  padding-bottom:72px;
+}
+#adtis-workspace .adtis-sidebar #adtis-menu {
+  gap:3px!important;
+  padding:3px 4px 6px;
+  margin-top:10px!important;
+  overflow-x:hidden;
+  overflow-y:auto;
+  overscroll-behavior-y:contain;
+  scrollbar-width:thin;
+  scrollbar-color:#d1e2db transparent;
+}
+#adtis-menu #adtis-admin-menu {
+  gap:3px;
+  padding:0;
+}
+#adtis-workspace .adtis-sidebar #adtis-menu :is(.adtis-nav-item,.adtis-admin-subitem) {
+  box-sizing:border-box;
+  position:relative;
+  min-width:0;
+  width:100%;
+  height:auto!important;
+  min-height:36px!important;
+  padding:8px 10px!important;
+  border:1px solid transparent!important;
+  border-radius:7px!important;
+  background:transparent!important;
+  color:#254b43!important;
+  box-shadow:none!important;
+  transform:none!important;
+  transition:background-color .15s ease,color .15s ease!important;
+  text-decoration:none;
+  cursor:pointer;
+}
+#adtis-workspace .adtis-sidebar #adtis-menu :is(.adtis-nav-item,.adtis-admin-subitem):hover {
+  background:#edf4f1!important;
+  color:#0e3a34!important;
+}
+#adtis-workspace .adtis-sidebar #adtis-menu :is(.adtis-nav-item,.adtis-admin-subitem)[aria-current="page"] {
+  background:#0e3a34!important;
+  border-color:#0e3a34!important;
+  color:#fff!important;
+}
+#adtis-workspace .adtis-sidebar #adtis-menu :is(.adtis-nav-item,.adtis-admin-subitem):focus-visible,
+#adtis-workspace .adtis-sidebar .adtis-sidebar-toggle:focus-visible {
+  outline:2px solid #2f9b83;
+  outline-offset:1px;
+}
+#adtis-workspace .adtis-sidebar #adtis-menu .adtis-admin-heading {
+  margin-top:8px;
+  padding:13px 10px 5px;
+  border-top:1px solid #e1eae6;
+  color:#577169;
+  font:700 10px/1.4 'Plus Jakarta Sans',system-ui,sans-serif;
+  letter-spacing:.08em;
+}
+#adtis-workspace .adtis-sidebar #adtis-menu :is(.adtis-nav-item,.adtis-admin-subitem) .adtis-nav-text {
+  color:inherit;
+  font:600 12.5px/1.35 'Plus Jakarta Sans',system-ui,sans-serif!important;
+  letter-spacing:0!important;
+}
+#adtis-workspace .adtis-sidebar .adtis-sidebar-toggle,
+#adtis-workspace .adtis-sidebar .adtis-sidebar-toggle:hover {
+  bottom:12px!important;
+  min-height:38px!important;
+  height:38px!important;
+  border-radius:7px!important;
+  background:#0e3a34!important;
+  border:1px solid #0e3a34!important;
+  box-shadow:none!important;
+  color:#fff!important;
+  transform:none!important;
+}
+#adtis-workspace .adtis-sidebar .adtis-sidebar-toggle:hover {
+  background:#14574b!important;
+  border-color:#14574b!important;
+}
+#adtis-workspace .adtis-sidebar .adtis-sidebar-toggle::before {
+  top:-10px;
+  background:#e1eae6;
+}
+#adtis-workspace .adtis-sidebar .adtis-toggle-visual,
+#adtis-workspace .adtis-sidebar .adtis-toggle-icon {
+  background:transparent!important;
+  border:0!important;
+  box-shadow:none!important;
+}
+@media (min-width:780px) {
+  #adtis-workspace:not(.adtis-is-collapsed) .adtis-sidebar .adtis-brand {
+    height:88px;
+    padding-bottom:9px;
+    align-items:center;
+  }
+  #adtis-workspace:not(.adtis-is-collapsed) .adtis-sidebar .adtis-brand-full {
+    width:100px;
+    max-height:78px;
+    object-fit:contain;
+  }
+  #adtis-workspace:not(.adtis-is-collapsed) #adtis-menu::before {
+    margin:0 0 3px;
+    padding:0 10px 4px;
+    color:#577169;
+    text-align:left;
+    font:700 10px/1.4 'Plus Jakarta Sans',system-ui,sans-serif;
+    letter-spacing:.08em;
+  }
+  #adtis-workspace:not(.adtis-is-collapsed) #adtis-menu :is(.adtis-nav-item,.adtis-admin-subitem) {
+    display:flex;
+    align-items:center;
+    justify-content:flex-start!important;
+    text-align:left;
+  }
+  #adtis-workspace:not(.adtis-is-collapsed) #adtis-menu :is(.adtis-nav-item,.adtis-admin-subitem) > svg {
+    display:none!important;
+  }
+  #adtis-workspace:not(.adtis-is-collapsed) #adtis-menu :is(.adtis-nav-item,.adtis-admin-subitem) .adtis-nav-text {
+    display:block!important;
+    width:100%!important;
+    text-align:left!important;
+    white-space:normal;
+    overflow-wrap:anywhere;
+    overflow:visible;
+    text-overflow:clip;
+  }
+  #adtis-workspace:not(.adtis-is-collapsed) #adtis-menu .adtis-admin-short {
+    display:none!important;
+  }
+}
+/* The condensed desktop rail keeps the existing icons where available,
+   with explicit readable text for the two destinations without icons. */
+#adtis-workspace.adtis-is-collapsed #adtis-menu :is(.adtis-nav-item,.adtis-admin-subitem) {
+  justify-content:center!important;
+  padding:6px 2px!important;
+  min-height:38px!important;
+}
+#adtis-workspace.adtis-is-collapsed #adtis-menu .adtis-admin-heading {
+  padding-inline:0;
+}
+#adtis-workspace.adtis-is-collapsed #adtis-menu .adtis-nav-item .adtis-nav-text,
+#adtis-workspace.adtis-is-collapsed #adtis-menu .adtis-admin-subitem .adtis-nav-text {
+  display:none!important;
+}
+#adtis-workspace.adtis-is-collapsed #adtis-menu .adtis-nav-item:is([data-adtis-view="metodologia"],[data-adtis-view="laboratorio"])::after {
+  content:"DISEC"!important;
+  display:block!important;
+  position:static;
+  width:auto;height:auto;
+  transform:none;
+  background:none;box-shadow:none;
+  font:700 10px/1.2 'Plus Jakarta Sans',system-ui,sans-serif;
+  letter-spacing:0;
+}
+#adtis-workspace.adtis-is-collapsed #adtis-menu .adtis-nav-item[data-adtis-view="laboratorio"]::after {
+  content:"Lab"!important;
+}
+@media (max-width:779px) {
+  #adtis-workspace .adtis-sidebar #adtis-menu :is(.adtis-nav-item,.adtis-admin-subitem) {
+    justify-content:center!important;
+    padding:6px 2px!important;
+    min-height:38px!important;
+  }
+  #adtis-workspace .adtis-sidebar #adtis-menu .adtis-admin-heading {padding-inline:0}
+  #adtis-workspace .adtis-sidebar #adtis-menu .adtis-nav-item .adtis-nav-text,
+  #adtis-workspace .adtis-sidebar #adtis-menu .adtis-admin-subitem .adtis-nav-text {display:none!important}
+  #adtis-workspace .adtis-sidebar #adtis-menu .adtis-nav-item > svg {
+    display:block!important;
+    width:20px!important;height:20px!important;flex:0 0 20px!important;
+  }
+  #adtis-workspace .adtis-sidebar #adtis-menu .adtis-nav-item:is([data-adtis-view="metodologia"],[data-adtis-view="laboratorio"])::after {
+    content:"DISEC"!important;
+    display:block!important;
+    position:static;
+    width:auto;height:auto;
+    transform:none;
+    background:none;box-shadow:none;
+    font:700 10px/1.2 'Plus Jakarta Sans',system-ui,sans-serif;
+    letter-spacing:0;
+  }
+  #adtis-workspace .adtis-sidebar #adtis-menu .adtis-nav-item[data-adtis-view="laboratorio"]::after {content:"Lab"!important}
+}
+@media (prefers-reduced-motion:reduce) {
+  #adtis-workspace .adtis-sidebar #adtis-menu :is(.adtis-nav-item,.adtis-admin-subitem) {transition:none!important}
+}
