@@ -60,6 +60,11 @@
       <a class="adtis-nav-item adtis-nav-lab" data-adtis-view="laboratorio" href="#laboratorio-inovacao" title="Laboratório de Inovação" aria-label="Laboratório de Inovação">
         <span class="adtis-nav-text">Laboratório</span>
       </a>
+      <a id="adtis-admin-link" class="adtis-nav-item" data-adtis-view="administracao" href="#administracao" title="Administração" aria-label="Administração" hidden>
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/></svg>
+        <span class="adtis-nav-text">Administração</span>
+      </a>
+      <div id="adtis-admin-menu" role="group" aria-label="Áreas de Administração" hidden></div>
     </nav>
   </aside>
 
@@ -323,6 +328,9 @@
   </section>
   <section class="adtis-acompanhamento-view" id="acompanhamento-empresarial" aria-label="Acompanhamento Empresarial 360°" hidden>
     <iframe id="adtis-acompanhamento-frame" title="ADTIS 2.0 · Acompanhamento Empresarial 360°" loading="eager" src="/pages/acompanhamento-360.html"></iframe>
+  </section>
+  <section id="administracao" class="adtis-admin-view" aria-label="Administração" hidden>
+    <iframe id="adtis-admin-frame" title="Administração ADTIS" loading="eager"></iframe>
   </section>
   <main id="metodologia" class="adtis-method" hidden>
     <header class="adtis-method-cover">
@@ -660,4 +668,4 @@
 <script type="module" src="/src/innovation/lab.js"></script>
 <link rel="stylesheet" href="/src/shell/styles/15-acompanhamento-view.css" id="adtis-acompanhamento-iframe-style">
 <link rel="stylesheet" href="/src/shell/styles/16-ranking-view.css" id="adtis-ranking-iframe-style"><script src="/src/shell/bootstrap.js"></script>
-<script src="/src/integrations/live.js"></script></body></html>
+<link rel="stylesheet" href="/src/shell/styles/17-administracao.css"><script type="module" src="/src/shell/scripts/administracao.js"></script><script src="/src/integrations/live.js"></script></body></html>

@@ -2791,22 +2791,7 @@ function mountInternalControls(s){
   a.innerHTML='<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l7-7"/></svg><span class="adtis-nav-text">Inteligência Empresarial</span>';
   a.addEventListener('click',e=>{e.preventDefault();openIntelligenceCenter();});nav.append(a);
  }
- const actions=['methodology.manage','criteria.manage','audit.read','superadmin.manage','methodology.simulate','environment.read'];
- const adminAccess=list(s.capabilities).some(c=>actions.includes(c.action)&&c.context==='INTERNAL'&&c.scope?.type==='GLOBAL');
- const reportsAccess=list(s.capabilities).some(c=>c.action==='reports.read'&&c.context==='INTERNAL');
- const childAnalyticsAccess=list(s.capabilities).some(c=>c.action==='captacao.read'&&c.context==='INTERNAL'&&c.scope?.type==='GLOBAL');
- if(!childAnalyticsAccess)document.getElementById('adtis-child-analytics-link')?.remove();
- if(nav&&childAnalyticsAccess&&!document.getElementById('adtis-child-analytics-link')){
-  const link=document.createElement('a');link.id='adtis-child-analytics-link';link.className='adtis-nav-item';
-  link.href='/pages/administracao-avancada.html?area=filho';link.title='Analítica do Sistema Filho';link.setAttribute('aria-label',link.title);
-  const label=document.createElement('span');label.className='adtis-nav-text';label.textContent=link.title;
-  link.append(label);nav.append(link);
- }
-
- if(nav&&!document.getElementById('adtis-admin-link')&&(adminAccess||reportsAccess)){
-  const a=document.createElement('a');a.id='adtis-admin-link';a.className='adtis-nav-item';a.href='/pages/administracao-avancada.html';a.title=adminAccess?'Administração avançada':'Relatórios';a.setAttribute('aria-label',a.title);
-  a.innerHTML='<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/></svg><span class="adtis-nav-text">Administração</span>';a.querySelector('.adtis-nav-text').textContent=adminAccess?'Administração':'Relatórios';nav.append(a);
- }
+ window.ADTIS_ADMIN_SESSION=s;window.dispatchEvent(new Event('adtis:admin-access'));
  const bell=document.querySelector('button[aria-label="Notificações"]');
  if(bell&&!bell.dataset.realNotifications){bell.dataset.realNotifications='true';bell.addEventListener('click',async e=>{
   e.preventDefault();e.stopImmediatePropagation();
@@ -2820,7 +2805,7 @@ function mountInternalControls(s){
   async function render(){
    const g=++generation,cursor=trail.at(-1);body.textContent='Consultando o servidor...';
    try{const data=await request('/api/notifications'+(cursor?'?cursor='+encodeURIComponent(cursor):''));if(!d.open||g!==generation)return;body.replaceChildren();if(!list(data.items).length)body.textContent='Nenhuma notificação disponível.';
-    for(const item of list(data.items)){const row=document.createElement('section');row.style.cssText='padding:12px 0;border-bottom:1px solid #e1eae6';const p=document.createElement('p');const names={task:'Atividade',goal:'Meta',meeting:'Reunião',document:'Documento',plan:'Plano de desenvolvimento',result:'Resultado DISEC',profile:'Perfil empresarial',account:'Conta',SECURITY:'Segurança da conta',MAILBOX_REQUEST:'Pedido de caixa institucional',intelligence:'Inteligência empresarial'};const eventNames={DOCUMENT_EXPIRING:'Documento próximo do vencimento',DOCUMENT_EXPIRED:'Documento vencido',OPPORTUNITY_OVERDUE:'Oportunidade vencida',OPPORTUNITY_UPCOMING:'Oportunidade próxima do prazo',OPPORTUNITY_UNASSIGNED:'Oportunidade sem responsável autorizado',OPPORTUNITY_STALE:'Oportunidade prioritária sem atualização',NEGOTIATION_STALE:'Negociação sem atualização',NEXT_ACTION_PENDING:'Próxima ação pendente',NEED_OVERDUE:'Necessidade vencida',NEED_UPCOMING:'Necessidade próxima do prazo',PARTNER_FORMALIZATION_PENDING:'Parceria aguardando formalização',TRL_EVIDENCE_REVIEW:'Evidência TRL requer revisão'};p.textContent=(item.communication_title||eventNames[item.event_type]||names[item.kind]||'Notificação')+' · '+(item.priority==='HIGH'?'Prioridade alta · ':'')+(item.resolved_at?'Resolvida':item.read_at?'Lida':'Não lida')+' · '+date(item.created_at)+(item.strategic_due?' · Prazo '+item.strategic_due:'');row.append(p);if(item.kind==='MAILBOX_REQUEST'){const go=document.createElement('a');go.href='/pages/administracao-avancada.html?area=caixas&mailboxRequest='+encodeURIComponent(item.target);go.textContent='Examinar pedido';row.append(go);}if(archivedNavigation&&item.kind==='intelligence'&&item.startup_reference){const go=document.createElement('button');go.type='button';go.textContent='Abrir empresa no radar';go.onclick=()=>{d.close();openIntelligenceCenter(item.startup_reference);};row.append(go);}if(!item.read_at&&!item.resolved_at){const b=document.createElement('button');b.textContent='Marcar como lida';b.onclick=async()=>{b.disabled=true;try{await request('/api/notifications/'+encodeURIComponent(item.id)+'/read',{method:'POST',body:{}});await render();}catch(err){p.textContent=err.message;b.disabled=false;}};row.append(b);}body.append(row);}
+    for(const item of list(data.items)){const row=document.createElement('section');row.style.cssText='padding:12px 0;border-bottom:1px solid #e1eae6';const p=document.createElement('p');const names={task:'Atividade',goal:'Meta',meeting:'Reunião',document:'Documento',plan:'Plano de desenvolvimento',result:'Resultado DISEC',profile:'Perfil empresarial',account:'Conta',SECURITY:'Segurança da conta',MAILBOX_REQUEST:'Pedido de caixa institucional',intelligence:'Inteligência empresarial'};const eventNames={DOCUMENT_EXPIRING:'Documento próximo do vencimento',DOCUMENT_EXPIRED:'Documento vencido',OPPORTUNITY_OVERDUE:'Oportunidade vencida',OPPORTUNITY_UPCOMING:'Oportunidade próxima do prazo',OPPORTUNITY_UNASSIGNED:'Oportunidade sem responsável autorizado',OPPORTUNITY_STALE:'Oportunidade prioritária sem atualização',NEGOTIATION_STALE:'Negociação sem atualização',NEXT_ACTION_PENDING:'Próxima ação pendente',NEED_OVERDUE:'Necessidade vencida',NEED_UPCOMING:'Necessidade próxima do prazo',PARTNER_FORMALIZATION_PENDING:'Parceria aguardando formalização',TRL_EVIDENCE_REVIEW:'Evidência TRL requer revisão'};p.textContent=(item.communication_title||eventNames[item.event_type]||names[item.kind]||'Notificação')+' · '+(item.priority==='HIGH'?'Prioridade alta · ':'')+(item.resolved_at?'Resolvida':item.read_at?'Lida':'Não lida')+' · '+date(item.created_at)+(item.strategic_due?' · Prazo '+item.strategic_due:'');row.append(p);if(item.kind==='MAILBOX_REQUEST'){const go=document.createElement('a');go.href='/#administracao?area=caixas&mailboxRequest='+encodeURIComponent(item.target);go.textContent='Examinar pedido';go.onclick=e=>{e.preventDefault();d.close();window.adtisOpenAdministration?.('?area=caixas&mailboxRequest='+encodeURIComponent(item.target));};row.append(go);}if(archivedNavigation&&item.kind==='intelligence'&&item.startup_reference){const go=document.createElement('button');go.type='button';go.textContent='Abrir empresa no radar';go.onclick=()=>{d.close();openIntelligenceCenter(item.startup_reference);};row.append(go);}if(!item.read_at&&!item.resolved_at){const b=document.createElement('button');b.textContent='Marcar como lida';b.onclick=async()=>{b.disabled=true;try{await request('/api/notifications/'+encodeURIComponent(item.id)+'/read',{method:'POST',body:{}});await render();}catch(err){p.textContent=err.message;b.disabled=false;}};row.append(b);}body.append(row);}
     const nav=document.createElement('div');nav.style.cssText='display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px';
     const action=(name,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=name;b.onclick=fn;nav.append(b);};
     if(trail.length>1)action('Página anterior de notificações',()=>{trail.pop();render();});
@@ -2841,7 +2826,7 @@ function applyShellAccess(s,canOpenPage){
  const allowedViews=[];
  for(const link of document.querySelectorAll('#adtis-menu [data-adtis-view]')){
   const view=link.dataset.adtisView;
-  const allowed=canOpenPage(s,shellViews[view]);
+  const allowed=view==='administracao'?s.activeContext?.type==='INTERNAL'&&list(s.capabilities).some(c=>c.context==='INTERNAL'&&(c.action==='reports.read'||c.scope?.type==='GLOBAL'&&['methodology.manage','criteria.manage','audit.read','superadmin.manage','methodology.simulate','environment.read','captacao.read'].includes(c.action))):canOpenPage(s,shellViews[view]);
   link.hidden=!allowed;link.inert=!allowed;
   document.getElementById(link.hash.slice(1))?.toggleAttribute('data-adtis-panel-denied',!allowed);
   if(allowed)allowedViews.push(view);
@@ -2956,7 +2941,7 @@ async function start(reload){
    // Only the independent static review server returns 404 for /api/session.
    if(root){await window.adtisShellReady;window.adtisRevalidateNavigation?.();}
    clearVeil();
-   window.ADTIS_BRIDGE_STATUS='preview';
+   window.ADTIS_BRIDGE_STATUS='preview';window.dispatchEvent(new Event('adtis:admin-access'));
    label('Prévia visual · dados demonstrativos');
   } else {
    veil('Dados reais indisponíveis',e.message||'Falha na conexão. Nenhum dado fictício será usado como substituto.',false);

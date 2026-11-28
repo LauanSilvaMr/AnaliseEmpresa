@@ -1,4 +1,6 @@
 import {renderMailboxRequests} from './mailbox-requests.js';
+import {adminAreas,adminTabs} from './navigation.js';
+import {renderAdminPreview} from './preview.js';
 import { internalDestination } from '../access/session-ui.js';
 import { renderIntegrations } from './integrations.js';
 import { renderChildAnalytics } from './child-analytics.js';
@@ -12,10 +14,12 @@ export function reportCompany(search){
  return typeof value==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(value)?value.toLowerCase():null;
 }
 if(typeof document!=='undefined'){
+ const embedded=window.parent!==window&&new URLSearchParams(location.search).get('embedded')==='1';
+ if(embedded)document.documentElement.setAttribute('data-admin-embedded','');
  const $=id=>document.getElementById(id),content=$('content'),status=$('status');
  const rows=v=>Array.isArray(v)?v:[],node=(tag,text,cls)=>{const x=document.createElement(tag);if(text!==undefined)x.textContent=String(text??'');if(cls)x.className=cls;return x;};
  const requestedCompany=reportCompany(location.search);
- let session=null,tab=requestedCompany?'reports':new URLSearchParams(location.search).get('area')==='filho'?'child':new URLSearchParams(location.search).get('area')==='caixas'?'mailboxes':'methods',busy=false,generation=0;
+ let session=null,tab=requestedCompany?'reports':adminAreas.find(a=>a.area===new URLSearchParams(location.search).get('area'))?.id||'methods',busy=false,generation=0,preview=false;
  const can=a=>hasGlobal(session,a),notify=(m,e=false)=>{status.textContent=m;status.dataset.error=String(e);};
  const accountSlot=()=>sessionStorage.getItem('adtis-account-tab-v1')??'legacy';
  const accountUrl=path=>path+(path.includes('?')?'&':'?')+'account='+encodeURIComponent(accountSlot());
@@ -55,7 +59,7 @@ if(typeof document!=='undefined'){
   const mode=node('select'),since=input('','date'),until=input('','date');since.required=false;until.required=false;
   for(const [v,l] of [['current','Resultado mais recente por versão'],['history','Histórico de todas as avaliações']]){const o=node('option',l);o.value=v;mode.append(o);}
   search.required=false;version.required=false;version.min='1';version.step='1';
-  if(selectedCompany){const selection=node('div',undefined,'row');selection.append(node('p','Relatório individual: empresa selecionada no Ranking.'),button('Mostrar todas as empresas',()=>{selectedCompany=null;history.replaceState(null,'',location.pathname);selection.remove();fetchRows();}));p.append(selection);}
+  if(selectedCompany){const selection=node('div',undefined,'row');selection.append(node('p','Relatório individual: empresa selecionada no Ranking.'),button('Mostrar todas as empresas',()=>{selectedCompany=null;if(embedded){window.parent.postMessage({type:'adtis:admin-selected',tab,search:location.search,clearCompany:true},location.origin);const params=new URLSearchParams(location.search);params.delete('empresa');history.replaceState(null,'',location.pathname+'?'+params);}else history.replaceState(null,'',location.pathname);selection.remove();fetchRows();}));p.append(selection);}
   for(const [v,l] of [['','Todos os estados'],['PUBLISHED','Publicados'],['OFFICIAL','Aprovados'],['IN_REVIEW','Em revisão'],['INCOMPLETE','Incompletos'],['NOT_EVALUATED','Não avaliados'],['PRELIMINARY','Preliminares'],['PENDING','Pendentes']]){const o=node('option',l);o.value=v;state.append(o);}
   for(const v of ['','Converter','Desenvolver','Conectar','Nutrir']){const o=node('option',v||'Todas as trilhas');o.value=v;route.append(o);}
   grid.append(label('Empresa, setor ou município',search),label('Versão metodológica',version),label('Situação',state),label('Trilha',route),label('Exibição',mode),label('Criadas a partir de',since),label('Criadas até',until));
@@ -150,23 +154,12 @@ if(typeof document!=='undefined'){
    finally{busy=false;save.disabled=false;password.value='';}
   };
  }
- async function render(){generation++;content.replaceChildren();for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false');try{await ({methods,audit,health,reports,institution,integrations,child,mailboxes})[tab]();}catch(e){notify(e.message,true);}}
+ async function render(){generation++;content.replaceChildren();document.body.dataset.adminTab=tab;for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false');if(embedded)window.parent.postMessage({type:'adtis:admin-selected',tab,search:location.search},location.origin);try{if(preview)renderAdminPreview({tab,panel,node});else await ({methods,audit,health,reports,institution,integrations,child,mailboxes})[tab]();}catch(e){notify(e.message,true);}}
  async function load(){
   session=await api('/api/session');
   const destination=internalDestination(session);
-  if(destination){location.replace(destination);return;}
-  const admin=['methodology.manage','criteria.manage','audit.read','superadmin.manage','methodology.simulate'].some(can);
-  const environment=can('environment.read');
-  const available={
-   methods:admin,
-   audit:admin,
-   health:admin||environment,
-   integrations:environment,
-   mailboxes:can('account.read')&&can('superadmin.manage'),
-   institution:environment,
-   child:can('captacao.read'),
-   reports:rows(session?.capabilities).some(c=>c.action==='reports.read'&&c.context==='INTERNAL'),
-  };
+  if(destination){(embedded?window.parent:window).location.replace(destination);return;}
+  const allowed=adminTabs(session),available=Object.fromEntries(adminAreas.map(a=>[a.id,allowed.some(v=>v.id===a.id)]));
   for(const control of document.querySelectorAll('[data-tab]'))control.hidden=!available[control.dataset.tab];
   if(!Object.values(available).some(Boolean)){
    content.replaceChildren(node('p','Acesso administrativo não autorizado.','panel'));
@@ -179,6 +172,13 @@ if(typeof document!=='undefined'){
   await render();
  }
  for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>{if(document.body.dataset.adminState==='ready'&&!busy){tab=b.dataset.tab;notify('');render();}};
- $('reload').onclick=()=>{if(!busy)load().catch(e=>notify(e.message,true));};
- load().catch(e=>{document.body.dataset.adminState='error';notify(e.message,true);if(e.status===401)location.replace('/');});
+ $('reload').onclick=()=>{if(!busy){if(preview)render();else load().catch(e=>notify(e.message,true));}};
+ load().catch(e=>{
+  if(e.status===404&&embedded&&window.parent.ADTIS_BRIDGE_STATUS==='preview'){
+   preview=true;document.body.dataset.adminState='ready';$('identity').textContent='Prévia visual · dados fictícios · somente leitura';
+   for(const control of document.querySelectorAll('[data-tab]'))control.hidden=false;
+   render();return;
+  }
+  document.body.dataset.adminState='error';notify(e.message,true);if(e.status===401)(embedded?window.parent:window).location.replace('/');
+ });
 }

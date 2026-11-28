@@ -11,6 +11,15 @@
         ],
         "createdAt": "2026-11-27T22:06:29.083Z",
         "reason": "Agent: this operational page inherits the existing institutional access.css typography; preserving the portal design is required by the mission."
+      },
+      {
+        "rule": "overused-font",
+        "value": "plus jakarta sans",
+        "files": [
+          "frontend/src/admin/embedded.css"
+        ],
+        "createdAt": "2026-11-28T13:11:37.414Z",
+        "reason": "Agent: user explicitly requests preserving the existing institutional layout and typography; embedded Administration uses the same approved Plus Jakarta Sans as the main shell."
       }
     ]
   }

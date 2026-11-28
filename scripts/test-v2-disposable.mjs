@@ -67,7 +67,9 @@ try {
   }
   assert.ok(ready, "fresh disposable server did not become ready");
   const focus = process.argv.includes("--focused");
-  const suite = process.argv.includes("--core-regression-only")
+  const suite = process.argv.includes("--admin-shell-only")
+    ? [["scripts/build.mjs"],["tests/v2-bootstrap.mjs",id],["tests/v2-admin-shell.mjs",id]]
+    : process.argv.includes("--core-regression-only")
     ? [["scripts/build.mjs"],["tests/v2-integration.mjs",id],["tests/v2-http.mjs",id,"--browser"],["tests/v2-security-regression.mjs",id],["tests/v2-journeys.mjs",id]]
     : process.argv.includes("--identity-completion-only")
     ? [["scripts/build.mjs"],["tests/v2-bootstrap.mjs",id],["tests/v2-communications.mjs",id],["tests/v2-identity-continuity.mjs",id],["tests/v2-mailbox-requests.mjs",id]]

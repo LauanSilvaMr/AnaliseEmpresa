@@ -1,10 +1,11 @@
 /* Navegação entre os painéis internos. */
 (function(){
-  var map = {visao:'visao-geral', analises:'central-analise', pessoas:'gestao-de-pessoas', ranking:'ranking-geral', acompanhamento:'acompanhamento-empresarial', metodologia:'metodologia', laboratorio:'laboratorio-inovacao'};
-  var hashes = {visao:'#visao-geral', analises:'#central-analise', pessoas:'#gestao-de-pessoas', ranking:'#ranking-geral', acompanhamento:'#acompanhamento-empresarial', metodologia:'#metodologia', laboratorio:'#laboratorio-inovacao'};
+  var map = {visao:'visao-geral', analises:'central-analise', pessoas:'gestao-de-pessoas', ranking:'ranking-geral', acompanhamento:'acompanhamento-empresarial', metodologia:'metodologia', laboratorio:'laboratorio-inovacao', administracao:'administracao'};
+  var hashes = {visao:'#visao-geral', analises:'#central-analise', pessoas:'#gestao-de-pessoas', ranking:'#ranking-geral', acompanhamento:'#acompanhamento-empresarial', metodologia:'#metodologia', laboratorio:'#laboratorio-inovacao', administracao:'#administracao'};
   // Wait for the authenticated bridge or the explicitly identified static preview.
   var authorizedViews = [];
   function lerRota(){
+    if(/^#administracao(?:\?|$)/.test(window.location.hash))return 'administracao';
     if(window.location.hash===hashes.analises)return 'analises';
     if(window.location.hash===hashes.pessoas)return 'pessoas';
     if(window.location.hash===hashes.ranking)return 'ranking';
@@ -37,6 +38,7 @@
       try{history.replaceState(null,'',hashes[view]);}catch(err){}
     }
     window.scrollTo(0,0);
+    window.dispatchEvent(new CustomEvent('adtis:panel-changed',{detail:{view:view}}));
   }
   window.adtisMostrarPainel=mostrar;
   window.adtisRevalidateNavigation=function(views){
