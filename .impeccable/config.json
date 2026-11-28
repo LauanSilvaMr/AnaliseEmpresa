@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "plus jakarta sans",
+        "files": [
+          "frontend/pages/caixa-institucional.html"
+        ],
+        "createdAt": "2026-11-27T22:06:29.083Z",
+        "reason": "Agent: this operational page inherits the existing institutional access.css typography; preserving the portal design is required by the mission."
+      }
+    ]
+  }
+}
