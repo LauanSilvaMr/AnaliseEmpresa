@@ -21,12 +21,20 @@ export function createResendTransport({
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 60000)
     throw Error('RESEND_TIMEOUT_INVALID');
 
-  return async function sendVerificationMail({ to, subject, url, dedupe, code, communication }) {
+  return async function sendVerificationMail({ to, subject, url, dedupe, code, communication, selfRegistration }) {
     const {text,html}=transactionalMessage({to,subject,url,dedupe,code,communication});
     const payload = {
       from: emailBrand + ' <' + address + '>', to: [to], subject, text, html,
       tags: [{ name: 'adtis_transactional', value: '1' }],
     };
+
+    if (selfRegistration === true && !communication && code !== undefined) {
+      payload.from = 'ADTIS <' + address + '>';
+      payload.subject = 'Confirme seu e-mail | ADTIS';
+      delete payload.text;
+      delete payload.html;
+      payload.template = { id: 'adtis-validacao-cadastro', variables: { CODE: code } };
+    }
 
     // The external provider deduplicates retried sends of the same queued
     // verification code. The database records acceptance separately from delivery receipts.

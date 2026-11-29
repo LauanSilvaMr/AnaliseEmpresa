@@ -148,6 +148,7 @@ export function createDeliveryWorker({
           (item.purpose === "INVITE" ? "Convite " : "Recuperação ") + emailBrand,
         url: origin + "/#acesso/" + item.purpose.toLowerCase() + "/" + token,
         code,
+        ...(item.selfRegistration === true && item.purpose === 'INVITE' ? {selfRegistration: true} : {}),
       });
       stage = "settle";
       return (await markDelivered(item.digest, receipt?.providerMessageId)) !== false;
