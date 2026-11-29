@@ -43,7 +43,7 @@ if(typeof document!=='undefined'){
   if(!response.ok||!value){const problem=Error(value?.message||value?.detail||'Não foi possível concluir a solicitação. Tente novamente.');problem.code=value?.code;throw problem;}
   return value;
  }
- function page(heading,description){clearInterval(countdown);title.textContent=heading;detail.textContent=description;content.replaceChildren();error.textContent='';document.body.dataset.accessStage='';}
+ function page(heading,description){clearInterval(countdown);const stage=document.getElementById('adtis-access-stage');if(stage){stage.hidden=false;for(const id of ['tabs','sub','login','signup','adtis-otp-stage','adtis-complete-stage']){const element=document.getElementById(id);if(element)element.hidden=true;}}title.textContent=heading;detail.textContent=description;content.replaceChildren();error.textContent='';document.body.dataset.accessStage='';}
  function field(form,label,name,type='text',attrs={}){
   const wrapper=document.createElement('label');wrapper.textContent=label;
   const input=document.createElement('input');input.type=type;input.name=name;input.required=true;
@@ -215,6 +215,6 @@ if(typeof document!=='undefined'){
  else if(token)refresh();
  else if(hadHash)page('Link inválido','Abra novamente o link completo recebido por e-mail ou solicite um novo acesso.');
  else if(mode==='status')trackingForm();
- else if(['register','recovery'].includes(mode))requestForm();
- else page('Acesso seguro','Abra o link recebido por e-mail ou volte à página principal para solicitar acesso.');
+ else if(mode==='recovery'||mode==='register'&&!document.getElementById('adtis-auth-v3'))requestForm();
+ else if(!document.getElementById('adtis-auth-v3'))page('Acesso seguro','Abra o link recebido por e-mail ou volte à página principal para solicitar acesso.');
 }

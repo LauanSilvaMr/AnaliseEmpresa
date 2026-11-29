@@ -2937,6 +2937,7 @@ async function start(reload){
   if(section==='people'&&live){identityCompanies=[];identityInvitations=[];identityInvitationAccess=false;applyPeople({items:[]},null,null,null);}
   if(e.status===401){
    window.ADTIS_BRIDGE_STATUS='login';
+   if(root&&standalone){location.replace('/pages/acesso.html?mode=login');return;}
    veil('Entrar no ADTIS',root?'Entre com a sua conta autorizada para acessar dados reais.':'Entre pela página principal do ADTIS 2.0.',root);
   } else if(e.status===404 && !live && (page==='/'||section!=='unknown')) {
    // Only the independent static review server returns 404 for /api/session.
