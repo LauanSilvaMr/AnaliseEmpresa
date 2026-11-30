@@ -9,7 +9,7 @@ test('public registration uses published Resend template, not inline HTML', asyn
  }});
  const input={to:'user@example.org',subject:'Convite SICE_WORKSPACE',url:'https://example.org/#acesso/invite/test',dedupe:'a'.repeat(64),code:'00412837'};
  await send({...input,selfRegistration:true});
- assert.deepEqual(bodies[0].template,{id:'adtis-validacao-cadastro',variables:{CODE:'00412837'}});
+ assert.deepEqual(bodies[0].template,{id:'adtis-validacao-cadastro',variables:{CODE:'00412837',LOGO_URL:'https://assets.adtis.app.br/logo.svg'}});
  assert.equal(bodies[0].html,undefined);
  assert.equal(bodies[0].text,undefined);
  await send(input);
