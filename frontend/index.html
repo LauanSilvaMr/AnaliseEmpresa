@@ -94,6 +94,7 @@
         <p style="margin:0;font-size:34px;font-weight:800;letter-spacing:-.02em">{{ hero.publicadas }} <span style="font-size:16px;font-weight:600;color:#cfe4de">de {{ hero.total }}</span></p>
         <div aria-hidden="true" style="height:8px;border-radius:4px;background:rgba(255,255,255,.18);overflow:hidden"><span style="display:block;width:{{hero.pct}}%;height:100%;background:#7fd4bd;border-radius:4px"></span></div>
         <sc-if value="{{ demo }}"><p style="margin:0;font-size:13px;color:#cfe4de">Meta do período: {{ hero.meta }} publicadas</p></sc-if>
+        <sc-if value="{{ real }}"><p style="margin:0;font-size:13px;color:#cfe4de">Dados das publicações registradas</p></sc-if>
       </div>
     </section>
 
@@ -102,21 +103,25 @@
         <div class="hd" style="flex-wrap:nowrap"><p class="lbl">Startups no ecossistema</p><span class="pill" style="background:#dff1ea;color:#0f4a3f">{{ kpi.startupsPill }}</span></div>
         <p class="kpi">{{ kpi.startups }}</p>
         <sc-if value="{{ demo }}"><svg aria-hidden="true" sc-camel-view-box="0 0 120 32" width="100%" height="40" sc-camel-preserve-aspect-ratio="none"><defs><linearGradient id="gs1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14574b" stop-opacity=".3"></stop><stop offset="1" stop-color="#14574b" stop-opacity="0"></stop></linearGradient></defs><path d="M0 26C10 26 10 22 20 22C30 22 30 24 40 24C50 24 50 16 60 16C70 16 70 14 80 14C90 14 90 8 100 8C110 8 110 4 120 4L120 32L0 32Z" fill="url(#gs1)"></path><path d="M0 26C10 26 10 22 20 22C30 22 30 24 40 24C50 24 50 16 60 16C70 16 70 14 80 14C90 14 90 8 100 8C110 8 110 4 120 4" fill="none" stroke="#14574b" stroke-width="2.5" stroke-linecap="round" vector-effect="non-scaling-stroke"></path></svg></sc-if>
+        <sc-if value="{{ real }}"><div class="adtis-kpi-spark-empty" role="note">Histórico ainda indisponível</div></sc-if>
       </article>
       <article class="card" style="gap:12px">
         <div class="hd" style="flex-wrap:nowrap"><p class="lbl">Análises em andamento</p><span class="pill" style="background:#eef3f1;color:#3d5853">{{ kpi.analisePill }}</span></div>
         <p class="kpi">{{ kpi.emAnalise }}</p>
         <sc-if value="{{ demo }}"><svg aria-hidden="true" sc-camel-view-box="0 0 120 32" width="100%" height="40" sc-camel-preserve-aspect-ratio="none"><defs><linearGradient id="gs2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f9b83" stop-opacity=".3"></stop><stop offset="1" stop-color="#2f9b83" stop-opacity="0"></stop></linearGradient></defs><path d="M0 20C10 20 10 12 20 12C30 12 30 18 40 18C50 18 50 10 60 10C70 10 70 16 80 16C90 16 90 12 100 12C110 12 110 14 120 14L120 32L0 32Z" fill="url(#gs2)"></path><path d="M0 20C10 20 10 12 20 12C30 12 30 18 40 18C50 18 50 10 60 10C70 10 70 16 80 16C90 16 90 12 100 12C110 12 110 14 120 14" fill="none" stroke="#2f9b83" stroke-width="2.5" stroke-linecap="round" vector-effect="non-scaling-stroke"></path></svg></sc-if>
+        <sc-if value="{{ real }}"><div class="adtis-kpi-spark-empty" role="note">Histórico ainda indisponível</div></sc-if>
       </article>
       <article class="card" style="gap:12px">
         <div class="hd" style="flex-wrap:nowrap"><p class="lbl">Índice médio de maturidade</p><span class="pill" style="background:#dff1ea;color:#0f4a3f">{{ kpi.indicePill }}</span></div>
         <p class="kpi">{{ kpi.indice }} <span style="font-size:15px;font-weight:600;color:#4a625d">/ 100</span></p>
         <sc-if value="{{ demo }}"><svg aria-hidden="true" sc-camel-view-box="0 0 120 32" width="100%" height="40" sc-camel-preserve-aspect-ratio="none"><defs><linearGradient id="gs3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14574b" stop-opacity=".3"></stop><stop offset="1" stop-color="#14574b" stop-opacity="0"></stop></linearGradient></defs><path d="M0 28C12 28 12 22 24 22C36 22 36 18 48 18C60 18 60 14 72 14C84 14 84 9 96 9C108 9 108 6 120 6L120 32L0 32Z" fill="url(#gs3)"></path><path d="M0 28C12 28 12 22 24 22C36 22 36 18 48 18C60 18 60 14 72 14C84 14 84 9 96 9C108 9 108 6 120 6" fill="none" stroke="#14574b" stroke-width="2.5" stroke-linecap="round" vector-effect="non-scaling-stroke"></path></svg></sc-if>
+        <sc-if value="{{ real }}"><div class="adtis-kpi-spark-empty" role="note">Histórico ainda indisponível</div></sc-if>
       </article>
       <article class="card" style="gap:12px">
         <div class="hd" style="flex-wrap:nowrap"><p class="lbl">Aguardando aprovação</p><span class="pill" style="background:#fbead5;color:#7a4a0c">Admin</span></div>
         <p class="kpi">{{ kpi.pend }}</p>
         <sc-if value="{{ demo }}"><svg aria-hidden="true" sc-camel-view-box="0 0 120 32" width="100%" height="40" sc-camel-preserve-aspect-ratio="none"><defs><linearGradient id="gs4" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c98a2b" stop-opacity=".3"></stop><stop offset="1" stop-color="#c98a2b" stop-opacity="0"></stop></linearGradient></defs><path d="M0 18C10 18 10 22 20 22C30 22 30 14 40 14C50 14 50 20 60 20C70 20 70 10 80 10C90 10 90 16 100 16C110 16 110 12 120 12L120 32L0 32Z" fill="url(#gs4)"></path><path d="M0 18C10 18 10 22 20 22C30 22 30 14 40 14C50 14 50 20 60 20C70 20 70 10 80 10C90 10 90 16 100 16C110 16 110 12 120 12" fill="none" stroke="#c98a2b" stroke-width="2.5" stroke-linecap="round" vector-effect="non-scaling-stroke"></path></svg></sc-if>
+        <sc-if value="{{ real }}"><div class="adtis-kpi-spark-empty" role="note">Histórico ainda indisponível</div></sc-if>
       </article>
     </section>
 
