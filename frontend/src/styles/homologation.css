@@ -1,0 +1,64 @@
+.adtis-v3-homolog-aside-note {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid #d3e5de;
+  background: #f5f9f7;
+  color: #194e43;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.adtis-workspace.adtis-is-collapsed .adtis-v3-homolog-aside-note {
+  display: none;
+}
+
+.adtis-v3-homolog-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border: 1px solid #dbe7e2;
+  border-radius: 16px;
+  background: #ffffff;
+}
+
+.adtis-v3-homolog-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #0d2925;
+}
+
+.adtis-v3-homolog-sub {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: #4a625d;
+}
+
+.adtis-v3-homolog-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.adtis-v3-homolog-btn {
+  border: 1px solid #cfdcd7;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #0d2925;
+  padding: 8px 12px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.adtis-v3-homolog-btn[aria-pressed='true'] {
+  border-color: #14574b;
+  background: #14574b;
+  color: #ffffff;
+}
