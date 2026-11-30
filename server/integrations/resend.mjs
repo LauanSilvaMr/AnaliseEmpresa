@@ -33,7 +33,7 @@ export function createResendTransport({
       payload.subject = 'Confirme seu e-mail | ADTIS';
       delete payload.text;
       delete payload.html;
-      payload.template = { id: 'adtis-validacao-cadastro', variables: { CODE: code } };
+      payload.template = { id: 'adtis-validacao-cadastro', variables: { CODE: code, LOGO_URL: 'https://assets.adtis.app.br/logo.svg' } };
     }
 
     // The external provider deduplicates retried sends of the same queued
