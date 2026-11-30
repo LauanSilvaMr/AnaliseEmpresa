@@ -1,0 +1,507 @@
+/* ADTIS V3 · Acompanhamento Empresarial 360° — Extension tokens matching approved 4173 reference */
+
+.adtis-p360-stack {
+  display: grid;
+  gap: 16px;
+}
+
+.adtis-p360-mb {
+  margin-bottom: 16px;
+}
+
+.adtis-p360-mt {
+  margin-top: 16px;
+}
+
+.adtis-p360-mt-sm {
+  margin-top: 10px;
+}
+
+.adtis-p360-mt-xs {
+  margin-top: 6px;
+}
+
+.adtis-p360-ml-xs {
+  margin-left: 6px;
+}
+
+.adtis-p360-block {
+  display: block;
+}
+
+.adtis-p360-error-text {
+  color: #a83c43;
+  font-size: 13px;
+  font-weight: 700;
+  margin-top: 8px;
+}
+
+.adtis-p360-auth-gate {
+  max-width: 720px;
+  margin: 48px auto;
+  padding: 28px;
+  background: #fff;
+  border: 1px solid #d8e6df;
+  border-radius: 14px;
+  box-shadow: 0 8px 28px rgba(14, 58, 52, 0.06);
+}
+
+.adtis-p360-cross-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background: #f5f9f7;
+  border: 1px solid #dce8e2;
+  border-radius: 10px;
+  font-size: 13px;
+  color: #3f5d56;
+}
+
+.adtis-p360-cross-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* KPI grid modifiers used across 360 subpanels */
+.kpi-grid--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.kpi-grid--4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.kpi-note {
+  display: block;
+  font-size: 12px;
+  color: #627a74;
+  margin-top: 4px;
+}
+
+/* Badges & tags */
+.tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 750;
+  line-height: 1.2;
+}
+
+.badge.b-teal {
+  background: #e4f4ee;
+  color: #0b6353;
+  border: 1px solid #bee3d5;
+}
+
+.badge.b-info {
+  background: #eaf2fb;
+  color: #1f4f82;
+  border: 1px solid #c9ddf2;
+}
+
+.badge.b-amber {
+  background: #fdf3e1;
+  color: #8f5708;
+  border: 1px solid #f2d8a6;
+}
+
+.badge.b-rose {
+  background: #fcebec;
+  color: #9f2d36;
+  border: 1px solid #f1c3c7;
+}
+
+.badge.b-muted {
+  background: #eef3f0;
+  color: #4f6660;
+  border: 1px solid #d5e0db;
+}
+
+/* Filters & forms */
+.filters-shell {
+  padding: 16px;
+  border: 1px solid #d8e6df;
+  border-radius: 12px;
+  background: #f9fbfa;
+}
+
+.filters-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.form-span-2 {
+  grid-column: span 2;
+}
+
+.field {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #2f514a;
+}
+
+.field input,
+.field select,
+.field textarea {
+  width: 100%;
+  border: 1px solid #c8dad2;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-family: inherit;
+  font-size: 13.5px;
+  color: #143630;
+  background: #fff;
+}
+
+.adtis-p360-checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 22px;
+}
+
+.adtis-p360-checkbox-row input[type='checkbox'] {
+  width: auto;
+}
+
+.action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.btn.ghost {
+  background: #fff;
+  border: 1px solid #c9dbd4;
+  color: #1d4e44;
+}
+
+.inline-note {
+  padding: 11px 14px;
+  border-radius: 9px;
+  border: 1px solid #c9e3d8;
+  background: #eef7f3;
+  color: #18493f;
+  font-size: 13px;
+}
+
+/* Activity lists, metas & history */
+.activity-list,
+.issue-list {
+  display: grid;
+  gap: 10px;
+}
+
+.activity-item,
+.issue-item,
+.plan-goal {
+  padding: 14px 16px;
+  border: 1px solid #dce8e2;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.activity-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.activity-head .sub,
+.panel-head .sub {
+  font-size: 12.5px;
+  color: #5b726c;
+  margin-top: 3px;
+}
+
+.meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font-size: 12.5px;
+  color: #4f6962;
+}
+
+.adtis-p360-history-box {
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: #f5f9f7;
+  border: 1px solid #dce8e2;
+  border-radius: 8px;
+  font-size: 12.5px;
+  color: #2f4e47;
+}
+
+.adtis-p360-history-box ul {
+  margin: 6px 0 0 18px;
+  padding: 0;
+}
+
+/* Score columns & progress bars */
+.score-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.progress-track {
+  width: 100%;
+  height: 9px;
+  border-radius: 999px;
+  background: #e5eeea;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: #087666;
+  border-radius: 999px;
+  transition: width 0.2s ease;
+}
+
+/* Opportunity funnel steps */
+.ops-funnel-step {
+  border: 1px solid #d5e5dd;
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: #f8fbf9;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ops-funnel-step.is-selected {
+  border-color: #087666;
+  background: #e8f5ef;
+}
+
+/* Kanban columns */
+.kanban {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(190px, 1fr));
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.kanban-col {
+  background: #f6faf8;
+  border: 1px solid #dce8e2;
+  border-radius: 10px;
+  padding: 10px;
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+
+.kanban-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+}
+
+.kanban-cards {
+  display: grid;
+  gap: 8px;
+}
+
+.kanban-card {
+  background: #fff;
+  border: 1px solid #d7e5de;
+  border-radius: 8px;
+  padding: 10px;
+  font-size: 13px;
+}
+
+/* Timeline & chat */
+.timeline {
+  display: grid;
+  gap: 10px;
+}
+
+.timeline-item {
+  border-left: 3px solid #087666;
+  padding: 8px 12px;
+  background: #f9fbfa;
+  border-radius: 0 8px 8px 0;
+}
+
+.timeline-meta {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 12px;
+  color: #5c746d;
+  margin-bottom: 4px;
+}
+
+.ops-thread {
+  display: grid;
+  gap: 10px;
+  max-height: 420px;
+  overflow-y: auto;
+  padding: 4px 2px;
+}
+
+.ops-msg {
+  padding: 11px 14px;
+  border-radius: 10px;
+  border: 1px solid #d9e6e0;
+  background: #f9fbfa;
+}
+
+.link-inline {
+  color: #087666;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.adtis-p360-upload-label {
+  cursor: pointer;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.empty {
+  padding: 16px;
+  border: 1px dashed #c7dbd2;
+  border-radius: 10px;
+  color: #567069;
+  background: #f8fbfa;
+  font-size: 13.5px;
+}
+
+.empty.error {
+  border-color: #ebb7bc;
+  background: #fdf2f3;
+  color: #9f2d36;
+}
+
+/* Modals fallback styling compatible with css-00/css-01 */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(11, 33, 29, 0.45);
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  z-index: 80;
+}
+
+.modal {
+  width: min(680px, 100%);
+  max-height: 90vh;
+  overflow-y: auto;
+  background: #fff;
+  border: 1px solid #d3e2db;
+  border-radius: 12px;
+  box-shadow: 0 22px 48px rgba(14, 58, 52, 0.22);
+}
+
+.modal-head,
+.modal-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid #e3ece7;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.modal-body {
+  padding: 18px 20px;
+}
+
+.modal-foot,
+.modal-footer {
+  padding: 14px 20px;
+  border-top: 1px solid #e3ece7;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Toast notifications */
+.toast-zone {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 95;
+  display: grid;
+  gap: 8px;
+  max-width: 360px;
+}
+
+.toast {
+  background: #0e3a34;
+  color: #fff;
+  padding: 11px 14px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 650;
+  box-shadow: 0 10px 24px rgba(14, 58, 52, 0.25);
+}
+
+.toast.error {
+  background: #9f2d36;
+}
+
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+@media (max-width: 960px) {
+  .kpi-grid--4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .score-columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 680px) {
+  .kpi-grid--3,
+  .kpi-grid--4,
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+  .form-span-2 {
+    grid-column: span 1;
+  }
+}

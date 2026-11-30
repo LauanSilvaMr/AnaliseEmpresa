@@ -1,4 +1,15 @@
-/**
- * Acompanhamento Empresarial 360 TSX feature module (reserved for subsequent migration phases).
- */
-export {};
+export { CompanyContextTab, EditProfileModal, TransferOwnerModal } from './components/CompanyContextModals';
+export { CompanyHeader360 } from './components/CompanyHeader360';
+export { DisecTrlPanel } from './components/DisecTrlPanel';
+export { DocumentsMeetingsPanel } from './components/DocumentsMeetingsPanel';
+export { NeedsPotentialsPanel } from './components/NeedsPotentialsPanel';
+export { OpportunitiesPartnersPanel } from './components/OpportunitiesPartnersPanel';
+export { PlansTasksGoalsPanel } from './components/PlansTasksGoalsPanel';
+export { PortfolioGeneralView } from './components/PortfolioGeneralView';
+export { Summary360View } from './components/Summary360View';
+export { TimelineAlertsCommunicationPanel } from './components/TimelineAlertsCommunicationPanel';
+export { Portfolio360App } from './Portfolio360App';
+export * from './portfolioMetrics';
+export * from './portfolioPermissions';
+export * from './portfolioService';
+export type * from './types';

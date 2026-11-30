@@ -43,6 +43,7 @@
     "frontend:v3:typecheck": "tsc --noEmit",
     "frontend:v3:lint": "eslint 'frontend/src/**/*.{ts,tsx}' vite.config.ts",
     "test:v3": "node --test tests/v3-foundation.test.mjs tests/v3-visual-equivalence.test.mjs",
+    "test:v3:360": "node --test tests/v3-portfolio-360-unit.test.mjs tests/v3-portfolio-360-visual.test.mjs tests/v3-portfolio-360-e2e.test.mjs",
     "test:ui:isolated": "node scripts/test-v2-disposable.mjs --ui-only",
     "db:bootstrap:local": "node scripts/bootstrap-local.mjs",
     "test:homologacao": "npm test && npm run test:disec:python && npm run test:disec:portfolio && npm run build && npm run test:email:isolated && npm run test:child:python && npm run test:child:isolated && npm run test:child:browser && npm run test:registration:isolated && npm run test:access:isolated && node scripts/test-v2-disposable.mjs --company-only && npm run test:ui:isolated && npm run test:journey:isolated",

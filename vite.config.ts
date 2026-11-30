@@ -26,6 +26,7 @@ export default defineConfig(({ command }) => ({
     rollupOptions: {
       input: {
         homologacao: resolve(frontendDir, 'v3-homologacao.html'),
+        acompanhamento360: resolve(frontendDir, 'v3-acompanhamento-360.html'),
       },
     },
   },
