@@ -79,5 +79,6 @@ export const migrationNames = [
   "078_institutional_communications",
   "079_child_subject_export",
   "080_registration_external_email",
+  "081_registration_resend_template",
 ];
 export const latestMigration = migrationNames.length;
