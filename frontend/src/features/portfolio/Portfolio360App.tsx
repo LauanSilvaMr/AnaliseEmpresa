@@ -364,6 +364,7 @@ export function Portfolio360App() {
     setSelectedCompanyId(companyId);
     setActiveTab('resumo');
     setDetailError(null);
+    window.scrollTo({ top: 0 });
     const targetHash = `#empresa/${encodeURIComponent(companyId)}`;
     if (window.location.hash !== targetHash) {
       window.location.hash = targetHash;
@@ -374,6 +375,7 @@ export function Portfolio360App() {
     setSelectedCompanyId(null);
     setDetailState(null);
     setDetailError(null);
+    window.scrollTo({ top: 0 });
     if (window.location.hash.startsWith('#empresa/')) {
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
     }
@@ -476,19 +478,21 @@ export function Portfolio360App() {
       <div className="workspace">
         <main className="main" id="main">
           {!selectedCompany ? (
-            <PortfolioGeneralView
-              allRows={companies}
-              filteredRows={filteredRows}
-              filters={filters}
-              loading={listLoading}
-              error={listError}
-              isPreviewMode={false}
-              onFiltersChange={setFilters}
-              onRefresh={() => void loadPortfolio()}
-              onOpenCompany={openCompany}
-            />
+            <div id="generalView">
+              <PortfolioGeneralView
+                allRows={companies}
+                filteredRows={filteredRows}
+                filters={filters}
+                loading={listLoading}
+                error={listError}
+                isPreviewMode={false}
+                onFiltersChange={setFilters}
+                onRefresh={() => void loadPortfolio()}
+                onOpenCompany={openCompany}
+              />
+            </div>
           ) : (
-            <div className="adtis-p360-stack">
+            <div id="detailView" className="adtis-p360-stack">
               <CompanyHeader360
                 company={selectedCompany}
                 allCompanies={companies}

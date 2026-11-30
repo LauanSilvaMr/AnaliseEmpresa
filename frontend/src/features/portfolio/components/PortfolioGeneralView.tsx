@@ -132,7 +132,7 @@ export function PortfolioGeneralView({
   const publishedRatio = stats.total ? Math.round((100 * stats.published) / stats.total) : 0;
 
   return (
-    <div className="adtis-p360-general">
+    <>
       <section className="hero-banner" aria-label="Acompanhamento Empresarial">
         <div className="hero-main">
           <h1>Acompanhamento Empresarial</h1>
@@ -164,7 +164,7 @@ export function PortfolioGeneralView({
         </div>
       </section>
 
-      <section className="kpi-grid section-gap" aria-label="Indicadores da carteira">
+      <section className="kpi-grid kpi-grid--6 section-gap" aria-label="Indicadores da carteira">
         <div className="kpi">
           <div className="kpi-label">Empresas na carteira</div>
           <div className="kpi-value">{stats.total}</div>
@@ -704,6 +704,6 @@ export function PortfolioGeneralView({
           ? 'ADTIS V3 · Prévia estrutural isolada (sem sessão autenticada).'
           : 'ADTIS V3 · Acompanhamento Empresarial 360° integrado ao PostgreSQL.'}
       </footer>
-    </div>
+    </>
   );
 }
