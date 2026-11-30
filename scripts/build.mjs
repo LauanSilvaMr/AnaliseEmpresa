@@ -25,6 +25,7 @@ await writeFile("frontend/src/access/identity-policy.js", "// Generated from sha
 await stat("frontend/index.html");
 execFileSync(process.execPath,["tools/verify.mjs"],{cwd:"frontend",stdio:"inherit"});
 execFileSync(process.execPath,["tools/build.mjs"],{cwd:"frontend",stdio:"inherit"});
+execFileSync(process.execPath,["node_modules/vite/bin/vite.js","build"],{stdio:"inherit"});
 await rm("dist",{recursive:true,force:true});
 await cp("frontend/dist","dist",{recursive:true});
 await writeFile("dist/.adtis-build.json",JSON.stringify({mode:"integrated",source:"approved-zip",api:"same-origin"}));
