@@ -10,7 +10,7 @@ export function persistentDeliveryWorker({query,key,origin,transport,provider}) 
   return async () => {
     let claimed;
     return createDeliveryWorker({key,origin,transport,
-      claim:async()=>{claimed=(await query('SELECT identity.claim_delivery($1) item',[provider||null])).rows[0].item;return claimed;},
+      claim:async()=>{claimed=(await query('SELECT identity.claim_delivery($1) item',[provider||null])).rows[0].item;if (provider === 'resend' && claimed?.purpose === 'INVITE' && typeof claimed.selfRegistration !== 'boolean') throw Error('REGISTRATION_TEMPLATE_MIGRATION_REQUIRED');return claimed;},
       markDelivered: async (digest, messageId) => {
         const { rows } = await query('SELECT identity.settle_delivery($1,$2,true,$3) settled', [
           digest, claimed.leaseId, provider === 'resend' ? messageId ?? null : null,
