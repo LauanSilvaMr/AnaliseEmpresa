@@ -20,16 +20,20 @@ const MIME_TYPES = {
 const VISUAL_SESSION = {
   authenticated: true,
   activeContext: { type: 'INTERNAL', role: 'ANALISTA' },
+  contexts: [{ type: 'INTERNAL', role: 'ANALISTA' }],
   actor: { id: 'usr-analista-1', name: 'Marina Costa', role: 'ANALISTA' },
   capabilities: [
     'startup.read',
     'startup.profile.write',
     'startup.owner.transfer',
+    'role.grant',
     'evaluation.read',
     'ranking.read',
     'workflow.read',
     'workflow.manage',
     'document.read',
+    'document.request',
+    'document.review',
     'document.manage',
     'reports.read',
   ].map((action) => ({ context: 'INTERNAL', action, scope: { type: 'GLOBAL' } })),
@@ -232,8 +236,129 @@ async function installV3VisualApiMock(page) {
                 revision: 1,
               },
             ],
-            meetings: [],
-            interactions: [],
+            meetings: [
+              {
+                id: 'mtg-1',
+                title: 'Mentoria clínica Q4',
+                kind: 'MENTORING',
+                starts_at: '2026-12-05T14:00:00.000Z',
+                ends_at: '2026-12-05T15:00:00.000Z',
+                objectives: 'Alinhar piloto hospitalar e indicadores.',
+                state: 'SCHEDULED',
+                revision: 1,
+              },
+            ],
+            interactions: [
+              {
+                id: 'intr-1',
+                kind: 'INTERNAL_NOTE',
+                body: 'Empresa elegível para expansão estadual em 2027.',
+                author_name: 'Marina Costa',
+                created_at: '2026-11-20T16:00:00.000Z',
+              },
+            ],
+          },
+        ],
+      });
+    }
+    if (p.startsWith('/api/disec/analyses/')) {
+      return json({
+        items: [
+          {
+            id: 'eval-01',
+            state: 'PUBLISHED',
+            completed_at: '2026-10-20T10:00:00.000Z',
+            published_at: '2026-10-22T14:00:00.000Z',
+            method_version: 2,
+            result: {
+              final: 4.15,
+              route: 'Desenvolver',
+              notes: { maturity: 4.1, alignment: 4.3, readiness: 4.05 },
+              vertical: 'V1',
+              explanation: 'Tração inicial validada em hospitais regionais.',
+            },
+            payload: { scores: [{ criterion: 'C1', value: 4, justification: 'Validado em campo.' }] },
+          },
+        ],
+      });
+    }
+    if (p === '/api/v2/ranking/history') {
+      return json({
+        items: [
+          {
+            evaluationId: 'eval-01',
+            position: 4,
+            totalCompanies: 18,
+            score: 4.15,
+            route: 'Desenvolver',
+            recordedAt: '2026-10-22T14:00:00.000Z',
+          },
+        ],
+      });
+    }
+    if (p.endsWith('/timeline')) {
+      return json({
+        items: [
+          {
+            id: 'tl-1',
+            kind: 'workflow',
+            event_type: 'OPPORTUNITY_CREATED',
+            title: 'Oportunidade iniciada',
+            body: 'Piloto Hospital das Clínicas em negociação.',
+            actor_name: 'Marina Costa',
+            created_at: '2026-11-15T14:00:00.000Z',
+          },
+        ],
+      });
+    }
+    if (p.endsWith('/messages')) {
+      return json({
+        items: [
+          {
+            id: 'msg-1',
+            body: 'Cronograma regulatório atualizado para a próxima semana.',
+            author_name: 'Marina Costa',
+            created_at: '2026-11-28T10:00:00.000Z',
+          },
+        ],
+      });
+    }
+    if (p === '/api/notifications') {
+      return json({
+        items: [
+          {
+            id: 'ntf-1',
+            title: 'Documento pendente de envio',
+            body: 'Balancete Q3 vence em 15/12.',
+            created_at: '2026-11-29T09:00:00.000Z',
+            read_at: null,
+          },
+        ],
+      });
+    }
+    if (p === '/api/workflow/partners') {
+      return json({
+        items: [
+          {
+            id: 'prt-1',
+            name: 'Instituto Materno-Infantil',
+            category: 'ICT / Laboratório',
+            tags: ['Saúde Digital'],
+            active: true,
+            revision: 1,
+          },
+        ],
+      });
+    }
+    if (p === '/api/development/mentors') {
+      return json({
+        items: [
+          {
+            id: 'mnt-1',
+            name: 'Dr. Carlos Mendes',
+            specialties: 'Regulatório ANVISA',
+            availability: 'Terças 14h-17h',
+            active: true,
           },
         ],
       });
@@ -319,10 +444,14 @@ test('360.11: paridade visual e responsividade entre referência 4173 e ADTIS V3
   }
 
   const viewports = [
+    { name: '320x640', width: 320, height: 640 },
+    { name: '390x844', width: 390, height: 844 },
+    { name: '768x1024', width: 768, height: 1024 },
+    { name: '1024x768', width: 1024, height: 768 },
     { name: '1366x768', width: 1366, height: 768 },
     { name: '1440x900', width: 1440, height: 900 },
-    { name: '1024x768', width: 1024, height: 768 },
-    { name: '390x844', width: 390, height: 844 },
+    { name: '1920x1080', width: 1920, height: 1080 },
+    { name: '2560x1440', width: 2560, height: 1440 },
   ];
 
   for (const vp of viewports) {
@@ -388,7 +517,10 @@ test('360.11: paridade visual e responsividade entre referência 4173 e ADTIS V3
       `${vp.name} overflow na Carteira Geral: scrollWidth=${v3Metrics.scrollWidth} > innerWidth=${v3Metrics.innerWidth}`,
     );
 
-    if (screenshotDir && (vp.name === '1366x768' || vp.name === '1440x900' || vp.name === '390x844')) {
+    if (
+      screenshotDir &&
+      ['320x640', '390x844', '768x1024', '1366x768', '1440x900', '2560x1440'].includes(vp.name)
+    ) {
       await v3Page.screenshot({ path: join(screenshotDir, `v3-360-general-${vp.name}.png`) });
     }
 
@@ -405,11 +537,135 @@ test('360.11: paridade visual e responsividade entre referência 4173 e ADTIS V3
       `${vp.name} overflow na Visão Individual 360°: ${detailOverflow.scrollWidth} > ${detailOverflow.innerWidth}`,
     );
 
-    if (screenshotDir && (vp.name === '1366x768' || vp.name === '390x844')) {
+    if (
+      screenshotDir &&
+      ['320x640', '390x844', '768x1024', '1366x768', '1440x900', '2560x1440'].includes(vp.name)
+    ) {
       await v3Page.screenshot({ path: join(screenshotDir, `v3-360-detail-${vp.name}.png`) });
     }
 
     assert.deepEqual(v3Errors, [], `Erros na versão V3 360 em ${vp.name}`);
     await v3Ctx.close();
+  }
+});
+
+test('360.13.3: cobertura visual completa das 17 abas e modais em desktop (1440px) e mobile (320px)', async (t) => {
+  const distDir = resolve(import.meta.dirname, '../dist');
+  const server = await startDistServer(distDir);
+  t.after(() => server.close());
+
+  const browser = await chromium.launch({ headless: true });
+  t.after(() => browser.close());
+
+  const tabMatrix = [
+    ['Visão 360°', 'Resumo 360°'],
+    ['Visão 360°', 'Inteligência & TRL'],
+    ['Diagnóstico', 'Avaliações DISEC'],
+    ['Diagnóstico', 'Comparativo DISEC'],
+    ['Execução', 'Plano individual'],
+    ['Execução', 'Atividades & Metas'],
+    ['Execução', 'Oportunidades & Parcerias'],
+    ['Execução', 'Documentos'],
+    ['Execução', 'Evidências'],
+    ['Relacionamento', 'Mensagens'],
+    ['Relacionamento', 'Reuniões & Mentorias'],
+    ['Relacionamento', 'Engajamento'],
+    ['Relacionamento', 'Anotações internas'],
+    ['Governança', 'Contexto & Responsável'],
+    ['Governança', 'Pendências & Alertas'],
+    ['Governança', 'Linha do tempo'],
+    ['Governança', 'Relatórios'],
+  ];
+
+  for (const vp of [
+    { name: '1440x900', width: 1440, height: 900 },
+    { name: '320x640', width: 320, height: 640 },
+  ]) {
+    const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
+    const page = await ctx.newPage();
+    const errors = attachDiagnostics(page);
+    await installV3VisualApiMock(page);
+
+    await page.goto(`${server.origin}/v3/v3-acompanhamento-360.html`, { waitUntil: 'load' });
+    await page.waitForSelector('table.data-table tbody tr', { timeout: 10000 });
+
+    // Carteira Geral: Cartões vs Tabela
+    await page.getByRole('button', { name: 'Cartões' }).click();
+    await page.locator('.company-card').first().waitFor({ timeout: 5000 });
+    const cardsOv = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    }));
+    assert.ok(
+      cardsOv.scrollWidth <= cardsOv.innerWidth + 2,
+      `${vp.name} overflow em Cartões: ${cardsOv.scrollWidth} > ${cardsOv.innerWidth}`,
+    );
+
+    await page.getByRole('button', { name: 'Tabela' }).click();
+    await page.locator('table.data-table tbody tr').first().click();
+    await page.waitForSelector('.company-profile.profile-hero', { timeout: 10000 });
+
+    for (const [group, tab] of tabMatrix) {
+      await page.locator('.adtis-group-nav button', { hasText: group }).click();
+      await page.locator('.adtis-secondary-nav button', { hasText: tab }).click();
+      await page.locator('#detailView').waitFor();
+      const ov = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+      }));
+      assert.ok(
+        ov.scrollWidth <= ov.innerWidth + 2,
+        `${vp.name} overflow na aba [${group} > ${tab}]: ${ov.scrollWidth} > ${ov.innerWidth}`,
+      );
+    }
+
+    // Key modals on both 1440x900 and 320x640
+    const modalFlows = [
+      async () => {
+        await page.locator('.adtis-group-nav button', { hasText: 'Visão 360°' }).click();
+        await page.locator('.adtis-secondary-nav button', { hasText: 'Resumo 360°' }).click();
+        await page.getByRole('button', { name: 'Editar cadastro' }).click();
+        await page.getByRole('dialog').waitFor();
+      },
+      async () => {
+        await page.getByRole('button', { name: 'Transferir responsável' }).click();
+        await page.getByRole('dialog').waitFor();
+      },
+      async () => {
+        await page.locator('.adtis-group-nav button', { hasText: 'Visão 360°' }).click();
+        await page.locator('.adtis-secondary-nav button', { hasText: 'Inteligência & TRL' }).click();
+        await page.getByRole('button', { name: '+ Nova necessidade' }).click();
+        await page.getByRole('dialog').waitFor();
+      },
+      async () => {
+        await page.locator('.adtis-group-nav button', { hasText: 'Execução' }).click();
+        await page.locator('.adtis-secondary-nav button', { hasText: 'Oportunidades & Parcerias' }).click();
+        await page.getByRole('button', { name: '+ Nova oportunidade' }).click();
+        await page.getByRole('dialog').waitFor();
+      },
+      async () => {
+        await page.locator('.adtis-group-nav button', { hasText: 'Execução' }).click();
+        await page.locator('.adtis-secondary-nav button', { hasText: 'Documentos' }).click();
+        await page.getByRole('button', { name: '+ Solicitar documento' }).click();
+        await page.getByRole('dialog').waitFor();
+      },
+    ];
+
+    for (const openModal of modalFlows) {
+      await openModal();
+      const modalOv = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+      }));
+      assert.ok(
+        modalOv.scrollWidth <= modalOv.innerWidth + 2,
+        `${vp.name} overflow ao abrir modal: ${modalOv.scrollWidth} > ${modalOv.innerWidth}`,
+      );
+      await page.getByRole('button', { name: 'Cancelar' }).click();
+      await page.getByRole('dialog').waitFor({ state: 'hidden' });
+    }
+
+    assert.deepEqual(errors, [], `Erros visuais nas 17 abas/modais em ${vp.name}`);
+    await ctx.close();
   }
 });

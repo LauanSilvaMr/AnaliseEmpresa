@@ -490,9 +490,22 @@
   background: #9f2d36;
 }
 
-.table-wrap {
+.table-wrap,
+.scroll-x {
   width: 100%;
+  max-width: 100%;
   overflow-x: auto;
+}
+
+#detailView,
+.panel,
+.panel-body,
+.score-panel,
+.adtis-p360-stack > *,
+.grid-two > *,
+.score-columns > * {
+  min-width: 0;
+  max-width: 100%;
 }
 
 @media (max-width: 1120px) {
