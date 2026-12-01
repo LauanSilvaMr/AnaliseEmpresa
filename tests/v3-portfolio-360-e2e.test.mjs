@@ -302,6 +302,12 @@ function createStatefulMockServer(distDir) {
       if (path === '/api/workflow/startups/st-360-e2e/people' || path === '/api/workflow/startups/st-360-e2e/intelligence-owners') {
         return sendJson(res, 200, { items: state.people });
       }
+      if (path === '/api/disec/methods') {
+        return sendJson(res, 200, { items: [{ version: 2, config: { weights: { maturity: 40, alignment: 40, readiness: 20 }, criteria: [] } }] });
+      }
+      if (path === '/api/v2/ranking' || path === '/api/v2/reports') {
+        return sendJson(res, 200, { items: [] });
+      }
       if (path === '/api/disec/analyses/an-360-e2e') {
         return sendJson(res, 200, { items: state.evaluations });
       }
@@ -768,4 +774,60 @@ test('360.12 E2E: segurança 401/403/500, fluxo completo persistente e reload no
   await page.locator('.adtis-group-nav button', { hasText: 'Relacionamento' }).click();
   await page.locator('.adtis-secondary-nav button', { hasText: 'Mensagens' }).click();
   await page.waitForSelector('text=Favor confirmar agenda da próxima semana.');
+});
+
+test('360.13.4 E2E: integração reversível no shell oficial (/) sem perda de estado ou dados demo', async (t) => {
+  const distDir = resolve(import.meta.dirname, '../dist');
+  const mock = createStatefulMockServer(distDir);
+  const origin = await mock.listen();
+  t.after(() => mock.close());
+
+  const browser = await chromium.launch({ headless: true });
+  t.after(() => browser.close());
+
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 820 } });
+  const page = await ctx.newPage();
+
+  // 1) Padrão oficial preservado: iframe aponta para o módulo legado por default
+  await page.goto(`${origin}/#acompanhamento-empresarial`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.ADTIS_BRIDGE_STATUS === 'ready', null, { timeout: 15000 });
+  const defaultSrc = await page.locator('#adtis-acompanhamento-frame').getAttribute('src');
+  assert.equal(defaultSrc, '/pages/acompanhamento-360.html');
+
+  // 2) Ativação reversível via ?v3_portfolio=1 carrega /v3/v3-acompanhamento-360.html no shell
+  await page.goto(`${origin}/?v3_portfolio=1#acompanhamento-empresarial`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.ADTIS_BRIDGE_STATUS === 'ready', null, { timeout: 15000 });
+  const v3Src = await page.locator('#adtis-acompanhamento-frame').getAttribute('src');
+  assert.equal(v3Src, '/v3/v3-acompanhamento-360.html');
+
+  const frame = page.frameLocator('#adtis-acompanhamento-frame');
+  await frame.locator('text=TecnoVerde Bioinsumos').waitFor({ timeout: 15000 });
+  // Confirma zero dados demo e sincronização pronta no contentWindow do iframe V3
+  const childBridge = await page.evaluate(() => {
+    const f = document.getElementById('adtis-acompanhamento-frame');
+    return {
+      live: f?.contentWindow?.ADTIS_LIVE,
+      status: f?.contentWindow?.ADTIS_BRIDGE_STATUS,
+      hasRefresh: typeof f?.contentWindow?.adtisApiReal?.refresh === 'function',
+    };
+  });
+  assert.equal(childBridge.live, true);
+  assert.equal(childBridge.status, 'ready');
+  assert.equal(childBridge.hasRefresh, true);
+
+  // Abrir empresa no iframe V3, navegar entre painéis do shell e preservar estado selecionado
+  await frame.locator('table.data-table tbody tr').first().click();
+  await frame.locator('#detailView .company-profile.profile-hero').waitFor();
+
+  await frame.getByRole('link', { name: 'Ranking DISEC' }).click();
+  await page.waitForFunction(() => document.getElementById('ranking-geral')?.hidden === false);
+  await page.locator('.adtis-navigation [data-adtis-view="acompanhamento"]').click();
+  await page.waitForFunction(() => document.getElementById('acompanhamento-empresarial')?.hidden === false);
+  await frame.locator('#detailView .company-profile.profile-hero').waitFor();
+
+  // 3) Rollback instantâneo via ?v3_portfolio=0 retorna para /pages/acompanhamento-360.html
+  await page.goto(`${origin}/?v3_portfolio=0#acompanhamento-empresarial`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.ADTIS_BRIDGE_STATUS === 'ready', null, { timeout: 15000 });
+  const rollbackSrc = await page.locator('#adtis-acompanhamento-frame').getAttribute('src');
+  assert.equal(rollbackSrc, '/pages/acompanhamento-360.html');
 });

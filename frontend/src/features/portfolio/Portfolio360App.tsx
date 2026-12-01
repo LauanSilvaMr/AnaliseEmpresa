@@ -130,7 +130,7 @@ function notifyParentShell(startupId: string): void {
   try {
     if (window.parent && window.parent !== window) {
       window.parent.postMessage(
-        { type: 'adtis:records-changed', startupId },
+        { tipo: 'adtis:records-changed', type: 'adtis:records-changed', startupId },
         window.location.origin,
       );
     }
@@ -594,6 +594,29 @@ export function Portfolio360App() {
       await refreshCompanyDomains(['all'], true);
     }
   }, [effectiveTab, refreshCompanyDomains]);
+
+  // Synchronize ADTIS main shell globals & live refresh hook without exposing `.request`
+  useEffect(() => {
+    const win = window as unknown as {
+      ADTIS_LIVE?: boolean;
+      ADTIS_BRIDGE_STATUS?: string;
+      adtisApiReal?: { readonly refresh: () => Promise<void> };
+    };
+    win.ADTIS_LIVE = authStatus === 'authorized';
+    win.ADTIS_BRIDGE_STATUS =
+      authStatus === 'authorized'
+        ? 'ready'
+        : authStatus === 'loading'
+          ? 'loading'
+          : authStatus === 'unauthenticated'
+            ? 'login'
+            : authStatus === 'preview'
+              ? 'preview'
+              : 'error';
+    win.adtisApiReal = {
+      refresh: () => refreshCompanyDomains(['all'], true),
+    };
+  }, [authStatus, refreshCompanyDomains]);
 
   function openCompany(companyId: string) {
     setSelectedCompanyId(companyId);
