@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
@@ -144,4 +144,65 @@ test('360.12 unit: portfolioPermissions valida escopo por contexto e empresa', a
   assert.equal(tabsEmp1.find((tab) => tab.id === 'plano')?.enabled, true);
   assert.equal(tabsEmp2.find((tab) => tab.id === 'plano')?.enabled, false);
   assert.equal(tabsEmp2.find((tab) => tab.id === 'avaliacoes')?.enabled, true);
+});
+
+test('360.13.1 unit: uploadEvidenceFile envia documentId e rotas usam /pages/portal-empresa.html', async (t) => {
+  const work = resolve(import.meta.dirname, '../work');
+  await mkdir(work, { recursive: true });
+  const tempDir = await mkdtemp(resolve(work, 'v3-360-service-'));
+  t.after(() => rm(tempDir, { recursive: true, force: true }));
+
+  const service = await compileTsModule(
+    'frontend/src/features/portfolio/portfolioService.ts',
+    resolve(tempDir, 'service.mjs'),
+  );
+
+  // Guard against broken routes / legacy payload key regressions across all portfolio TS/TSX files
+  const portfolioDir = resolve(import.meta.dirname, '../frontend/src/features/portfolio');
+  const queue = [portfolioDir];
+  while (queue.length > 0) {
+    const current = queue.pop();
+    const entries = await readdir(current, { withFileTypes: true });
+    for (const entry of entries) {
+      const full = resolve(current, entry.name);
+      if (entry.isDirectory()) {
+        queue.push(full);
+      } else if (/\.(ts|tsx)$/.test(entry.name)) {
+        const src = await readFile(full, 'utf8');
+        assert.equal(src.includes('/pages/empresa.html'), false, `Destino inexistente em ${entry.name}`);
+        assert.equal(src.includes('documentRequestId'), false, `Campo inválido documentRequestId em ${entry.name}`);
+      }
+    }
+  }
+
+  const capturedBodies = [];
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (_url, init) => {
+    capturedBodies.push(JSON.parse(String(init?.body ?? '{}')));
+    return new Response(JSON.stringify({ id: 'file-1', name: 'prova.pdf', size: 4, mime: 'application/pdf' }), {
+      status: 201,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  };
+  t.after(() => {
+    globalThis.fetch = origFetch;
+  });
+
+  const pdfFile = new File([new Uint8Array([37, 80, 68, 70])], 'comprovante.pdf', {
+    type: 'application/pdf',
+  });
+
+  await assert.rejects(() => service.uploadEvidenceFile(pdfFile, {}), /destino válido/);
+  await assert.rejects(
+    () => service.uploadEvidenceFile(pdfFile, { taskId: 't-1', documentId: 'd-1' }),
+    /destino válido/,
+  );
+
+  await service.uploadEvidenceFile(pdfFile, { documentId: 'doc-uuid-1' });
+  await service.uploadEvidenceFile(pdfFile, { taskId: 'task-uuid-1' });
+
+  assert.equal(capturedBodies.length, 2);
+  assert.equal(capturedBodies[0].documentId, 'doc-uuid-1');
+  assert.equal('documentRequestId' in capturedBodies[0], false);
+  assert.equal(capturedBodies[1].taskId, 'task-uuid-1');
 });

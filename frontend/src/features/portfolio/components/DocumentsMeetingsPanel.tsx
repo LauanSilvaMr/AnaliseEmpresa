@@ -26,7 +26,10 @@ export interface DocumentsMeetingsPanelProps {
   readonly detail: CompanyDetailData;
   readonly mode: 'documentos' | 'evidencias' | 'relacionamento';
   readonly canManageDocuments: boolean;
+  readonly canRequestDocuments?: boolean;
+  readonly canReviewDocuments?: boolean;
   readonly canUploadEvidence: boolean;
+  readonly canUploadDocumentEvidence?: boolean;
   readonly canManageMeetings: boolean;
   readonly onRefreshDetail: () => Promise<void>;
   readonly onNotify?: (message: string, type?: 'success' | 'error' | 'info') => void;
@@ -85,7 +88,10 @@ export function DocumentsMeetingsPanel({
   detail,
   mode,
   canManageDocuments,
+  canRequestDocuments = canManageDocuments,
+  canReviewDocuments = canManageDocuments,
   canUploadEvidence,
+  canUploadDocumentEvidence = canUploadEvidence,
   canManageMeetings,
   onRefreshDetail,
   onNotify,
@@ -247,7 +253,7 @@ export function DocumentsMeetingsPanel({
     if (!file) return;
     setUploadingDocId(docId);
     try {
-      await uploadEvidenceFile(file, { documentRequestId: docId });
+      await uploadEvidenceFile(file, { documentId: docId });
       await onRefreshDetail();
       onNotify?.(`Arquivo "${file.name}" enviado para conferência documental.`, 'success');
     } catch (err) {
@@ -425,7 +431,7 @@ export function DocumentsMeetingsPanel({
                 Solicitação à empresa, recebimento de evidências, conferência técnica, validade e renovação
               </div>
             </div>
-            {canManageDocuments ? (
+            {canRequestDocuments ? (
               <button
                 type="button"
                 className="btn primary sm"
@@ -487,7 +493,10 @@ export function DocumentsMeetingsPanel({
                       {doc.reason ? <div className="sub">{doc.reason}</div> : null}
                     </div>
                     <div className="action-row">
-                      {canUploadEvidence && doc.state !== 'UNLINKED' ? (
+                      {canUploadDocumentEvidence &&
+                      (doc.state === 'REQUESTED' ||
+                        doc.state === 'REJECTED' ||
+                        doc.state === 'CORRECTION') ? (
                         <label className="btn ghost sm adtis-p360-upload-label">
                           {uploadingDocId === doc.id ? 'Enviando...' : 'Enviar PDF / imagem'}
                           <input
@@ -503,38 +512,40 @@ export function DocumentsMeetingsPanel({
                           />
                         </label>
                       ) : null}
-                      {canManageDocuments && !doc.has_successor ? (
-                        <>
-                          <button
-                            type="button"
-                            className="btn primary sm"
-                            onClick={() => {
-                              setReviewTargetDoc(doc);
-                              setReviewNextState(doc.state === 'SENT' ? 'REVIEWING' : 'APPROVED');
-                              setReviewReason('');
-                              setReviewValidUntil(doc.validity_date ? doc.validity_date.slice(0, 10) : '');
-                              setReviewError(null);
-                            }}
-                          >
-                            Analisar / transicionar
-                          </button>
-                          {(doc.state === 'APPROVED' ||
-                            doc.validity_status === 'EXPIRING' ||
-                            doc.validity_status === 'EXPIRED') ? (
-                            <button
-                              type="button"
-                              className="btn ghost sm"
-                              onClick={() => {
-                                setRenewTargetDoc(doc);
-                                setRenewDueAt('');
-                                setRenewReason('');
-                                setRenewError(null);
-                              }}
-                            >
-                              Renovar
-                            </button>
-                          ) : null}
-                        </>
+                      {canReviewDocuments && !doc.has_successor ? (
+                        <button
+                          type="button"
+                          className="btn primary sm"
+                          onClick={() => {
+                            setReviewTargetDoc(doc);
+                            setReviewNextState(doc.state === 'SENT' ? 'REVIEWING' : 'APPROVED');
+                            setReviewReason('');
+                            setReviewValidUntil(
+                              doc.validity_date ? doc.validity_date.slice(0, 10) : '',
+                            );
+                            setReviewError(null);
+                          }}
+                        >
+                          Analisar / transicionar
+                        </button>
+                      ) : null}
+                      {canRequestDocuments &&
+                      !doc.has_successor &&
+                      (doc.state === 'APPROVED' ||
+                        doc.validity_status === 'EXPIRING' ||
+                        doc.validity_status === 'EXPIRED') ? (
+                        <button
+                          type="button"
+                          className="btn ghost sm"
+                          onClick={() => {
+                            setRenewTargetDoc(doc);
+                            setRenewDueAt('');
+                            setRenewReason('');
+                            setRenewError(null);
+                          }}
+                        >
+                          Renovar
+                        </button>
                       ) : null}
                     </div>
                   </div>

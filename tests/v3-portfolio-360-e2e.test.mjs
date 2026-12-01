@@ -234,17 +234,22 @@ function createStatefulMockServer(distDir) {
         return sendJson(res, 200, {
           authenticated: true,
           activeContext: { type: 'INTERNAL', role: 'ANALISTA' },
+          contexts: [
+            { type: 'INTERNAL', role: 'ANALISTA' },
+            { type: 'ENTERPRISE', startupId: 'st-360-e2e', role: 'GESTOR_STARTUP' },
+          ],
           actor: { id: 'usr-1', name: 'Marina Costa', role: 'ANALISTA' },
           capabilities: [
             'startup.read',
             'startup.profile.write',
-            'startup.owner.transfer',
+            'role.grant',
             'evaluation.read',
             'ranking.read',
             'workflow.read',
             'workflow.manage',
             'document.read',
-            'document.manage',
+            'document.request',
+            'document.review',
             'reports.read',
           ].map((action) => ({ context: 'INTERNAL', action, scope: { type: 'GLOBAL' } })),
         });
@@ -508,10 +513,16 @@ function createStatefulMockServer(distDir) {
 
       if (path === '/api/files' && method === 'POST') {
         const body = await readJsonBody(req);
+        const allowedKeys = ['supplementId', 'taskId', 'submissionId', 'documentId', 'questionId', 'name', 'mime', 'data'];
+        const hasUnknownKey = Object.keys(body).some((k) => !allowedKeys.includes(k));
+        const targetCount = [body.supplementId, body.taskId, body.submissionId, body.documentId].filter(Boolean).length;
+        if (hasUnknownKey || targetCount !== 1) {
+          return sendJson(res, 422, { code: 'INVALID_FILE', error: 'Arquivo inválido.' });
+        }
         const fileRec = { id: nextId('file'), name: body.name, mime: body.mime, size: 128, created_at: new Date().toISOString() };
         state.files.set(fileRec.id, fileRec);
-        if (body.documentRequestId) {
-          const doc = state.documents.find((d) => d.id === body.documentRequestId);
+        if (body.documentId) {
+          const doc = state.documents.find((d) => d.id === body.documentId);
           if (doc) doc.evidence.push(fileRec);
         }
         if (body.taskId) {
@@ -620,10 +631,12 @@ test('360.12 E2E: segurança 401/403/500, fluxo completo persistente e reload no
   await page.waitForSelector('text=Sessão necessária (401)');
   assert.equal(await page.locator('table.data-table tbody tr').count(), 0);
 
-  // 2) Bloqueio 403 / ENTERPRISE
+  // 2) Bloqueio 403 / ENTERPRISE -> link oficial /pages/portal-empresa.html
   mock.setSessionMode('ENTERPRISE');
   await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('text=Acesso restrito (403)');
+  const portalHref = await page.getByRole('link', { name: 'Abrir Portal Empresa' }).getAttribute('href');
+  assert.equal(portalHref, '/pages/portal-empresa.html');
 
   // 3) Falha 500 explícita sem fallback fictício
   mock.setSessionMode('ERROR');
@@ -635,9 +648,12 @@ test('360.12 E2E: segurança 401/403/500, fluxo completo persistente e reload no
   await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('text=TecnoVerde Bioinsumos');
 
-  // Abrir empresa
+  // Abrir empresa e verificar links de integração
   await page.locator('table.data-table tbody tr').first().click();
   await page.waitForSelector('#detailView .company-profile.profile-hero');
+  assert.equal(await page.getByRole('link', { name: 'Portal Empresa' }).getAttribute('href'), '/pages/portal-empresa.html');
+  assert.equal(await page.getByRole('link', { name: 'Central de Análises' }).getAttribute('href'), '/#central-analise');
+  assert.equal(await page.getByRole('link', { name: 'Ranking DISEC' }).getAttribute('href'), '/#ranking-geral');
 
   // 4a) Edição cadastral com conflito 409 simulado + recuperação após recarregar revisão
   await page.getByRole('button', { name: 'Editar cadastro' }).click();

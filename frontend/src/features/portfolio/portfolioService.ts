@@ -522,13 +522,19 @@ export async function renewCompanyDocument(
 
 export async function uploadEvidenceFile(
   file: File,
-  link: { readonly taskId?: string; readonly documentRequestId?: string },
+  link: { readonly taskId?: string; readonly documentId?: string },
 ): Promise<unknown> {
+  const targets = [link.taskId, link.documentId].filter(
+    (v): v is string => typeof v === 'string' && v.trim().length > 0,
+  );
+  if (targets.length !== 1) {
+    throw new ApiClientError('Informe exatamente um destino válido para o anexo.', 422, 'INVALID_FILE');
+  }
   if (!file.size || file.size > 10 * 1024 * 1024) {
-    throw new ApiClientError('Selecione um arquivo de até 10 MB.', 422);
+    throw new ApiClientError('Selecione um arquivo de até 10 MB.', 422, 'INVALID_FILE_SIZE');
   }
   if (!['application/pdf', 'image/png', 'image/jpeg'].includes(file.type)) {
-    throw new ApiClientError('Selecione um arquivo PDF, PNG ou JPEG.', 422);
+    throw new ApiClientError('Selecione um arquivo PDF, PNG ou JPEG.', 422, 'INVALID_FILE');
   }
   const bytes = new Uint8Array(await file.arrayBuffer());
   let binary = '';
@@ -538,7 +544,7 @@ export async function uploadEvidenceFile(
   return requestJson('/api/files', {
     method: 'POST',
     body: {
-      ...link,
+      ...(link.taskId ? { taskId: link.taskId } : { documentId: link.documentId }),
       name: file.name,
       mime: file.type,
       data: btoa(binary),

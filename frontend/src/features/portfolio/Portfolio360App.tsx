@@ -63,16 +63,63 @@ const DEFAULT_FILTERS: PortfolioFilters = {
 function parseCompanyIdFromLocation(): string | null {
   if (typeof window === 'undefined') return null;
   const hash = window.location.hash || '';
-  const match = hash.match(/^#empresa\/([^/]+)/i);
+  const match = hash.match(/^#empresa\/([^/?]+)/i);
   if (match?.[1]) {
     try {
-      return decodeURIComponent(match[1]);
+      const decoded = decodeURIComponent(match[1]);
+      return decoded.startsWith('CAD-') ? decoded.slice(4) : decoded;
     } catch {
-      return match[1];
+      return match[1].startsWith('CAD-') ? match[1].slice(4) : match[1];
     }
   }
   const params = new URLSearchParams(window.location.search);
-  return params.get('company') || params.get('startup');
+  const queryId = params.get('company') || params.get('startup');
+  return queryId && queryId.startsWith('CAD-') ? queryId.slice(4) : queryId;
+}
+
+const VALID_TABS: readonly PortfolioTabId[] = [
+  'resumo',
+  'inteligencia',
+  'comparativo',
+  'evidencias',
+  'mensagens',
+  'gestao',
+  'plano',
+  'historico',
+  'avaliacoes',
+  'jornada',
+  'documentos',
+  'relacionamento',
+  'engajamento',
+  'projetos',
+  'pendencias',
+  'anotacoes',
+  'relatorios',
+];
+
+function parseInitialTabFromLocation(): PortfolioTabId {
+  if (typeof window === 'undefined') return 'resumo';
+  const raw = new URLSearchParams(window.location.search).get('tab');
+  return raw && VALID_TABS.includes(raw as PortfolioTabId) ? (raw as PortfolioTabId) : 'resumo';
+}
+
+function navigateShellOrTop(panel: 'analises' | 'ranking', hashUrl: string): boolean {
+  try {
+    const parentWin = window.parent as unknown as {
+      adtisMostrarPainel?: (view: string, updateUrl?: boolean) => void;
+    };
+    if (window.parent && window.parent !== window && typeof parentWin.adtisMostrarPainel === 'function') {
+      parentWin.adtisMostrarPainel(panel, true);
+      return true;
+    }
+  } catch {
+    // Fallback to top/current navigation if cross-origin
+  }
+  if (window.top && window.top !== window) {
+    window.top.location.assign(hashUrl);
+    return true;
+  }
+  return false;
 }
 
 function notifyParentShell(startupId: string): void {
@@ -106,7 +153,9 @@ export function Portfolio360App() {
   const [selectedCompanyId, setSelectedCompanyId] = useState<string | null>(() =>
     parseCompanyIdFromLocation(),
   );
-  const [activeTab, setActiveTab] = useState<PortfolioTabId>('resumo');
+  const [activeTab, setActiveTab] = useState<PortfolioTabId>(() =>
+    parseInitialTabFromLocation(),
+  );
   const [detailState, setDetailState] = useState<{
     readonly companyId: string;
     readonly data: CompanyDetailData;
@@ -437,7 +486,7 @@ export function Portfolio360App() {
                   </a>
                 ) : null}
                 {authStatus === 'forbidden' && session?.activeContext?.type === 'ENTERPRISE' ? (
-                  <a href="/pages/empresa.html" className="btn primary">
+                  <a href="/pages/portal-empresa.html" target="_top" className="btn primary">
                     Abrir Portal Empresa
                   </a>
                 ) : null}
@@ -456,19 +505,29 @@ export function Portfolio360App() {
     );
   }
 
-  // Capabilities for active company
+  // Capabilities for active company aligned with PostgreSQL / server/authorization.mjs
   const cid = selectedCompany?.id;
-  const canTransferOwner = canCompanyAction(session, 'startup.owner.transfer', cid);
+  const canTransferOwner =
+    canCompanyAction(session, 'role.grant', cid) ||
+    canCompanyAction(session, 'startup.owner.transfer', cid);
   const canManageTrl = canCompanyAction(session, 'workflow.manage', cid);
   const canManageNeeds = canCompanyAction(session, 'workflow.manage', cid);
   const canManageOpps = canCompanyAction(session, 'workflow.manage', cid);
   const canManagePartners = canCompanyAction(session, 'workflow.manage', cid);
   const canManagePlans = canCompanyAction(session, 'workflow.manage', cid);
   const canManageTasks = canCompanyAction(session, 'workflow.manage', cid);
-  const canUploadEvidence =
-    canCompanyAction(session, 'workflow.manage', cid) ||
+  const canRequestDocs =
+    canCompanyAction(session, 'document.request', cid) ||
     canCompanyAction(session, 'document.manage', cid);
-  const canManageDocs = canCompanyAction(session, 'document.manage', cid);
+  const canReviewDocs =
+    canCompanyAction(session, 'document.review', cid) ||
+    canCompanyAction(session, 'document.manage', cid);
+  const canManageDocs = canRequestDocs || canReviewDocs;
+  const canUploadTaskEvidence = canCompanyAction(session, 'workflow.manage', cid);
+  const canUploadDocumentEvidence = canCompanyAction(session, 'enterprise.document.write', cid);
+  const hasEnterpriseContext = Boolean(
+    session.contexts?.some((c) => c.type === 'ENTERPRISE'),
+  );
   const canManageMeetings = canCompanyAction(session, 'workflow.manage', cid);
   const canSendMessage = canCompanyAction(session, 'workflow.manage', cid);
   const canManageInteractions = canCompanyAction(session, 'workflow.manage', cid);
@@ -514,21 +573,35 @@ export function Portfolio360App() {
                 <div className="adtis-p360-cross-links">
                   {selectedCompany.analysisId ? (
                     <a
-                      href={`/#analises?startup=${encodeURIComponent(selectedCompany.id)}`}
+                      href={`/#central-analise`}
+                      target="_top"
                       className="btn ghost sm"
+                      onClick={(e) => {
+                        if (navigateShellOrTop('analises', `/#central-analise`)) {
+                          e.preventDefault();
+                        }
+                      }}
                     >
                       Central de Análises
                     </a>
                   ) : null}
                   <a
-                    href={`/#ranking?startup=${encodeURIComponent(selectedCompany.id)}`}
+                    href={`/#ranking-geral`}
+                    target="_top"
                     className="btn ghost sm"
+                    onClick={(e) => {
+                      if (navigateShellOrTop('ranking', `/#ranking-geral`)) {
+                        e.preventDefault();
+                      }
+                    }}
                   >
                     Ranking DISEC
                   </a>
-                  <a href="/pages/empresa.html" className="btn ghost sm">
-                    Portal Empresa
-                  </a>
+                  {hasEnterpriseContext ? (
+                    <a href="/pages/portal-empresa.html" target="_top" className="btn ghost sm">
+                      Portal Empresa
+                    </a>
+                  ) : null}
                 </div>
               </div>
 
@@ -609,7 +682,7 @@ export function Portfolio360App() {
                       mode={effectiveTab}
                       canManagePlans={canManagePlans}
                       canManageTasks={canManageTasks}
-                      canUploadEvidence={canUploadEvidence}
+                      canUploadEvidence={canUploadTaskEvidence}
                       onRefreshDetail={refreshCompanyAndList}
                       onNotify={pushToast}
                     />
@@ -634,7 +707,10 @@ export function Portfolio360App() {
                       detail={detail}
                       mode={effectiveTab}
                       canManageDocuments={canManageDocs}
-                      canUploadEvidence={canUploadEvidence}
+                      canRequestDocuments={canRequestDocs}
+                      canReviewDocuments={canReviewDocs}
+                      canUploadEvidence={canUploadTaskEvidence}
+                      canUploadDocumentEvidence={canUploadDocumentEvidence}
                       canManageMeetings={canManageMeetings}
                       onRefreshDetail={refreshCompanyAndList}
                       onNotify={pushToast}
