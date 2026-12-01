@@ -103,6 +103,8 @@ try {
     ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-inline-registration.mjs", id]]
     : process.argv.includes("--identity-only")
     ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-institutional-identity.mjs", id]]
+    : process.argv.includes("--v3-portfolio-only")
+    ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v3-portfolio-360-postgres.mjs", id]]
     : process.argv.includes("--child-browser")
     ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-child-form-browser.mjs", id]]
     : process.argv.includes("--child-only")

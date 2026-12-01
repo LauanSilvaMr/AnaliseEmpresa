@@ -103,7 +103,10 @@ const VALID_TABS: readonly PortfolioTabId[] = [
 
 function parseInitialTabFromLocation(): PortfolioTabId {
   if (typeof window === 'undefined') return 'resumo';
-  const raw = new URLSearchParams(window.location.search).get('tab');
+  const searchTab = new URLSearchParams(window.location.search).get('tab');
+  const hashQuery = window.location.hash.includes('?') ? window.location.hash.split('?')[1] : '';
+  const hashTab = hashQuery ? new URLSearchParams(hashQuery).get('tab') : null;
+  const raw = searchTab || hashTab;
   return raw && VALID_TABS.includes(raw as PortfolioTabId) ? (raw as PortfolioTabId) : 'resumo';
 }
 
