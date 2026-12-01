@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ApiClientError } from '../../services/apiClient';
+import {
+  formatApiError,
+  isAbortError,
+  isApiAuthError,
+} from '../../services/apiClient';
 import {
   canOpenInternalPage,
   fetchCurrentSession,
@@ -189,26 +193,36 @@ export function Portfolio360App() {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
-  const loadPortfolio = useCallback(async (signal?: AbortSignal) => {
-    setListLoading(true);
-    setListError(null);
-    try {
-      const startups = await fetchStartups(signal);
-      if (signal?.aborted) return;
-      setCompanies(buildPortfolioRows(startups));
-    } catch (err) {
-      if (signal?.aborted) return;
-      setListError(
-        err instanceof ApiClientError
-          ? err.message
-          : 'Erro ao carregar a carteira de empresas.',
-      );
-    } finally {
-      if (!signal?.aborted) {
-        setListLoading(false);
-      }
-    }
+  const handleExpireSessionOn401 = useCallback((err: unknown): boolean => {
+    if (!isApiAuthError(err)) return false;
+    setCompanies([]);
+    setDetailState(null);
+    setSession(null);
+    setAuthStatus('unauthenticated');
+    setAuthMessage('Sessão expirada ou revogada (401). Autentique-se novamente para continuar.');
+    return true;
   }, []);
+
+  const loadPortfolio = useCallback(
+    async (signal?: AbortSignal) => {
+      setListLoading(true);
+      setListError(null);
+      try {
+        const startups = await fetchStartups(signal);
+        if (signal?.aborted) return;
+        setCompanies(buildPortfolioRows(startups));
+      } catch (err) {
+        if (signal?.aborted || isAbortError(err)) return;
+        if (handleExpireSessionOn401(err)) return;
+        setListError(formatApiError(err, 'Erro ao carregar a carteira de empresas.'));
+      } finally {
+        if (!signal?.aborted) {
+          setListLoading(false);
+        }
+      }
+    },
+    [handleExpireSessionOn401],
+  );
 
   const runBootstrap = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -229,21 +243,22 @@ export function Portfolio360App() {
       setAuthStatus('authorized');
       await loadPortfolio(signal);
     } catch (err) {
-      if (signal?.aborted) return;
-      if (err instanceof ApiClientError) {
-        if (err.status === 401) {
+      if (signal?.aborted || isAbortError(err)) return;
+      if (err instanceof Error && 'status' in err) {
+        const status = (err as { status: number }).status;
+        if (status === 401) {
           setAuthStatus('unauthenticated');
           setAuthMessage(
             'Autenticação obrigatória para acessar o Acompanhamento Empresarial 360°.',
           );
           return;
         }
-        if (err.status === 403) {
+        if (status === 403) {
           setAuthStatus('forbidden');
           setAuthMessage(err.message);
           return;
         }
-        if (err.status === 404) {
+        if (status === 404) {
           setAuthStatus('preview');
           setAuthMessage(
             'Ambiente estático de homologação sem servidor /api ativo. Nenhuma empresa fictícia é exibida no modo autenticado V3.',
@@ -284,7 +299,13 @@ export function Portfolio360App() {
   const detail =
     selectedCompany && detailState?.companyId === selectedCompany.id ? detailState.data : null;
 
-  const fetchDetailSnapshot = useCallback(
+  const detailGenRef = useRef(0);
+  const loadedDomainsRef = useRef<{ companyId: string; loaded: Set<string> }>({
+    companyId: '',
+    loaded: new Set(),
+  });
+
+  const fetchCoreDetail = useCallback(
     async (
       company: PortfolioCompanyRow,
       activeSession: AuthSession,
@@ -294,36 +315,12 @@ export function Portfolio360App() {
       const canWorkflow = canCompanyAction(activeSession, 'workflow.read', company.id);
       const canDocs = canCompanyAction(activeSession, 'document.read', company.id);
       const canEval = canCompanyAction(activeSession, 'evaluation.read', company.id);
-      const canRanking = canCompanyAction(activeSession, 'ranking.read', company.id);
       const canIntel = canWorkflow || canEval;
 
-      const [
-        profile,
-        people,
-        owners,
-        plans,
-        documents,
-        timeline,
-        messages,
-        engagement,
-        evaluations,
-        rankingHistory,
-        opportunities,
-        intelligence,
-        insights,
-      ] = await Promise.all([
+      const [profile, plans, documents, opportunities, intelligence, insights] = await Promise.all([
         canProfile ? fetchCompanyProfile(company.id, signal) : Promise.resolve(null),
-        canWorkflow ? fetchCompanyPeople(company.id, signal) : Promise.resolve([]),
-        canWorkflow ? fetchIntelligenceOwners(company.id, signal) : Promise.resolve([]),
         canWorkflow ? fetchCompanyPlans(company.id, signal) : Promise.resolve(null),
         canDocs ? fetchCompanyDocuments(company.id, signal) : Promise.resolve(null),
-        canWorkflow ? fetchCompanyTimeline(company.id, signal) : Promise.resolve(null),
-        canWorkflow ? fetchCompanyMessages(company.id, signal) : Promise.resolve(null),
-        canWorkflow ? fetchCompanyEngagement(company.id, signal) : Promise.resolve(null),
-        canEval && company.analysisId
-          ? fetchPublishedEvaluations(company.analysisId, signal)
-          : Promise.resolve([]),
-        canRanking ? fetchRankingPositionHistory(company.id, signal) : Promise.resolve(null),
         canWorkflow ? fetchCompanyOpportunities(company.id, {}, signal) : Promise.resolve(null),
         canIntel ? fetchCompanyIntelligence(company.id, {}, signal) : Promise.resolve(null),
         canIntel ? fetchCompanyInsights(company.id, signal) : Promise.resolve(null),
@@ -333,15 +330,15 @@ export function Portfolio360App() {
 
       return {
         profile,
-        people,
-        owners,
+        people: [],
+        owners: [],
         plans: plans ?? [],
         documents: documents ?? [],
-        timeline: timeline ?? [],
-        messages: messages ?? [],
-        engagement,
-        evaluations,
-        rankingHistory,
+        timeline: [],
+        messages: [],
+        engagement: null,
+        evaluations: [],
+        rankingHistory: null,
         opportunities,
         intelligence,
         insights,
@@ -349,9 +346,9 @@ export function Portfolio360App() {
           profile: canProfile && profile !== null,
           plans: canWorkflow && plans !== null,
           documents: canDocs && documents !== null,
-          timeline: canWorkflow && timeline !== null,
-          messages: canWorkflow && messages !== null,
-          engagement: canWorkflow && engagement !== null,
+          timeline: canWorkflow,
+          messages: canWorkflow,
+          engagement: canWorkflow,
           evaluations: canEval,
           opportunities: canWorkflow && opportunities !== null,
           intelligence: canIntel && intelligence !== null,
@@ -362,52 +359,241 @@ export function Portfolio360App() {
     [],
   );
 
+  const loadLazyDomains = useCallback(
+    async (
+      company: PortfolioCompanyRow,
+      activeSession: AuthSession,
+      domains: readonly string[],
+      force = false,
+      signal?: AbortSignal,
+    ) => {
+      if (loadedDomainsRef.current.companyId !== company.id) {
+        loadedDomainsRef.current = { companyId: company.id, loaded: new Set() };
+      }
+      const loaded = loadedDomainsRef.current.loaded;
+      const toFetch = domains.filter((d) => force || !loaded.has(d));
+      if (toFetch.length === 0) return;
+
+      const gen = detailGenRef.current;
+      const canProfile = canCompanyAction(activeSession, 'startup.read', company.id);
+      const canWorkflow = canCompanyAction(activeSession, 'workflow.read', company.id);
+      const canManageWorkflow = canCompanyAction(activeSession, 'workflow.manage', company.id);
+      const canDocs = canCompanyAction(activeSession, 'document.read', company.id);
+      const canEval = canCompanyAction(activeSession, 'evaluation.read', company.id);
+      const canRanking = canCompanyAction(activeSession, 'ranking.read', company.id);
+      const canIntel = canWorkflow || canEval;
+
+      const tasks: Promise<Partial<CompanyDetailData>>[] = [];
+      for (const domain of toFetch) {
+        loaded.add(domain);
+        if (domain === 'profile' && canProfile) {
+          tasks.push(fetchCompanyProfile(company.id, signal).then((profile) => ({ profile })));
+        } else if (domain === 'people' && canWorkflow) {
+          tasks.push(fetchCompanyPeople(company.id, signal).then((people) => ({ people })));
+        } else if (domain === 'owners' && canManageWorkflow) {
+          tasks.push(fetchIntelligenceOwners(company.id, signal).then((owners) => ({ owners })));
+        } else if (domain === 'plans' && canWorkflow) {
+          tasks.push(fetchCompanyPlans(company.id, signal).then((plans) => ({ plans: plans ?? [] })));
+        } else if (domain === 'documents' && canDocs) {
+          tasks.push(
+            fetchCompanyDocuments(company.id, signal).then((documents) => ({
+              documents: documents ?? [],
+            })),
+          );
+        } else if (domain === 'opportunities' && canWorkflow) {
+          tasks.push(
+            fetchCompanyOpportunities(company.id, {}, signal).then((opportunities) => ({
+              opportunities,
+            })),
+          );
+        } else if (domain === 'intelligence' && canIntel) {
+          tasks.push(
+            fetchCompanyIntelligence(company.id, {}, signal).then((intelligence) => ({
+              intelligence,
+            })),
+          );
+        } else if (domain === 'insights' && canIntel) {
+          tasks.push(fetchCompanyInsights(company.id, signal).then((insights) => ({ insights })));
+        } else if (domain === 'evaluations' && canEval && company.analysisId) {
+          tasks.push(
+            fetchPublishedEvaluations(company.analysisId, signal).then((evaluations) => ({
+              evaluations,
+            })),
+          );
+        } else if (domain === 'rankingHistory' && canRanking) {
+          tasks.push(
+            fetchRankingPositionHistory(company.id, signal).then((rankingHistory) => ({
+              rankingHistory,
+            })),
+          );
+        } else if (domain === 'timeline' && canWorkflow) {
+          tasks.push(
+            fetchCompanyTimeline(company.id, signal).then((timeline) => ({
+              timeline: timeline ?? [],
+            })),
+          );
+        } else if (domain === 'messages' && canWorkflow) {
+          tasks.push(
+            fetchCompanyMessages(company.id, signal).then((messages) => ({
+              messages: messages ?? [],
+            })),
+          );
+        } else if (domain === 'engagement' && canWorkflow) {
+          tasks.push(
+            fetchCompanyEngagement(company.id, signal).then((engagement) => ({ engagement })),
+          );
+        }
+      }
+
+      if (tasks.length === 0) return;
+
+      try {
+        const patches = await Promise.all(tasks);
+        if (signal?.aborted || detailGenRef.current !== gen) return;
+        const merged: Partial<CompanyDetailData> = Object.assign({}, ...patches);
+        setDetailState((prev) => {
+          if (!prev || prev.companyId !== company.id) return prev;
+          return { companyId: company.id, data: { ...prev.data, ...merged } };
+        });
+      } catch (err) {
+        for (const d of toFetch) {
+          if (!force) loaded.delete(d);
+        }
+        if (signal?.aborted || isAbortError(err)) return;
+        if (handleExpireSessionOn401(err)) return;
+        setDetailError(formatApiError(err, 'Erro ao carregar seção da empresa.'));
+      }
+    },
+    [handleExpireSessionOn401],
+  );
+
+  // Initial core load (only 6 endpoints instead of 13) when company changes
   useEffect(() => {
     if (authStatus !== 'authorized' || !session || !selectedCompany) {
       return undefined;
     }
     const ac = new AbortController();
-    void fetchDetailSnapshot(selectedCompany, session, ac.signal)
+    const gen = ++detailGenRef.current;
+    loadedDomainsRef.current = { companyId: selectedCompany.id, loaded: new Set(['core']) };
+
+    void fetchCoreDetail(selectedCompany, session, ac.signal)
       .then((snapshot) => {
-        if (snapshot && !ac.signal.aborted) {
+        if (snapshot && !ac.signal.aborted && detailGenRef.current === gen) {
           setDetailState({ companyId: selectedCompany.id, data: snapshot });
           setDetailError(null);
         }
       })
       .catch((err) => {
-        if (!ac.signal.aborted) {
-          setDetailError(
-            err instanceof ApiClientError
-              ? err.message
-              : 'Erro ao carregar o contexto detalhado da empresa.',
-          );
-        }
+        if (ac.signal.aborted || isAbortError(err) || detailGenRef.current !== gen) return;
+        if (handleExpireSessionOn401(err)) return;
+        setDetailError(formatApiError(err, 'Erro ao carregar o contexto detalhado da empresa.'));
       });
     return () => ac.abort();
-  }, [authStatus, fetchDetailSnapshot, selectedCompany, session]);
+  }, [authStatus, fetchCoreDetail, handleExpireSessionOn401, selectedCompany, session]);
 
-  const refreshCompanyAndList = useCallback(async () => {
-    await loadPortfolio();
-    if (session && selectedCompany) {
-      setDetailLoading(true);
-      setDetailError(null);
-      try {
-        const snapshot = await fetchDetailSnapshot(selectedCompany, session);
-        if (snapshot) {
-          setDetailState({ companyId: selectedCompany.id, data: snapshot });
-        }
-        notifyParentShell(selectedCompany.id);
-      } catch (err) {
-        setDetailError(
-          err instanceof ApiClientError
-            ? err.message
-            : 'Erro ao atualizar o contexto detalhado da empresa.',
-        );
-      } finally {
-        setDetailLoading(false);
-      }
+  const companyTabs = useMemo(
+    () => (session && selectedCompany ? buildCompanyTabs(session, selectedCompany.id) : []),
+    [selectedCompany, session],
+  );
+
+  const effectiveTab: PortfolioTabId = useMemo(() => {
+    const found = companyTabs.find((t) => t.id === activeTab && t.enabled);
+    if (found) return found.id;
+    return companyTabs.find((t) => t.enabled)?.id ?? 'resumo';
+  }, [activeTab, companyTabs]);
+
+  // Lazy load tab/modal specific domains on demand
+  useEffect(() => {
+    if (authStatus !== 'authorized' || !session || !selectedCompany || !detail) {
+      return undefined;
     }
-  }, [fetchDetailSnapshot, loadPortfolio, selectedCompany, session]);
+    const needed: string[] = [];
+    if (effectiveTab === 'gestao' || showTransferOwnerModal) {
+      needed.push('people');
+    }
+    if (effectiveTab === 'inteligencia' || effectiveTab === 'projetos' || effectiveTab === 'jornada') {
+      needed.push('people', 'owners');
+    }
+    if (effectiveTab === 'avaliacoes' || effectiveTab === 'comparativo') {
+      needed.push('evaluations', 'rankingHistory');
+    }
+    if (effectiveTab === 'historico') {
+      needed.push('timeline', 'evaluations');
+    }
+    if (effectiveTab === 'mensagens') {
+      needed.push('messages');
+    }
+    if (effectiveTab === 'engajamento' || effectiveTab === 'relatorios') {
+      needed.push('engagement', 'evaluations');
+    }
+    if (needed.length === 0) return undefined;
+    const ac = new AbortController();
+    void Promise.resolve().then(() => {
+      if (!ac.signal.aborted) {
+        return loadLazyDomains(selectedCompany, session, needed, false, ac.signal);
+      }
+      return undefined;
+    });
+    return () => ac.abort();
+  }, [
+    authStatus,
+    detail,
+    effectiveTab,
+    loadLazyDomains,
+    selectedCompany,
+    session,
+    showTransferOwnerModal,
+  ]);
+
+  const refreshCompanyDomains = useCallback(
+    async (domains: readonly string[], includePortfolioList = false) => {
+      if (includePortfolioList) {
+        await loadPortfolio();
+      }
+      if (!session || !selectedCompany) return;
+      setDetailError(null);
+      if (domains.includes('all')) {
+        setDetailLoading(true);
+        const gen = ++detailGenRef.current;
+        try {
+          const snapshot = await fetchCoreDetail(selectedCompany, session);
+          if (snapshot && detailGenRef.current === gen) {
+            loadedDomainsRef.current = { companyId: selectedCompany.id, loaded: new Set(['core']) };
+            setDetailState({ companyId: selectedCompany.id, data: snapshot });
+          }
+          notifyParentShell(selectedCompany.id);
+        } catch (err) {
+          if (!handleExpireSessionOn401(err)) {
+            setDetailError(formatApiError(err, 'Erro ao atualizar o contexto detalhado da empresa.'));
+          }
+        } finally {
+          setDetailLoading(false);
+        }
+        return;
+      }
+      await loadLazyDomains(selectedCompany, session, domains, true);
+      notifyParentShell(selectedCompany.id);
+    },
+    [fetchCoreDetail, handleExpireSessionOn401, loadLazyDomains, loadPortfolio, selectedCompany, session],
+  );
+
+  const refreshForActiveTab = useCallback(async () => {
+    if (effectiveTab === 'mensagens') {
+      await refreshCompanyDomains(['messages'], false);
+    } else if (effectiveTab === 'anotacoes' || effectiveTab === 'relacionamento') {
+      await refreshCompanyDomains(['plans'], false);
+    } else if (effectiveTab === 'plano' || effectiveTab === 'jornada') {
+      await refreshCompanyDomains(['plans'], true);
+    } else if (effectiveTab === 'documentos') {
+      await refreshCompanyDomains(['documents'], true);
+    } else if (effectiveTab === 'projetos') {
+      await refreshCompanyDomains(['opportunities', 'intelligence', 'insights'], false);
+    } else if (effectiveTab === 'inteligencia' || effectiveTab === 'avaliacoes') {
+      await refreshCompanyDomains(['intelligence', 'insights'], false);
+    } else {
+      await refreshCompanyDomains(['all'], true);
+    }
+  }, [effectiveTab, refreshCompanyDomains]);
 
   function openCompany(companyId: string) {
     setSelectedCompanyId(companyId);
@@ -434,17 +620,6 @@ export function Portfolio360App() {
     () => filterPortfolioRows(companies, filters),
     [companies, filters],
   );
-
-  const companyTabs = useMemo(
-    () => (session && selectedCompany ? buildCompanyTabs(session, selectedCompany.id) : []),
-    [selectedCompany, session],
-  );
-
-  const effectiveTab: PortfolioTabId = useMemo(() => {
-    const found = companyTabs.find((t) => t.id === activeTab && t.enabled);
-    if (found) return found.id;
-    return companyTabs.find((t) => t.enabled)?.id ?? 'resumo';
-  }, [activeTab, companyTabs]);
 
   // --- Non-authorized screens (401 / 403 / Preview 404 / 500) ---
   if (authStatus === 'loading') {
@@ -619,7 +794,7 @@ export function Portfolio360App() {
                   <button
                     type="button"
                     className="btn ghost sm adtis-p360-ml-xs"
-                    onClick={() => void refreshCompanyAndList()}
+                    onClick={() => void refreshCompanyDomains(['all'], true)}
                   >
                     Recarregar
                   </button>
@@ -643,13 +818,13 @@ export function Portfolio360App() {
                         detail={detail}
                         mode="trl"
                         canManageTrl={canManageTrl}
-                        onRefreshDetail={refreshCompanyAndList}
+                        onRefreshDetail={refreshForActiveTab}
                       />
                       <NeedsPotentialsPanel
                         company={selectedCompany}
                         detail={detail}
                         canManage={canManageNeeds}
-                        onRefreshDetail={refreshCompanyAndList}
+                        onRefreshDetail={refreshForActiveTab}
                         onNotify={pushToast}
                       />
                     </div>
@@ -661,7 +836,7 @@ export function Portfolio360App() {
                       detail={detail}
                       mode="avaliacoes"
                       canManageTrl={canManageTrl}
-                      onRefreshDetail={refreshCompanyAndList}
+                      onRefreshDetail={refreshForActiveTab}
                     />
                   ) : null}
 
@@ -671,7 +846,7 @@ export function Portfolio360App() {
                       detail={detail}
                       mode="comparativo"
                       canManageTrl={canManageTrl}
-                      onRefreshDetail={refreshCompanyAndList}
+                      onRefreshDetail={refreshForActiveTab}
                     />
                   ) : null}
 
@@ -683,7 +858,7 @@ export function Portfolio360App() {
                       canManagePlans={canManagePlans}
                       canManageTasks={canManageTasks}
                       canUploadEvidence={canUploadTaskEvidence}
-                      onRefreshDetail={refreshCompanyAndList}
+                      onRefreshDetail={refreshForActiveTab}
                       onNotify={pushToast}
                     />
                   ) : null}
@@ -694,7 +869,7 @@ export function Portfolio360App() {
                       detail={detail}
                       canManageOpportunities={canManageOpps}
                       canManagePartners={canManagePartners}
-                      onRefreshDetail={refreshCompanyAndList}
+                      onRefreshDetail={refreshForActiveTab}
                       onNotify={pushToast}
                     />
                   ) : null}
@@ -712,7 +887,7 @@ export function Portfolio360App() {
                       canUploadEvidence={canUploadTaskEvidence}
                       canUploadDocumentEvidence={canUploadDocumentEvidence}
                       canManageMeetings={canManageMeetings}
-                      onRefreshDetail={refreshCompanyAndList}
+                      onRefreshDetail={refreshForActiveTab}
                       onNotify={pushToast}
                     />
                   ) : null}
@@ -739,7 +914,7 @@ export function Portfolio360App() {
                       mode={effectiveTab}
                       canSendMessage={canSendMessage}
                       canManageInteractions={canManageInteractions}
-                      onRefreshDetail={refreshCompanyAndList}
+                      onRefreshDetail={refreshForActiveTab}
                       onNotify={pushToast}
                     />
                   ) : null}
@@ -752,7 +927,7 @@ export function Portfolio360App() {
                   detail={detail}
                   onClose={() => setShowEditProfileModal(false)}
                   onSaved={async (msg) => {
-                    await refreshCompanyAndList();
+                    await refreshCompanyDomains(['profile'], true);
                     pushToast(msg, 'success');
                   }}
                 />
@@ -764,7 +939,7 @@ export function Portfolio360App() {
                   detail={detail}
                   onClose={() => setShowTransferOwnerModal(false)}
                   onSaved={async (msg) => {
-                    await refreshCompanyAndList();
+                    await refreshCompanyDomains(['profile', 'people'], true);
                     pushToast(msg, 'success');
                   }}
                 />

@@ -41,6 +41,53 @@ function readSelectedAccountSlot(): string | null {
   return 'invalid';
 }
 
+export function getSelectedAccountSlot(): string {
+  const slot = readSelectedAccountSlot();
+  return slot && slot !== 'invalid' ? slot : 'legacy';
+}
+
+export function buildAuthenticatedFileUrl(fileId: string): string {
+  return `/api/files/${encodeURIComponent(fileId)}?account=${encodeURIComponent(getSelectedAccountSlot())}`;
+}
+
+export function isAbortError(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'AbortError';
+}
+
+export function isApiAuthError(error: unknown): boolean {
+  return error instanceof ApiClientError && error.status === 401;
+}
+
+export function isApiForbiddenError(error: unknown): boolean {
+  return error instanceof ApiClientError && error.status === 403;
+}
+
+export function isApiConflictError(error: unknown): boolean {
+  return error instanceof ApiClientError && error.status === 409;
+}
+
+export function formatApiError(error: unknown, fallback: string): string {
+  if (error instanceof ApiClientError || error instanceof Error) {
+    return error.message || fallback;
+  }
+  return fallback;
+}
+
+/**
+ * Executes an optional same-origin GET request where 403/404 degrades to `null`.
+ * Authentication failures (401), conflicts (409), 5xx, and aborts still propagate.
+ */
+export async function optionalRequest<T>(path: string, signal?: AbortSignal): Promise<T | null> {
+  try {
+    return await requestJson<T>(path, signal ? { signal } : {});
+  } catch (error: unknown) {
+    if (error instanceof ApiClientError && (error.status === 403 || error.status === 404)) {
+      return null;
+    }
+    throw error;
+  }
+}
+
 function getLegacyBridge(): LegacyAdtisBridge | undefined {
   if (typeof window === 'undefined') {
     return undefined;

@@ -214,12 +214,15 @@ function createStatefulMockServer(distDir) {
     res.end(JSON.stringify(body));
   }
 
+  const apiRequests = [];
+
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://127.0.0.1');
     const path = url.pathname;
     const method = req.method ?? 'GET';
 
     if (path.startsWith('/api/')) {
+      apiRequests.push({ method, path, ts: Date.now() });
       if (path === '/api/session') {
         if (sessionMode === 'UNAUTH') return sendJson(res, 401, { error: 'Sessão expirada' });
         if (sessionMode === 'ERROR') return sendJson(res, 500, { error: 'Erro interno simulado' });
@@ -598,6 +601,8 @@ function createStatefulMockServer(distDir) {
     setSessionMode: (m) => {
       sessionMode = m;
     },
+    getApiRequestsCount: () => apiRequests.length,
+    getApiRequestsSince: (index) => apiRequests.slice(index),
     listen: async () => {
       await new Promise((r) => server.listen(0, '127.0.0.1', r));
       return `http://127.0.0.1:${server.address().port}`;
@@ -648,9 +653,20 @@ test('360.12 E2E: segurança 401/403/500, fluxo completo persistente e reload no
   await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('text=TecnoVerde Bioinsumos');
 
-  // Abrir empresa e verificar links de integração
+  // Abrir empresa e verificar links de integração + contagem reduzida de requests (lazy loading <= 6 core GETs)
+  const beforeOpenIdx = mock.getApiRequestsCount();
+  const openStartMs = Date.now();
   await page.locator('table.data-table tbody tr').first().click();
   await page.waitForSelector('#detailView .company-profile.profile-hero');
+  // Aguarda pequeno settle para capturar requests em paralelo da visão Resumo
+  await page.waitForTimeout(120);
+  const openReqs = mock.getApiRequestsSince(beforeOpenIdx);
+  const openElapsedMs = Date.now() - openStartMs;
+  assert.ok(
+    openReqs.length <= 6,
+    `Esperado <= 6 requisições iniciais ao abrir empresa (lazy loading), obteve ${openReqs.length}: ${openReqs.map((r) => r.path).join(', ')}`,
+  );
+  console.log(`PERF_OPEN_COMPANY requests=${openReqs.length} elapsed_ms=${openElapsedMs}`);
   assert.equal(await page.getByRole('link', { name: 'Portal Empresa' }).getAttribute('href'), '/pages/portal-empresa.html');
   assert.equal(await page.getByRole('link', { name: 'Central de Análises' }).getAttribute('href'), '/#central-analise');
   assert.equal(await page.getByRole('link', { name: 'Ranking DISEC' }).getAttribute('href'), '/#ranking-geral');
@@ -717,12 +733,20 @@ test('360.12 E2E: segurança 401/403/500, fluxo completo persistente e reload no
   await page.getByRole('button', { name: 'Confirmar decisão' }).click();
   await page.waitForSelector('text=Aprovado');
 
-  // 4h) Relacionamento -> Mensagens e Anotações internas
+  // 4h) Relacionamento -> Mensagens e Anotações internas (refresh escopado: <= 2 requests ao enviar)
   await page.locator('.adtis-group-nav button', { hasText: 'Relacionamento' }).click();
   await page.locator('.adtis-secondary-nav button', { hasText: 'Mensagens' }).click();
+  await page.waitForSelector('text=Bem-vinda ao acompanhamento ADTIS.');
+  const beforeMsgIdx = mock.getApiRequestsCount();
   await page.locator('textarea').fill('Favor confirmar agenda da próxima semana.');
   await page.getByRole('button', { name: 'Enviar mensagem à empresa' }).click();
   await page.waitForSelector('text=Favor confirmar agenda da próxima semana.');
+  const msgReqs = mock.getApiRequestsSince(beforeMsgIdx);
+  assert.ok(
+    msgReqs.length <= 2,
+    `Esperado <= 2 requisições ao enviar mensagem, obteve ${msgReqs.length}: ${msgReqs.map((r) => `${r.method} ${r.path}`).join(', ')}`,
+  );
+  console.log(`PERF_SEND_MESSAGE requests=${msgReqs.length}`);
 
   await page.locator('.adtis-secondary-nav button', { hasText: 'Anotações internas' }).click();
   await page.locator('textarea').fill('Parecer sigiloso: empresa apta para piloto.');

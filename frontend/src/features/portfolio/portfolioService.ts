@@ -1,4 +1,10 @@
-import { ApiClientError, requestJson } from '../../services/apiClient';
+import {
+  buildAuthenticatedFileUrl,
+  getSelectedAccountSlot,
+  optionalRequest,
+  requestJson,
+} from '../../services/apiClient';
+import { ApiClientError } from '../../services/apiClient';
 import type { ApiListResponse } from '../../types/service';
 import type {
   CompanyEngagementMetrics,
@@ -33,33 +39,10 @@ import type {
   WorkflowTimelineEvent,
 } from './types';
 
-const ACCOUNT_TAB_KEY = 'adtis-account-tab-v1';
-const ACCOUNT_SLOT_PATTERN = /^[a-f0-9]{32}$/;
-
-export function getSelectedAccountSlot(): string {
-  if (typeof window === 'undefined' || typeof window.sessionStorage === 'undefined') {
-    return 'legacy';
-  }
-  const slot = window.sessionStorage.getItem(ACCOUNT_TAB_KEY);
-  if (slot && (slot === 'legacy' || ACCOUNT_SLOT_PATTERN.test(slot))) {
-    return slot;
-  }
-  return 'legacy';
-}
+export { getSelectedAccountSlot, optionalRequest };
 
 export function fileDownloadUrl(fileId: string): string {
-  return `/api/files/${encodeURIComponent(fileId)}?account=${encodeURIComponent(getSelectedAccountSlot())}`;
-}
-
-export async function optionalRequest<T>(path: string, signal?: AbortSignal): Promise<T | null> {
-  try {
-    return await requestJson<T>(path, signal ? { signal } : {});
-  } catch (error: unknown) {
-    if (error instanceof ApiClientError && (error.status === 403 || error.status === 404)) {
-      return null;
-    }
-    throw error;
-  }
+  return buildAuthenticatedFileUrl(fileId);
 }
 
 export async function fetchStartups(signal?: AbortSignal): Promise<readonly StartupApiRecord[]> {

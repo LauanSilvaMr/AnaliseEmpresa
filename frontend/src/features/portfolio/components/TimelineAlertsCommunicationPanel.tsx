@@ -241,11 +241,12 @@ export function TimelineAlertsCommunicationPanel({
     }
   }
 
-  // 8s polling for direct messages while viewing mensagens tab
+  // 8s polling for direct messages while viewing mensagens tab (paused when tab hidden)
   useEffect(() => {
     if (mode !== 'mensagens' || !detail.access.messages) return undefined;
     const ac = new AbortController();
     const timer = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       void fetchCompanyMessages(company.id, ac.signal)
         .then((items) => {
           if (items && !ac.signal.aborted) {
@@ -276,8 +277,7 @@ export function TimelineAlertsCommunicationPanel({
     try {
       await postCompanyMessage(company.id, text);
       setMessageBody('');
-      const latest = await fetchCompanyMessages(company.id);
-      if (latest) setLiveMessages(latest);
+      setLiveMessages(null);
       await onRefreshDetail();
       onNotify?.('Mensagem enviada à empresa.', 'success');
     } catch (err) {
