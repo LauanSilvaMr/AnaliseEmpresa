@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
 import { artifactPath } from './artifacts.mjs';
 import { testRuntime } from './v2-test-runtime.mjs';
 import { revealVerificationCode } from '../server/delivery-secrets.mjs';
+import {persistentDeliveryWorker} from '../server/delivery-worker.mjs';
+import {createResendTransport} from '../server/integrations/resend.mjs';
 const ctx=await testRuntime(process.argv[2]);
 let browser;
 const profile={name:'Pessoa de teste',phone:'85999990000',organization:'Instituição de teste',purpose:'Análise de projetos institucionais'};
@@ -15,11 +17,16 @@ const codeFor=async(email)=>{
 try{
  const email='inline.'+randomBytes(8).toString('hex')+'@example.invalid';
  const first=await start(email),token=first.json.continuationToken;
+ const delivery = await ctx.request('/identity/registration/delivery',{method:'POST',body:{token},expected:200});
+ assert.equal(delivery.json.state,'QUEUED');
+ assert.equal(delivery.json.delivered,false);
  assert.match(token,/^[a-f0-9]{64}$/); assert.equal(first.json.queued,true); assert.equal(first.json.expiresInSeconds,600);
  const before=await ctx.request('/identity/access-info',{method:'POST',body:{token},expected:200});
  assert.equal(before.json.emailVerified,false); assert.equal(before.json.existingCredential,false);
  await ctx.request('/identity/registration/resend',{method:'POST',body:{token},expected:429});
  const oldCode=await codeFor(email);
+ await ctx.root.query("UPDATE identity.email_verification SET created_at=now()-interval '20 minutes',expires_at=now()-interval '1 minute' WHERE recipient=$1",[email]);
+ await ctx.request('/identity/verify-email',{method:'POST',body:{token,email,code:oldCode},expected:422});
  await ctx.root.query("UPDATE identity.access_token SET created_at=created_at-interval '2 minutes' WHERE login=$1",[email]);
  await ctx.request('/identity/registration/resend',{method:'POST',body:{token},expected:202});
  await ctx.request('/identity/verify-email',{method:'POST',body:{token,email,code:oldCode},expected:422});
@@ -53,11 +60,46 @@ try{
   await page.locator('#signup').getByLabel('Senha',{exact:true}).fill('Synthetic-browser-password-12345');
   await page.locator('#signup').getByLabel('Confirmar senha',{exact:true}).fill('Synthetic-browser-password-12345');
   await page.locator('#s-terms').check();
+  const started=page.waitForResponse(r=>r.url().endsWith('/api/identity/registration/start')&&r.status()===202);
   await page.locator('#signup').getByRole('button',{name:'Criar conta',exact:true}).click();
+  const browserToken=(await (await started).json()).continuationToken;
   await page.getByLabel('Código de verificação',{exact:true}).waitFor();
+  await page.getByRole('heading',{name:'Digite o código enviado ao seu e-mail',exact:true}).waitFor();
+  assert.ok(!(await page.locator('#otp-email').innerText()).includes(identity));
+  await ctx.root.query('DELETE FROM identity.delivery_secret WHERE digest NOT IN (SELECT digest FROM identity.access_token WHERE login=$1)',[identity]);
+  const worker=await ctx.target.client('app_worker');
+  let unavailable=true,sends=0,receivedCode;
+  const transport=createResendTransport({apiKey:'re_synthetic123456',from:'ADTIS <token@adtis.app.br>',fetchImpl:async(url,options)=>{
+   const body=JSON.parse(options.body);
+   assert.equal(url,'https://api.resend.com/emails');
+   assert.deepEqual(body.to,[identity]);
+   assert.equal(body.template.id,'adtis-validacao-cadastro');
+   assert.ok(body.template.variables.CODE === await codeFor(identity),'queued code must match transport variable');
+   assert.ok(body.template.variables.LOGO_URL);
+   receivedCode=body.template.variables.CODE;
+   sends++;
+   return unavailable?{ok:false,status:503}:{ok:true,json:async()=>({id:randomUUID()})};
+  }});
+  const deliver=persistentDeliveryWorker({query:(...args)=>worker.query(...args),key:process.env.ADTIS_DELIVERY_KEY,origin:ctx.origin,provider:'resend',transport});
+  try {
+   await assert.rejects(deliver(),/DELIVERY_FAILED/);
+   await page.waitForFunction(()=>document.getElementById('otp-delivery').textContent.includes('Falha'));
+   await ctx.root.query("UPDATE identity.access_token SET created_at=created_at-interval '2 minutes' WHERE login=$1",[identity]);
+   const resendRequestId=randomUUID();
+   await ctx.request('/identity/registration/resend',{method:'POST',key:resendRequestId,body:{token:browserToken},expected:202});
+   await ctx.request('/identity/registration/resend',{method:'POST',key:resendRequestId,body:{token:browserToken},expected:429});
+   unavailable=false;
+   assert.equal(await deliver(),true);
+   assert.equal(await deliver(),false);
+   assert.equal(sends,2);
+   const status=await ctx.request('/identity/registration/delivery',{method:'POST',body:{token:browserToken},expected:200});
+   assert.equal(status.json.state,'ACCEPTED');assert.equal(status.json.delivered,false);
+   await page.waitForFunction(()=>document.getElementById('otp-delivery').textContent.includes('aceito pelo provedor'));
+
+  } finally {await worker.end();}
   await page.screenshot({path:artifactPath('adtis-id-otp-'+width+'.png'),fullPage:true});
   assert.equal(new URL(page.url()).pathname,'/pages/acesso.html');
-  await page.getByLabel('Código de verificação',{exact:true}).fill(await codeFor(identity));
+  await page.getByLabel('Código de verificação',{exact:true}).fill(receivedCode);
   await page.getByRole('button',{name:'Verificar código e concluir cadastro',exact:true}).click();
   await page.getByRole('heading',{name:'Solicitação concluída',exact:true}).waitFor();
   assert.match(await page.locator('#complete-message').innerText(),/aprovação administrativa/);

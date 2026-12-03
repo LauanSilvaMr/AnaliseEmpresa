@@ -43,7 +43,7 @@
     "test:access:isolated": "node scripts/test-v2-disposable.mjs --access-only",
     "test:registration:isolated": "node scripts/test-v2-disposable.mjs --accounts-only",
     "test:v4:invitations:isolated": "node scripts/test-v2-disposable.mjs --v4-invitations-only",
-    "test:email": "node --test tests/resend-email.test.mjs tests/email-p0-recovery.test.mjs tests/email-operational-safety.test.mjs tests/resend-registration-template.test.mjs tests/smtp-acceptance.test.mjs tests/delivery-diagnostics.test.mjs tests/delivery-policy.test.mjs",
+    "test:email": "node --test tests/worker-database-target.test.mjs tests/resend-email.test.mjs tests/email-p0-recovery.test.mjs tests/email-operational-safety.test.mjs tests/resend-registration-template.test.mjs tests/smtp-acceptance.test.mjs tests/delivery-diagnostics.test.mjs tests/delivery-policy.test.mjs",
     "test:email:isolated": "node scripts/test-v2-disposable.mjs --email-only",
     "frontend:import": "node scripts/import-approved-frontend.mjs",
     "frontend:review": "npm --prefix frontend start",

@@ -564,7 +564,7 @@ try {
   await signupForm.locator("#s-terms").check();
   await signupForm.getByRole("button", { name: "Criar conta", exact: true }).click();
   await signup
-    .getByRole("heading", { name: "Confirme seu e-mail", exact: true })
+    .getByRole("heading", { name: "Digite o código enviado ao seu e-mail", exact: true })
     .waitFor();
   await rootPage.getByRole("link", { name: "Gestão de Pessoas", exact: true }).click();
   await peopleFrame.getByRole("tab", { name: /Solicitações/ }).click();

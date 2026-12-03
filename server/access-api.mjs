@@ -389,6 +389,13 @@ export async function handleAccess({
     }
     return true;
   }
+  if (path === "/api/identity/registration/delivery") {
+    const b = await bodyOf(req);
+    shape(b, ["token"]);
+    const data = (await pool.query("SELECT identity.registration_delivery_status($1) data", [tokenDigest(b.token)])).rows[0].data;
+    reply(res, 200, {...data, delivered: data.state === "DELIVERED"});
+    return true;
+  }
   if (path === "/api/identity/registration/resend") {
     const b = await bodyOf(req);
     shape(b, ["token"]);
@@ -401,7 +408,7 @@ export async function handleAccess({
         sealVerificationCode(code, digest, deliveryKey), randomBytes(32).toString("hex"), verificationTtl(), requestId,
       ]);
     } catch (error) {
-      insist(error.message !== "REGISTRATION_RESEND_WAIT", 429, "REGISTRATION_RESEND_WAIT", "Aguarde o intervalo de reenvio. São permitidos até três reenvios.");
+      insist(error.message !== "REGISTRATION_RESEND_WAIT", 429, "REGISTRATION_RESEND_WAIT", "Aguarde o envio atual e o intervalo de reenvio. São permitidos até três reenvios.");
       throw error;
     }
     reply(res, 202, {queued: true, expiresInSeconds: verificationTtl()*60, resendAfterSeconds: 60});

@@ -161,12 +161,13 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 <div class="toast" id="t-signup" role="status"></div>
 </form>
 <div id="adtis-otp-stage" hidden aria-live="polite">
-<h1 class="stage-heading">Confirme seu e-mail</h1><p class="stage-description" id="otp-email"></p>
+<h1 class="stage-heading">Digite o código enviado ao seu e-mail</h1><p class="stage-description" id="otp-email"></p>
+<p id="otp-delivery" role="status">Pedido recebido. Envio pendente.</p>
 <form id="otp-form" novalidate>
 <div><label for="otp-code">Código de verificação</label><div class="inp"><input id="otp-code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" placeholder="00000000" required/></div></div>
 <p class="otp-countdown" id="otp-countdown" role="timer" aria-live="off"></p>
 <button class="cta" type="submit">Verificar código e concluir cadastro</button>
-<div class="otp-actions"><button type="button" class="stage-outline" id="otp-resend">Reenviar código</button><button type="button" class="stage-text" id="otp-correct">Corrigir identidade</button></div>
+<div class="otp-actions"><button type="button" class="stage-outline" id="otp-resend">Reenviar código</button><button type="button" class="stage-text" id="otp-correct">Corrigir e-mail</button></div>
 <div class="toast" id="t-otp" role="status"></div>
 </form></div>
 <div id="adtis-complete-stage" hidden role="status"><h1 class="stage-heading">Solicitação concluída</h1><p class="stage-description" id="complete-message"></p><p class="stage-description" id="complete-protocol"></p><a class="stage-outline stage-track" id="complete-tracking" href="#" hidden>Acompanhar solicitação</a><p class="stage-description">O acompanhamento utiliza um link privado. Não compartilhe esse endereço.</p><a class="cta stage-action" href="/pages/acesso.html?mode=login">Voltar ao login</a></div>

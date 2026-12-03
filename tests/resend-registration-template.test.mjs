@@ -16,3 +16,15 @@ test('public registration uses published Resend template, not inline HTML', asyn
  assert.equal(bodies[1].template,undefined);
  assert.match(bodies[1].html,/00412837/);
 });
+
+test('custom registration template keeps its CODE-only contract and authorized sender',async()=>{
+ let body;
+ const send=createResendTransport({apiKey:'re_test12345678',from:'ADTIS <authorized@example.org>',templateId:'custom-template',fetchImpl:async(_url,options)=>{
+  body=JSON.parse(options.body);
+  return {ok:true,json:async()=>({id:'4d38c01b-1111-4111-8111-bdd21ad25e3f'})};
+ }});
+ await send({to:'person@example.org',subject:'Cadastro',url:'https://example.org',dedupe:'b'.repeat(64),code:'00412837',selfRegistration:true});
+ assert.deepEqual(body.template,{id:'custom-template',variables:{CODE:'00412837'}});
+ assert.match(body.from,/<authorized@example.org>$/);
+ assert.deepEqual(body.to,['person@example.org']);
+});

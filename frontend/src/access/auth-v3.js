@@ -223,12 +223,14 @@ if (shell) {
       };
       $('s-pass').value = '';
       $('s-pass2').value = '';
-      $('otp-email').textContent = 'Se a solicitação puder ser processada, enviaremos um código de oito dígitos para ' + email + '. A confirmação não concede acesso imediato.';
+      $('otp-email').textContent = 'Se a solicitação puder ser processada, enviaremos um código de oito dígitos para ' + email.replace(/^(.).*(@.*)$/, '$1***$2') + '. A confirmação não concede acesso imediato.';
       $('otp-code').value = '';
       clearNotice('t-otp');
+      $('otp-delivery').textContent = 'Pedido recebido. Envio pendente.';
       visible('otp');
       updateCountdown();
-      countdown = setInterval(updateCountdown, 1000);
+      pollDelivery();
+      countdown = setInterval(() => { updateCountdown(); if (pending && Date.now() >= (pending.nextDeliveryPoll || 0)) pollDelivery(); }, 1000);
       $('otp-code').focus();
     } catch (error) {
       notice('t-signup', error.message || 'Não foi possível solicitar o cadastro.', true);
@@ -237,6 +239,32 @@ if (shell) {
     }
   });
 
+  async function pollDelivery() {
+    const current = pending;
+    if (!current || disposed || otp.hidden || current.polling) return;
+    current.polling = true;
+    current.nextDeliveryPoll = Date.now() + 5000;
+    try {
+      const result = await request('/api/identity/registration/delivery', {token: current.token});
+      if (pending !== current || disposed) return;
+      $('otp-delivery').textContent = ({
+        QUEUED: 'Pedido recebido. Envio pendente na fila.',
+        SENDING: 'Envio em processamento.',
+        ACCEPTED: 'Envio aceito pelo provedor. Aguardando confirmação de entrega.',
+        DELIVERED: 'Entrega confirmada pelo provedor.',
+        DEFERRED: 'Entrega adiada pelo provedor. Aguarde ou reenvie após o intervalo.',
+        RETRYING: 'Falha no envio. Nova tentativa agendada; você também pode reenviar após o intervalo.',
+        FAILED: 'Falha no envio. Use Reenviar código após o intervalo.',
+        BOUNCED: 'E-mail devolvido. Confira o endereço ou reenvie após o intervalo.',
+        SUPPRESSED: 'Envio bloqueado pelo provedor. Corrija o e-mail ou procure o suporte.',
+        COMPLAINED: 'O provedor registrou uma reclamação. Procure o suporte.',
+        EXPIRED: 'Código expirado. Solicite o reenvio.',
+        REVOKED: 'Código invalidado. Solicite o reenvio.'
+      })[result.state] || 'Envio pendente.';
+    } catch {
+      if (pending === current && !disposed) $('otp-delivery').textContent = 'Não foi possível consultar o envio. Tentaremos novamente.';
+    } finally { current.polling = false; }
+  }
   function updateCountdown() {
     if (!pending || otp.hidden) return;
     const now = Date.now();
@@ -301,6 +329,8 @@ if (shell) {
       pending.expiresAt = Date.now() + response.expiresInSeconds * 1000;
       pending.resendAt = Date.now() + response.resendAfterSeconds * 1000;
       $('otp-code').value = '';
+      $('otp-delivery').textContent = 'Pedido de reenvio recebido. Envio pendente.';
+      pollDelivery();
       notice('t-otp', 'Se a solicitação puder ser processada, um novo código será enviado.');
     } catch (error) {
       notice('t-otp', error.message || 'Não foi possível solicitar outro código.', true);

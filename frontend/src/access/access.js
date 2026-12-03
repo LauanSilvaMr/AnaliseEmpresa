@@ -81,7 +81,7 @@ if(typeof document!=='undefined'){
   }
   const step=accessStage(info);
   if(step==='email'){
-   page('Confirme seu e-mail',registration?'Se a solicitação puder ser processada, o código será encaminhado para '+registration.email+'. Digite os oito dígitos aqui. A verificação não concede acesso ao sistema.':'Informe o endereço usado na solicitação e o código de oito dígitos recebido. Confira também a pasta de spam.');
+   page('Digite o código enviado ao seu e-mail',registration?'Se a solicitação puder ser processada, o código será encaminhado para '+registration.email.replace(/^(.).*(@.*)$/, '$1***$2')+'. Digite os oito dígitos aqui. A verificação não concede acesso ao sistema.':'Informe o endereço usado na solicitação e o código de oito dígitos recebido. Confira também a pasta de spam.');
    const {f,finish}=form('Verificar código',async data=>{await post('verify-email',{token,email:registration?.email||data.email.trim(),code:data.code});await refresh();});
    if(!registration)field(f,'E-mail','email','email',{maxlength:'100',autocomplete:'email'});
    const code=field(f,'Código de verificação','code','text',{inputmode:'numeric',autocomplete:'one-time-code',pattern:'[0-9]{8}',minlength:'8',maxlength:'8'});
@@ -97,7 +97,7 @@ if(typeof document!=='undefined'){
     const resend=document.createElement('button');resend.type='button';resend.className='secondary';resend.textContent='Reenviar código';
     const update=()=>{const left=Math.max(0,Math.ceil((registration.expiresAt-Date.now())/1000)),wait=Math.max(0,Math.ceil((registration.resendAt-Date.now())/1000));status.textContent=left?'Código válido por até '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+'. Reenvio '+(wait?'em '+wait+' segundos.':'disponível.'):'Prazo encerrado. Solicite o reenvio do código.';resend.disabled=busy||wait>0;};
     resend.onclick=async()=>{if(busy||leaving)return;const generation=lifecycle;busy=true;resend.disabled=true;error.textContent='';try{const result=await post('registration/resend',{token});registration.expiresAt=Date.now()+result.expiresInSeconds*1000;registration.resendAt=Date.now()+result.resendAfterSeconds*1000;code.value='';code.focus();}catch(e){if(live(generation))error.textContent=e.message;}finally{if(live(generation)){busy=false;update();}}};
-    const correct=document.createElement('button');correct.type='button';correct.className='secondary';correct.textContent='Corrigir identidade';correct.onclick=()=>{lifecycle++;busy=false;token=null;info=null;requestForm();};
+    const correct=document.createElement('button');correct.type='button';correct.className='secondary';correct.textContent='Corrigir e-mail';correct.onclick=()=>{lifecycle++;busy=false;token=null;info=null;requestForm();};
     content.append(status,resend,correct);update();countdown=setInterval(update,1000);
    }
   }else if(step==='phrase'){

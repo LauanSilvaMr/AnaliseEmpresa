@@ -38,9 +38,10 @@ try{
  try{
   const claim=(await worker.query('SELECT identity.claim_delivery() item')).rows[0].item;
   assert.equal(claim.digest,leaseRow.digest);
-  await ctx.request('/identity/registration/resend',{method:'POST',body:{token:leaseToken},expected:202});
+  await ctx.request('/identity/registration/resend',{method:'POST',body:{token:leaseToken},expected:429});
   const unchanged=(await ctx.root.query('SELECT lease_id FROM identity.delivery_secret WHERE digest=$1',[claim.digest])).rows[0];
   assert.equal(unchanged.lease_id,claim.leaseId,'Public resend must not steal an active lease');
+  assert.equal(Number((await ctx.root.query("SELECT coalesce(template->>'publicResends','0') resends FROM identity.access_token WHERE digest=$1",[claim.digest])).rows[0].resends),0,'Deferred resend must not consume quota');
   await ctx.root.query("UPDATE identity.delivery_secret SET lease_until=now()-interval '1 second' WHERE digest=$1",[claim.digest]);
   await ctx.root.query("UPDATE identity.access_token SET template=template-'lastPublicResend' WHERE digest=$1",[claim.digest]);
   await ctx.request('/identity/registration/resend',{method:'POST',body:{token:leaseToken},expected:202});

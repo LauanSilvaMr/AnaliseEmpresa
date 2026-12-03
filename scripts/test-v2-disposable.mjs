@@ -68,7 +68,11 @@ try {
   }
   assert.ok(ready, "fresh disposable server did not become ready");
   const focus = process.argv.includes("--focused");
-  const suite = process.argv.includes("--authorize-one-delivered-resend-dev")
+  const suite = process.argv.includes("--worker-cli-only")
+    ? [["tests/v2-bootstrap.mjs", id], ["tests/worker-cli-isolated.mjs", id]]
+    : process.argv.includes("--authorized-registration-only")
+    ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/registration-resend-authorized.mjs", id, "--authorized-registration-only"]]
+    : process.argv.includes("--authorize-one-delivered-resend-dev")
     ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v4-resend-authorized.mjs", id, "--authorize-one-delivered-resend-dev"]]
     : process.argv.includes("--durable-benchmark")
     ? [["tests/v2-bootstrap.mjs", id], ["tests/v4-durable-benchmark.mjs", id]]
@@ -113,7 +117,7 @@ try {
     : process.argv.includes("--delivery-policy-only")
     ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-delivery-diagnostics.mjs", id]]
     : process.argv.includes("--registration-safety-only")
-    ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-registration-safety.mjs", id]]
+    ? [["tests/v2-bootstrap.mjs", id], ["tests/v2-registration-safety.mjs", id]]
     : process.argv.includes("--inline-registration-only")
     ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-inline-registration.mjs", id]]
     : process.argv.includes("--identity-only")
