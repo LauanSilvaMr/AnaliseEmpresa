@@ -1,4 +1,4 @@
-export const emailBrand = 'SICE_WORKSPACE';
+export const emailBrand = 'ADTIS';
 
 export const email = value =>
   typeof value === 'string' &&

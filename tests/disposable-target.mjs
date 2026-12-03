@@ -18,7 +18,7 @@ export function disposableTarget(id, major = 18) {
     /^[a-f0-9]{64}$/,
     "explicit full disposable Docker ID required",
   );
-  const inspect = () => {
+  const inspect = ({allowStopped=false}={}) => {
     const i = JSON.parse(
       execFileSync("docker", ["inspect", id], { encoding: "utf8" }),
     )[0];
@@ -27,7 +27,7 @@ export function disposableTarget(id, major = 18) {
     assert.equal(i.Config.Labels["adtis.disposable"], "true");
     assert.equal(i.Config.Image, image);
     assert.equal(i.HostConfig.NetworkMode, "none");
-    assert.equal(i.State.Running, true);
+    if(!allowStopped) assert.equal(i.State.Running, true);
     assert.deepEqual(i.Mounts, []);
     assert.deepEqual(i.HostConfig.PortBindings || {}, {});
     assert.deepEqual(i.NetworkSettings.Ports || {}, {});

@@ -33,8 +33,8 @@ async function codeFor(token){
  assert.deepEqual(Object.keys(item.metadata).sort(),item.kind==='TRACKING_RENEWAL_CODE'?['expiresAt','protocol']:['expiresAt']);
  return {code:secret.code,challenge:ch,item};
 }
-async function registration({expired=true,complete=true}={}){
- const email='continuity.'+suffix()+'@adtis.org.br';
+async function registration({expired=true,complete=true,domain='adtis.org.br'}={}){
+ const email='continuity.'+suffix()+'@'+domain;
  const token=(await post('/identity/registration/start',{...profile,email},202)).json.continuationToken;
  if(!complete)return {email,token};
  const row=(await ctx.root.query('SELECT * FROM identity.delivery_secret WHERE digest=$1',[digest(token)])).rows[0];
@@ -127,8 +127,29 @@ try{
   assert.equal((await ctx.root.query('SELECT count(*)::int n FROM identity.communication WHERE reference_id=$1',[ch.id])).rows[0].n,0);
   await post(renewPath+'/confirm',{...input,challengeToken:decoy.challengeToken,code:'00000000'},422);
  }
- for(const email of ['pessoa','pessoa@adtis.org.br.evil','pessoa@sub.adtis.org.br','pessоa@adtis.org.br'])
+ // Migration 080 admits complete external addresses for self-registration.
+ // A syntactically valid external lookalike must not be treated as the
+ // institutional account or enqueue anything for another person's protocol.
+ for(const domain of ['adtis.org.br.evil','sub.adtis.org.br']){
+  const email=own.email.split('@')[0]+'@'+domain;
+  const decoy=(await post(renewPath,{email,protocol:own.protocol},202)).json;
+  assert.deepEqual(Object.keys(decoy).sort(),['challengeToken','expiresInSeconds','queued','resendAfterSeconds']);
+  assert.equal(decoy.queued,true);
+  const ch=await challenge(decoy.challengeToken);
+  assert.equal(ch.decoy,true);assert.equal(ch.user_id,null);assert.equal(ch.recipient,null);
+  assert.equal((await ctx.root.query('SELECT count(*)::int n FROM identity.communication WHERE reference_id=$1',[ch.id])).rows[0].n,0);
+  await post(renewPath+'/confirm',{email,protocol:own.protocol,challengeToken:decoy.challengeToken,code:'00000000'},422);
+ }
+ for(const email of ['pessoa','pessоa@adtis.org.br','pessoa@@example.invalid','pessoa@invalid'])
   await post(renewPath,{email,protocol:own.protocol},422);
+ const external=await registration({domain:'empresa.example'});
+ const externalRenewal=await renew(external);
+ assert.equal(externalRenewal.verified,true);
+ assert.equal(externalRenewal.proof.item.recipient,external.email);
+ assert.equal((await status(externalRenewal.trackingToken)).json.protocol,external.protocol);
+ assert.equal((await ctx.root.query('SELECT count(*)::int n FROM adtis.admin_session WHERE user_id=$1',[external.uid])).rows[0].n,0);
+ await post(renewPath+'/confirm',externalRenewal.body,422);
+
  await post(renewPath,{email:own.email,protocol:own.protocol,userId:own.uid},422);
  // Failed attempts persist despite HTTP422; exhaustion rejects even the formerly right code.
  const limited=await registration(),limitedStart=await beginRenew(limited),limitedProof=await codeFor(limitedStart.challengeToken);

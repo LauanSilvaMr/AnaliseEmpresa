@@ -31,7 +31,7 @@ test('Resend and Brevo transmit the catalog template and its encrypted challenge
 });
 test('versioned transactional catalog produces accessible HTML and text without arbitrary HTML or URLs',()=>{
  assert.ok(communicationCatalog.length>=25);assert.equal(communicationCatalog.find(row=>row.kind==='ACCESS_ACTIVATED').critical,true,'activation is a security notice for invited and self-registered accounts');for(const row of communicationCatalog){assert.equal(row.version,1);assert.ok(row.title);}
- const result=communicationMessage({kind:'PASSWORD_CHANGED',metadata:{},secret:null,origin:'https://institution.example'});assert.match(result.html,/lang="pt-BR"/);assert.match(result.text,/SICE_WORKSPACE/);assert.match(result.subject,/senha/i);assert.doesNotMatch(result.html,/<script|<form|https?:\/\/[^" ]+\.(?:woff|ttf)/);
+ const result=communicationMessage({kind:'PASSWORD_CHANGED',metadata:{},secret:null,origin:'https://institution.example'});assert.match(result.html,/lang="pt-BR"/);assert.match(result.text,/ADTIS/);assert.match(result.subject,/senha/i);assert.doesNotMatch(result.html,/<script|<form|https?:\/\/[^" ]+\.(?:woff|ttf)/);
  assert.throws(()=>communicationMessage({kind:'UNKNOWN',metadata:{},origin:'https://institution.example'}));assert.throws(()=>communicationMessage({kind:'PASSWORD_CHANGED',metadata:{html:'<script>'},origin:'https://institution.example'}));
  const otp=communicationMessage({kind,metadata:{expiresAt:'2026-11-28T00:00:00Z'},secret:{code:'12345678',urlPath:'/pages/acesso.html?mode=renew#renovacao/'+'c'.repeat(64)},origin:'https://institution.example'});assert.match(otp.text,/12345678/);assert.match(otp.html,/Validade/);
 });

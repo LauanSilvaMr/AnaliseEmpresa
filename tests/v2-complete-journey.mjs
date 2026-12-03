@@ -20,7 +20,7 @@ const storage = createPrivateStorage({
   root: directory,
   scan: async () => "CLEAN",
 });
-const ctx = await testRuntime(process.argv[2], { storage }, { legacyNavigation: true });
+const ctx = await testRuntime(process.argv[2], { storage });
 const { root, session } = ctx,
   results = [];
 const req = (path, options) => {
@@ -765,7 +765,7 @@ try {
       "Vigência reduzida após revisão administrativa sintética.",
     );
   });
-  let draft, publicSlug, prospect;
+  let draft, publicSlug, prospect, completedInterviewRevision;
   await check(
     "CAMPAIGN_PROSPECT_ASSIGNMENT_COMPLEMENT_INTERVIEW_DECISION_AND_ADMISSION",
     async () => {
@@ -983,6 +983,66 @@ try {
        await dlg.getByLabel('Pauta',{exact:true}).fill('Levantamento DISEC de tecnologia e alinhamento');
        await dlg.getByRole('button',{name:'Agendar entrevista',exact:true}).click();
        await dlg.getByText('Etapa atual: Entrevista agendada',{exact:true}).waitFor();
+       const changeBooking = async (action, label, status, rescheduledAt) => {
+         await dlg.getByLabel('Operação', { exact: true }).selectOption(action);
+         await dlg.getByLabel('Justificativa da alteração').fill('Alteração de agenda conferida na jornada sintética.');
+         if (rescheduledAt) await dlg.getByLabel('Nova data e hora').fill(rescheduledAt);
+         await dlg.getByRole('button', { name: label, exact: true }).click();
+         await dlg.getByText('Situação da entrevista: ' + status, { exact: true }).waitFor();
+       };
+       await changeBooking('confirm', 'Confirmar entrevista', 'Confirmada');
+       await changeBooking('reschedule', 'Reagendar entrevista', 'Agendada', '2026-12-02T15:30');
+       const booking = (await req(base, { cookie: analyst.cookie, expected: 200 })).json;
+       assert.equal(booking.interviews.find(row => row.booking_state === 'RESCHEDULED').starts_at, '2026-12-02T17:30:00.000Z');
+       const activeInterview = booking.interviews.find(row => row.booking_state === 'SCHEDULED');
+       assert.equal(activeInterview.starts_at, '2026-12-02T18:30:00.000Z');
+       await req(base + '/interviews', {
+         cookie: prospect.cookie, method: 'POST', expected: 403,
+         body: { action: 'cancel', interviewId: activeInterview.id, revision: booking.process.revision, reason: 'Solicitação sem autorização.' },
+       });
+       const change = (body, key, expected = 200) => req(base + '/interviews', {
+         cookie: analyst.cookie, method: 'POST', body, key, expected,
+       });
+       const cancellation = { action: 'cancel', interviewId: activeInterview.id, revision: booking.process.revision, reason: 'Entrevistado solicitou cancelamento.' };
+       const cancellationKey = randomUUID();
+       const eventStream = await fetch(ctx.origin + '/api/events/stream', {
+         headers: { cookie: rootSession.cookie },
+         signal: AbortSignal.timeout(10_000),
+       });
+       assert.equal(eventStream.status, 200);
+       const reader = eventStream.body.getReader();
+       try {
+         const cancelled = await change(cancellation, cancellationKey);
+         const eventId = 'act_' + cancelled.response.headers.get('x-request-id');
+         let frames = '';
+         const decoder = new TextDecoder();
+         while (!frames.includes(eventId)) {
+           const chunk = await reader.read();
+           assert.equal(chunk.done, false, 'a outra sessão recebeu a invalidação');
+           frames += decoder.decode(chunk.value, { stream: true });
+         }
+         const frame = frames.split('\n\n').find(value => value.includes(eventId));
+         assert.match(frame, /"eventName":"capture_journey_updated"/);
+         assert.ok(!frame.includes(activeInterview.id));
+         const reread = (await req(base, { cookie: rootSession.cookie, expected: 200 })).json;
+         assert.equal(reread.interviews.find(row => row.id === activeInterview.id).booking_state, 'CANCELLED');
+         console.log('PASS_CAPTURE_REALTIME: outra sessão recebeu a invalidação e releu o estado confirmado');
+       } finally {
+         await reader.cancel().catch(() => {});
+       }
+       const repeated = await change(cancellation, cancellationKey);
+       assert.equal(repeated.response.headers.get('idempotency-replayed'), 'true');
+       await change(cancellation, randomUUID(), 409);
+       const appointment = {
+         participants: 'Analista e gestor sintéticos',
+         agenda: 'Levantamento DISEC após cancelamento',
+         startsAt: new Date(Date.now() - 86_400_000).toISOString(),
+       };
+       const replacement = (await change({ ...appointment, revision: booking.process.revision + 1 })).json;
+       await change({ action: 'noShow', interviewId: replacement.id, revision: booking.process.revision + 2, reason: 'Ausência confirmada pelo entrevistador.' });
+       await change({ ...appointment, revision: booking.process.revision + 3 });
+       await dlg.getByRole('button',{name:'Atualizar jornada',exact:true}).click();
+       await dlg.getByText('Situação da entrevista: Agendada', { exact: true }).waitFor();
        await dlg.getByLabel('Ata da entrevista',{exact:true}).fill('Ata sintética de levantamento e validação das evidências');
        for(const field of ['Tecnologia','Tração','Equipe','Capital','Regulatório','Propriedade intelectual','Vertical DISEC','Sinergia com âncora','Impacto no SUS','Persona','Território','Intenção','Agenda','Decisor'])await dlg.getByLabel(field,{exact:true}).fill('Evidência sintética para '+field);
        await dlg.getByLabel('Parecer técnico',{exact:true}).fill('Parecer técnico sintético favorável à admissão');
@@ -990,15 +1050,18 @@ try {
        await dlg.getByText('Etapa atual: Entrevista concluída',{exact:true}).waitFor();
        const observed=(await req(base,{cookie:analyst.cookie,expected:200})).json;
        assert.equal(observed.process.stage,'INTERVIEW_DONE');
-       assert.equal(observed.process.revision,8);
-       assert.equal(Object.keys(observed.interviews[0].survey).length,14);
-       console.log('PASS_BROWSER_CAPTURE_INTERVIEW: schedule and complete persisted');
+       completedInterviewRevision = observed.process.revision;
+       assert.equal(completedInterviewRevision, booking.process.revision + 5);
+       assert.ok(observed.interviews.some(row => row.booking_state === 'CANCELLED'));
+       assert.ok(observed.interviews.some(row => row.booking_state === 'NO_SHOW'));
+       assert.equal(Object.keys(observed.interviews.find(row => row.completed_at).survey).length,14);
+       console.log('PASS_BROWSER_CAPTURE_INTERVIEW: schedule, confirm, reschedule, cancel, no-show and complete persisted');
       }finally{await interviewBrowser.close();}
       await req(base + "/advance", {
         cookie: analyst.cookie,
         method: "POST",
         body: {
-          revision: 8,
+          revision: completedInterviewRevision,
           stage: "AWAITING_DECISION",
           reason: "Parecer técnico encaminhado à decisão administrativa",
         },
@@ -1008,7 +1071,7 @@ try {
         cookie: analyst.cookie,
         method: "POST",
         body: {
-          revision: 9,
+          revision: completedInterviewRevision + 1,
           outcome: "ADMIT",
           reason: "Analista não deve decidir a própria admissão",
         },
@@ -1018,7 +1081,7 @@ try {
         cookie: admin.cookie,
         method: "POST",
         body: {
-          revision: 9,
+          revision: completedInterviewRevision + 1,
           outcome: "ADMIT",
           reason:
             "Decisão institucional fundamentada nas evidências da entrevista",
@@ -1064,6 +1127,11 @@ try {
           await req("/session", { cookie: prospect.cookie, expected: 200 })
         ).json,
       };
+      const deniedStream = await fetch(ctx.origin + '/api/events/stream', {
+        headers: { cookie: manager.cookie }, signal: AbortSignal.timeout(5_000),
+      });
+      assert.equal(deniedStream.status, 403);
+      await deniedStream.body?.cancel();
       const portal = await req("/portal", {
         cookie: manager.cookie,
         expected: 200,
@@ -1435,6 +1503,12 @@ try {
         },
         expected: 201,
       });
+      const awaitingPublication = (await req("/analytics/evaluation/workbench", {
+        cookie: rootSession.cookie,
+        expected: 200,
+      })).json.startups.find((row) => row.id === company.startupId);
+      assert.equal(awaitingPublication.overall, null);
+      assert.equal(awaitingPublication.pillars, null);
       await req("/disec/evaluations/" + evaluation.id + "/publish", {
         cookie: admin.cookie,
         method: "POST",
@@ -1447,6 +1521,14 @@ try {
       });
       assert.equal(portal.json.results[0].snapshot.evaluationId, evaluation.id);
       assert.equal(portal.json.results[0].snapshot.score, 60);
+      const workbench = (await req("/analytics/evaluation/workbench", {
+        cookie: rootSession.cookie,
+        expected: 200,
+      })).json;
+      const publishedCompany = workbench.startups.find((row) => row.id === company.startupId);
+      assert.equal(publishedCompany.overall, 60, "o painel usa o resultado DISEC publicado");
+      assert.equal(publishedCompany.track, portal.json.results[0].snapshot.route);
+      assert.deepEqual(publishedCompany.pillars, portal.json.results[0].snapshot.pillars);
       const proposal = structuredClone(method.config || defaultMethod);
       proposal.aggregation.maturity = proposal.aggregation.maturity === "weighted" ? "simple" : "weighted";
       proposal.thresholds.maturity = 70;
@@ -1746,13 +1828,30 @@ try {
         )
       ).rows;
       assert.deepEqual(unsafe, []);
-      assert.equal(
+      assert.deepEqual(
         (
           await root.query(
-            "SELECT count(*)::int n FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('adtis','identity','captacao','workflow') AND has_function_privilege('app_auth',p.oid,'EXECUTE')",
+            "SELECT n.nspname||'.'||p.proname AS fn FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('adtis','identity','captacao','workflow') AND has_function_privilege('app_auth',p.oid,'EXECUTE') ORDER BY 1",
           )
-        ).rows[0].n,
-        13,
+        ).rows.map((r) => r.fn),
+        [
+          "adtis.auth_change_own_password",
+          "adtis.auth_confirm_recent_session",
+          "adtis.auth_create_session",
+          "adtis.auth_credential",
+          "adtis.auth_login_gate",
+          "adtis.auth_own_sessions",
+          "adtis.auth_record_login_result",
+          "adtis.auth_revoke_other_sessions",
+          "adtis.auth_revoke_session",
+          "adtis.auth_session",
+          "identity.mfa_begin",
+          "identity.mfa_context",
+          "identity.mfa_failure",
+          "identity.mfa_finish",
+          "identity.mfa_password_confirm",
+          "identity.mfa_recover",
+        ],
       );
     },
   );
@@ -1817,7 +1916,7 @@ try {
         });
         page.on("pageerror", (e) => errors.push(e.stack || e.message));
         await page.goto(ctx.origin);
-        await page.waitForLoadState("networkidle");
+        await page.waitForLoadState("domcontentloaded");
         if (["superadmin", "administrador", "analista"].includes(p.name)) {
           assert.equal(
             await page.getByText("Gestão ADTIS 2.0", { exact: true }).count(),

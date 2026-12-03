@@ -2,6 +2,7 @@
 import { randomBytes } from "node:crypto";
 import { disposableTarget } from "./disposable-target.mjs";
 import { migrate } from "../scripts/migrate.mjs";
+import { migrateAnalytics } from '../scripts/migrate-analytics.mjs';
 import { hashPassword } from "../server/password.mjs";
 import { defaultMethod } from "../shared/disec-method.mjs";
 const target = disposableTarget(process.argv[2]);
@@ -20,6 +21,7 @@ try {
     [await hashPassword("Synthetic-only-password-12345")],
   );
   await migrate(root, credentials);
+  await migrateAnalytics(root);
   await root.query("ALTER ROLE app_worker LOGIN");
   await root.query("UPDATE identity.authorization_mode SET mode='ENFORCED_V2'");
   await root.query(

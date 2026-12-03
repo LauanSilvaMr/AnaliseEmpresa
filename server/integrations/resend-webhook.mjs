@@ -10,6 +10,15 @@ const states = new Map([
   ["email.failed", "FAILED"],
   ["email.suppressed", "SUPPRESSED"],
 ]);
+function hasTransactionalTag(tags) {
+  if (!tags) return false;
+  if (Array.isArray(tags)) {
+    return tags.some(
+      (tag) => tag && typeof tag === "object" && tag.name === "adtis_transactional" && String(tag.value) === "1",
+    );
+  }
+  return typeof tags === "object" && String(tags.adtis_transactional) === "1";
+}
 const messageIdPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const timestampPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$/;
 
@@ -44,7 +53,7 @@ export function createResendWebhook({ secret, clock, record }) {
     try { event = JSON.parse(bytes.toString("utf8")); }
     catch { throw new DomainError(400, "INVALID_WEBHOOK_PAYLOAD", "Evento do webhook inválido."); }
     const state = states.get(event?.type);
-    if (!state || event?.data?.tags?.adtis_transactional !== "1") return;
+    if (!state || !hasTransactionalTag(event?.data?.tags)) return;
     const { email_id: emailId } = event.data;
     const { created_at: createdAt } = event;
     const eventTime = Date.parse(createdAt);

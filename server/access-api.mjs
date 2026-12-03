@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { authPool } from "./auth.mjs";
 import { pool, transaction, shape } from "./repository.mjs";
 import { hashPassword, verifyPassword } from "./password.mjs";
@@ -12,6 +13,10 @@ import {
 } from "./delivery-secrets.mjs";
 import { insist } from "./domain.mjs";
 import { normalizeRegistrationEmail } from "../shared/institutional-identity.mjs";
+const permissionCatalog = JSON.parse(
+  readFileSync(new URL("../shared/permissions.json", import.meta.url), "utf8"),
+);
+const permissionCatalogMap = new Map(permissionCatalog.map((p) => [p.action, p]));
 const tokenDigest = (t) => {
   insist(
     typeof t === "string" && /^[a-f0-9]{64}$/.test(t),
@@ -75,6 +80,82 @@ export async function issueInvitation(actor, b, requestId) {
     typeof b.fullName === "string" && b.fullName.trim()
       ? b.fullName.trim()
       : normalizedLogin;
+
+  const allowedInviteRoles = new Set([
+    "ADMIN_DELEGADO",
+    "ANALISTA",
+    "GESTOR_STARTUP",
+    "COLABORADOR",
+  ]);
+  const role = typeof b.role === "string" ? b.role.trim() : "";
+  insist(
+    role !== "SUPERADMIN",
+    403,
+    "USE_EXPLICIT_SUPERADMIN_GRANT_AFTER_ACCEPTANCE",
+    "Concessão de Super Administrador exige fluxo específico após ativação.",
+  );
+  insist(
+    allowedInviteRoles.has(role),
+    422,
+    "INVALID_ROLE",
+    "Selecione um perfil válido para o convite.",
+  );
+  const expectedContext =
+    role === "GESTOR_STARTUP" || role === "COLABORADOR"
+      ? "ENTERPRISE"
+      : "INTERNAL";
+  const context =
+    typeof b.context === "string" && b.context.trim()
+      ? b.context.trim()
+      : expectedContext;
+  insist(
+    context === expectedContext,
+    422,
+    "INVALID_CONTEXT",
+    "O contexto selecionado não corresponde ao perfil informado.",
+  );
+  const actions = Array.isArray(b.actions)
+    ? [...new Set(b.actions.map((a) => String(a || "").trim()).filter(Boolean))]
+    : [];
+  insist(
+    actions.length > 0 && actions.length <= 80,
+    422,
+    "INVALID_CAPABILITY",
+    "Informe ao menos uma capacidade válida para o convite.",
+  );
+  const uuidPattern = /^[a-f0-9-]{36}$/i;
+  const startupId =
+    typeof b.startupId === "string" && b.startupId.trim()
+      ? b.startupId.trim().toLowerCase()
+      : null;
+  if (context === "ENTERPRISE") {
+    insist(
+      Boolean(startupId && uuidPattern.test(startupId)),
+      422,
+      "STARTUP_REQUIRED",
+      "Selecione a empresa associada para convites do Portal Empresa.",
+    );
+  } else if (startupId !== null) {
+    insist(
+      uuidPattern.test(startupId),
+      422,
+      "INVALID_STARTUP_ID",
+      "Identificador de empresa inválido.",
+    );
+  }
+  const explicitParentId =
+    b.parentId !== undefined && b.parentId !== null && String(b.parentId).trim() !== ""
+      ? String(b.parentId).trim().toLowerCase()
+      : null;
+  if (explicitParentId !== null) {
+    insist(
+      uuidPattern.test(explicitParentId),
+      403,
+      "GRANT_EXCEEDS_AUTHORITY",
+      "Concessão parental informada é inválida ou excede sua autoridade.",
+    );
+  }
+
   const deliveryKey = key();
   const secret = accessSecret("INVITE", deliveryKey);
   const code = emailVerificationCode();
@@ -125,6 +206,76 @@ export async function issueInvitation(actor, b, requestId) {
   await transaction(
     actor,
     async (c) => {
+      if (startupId) {
+        const stRes = await c.query(
+          "SELECT id FROM adtis.startup WHERE id = $1 AND deleted_at IS NULL AND archived_at IS NULL",
+          [startupId],
+        );
+        insist(
+          stRes.rowCount === 1,
+          404,
+          "STARTUP_NOT_FOUND",
+          "Empresa associada não encontrada ou indisponível.",
+        );
+      }
+
+      for (const act of actions) {
+        const meta = permissionCatalogMap.get(act);
+        insist(
+          meta &&
+            meta.delegable === true &&
+            meta.context === context &&
+            !(meta.scope === "GLOBAL" && startupId !== null),
+          403,
+          "INVALID_CAPABILITY",
+          `Capacidade não delegável ou incompatível com o contexto/escopo: ${act}.`,
+        );
+      }
+
+      const snapRes = await c.query("SELECT identity.snapshot() data");
+      const rawAssignments = Array.isArray(snapRes.rows[0]?.data?.assignments)
+        ? snapRes.rows[0].data.assignments
+        : [];
+      const nowTime = Date.now();
+      const expScore = (exp) => {
+        if (!exp || String(exp).toLowerCase() === "infinity") return Number.MAX_SAFE_INTEGER;
+        const t = Date.parse(exp);
+        return Number.isFinite(t) ? t : 0;
+      };
+      const grants = rawAssignments
+        .filter((g) => expScore(g.expiresAt) > nowTime)
+        .sort((a, b) => {
+          const sa = a.role === "SUPERADMIN" ? 1 : 0;
+          const sb = b.role === "SUPERADMIN" ? 1 : 0;
+          if (sa !== sb) return sb - sa;
+          const ga = !a.startupId ? 1 : 0;
+          const gb = !b.startupId ? 1 : 0;
+          if (ga !== gb) return gb - ga;
+          return expScore(b.expiresAt) - expScore(a.expiresAt);
+        });
+
+      const eligibleParents = grants.filter((g) => {
+        if (g.role === "COLABORADOR") return false;
+        if (g.role === "GESTOR_STARTUP" && role !== "COLABORADOR") return false;
+        if (g.context !== context && g.role !== "SUPERADMIN") return false;
+        if (g.startupId && (!startupId || String(g.startupId).toLowerCase() !== startupId)) {
+          return false;
+        }
+        const grantedActions = Array.isArray(g.actions) ? g.actions : [];
+        return actions.every((act) => grantedActions.includes(act));
+      });
+
+      const resolvedParent = explicitParentId
+        ? eligibleParents.find((g) => String(g.id).toLowerCase() === explicitParentId)
+        : eligibleParents[0];
+
+      insist(
+        resolvedParent?.id,
+        403,
+        "GRANT_EXCEEDS_AUTHORITY",
+        "Sua conta não possui concessão parental ativa autorizada para emitir este perfil e capacidades.",
+      );
+
       await c.query("SELECT identity.issue_access($1,$2,$3,$4,$5,$6,$7,$8)", [
         "INVITE",
         normalizedLogin,
@@ -133,10 +284,10 @@ export async function issueInvitation(actor, b, requestId) {
         "env-v1",
         {
           fullName,
-          role: b.role,
-          actions: b.actions,
-          context: b.context,
-          startupId: b.startupId || null,
+          role,
+          actions,
+          context,
+          startupId,
           teamId: b.teamId || null,
           startsAt: b.startsAt || null,
           expiresAt: b.expiresAt || null,
@@ -146,7 +297,7 @@ export async function issueInvitation(actor, b, requestId) {
           verificationResends: resendCount,
           requiresActivationPhrase: phraseRequired,
         },
-        b.parentId,
+        resolvedParent.id,
         requestId,
       ]);
       if (invitationExpiry) {

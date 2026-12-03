@@ -21,7 +21,7 @@ async function principal(role,actions){
  return {id,login,grant};
 }
 const pass=id=>{results.push({id,result:"PASS"});console.log("PASS",id);};
-const loginForm = page => page.locator("#adtis-live-login");
+const loginForm = page => page.locator("form#login:visible,form#adtis-live-login:visible");
 const username = page => loginForm(page).getByLabel("E-mail ou identificação de acesso", { exact: true });
 const secret = page => loginForm(page).getByLabel("Senha", { exact: true });
 const people = page => page.frameLocator("#adtis-superadmin-frame");
@@ -31,7 +31,7 @@ async function login(page, user, passwordValue = password) {
   await username(page).fill(user);
   await secret(page).fill(passwordValue);
   const response=await captureLogin(page);
-  await loginForm(page).getByRole("button", { name: "Entrar no sistema", exact: true }).click();
+  await loginForm(page).getByRole("button", { name: /^(Entrar|Entrar no sistema)$/, exact: true }).click();
   const result=await response.promise;if(result.status===200)await finishBrowserMfa(ctx,page,result.json,user);
 }
 async function enterInternal(page) {
@@ -58,7 +58,7 @@ try {
   assert.equal(await secret(page).inputValue(), "");
   assert.equal((await context.cookies()).filter(cookie => cookie.name.startsWith("adtis_session")).length, 0);
   await captureBrowser("sem-sessao");
-  await page.getByRole("link", { name: "Esqueci minha senha", exact: true }).click();
+  await page.getByRole("link", { name: /^(Esqueci minha senha|Esqueci a senha)$/, exact: true }).click();
   await page.waitForURL("**/pages/acesso.html?mode=recovery");
   await page.getByRole("heading", { name: "Recupere seu acesso", exact: true }).waitFor();
   assert.equal(await page.getByLabel("Identidade de acesso ou e-mail legado", { exact: true }).inputValue(), "");

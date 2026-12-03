@@ -116,8 +116,9 @@ function csv(report) {
 
 export async function handleChildAnalytics({ path, req, res, actor, reply, requestId }) {
   if (!path.startsWith("/api/filho/")) return false;
-  insist(req.method === "GET", 405, "METHOD_NOT_ALLOWED", "Método não permitido.");
   const detail = /^\/api\/filho\/diagnosticos\/([^/]+)\/([^/]+)$/.exec(path);
+  if (!detail && path !== "/api/filho/analitica") return false;
+  insist(req.method === "GET", 405, "METHOD_NOT_ALLOWED", "Método não permitido.");
   if (detail) {
     const [, instance, person] = detail;
     insist(instancePattern.test(instance) && childUuid.test(person), 404, "NOT_FOUND", "Diagnóstico indisponível.");

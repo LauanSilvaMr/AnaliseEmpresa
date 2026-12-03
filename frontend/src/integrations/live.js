@@ -431,10 +431,10 @@ function showRegistrationNextSteps(created,draft){
  region.className='card';
  region.innerHTML='<h2 class="h2">Empresa cadastrada</h2><p class="sub">'+esc(draft.nome)+'</p>'+
   '<div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px">'+
-  (can('startup.read')?'<a class="adtis-wizard-btn soft" href="/pages/acompanhamento-360.html#empresa/'+encodeURIComponent(startupId)+'">Abrir cadastro no Acompanhamento</a>':'')+
   (can('invitation.create')?'<button class="adtis-wizard-btn soft" type="button" data-next="invite">Convidar representante</button>':'')+
   (can('document.request')&&can('document.read')?'<button class="adtis-wizard-btn soft" type="button" data-next="document">Solicitar documento</button>':'')+
   (can('role.grant')?'<button class="adtis-wizard-btn soft" type="button" data-next="assign">Atribuir analista</button>':'')+
+  (can('workflow.read')?'<a class="adtis-wizard-btn soft" href="/pages/acompanhamento-360.html#empresa/'+encodeURIComponent(startupId)+'" style="text-decoration:none">Abrir cadastro no Acompanhamento</a>':'')+
   '<button class="adtis-wizard-btn ghost" type="button" data-next="close">Concluir</button></div>';
  region.onclick=event=>{
   const action=event.target.closest('button[data-next]')?.dataset.next;
@@ -578,10 +578,32 @@ async function analysisAssign(company){
    });
  }catch(e){window.alert(e.message);}
 }
-async function openDisecEditor(company,row){
+const childOptions2026111 = {
+ 'Marque o que a organização faz para acompanhar resultados:': ['Tem metas escritas','Faz reunião periódica de acompanhamento','Registra as decisões importantes','Revisa o plano a cada trimestre'],
+ 'Marque o que existe sobre o que a organização oferece:': ['Descrição escrita de como funciona','Nome ou marca registrados','Cuidado com dados pessoais (LGPD)','Feedback de usuários registrado'],
+ 'Marque os controles que existem hoje:': ['Controle de qualidade','Controle de fornecedores ou parceiros','Controle de estoque ou agenda','Acompanhamento de prazo e custo'],
+ 'Marque como a organização divulga o trabalho:': ['Tem site ou perfil em rede social','Recebe indicações de quem já atendeu','Tem parceiros que divulgam','Registra os contatos que recebe'],
+ 'Marque o que existe sobre o orçamento:': ['Orçamento anual escrito','Custo de cada serviço ou produto calculado','Lista de editais ou fontes de recurso','Previsão de receitas do próximo ano'],
+};
+function childEvidenceHtml(sources){
+ return list(sources).map(source=>{
+  const answers=list(source.questions).map(question=>{
+   const options=source.formVersion==='2026.11.1'
+    ? (question.tipo==='sn'?['Não','Sim']:childOptions2026111[question.texto])
+    : undefined;
+   const response=list(question.values).map(value=>options?.[Number(value)]??value).join('; ');
+   return '<li><strong>'+esc(question.dimensao)+'</strong> · '+esc(question.texto)+'<br>'+esc(response||'Nenhuma opção marcada')+'</li>';
+  }).join('');
+  return '<details><summary>Respostas originais do Sistema Filho · '+esc(source.formVersion)+' · revisão '+esc(source.revision)+'</summary>'+
+   '<p>Proveniência: '+esc(source.instanceId)+' / '+esc(source.personId)+'. Use a entrevista para validar as declarações antes de pontuar os critérios DISEC.</p>'+
+   '<ol>'+answers+'</ol></details>';
+ }).join('');
+}
+async function openDisecEditor(company,row,childEvidence){
  const method=row.method,p=row.payload||{},scores=list(p.scores);
  if(!method?.criteria?.length){window.alert('Metodologia versionada não disponível.');return;}
  const html='<p>Metodologia v'+esc(row.method_version)+' · revisão '+esc(row.revision)+'. Sem nota não significa zero.</p>'+
+ childEvidenceHtml(childEvidence)+
  method.criteria.map(c=>{
   const r=scores.find(x=>x.id===c.id)||{};
   return '<section style="border:1px solid #e1eae6;border-radius:9px;padding:12px;display:grid;gap:8px"><strong>'+esc(c.name||c.id)+'</strong><small>'+esc(c.guidance||'')+'</small>'+
@@ -705,6 +727,7 @@ async function openAnalysisReal(company){
   const options=ops.filter(x=>x!=='complete').map(x=>identityOption(x,labels[x])).join('')+revOps.map(x=>identityOption(x.key,x.label)).join('')+recordOps.map(x=>identityOption(x,({comment:'Registrar comentário interno',flag:'Registrar alerta',resolveFlag:'Resolver alerta',documentRequest:'Solicitar informação ou documento'})[x])).join('');
   const html='<p><strong>'+esc(company.n)+'</strong> · '+esc(disecStates[company.analysisState]||company.analysisState||'Sem estado')+'</p>'+
    '<p>Responsável: '+esc(company.ownerName||'Não informado')+'</p>'+
+   childEvidenceHtml(history.childEvidence)+
    (rows.map(r=>'<section style="border:1px solid #e1eae6;border-radius:9px;padding:10px"><strong>DISEC v'+esc(r.method_version)+'</strong> · '+esc(disecHistorySummary(r).state)+
     '<p style="margin:5px 0">Avaliador: '+esc(r.evaluator_name||'Não informado')+' · Nota: '+esc(disecHistorySummary(r).score)+(r.result?.complete===false?' · Pendências obrigatórias: '+esc(disecHistorySummary(r).pending):'')+'</p><small>'+esc(date(r.created_at))+' · revisão '+esc(r.revision)+'</small>'+
     disecCoverageHtml(r)+'<details><summary>Critérios e evidências registrados</summary>'+list(r.payload?.scores).map(sc=>'<p style="overflow-wrap:anywhere"><b>'+esc(list(r.method?.criteria).find(c=>c.id===sc.id)?.name||sc.id)+'</b> · '+esc(sc.value??'Pendente')+'<br>'+esc(sc.justification||'')+'<br>'+esc(sc.evidence||'')+list(sc.answers).map(a=>'<br><small>'+esc(list(list(r.method?.criteria).find(c=>c.id===sc.id)?.questions).find(q=>q.id===a.id)?.text||a.id)+': '+esc(a.text)+'</small>').join('')+'</p>').join('')+'</details></section>').join('')||'<p>Nenhuma avaliação DISEC registrada.</p>')+
@@ -720,7 +743,7 @@ async function openAnalysisReal(company){
    if(!ops.includes(op))throw Error('Operação não autorizada.');
    if(op==='triage'){setTimeout(()=>openTriage(company),100);return false;}
    if(op==='assign'){setTimeout(()=>analysisAssign(company),100);return false;}
-   if(op==='save'){setTimeout(()=>openDisecEditor(company,row),100);return false;}
+   if(op==='save'){setTimeout(()=>openDisecEditor(company,row,history.childEvidence),100);return false;}
    if(op==='create'){
     await request(analysisPath(company.analysisId),{method:'POST',body:{action:'create',methodVersion:history.methods[0].version}});
     window.alert('Avaliação criada no servidor. Reabra para preencher.');
@@ -2284,6 +2307,12 @@ const captureSurveyFields=[
  ['territory','Território'],['intention','Intenção'],['agenda','Agenda'],['decisionMaker','Decisor']
 ];
 const captureDecisionLabels={ADMIT:'Admitir',COMPLEMENT:'Solicitar complementação',DEFER:'Retornar à triagem',REJECT:'Não admitir',REFER:'Encaminhar e encerrar'};
+const bookingStates={SCHEDULED:'Agendada',CONFIRMED:'Confirmada',RESCHEDULED:'Reagendada',CANCELLED:'Cancelada',NO_SHOW:'Ausência registrada'};
+const bookingActions={confirm:'Confirmar entrevista',reschedule:'Reagendar entrevista',cancel:'Cancelar entrevista',noShow:'Registrar ausência'};
+function activeCaptureInterview(row,data){
+ const active=list(data.interviews).filter(i=>i?.id&&i.submission_id===row.id&&!i.completed_at&&['SCHEDULED','CONFIRMED'].includes(i.booking_state??'SCHEDULED'));
+ return active.length===1?active[0]:null;
+}
 function captureCapability(s,action,id){
  return s?.activeContext?.type==='INTERNAL'&&list(s.capabilities).some(c=>c.context==='INTERNAL'&&c.action===action&&(c.scope?.type==='GLOBAL'||c.scope?.type==='STARTUP'&&!!id&&c.scope.id===id));
 }
@@ -2292,7 +2321,10 @@ function captureAdmissionActions(row,data,s){
  if(!row?.submitted||!p||p.submission_id!==row.id||!Number.isInteger(p.revision)||p.revision<1||s?.activeContext?.type!=='INTERNAL')return [];
  const triage=captureCapability(s,'captacao.triage',row.linked);
  if(p.stage==='READY_FOR_INTERVIEW'&&triage)return ['schedule'];
- if(p.stage==='INTERVIEW_SCHEDULED'&&triage&&list(data.interviews).filter(i=>i?.id&&i.submission_id===row.id&&!i.completed_at).length===1)return ['complete'];
+ if(p.stage==='INTERVIEW_SCHEDULED'&&triage){
+  const interview=activeCaptureInterview(row,data);
+  if(interview)return ['complete',...(interview.booking_state==='CONFIRMED'?[]:['confirm']),'reschedule','cancel',...(Date.parse(interview.starts_at)<=Date.now()?['noShow']:[])];
+ }
  if(p.stage==='AWAITING_DECISION'&&captureCapability(s,'captacao.decide',row.linked))return ['decision'];
  if(p.stage==='ADMITTED'&&triage&&!row.linked&&Number.isInteger(row.revision)&&row.revision>0)return [
   ...(captureCapability(s,'startup.analysis.create')?['convertNew']:[]),
@@ -2304,15 +2336,22 @@ function captureAdmissionRequest(action,row,data,s,input){
  if(!captureAdmissionActions(row,data,s).includes(action))throw Error('Operação indisponível nesta etapa ou perfil.');
  const p=data.process,base='/api/journey/submissions/'+encodeURIComponent(row.id);
  const required=(v,label,min,max)=>{const x=typeof v==='string'?v.trim():'';if(x.length<min||x.length>max)throw Error('Confira '+label+' ('+min+' a '+max+' caracteres).');return x;};
- if(action==='schedule'){
-  const local=required(input.startsAt,'data e hora',16,16);
+ const bookingTime=value=>{
+  const local=required(value,'data e hora',16,16);
   if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(local))throw Error('Data inválida.');
   const time=new Date(local+'-03:00');
   if(!Number.isFinite(time.getTime())||new Date(time.getTime()-10800000).toISOString().slice(0,16)!==local)throw Error('Data inválida.');
-  return {path:base+'/interviews',body:{revision:p.revision,startsAt:time.toISOString(),participants:required(input.participants,'participantes',3,2000),agenda:required(input.agenda,'pauta',8,2000)}};
+  return time.toISOString();
+ };
+ if(action==='schedule'){
+  return {path:base+'/interviews',body:{revision:p.revision,startsAt:bookingTime(input.startsAt),participants:required(input.participants,'participantes',3,2000),agenda:required(input.agenda,'pauta',8,2000)}};
+ }
+ if(Object.hasOwn(bookingActions,action)){
+  const interview=activeCaptureInterview(row,data);
+  return {path:base+'/interviews',body:{action,interviewId:interview.id,revision:p.revision,reason:required(input.reason,'justificativa',8,2000),...(action==='reschedule'?{startsAt:bookingTime(input.startsAt)}:{})}};
  }
  if(action==='complete'){
-  const interview=list(data.interviews).find(i=>i?.id&&i.submission_id===row.id&&!i.completed_at);
+  const interview=activeCaptureInterview(row,data);
   const survey=Object.fromEntries(captureSurveyFields.map(([key,label])=>[key,required(input.survey?.[key],label,1,2000)]));
   const evidence=typeof input.evidence==='string'?input.evidence.trim():'';
   if(evidence.length>2000)throw Error('Referência de evidências muito longa.');
@@ -2340,7 +2379,7 @@ function openCaptureCenter(){
  d.style.cssText='width:min(1000px,calc(100% - 32px));max-height:86vh;overflow:auto;box-sizing:border-box;border:1px solid #c5d9d0;border-radius:14px;padding:24px;color:#0d2925;background:white;font:15px "Plus Jakarta Sans",system-ui';
  const node=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
  const title=node('h2','Captação e Questionários');title.style.margin='0 0 8px';
- const intro=node('p','Acompanhe campanhas e respostas registradas no ADTIS. Contagens respeitam seu escopo de acesso. Integrações externas ainda não estão configuradas.');
+ const intro=node('p','Acompanhe campanhas, respostas e entrevistas no seu escopo de acesso.');
  const bar=node('div');bar.style.cssText='display:flex;flex-wrap:wrap;gap:12px;margin:16px 0';
  const field=(name,el)=>{const l=node('label',name);l.style.cssText='display:grid;gap:6px;flex:1 1 180px;min-width:0';el.setAttribute('aria-label',name);el.style.cssText='width:100%;box-sizing:border-box;min-width:0;padding:10px;border:1px solid #b9cec5;border-radius:8px;color:#0d2925;background:white;font:inherit';l.append(el);bar.append(l);return el;};
  const option=(el,v,label)=>{const o=node('option',label);o.value=v;el.append(o);};
@@ -2368,11 +2407,13 @@ function openCaptureCenter(){
    const events=list(data.events).slice(-10);
    if(events.length){const history=node('details');history.append(node('summary','Últimos eventos da jornada'));for(const e of events)history.append(node('p',[fmt(e.created_at),processLabels[e.next_stage]||e.kind,e.reason].filter(Boolean).join(' · ')));host.append(history);}
    const interviews=list(data.interviews);
-   if(interviews.length){const history=node('details');history.append(node('summary','Entrevistas registradas'));for(const i of interviews){const entry=node('section');entry.append(node('p',fmt(i.starts_at)+' · '+(i.completed_at?'Realizada':'Agendada')),node('p','Participantes: '+(i.participants||'Não informado')),node('p','Pauta: '+(i.agenda||'Não informada')));if(i.completed_at){entry.append(node('p','Ata: '+(i.minutes||'Não informada')),node('p','Parecer: '+(i.opinion||'Não informado')));for(const [k,label] of captureSurveyFields)if(i.survey?.[k])entry.append(node('p',label+': '+i.survey[k]));if(i.evidence)entry.append(node('p','Referências: '+i.evidence));}history.append(entry);}host.append(history);}
+   const activeInterview=activeCaptureInterview(r,data);
+   if(activeInterview)host.append(node('p','Situação da entrevista: '+(bookingStates[activeInterview.booking_state]||'Agendada')));
+   if(interviews.length){const history=node('details');history.append(node('summary','Entrevistas registradas'));for(const i of interviews){const entry=node('section');entry.append(node('p',fmt(i.starts_at)+' · '+(i.completed_at?'Realizada':bookingStates[i.booking_state]||'Agendada')),node('p','Participantes: '+(i.participants||'Não informado')),node('p','Pauta: '+(i.agenda||'Não informada')));if(i.completed_at){entry.append(node('p','Ata: '+(i.minutes||'Não informada')),node('p','Parecer: '+(i.opinion||'Não informado')));for(const [k,label] of captureSurveyFields)if(i.survey?.[k])entry.append(node('p',label+': '+i.survey[k]));if(i.evidence)entry.append(node('p','Referências: '+i.evidence));}history.append(entry);}host.append(history);}
    if(p.decision)host.append(node('p','Decisão registrada: '+(captureDecisionLabels[p.decision]||p.decision)),node('p','Justificativa: '+(p.justification||'Não informada')));
    const available=captureAdmissionActions(r,data,session);
    if(available.length){
-    const names={schedule:'Agendar entrevista',complete:'Concluir entrevista',decision:'Registrar decisão de admissão',convertNew:'Criar cadastro após admissão',convertExisting:'Vincular empresa existente'};
+    const names={schedule:'Agendar entrevista',complete:'Concluir entrevista',...bookingActions,decision:'Registrar decisão de admissão',convertNew:'Criar cadastro após admissão',convertExisting:'Vincular empresa existente'};
     const form=node('form');form.style.cssText='display:grid;gap:12px;margin:16px 0;padding:16px;border:1px solid #e1eae6;border-radius:10px;min-width:0';
     const action=node('select'),fields=node('div'),message=node('p'),save=node('button','Confirmar operação');
     fields.style.cssText='display:grid;gap:10px';message.setAttribute('role','alert');save.type='submit';save.style.cssText='justify-self:start;padding:10px 16px;background:#14574b;color:white;border:0;border-radius:8px;font:inherit';
@@ -2388,6 +2429,10 @@ function openCaptureCenter(){
     const draw=()=>{
      fields.replaceChildren();for(const k of Object.keys(controls))delete controls[k];message.textContent='';const a=action.value;save.textContent=names[a];
      if(a==='schedule'){fields.append(node('p','Horário de Fortaleza (UTC−3). Este registro não envia convite externo.'));add('startsAt','Data e hora','datetime-local');add('participants','Participantes','textarea',3);add('agenda','Pauta','textarea',8);}
+     if(Object.hasOwn(bookingActions,a)){
+      add('reason','Justificativa da alteração','textarea',8);
+      if(a==='reschedule'){fields.append(node('p','Horário de Fortaleza (UTC−3).'));add('startsAt','Nova data e hora','datetime-local');}
+     }
      if(a==='complete'){add('minutes','Ata da entrevista','textarea',8,10000);const heading=node('h4','Levantamento DISEC — informações declaradas');fields.append(heading);for(const [key,name] of captureSurveyFields)add('survey.'+key,name,'textarea');add('opinion','Parecer técnico','textarea',8);add('evidence','Referências de evidências (opcional)','textarea',0,2000,null,false);fields.append(node('p','O levantamento não calcula nota nem publica avaliação DISEC.'));}
      if(a==='decision'){add('outcome','Decisão','select',1,2000,Object.entries(captureDecisionLabels));add('reason','Justificativa da decisão','textarea',8);fields.append(node('p','A decisão não cria automaticamente conta, cadastro ou avaliação.'));}
      if(a==='convertNew'){add('name','Nome empresarial','text',1,80);add('sector','Setor','text',1,80);add('city','Cidade','text',1,80);add('documentType','Tipo de documento','select',1,30,[['CNPJ','CNPJ'],['CPF','CPF']]);add('document','Documento','text',1,30);add('reason','Justificativa da vinculação','textarea',8);fields.append(node('p','Cria cadastro e análise pelo fluxo oficial, sem conceder acesso ao respondente. Complete os demais dados no perfil empresarial.'));}
@@ -2764,7 +2809,7 @@ function openIntelligenceCenter(focusCompanyId=null){
 }
 
 function mountInternalControls(s){
- // Preserve retired module code for isolated regression tests, not normal navigation.
+ // Keep retired links limited to isolated regression tests.
  const archivedNavigation=s.testLegacyNavigation===true;
  const nav=document.getElementById('adtis-menu')||document.querySelector('.adtis-sidebar nav');
  if(archivedNavigation&&nav&&!document.getElementById('adtis-work-link')&&list(s.capabilities).some(c=>c.context==='INTERNAL'&&['startup.read','evaluation.read','workflow.read'].includes(c.action))){
@@ -2782,7 +2827,9 @@ function mountInternalControls(s){
   a.innerHTML='<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18M7 14h4m-4 3h8"/></svg><span class="adtis-nav-text">Agenda e Documentos</span>';
   a.addEventListener('click',e=>{e.preventDefault();openInstitutionalRecords();});nav.append(a);
  }
- if(archivedNavigation&&nav&&!document.getElementById('adtis-capture-link')&&captureTabs(s).length){
+ const captureLink=document.getElementById('adtis-capture-link');
+ if(!captureTabs(s).length)captureLink?.remove();
+ else if(nav&&!captureLink){
   const a=document.createElement('a');a.id='adtis-capture-link';a.className='adtis-nav-item';a.href='#captacao';a.title='Captação e Questionários';a.setAttribute('aria-label',a.title);
   a.innerHTML='<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span class="adtis-nav-text">Captação e Questionários</span>';
   a.addEventListener('click',e=>{e.preventDefault();openCaptureCenter();});nav.append(a);
@@ -2806,7 +2853,7 @@ function mountInternalControls(s){
   async function render(){
    const g=++generation,cursor=trail.at(-1);body.textContent='Consultando o servidor...';
    try{const data=await request('/api/notifications'+(cursor?'?cursor='+encodeURIComponent(cursor):''));if(!d.open||g!==generation)return;body.replaceChildren();if(!list(data.items).length)body.textContent='Nenhuma notificação disponível.';
-    for(const item of list(data.items)){const row=document.createElement('section');row.style.cssText='padding:12px 0;border-bottom:1px solid #e1eae6';const p=document.createElement('p');const names={task:'Atividade',goal:'Meta',meeting:'Reunião',document:'Documento',plan:'Plano de desenvolvimento',result:'Resultado DISEC',profile:'Perfil empresarial',account:'Conta',SECURITY:'Segurança da conta',MAILBOX_REQUEST:'Pedido de caixa institucional',intelligence:'Inteligência empresarial'};const eventNames={DOCUMENT_EXPIRING:'Documento próximo do vencimento',DOCUMENT_EXPIRED:'Documento vencido',OPPORTUNITY_OVERDUE:'Oportunidade vencida',OPPORTUNITY_UPCOMING:'Oportunidade próxima do prazo',OPPORTUNITY_UNASSIGNED:'Oportunidade sem responsável autorizado',OPPORTUNITY_STALE:'Oportunidade prioritária sem atualização',NEGOTIATION_STALE:'Negociação sem atualização',NEXT_ACTION_PENDING:'Próxima ação pendente',NEED_OVERDUE:'Necessidade vencida',NEED_UPCOMING:'Necessidade próxima do prazo',PARTNER_FORMALIZATION_PENDING:'Parceria aguardando formalização',TRL_EVIDENCE_REVIEW:'Evidência TRL requer revisão'};p.textContent=(item.communication_title||eventNames[item.event_type]||names[item.kind]||'Notificação')+' · '+(item.priority==='HIGH'?'Prioridade alta · ':'')+(item.resolved_at?'Resolvida':item.read_at?'Lida':'Não lida')+' · '+date(item.created_at)+(item.strategic_due?' · Prazo '+item.strategic_due:'');row.append(p);if(item.kind==='MAILBOX_REQUEST'){const go=document.createElement('a');go.href='/#administracao?area=caixas&mailboxRequest='+encodeURIComponent(item.target);go.textContent='Examinar pedido';go.onclick=e=>{e.preventDefault();d.close();window.adtisOpenAdministration?.('?area=caixas&mailboxRequest='+encodeURIComponent(item.target));};row.append(go);}if(archivedNavigation&&item.kind==='intelligence'&&item.startup_reference){const go=document.createElement('button');go.type='button';go.textContent='Abrir empresa no radar';go.onclick=()=>{d.close();openIntelligenceCenter(item.startup_reference);};row.append(go);}if(!item.read_at&&!item.resolved_at){const b=document.createElement('button');b.textContent='Marcar como lida';b.onclick=async()=>{b.disabled=true;try{await request('/api/notifications/'+encodeURIComponent(item.id)+'/read',{method:'POST',body:{}});await render();}catch(err){p.textContent=err.message;b.disabled=false;}};row.append(b);}body.append(row);}
+    for(const item of list(data.items)){const row=document.createElement('section');row.style.cssText='padding:12px 0;border-bottom:1px solid #e1eae6';const p=document.createElement('p');const names={task:'Atividade',goal:'Meta',meeting:'Reunião',document:'Documento',plan:'Plano de desenvolvimento',result:'Resultado DISEC',profile:'Perfil empresarial',account:'Conta',SECURITY:'Segurança da conta',MAILBOX_REQUEST:'Pedido de caixa institucional',intelligence:'Inteligência empresarial'};const eventNames={DOCUMENT_EXPIRING:'Documento próximo do vencimento',DOCUMENT_EXPIRED:'Documento vencido',OPPORTUNITY_OVERDUE:'Oportunidade vencida',OPPORTUNITY_UPCOMING:'Oportunidade próxima do prazo',OPPORTUNITY_UNASSIGNED:'Oportunidade sem responsável autorizado',OPPORTUNITY_STALE:'Oportunidade prioritária sem atualização',NEGOTIATION_STALE:'Negociação sem atualização',NEXT_ACTION_PENDING:'Próxima ação pendente',NEED_OVERDUE:'Necessidade vencida',NEED_UPCOMING:'Necessidade próxima do prazo',PARTNER_FORMALIZATION_PENDING:'Parceria aguardando formalização',TRL_EVIDENCE_REVIEW:'Evidência TRL requer revisão'};p.textContent=(item.communication_title||eventNames[item.event_type]||names[item.kind]||'Notificação')+' · '+(item.priority==='HIGH'?'Prioridade alta · ':'')+(item.resolved_at?'Resolvida':item.read_at?'Lida':'Não lida')+' · '+date(item.created_at)+(item.strategic_due?' · Prazo '+item.strategic_due:'');row.append(p);if(archivedNavigation&&item.kind==='intelligence'&&item.startup_reference){const go=document.createElement('button');go.type='button';go.textContent='Abrir empresa no radar';go.onclick=()=>{d.close();openIntelligenceCenter(item.startup_reference);};row.append(go);}if(!item.read_at&&!item.resolved_at){const b=document.createElement('button');b.textContent='Marcar como lida';b.onclick=async()=>{b.disabled=true;try{await request('/api/notifications/'+encodeURIComponent(item.id)+'/read',{method:'POST',body:{}});await render();}catch(err){p.textContent=err.message;b.disabled=false;}};row.append(b);}body.append(row);}
     const nav=document.createElement('div');nav.style.cssText='display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px';
     const action=(name,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=name;b.onclick=fn;nav.append(b);};
     if(trail.length>1)action('Página anterior de notificações',()=>{trail.pop();render();});
@@ -2820,18 +2867,23 @@ function mountInternalControls(s){
 }
 
 const shellViews={
- visao:'overview',analises:'analyses',pessoas:'people',acompanhamento:'acompanhamento',ranking:'ranking',metodologia:'overview',laboratorio:'analyses'
+ visao:'overview',analises:'analyses',pessoas:'people',ranking:'ranking',acompanhamento:'acompanhamento',diagnostico:'diagnostico',analytics:'analytics',administracao:'analytics'
 };
 const sectionAccess={analyses:'analyses',portfolio:'acompanhamento',ranking:'ranking',people:'people'};
 function applyShellAccess(s,canOpenPage){
  const allowedViews=[];
- for(const link of document.querySelectorAll('#adtis-menu [data-adtis-view], #adtis-menu [data-adtis-availability]')){
-  const view=link.dataset.adtisView||link.dataset.adtisAvailability;
-  const allowed=view==='administracao'?s.activeContext?.type==='INTERNAL'&&list(s.capabilities).some(c=>c.context==='INTERNAL'&&(c.action==='reports.read'||c.scope?.type==='GLOBAL'&&['methodology.manage','criteria.manage','audit.read','superadmin.manage','methodology.simulate','environment.read','captacao.read'].includes(c.action))):canOpenPage(s,shellViews[view]);
+ const panels=new Map();
+ for(const link of document.querySelectorAll('#adtis-menu [data-adtis-view]')){
+  const view=link.dataset.adtisView;
+  const allowed=Boolean(shellViews[view]&&canOpenPage(s,shellViews[view]));
   link.hidden=!allowed;link.inert=!allowed;
-  document.getElementById(view==='administracao'?'administracao':link.hash.slice(1))?.toggleAttribute('data-adtis-panel-denied',!allowed);
+  // Several authorized views share the React hub. A denied sibling must not
+  // hide the shared panel for an allowed diagnostic or administration view.
+  const panelId=['diagnostico','analytics','administracao'].includes(view)?'web-analytics':link.hash.slice(1);
+  panels.set(panelId,Boolean(panels.get(panelId)||allowed));
   if(allowed)allowedViews.push(view);
  }
+ for(const [panelId,allowed] of panels)document.getElementById(panelId)?.toggleAttribute('data-adtis-panel-denied',!allowed);
  return allowedViews;
 }
 

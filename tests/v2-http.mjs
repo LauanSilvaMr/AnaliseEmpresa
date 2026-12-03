@@ -553,7 +553,10 @@ try {
         fullPage: true,
       });
     });
-    await page.waitForLoadState("networkidle");
+    // The browser check above has already awaited the real catalog and its layout.
+    // SSE/telemetry may keep the connection active indefinitely. Close the context
+    // and let the existing server cleanup drain pending HTTP handlers.
+    assert.deepEqual(errors, []);
     await context.close();
   }
 } finally {

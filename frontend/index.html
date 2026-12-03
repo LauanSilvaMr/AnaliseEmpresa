@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head>
 <meta charset="utf-8">
-<title>Visão Geral DISEC</title>
+<title>ADTIS V4 — Painel Institucional</title>
 
 <meta name="hz:slide-selector" content="[data-canvas-width]"><meta name="hz:canvas-width" content="1440"><meta name="hz:canvas-height" content="2150">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -36,6 +36,7 @@
       <span class="adtis-toggle-label" aria-hidden="true">Recolher menu</span>
     </button>
     <nav class="adtis-navigation" id="adtis-menu" aria-label="Páginas">
+      <div class="adtis-nav-group-label" aria-hidden="true">PRINCIPAL</div>
       <a class="adtis-nav-item adtis-nav-active" data-adtis-view="visao" href="#visao-geral" aria-current="page" title="Visão Geral" aria-label="Visão Geral">
         <svg class="adtis-nav-dashboard-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>
         <span class="adtis-nav-text">Visão Geral</span>
@@ -48,22 +49,28 @@
         <svg class="adtis-nav-superadmin-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5v-1.2a5.5 5.5 0 0 1 11 0v1.2M16.4 6.3a3 3 0 0 1 0 5.7M18.1 15a4.4 4.4 0 0 1 2.4 4.2"/></svg>
         <span class="adtis-nav-text">Gestão de Pessoas</span>
       </a>
-      <a class="adtis-nav-item adtis-nav-acompanhamento" data-adtis-view="acompanhamento" href="#acompanhamento-empresarial" title="Acompanhamento Empresarial 360°" aria-label="Acompanhamento Empresarial 360°">
-        <svg class="adtis-nav-acompanhamento-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 16v-4l3-3 3 2 3-5"/><circle cx="17" cy="6" r="1"/></svg>
-        <span class="adtis-nav-text">Acompanhamento</span>
-      </a>
       <a class="adtis-nav-item adtis-nav-ranking" data-adtis-view="ranking" href="#ranking-geral" title="Ranking Geral · Diagnóstico 360" aria-label="Ranking Geral · Diagnóstico 360">
         <svg class="adtis-nav-ranking-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 19.5V12m7 7.5V5m7 14.5v-9"/><path d="M2.5 20.5h19"/><circle cx="4.5" cy="9" r="2"/><circle cx="11.5" cy="3" r="2"/><circle cx="18.5" cy="8" r="2"/></svg>
         <span class="adtis-nav-text">Ranking Geral</span>
       </a>
-      <a class="adtis-nav-item" data-adtis-view="metodologia" href="#metodologia" title="Metodologia DISEC" aria-label="Metodologia DISEC"><span class="adtis-nav-text">Metodologia</span></a>
-      <a class="adtis-nav-item adtis-nav-lab" data-adtis-view="laboratorio" href="#laboratorio-inovacao" title="Laboratório de Inovação" aria-label="Laboratório de Inovação">
-        <span class="adtis-nav-text">Laboratório</span>
+      <a class="adtis-nav-item adtis-nav-acompanhamento" data-adtis-view="acompanhamento" href="#acompanhamento-empresarial" title="Acompanhamento Empresarial 360°" aria-label="Acompanhamento Empresarial 360°">
+        <svg class="adtis-nav-acompanhamento-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v4.5l3 2"/></svg>
+        <span class="adtis-nav-text">Acompanhamento 360°</span>
       </a>
-      <div id="adtis-admin-link" class="adtis-admin-heading" data-adtis-availability="administracao" role="heading" aria-level="2" hidden>
-        <span class="adtis-admin-heading-full">Administração</span><span class="adtis-admin-heading-short" aria-hidden="true">Admin.</span>
-      </div>
-      <div id="adtis-admin-menu" role="group" aria-label="Áreas de Administração" hidden></div>
+      <a class="adtis-nav-item adtis-nav-diagnostico" data-adtis-view="diagnostico" href="#diagnostico-empresarial" title="Diagnóstico & Oportunidades (Sistema Filho)" aria-label="Diagnóstico & Oportunidades">
+        <svg class="adtis-nav-diagnostico-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l1 3h4v14H4V6h4l1-3Z"/><path d="M9 13l2 2 4-4"/></svg>
+        <span class="adtis-nav-text">Diagnóstico & Oportunidades</span>
+      </a>
+      <div class="adtis-nav-group-label" aria-hidden="true">INTELIGÊNCIA</div>
+      <a class="adtis-nav-item adtis-nav-analytics" data-adtis-view="analytics" href="#web-analytics" title="Web Analytics · ADTIS V4" aria-label="Web Analytics · ADTIS V4">
+        <svg class="adtis-nav-analytics-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-7"/></svg>
+        <span class="adtis-nav-text">Web Analytics</span>
+      </a>
+      <div class="adtis-nav-group-label" aria-hidden="true">ADMINISTRAÇÃO</div>
+      <a class="adtis-nav-item adtis-nav-administracao" data-adtis-view="administracao" href="#administracao-disec" title="Administração & Metodologia DISEC" aria-label="Administração & DISEC">
+        <svg class="adtis-nav-administracao-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3.1 8.6-7 10-3.9-1.4-7-5-7-10V6l7-3Z"/><path d="M9.5 12l1.8 1.8 3.4-3.6"/></svg>
+        <span class="adtis-nav-text">Administração & DISEC</span>
+      </a>
     </nav>
   </aside>
 
@@ -94,6 +101,7 @@
         <p style="margin:0;font-size:34px;font-weight:800;letter-spacing:-.02em">{{ hero.publicadas }} <span style="font-size:16px;font-weight:600;color:#cfe4de">de {{ hero.total }}</span></p>
         <div aria-hidden="true" style="height:8px;border-radius:4px;background:rgba(255,255,255,.18);overflow:hidden"><span style="display:block;width:{{hero.pct}}%;height:100%;background:#7fd4bd;border-radius:4px"></span></div>
         <sc-if value="{{ demo }}"><p style="margin:0;font-size:13px;color:#cfe4de">Meta do período: {{ hero.meta }} publicadas</p></sc-if>
+        <sc-if value="{{ real }}"><p style="margin:0;font-size:13px;color:#cfe4de">Dados das publicações registradas</p></sc-if>
       </div>
     </section>
 
@@ -102,21 +110,25 @@
         <div class="hd" style="flex-wrap:nowrap"><p class="lbl">Startups no ecossistema</p><span class="pill" style="background:#dff1ea;color:#0f4a3f">{{ kpi.startupsPill }}</span></div>
         <p class="kpi">{{ kpi.startups }}</p>
         <sc-if value="{{ demo }}"><svg aria-hidden="true" sc-camel-view-box="0 0 120 32" width="100%" height="40" sc-camel-preserve-aspect-ratio="none"><defs><linearGradient id="gs1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14574b" stop-opacity=".3"></stop><stop offset="1" stop-color="#14574b" stop-opacity="0"></stop></linearGradient></defs><path d="M0 26C10 26 10 22 20 22C30 22 30 24 40 24C50 24 50 16 60 16C70 16 70 14 80 14C90 14 90 8 100 8C110 8 110 4 120 4L120 32L0 32Z" fill="url(#gs1)"></path><path d="M0 26C10 26 10 22 20 22C30 22 30 24 40 24C50 24 50 16 60 16C70 16 70 14 80 14C90 14 90 8 100 8C110 8 110 4 120 4" fill="none" stroke="#14574b" stroke-width="2.5" stroke-linecap="round" vector-effect="non-scaling-stroke"></path></svg></sc-if>
+        <sc-if value="{{ real }}"><div class="adtis-kpi-spark-empty" role="note">Histórico ainda indisponível</div></sc-if>
       </article>
       <article class="card" style="gap:12px">
         <div class="hd" style="flex-wrap:nowrap"><p class="lbl">Análises em andamento</p><span class="pill" style="background:#eef3f1;color:#3d5853">{{ kpi.analisePill }}</span></div>
         <p class="kpi">{{ kpi.emAnalise }}</p>
         <sc-if value="{{ demo }}"><svg aria-hidden="true" sc-camel-view-box="0 0 120 32" width="100%" height="40" sc-camel-preserve-aspect-ratio="none"><defs><linearGradient id="gs2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f9b83" stop-opacity=".3"></stop><stop offset="1" stop-color="#2f9b83" stop-opacity="0"></stop></linearGradient></defs><path d="M0 20C10 20 10 12 20 12C30 12 30 18 40 18C50 18 50 10 60 10C70 10 70 16 80 16C90 16 90 12 100 12C110 12 110 14 120 14L120 32L0 32Z" fill="url(#gs2)"></path><path d="M0 20C10 20 10 12 20 12C30 12 30 18 40 18C50 18 50 10 60 10C70 10 70 16 80 16C90 16 90 12 100 12C110 12 110 14 120 14" fill="none" stroke="#2f9b83" stroke-width="2.5" stroke-linecap="round" vector-effect="non-scaling-stroke"></path></svg></sc-if>
+        <sc-if value="{{ real }}"><div class="adtis-kpi-spark-empty" role="note">Histórico ainda indisponível</div></sc-if>
       </article>
       <article class="card" style="gap:12px">
         <div class="hd" style="flex-wrap:nowrap"><p class="lbl">Índice médio de maturidade</p><span class="pill" style="background:#dff1ea;color:#0f4a3f">{{ kpi.indicePill }}</span></div>
         <p class="kpi">{{ kpi.indice }} <span style="font-size:15px;font-weight:600;color:#4a625d">/ 100</span></p>
         <sc-if value="{{ demo }}"><svg aria-hidden="true" sc-camel-view-box="0 0 120 32" width="100%" height="40" sc-camel-preserve-aspect-ratio="none"><defs><linearGradient id="gs3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14574b" stop-opacity=".3"></stop><stop offset="1" stop-color="#14574b" stop-opacity="0"></stop></linearGradient></defs><path d="M0 28C12 28 12 22 24 22C36 22 36 18 48 18C60 18 60 14 72 14C84 14 84 9 96 9C108 9 108 6 120 6L120 32L0 32Z" fill="url(#gs3)"></path><path d="M0 28C12 28 12 22 24 22C36 22 36 18 48 18C60 18 60 14 72 14C84 14 84 9 96 9C108 9 108 6 120 6" fill="none" stroke="#14574b" stroke-width="2.5" stroke-linecap="round" vector-effect="non-scaling-stroke"></path></svg></sc-if>
+        <sc-if value="{{ real }}"><div class="adtis-kpi-spark-empty" role="note">Histórico ainda indisponível</div></sc-if>
       </article>
       <article class="card" style="gap:12px">
         <div class="hd" style="flex-wrap:nowrap"><p class="lbl">Aguardando aprovação</p><span class="pill" style="background:#fbead5;color:#7a4a0c">Admin</span></div>
         <p class="kpi">{{ kpi.pend }}</p>
         <sc-if value="{{ demo }}"><svg aria-hidden="true" sc-camel-view-box="0 0 120 32" width="100%" height="40" sc-camel-preserve-aspect-ratio="none"><defs><linearGradient id="gs4" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c98a2b" stop-opacity=".3"></stop><stop offset="1" stop-color="#c98a2b" stop-opacity="0"></stop></linearGradient></defs><path d="M0 18C10 18 10 22 20 22C30 22 30 14 40 14C50 14 50 20 60 20C70 20 70 10 80 10C90 10 90 16 100 16C110 16 110 12 120 12L120 32L0 32Z" fill="url(#gs4)"></path><path d="M0 18C10 18 10 22 20 22C30 22 30 14 40 14C50 14 50 20 60 20C70 20 70 10 80 10C90 10 90 16 100 16C110 16 110 12 120 12" fill="none" stroke="#c98a2b" stroke-width="2.5" stroke-linecap="round" vector-effect="non-scaling-stroke"></path></svg></sc-if>
+        <sc-if value="{{ real }}"><div class="adtis-kpi-spark-empty" role="note">Histórico ainda indisponível</div></sc-if>
       </article>
     </section>
 
@@ -326,149 +338,11 @@
     <iframe id="adtis-ranking-frame" title="ADTIS 2.0 · Ranking Geral e Diagnóstico 360" loading="eager" src="/pages/ranking-geral.html"></iframe>
   </section>
   <section class="adtis-acompanhamento-view" id="acompanhamento-empresarial" aria-label="Acompanhamento Empresarial 360°" hidden>
-    <iframe id="adtis-acompanhamento-frame" title="ADTIS 2.0 · Acompanhamento Empresarial 360°" loading="eager" src="/pages/acompanhamento-360.html"></iframe>
+    <iframe id="adtis-acompanhamento-frame" title="ADTIS · Acompanhamento Empresarial 360°" src="/pages/acompanhamento-360.html" loading="lazy"></iframe>
   </section>
-  <section id="administracao" class="adtis-admin-view" aria-label="Administração" hidden>
-    <iframe id="adtis-admin-frame" title="Administração ADTIS" loading="eager"></iframe>
+  <section class="adtis-analytics-view" id="web-analytics" aria-label="Web Analytics — ADTIS V4" hidden>
+    <iframe id="adtis-analytics-frame" title="ADTIS V4 · Web Analytics" src="/web-analytics/index.html" loading="lazy"></iframe>
   </section>
-  <main id="metodologia" class="adtis-method" hidden>
-    <header class="adtis-method-cover">
-      <h1>Metodologia DISEC</h1>
-      <p>Da evidência coletada na análise ao próximo passo definido para cada empresa.</p>
-      <div class="adtis-method-links">
-        <button type="button" data-method-view="laboratorio">Planejar um experimento</button>
-        <button type="button" data-method-view="analises">Abrir Central de Análise</button>
-        <button type="button" data-method-view="ranking">Ver Ranking Geral</button>
-        <button type="button" data-method-view="acompanhamento">Abrir Acompanhamento</button>
-      </div>
-    </header>
-    <section aria-labelledby="method-pillars">
-      <h2 id="method-pillars">Como a nota é formada</h2>
-      <div class="adtis-method-grid">
-        <article><strong>40%</strong><h3>Maturidade</h3><p>Tecnologia, tração, equipe, capital e situação regulatória e de propriedade intelectual.</p></article>
-        <article><strong>40%</strong><h3>Alinhamento</h3><p>Aderência às verticais, à âncora, ao SUS, ao público-alvo e ao território.</p></article>
-        <article><strong>20%</strong><h3>Prontidão</h3><p>Intenção de avançar, agenda disponível e participação de quem decide.</p></article>
-      </div>
-    </section>
-    <section class="adtis-method-card" aria-labelledby="method-calc-title">
-      <h2 id="method-calc-title">Simular a nota ponderada</h2>
-      <form id="adtis-method-calc">
-        <div class="adtis-method-grid">
-          <label>Maturidade (0 a 100)<input name="maturity" type="number" min="0" max="100" step="any" required></label>
-          <label>Alinhamento (0 a 100)<input name="alignment" type="number" min="0" max="100" step="any" required></label>
-          <label>Prontidão (0 a 100)<input name="readiness" type="number" min="0" max="100" step="any" required></label>
-        </div>
-        <button type="submit">Calcular nota</button>
-        <output aria-live="polite"></output>
-      </form>
-      <p>A simulação calcula a nota. A classificação oficial depende das evidências, da revisão e dos cortes da versão aplicada.</p>
-    </section>
-    <section class="adtis-method-card" aria-labelledby="method-flow">
-      <h2 id="method-flow">Da triagem ao acompanhamento</h2>
-      <ol>
-        <li><strong>Triagem.</strong> Conferir o cadastro e registrar o que precisa ser apurado na entrevista.</li>
-        <li><strong>Avaliação.</strong> Registrar a entrevista, as verticais aplicáveis e as evidências. Manter lacunas como pendências para revisão.</li>
-        <li><strong>Revisão e publicação.</strong> Conferir a justificativa, a nota e a trilha conforme a versão utilizada. O ranking usa resultados publicados.</li>
-        <li><strong>Acompanhamento.</strong> Transformar a trilha em ações com responsável e prazo. Registrar avanços e reavaliações no histórico da empresa.</li>
-      </ol>
-    </section>
-    <section class="adtis-method-card" aria-labelledby="method-tracks">
-      <h2 id="method-tracks">Trilhas de encaminhamento</h2>
-      <dl><dt>Converter</dt><dd>Estruturar um próximo compromisso com a empresa.</dd>
-      <dt>Desenvolver</dt><dd>Trabalhar lacunas de maturidade com metas e apoio definidos.</dd>
-      <dt>Conectar</dt><dd>Encaminhar a empresa a parceiros ou oportunidades aderentes.</dd>
-      <dt>Nutrir</dt><dd>Manter contato e definir quando reavaliar a empresa.</dd></dl>
-    </section>
-    <section class="adtis-method-card" aria-labelledby="method-governance">
-      <h2 id="method-governance">Critérios, versões e responsabilidades</h2>
-      <p>A Administração Avançada do ADTIS usa a API de metodologia para consultar versões e ativar novos critérios mediante justificativa e reautenticação. O histórico de cada avaliação mantém a versão usada.</p>
-      <p>O analista registra evidências e conduz a avaliação. A revisão, a publicação e a ativação de versões exigem as permissões correspondentes.</p>
-      <p>O TRL descreve a maturidade tecnológica. TRL 1 registra princípios observados, TRL 2 formula o conceito e TRL 3 demonstra uma prova de conceito. Esse registro compõe a análise de tecnologia dentro do pilar de maturidade.</p>
-      <p data-method-preview>Esta prévia permite consultar a metodologia e simular a nota. O controle oficial de versões depende da API do ADTIS.</p>
-    </section>
-  </main>
-  <main id="laboratorio-inovacao" class="adtis-method adtis-lab" hidden>
-    <header class="adtis-method-cover">
-      <h1>Laboratório de Inovação</h1>
-      <p>Planeje um experimento, compare a medição com a meta e prepare a evidência para revisão.</p>
-      <div class="adtis-method-links">
-        <button type="button" data-method-view="metodologia">Consultar metodologia DISEC</button>
-        <button type="button" data-method-view="acompanhamento">Abrir Acompanhamento</button>
-      </div>
-    </header>
-
-    <form id="adtis-experiment" aria-label="Ficha de experimento">
-      <section class="adtis-method-card" data-innovation-context aria-labelledby="lab-company-title" hidden>
-        <h2 id="lab-company-title">Vínculo com a empresa</h2>
-        <p data-innovation-company></p>
-        <div class="lab-fields">
-          <label>Critério da avaliação<select name="cycleCriterion"></select></label>
-          <label>Plano de desenvolvimento<select name="cyclePlan"></select></label>
-          <label>Responsável pela atividade<select name="cycleOwner"></select></label>
-          <label>Prazo da atividade<input name="cycleDue" type="date"></label>
-          <label class="lab-wide">Lacuna que o teste deve investigar<textarea name="cycleGap" maxlength="350"></textarea></label>
-        </div>
-      </section>
-      <section class="adtis-method-card" aria-labelledby="lab-plan">
-        <h2 id="lab-plan">Hipótese e desenho do teste</h2>
-        <div class="lab-fields">
-          <label>Nome do experimento<input name="title" maxlength="120" required></label>
-          <label>Evidência TRL a produzir
-            <select name="stage">
-              <option value="1">TRL 1 · Princípios observados</option>
-              <option value="2">TRL 2 · Conceito formulado</option>
-              <option value="3">TRL 3 · Prova de conceito</option>
-            </select>
-          </label>
-          <label class="lab-wide">Hipótese<textarea name="hypothesis" maxlength="1000" placeholder="Descreva o que será testado, para quem e o resultado esperado." required></textarea></label>
-          <label class="lab-wide">Procedimento<textarea name="procedure" maxlength="1500" placeholder="Descreva as condições, a amostra e como a medição será feita." required></textarea></label>
-        </div>
-      </section>
-      <section class="adtis-method-card" aria-labelledby="lab-measure">
-        <h2 id="lab-measure">Indicador, linha de base e meta</h2>
-        <div class="lab-fields">
-          <label>Indicador<input name="metric" maxlength="100" placeholder="Ex.: tempo de execução" required></label>
-          <label>Unidade<input name="unit" maxlength="30" placeholder="Ex.: minutos"></label>
-          <label>Linha de base (opcional)<input name="baseline" type="number" step="any"></label>
-          <label>Critério para atingir a meta
-            <select name="direction">
-              <option value="at-least">Resultado igual ou maior que a meta</option>
-              <option value="at-most">Resultado igual ou menor que a meta</option>
-            </select>
-          </label>
-          <label>Meta<input name="target" type="number" step="any" required></label>
-          <label>Resultado observado (se medido)<input name="observed" type="number" step="any"></label>
-        </div>
-      </section>
-      <section class="adtis-method-card" aria-labelledby="lab-evidence">
-        <h2 id="lab-evidence">Evidência e aprendizado</h2>
-        <div class="lab-fields">
-          <label>Referência da evidência<input name="reference" maxlength="350" placeholder="Identificador ou título do relatório"></label>
-          <label>Aprendizado<textarea name="learning" maxlength="1000" placeholder="Registre o que funcionou, o que falhou e as limitações do teste."></textarea></label>
-        </div>
-        <fieldset>
-          <legend>Checklist da etapa</legend>
-          <div data-evidence-checks></div>
-        </fieldset>
-      </section>
-      <section class="adtis-method-card lab-result" aria-labelledby="lab-result">
-        <h2 id="lab-result">Próximo passo sugerido</h2>
-        <div role="status" aria-atomic="true">
-          <strong data-experiment-decision>Definir o teste</strong>
-          <p data-experiment-reason>Descreva a hipótese e informe como vai medir o resultado.</p>
-          <p data-experiment-comparison hidden></p>
-        </div>
-        <p>Abra o laboratório pelo perfil da empresa para registrar o experimento em um plano. A classificação TRL e a nota DISEC seguem o fluxo de avaliação.</p>
-        <div class="adtis-method-links">
-          <button type="button" data-save-cycle hidden>Registrar no plano</button>
-          <button type="button" data-return-cycle hidden>Voltar ao ciclo de evidência</button>
-          <button type="submit">Baixar ficha</button>
-          <button type="reset">Limpar ficha</button>
-        </div>
-        <p data-experiment-feedback role="status"></p>
-      </section>
-    </form>
-  </main>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script="" data-props="{&quot;$preview&quot;:{&quot;width&quot;:1440,&quot;height&quot;:2150},&quot;dados&quot;:{&quot;editor&quot;:null,&quot;default&quot;:null},&quot;regras&quot;:{&quot;editor&quot;:null,&quot;default&quot;:null},&quot;onAcao&quot;:{&quot;editor&quot;:null,&quot;default&quot;:null},&quot;onRegrasChange&quot;:{&quot;editor&quot;:null,&quot;default&quot;:null}}" id="adtis-controller"></script>
@@ -662,9 +536,8 @@
 <link rel="stylesheet" href="/src/shell/styles/13-cadastro-refino.css" id="adtis-cadastro-refinamento-visual">
 
 <link rel="stylesheet" href="/src/shell/styles/14-cadastro-acabamento.css" id="adtis-cadastro-acabamento-premium-2026">
-<link rel="stylesheet" href="/src/shell/styles/metodologia.css">
-<link rel="stylesheet" href="/src/innovation/lab.css">
-<script type="module" src="/src/innovation/lab.js"></script>
 <link rel="stylesheet" href="/src/shell/styles/15-acompanhamento-view.css" id="adtis-acompanhamento-iframe-style">
-<link rel="stylesheet" href="/src/shell/styles/16-ranking-view.css" id="adtis-ranking-iframe-style"><script src="/src/shell/bootstrap.js"></script>
-<link rel="stylesheet" href="/src/shell/styles/17-administracao.css"><script type="module" src="/src/shell/scripts/administracao.js"></script><script src="/src/integrations/live.js"></script></body></html>
+<link rel="stylesheet" href="/src/shell/styles/16-ranking-view.css" id="adtis-ranking-iframe-style">
+<link rel="stylesheet" href="/src/shell/styles/18-web-analytics-view.css" id="adtis-web-analytics-iframe-style"><script src="/src/shell/bootstrap.js"></script>
+<script src="/src/integrations/live.js"></script><script src="/src/shell/scripts/v3-portfolio-bridge.js"></script>
+</body></html>

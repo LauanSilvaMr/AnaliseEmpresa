@@ -48,6 +48,7 @@ if (shell) {
     const el = $(id);
     if (!el) return;
     el.textContent = text;
+    el.setAttribute('role',failure?'alert':'status');
     el.classList.add('on');
     el.classList.toggle('failure', failure);
   }
@@ -114,18 +115,39 @@ if (shell) {
       Number(/\d/.test(password)) + Number(/[^A-Za-z0-9]/.test(password)));
   }
   $('s-pass').addEventListener('input', e => {
-    const strength = score(e.target.value);
+    const val = e.target.value;
+    const strength = score(val);
     $('meter').dataset.s = String(strength);
     $('strength').textContent = [
       'Use pelo menos 12 caracteres, incluindo letras, números e símbolos.',
       'Senha fraca', 'Senha razoável', 'Senha boa', 'Senha forte'
     ][strength];
+    const rules = $('pw-rules');
+    if (rules) {
+      const checks = {
+        len: val.length >= 12,
+        case: /[a-z]/.test(val) && /[A-Z]/.test(val),
+        num: /\d/.test(val),
+        sym: /[^A-Za-z0-9]/.test(val)
+      };
+      for (const [k, ok] of Object.entries(checks)) {
+        rules.querySelector(`[data-rule="${k}"]`)?.classList.toggle('ok', ok);
+      }
+    }
+    if ($('s-pass2').value) {
+      problem('s-pass2', $('s-pass2').value === val ? '' : 'As senhas não coincidem.');
+    }
+  });
+  $('s-pass2').addEventListener('input', e => {
+    const confirmed = e.target.value;
+    problem('s-pass2', !confirmed || confirmed === $('s-pass').value ? '' : 'As senhas não coincidem.');
   });
 
   forms.login.addEventListener('submit', async e => {
     e.preventDefault();
     if (working || disposed) return;
     clearNotice('t-login');
+    if($('adtis-login-guidance')) $('adtis-login-guidance').hidden=true;
     const username = $('l-email').value.trim();
     const password = $('l-pass').value;
     const valid = [
@@ -155,6 +177,7 @@ if (shell) {
     } catch (error) {
       $('l-pass').value = '';
       notice('t-login', error.message || 'Não foi possível entrar.', true);
+      if($('adtis-login-guidance')) $('adtis-login-guidance').hidden=false;
     } finally {
       working = false; setBusy(forms.login, false);
     }

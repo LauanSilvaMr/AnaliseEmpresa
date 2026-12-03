@@ -652,6 +652,38 @@ SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='080_registrati
 \ir ../080_registration_external_email.sql
 \endif
 \endif
+SELECT 81 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='081_registration_resend_template') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../081_registration_resend_template.sql
+\endif
+\endif
+SELECT 82 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='082_child_conversion_candidates') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../082_child_conversion_candidates.sql
+\endif
+\endif
+SELECT 83 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='083_disec_child_evidence') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../083_disec_child_evidence.sql
+\endif
+\endif
+SELECT 84 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='084_interview_booking_lifecycle') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../084_interview_booking_lifecycle.sql
+\endif
+\endif
 RESET ROLE;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA adtis TO app_api;

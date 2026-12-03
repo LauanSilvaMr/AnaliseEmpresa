@@ -40,6 +40,6 @@ RUN --network=none --mount=type=bind,from=build,source=/app/tests,target=/app/te
 
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=6s --start-period=20s \
-  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/health',{signal:AbortSignal.timeout(5000)}).then(r=>{if(!r.ok)process.exitCode=1}).catch(()=>{process.exitCode=1})"
+  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/readiness',{signal:AbortSignal.timeout(5000)}).then(r=>{if(!r.ok)process.exitCode=1}).catch(()=>{process.exitCode=1})"
 
 CMD ["node", "server/start.mjs"]

@@ -185,13 +185,32 @@ export async function handleJourney({
         ]);
       }
       if (m[2] === "interviews") {
-        shape(b, ["startsAt", "participants", "agenda", "revision"]);
-        result = (
-          await c.query(
+        if (b.action === undefined) {
+          shape(b, ["startsAt", "participants", "agenda", "revision"]);
+          result = (await c.query(
             "SELECT captacao.schedule_interview($1,$2,$3,$4,$5,$6) id",
             [id, b.startsAt, b.participants, b.agenda, b.revision, requestId],
-          )
-        ).rows[0];
+          )).rows[0];
+        } else {
+          shape(b, ["action", "interviewId", "startsAt", "reason", "revision"]);
+          insist(["confirm", "reschedule", "cancel", "noShow"].includes(b.action),
+            422, "INVALID_INTERVIEW_CHANGE", "Selecione uma alteração de agendamento válida.");
+          insist(typeof b.interviewId === "string" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(b.interviewId),
+            422, "INVALID_INTERVIEW_ID", "Selecione a entrevista.");
+          insist(Number.isInteger(b.revision) && b.revision > 0,
+            422, "INVALID_REVISION", "Informe a revisão atual da jornada.");
+          if (b.action === "reschedule") {
+            insist(typeof b.startsAt === "string" && /T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(b.startsAt) &&
+              Number.isFinite(Date.parse(b.startsAt)),
+            422, "INVALID_INTERVIEW_TIME", "Informe a nova data e hora com fuso horário.");
+          } else {
+            insist(b.startsAt === undefined, 422, "INVALID_INTERVIEW_TIME", "Informe uma nova data apenas ao reagendar.");
+          }
+          result = (await c.query(
+            "SELECT captacao.change_interview_booking($1,$2,$3,$4,$5,$6,$7) id",
+            [id, b.interviewId, b.action, b.startsAt ?? null, text(b.reason, "Justificativa", 2000, 8), b.revision, requestId],
+          )).rows[0];
+        }
       }
       if (m[2] === "decision") {
         shape(b, ["outcome", "reason", "revision"]);

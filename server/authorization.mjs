@@ -3,9 +3,26 @@ import { insist } from "./domain.mjs";
 export function routeContract(route, body = {}) {
   const [method, path] = route.split(" ");
   let m;
+  if (route === "POST /api/filho/convert-to-startup") return {action:"startup.analysis.create",childConversion:true};
+  if (path==='/api/analytics/child-alerts'&&method==='GET') return {action:'captacao.read',global:true};
+  if (path==='/api/analytics/child-alerts/sync'&&method==='POST') return {action:'captacao.triage'};
+  if (/^\/api\/analytics\/child-alerts\/[^/]+\/(?:read|status)$/.test(path)&&method==='POST') return {action:'captacao.triage'};
+  if (/^\/api\/analytics\/child-questions(?:\/[^/]+)?$/.test(path)) return {action:method==='GET'?'questionnaire.read':'questionnaire.manage'};
+  if (path.startsWith("/api/analytics/") && !(method === "POST" && path === "/api/analytics/events")) {
+    return { action: "superadmin.manage" };
+  }
+  if (
+    route === "POST /api/filho/public-diagnostic" ||
+    route === "GET /api/filho/questions" ||
+    route === "GET /api/public/institution" ||
+    (method === "GET" && /^\/api\/public\/client-portal\/[a-z0-9-]+$/.test(path)) ||
+    (method === "POST" && /^\/api\/public\/client-portal\/[a-z0-9-]+\/unlock$/.test(path))
+  ) {
+    return null;
+  }
   if(/^\/api\/identity\/mailbox-requests(?:\/[a-f0-9-]{36})?$/.test(path)&&method==='GET')return {action:'account.read'};
   if(/^\/api\/identity\/mailbox-requests\/[a-f0-9-]{36}\/action$/.test(path)&&method==='POST')return {action:'account.review'};
-  if(["GET /api/communication/preferences","POST /api/communication/preferences","GET /api/communication/catalog"].includes(route))return {self:true};
+  if(["GET /api/communication/preferences","POST /api/communication/preferences","GET /api/communication/catalog","GET /api/identity/me/sessions","POST /api/identity/me/sessions/revoke-others","POST /api/identity/me/password","GET /api/portal/client-panel"].includes(route))return {self:true};
   if(route==="GET /api/communication/operations")return {action:"environment.read"};
   if (method === "GET" && /^\/api\/filho\/(?:empresas|responsaveis)$/.test(path)) return { action:"captacao.read" };
   if (/^\/api\/filho\/oportunidades\/[^/]+\/[^/]+$/.test(path) && ["GET","POST"].includes(method))
@@ -102,6 +119,10 @@ export function routeContract(route, body = {}) {
   const fixed = {
     "GET /api/startups": "startup.read",
     "POST /api/startups": "startup.analysis.create",
+    "POST /api/startups/bulk-validate": "startup.analysis.create",
+    "POST /api/startups/bulk-import": "startup.analysis.create",
+    "POST /api/filho/convert-to-startup": "startup.analysis.create",
+    "GET /api/search": "startup.read",
     "GET /api/analyses": "evaluation.read",
     "GET /api/criteria": "criteria.read",
     "POST /api/criteria": "criteria.manage",
@@ -325,6 +346,8 @@ export async function authorizeRoute(c, route, body = {}, cached) {
     "Operação sem contrato de autorização.",
   );
   if (contract.self) return;
+  if(contract.childConversion){for(const action of ["captacao.read","captacao.assign","captacao.decide"]) await c.query("SELECT identity.require_permission($1)",[action]);}
+  if(contract.global){await c.query("SELECT identity.require_permission($1)",[contract.action]);return;}
   if(contract.any){await c.query("SELECT identity.require_any_permission($1)",[contract.action]);return;}
   if(contract.granular){
     await c.query("SELECT workflow.require_field_context($1)",[contract.startupId]);

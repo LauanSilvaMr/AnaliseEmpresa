@@ -68,6 +68,14 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 .toast.on{display:block}
 .foot{margin-top:18px;font-size:12px;color:var(--mute);display:flex;gap:6px;align-items:center}
 .foot svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8}
+.pw-rules{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;font-size:12px;color:var(--mute)}
+.pw-rules li{display:flex;align-items:center;gap:5px}
+.pw-rules li::before{content:"○";font-weight:700}
+.pw-rules li.ok{color:var(--ok);font-weight:600}
+.pw-rules li.ok::before{content:"✓"}
+.quick-links{margin-top:10px;display:flex;flex-wrap:wrap;justify-content:center;gap:14px;font-size:12.5px}
+.quick-links a{color:var(--teal);font-weight:600;text-decoration:none}
+.quick-links a:hover{text-decoration:underline}
 @media (max-width:820px){.shell{grid-template-columns:1fr;padding:12px}.hero{min-height:0;padding:24px;gap:20px}.hero h2{max-width:none}.feats{display:none}.hero-logo{width:96px;margin-bottom:24px}.hero h2{font-size:30px;max-width:none}.hero p{font-size:16px}.panel{padding:16px 6px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
  .terms-box{border:1px solid #d5dee2;border-radius:14px;padding:15px 16px;background:#f7fafb;transition:border-color .2s,background .2s}.terms-box:has(input:checked){border-color:#138a84;background:#eff8f6}.terms-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;font-size:13px;font-weight:700;color:var(--ink)}.terms-required{font-size:11px;font-weight:500;color:var(--mute)}.terms-box .chk{display:flex;align-items:flex-start;gap:11px;line-height:1.5;font-size:13px;color:var(--ink);cursor:pointer}.terms-box input{width:20px;height:20px;flex-shrink:0;accent-color:var(--teal);margin-top:2px;cursor:pointer}.terms-link{display:inline;background:none;border:0;padding:0;color:#08716c;font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer;text-align:left}.terms-link:focus-visible,.terms-box input:focus-visible{outline:2px solid var(--teal);outline-offset:3px}.terms-note{margin:7px 0 0 31px;font-size:12px;line-height:1.5;color:var(--mute)}.terms-box .msg:empty{display:none}#terms-dialog{width:min(480px,90vw);border:1px solid var(--line);border-radius:16px;padding:24px;color:var(--ink)}#terms-dialog::backdrop{background:#04101299}
@@ -123,6 +131,7 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 <button class="cta" type="submit">Entrar</button>
 <p class="alt">Ainda não tem conta? <a data-go="signup" href="#criar">Criar conta</a></p>
 <div class="toast" id="t-login" role="status"></div>
+<p id="adtis-login-guidance" role="status" hidden>Confira a identificação e a senha. Se necessário, recupere o acesso na mesma instância do ADTIS usada no cadastro.</p>
 </form>
 <form hidden="" id="signup" novalidate="">
 <div><label for="s-nome">Nome completo</label>
@@ -136,7 +145,14 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 <div><label for="s-pass">Senha</label>
 <div class="inp"><input autocomplete="new-password" id="s-pass" placeholder="Mínimo de 12 caracteres" maxlength="1024" type="password"/><button aria-label="Mostrar senha" class="eye" data-eye="s-pass" type="button"><svg viewbox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></button></div>
 <div class="meter" data-s="0" id="meter"><i></i><i></i><i></i><i></i></div>
-<div class="hint" id="strength">Use pelo menos 12 caracteres, com letras, números e símbolo.</div><div class="msg" data-for="s-pass"></div></div>
+<div class="hint" id="strength">Use pelo menos 12 caracteres, com letras, números e símbolo.</div>
+<ul class="pw-rules" id="pw-rules" aria-live="polite">
+<li data-rule="len">Mínimo 12 caracteres</li>
+<li data-rule="case">Maiúscula e minúscula</li>
+<li data-rule="num">Ao menos 1 número</li>
+<li data-rule="sym">Ao menos 1 símbolo</li>
+</ul>
+<div class="msg" data-for="s-pass"></div></div>
 <div><label for="s-pass2">Confirmar senha</label>
 <div class="inp"><input autocomplete="new-password" id="s-pass2" placeholder="Repita a senha" maxlength="1024" type="password"/></div><div class="msg" data-for="s-pass2"></div></div>
 <div class="terms-box"><div class="terms-heading"><span>Termos e privacidade</span><span class="terms-required">Obrigatório</span></div><div class="chk"><input id="s-terms" type="checkbox" required aria-describedby="terms-note"><span><label for="s-terms">Li e concordo com os</label> <button type="button" class="terms-link" id="open-terms">Termos de Uso e a Política de Privacidade</button>.</span></div><p class="terms-note" id="terms-note">Leia os documentos antes de concluir seu cadastro.</p><div class="msg" data-for="s-terms" aria-live="polite"></div></div>
@@ -154,7 +170,7 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 <div class="toast" id="t-otp" role="status"></div>
 </form></div>
 <div id="adtis-complete-stage" hidden role="status"><h1 class="stage-heading">Solicitação concluída</h1><p class="stage-description" id="complete-message"></p><p class="stage-description" id="complete-protocol"></p><a class="stage-outline stage-track" id="complete-tracking" href="#" hidden>Acompanhar solicitação</a><p class="stage-description">O acompanhamento utiliza um link privado. Não compartilhe esse endereço.</p><a class="cta stage-action" href="/pages/acesso.html?mode=login">Voltar ao login</a></div>
-<div id="adtis-access-stage" hidden><h1 class="stage-heading" id="title">Acesso seguro</h1><p class="stage-description" id="detail"></p><div id="content"></div><p id="error" role="alert" aria-live="polite"></p></div><div class="foot"><svg viewbox="0 0 24 24"><rect height="9" rx="2" width="14" x="5" y="11"></rect><path d="M8 11V8a4 4 0 018 0v3"></path></svg>Conexão segura · Seus dados seguem a LGPD</div>
+<div id="adtis-access-stage" hidden><h1 class="stage-heading" id="title">Acesso seguro</h1><p class="stage-description" id="detail"></p><div id="content"></div><p id="error" role="alert" aria-live="polite"></p></div><div class="foot"><svg viewbox="0 0 24 24"><rect height="9" rx="2" width="14" x="5" y="11"></rect><path d="M8 11V8a4 4 0 018 0v3"></path></svg>Conexão segura · Seus dados seguem a LGPD</div><div class="quick-links"><a href="/pages/acesso.html?mode=status">Acompanhar solicitação</a><a href="/diagnostico">Responder Diagnóstico Público</a></div>
 </section>
 </main><dialog id="terms-dialog" aria-labelledby="terms-title"><h2 id="terms-title">Termos de Uso e Política de Privacidade</h2><p>Versão 26/11/2026. O acesso é pessoal, condicionado à aprovação e às permissões concedidas. Proteja suas credenciais e utilize os dados somente nas finalidades autorizadas. Nome, identidade, telefone, organização, finalidade e eventos de segurança são registrados para verificar a identidade, analisar o acesso e manter a auditoria institucional. A solicitação não cria uma caixa de e-mail. Para exercer direitos sobre seus dados ou esclarecer as regras de retenção, procure o responsável institucional antes de continuar.</p><form method="dialog"><button class="cta">Fechar</button></form></dialog>
 <script type="module" src="/src/access/auth-v3.js"></script>

@@ -17,8 +17,11 @@ export function adminDestination(search=''){
 export function adminTabs(session){
   if(session?.activeContext?.type!=='INTERNAL')return [];
   const can=action=>session.capabilities?.some(c=>c.action===action&&c.context==='INTERNAL'&&c.scope?.type==='GLOBAL');
-  const admin=['methodology.manage','criteria.manage','audit.read','superadmin.manage','methodology.simulate'].some(can);
-  const allowed={methods:admin,audit:admin,health:admin||can('environment.read'),integrations:can('environment.read'),
+  if(can('superadmin.manage'))return [...adminAreas];
+  // Each panel must reflect its own backend capability. An audit grant is not
+  // permission to read DISEC methods or environment health data.
+  const methods=['methodology.read','methodology.manage','methodology.simulate','criteria.manage'].some(can);
+  const allowed={methods,audit:can('audit.read'),health:can('environment.read'),integrations:can('environment.read'),
     mailboxes:can('account.read')&&can('superadmin.manage'),institution:can('environment.read'),child:can('captacao.read'),
     reports:session.capabilities?.some(c=>c.action==='reports.read'&&c.context==='INTERNAL')};
   return adminAreas.filter(a=>allowed[a.id]);

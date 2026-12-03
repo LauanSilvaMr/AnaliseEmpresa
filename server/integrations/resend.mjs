@@ -1,4 +1,5 @@
 import { transactionalMessage } from '../communication-message.mjs';
+import { createHash } from 'node:crypto';
 /**
  * Real, server-side Resend email transport.
  * No SDK, client-side credentials, logging of codes/tokens, or frontend dependency.
@@ -12,6 +13,8 @@ export function createResendTransport({
   from,
   fetchImpl = globalThis.fetch,
   timeoutMs = 10000,
+  templateId = 'adtis-validacao-cadastro',
+  useInlineHtml = false,
 } = {}) {
   if (typeof apiKey !== 'string' || !/^re_[A-Za-z0-9_-]{8,}$/.test(apiKey))
     throw Error('RESEND_API_KEY_REQUIRED');
@@ -20,20 +23,31 @@ export function createResendTransport({
   if (typeof fetchImpl !== 'function') throw Error('RESEND_FETCH_REQUIRED');
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 60000)
     throw Error('RESEND_TIMEOUT_INVALID');
+  const cleanTemplateId = typeof templateId === 'string' && /^[A-Za-z0-9_-]{2,80}$/.test(templateId.trim())
+    ? templateId.trim()
+    : 'adtis-validacao-cadastro';
 
-  return async function sendVerificationMail({ to, subject, url, dedupe, code, communication, selfRegistration }) {
-    const {text,html}=transactionalMessage({to,subject,url,dedupe,code,communication});
+  return async function sendVerificationMail({ to, subject, url, dedupe, code, communication, selfRegistration, customHtml, customText }) {
+    const rendered = transactionalMessage({to,subject,url,dedupe,code,communication});
+    const text = typeof customText === 'string' && customText.trim() && !selfRegistration ? customText : rendered.text;
+    const html = typeof customHtml === 'string' && customHtml.trim() && !selfRegistration ? customHtml : rendered.html;
     const payload = {
       from: emailBrand + ' <' + address + '>', to: [to], subject, text, html,
-      tags: [{ name: 'adtis_transactional', value: '1' }],
+      tags: [
+        { name: 'adtis_transactional', value: '1' },
+        { name: 'adtis_correlation', value: createHash('sha256').update('adtis-delivery:' + dedupe).digest('hex').slice(0, 32) },
+      ],
     };
 
-    if (selfRegistration === true && !communication && code !== undefined) {
-      payload.from = 'ADTIS <' + address + '>';
-      payload.subject = 'Confirme seu e-mail | ADTIS';
+    if (selfRegistration === true && !communication && code !== undefined && !useInlineHtml) {
+      payload.from = emailBrand + ' <' + address + '>';
+      payload.subject = 'Confirme seu e-mail | ' + emailBrand;
       delete payload.text;
       delete payload.html;
-      payload.template = { id: 'adtis-validacao-cadastro', variables: { CODE: code, LOGO_URL: 'https://assets.adtis.app.br/logo.svg' } };
+      const variables = { CODE: code };
+      if (cleanTemplateId === 'adtis-validacao-cadastro')
+        variables.LOGO_URL = 'https://assets.adtis.app.br/logo.svg';
+      payload.template = { id: cleanTemplateId, variables };
     }
 
     // The external provider deduplicates retried sends of the same queued

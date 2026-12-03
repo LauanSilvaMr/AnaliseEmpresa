@@ -328,7 +328,7 @@ export async function startups(c, state = "ACTIVE") {
       LEFT JOIN LATERAL (
         SELECT starts_at, completed_at
         FROM captacao.interview
-        WHERE submission_id = submission.id
+        WHERE submission_id = submission.id AND booking_state IN ('SCHEDULED','CONFIRMED')
         ORDER BY starts_at DESC, id DESC
         LIMIT 1
       ) interview ON true

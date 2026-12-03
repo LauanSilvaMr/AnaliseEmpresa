@@ -59,10 +59,10 @@ try {
      const primaryViews = await page.locator('#adtis-menu [data-adtis-view]:visible')
        .evaluateAll(links => links.map(link => link.dataset.adtisView));
      assert.deepEqual(primaryViews, [
-       'visao', 'analises', 'pessoas', 'acompanhamento', 'ranking', 'metodologia', 'laboratorio',
+       'visao', 'analises', 'pessoas', 'ranking', 'acompanhamento', 'diagnostico', 'analytics', 'administracao',
      ]);
-     assert.equal(await page.locator('#adtis-admin-menu').isVisible(),true);
-     assert.equal(await page.locator('#adtis-admin-link').getAttribute('role'),'heading');
+     assert.equal(await page.locator('#adtis-menu [data-adtis-view="administracao"]').isVisible(),true);
+     assert.equal(await page.locator('#adtis-menu [data-adtis-view="administracao"]').getAttribute('href'),'#administracao-disec');
      await page.getByRole('heading',{name:'Situação da carteira',exact:true}).waitFor();
      await page.getByText('Sem publicações para exibir.',{exact:true}).waitFor();
      assert.equal(await page.getByText('Onde as 18 startups estão concentradas',{exact:true}).count(),0);
@@ -191,13 +191,16 @@ try {
   const access=await anonymous.newPage();
   const email='browser.' + randomUUID().replaceAll("-", "") + '@adtis.org.br';
   await access.goto(ctx.origin+'/pages/acesso.html?mode=register');
-  await access.locator('[name=name]').fill('Cadastro sintético de navegador');
-  await access.locator('[name=email]').fill(email);
+  await access.getByLabel('Nome completo',{exact:true}).fill('Cadastro sintético de navegador');
+  await access.getByLabel('E-mail',{exact:true}).fill(email);
   await access.getByLabel('Telefone',{exact:true}).fill('85999990000');
   await access.getByLabel('Instituição ou organização',{exact:true}).fill('Instituição sintética');
-  await access.getByLabel('Finalidade da solicitação',{exact:true}).fill('Homologação de cadastro');
-  await access.getByRole('button',{name:'Continuar para verificação'}).click();
-  await access.waitForFunction(()=>document.body.dataset.accessStage==='email');
+  await access.getByLabel('Finalidade do cadastro',{exact:true}).fill('Homologação de cadastro');
+  await access.locator('#signup').getByLabel('Senha',{exact:true}).fill('Synthetic-browser-password-8491');
+  await access.locator('#signup').getByLabel('Confirmar senha',{exact:true}).fill('Synthetic-browser-password-8491');
+  await access.locator('#s-terms').check();
+  await access.locator('#signup').getByRole('button',{name:'Criar conta',exact:true}).click();
+  await access.getByLabel('Código de verificação',{exact:true}).waitFor();
   const row=(await ctx.root.query("SELECT a.digest,s.ciphertext,s.verification_ciphertext FROM identity.access_token a JOIN identity.delivery_secret s ON s.digest=a.digest WHERE a.login=$1",[email])).rows[0];
   assert.ok(row,'registro real na fila isolada');
   const code=revealVerificationCode({digest:row.digest,verificationCiphertext:row.verification_ciphertext},process.env.ADTIS_DELIVERY_KEY);

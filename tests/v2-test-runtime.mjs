@@ -43,6 +43,7 @@ export async function testRuntime(
   let lastError;
   const observedErrors = [];
   const testServices = {
+    analyticsPool:runtime,
     ...services,
     onError: (error) => {
       lastError = error;

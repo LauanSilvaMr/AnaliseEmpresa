@@ -26,9 +26,9 @@ export async function finishSyntheticMfa(ctx,loginResponse,login){
  const response=await ctx.request('/auth/mfa/verify',{method:'POST',cookie,body,expected:200});
  if(response.json.recoveryCodes)codesFor(ctx).set(id,[...response.json.recoveryCodes]);
 }
-export async function finishBrowserMfa(ctx,page,loginResponse,login){
+export async function finishBrowserMfa(ctx,page,loginResponse,login,dialogRoot=page){
  if(!loginResponse.mfaRequired)return;
- const dialog=page.getByRole('dialog',{name:loginResponse.setupRequired?'Cadastre seu autenticador':'Verificação em duas etapas',exact:true});
+ const dialog=dialogRoot.getByRole('dialog',{name:loginResponse.setupRequired?'Cadastre seu autenticador':'Verificação em duas etapas',exact:true});
  await dialog.getByRole('button',{name:'Verificar e continuar',exact:true}).waitFor();
  const {id,code,recoveryCode}=await proof(ctx,login);
  if(recoveryCode)await dialog.getByRole('button',{name:'Usar código de recuperação',exact:true}).click();

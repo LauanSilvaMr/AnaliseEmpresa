@@ -159,7 +159,9 @@ if(typeof document!=='undefined'){
    field(f,'Instituição ou organização','organization','text',{maxlength:'150',minlength:'2',autocomplete:'organization'}).value=registration?.organization||'';
    field(f,'Finalidade da solicitação','purpose','text',{maxlength:'500',minlength:'8'}).value=registration?.purpose||'';
   }else field(f,'Identidade de acesso ou e-mail legado','email','text',{maxlength:'100',autocomplete:'username'});
-  finish();document.body.dataset.accessStage=register?'register':'recovery';
+  finish();
+  const back=document.createElement('a');back.href='/pages/acesso.html?mode=login';back.className='action secondary';back.textContent='Voltar ao acesso principal';content.append(back);
+  document.body.dataset.accessStage=register?'register':'recovery';
  }
 
  function trackingAnchor(){const anchor=document.createElement('a');anchor.className='action';anchor.textContent='Link de acompanhamento';anchor.href='/pages/acesso.html?mode=status#solicitacao/'+trackingSecret;return anchor;}

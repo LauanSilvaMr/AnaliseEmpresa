@@ -108,10 +108,23 @@ if(typeof document!=='undefined'){
   for(const [name,n,permission] of metrics){if(!can(permission))continue;const m=node('div',undefined,'metric');m.append(node('strong',n),node('small',name));g.append(m);}p.append(g);if(!g.children.length)empty(p,'Nenhum indicador disponível para suas permissões.');
   const summary=portalOverviewSummary(session,portal);
   if(summary?.hasResultAccess){
-   if(summary.evaluationStage){
-    const progress=panel('Etapa da avaliação');
-    progress.append(node('p',evaluationStages[summary.evaluationStage]));
-   }
+   const journeySteps=[
+    {id:'REGISTERED',label:'Cadastro'},
+    {id:'IN_TRIAGE',label:'Triagem'},
+    {id:'IN_EVALUATION',label:'Avaliação DISEC'},
+    {id:'PUBLISHED',label:'Publicado'},
+    {id:'PLAN',label:'Desenvolvimento'},
+   ];
+   const activeStageIdx=rows(portal.plans).length>0?4:({REGISTERED:0,IN_TRIAGE:1,TRIAGE_CLOSED:1,IN_EVALUATION:2,IN_REVIEW:2,AWAITING_PUBLICATION:2,PUBLISHED:3}[summary.evaluationStage]??0);
+   const progress=panel('Jornada da empresa na plataforma');
+   const bar=node('div');bar.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin-top:6px';
+   journeySteps.forEach((st,idx)=>{
+    const pill=node('span',(idx<=activeStageIdx?'✓ ':'')+(idx+1)+'. '+st.label);
+    pill.style.cssText='padding:6px 12px;border-radius:999px;font-size:12px;font-weight:700;'+(idx<activeStageIdx?'background:#dff1ea;color:#0f4a3f;':idx===activeStageIdx?'background:#14574b;color:#fff;':'background:#f1f5f3;color:#4a6560;');
+    bar.append(pill);
+   });
+   progress.append(bar);
+   if(summary.evaluationStage)progress.append(node('p',evaluationStages[summary.evaluationStage]));
    const released=panel('Classificação DISEC publicada');
    if(summary.route){
     released.append(node('h3',summary.route),node('p','Publicação: '+fmt(summary.publishedAt)+(summary.score===null?'':' · Nota '+summary.score)));
@@ -128,6 +141,17 @@ if(typeof document!=='undefined'){
    link.href='mailto:'+portal.institution.supportEmail;
    support.append(node('p',portal.institution.name),link);
   }
+  const gen=epoch;
+  api('/api/portal/client-panel').then(cfg=>{
+   if(gen!==epoch||tab!=='overview'||!cfg?.portal)return;
+   const p=cfg.portal;
+   if(p.welcome_message||rows(p.pinned_notices).length||rows(p.custom_kpis).length){
+    const custom=panel(p.title||'Painel Executivo configurado');
+    if(p.welcome_message)custom.append(node('p',p.welcome_message));
+    rows(p.custom_kpis).forEach(k=>item(custom,k.label+': '+k.value,k.target||''));
+    rows(p.pinned_notices).forEach(n=>item(custom,n.title,n.message));
+   }
+  }).catch(()=>{});
  }
  async function renderProfile(){
   const p=panel('Dados empresariais');if(!can('enterprise.profile.read')&&!can('enterprise.fields.read'))return empty(p,'Seu perfil não possui acesso aos dados empresariais.');

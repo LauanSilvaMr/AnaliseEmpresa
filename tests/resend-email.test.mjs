@@ -37,14 +37,15 @@ test("transport calls the real Resend API contract with provider deduplication",
   assert.equal(calls[0].options.headers["Idempotency-Key"], dedupe);
   assert.equal(calls[0].options.redirect,"error");
   const payload = JSON.parse(calls[0].options.body);
-  assert.equal(payload.from,"SICE_WORKSPACE <acesso@example.com>");
+  assert.equal(payload.from,"ADTIS <acesso@example.com>");
   assert.deepEqual(payload.to,["usuario@example.org"]);
   assert.match(payload.text,/00412837/);
   assert.ok(payload.text.includes(details.url));
   assert.equal(payload.subject,details.subject);
-  assert.match(payload.text,/SICE_WORKSPACE/);
-  assert.match(payload.html,/SICE_WORKSPACE/);
+  assert.match(payload.text,/ADTIS/);
+  assert.match(payload.html,/ADTIS/);
   assert.match(payload.html,/00412837/);
+  assert.ok(payload.tags.some(tag => tag.name === 'adtis_correlation' && /^[a-f0-9]{32}$/.test(tag.value)));
 });
 
 test("rejects missing credentials, unverified address shape and malicious input", async () => {
@@ -89,8 +90,8 @@ test('Brevo sends branded verification mail with stable provider idempotency key
  assert.deepEqual(await send(details),{accepted:true});assert.deepEqual(await send(details),{accepted:true});
  assert.equal(calls[0].url,'https://api.brevo.com/v3/smtp/email');assert.equal(calls[0].options.headers['api-key'],apiKey);assert.equal(calls[0].options.redirect,'error');
  const body=JSON.parse(calls[0].options.body),second=JSON.parse(calls[1].options.body);
- assert.deepEqual(body.sender,{email:'acesso@example.com',name:'SICE_WORKSPACE'});assert.deepEqual(body.to,[{email:details.to}]);assert.equal(body.subject,details.subject);
- assert.match(body.htmlContent,/SICE_WORKSPACE/);
+ assert.deepEqual(body.sender,{email:'acesso@example.com',name:'ADTIS'});assert.deepEqual(body.to,[{email:details.to}]);assert.equal(body.subject,details.subject);
+ assert.match(body.htmlContent,/ADTIS/);
  assert.match(body.textContent,/00412837/);
  assert.match(body.htmlContent,/00412837/);assert.match(body.headers.idempotencyKey,/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/);
  assert.equal(body.headers.idempotencyKey,second.headers.idempotencyKey);assert.notEqual(brevoIdempotencyKey(dedupe),brevoIdempotencyKey('b'.repeat(64)));
@@ -121,7 +122,7 @@ test("a delivery worker with an invalid encryption key fails before claiming mes
  }),/DELIVERY_KEY_REQUIRED/);
 });
 
-test("SMTP uses the authorized address in the envelope and SICE_WORKSPACE in the message", async () => {
+test("SMTP uses the authorized address in the envelope and ADTIS in the message", async () => {
   let dataMode = false;
   const envelope = [];
   const body = [];
@@ -152,12 +153,12 @@ test("SMTP uses the authorized address in the envelope and SICE_WORKSPACE in the
   await once(server, "listening");
   try {
     const send = createSmtpTransport({ host:"127.0.0.1",port:server.address().port,secure:false,from });
-    await send({...details,subject:"Convite SICE_WORKSPACE"});
+    await send({...details,subject:"Convite ADTIS"});
     assert.ok(envelope.includes("MAIL FROM:<acesso@example.com>"));
-    assert.ok(body.includes("From: SICE_WORKSPACE <acesso@example.com>"));
+    assert.ok(body.includes("From: ADTIS <acesso@example.com>"));
     const parts=body.join("\r\n").split("Content-Transfer-Encoding: base64\r\n\r\n").slice(1).map(value=>Buffer.from(value.split("\r\n--")[0].replaceAll("\r\n",""),"base64").toString("utf8"));
     assert.equal(parts.length,2);
-    assert.ok(parts[0].includes("SICE_WORKSPACE — acesso seguro"));
+    assert.ok(parts[0].includes("ADTIS — acesso seguro"));
     assert.match(parts[1],/lang="pt-BR"/);
   } finally {
     await new Promise(resolve => server.close(resolve));

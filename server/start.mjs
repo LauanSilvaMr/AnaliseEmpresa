@@ -28,12 +28,16 @@ await startApplication({
     await delivery?.done;
   },
 });
-if (process.argv.includes("--with-email")) {
+const withEmailFlag = process.argv.includes("--with-email");
+const embeddedWorkerEnabled =
+  withEmailFlag || process.env.ADTIS_EMBEDDED_EMAIL_WORKER === "1";
+
+if (embeddedWorkerEnabled && process.env.ADTIS_EMBEDDED_EMAIL_WORKER !== "0") {
   try {
     delivery = startDeliveryService();
-    console.log("Worker de entrega iniciado com " + delivery.provider + ".");
+    console.log("Worker de entrega integrado iniciado com " + delivery.provider + ".");
     delivery.done.catch(() => console.error("DELIVERY_WORKER_STOPPED"));
-  } catch {
-    console.error("DELIVERY_WORKER_CONFIGURATION_REQUIRED");
+  } catch (err) {
+    console.error("DELIVERY_WORKER_CONFIGURATION_REQUIRED:", err?.message || "INVALID_CONFIG");
   }
 }

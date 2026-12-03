@@ -99,3 +99,17 @@ test("hospedagem: interface, navegação, arquivos e API compartilham um servido
   );
   await requireIntegratedBuild(dist);
 });
+
+test("inicialização integrada identifica o catálogo de agendamento ausente", async () => {
+  const { requireSchedulerSchema } = await import("../server/runtime.mjs");
+  const missing = Object.assign(new Error("fixture: undefined table"), { code: "42P01" });
+  await assert.rejects(
+    requireSchedulerSchema({ query: async () => { throw missing; } }),
+    { code: "ADTIS_ANALYTICS_MIGRATIONS_PENDING", cause: missing },
+  );
+  const offline = Object.assign(new Error("fixture: connection lost"), { code: "ECONNRESET" });
+  await assert.rejects(
+    requireSchedulerSchema({ query: async () => { throw offline; } }),
+    (error) => error === offline,
+  );
+});

@@ -11,7 +11,8 @@ try {
   for (const r of responses) assert.deepEqual(r.json,responses[0].json);
   const registrations = (await ctx.root.query('SELECT count(*)::int n FROM identity.registration WHERE login=$1',[email])).rows[0].n;
   assert.equal(registrations,1,'Concurrent requests must have one registration');
-  assert.equal((await ctx.root.query("SELECT count(*)::int n FROM identity.access_token WHERE login=$1 AND revoked_at IS NULL",[email])).rows[0].n,1);
+  assert.equal((await ctx.root.query("SELECT count(*)::int n FROM identity.access_token WHERE login=$1 AND revoked_at IS NULL AND NOT (template ? 'registrationDecoy')",[email])).rows[0].n,1);
+  assert.equal((await ctx.root.query("SELECT count(*)::int n FROM identity.email_verification v JOIN identity.access_token t ON t.digest=v.access_digest WHERE t.login=$1 AND t.template ? 'registrationDecoy'",[email])).rows[0].n,0,'privacy continuations must not create active email challenges');
   // app_api cannot bypass the policy through public SQL functions.
   const api = await ctx.target.client('app_api');
   try {

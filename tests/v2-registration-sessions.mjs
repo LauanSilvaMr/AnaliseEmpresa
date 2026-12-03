@@ -303,7 +303,7 @@ try {
   await deliver();
   assert.equal(messages.length, 2);
   assert.equal(messages[1].to, email);
-  assert.equal(messages[1].subject, "Recuperação SICE_WORKSPACE");
+  assert.equal(messages[1].subject, "Recuperação ADTIS");
   const recovered = "Synthetic-recovered-password-67890";
   await raw("/identity/accept", {
     body: {
@@ -388,11 +388,11 @@ try {
       await page.evaluate(slot => sessionStorage.setItem("adtis-account-tab-v1", slot), randomBytes(16).toString("hex"));
       await page.reload();
     }
-    const form = page.locator("form#adtis-live-login");
+    const form = page.locator("form#login:visible,form#adtis-live-login:visible");
     await form.getByLabel("E-mail ou identificação de acesso", { exact: true }).fill(username);
     await form.getByLabel("Senha", { exact: true }).fill(pw);
     const response = await captureLogin(page);
-    await form.getByRole("button", { name: "Entrar no sistema", exact: true }).click();
+    await form.getByRole("button", { name: /^(Entrar|Entrar no sistema)$/, exact: true }).click();
     const result=await response.promise;assert.equal(result.status,200);
     await finishBrowserMfa(ctx,page,result.json,username);
     await page.waitForFunction(() => window.ADTIS_BRIDGE_STATUS === "ready" ||
@@ -442,20 +442,24 @@ try {
   assert.equal((await identity(rootPage)).data.actor.id, "lsnADMIN");
   await userPage.waitForFunction(()=>["ready","context"].includes(document.body?.dataset.portalState));
   await userPage.getByRole("button", { name: "Sair da conta", exact: true }).click();
-  await userPage.locator('form#adtis-live-login input[name="username"]').waitFor();
+  await userPage.locator('form#login:visible,form#adtis-live-login:visible').getByLabel('E-mail ou identificação de acesso',{exact:true}).waitFor();
   assert.equal((await identity(rootPage)).data.actor.id, "lsnADMIN");
   assert.equal((await identity(userPage)).status, 401);
   pass("BROWSER_TWO_TABS_RELOAD_AND_LOGOUT_PRESERVE_OTHER_ACCOUNT");
-  // Select the same existing root session in the other tab, then add a new account.
+  // Select the same existing root session in the other tab (shared selector), then add a new account.
   // A new login must allocate a fresh slot even when both tabs began with the same selector.
-  await userPage.getByText("Contas neste navegador", { exact: true }).click();
+  const rootSlot = await rootPage.evaluate(() => sessionStorage.getItem("adtis-account-tab-v1") || "legacy");
+  await userPage.evaluate(slot => sessionStorage.setItem("adtis-account-tab-v1", slot), rootSlot);
+  await userPage.goto(ctx.origin);
+  await userPage.waitForFunction(() => window.ADTIS_BRIDGE_STATUS === "ready");
+  await userPage.getByRole("button", { name: "Contas neste navegador", exact: true }).click();
   await userPage
     .getByRole("button", { name: /Superadmin sintético.*Abrir nesta aba/ })
     .click();
   await userPage
     .getByRole("link", { name: "Gestão de Pessoas", exact: true })
     .waitFor();
-  await userPage.getByText("Contas neste navegador", { exact: true }).click();
+  await userPage.getByRole("button", { name: "Contas neste navegador", exact: true }).click();
   await userPage
     .getByRole("button", { name: "Adicionar outra conta", exact: true })
     .click();
@@ -546,19 +550,19 @@ try {
     secondEmail = "signup." + randomUUID().replaceAll("-", "") + "@adtis.org.br";
   const declaredOrganization='Instituição de teste <img src=x onerror=window.__registrationXss=1>';
   await signup.goto(ctx.origin);
-  await signup.getByRole("link", { name: "Solicitar cadastro", exact: true }).waitFor();
+  await signup.getByRole("tab", { name: "Criar conta", exact: true }).waitFor();
   await signup.screenshot({path:artifactPath("cadastro-entrada.png"),animations:"disabled"});
-  await signup.getByRole("link", { name: "Solicitar cadastro", exact: true }).click();
-  await signup
-    .getByLabel("Nome completo", { exact: true })
-    .fill("Segundo cadastro supervisionado");
-  await signup.getByLabel("E-mail", { exact: true }).fill(secondEmail);
-  await signup.getByLabel("Telefone",{exact:true}).fill("85999990000");
-  await signup.getByLabel("Instituição ou organização",{exact:true}).fill(declaredOrganization);
-  await signup.getByLabel("Finalidade da solicitação",{exact:true}).fill("Homologação de acesso institucional");
-  await signup
-    .getByRole("button", { name: "Continuar para verificação", exact: true })
-    .click();
+  await signup.getByRole("tab", { name: "Criar conta", exact: true }).click();
+  const signupForm = signup.locator("#signup");
+  await signupForm.getByLabel("Nome completo", { exact: true }).fill("Segundo cadastro supervisionado");
+  await signupForm.getByLabel("Telefone", { exact: true }).fill("85999990000");
+  await signupForm.getByLabel("E-mail", { exact: true }).fill(secondEmail);
+  await signupForm.getByLabel("Instituição ou organização", { exact: true }).fill(declaredOrganization);
+  await signupForm.getByLabel("Finalidade do cadastro", { exact: true }).fill("Homologação de acesso institucional");
+  await signupForm.getByLabel("Senha", { exact: true }).fill(password);
+  await signupForm.getByLabel("Confirmar senha", { exact: true }).fill(password);
+  await signupForm.locator("#s-terms").check();
+  await signupForm.getByRole("button", { name: "Criar conta", exact: true }).click();
   await signup
     .getByRole("heading", { name: "Confirme seu e-mail", exact: true })
     .waitFor();
@@ -601,16 +605,7 @@ try {
   assert.ok(message);
   assert.equal(new URL(signup.url()).pathname,"/pages/acesso.html");
   await signup.getByLabel("Código de verificação", { exact: true }).fill(secondCode);
-  await signup.getByRole("button", { name: "Verificar código", exact: true }).click();
-  await refreshRegistrations();
-  await filters.getByRole('button',{name:/^Segurança pendente/}).click();
-  await state.getByText('Segurança pendente',{exact:true}).waitFor();
-  assert.equal(await row.getByRole('button',{name:/^(Analisar|Recusar)$/}).count(),0);
-  await signup.getByLabel("Nova senha", { exact: true }).fill(password);
-  await signup.getByLabel("Confirme a nova senha", { exact: true }).fill(password);
-  await signup.getByLabel("Aceito os termos de uso",{exact:true}).check();
-  await signup.getByLabel("Li a política de privacidade",{exact:true}).check();
-  await signup.getByRole("button", { name: "Confirmar senha", exact: true }).click();
+  await signup.getByRole("button", { name: "Verificar código e concluir cadastro", exact: true }).click();
   await signup.getByRole("heading", { name: "Solicitação concluída", exact: true }).waitFor();
   await signup.getByText("Aguarde a aprovação administrativa", { exact: false }).waitFor();
   await refreshRegistrations();
@@ -619,7 +614,7 @@ try {
   await row.getByRole("button", { name: "Analisar", exact: true }).click();
   const review = peopleFrame.getByRole("dialog", { name: "Aprovar cadastro", exact: true });
   await review.getByText(declaredOrganization,{exact:true}).waitFor({timeout:3000});
-  await review.getByText('85999990000',{exact:true}).waitFor();
+  await review.getByText('(85) 99999-0000',{exact:true}).waitFor();
   await review.getByText('Homologação de acesso institucional',{exact:true}).waitFor();
   assert.equal(await review.locator('img[src="x"]').count(),0);
   assert.equal(await review.evaluate(node=>node.ownerDocument.defaultView.__registrationXss),undefined);

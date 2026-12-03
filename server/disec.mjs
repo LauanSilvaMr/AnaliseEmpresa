@@ -98,8 +98,13 @@ async function history(c, id) {
     )
   ).rows;
 
+  const { rows: [source] } = await c.query(
+    "SELECT captacao.disec_child_evidence($1) AS items",
+    [id],
+  );
   return {
     items: rows.map(row => ({...row, evidenceCoverage: evidenceCoverage(row.payload, row.method)})),
+    childEvidence: source.items,
     analysisId: id,
     canCreate:
       !a.archived_at &&

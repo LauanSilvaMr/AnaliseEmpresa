@@ -600,6 +600,10 @@ test('entrevistas e admissão respeitam etapa, escopo, revisão e levantamento o
  ck(typeof ops==='function'&&typeof build==='function','missing admission actions');
  ck(ops(row,data('READY_FOR_INTERVIEW'),s).includes('schedule'),'schedule');
  ck(ops(row,data('INTERVIEW_SCHEDULED'),s).includes('complete'),'complete');
+ ck(ops(row,data('INTERVIEW_SCHEDULED'),s).includes('confirm'),'confirm');
+ ck(ops(row,data('INTERVIEW_SCHEDULED'),s).includes('reschedule'),'reschedule');
+ ck(ops(row,data('INTERVIEW_SCHEDULED'),s).includes('cancel'),'cancel');
+ ck(!ops(row,{...data('INTERVIEW_SCHEDULED'),interviews:[{id:'i',submission_id:'a',booking_state:'CANCELLED'}]},s).length,'cancelled interview cannot be completed');
  ck(!ops(row,{...data('INTERVIEW_SCHEDULED'),interviews:[{id:'i',submission_id:'a',completed_at:'2026-01-01'}]},s).includes('complete'),'completed');
  ck(ops(row,data('AWAITING_DECISION'),s).includes('decision'),'decision');
  ck(!ops(row,data('AWAITING_DECISION'),{...s,capabilities:s.capabilities.filter(c=>c.action!=='captacao.decide')}).length,'no inferred decision');
@@ -696,7 +700,7 @@ test('real registration cards preserve UUIDs and distinguish email verification 
 
 test('shell synchronization rejects foreign messages and refreshes real panels without transferring records', async()=>{
  const code=await readFile(new URL('../frontend/src/shell/scripts/sincronizar-paineis.js',import.meta.url),'utf8');
- const ids=['adtis-ranking-frame','adtis-analises-frame','adtis-acompanhamento-frame','adtis-superadmin-frame'];
+ const ids=['adtis-ranking-frame','adtis-analises-frame','adtis-superadmin-frame'];
  const sent=[],refreshed=[],frames=new Map(ids.map(id=>[id,{contentWindow:{ADTIS_LIVE:true,ADTIS_BRIDGE_STATUS:'ready',adtisApiReal:{refresh:()=>refreshed.push(id)},postMessage:(m,o)=>sent.push([m,o])}}]));
  const listeners=new Map(),w={location:{origin:'https://adtis.invalid'},ADTIS_LIVE:true,ADTIS_BRIDGE_STATUS:'ready',addEventListener:(n,f)=>listeners.set(n,f)};
  const d={getElementById:id=>frames.get(id),addEventListener(){}};
@@ -708,10 +712,10 @@ test('shell synchronization rejects foreign messages and refreshes real panels w
  assert.equal(sent.length,0);
  w.adtisAtualizarRanking();
  assert.deepEqual(refreshed,['adtis-ranking-frame']);
- w.adtisAtualizarAcompanhamento();
- assert.deepEqual(refreshed,['adtis-ranking-frame','adtis-acompanhamento-frame']);
+ w.adtisAtualizarAnalises();
+ assert.deepEqual(refreshed,['adtis-ranking-frame','adtis-analises-frame']);
  w.adtisAtualizarPessoas();
- assert.deepEqual(refreshed,['adtis-ranking-frame','adtis-acompanhamento-frame','adtis-superadmin-frame']);
+ assert.deepEqual(refreshed,['adtis-ranking-frame','adtis-analises-frame','adtis-superadmin-frame']);
 });
 
 test('company navigation resolves only authorized records and handles old CAD identifiers and malformed hashes',()=>{
@@ -763,7 +767,7 @@ test('committed business writes notify same-origin shell without transmitting re
 });
 test('shell coalesces only same-origin messages from known live panels and revalidates other panels',async()=>{
  const code=await readFile(new URL('../frontend/src/shell/scripts/sincronizar-paineis.js',import.meta.url),'utf8');
- const ids=['adtis-ranking-frame','adtis-analises-frame','adtis-acompanhamento-frame','adtis-superadmin-frame'];
+ const ids=['adtis-ranking-frame','adtis-analises-frame','adtis-superadmin-frame'];
  const refreshed=[],timers=[],frames=new Map(ids.map(id=>[id,{contentWindow:{ADTIS_LIVE:true,ADTIS_BRIDGE_STATUS:'ready',adtisApiReal:{refresh:()=>refreshed.push(id)}}}]));
  const listeners={},w={location:{origin:'https://adtis.invalid'},ADTIS_LIVE:true,ADTIS_BRIDGE_STATUS:'ready',adtisApiReal:{refresh:()=>refreshed.push('root')},addEventListener:(n,f)=>listeners[n]=f};
  new Script(code).runInContext(createContext({window:w,document:{getElementById:id=>frames.get(id),addEventListener(){}},setTimeout:f=>{timers.push(f);return timers.length;}}));
@@ -773,7 +777,7 @@ test('shell coalesces only same-origin messages from known live panels and reval
  assert.equal(timers.length,0);
  listeners.message({origin:w.location.origin,source,data});listeners.message({origin:w.location.origin,source,data});
  assert.equal(timers.length,1);timers.shift()();
- assert.deepEqual(refreshed,['root',ids[0],ids[2],ids[3]]);
+ assert.deepEqual(refreshed,['root',ids[0],ids[2]]);
 });
 
 test('agenda projects real task and goal deadlines without considering completed or cancelled records overdue',()=>{

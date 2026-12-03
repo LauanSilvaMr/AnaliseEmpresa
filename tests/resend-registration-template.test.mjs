@@ -7,7 +7,7 @@ test('public registration uses published Resend template, not inline HTML', asyn
   bodies.push(JSON.parse(options.body));
   return {ok:true,json:async()=>({id:'4d38c01b-1111-4111-8111-bdd21ad25e3f'})};
  }});
- const input={to:'user@example.org',subject:'Convite SICE_WORKSPACE',url:'https://example.org/#acesso/invite/test',dedupe:'a'.repeat(64),code:'00412837'};
+ const input={to:'user@example.org',subject:'Convite ADTIS',url:'https://example.org/#acesso/invite/test',dedupe:'a'.repeat(64),code:'00412837'};
  await send({...input,selfRegistration:true});
  assert.deepEqual(bodies[0].template,{id:'adtis-validacao-cadastro',variables:{CODE:'00412837',LOGO_URL:'https://assets.adtis.app.br/logo.svg'}});
  assert.equal(bodies[0].html,undefined);

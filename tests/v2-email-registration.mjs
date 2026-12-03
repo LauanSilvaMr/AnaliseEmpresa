@@ -43,6 +43,7 @@ try {
       provider: "resend",
       transport: async (message) => {
         assert.equal(message.to, email);
+        assert.equal(message.selfRegistration, true, "published registration template must be selected from persisted registration");
         assert.equal(message.code, code);
         return { accepted: true, providerMessageId: messageId };
       },

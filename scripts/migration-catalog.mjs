@@ -80,5 +80,8 @@ export const migrationNames = [
   "079_child_subject_export",
   "080_registration_external_email",
   "081_registration_resend_template",
+  "082_child_conversion_candidates",
+  "083_disec_child_evidence",
+  "084_interview_booking_lifecycle",
 ];
 export const latestMigration = migrationNames.length;

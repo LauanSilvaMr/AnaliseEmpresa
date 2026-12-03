@@ -1,4 +1,5 @@
 import { emailBrand } from "./integrations/email-message.mjs";
+import { validateMailOrigin } from './email-origin.mjs';
 import { deliveryFailure, deliveryDiagnostic } from "./delivery-diagnostics.mjs";
 import {
   createCipheriv,
@@ -161,15 +162,7 @@ export function createDeliveryWorker({
   };
 }
 
-export function validateDeliverySettings(key, origin) {
+export function validateDeliverySettings(key, origin, environment = process.env) {
   decode(key);
-  let location;
-  try {
-    location = new URL(origin);
-  } catch {
-    throw Error("INVALID_MAIL_ORIGIN");
-  }
-  if (location.origin !== origin ||
-      (location.protocol !== "https:" && !(location.protocol === 'http:' && ['localhost','127.0.0.1','[::1]'].includes(location.hostname))))
-    throw Error("INVALID_MAIL_ORIGIN");
+  validateMailOrigin(origin, environment);
 }

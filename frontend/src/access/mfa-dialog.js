@@ -16,6 +16,7 @@ export async function manageMfa(request){
  dialog.showModal();
 }
 // Secrets live only in this dialog's memory and DOM, and are removed when it closes.
+/** @param {Function} request @param {{setupRequired?: boolean, password?: string, regenerateRecovery?: boolean}} options */
 export async function completeMfa(request,{setupRequired=false,password,regenerateRecovery=false}={}){
  const enrollment=setupRequired?await request('/api/auth/mfa/setup',{method:'POST',body:{}}):null;
  return new Promise((resolve,reject)=>{

@@ -1138,3 +1138,21 @@ button:hover{transform:translateY(-1px)}
  .adtis-heat-simple{flex-basis:100%!important}
  section[aria-labelledby="atividade"]{flex-basis:100%!important}
 }
+
+/* Paridade de altura dos indicadores na prévia e na sessão autenticada.
+   Sem apresentar gráficos ou tendências sintéticos como resultados oficiais. */
+.adtis-kpi-spark-empty{
+  box-sizing:border-box;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:100%;
+  height:40px;
+  min-height:40px;
+  color:#647d73;
+  font-size:12px;
+  font-weight:600;
+  line-height:1.25;
+  text-align:center;
+}
+@media(max-width:600px){.adtis-kpi-spark-empty{font-size:11px}}

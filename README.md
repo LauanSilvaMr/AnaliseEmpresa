@@ -15,7 +15,7 @@ APP_ORIGIN=http://localhost:3000 npm start
 
 Abra `http://localhost:3000` e entre com uma conta autorizada. `npm start` ativa a autenticação V2. A prévia de layout é iniciada com `npm run frontend:review` em `http://localhost:4173` e usa dados de demonstração.
 
-Para criar uma **instalação local nova**, `npm run db:up` prepara o PostgreSQL local e gera a configuração. Siga os avisos do comando e use `npm run db:bootstrap:local` com a senha inicial por entrada padrão. O bootstrap verifica a identidade do contêiner e recusa bancos com dados. Em instalações existentes, siga a estratégia de migração do guia de operação.
+Para criar uma **instalação local nova**, `npm run db:up` prepara o PostgreSQL local e gera a configuração. Use `npm run db:bootstrap:local` com a senha inicial por entrada padrão. O bootstrap verifica a identidade do contêiner, recusa bancos com dados e aplica os catálogos principal e do Web Analytics. Em instalações existentes, confira o banco de destino e siga a estratégia do guia de operação. Se faltar o catálogo do Web Analytics, aplique-o com `npm run db:migrate:analytics` antes de iniciar a aplicação.
 
 Com o catálogo completo aplicado (078 nesta revisão) e o provedor configurado — os recibos Resend foram introduzidos na 062 —, `npm run start:with-email` inicia a aplicação e o worker juntos em homologação local. Em **Administração Avançada → APIs e integrações**, consulte o status de entrega e gerencie BrasilAPI, ViaCEP e Data Stone. [Configuração de e-mail](docs/BACKEND-EMAIL.md)
 

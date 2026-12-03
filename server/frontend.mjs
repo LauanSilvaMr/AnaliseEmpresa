@@ -23,6 +23,7 @@ const types = {
   ".woff": "font/woff",
   ".woff2": "font/woff2",
   ".pdf": "application/pdf",
+  ".webmanifest": "application/manifest+json; charset=utf-8",
 };
 function inside(root, file) {
   const path = relative(root, file);
@@ -74,8 +75,18 @@ export function frontendHandler(directory) {
       path.split("/").some((part) => part.startsWith("."))
     )
       return send(404, "Arquivo não encontrado.");
+    const mappedPath =
+      path === "/"
+        ? "/index.html"
+        : path === "/diagnostico" || path === "/diagnostico/"
+          ? "/pages/sistema-filho.html"
+          : path === "/cliente" || /^\/cliente\/[a-z0-9-]+$/i.test(path)
+            ? "/pages/painel-cliente.html"
+            : path === "/web-analytics" || path === "/web-analytics/"
+              ? "/web-analytics/index.html"
+              : path;
     const base = await root;
-    let file = resolve(base, `.${path === "/" ? "/index.html" : path}`);
+    let file = resolve(base, `.${mappedPath}`);
     if (!inside(base, file)) return send(404, "Arquivo não encontrado.");
     try {
       file = await realpath(file);
@@ -100,7 +111,7 @@ export function frontendHandler(directory) {
     res.writeHead(200, {
       "Content-Type": types[extname(file)] || "application/octet-stream",
       "Content-Length": isHead ? metadata.size : content.length,
-      "Cache-Control": path.startsWith("/assets/")
+      "Cache-Control": path.startsWith("/assets/") || path.startsWith("/web-analytics/assets/")
         ? "public, max-age=31536000, immutable"
         : "no-cache",
       "X-Content-Type-Options": "nosniff",

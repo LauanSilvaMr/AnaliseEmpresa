@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { testRuntime } from "./v2-test-runtime.mjs";
+import { artifactPath } from "./artifacts.mjs";
 
 const instance = "homologacao";
 const keyId = "ativa";
@@ -9,7 +10,8 @@ const key = randomBytes(32).toString("hex");
 const secret = randomBytes(32).toString("hex");
 const alternate = { instance: "another-instance", keyId, apiKey: randomBytes(32).toString("hex"), secret: randomBytes(32).toString("hex") };
 process.env.ADTIS_CHILD_CREDENTIALS = JSON.stringify([{ instance, keyId, apiKey: key, secret }, alternate]);
-const ctx = await testRuntime(process.argv[2], {}, { realtime: true });
+const checkEvidenceBrowser = process.env.ADTIS_TEST_CHILD_EVIDENCE_BROWSER === "1";
+const ctx = await testRuntime(process.argv[2], {}, { realtime: true, legacyNavigation: checkEvidenceBrowser });
 
 async function send(method, path, content, { idempotencyKey = randomUUID(), requestId = randomUUID(), connection = { instance, keyId, apiKey: key, secret } } = {}) {
   const timestamp = String(Math.floor(Date.now() / 1000));
@@ -203,7 +205,7 @@ try {
   const earlier = (await ctx.request(opportunity, { cookie: admin.cookie, expected: 200 })).json;
   assert.equal(earlier.state, "IDENTIFIED");
   assert.equal(earlier.priority, "LOW");
-  const company = randomUUID();
+  let company = randomUUID();
   await ctx.root.query("INSERT INTO adtis.startup(id,external_id,name,sector,city) VALUES($1,$2,$3,$4,$5)",
     [company, "child-synthetic-"+company, "Empresa vinculada sintética", "Teste", "Município sintético"]);
   const companies = (await ctx.request("/filho/empresas?busca=Empresa%20vinculada", {
@@ -220,17 +222,66 @@ try {
     cookie: admin.cookie, method: "POST", body, expected: 200, ...options,
   });
   const reason = "Validação sintética do encaminhamento";
+  const conversionBody={instanceId:instance,personId:person,revision:1,reason,documentType:"CPF",document:"52998224725",name:"Conversão sintética",sector:"Teste",city:"Município sintético",contactName:"Responsável sintético",email:"conversion@example.invalid",stage:"Operação"};
+  await ctx.request("/filho/convert-to-startup",{cookie:admin.cookie,method:"POST",body:{...conversionBody,personId:randomUUID()},expected:404});
+  await ctx.request("/filho/convert-to-startup",{cookie:admin.cookie,method:"POST",body:conversionBody,expected:409});
   await change({ revision: earlier.revision, reason, state: "CONVERTED" }, { expected: 409 });
   const triageKey = randomUUID();
-  const triage = { revision: earlier.revision, reason, state: "TRIAGE", ownerId: "lsnADMIN", companyId: company };
+  const triage = { revision: earlier.revision, reason, state: "TRIAGE", ownerId: "lsnADMIN" };
   let relation = (await change(triage, { key: triageKey })).json;
   const repeated = await change(triage, { key: triageKey });
   assert.equal(repeated.json.revision, relation.revision);
   relation = (await change({ revision: relation.revision, reason, state: "CONTACT", contactChannel: "EMAIL", interested: true })).json;
   relation = (await change({ revision: relation.revision, reason, state: "ANALYSIS" })).json;
-  relation = (await change({ revision: relation.revision, reason, state: "CONVERTED" })).json;
+  const conversionKey=randomUUID();
+  const payload={...conversionBody,revision:relation.revision};
+  const created=(await ctx.request("/filho/convert-to-startup",{cookie:admin.cookie,method:"POST",body:payload,key:conversionKey,expected:201})).json;
+  assert.ok(created.startupId);
+  company=created.startupId;
+  const replay=(await ctx.request("/filho/convert-to-startup",{cookie:admin.cookie,method:"POST",body:payload,key:conversionKey,expected:201})).json;
+  assert.equal(replay.startupId,company);
+  relation=(await ctx.request(opportunity,{cookie:admin.cookie,expected:200})).json;
   assert.equal(relation.state, "CONVERTED");
   assert.equal(relation.companyId, company);
+  const history = (await ctx.request("/disec/analyses/" + created.analysisId, {
+    cookie: admin.cookie, expected: 200,
+  })).json;
+  assert.equal(history.childEvidence[0].personId, person);
+  assert.equal(history.childEvidence[0].formVersion, detail.form_versao);
+  assert.equal(history.childEvidence[0].questions.length, 16);
+  assert.equal(history.childEvidence[0].questions[0].values[0], "1");
+  assert.equal(history.childEvidence[0].score, undefined);
+  assert.ok(!JSON.stringify(history.childEvidence).includes("diagnostico@example.invalid"));
+  if (checkEvidenceBrowser) {
+    const { chromium } = await import("playwright");
+    const browser = await chromium.launch({
+      ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
+    });
+    try {
+      const context = await browser.newContext();
+      const [name, value] = admin.cookie.split("=");
+      await context.addCookies([{ name, value, url: ctx.origin }]);
+      const page = await context.newPage();
+      await page.goto(ctx.origin + "/pages/analises.html");
+      await page.waitForFunction(id => window.ADTIS_BRIDGE_STATUS === "ready" &&
+        Object.values(window.Analises.empresas).some(row => row.realId === id), company);
+      const rowId = await page.evaluate(id =>
+        Object.values(window.Analises.empresas).find(row => row.realId === id).id, company);
+      await page.locator('[data-a="view"][data-id="' + rowId + '"]').first().click();
+      const dialog = page.getByRole("dialog", { name: "Central de Análises · Conversão sintética" });
+      await dialog.getByText(/Respostas originais do Sistema Filho/).click();
+      await dialog.locator("li").filter({ hasText: /Pergunta sintética 1(?!\d)/ }).waitFor();
+      for (const width of [390, 768, 1366, 1920]) {
+        await page.setViewportSize({ width, height: 900 });
+        assert.equal(await dialog.isVisible(), true);
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        await page.screenshot({ path: artifactPath("disec-fonte-filho-" + width + ".png") });
+      }
+      console.log("PASS CHILD_EVIDENCE_BROWSER: respostas originais e Central de Análises em quatro larguras");
+    } finally {
+      await browser.close();
+    }
+  }
   assert.equal(relation.sourceRevision, 6);
   const converted = (await ctx.request("/filho/analitica?oportunidade=CONVERTED&responsavel=lsnADMIN", {
     cookie: admin.cookie, expected: 200,
@@ -256,6 +307,23 @@ try {
   })).json;
   assert.match(exported.csv, /Diagnósticos concluídos/);
   assert.ok(!exported.csv.includes("diagnostico@example.invalid"));
+  const workbench=(await ctx.request('/analytics/evaluation/workbench',{cookie:admin.cookie,expected:200})).json;
+  assert.equal(workbench.leads.length,1,'workbench must read the authorized capture projection');
+  assert.equal(workbench.leads[0].company_id,company);
+  const captureOnly='capture_only_'+randomUUID();
+  const rootAssignment=(await ctx.root.query("SELECT id FROM identity.assignment WHERE user_id='lsnADMIN' AND parent_id IS NULL")).rows[0].id;
+  await ctx.root.query("INSERT INTO adtis.app_user(id,name,role,active) VALUES($1,'Leitor sintético de captação','USUARIO',true)",[captureOnly]);
+  await ctx.root.query("INSERT INTO identity.assignment(user_id,role,context,scope_type,actions,parent_id,issued_by) VALUES($1,'ANALISTA','INTERNAL','GLOBAL',ARRAY['captacao.read'],$2,'lsnADMIN')",[captureOnly,rootAssignment]);
+  const captureSession=await ctx.session(captureOnly);
+  const candidateRows=await ctx.sql(captureOnly,captureSession.digest,async c=>(await c.query('SELECT captacao.child_conversion_candidates() items')).rows[0].items);
+  assert.equal(candidateRows.find(r=>r.person_id===person).company_id,null,'capture-only projection must redact inaccessible company linkage');
+  const restrictedEvidence = await ctx.sql(captureOnly, captureSession.digest, async c =>
+    (await c.query("SELECT captacao.disec_child_evidence($1) AS items", [created.analysisId])).rows[0].items,
+  );
+  assert.deepEqual(restrictedEvidence, [], "o acesso à captação não concede acesso às evidências no DISEC");
+  console.log('PASS CHILD_CANDIDATE_PRIVACY: app_api execution enforces company visibility');
+
+  assert.equal(workbench.portfolio_baseline.maturity,null,'no published assessment must mean no baseline');
   const recovery = spawn(process.execPath, ["tests/v2-backup-recovery.mjs", process.argv[2], "--child-records"], { stdio: "inherit" });
   const restored = await new Promise((resolve, reject) => {
     recovery.once("error", reject);
