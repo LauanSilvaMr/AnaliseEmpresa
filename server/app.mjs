@@ -1052,7 +1052,8 @@ export function createApp({
           const patch={revision:body.revision,reason,state:"CONVERTED",companyId:created.data.id};
           const hash=createHash("sha256").update(JSON.stringify(patch)).digest("hex");
           const linked=(await c.query("SELECT captacao.update_child_opportunity($1,$2,$3,$4,$5,$6) data",[body.instanceId,body.personId,patch,requestId,req.headers["idempotency-key"],hash])).rows[0].data;
-          return {status:201,data:{ok:true,startupId:created.data.id,analysisId:created.data.analysisId,source:{instanceId:body.instanceId,personId:body.personId},opportunity:linked}};
+          const imported=(await c.query("SELECT submission_id FROM captacao.child_submission WHERE instance_id=$1 AND person_id=$2 AND source_revision=$3",[body.instanceId,body.personId,linked.sourceRevision])).rows[0];
+          return {status:201,data:{ok:true,submissionId:imported?.submission_id ?? null,startupId:created.data.id,analysisId:created.data.analysisId,source:{instanceId:body.instanceId,personId:body.personId},opportunity:linked}};
         });
         return reply(res,result.status,result.data);
       }

@@ -84,5 +84,8 @@ export const migrationNames = [
   "083_disec_child_evidence",
   "084_interview_booking_lifecycle",
   "085_registration_delivery_status",
+  "086_disec_evidence_provenance",
+  "087_analysis_assignment_concurrency",
+  "088_disec_independent_approval",
 ];
 export const latestMigration = migrationNames.length;

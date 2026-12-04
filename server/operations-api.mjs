@@ -214,15 +214,17 @@ export async function handleOperations({
     req.method === "POST"
   ) {
     await mutate(async (c, b) => {
-      shape(b, ["userId", "reason"]);
-      if (m[2] === "assign")
-        await c.query("SELECT identity.assign_evaluator($1,$2,$3,$4)", [
+      shape(b, m[2] === "assign" ? ["userId", "reason", "revision"] : ["userId", "reason"]);
+      if (m[2] === "assign") {
+        insist(Number.isSafeInteger(b.revision)&&b.revision>0,422,"INVALID_REVISION","Atualize a análise antes de atribuir o responsável.");
+        await c.query("SELECT identity.assign_evaluator($1,$2,$3,$4,$5)", [
           m[1],
           b.userId,
           b.reason,
           requestId,
+          b.revision,
         ]);
-      else
+      } else
         await c.query("SELECT identity.assign_reviewer($1,$2,$3)", [
           m[1],
           b.userId,

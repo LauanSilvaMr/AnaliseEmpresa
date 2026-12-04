@@ -7,6 +7,7 @@
  */
 
 import { randomUUID } from "node:crypto";
+import { publicEvaluationEvidence, pendingAssessmentMessage, validateEvidenceValidations } from "../shared/disec-provenance.mjs";
 import { evidenceCoverage } from "../shared/disec-evidence-coverage.mjs";
 import { simulatePublishedPortfolio, PortfolioImpactError } from "./disec-portfolio-api.mjs";
 import { publishedCompanyRanking } from "../shared/ranking.mjs";
@@ -75,6 +76,7 @@ async function history(c, id) {
     await c.query(
       `SELECT
          e.*,
+         (identity.context()='INTERNAL' AND identity.can('captacao.read') AND identity.can_analysis('evaluation.read',e.analysis_id)) AS source_access,
          u.name AS evaluator_name,
          m.config AS method,
          ap.approved_at,
@@ -102,13 +104,20 @@ async function history(c, id) {
     "SELECT captacao.disec_child_evidence($1) AS items",
     [id],
   );
+  const canReadCapture = (await c.query("SELECT identity.context()='INTERNAL' AND identity.can('captacao.read') AND identity.can_analysis('evaluation.read',$1) AS allowed",[id])).rows[0].allowed;
+  const captureSubmissions = canReadCapture ? (await c.query(`SELECT s.id,s.revision,s.state,s.triage_state,p.stage,p.responsible_id,
+    EXISTS(SELECT 1 FROM captacao.interview i WHERE i.submission_id=s.id AND i.completed_at IS NOT NULL) AS interview_completed
+    FROM captacao.child_submission cs JOIN captacao.submission s ON s.id=cs.submission_id
+    JOIN captacao.process p ON p.submission_id=s.id WHERE s.startup_id=$1 ORDER BY s.created_at,s.id`,[a.startup_id])).rows : [];
   return {
-    items: rows.map(row => ({...row, evidenceCoverage: evidenceCoverage(row.payload, row.method)})),
+    captureSubmissions,
+    items: rows.map(row => ({...publicEvaluationEvidence(row), evidenceCoverage: evidenceCoverage(row.payload, row.method)})),
     childEvidence: source.items,
     analysisId: id,
     canCreate:
       !a.archived_at &&
-      a.state === "EM_AUDITORIA",
+      a.state === "EM_AUDITORIA" &&
+      captureSubmissions.every(s=>s.interview_completed),
     methods: await methods(c),
   };
 }
@@ -465,6 +474,8 @@ export async function handleDisec({
           "Não é possível aprovar a avaliação de uma startup inativa.",
         );
 
+        insist(evaluation.evaluator !== actor.id,403,"SELF_APPROVAL_FORBIDDEN","A revisão exige uma pessoa diferente de quem realizou a avaliação.");
+
         // A avaliação precisa estar concluída.
         insist(
           evaluation.completed_at &&
@@ -642,6 +653,11 @@ export async function handleDisec({
           "Já existe uma avaliação em andamento.",
         );
 
+        const bridged = await c.query(`SELECT cs.submission_id FROM captacao.child_submission cs
+          JOIN captacao.submission s ON s.id=cs.submission_id WHERE s.startup_id=$1
+          AND NOT EXISTS(SELECT 1 FROM captacao.interview i WHERE i.submission_id=s.id AND i.completed_at IS NOT NULL)`,[a.startup_id]);
+        insist(bridged.rowCount === 0,422,"CHILD_INTERVIEW_REQUIRED","Conclua a entrevista DISEC da submissão importada do Sistema Filho antes de iniciar a avaliação.");
+
         const id = randomUUID();
 
         const payload = empty(current.config);
@@ -760,6 +776,7 @@ export async function handleDisec({
           "participants",
           "strengths",
           "limitations",
+          "evidenceValidations",
         ]);
 
         insist(
@@ -789,10 +806,19 @@ export async function handleDisec({
           ]);
         }
 
+        if(body.payload.evidenceValidations?.length) {
+          const allowed=(await c.query("SELECT identity.context()='INTERNAL' AND identity.can('captacao.read') AND identity.can_analysis('evaluation.read',$1) AS allowed",[row.analysis_id])).rows[0].allowed;
+          insist(allowed,403,"CAPTURE_EVIDENCE_FORBIDDEN","A validação de fontes exige permissão de leitura da captação.");
+        }
+        const evidenceValidations = checked(() => validateEvidenceValidations(p.evidenceValidations, row.evidence_context, row.config));
+
         // Calcula a avaliação no servidor.
         const result = checked(() =>
           calculateAssessment(p, row.config),
         );
+
+        const contestedRequired = evidenceValidations.filter(v=>v.state==='CONTESTED' && row.config.criteria.some(criterion=>criterion.id===v.criterionId && criterion.required));
+        insist(body.action !== "complete" || contestedRequired.length === 0,422,"CONTESTED_EVIDENCE",`Resolva a evidência contestada antes de concluir: ${contestedRequired.map(v=>v.criterionId + " / " + v.sourceRef).join(", ")}.`);
 
         // Exige todos os requisitos para concluir.
         insist(
@@ -800,7 +826,7 @@ export async function handleDisec({
             result.complete,
           422,
           "PENDING_CRITERIA",
-          "Complete critérios, justificativas, evidências, verticais e entrevista antes de concluir.",
+          pendingAssessmentMessage(p,row.config),
         );
 
         // Rascunhos não possuem resultado definitivo.
@@ -828,6 +854,7 @@ export async function handleDisec({
             row.id,
             {
               ...p,
+              evidenceValidations,
               scores: row.config.criteria.map(
                 (c) =>
                   p.scores.find(

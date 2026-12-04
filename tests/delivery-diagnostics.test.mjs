@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { providerHttpError, deliveryFailure, formatDeliveryFailure } from '../server/delivery-diagnostics.mjs';
 import { createResendTransport } from '../server/integrations/resend.mjs';
 import { createBrevoTransport } from '../server/integrations/brevo.mjs';
+import { validateMailDestination } from '../server/email-origin.mjs';
 import { accessSecret, sealVerificationCode, createDeliveryWorker } from '../server/delivery-secrets.mjs';
 const cases = [[401,'AUTHENTICATION'],[403,'FORBIDDEN'],[400,'INVALID_REQUEST'],[422,'INVALID_REQUEST'],[429,'RATE_LIMIT'],[503,'PROVIDER_UNAVAILABLE'],[409,'PROVIDER_REJECTED'],[undefined,'PROVIDER_REJECTED'],['403','PROVIDER_REJECTED']];
 for (const [status,reason] of cases) test('HTTP '+status+' maps to '+reason,()=>{
@@ -12,6 +13,16 @@ for (const [status,reason] of cases) test('HTTP '+status+' maps to '+reason,()=>
   assert.equal(error.message,'DELIVERY_FAILED');
   assert.match(formatDeliveryFailure(error), new RegExp('^DELIVERY_FAILED '+reason+' \\| '));
 });
+test('local recipient policy failure reports the configuration block without exposing the recipient',()=>{
+  let blocked;
+  try { validateMailDestination('http://localhost:3000/#acesso', 'private@example.org', {}); }
+  catch (error) { blocked = error; }
+  assert.ok(blocked);
+  const failure = deliveryFailure(blocked, 'transport');
+  assert.match(formatDeliveryFailure(failure), /^DELIVERY_FAILED LOCAL_RECIPIENT_BLOCKED /);
+  assert.doesNotMatch(formatDeliveryFailure(failure), /private@example.org/);
+});
+
 test('safe diagnostics do not echo arbitrary error details',()=>{
   const error=deliveryFailure(Error('private-token user@example.com 12345678'),'transport');
   assert.equal(formatDeliveryFailure(error),'DELIVERY_FAILED UNKNOWN | Falha de entrega sem categoria identificada.');

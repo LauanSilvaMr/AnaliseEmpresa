@@ -150,7 +150,7 @@ export function publishedCompanyRanking(source) {
   }
   const rows = [];
   for (const evaluations of groups.values()) {
-    const ordered = [...evaluations].sort((a,b) => stamp(b.created_at)-stamp(a.created_at) || tie(b,a));
+    const ordered = [...evaluations].sort((a,b) => compareTime(b.created_at,a.created_at) || tie(b,a));
     const latest = ordered[0];
     const releases = ordered.filter(eligibleRelease).sort((a,b) => releaseOrder(b,a));
     const published = releases[0];

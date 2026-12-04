@@ -8,6 +8,17 @@ const base = {
   DB_HOST: 'db.example.invalid', DB_NAME: 'adtis', DB_WORKER_PASSWORD: 'synthetic-password',
 };
 
+test('local origin requires authorized recipients before reporting email configured', () => {
+  const local = {...base, APP_ORIGIN: 'http://localhost:3000'};
+  const missing = inspectEmailConfiguration(local);
+  assert.equal(missing.status, 'CONFIG_INCOMPLETE');
+  assert.ok(missing.application.missing.includes('EMAIL_LOCAL_RECIPIENTS'));
+  const invalid = inspectEmailConfiguration({...local, EMAIL_LOCAL_RECIPIENTS: 'not-an-email'});
+  assert.equal(invalid.status, 'CONFIG_INVALID');
+  assert.ok(invalid.application.invalid.includes('EMAIL_LOCAL_RECIPIENTS'));
+  assert.equal(inspectEmailConfiguration({...local, EMAIL_LOCAL_RECIPIENTS: 'one@example.org, two@example.org'}).status, 'CONFIGURED');
+});
+
 test('absence is distinct from incomplete and invalid configuration', () => {
   assert.equal(inspectEmailConfiguration({}).status, 'NOT_CONFIGURED');
   assert.equal(inspectEmailConfiguration({EMAIL_PROVIDER: 'resend'}).status, 'CONFIG_INCOMPLETE');

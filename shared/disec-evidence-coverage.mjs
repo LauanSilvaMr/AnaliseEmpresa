@@ -21,6 +21,7 @@ export function evidenceCoverage(payload,method) {
   if(!values.has(s?.value))missing.push('score');
   if(!present(s?.justification))missing.push('justification');
   if(!present(s?.evidence))missing.push('evidence');
+  if(Array.isArray(payload.evidenceValidations)&&payload.evidenceValidations.some(v=>v.criterionId===c.id&&v.state==='CONTESTED'))missing.push('contestedEvidence');
   g.total++;if(c.required)g.required++;
   if(missing.length)gaps.push({id:c.id,pillar:c.pillar,required:c.required,missing});
   else{g.complete++;if(c.required)g.requiredComplete++;}

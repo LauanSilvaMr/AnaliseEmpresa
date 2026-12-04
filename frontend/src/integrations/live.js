@@ -441,7 +441,7 @@ function showRegistrationNextSteps(created,draft){
   if(action==='close'){region.hidden=true;region.replaceChildren();return;}
   if(action==='invite'&&can('invitation.create'))identityForm(null,{startupId,name:draft.nome,contact:draft.contato,email:draft.email});
   if(action==='document'&&can('document.request')&&can('document.read'))openAnalysisRecordAction(analysis,'documentRequest');
-  if(action==='assign'&&can('role.grant'))analysisAssign({realId:startupId,analysisId:analysis.id,n:draft.nome,assignedTo:session.actor?.id});
+  if(action==='assign'&&can('role.grant'))analysisAssign({realId:startupId,analysisId:analysis.id,revision:analysis.revision,n:draft.nome,assignedTo:session.actor?.id});
  };
  region.hidden=false;
 }
@@ -486,20 +486,23 @@ function analysisProjection(s,i){
  const analysisState=s.currentAnalysisState||s.evaluationStatus||null;
  const pub=s.publicationStatus==='PUBLISHED'||(!s.publicationStatus&&s.disecPublished?.currentAnalysis===true);
  const progress=pub?3:({EM_TRIAGEM:0,EM_AUDITORIA:1,EM_REVISAO:2,CONCLUIDA:2,PUBLICADA:3})[analysisState]??0;
- const score=pub&&isPublished(s)?s.disecPublished.result.final:null;
+ const score=isPublished(s)?s.disecPublished.result.final:null;
  const assignedTo=s.assignedTo||null;
- return {id:i,realId:s.id,analysisId:s.analysisId||null,analysisState,assignedTo,
+ return {id:i,realId:s.id,analysisId:s.analysisId||null,analysisState,assignedTo,revision:s.revision,
   publicationStatus:s.publicationStatus||'NOT_PUBLISHED',currentEvaluationId:s.currentEvaluationId||null,
-  n:s.name,s:s.sector||'Não informado',k:progress,o:assignedTo?'u:'+assignedTo:'',ownerName:s.assignedName||(s.responsibleId===assignedTo?s.responsible:null)||assignedTo||'',evaluationLabel:s.evaluationLabel||'',
+  n:s.name,s:s.sector||'Não informado',k:progress,o:assignedTo?'u:'+assignedTo:'',ownerName:s.assignedName||(s.responsibleId===assignedTo?s.responsible:null)||assignedTo||'',evaluationLabel:s.evaluationLabel||'',nextAction:s.nextAction||'',
   dt:date(s.date)||date(s.created_at)||'',f:[progress>0?1:0,progress>1?1:0,progress>2?1:0],
   lib:analysisState==='EM_AUDITORIA'||analysisState==='EM_REVISAO'||analysisState==='CONCLUIDA',nota:score,
   dados:{cidade:s.city||'',contato:'',email:'',cnpj:''},_real:true};
 }
-function applyAnalyses(companies,actor){
+async function applyAnalyses(companies,actor){
  if(typeof window.Analises?.atualizarEmpresasReais!=='function')throw Error('Central de Análises não disponibilizou o adaptador de dados reais.');
  const owners={},entries=companies.map((s,i)=>analysisProjection(s,i));
  for(const e of entries)if(e.o)owners[e.o]=[e.ownerName,'#14574b'];
  window.Analises.atualizarEmpresasReais(entries,owners);
+ const panorama=await import('../panels/analises/analysis-panorama.js');
+ panorama.renderAnalysisPanorama(document.getElementById('adtis-analysis-panorama'),panorama.deriveAnalysisPanorama(companies));
+ document.getElementById('adtis-analysis-load-error')?.remove();
  const caps=list(session?.capabilities),can=a=>caps.some(c=>c.action===a);
  const role=can('superadmin.manage')?'sa':can('role.grant')?'admin':can('evaluation.disec.edit')?'analista':'leitor';
  const rights=[...(can('evaluation.read')?['ver_analitico']:[]),...(can('role.grant')?['direcionar']:[])];
@@ -521,7 +524,7 @@ function analysisOperations(company,history,snapshot){
   }else if(latest.evaluator===snapshot?.actor?.id){out.push('save','complete');}
  }
  if(same&&latest.completed_at&&latest.result?.complete===true){
-  if(!latest.approved_at&&can('evaluation.approve'))out.push('approve');
+  if(!latest.approved_at&&latest.evaluator!==snapshot?.actor?.id&&can('evaluation.approve'))out.push('approve');
   if(latest.approved_at&&company.publicationStatus!=='PUBLISHED'&&can('evaluation.publish'))out.push('publish');
  }
  return out;
@@ -566,14 +569,14 @@ async function analysisAssign(company){
  if(!company?.analysisId||!analysisCan(session,'role.grant',company.realId)){window.alert('Atribuição não autorizada para esta empresa.');return;}
  try{
   const data=await request('/api/workflow/startups/'+encodeURIComponent(company.realId)+'/people');
-  const people=list(data.items);
+  const people=list(data.items).filter(person=>person.canEvaluate===true);
   identityDialog('Direcionar análise · '+company.n,
    identityField('Responsável',identitySelect('userId',identityOption('','Selecione')+people.map(u=>identityOption(u.id,u.name,u.id===company.assignedTo)).join('')))+
    identityField('Justificativa',analysisText('reason'))+identityPassword(),async values=>{
     const id=values.get('userId'),reason=String(values.get('reason')||'').trim();
     if(!people.some(p=>p.id===id)||reason.length<10)throw Error('Selecione o responsável e informe uma justificativa de pelo menos 10 caracteres.');
     await identityReauth(values.get('password'));
-    await request('/api/identity/analyses/'+encodeURIComponent(company.analysisId)+'/assign',{method:'POST',body:{userId:id,reason}});
+    await request('/api/identity/analyses/'+encodeURIComponent(company.analysisId)+'/assign',{method:'POST',body:{userId:id,reason,revision:company.revision}});
     window.alert('Responsável registrado no servidor.');
    });
  }catch(e){window.alert(e.message);}
@@ -599,11 +602,26 @@ function childEvidenceHtml(sources){
    '<ol>'+answers+'</ol></details>';
  }).join('');
 }
+function evidenceValidationRows(row){
+ return list(row.evidenceSources).flatMap(source=>{
+  const saved=list(row.payload?.evidenceValidations).filter(v=>v.sourceRef===source.sourceRef);
+  return (saved.length?saved:[{}]).map(validation=>({source,...validation}));
+ });
+}
+function evidenceValidationEditor(row,method){
+ const rows=evidenceValidationRows(row);
+ if(!rows.length)return '<p>Sem fontes versionadas vinculadas a esta avaliação. As referências manuais devem ser justificadas.</p>';
+ return '<details><summary>Validar fontes originais e registrar complementos ('+rows.length+')</summary><p>As respostas originais são imutáveis. Registre abaixo o que foi confirmado, contestado ou complementado na entrevista.</p>'+rows.map((v,i)=>
+  '<section style="border-top:1px solid #dce7e1;padding:12px 0;min-width:0"><strong style="overflow-wrap:anywhere">'+esc(v.source.type)+' · '+esc(v.source.sourceRef)+'</strong><details><summary>Ver evidência original preservada</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(JSON.stringify(v.source.data,null,2))+'</pre></details>'+
+  identityField('Critério vinculado',identitySelect('validationCriterion:'+i,identityOption('','Selecione')+method.criteria.map(c=>identityOption(c.id,c.name||c.id,c.id===v.criterionId)).join('')))+
+  identityField('Estado de validação',identitySelect('validationState:'+i,identityOption('','Pendente',!v.state)+[['CONFIRMED','Confirmado'],['CONTESTED','Contestado'],['COMPLEMENTED','Complementado']].map(([k,l])=>identityOption(k,l,k===v.state)).join('')))+
+  identityField('Justificativa ou complemento',analysisText('validationNotes:'+i,v.notes||''))+'</section>').join('')+'</details>';
+}
 async function openDisecEditor(company,row,childEvidence){
  const method=row.method,p=row.payload||{},scores=list(p.scores);
  if(!method?.criteria?.length){window.alert('Metodologia versionada não disponível.');return;}
  const html='<p>Metodologia v'+esc(row.method_version)+' · revisão '+esc(row.revision)+'. Sem nota não significa zero.</p>'+
- childEvidenceHtml(childEvidence)+
+ evidenceValidationEditor(row,method)+
  method.criteria.map(c=>{
   const r=scores.find(x=>x.id===c.id)||{};
   return '<section style="border:1px solid #e1eae6;border-radius:9px;padding:12px;display:grid;gap:8px"><strong>'+esc(c.name||c.id)+'</strong><small>'+esc(c.guidance||'')+'</small>'+
@@ -624,6 +642,10 @@ async function openDisecEditor(company,row,childEvidence){
   const action=values.get('action');
   if(!['save','complete'].includes(action))throw Error('Operação inválida.');
   const payload=disecPayload(method,values);
+  payload.evidenceValidations=evidenceValidationRows(row).flatMap((v,i)=>{
+   const state=String(values.get('validationState:'+i)||'');
+   return state?[{criterionId:String(values.get('validationCriterion:'+i)||''),sourceRef:v.source.sourceRef,state,notes:String(values.get('validationNotes:'+i)||'')}]:[];
+  });
   await request(analysisPath(company.analysisId),{method:'POST',body:{action,id:row.id,revision:row.revision,payload}});
   window.alert(action==='save'?'Rascunho salvo no PostgreSQL.':'Avaliação concluída; a aprovação administrativa é uma operação separada.');
  },'Salvar no servidor');
@@ -727,14 +749,15 @@ async function openAnalysisReal(company){
   const options=ops.filter(x=>x!=='complete').map(x=>identityOption(x,labels[x])).join('')+revOps.map(x=>identityOption(x.key,x.label)).join('')+recordOps.map(x=>identityOption(x,({comment:'Registrar comentário interno',flag:'Registrar alerta',resolveFlag:'Resolver alerta',documentRequest:'Solicitar informação ou documento'})[x])).join('');
   const html='<p><strong>'+esc(company.n)+'</strong> · '+esc(disecStates[company.analysisState]||company.analysisState||'Sem estado')+'</p>'+
    '<p>Responsável: '+esc(company.ownerName||'Não informado')+'</p>'+
-   childEvidenceHtml(history.childEvidence)+
+   '<h3>Captação e entrevista vinculadas</h3>'+list(history.captureSubmissions).map(c=>'<p>Submissão '+esc(c.id)+' · revisão '+esc(c.revision)+' · '+esc(c.stage)+' · Entrevista: '+(c.interview_completed?'Concluída':'Pendente')+'</p>').join('')+
+   (list(history.captureSubmissions).length?'<button type="button" class="btn" data-open-linked-capture>Abrir captação e entrevista</button>':'')+
    (rows.map(r=>'<section style="border:1px solid #e1eae6;border-radius:9px;padding:10px"><strong>DISEC v'+esc(r.method_version)+'</strong> · '+esc(disecHistorySummary(r).state)+
     '<p style="margin:5px 0">Avaliador: '+esc(r.evaluator_name||'Não informado')+' · Nota: '+esc(disecHistorySummary(r).score)+(r.result?.complete===false?' · Pendências obrigatórias: '+esc(disecHistorySummary(r).pending):'')+'</p><small>'+esc(date(r.created_at))+' · revisão '+esc(r.revision)+'</small>'+
-    disecCoverageHtml(r)+'<details><summary>Critérios e evidências registrados</summary>'+list(r.payload?.scores).map(sc=>'<p style="overflow-wrap:anywhere"><b>'+esc(list(r.method?.criteria).find(c=>c.id===sc.id)?.name||sc.id)+'</b> · '+esc(sc.value??'Pendente')+'<br>'+esc(sc.justification||'')+'<br>'+esc(sc.evidence||'')+list(sc.answers).map(a=>'<br><small>'+esc(list(list(r.method?.criteria).find(c=>c.id===sc.id)?.questions).find(q=>q.id===a.id)?.text||a.id)+': '+esc(a.text)+'</small>').join('')+'</p>').join('')+'</details></section>').join('')||'<p>Nenhuma avaliação DISEC registrada.</p>')+
+    '<p>Trilha DISEC: '+esc(r.result?.route||'Pendente')+' · Maturidade: '+esc(r.result?.notes?.maturity??'Pendente')+' · Alinhamento: '+esc(r.result?.notes?.alignment??'Pendente')+' · Prontidão: '+esc(r.result?.notes?.readiness??'Pendente')+'</p>'+disecCoverageHtml(r)+'<details><summary>Critérios e evidências registrados</summary>'+list(r.payload?.scores).map(sc=>'<p style="overflow-wrap:anywhere"><b>'+esc(list(r.method?.criteria).find(c=>c.id===sc.id)?.name||sc.id)+'</b> · '+esc(sc.value??'Pendente')+'<br>'+esc(sc.justification||'')+'<br>'+esc(sc.evidence||'')+'<br>Validação: '+esc(list(r.payload?.evidenceValidations).filter(v=>v.criterionId===sc.id).map(v=>({CONFIRMED:'Confirmado',CONTESTED:'Contestado',COMPLEMENTED:'Complementado'})[v.state]+' · '+v.sourceRef+(v.notes?' · '+v.notes:'')).join('; ')||'Pendente')+list(sc.answers).map(a=>'<br><small>'+esc(list(list(r.method?.criteria).find(c=>c.id===sc.id)?.questions).find(q=>q.id===a.id)?.text||a.id)+': '+esc(a.text)+'</small>').join('')+'</p>').join('')+'</details></section>').join('')||'<p>Nenhuma avaliação DISEC registrada.</p>')+
    (record?'<h3>Comentários internos</h3>'+(list(record.comments).map(c=>'<p style="overflow-wrap:anywhere"><strong>'+esc(c.actor_name||'Equipe')+'</strong> · '+esc(date(c.created_at))+'<br>'+esc(c.body)+'</p>').join('')||'<p>Nenhum comentário.</p>')+'<h3>Alertas da análise</h3>'+(list(record.flags).map(f=>'<p style="overflow-wrap:anywhere"><strong>'+esc(f.title)+'</strong> · '+esc(f.severity)+' · '+(f.resolved?'Resolvido':'Aberto')+(f.resolution?'<br>'+esc(f.resolution):'')+'</p>').join('')||'<p>Nenhum alerta registrado.</p>'):'')+
    (revisionData?'<h3>Histórico de reavaliações</h3>'+(list(revisionData.items).map(r=>'<p style="overflow-wrap:anywhere"><strong>'+esc(({REQUESTED:'Solicitada',AUTHORIZED:'Autorizada',REJECTED:'Recusada',COMPLETED:'Encerrada'})[r.state]||r.state)+'</strong> · '+esc(date(r.created_at))+'<br>'+esc(r.reason||'')+'</p>').join('')||'<p>Nenhuma solicitação registrada.</p>'):'')+
    (options?identityField('Operação disponível',identitySelect('operation',options)):'<p>Nenhuma alteração disponível para seu perfil ou estado da análise.</p>');
-  identityDialog('Central de Análises · '+company.n,html,async values=>{
+  const analysisDialog=identityDialog('Central de Análises · '+company.n,html,async values=>{
    const op=values.get('operation');
    if(!options)return false;
    const revOp=revOps.find(x=>x.key===op);
@@ -761,6 +784,7 @@ async function openAnalysisReal(company){
     }),100);
    return false;
   },options?'Continuar':'Fechar');
+  const captureButton=analysisDialog.querySelector('[data-open-linked-capture]');if(captureButton)captureButton.onclick=()=>{analysisDialog.close();openCaptureCenter();};
  }catch(e){window.alert(e.message);}
 }
 window.adtisCanAssignAnalysis=e=>analysisCan(session,'role.grant',e.realId);
@@ -2934,7 +2958,7 @@ async function start(reload){
   },70);
   if(root&&canOpenPage(s,'overview'))applyOverview(companies,met,rank?.items);
   else if(section==='analyses'){
-   applyAnalyses(companies,s.actor);
+   await applyAnalyses(companies,s.actor);
    const target=companyFromHash(companies,location.hash);
    if(target?.analysisId&&analysisCan(s,'evaluation.read',target.id)&&analysisRouteOpened!==target.id){
     analysisRouteOpened=target.id;
@@ -2978,9 +3002,10 @@ async function start(reload){
    mountAccountControl();
   }
   clearVeil();
-  if(!companies.length && !root && section!=='people' && section!=='ranking')emptyReal('Nenhuma empresa cadastrada neste ambiente.');
+  if(!companies.length && !root && section!=='people' && section!=='ranking' && section!=='analyses')emptyReal('Nenhuma empresa cadastrada neste ambiente.');
   blockSyntheticWrites();
   window.ADTIS_BRIDGE_STATUS='ready';
+  connectAnalysisStream();
  } catch(e){
   if(leaving)return;
   if(e.status===401&&session){reloadAuthorization();return;}
@@ -2998,9 +3023,28 @@ async function start(reload){
    window.ADTIS_BRIDGE_STATUS='preview';window.dispatchEvent(new Event('adtis:admin-access'));
    label('Prévia visual · dados demonstrativos');
   } else {
+   if(section==='analyses'){
+    const panorama=document.getElementById('adtis-analysis-panorama');if(panorama)panorama.hidden=true;
+   }
    veil('Dados reais indisponíveis',e.message||'Falha na conexão. Nenhum dado fictício será usado como substituto.',false);
+   const host=document.getElementById('adtis-live-veil')?.firstElementChild;
+   if(host){
+    const failure=document.createElement('div');failure.id='adtis-analysis-load-error';
+    const retry=document.createElement('button');retry.type='button';retry.className='btn';retry.dataset.analysisRefresh='';retry.textContent='Atualizar dados';retry.onclick=()=>start(true);failure.append(retry);host.append(failure);
+   }
   }
  } finally {loading=false;if(refreshPending){refreshPending=false;setTimeout(()=>start(true),0);}}
+}
+let analysisStream=null,analysisStreamTimer=null;
+function connectAnalysisStream(){
+ if(analysisStream||!standalone||!['analyses','ranking','portfolio'].includes(section)||typeof EventSource!=='function')return;
+ const slot=selectedAccountSlot(),suffix=slot?'?account='+encodeURIComponent(slot):'';
+ analysisStream=new EventSource('/api/events/stream'+suffix);
+ const refresh=()=>{if(analysisStreamTimer===null)analysisStreamTimer=setTimeout(()=>{analysisStreamTimer=null;if(!leaving&&live)start(true);},250);};
+ let connected=false;
+ analysisStream.addEventListener('connected',()=>{if(connected)refresh();connected=true;});
+ analysisStream.addEventListener('domain_invalidation',event=>{try{const d=JSON.parse(event.data);if(list(d.domains).some(x=>['analyses','ranking','portfolio','overview'].includes(x)))refresh();}catch{}});
+ window.addEventListener('pagehide',()=>{analysisStream?.close();analysisStream=null;clearTimeout(analysisStreamTimer);},{once:true});
 }
 window.addEventListener?.('adtis:authorization-changed',reloadAuthorization);
 if(standalone)document.addEventListener('visibilitychange',()=>{

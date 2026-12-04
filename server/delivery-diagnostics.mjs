@@ -15,6 +15,7 @@ const descriptions = Object.freeze({
   SETTLEMENT: 'Falha ao registrar o aceite no banco; verifique a fila antes de reenviar.',
   LEASE_RELEASE: 'Falha ao liberar o lease; a fila exige revisão operacional.',
   UNKNOWN: 'Falha de entrega sem categoria identificada.',
+  LOCAL_RECIPIENT_BLOCKED: 'Destinatario local nao autorizado: configure EMAIL_LOCAL_RECIPIENTS no ambiente do worker.',
 });
 function tagged(message, reason, diagnostic) {
   const error = Error(message);
@@ -50,9 +51,11 @@ export function deliveryFailure(error, stage) {
       RESEND_RESPONSE_INVALID: 'INVALID_RESPONSE', BREVO_RESPONSE_INVALID: 'INVALID_RESPONSE', SMTP_RESPONSE_LIMIT: 'INVALID_RESPONSE',
       SMTP_REJECTED: 'SMTP_REJECTED', SMTP_GREETING_REJECTED: 'SMTP_REJECTED',
       INVALID_VERIFICATION_EMAIL: 'MESSAGE_PREPARATION',
+      LOCAL_MAIL_RECIPIENT_NOT_AUTHORIZED: 'LOCAL_RECIPIENT_BLOCKED',
     })[error?.message] || 'UNKNOWN';
   }
   const defaults={category:({MESSAGE_PREPARATION:'DECRYPTION',SETTLEMENT:'PERSISTENCE',LEASE_RELEASE:'LEASE_RELEASE'})[reason]||reason,retryable:!['MESSAGE_PREPARATION','SMTP_REJECTED','UNKNOWN'].includes(reason),acceptanceUncertain:['SETTLEMENT','NETWORK','INVALID_RESPONSE'].includes(reason),retryAfterSeconds:0};
+  if (reason === 'LOCAL_RECIPIENT_BLOCKED') Object.assign(defaults, {category:'UNKNOWN', retryable:false, acceptanceUncertain:false});
   return tagged('DELIVERY_FAILED', Object.hasOwn(descriptions, reason) ? reason : 'UNKNOWN', stage==='transport' && diagnostics.has(error) ? diagnostics.get(error) : defaults);
 }
 export function formatDeliveryFailure(error) {

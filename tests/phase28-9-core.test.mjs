@@ -99,3 +99,15 @@ test("publication positions preserve PostgreSQL timestamps within a millisecond"
   ];
   assert.deepEqual(publishedPositionHistory(source,"a").map(row=>row.position),[2,1]);
 });
+
+test('current evaluation retains PostgreSQL microsecond creation order',()=>{
+ const source=[published('a','official',70),
+  record('a','z-earlier',80,{created_at:'2026-02-01T00:00:00.123001Z'}),
+  record('a','a-later',90,{created_at:'2026-02-01T00:00:00.123999Z',in_review:true})];
+ for(const input of [source,[...source].reverse()]){
+  const row=publishedCompanyRanking(input)[0];
+  assert.equal(row.evaluationId,'official');
+  assert.equal(row.currentEvaluationId,'a-later');
+  assert.equal(row.currentEvaluationStatus,'IN_REVIEW');
+ }
+});

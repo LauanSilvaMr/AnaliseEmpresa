@@ -40,7 +40,7 @@ try{
   assert.deepEqual(Object.keys(payload.template.variables).sort(),['CODE','LOGO_URL']);
   assert.equal(evidence.outboundRequests,0);
   mkdirSync('.local/authorized-registration',{recursive:true});
-  const lock=createHash('sha256').update('2026-12-03:'+recipient).digest('hex');
+  const lock=createHash('sha256').update(new Date().toISOString().slice(0,10)+':'+recipient).digest('hex');
   closeSync(openSync('.local/authorized-registration/'+lock+'.lock','wx',0o600));
   evidence.outboundRequests++;
   const response=await fetch(url,options);

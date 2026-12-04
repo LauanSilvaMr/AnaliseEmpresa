@@ -365,7 +365,7 @@ export function calculateAssessment(input, method) {
     .filter((c) => {
       const s = scores.find((s) => s.id === c.id);
       return (
-        !s || s.value === null || !s.justification.trim() || !s.evidence.trim() || (c.questions || []).some(q=>q.required && !(s.answers || []).some(a=>a.id===q.id && a.text.trim()))
+        (input.evidenceValidations || []).some(v=>v.criterionId===c.id && v.state==='CONTESTED') || !s || s.value === null || !s.justification.trim() || !s.evidence.trim() || (c.questions || []).some(q=>q.required && !(s.answers || []).some(a=>a.id===q.id && a.text.trim()))
       );
     })
     .map((c) => c.id);

@@ -2130,7 +2130,7 @@ try {
       cookie:rootCookie,method:"POST",body:{password:"Synthetic-only-password-12345"},expected:200,
     });
     await req("/identity"+analysis+"/assign",{
-      cookie:rootCookie,method:"POST",body:{userId:analyst.id,reason:"Distribuição autorizada da análise manual"},expected:200,
+      cookie:rootCookie,method:"POST",body:{userId:analyst.id,reason:"Distribuição autorizada da análise manual",revision:(await req(analysis,{cookie:rootCookie,expected:200})).json.revision},expected:200,
     });
     const triage=(await req(analysis,{cookie:analyst.cookie,expected:200})).json;
     await req(analysis+"/transition",{
