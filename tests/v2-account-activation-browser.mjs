@@ -104,7 +104,7 @@ try {
   let code=(await article.locator("[data-verification-code]").textContent()).trim();assert.equal(/^\d{8}$/.test(code),true);
   let url=await article.getByRole("link",{name:"Abrir convite ou recuperação"}).getAttribute("href");assert.equal(new URL(url).origin,origin);
   await admin.getByText(email,{exact:false}).first().waitFor();
-  await until(async()=>{const data=await call(admin,"/identity/invitations");return data.json.items.find(i=>i.login===email)?.deliveryState==="DELIVERED";});
+  await until(async()=>{const data=await call(admin,"/identity/invitations");return data.json.items.find(i=>i.login===email)?.deliveryState==="ACCEPTED";});
   if(index===0){
     stage="resend-control";
     const previous=url;

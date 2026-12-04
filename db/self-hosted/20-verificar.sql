@@ -1,9 +1,6 @@
 
 \set ON_ERROR_STOP on
-\if :{?adtis_install_through}
-\else
-\set adtis_install_through 39
-\endif
+\ir alvo-migracoes.sql
 
 DO $$
 DECLARE

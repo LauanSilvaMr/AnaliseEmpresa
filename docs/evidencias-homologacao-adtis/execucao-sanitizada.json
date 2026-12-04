@@ -1,0 +1,900 @@
+{
+  "base": "626338569ed22192a13de751eeb58743423b9089",
+  "npm test": {
+    "aprovados": 176,
+    "falhas": 0
+  },
+  "npm run build": {
+    "páginas": 8,
+    "scripts": 49
+  },
+  "suítes_descartáveis": {
+    "npm run test:registration:isolated": {
+      "etapas": [
+        {
+          "entry": "scripts/build.mjs",
+          "result": "PASS"
+        },
+        {
+          "entry": "tests/v2-bootstrap.mjs",
+          "result": "PASS"
+        },
+        {
+          "entry": "tests/v2-registration-sessions.mjs",
+          "result": "PASS"
+        }
+      ],
+      "verificações": [
+        "REGISTRATION_VISIBLE_TO_SUPERADMIN_BEFORE_EMAIL_VERIFICATION",
+        "VERIFIED_REGISTRATION_REQUIRES_REVIEW_AND_APPROVAL_GRANTS_NO_PERMISSIONS",
+        "REGISTRATION_AND_LOGIN_DATA_DENIED_TO_UNAUTHORIZED_ACCOUNT",
+        "REGISTRATION_NOTIFICATION_ACCESS_RECHECKED_AFTER_SUPERADMIN_REVOCATION",
+        "REAL_SQL_MULTI_ACCOUNT_LOGIN_LOGOUT_AND_LEGACY_SESSION_ISOLATION",
+        "ADMINISTRATIVE_LOGIN_METADATA_CONTAINS_NO_PASSWORD_OR_SESSION_SECRET",
+        "ASSISTED_RECOVERY_OWNER_ONLY_ONE_USE_IDEMPOTENCY_AND_LSNADMIN_PROTECTION",
+        "BROWSER_TWO_TABS_RELOAD_AND_LOGOUT_PRESERVE_OTHER_ACCOUNT",
+        "BROWSER_SWITCH_SHARED_SESSION_THEN_ADD_ACCOUNT_ALLOCATES_NEW_SLOT",
+        "BROWSER_AUTHORITY_NARROWING_CLEARS_CACHED_ACCOUNT_AND_LOGIN_DATA",
+        "BROWSER_MULTIPLE_CONTEXTS_KEEP_SERVER_SELECTED_ENVIRONMENT_AND_ISOLATED_ADMIN_TAB",
+        "BROWSER_REGISTRATION_EMAIL_VERIFICATION_REVIEW_AND_APPROVAL_AT_THREE_WIDTHS",
+        "REJECTED_SELF_REGISTRATION_CANNOT_LOGIN"
+      ],
+      "contêiner_removido": true,
+      "rede": "none",
+      "volumes_persistentes": [],
+      "portas_publicadas": {}
+    },
+    "npm run test:access:isolated": {
+      "etapas": [
+        {
+          "entry": "scripts/build.mjs",
+          "result": "PASS"
+        },
+        {
+          "entry": "tests/v2-bootstrap.mjs",
+          "result": "PASS"
+        },
+        {
+          "entry": "tests/v2-access-experience.mjs",
+          "result": "PASS"
+        }
+      ],
+      "verificações": [
+        "LOGIN_AND_RECOVERY_START_WITHOUT_PROTECTED_ACCOUNT_PREFILL",
+        "WRONG_LOGIN_SINGLE_REQUEST_CLEARS_PASSWORD_AND_EXPLAINS_SAFE_NEXT_STEPS",
+        "DEFERRED_SHELL_RENDERER_KEEPS_PROTECTED_NAVIGATION_GATED",
+        "INVITATION_ONLY_ADMIN_LOADS_ALLOWED_MODULE_WITHOUT_ACCOUNT_READ",
+        "LOGOUT_REJECTS_LATE_REAUTH_SESSION_RESPONSE_AND_CLEARS_PRIVATE_SCREEN",
+        "LIVE_REVOCATION_REMOVES_OPEN_ADMINISTRATIVE_MODULE",
+        "STARTUP_ONLY_ANALYST_HAS_CORRECT_ROLE_AND_NO_UNGRANTED_MODULES"
+      ],
+      "contêiner_removido": true,
+      "rede": "none",
+      "volumes_persistentes": [],
+      "portas_publicadas": {}
+    },
+    "npm run test:ui:isolated": {
+      "etapas": [
+        {
+          "entry": "scripts/build.mjs",
+          "result": "PASS"
+        },
+        {
+          "entry": "tests/v2-bootstrap.mjs",
+          "result": "PASS"
+        },
+        {
+          "entry": "tests/v2-approved-ui-integration.mjs",
+          "result": "PASS"
+        },
+        {
+          "entry": "tests/v2-approved-ui-browser.mjs",
+          "result": "PASS"
+        },
+        {
+          "entry": "tests/v2-backup-recovery.mjs",
+          "result": "PASS"
+        }
+      ],
+      "verificações": [
+        "UI_PAGE / Visão Geral",
+        "UI_PAGE /pages/analises.html Central de Análise",
+        "UI_PAGE /pages/gestao-pessoas.html Gestão de Pessoas",
+        "UI_PAGE /pages/ranking-geral.html Ranking Geral",
+        "UI_PAGE /pages/acompanhamento-360.html Acompanhamento",
+        "UI_API: authenticated PostgreSQL startup, metric and ranking reads",
+        "BROWSER_LIVE /",
+        "BROWSER_LIVE /pages/analises.html",
+        "BROWSER_LIVE /pages/ranking-geral.html",
+        "BROWSER_LIVE /pages/gestao-pessoas.html",
+        "BROWSER_LIVE /pages/acompanhamento-360.html",
+        "BROWSER_ADMIN: simulation, reauthentication, new version, history retained",
+        "PROFILE_SCOPE: delegated account read, analyst company read and denied elevation",
+        "BROWSER_OPERATIONAL_AGENDA: scheduling, calendar day, cancellation persisted",
+        "INTELLIGENCE_SCOPE_CURSOR: isolated portfolio, authorized owners, concurrent insert and foreign cursor",
+        "INTELLIGENCE_RECORDS: metadata, needs, revision, replay, TRL evidence and viewports",
+        "BROWSER_OPPORTUNITY_MANAGEMENT: classification, priority, deadline, stage history, global metrics and filters",
+        "BROWSER_INTELLIGENCE_RELATIONSHIP: real engagement and opportunity linked to radar",
+        "BROWSER_INSTITUTIONAL_NAVIGATION: documents and intelligence with native dialog dismissal",
+        "BROWSER_ENTERPRISE_PROTECTED_ROUTES_LEGACY_AND_SELECTED_SLOT",
+        "BROWSER_INTERNAL_NOTES: separate records and no portal exposure",
+        "BROWSER_WORK_TASKS: creation, initial assignee and state transition persisted",
+        "BROWSER_BIDIRECTIONAL_CHAT: internal reply persists and reaches portal without reload",
+        "BROWSER_DOCUMENT_TASK: correction upload, submit and task completion",
+        "OPPORTUNITY_REFERENCES: institution, evidence, referral, replay, scope, optimistic revision and retained history",
+        "BROWSER_SHARED_DIRECTORY: creation, CSV download, applied filters and eight viewports",
+        "INTELLIGENCE_FILTERED_PORTFOLIO: global dimensions, record filters, no denominator and export parity",
+        "INTELLIGENCE_EXPORT: filtered CSV, private-field exclusion and formula defense",
+        "SHARED_PARTNERS: duplicate legal identity, shared links, analyst redaction, evidence-aware TRL and archival",
+        "INTELLIGENCE_EVIDENCE: validated TRL, formalized partner, restricted evidence, enterprise denial",
+        "DOCUMENT_RENEWAL: approval, validity, linked successor, duplicate and enterprise denial",
+        "PRIVATE_FILE_RECOVERY: synthetic object backup and restore, size, SHA-256, private modes and corruption detection",
+        "BROWSER_FIELD_DELEGATION: scoped grant, read and revoke",
+        "DEADLINE_WORKER: scoped high-priority alert, idempotency and read status",
+        "NOTIFICATION_PAGINATION: stable pages, new insert, foreign cursor denied and portal navigation",
+        "SEARCH_OPPORTUNITY_SCOPE: authorized titles, no private descriptions or direct table access",
+        "ONBOARDING_DECLARATIONS: real adapter, API, PostgreSQL and analysis reread",
+        "BROWSER_ANALYSIS_OPERATIONS: onboarding, comment, flag creation, resolution and external denial",
+        "BROWSER_INDIVIDUAL_REPORT: exact company filter and authenticated CEP validation",
+        "BROWSER_REPORTS: authorized filters, CSV, external denial",
+        "BROWSER_SEARCH: authorized company search and portfolio link",
+        "DOCUMENT_VIEWPORTS: eight synthetic portal captures and keyboard focus",
+        "DOCUMENT_PAGINATION: global filters, concurrent insert, internal and enterprise pages, no overlap, invalid inputs and responsive navigation",
+        "BROWSER_ENTERPRISE: context routing, company-scoped message, isolation, mobile",
+        "BROWSER_ACCESS: registration, encrypted queue, fragment, verification, pending approval, mobile",
+        "BACKUP_RESTORE: 14 tables, migration history, RLS, policies, security-definer metadata, constraints and indexes match; synthetic database only"
+      ],
+      "contêiner_removido": true,
+      "rede": "none",
+      "volumes_persistentes": [],
+      "portas_publicadas": {}
+    },
+    "npm run test:journey:isolated": {
+      "etapas": [
+        {
+          "entry": "scripts/build.mjs",
+          "result": "PASS"
+        },
+        {
+          "entry": "tests/v2-bootstrap.mjs",
+          "result": "PASS"
+        },
+        {
+          "entry": "tests/v2-complete-journey.mjs",
+          "result": "PASS"
+        }
+      ],
+      "verificações": [
+        "ACTIVATION_PHRASE_FLOW_SYNTHETIC",
+        "ACTIVATION_PHRASE_LOCKOUT",
+        "INVITATION_EXPIRATION_PHRASE_REPLACEMENT_REVOCATION_AND_SAFE_LIST",
+        "EMAIL_VERIFICATION_ONE_TIME_LIMITS_RESEND_AND_REVOCATION",
+        "ADMIN_INVITATION_DELEGATION_TEAMS_AND_SCOPE",
+        "ACCOUNT_PROVISIONING_ACTIVATION_EXPIRY_TEAM_AND_AUDIT",
+        "BROWSER_CAPTURE_TRIAGE: real transition persisted",
+        "BROWSER_CAPTURE_INTERVIEW: schedule and complete persisted",
+        "CAMPAIGN_PROSPECT_ASSIGNMENT_COMPLEMENT_INTERVIEW_DECISION_AND_ADMISSION",
+        "COLLABORATOR_INVITATION_TASK_PRIVATE_EVIDENCE_REVIEW_AND_REVOKED_SESSION",
+        "GOALS_MENTOR_SCHEDULING_CONFLICT_COMPLETION_AND_DASHBOARD",
+        "DISEC_EVALUATION_APPROVAL_PUBLICATION_AND_VERSIONED_REEVALUATION",
+        "SECURITY_CONCURRENT_MUTATIONS_SUSPENSION_RECOVERY_AND_DATABASE_GRANTS",
+        "BROWSER_ALL_FIVE_PROFILES_CONNECTED_PANELS_AND_RESPONSIVE_LAYOUT",
+        "PORTFOLIO_TRANSFER_PRESERVES_ASSESSMENTS_AND_REMOVES_OLD_ACCESS"
+      ],
+      "contêiner_removido": true,
+      "rede": "none",
+      "volumes_persistentes": [],
+      "portas_publicadas": {}
+    },
+    "npm run test:email:isolated": {
+      "etapas": [
+        {
+          "entry": "scripts/build.mjs",
+          "result": "PASS"
+        },
+        {
+          "entry": "tests/v2-bootstrap.mjs",
+          "result": "PASS"
+        },
+        {
+          "entry": "tests/v2-email-registration.mjs",
+          "result": "PASS"
+        }
+      ],
+      "verificações": [
+        "VERIFIED_REGISTRATION_HTTP_SQL: queued, encrypted code, wrong-code rejection, verified acceptance, pending admin approval"
+      ],
+      "contêiner_removido": true,
+      "rede": "none",
+      "volumes_persistentes": [],
+      "portas_publicadas": {}
+    },
+    "node scripts/test-v2-disposable.mjs --company-only": {
+      "etapas": [
+        {
+          "entry": "scripts/build.mjs",
+          "result": "PASS"
+        },
+        {
+          "entry": "tests/v2-bootstrap.mjs",
+          "result": "PASS"
+        },
+        {
+          "entry": "tests/v2-company-relationships.mjs",
+          "result": "PASS"
+        }
+      ],
+      "verificações": [
+        "COMPANY_RELATIONSHIP RLS_NO_DIRECT_TABLE_ACCESS",
+        "COMPANY_RELATIONSHIP INITIAL_STATE",
+        "COMPANY_RELATIONSHIP PERSISTED_MESSAGE_AND_IDEMPOTENCY",
+        "COMPANY_RELATIONSHIP OPPORTUNITY_LIFECYCLE_AND_HISTORY",
+        "COMPANY_RELATIONSHIP ENGAGEMENT_DERIVED_FROM_REAL_RECORDS",
+        "COMPANY_RELATIONSHIP COMPANY_PARTICIPANT_CAN_READ_AND_SEND_MESSAGES",
+        "COMPANY_RELATIONSHIP CROSS_COMPANY_AND_INTERNAL_ONLY_ACCESS_DENIED",
+        "COMPANY_RELATIONSHIP REVOKED_WRITE_AND_CACHED_REPLAY_DENIED"
+      ],
+      "contêiner_removido": true,
+      "rede": "none",
+      "volumes_persistentes": [],
+      "portas_publicadas": {}
+    }
+  },
+  "navegador": {
+    "base_login": {
+      "sessão": {
+        "path": "/",
+        "bridge": "login",
+        "portal": null,
+        "slot": "legacy",
+        "status": 401,
+        "activeContext": null,
+        "contexts": [],
+        "roles": [],
+        "actions": []
+      },
+      "http": [
+        {
+          "método": "GET",
+          "rota": "/",
+          "status": 200,
+          "ocorrências": 1
+        },
+        {
+          "método": "GET",
+          "rota": "/api/session",
+          "status": 401,
+          "ocorrências": 7
+        },
+        {
+          "método": "GET",
+          "rota": "/pages/acompanhamento-360.html",
+          "status": 200,
+          "ocorrências": 2
+        },
+        {
+          "método": "GET",
+          "rota": "/pages/analises.html",
+          "status": 200,
+          "ocorrências": 2
+        },
+        {
+          "método": "GET",
+          "rota": "/pages/gestao-pessoas.html",
+          "status": 200,
+          "ocorrências": 2
+        },
+        {
+          "método": "GET",
+          "rota": "/pages/ranking-geral.html",
+          "status": 200,
+          "ocorrências": 2
+        }
+      ],
+      "erros_javascript": [],
+      "eventos_console": {
+        "error": 63,
+        "verbose": 2
+      }
+    },
+    "base_rota_administrativa_com_sessão_empresarial": {
+      "sessão": {
+        "path": "/pages/gestao-pessoas.html",
+        "bridge": "error",
+        "portal": null,
+        "slot": "legacy",
+        "status": 200,
+        "activeContext": "ENTERPRISE",
+        "contexts": [
+          "ENTERPRISE"
+        ],
+        "roles": [
+          "GESTOR_STARTUP"
+        ],
+        "actions": [
+          "enterprise.collaborator.manage",
+          "enterprise.document.read",
+          "enterprise.document.write",
+          "enterprise.fields.read",
+          "enterprise.fields.write",
+          "enterprise.profile.read",
+          "enterprise.profile.write",
+          "enterprise.workflow.read",
+          "enterprise.workflow.write"
+        ]
+      },
+      "http": [
+        {
+          "método": "GET",
+          "rota": "/api/session",
+          "status": 200,
+          "ocorrências": 2
+        },
+        {
+          "método": "GET",
+          "rota": "/pages/gestao-pessoas.html",
+          "status": 200,
+          "ocorrências": 1
+        }
+      ],
+      "erros_javascript": [],
+      "eventos_console": {
+        "error": 23,
+        "verbose": 2
+      }
+    },
+    "login_sem_sessão": {
+      "sessão": {
+        "path": "/",
+        "bridge": "login",
+        "portal": null,
+        "slot": "legacy",
+        "status": 401,
+        "workspace": [
+          {
+            "view": "visao",
+            "selected": true,
+            "hidden": false,
+            "panelHidden": false
+          },
+          {
+            "view": "analises",
+            "selected": false,
+            "hidden": false,
+            "panelHidden": true
+          },
+          {
+            "view": "pessoas",
+            "selected": false,
+            "hidden": false,
+            "panelHidden": true
+          },
+          {
+            "view": "acompanhamento",
+            "selected": false,
+            "hidden": false,
+            "panelHidden": true
+          },
+          {
+            "view": "ranking",
+            "selected": false,
+            "hidden": false,
+            "panelHidden": true
+          }
+        ],
+        "activeContext": null,
+        "contexts": [],
+        "roles": [],
+        "actions": []
+      },
+      "http": [
+        {
+          "método": "GET",
+          "rota": "/",
+          "status": 200,
+          "ocorrências": 1
+        },
+        {
+          "método": "GET",
+          "rota": "/api/session",
+          "status": 401,
+          "ocorrências": 5
+        },
+        {
+          "método": "GET",
+          "rota": "/pages/acompanhamento-360.html",
+          "status": 200,
+          "ocorrências": 2
+        },
+        {
+          "método": "GET",
+          "rota": "/pages/analises.html",
+          "status": 200,
+          "ocorrências": 2
+        },
+        {
+          "método": "GET",
+          "rota": "/pages/gestao-pessoas.html",
+          "status": 200,
+          "ocorrências": 2
+        },
+        {
+          "método": "GET",
+          "rota": "/pages/ranking-geral.html",
+          "status": 200,
+          "ocorrências": 2
+        }
+      ],
+      "erros_javascript": [],
+      "eventos_console": {
+        "error": 61
+      }
+    },
+    "antes_da_revogação": {
+      "sessão": {
+        "path": "/",
+        "bridge": "ready",
+        "portal": null,
+        "slot": "selected",
+        "status": 200,
+        "workspace": [
+          {
+            "view": "visao",
+            "selected": false,
+            "hidden": false,
+            "panelHidden": true
+          },
+          {
+            "view": "analises",
+            "selected": false,
+            "hidden": false,
+            "panelHidden": true
+          },
+          {
+            "view": "pessoas",
+            "selected": true,
+            "hidden": false,
+            "panelHidden": false
+          },
+          {
+            "view": "acompanhamento",
+            "selected": false,
+            "hidden": false,
+            "panelHidden": true
+          },
+          {
+            "view": "ranking",
+            "selected": false,
+            "hidden": false,
+            "panelHidden": true
+          }
+        ],
+        "activeContext": "INTERNAL",
+        "contexts": [
+          "ENTERPRISE",
+          "INTERNAL"
+        ],
+        "roles": [
+          "SUPERADMIN",
+          "ADMIN_DELEGADO",
+          "GESTOR_STARTUP"
+        ],
+        "actions": [
+          "account.read",
+          "account.recovery.request",
+          "account.review",
+          "account.sessions.revoke",
+          "account.status",
+          "audit.export",
+          "audit.read",
+          "captacao.assign",
+          "captacao.decide",
+          "captacao.metrics",
+          "captacao.read",
+          "captacao.triage",
+          "criteria.manage",
+          "criteria.read",
+          "document.read",
+          "document.request",
+          "document.review",
+          "environment.read",
+          "evaluation.approve",
+          "evaluation.comment",
+          "evaluation.create",
+          "evaluation.disec.edit",
+          "evaluation.edit",
+          "evaluation.flag",
+          "evaluation.publish",
+          "evaluation.read",
+          "evaluation.reopen",
+          "evaluation.review",
+          "evaluation.submit_review",
+          "evaluation.triage",
+          "invitation.create",
+          "invitation.resend",
+          "invitation.revoke",
+          "membership.manage",
+          "methodology.manage",
+          "methodology.read",
+          "methodology.simulate",
+          "principal.manage",
+          "questionnaire.library",
+          "questionnaire.manage",
+          "questionnaire.publish",
+          "questionnaire.read",
+          "ranking.read",
+          "registry.lookup",
+          "reports.read",
+          "retention.archive",
+          "retention.delete",
+          "retention.purge",
+          "retention.read",
+          "retention.restore",
+          "role.grant",
+          "role.revoke",
+          "startup.analysis.create",
+          "startup.create",
+          "startup.profile.write",
+          "startup.read",
+          "superadmin.manage",
+          "team.manage",
+          "workflow.manage",
+          "workflow.read"
+        ]
+      },
+      "http": [
+        {
+          "método": "GET",
+          "rota": "/",
+          "status": 200,
+          "ocorrências": 4
+        },
+        {
+          "método": "GET",
+          "rota": "/api/identity/accounts",
+          "status": 200,
+          "ocorrências": 2
+        },
+        {
+          "método": "GET",
+          "rota": "/api/identity/registrations",
+          "status": 200,
+          "ocorrências": 2
+        },
+        {
+          "método": "GET",
+          "rota": "/api/portal",
+          "status": 200,
+          "ocorrências": 1
+        },
+        {
+          "método": "GET",
+          "rota": "/api/session",
+          "status": 200,
+          "ocorrências": 13
+        },
+        {
+          "método": "GET",
+          "rota": "/api/session",
+          "status": 401,
+          "ocorrências": 8
+        },
+        {
+          "método": "GET",
+          "rota": "/pages/acompanhamento-360.html",
+          "status": 200,
+          "ocorrências": 7
+        },
+        {
+          "método": "GET",
+          "rota": "/pages/analises.html",
+          "status": 200,
+          "ocorrências": 7
+        },
+        {
+          "método": "GET",
+          "rota": "/pages/gestao-pessoas.html",
+          "status": 200,
+          "ocorrências": 7
+        },
+        {
+          "método": "GET",
+          "rota": "/pages/portal-empresa.html",
+          "status": 200,
+          "ocorrências": 1
+        },
+        {
+          "método": "GET",
+          "rota": "/pages/ranking-geral.html",
+          "status": 200,
+          "ocorrências": 7
+        },
+        {
+          "método": "POST",
+          "rota": "/api/auth/login",
+          "status": 200,
+          "ocorrências": 1
+        },
+        {
+          "método": "POST",
+          "rota": "/api/identity/context",
+          "status": 200,
+          "ocorrências": 2
+        }
+      ],
+      "erros_javascript": [],
+      "eventos_console": {
+        "error": 193,
+        "verbose": 4
+      }
+    },
+    "depois_da_revogação": {
+      "sessão": {
+        "path": "/",
+        "bridge": "ready",
+        "portal": null,
+        "slot": "selected",
+        "status": 200,
+        "workspace": [
+          {
+            "view": "visao",
+            "selected": false,
+            "hidden": true,
+            "panelHidden": true
+          },
+          {
+            "view": "analises",
+            "selected": false,
+            "hidden": true,
+            "panelHidden": true
+          },
+          {
+            "view": "pessoas",
+            "selected": true,
+            "hidden": false,
+            "panelHidden": false
+          },
+          {
+            "view": "acompanhamento",
+            "selected": false,
+            "hidden": true,
+            "panelHidden": true
+          },
+          {
+            "view": "ranking",
+            "selected": false,
+            "hidden": true,
+            "panelHidden": true
+          }
+        ],
+        "activeContext": "INTERNAL",
+        "contexts": [
+          "ENTERPRISE",
+          "INTERNAL"
+        ],
+        "roles": [
+          "ADMIN_DELEGADO",
+          "GESTOR_STARTUP"
+        ],
+        "actions": [
+          "account.read"
+        ]
+      },
+      "http": [
+        {
+          "método": "GET",
+          "rota": "/",
+          "status": 200,
+          "ocorrências": 5
+        },
+        {
+          "método": "GET",
+          "rota": "/api/identity/accounts",
+          "status": 200,
+          "ocorrências": 3
+        },
+        {
+          "método": "GET",
+          "rota": "/api/identity/registrations",
+          "status": 200,
+          "ocorrências": 2
+        },
+        {
+          "método": "GET",
+          "rota": "/api/portal",
+          "status": 200,
+          "ocorrências": 1
+        },
+        {
+          "método": "GET",
+          "rota": "/api/session",
+          "status": 200,
+          "ocorrências": 20
+        },
+        {
+          "método": "GET",
+          "rota": "/api/session",
+          "status": 401,
+          "ocorrências": 8
+        },
+        {
+          "método": "GET",
+          "rota": "/pages/acompanhamento-360.html",
+          "status": 200,
+          "ocorrências": 9
+        },
+        {
+          "método": "GET",
+          "rota": "/pages/analises.html",
+          "status": 200,
+          "ocorrências": 9
+        },
+        {
+          "método": "GET",
+          "rota": "/pages/gestao-pessoas.html",
+          "status": 200,
+          "ocorrências": 9
+        },
+        {
+          "método": "GET",
+          "rota": "/pages/portal-empresa.html",
+          "status": 200,
+          "ocorrências": 1
+        },
+        {
+          "método": "GET",
+          "rota": "/pages/ranking-geral.html",
+          "status": 200,
+          "ocorrências": 9
+        },
+        {
+          "método": "POST",
+          "rota": "/api/auth/login",
+          "status": 200,
+          "ocorrências": 1
+        },
+        {
+          "método": "POST",
+          "rota": "/api/identity/context",
+          "status": 200,
+          "ocorrências": 2
+        }
+      ],
+      "erros_javascript": [],
+      "eventos_console": {
+        "error": 252,
+        "verbose": 6
+      }
+    },
+    "portal_cookie_legado": {
+      "sessão": {
+        "path": "/pages/portal-empresa.html",
+        "bridge": null,
+        "portal": "ready",
+        "slot": "legacy",
+        "status": 200,
+        "workspace": [],
+        "activeContext": "ENTERPRISE",
+        "contexts": [
+          "ENTERPRISE"
+        ],
+        "roles": [
+          "GESTOR_STARTUP"
+        ],
+        "actions": [
+          "enterprise.collaborator.manage",
+          "enterprise.document.read",
+          "enterprise.document.write",
+          "enterprise.fields.read",
+          "enterprise.fields.write",
+          "enterprise.profile.read",
+          "enterprise.profile.write",
+          "enterprise.workflow.read",
+          "enterprise.workflow.write"
+        ]
+      },
+      "http": [
+        {
+          "método": "GET",
+          "rota": "/api/portal",
+          "status": 200,
+          "ocorrências": 1
+        },
+        {
+          "método": "GET",
+          "rota": "/api/session",
+          "status": 200,
+          "ocorrências": 3
+        },
+        {
+          "método": "GET",
+          "rota": "/pages/gestao-pessoas.html",
+          "status": 200,
+          "ocorrências": 1
+        },
+        {
+          "método": "GET",
+          "rota": "/pages/portal-empresa.html",
+          "status": 200,
+          "ocorrências": 1
+        }
+      ],
+      "erros_javascript": [],
+      "eventos_console": {
+        "error": 23,
+        "verbose": 2
+      }
+    },
+    "portal_conta_de_aba": {
+      "sessão": {
+        "path": "/pages/portal-empresa.html",
+        "bridge": null,
+        "portal": "ready",
+        "slot": "selected",
+        "status": 200,
+        "workspace": [],
+        "activeContext": "ENTERPRISE",
+        "contexts": [
+          "ENTERPRISE"
+        ],
+        "roles": [
+          "GESTOR_STARTUP"
+        ],
+        "actions": [
+          "enterprise.collaborator.manage",
+          "enterprise.document.read",
+          "enterprise.document.write",
+          "enterprise.fields.read",
+          "enterprise.fields.write",
+          "enterprise.profile.read",
+          "enterprise.profile.write",
+          "enterprise.workflow.read",
+          "enterprise.workflow.write"
+        ]
+      },
+      "http": [
+        {
+          "método": "GET",
+          "rota": "/api/identity/accounts",
+          "status": 403,
+          "ocorrências": 1
+        },
+        {
+          "método": "GET",
+          "rota": "/api/portal",
+          "status": 200,
+          "ocorrências": 2
+        },
+        {
+          "método": "GET",
+          "rota": "/api/session",
+          "status": 200,
+          "ocorrências": 5
+        },
+        {
+          "método": "GET",
+          "rota": "/pages/administracao-avancada.html",
+          "status": 200,
+          "ocorrências": 1
+        },
+        {
+          "método": "GET",
+          "rota": "/pages/gestao-pessoas.html",
+          "status": 200,
+          "ocorrências": 1
+        },
+        {
+          "método": "GET",
+          "rota": "/pages/portal-empresa.html",
+          "status": 200,
+          "ocorrências": 2
+        }
+      ],
+      "erros_javascript": [],
+      "eventos_console": {
+        "error": 24,
+        "verbose": 2
+      }
+    }
+  }
+}

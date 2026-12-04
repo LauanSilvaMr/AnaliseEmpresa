@@ -279,7 +279,7 @@ body { background: var(--gradiente-fundo); color: var(--cor-texto); }
 .pc { background: color-mix(in srgb, var(--c) 9%, var(--cor-superficie-suave)); }
 .pc:hover { background: color-mix(in srgb, var(--c) 14%, var(--cor-superficie)); }
 .pc .pn2 { color: var(--c); }
-.pc .pl { color: color-mix(in srgb, var(--c) 85%, #000); }
+.pc .pl { color: color-mix(in srgb, var(--c) 78%, #000); }
 .pc .pl { font-size: 12.5px; }
 .pc .pd { line-height: 1.4; }
 .pc .pl { font-size: 13.5px; }

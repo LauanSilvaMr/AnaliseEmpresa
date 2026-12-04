@@ -242,6 +242,7 @@ export function validateMethod(input) {
       "Identificador de critério inválido ou repetido.",
     );
     ids.add(c.id);
+    validateManualQuestions(c.questions);
     requireThat(
       pillars.some(([p]) => p === c.pillar) &&
         short(c.name, 120) &&
@@ -275,6 +276,15 @@ export function validateMethod(input) {
     "Ordenação deve conter prontidão, nota final e data, sem repetição.",
   );
   return m;
+}
+export function validateManualQuestions(questions) {
+  if (questions === undefined) return;
+  requireThat(Array.isArray(questions) && questions.length <= 20, 'Use até 20 perguntas por critério.');
+  const ids = new Set();
+  for (const q of questions) {
+    requireThat(q && typeof q === 'object' && !Array.isArray(q) && Object.keys(q).length === 3 && short(q.id,60) && /^[a-z][a-z0-9_-]*$/.test(q.id) && !ids.has(q.id) && short(q.text,500) && typeof q.required === 'boolean', 'Pergunta manual inválida ou repetida.');
+    ids.add(q.id);
+  }
 }
 // Decide a trilha pelos valores não arredondados de maturidade e alinhamento. Prontidão não participa
 // desta decisão.
@@ -331,6 +341,14 @@ export function calculateAssessment(input, method) {
       "Critério desconhecido ou repetido.",
     );
     ids.add(s.id);
+    const questions = m.criteria.find(c=>c.id===s.id).questions || [];
+    const answers = s.answers === undefined ? [] : s.answers;
+    requireThat(Array.isArray(answers) && answers.length <= questions.length, 'Respostas manuais inválidas.');
+    const answerIds = new Set();
+    for (const a of answers) {
+      requireThat(a && Object.keys(a).length===2 && questions.some(q=>q.id===a.id) && !answerIds.has(a.id) && typeof a.text==='string' && a.text.length<=1000, 'Resposta manual desconhecida, repetida ou inválida.');
+      answerIds.add(a.id);
+    }
     requireThat(
       s.value === null || m.scale.some((x) => x.value === s.value),
       "Pontuação fora da escala.",
@@ -347,7 +365,7 @@ export function calculateAssessment(input, method) {
     .filter((c) => {
       const s = scores.find((s) => s.id === c.id);
       return (
-        !s || s.value === null || !s.justification.trim() || !s.evidence.trim()
+        (input.evidenceValidations || []).some(v=>v.criterionId===c.id && v.state==='CONTESTED') || !s || s.value === null || !s.justification.trim() || !s.evidence.trim() || (c.questions || []).some(q=>q.required && !(s.answers || []).some(a=>a.id===q.id && a.text.trim()))
       );
     })
     .map((c) => c.id);

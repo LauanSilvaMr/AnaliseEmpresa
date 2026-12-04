@@ -1,0 +1,18 @@
+{
+  "name": "ADTIS V4 — Central Global de Web Analytics",
+  "short_name": "ADTIS V4",
+  "description": "Central Global de Web Analytics institucional em tempo real, online-first, restrita ao Super Administrador.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F1F5F3",
+  "theme_color": "#14574B",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "/adtis-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

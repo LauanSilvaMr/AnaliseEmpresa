@@ -1,0 +1,68 @@
+/* ADTIS V4 — Web Analytics e módulos unificados incorporados à sidebar institucional. */
+.adtis-analytics-view[hidden]{display:none!important}
+.adtis-analytics-view{
+  display:block;
+  flex:1 1 0;
+  min-width:0;
+  width:100%;
+  max-width:100%;
+  background:#f1f5f3;
+  overflow:hidden;
+}
+.adtis-analytics-view > iframe{
+  display:block;
+  width:100%;
+  height:100dvh;
+  min-height:420px;
+  border:0;
+  background:#f1f5f3;
+}
+@supports not (height:100dvh){
+  .adtis-analytics-view > iframe{height:100vh}
+}
+.adtis-nav-group-label{
+  padding:8px 8px 2px;
+  font-size:10.5px;
+  font-weight:800;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  color:#4a6560;
+  user-select:none;
+}
+.adtis-nav-group-label:first-child{
+  padding-top:2px;
+}
+.adtis-workspace.adtis-is-collapsed .adtis-nav-group-label{
+  display:none!important;
+}
+.adtis-sidebar .adtis-nav-analytics-icon,
+.adtis-sidebar .adtis-nav-acompanhamento-icon,
+.adtis-sidebar .adtis-nav-diagnostico-icon,
+.adtis-sidebar .adtis-nav-administracao-icon{
+  display:none!important;
+  width:20px;
+  height:20px;
+  flex:0 0 20px;
+  stroke:currentColor;
+}
+.adtis-workspace.adtis-is-collapsed .adtis-sidebar .adtis-nav-analytics-icon,
+.adtis-workspace.adtis-is-collapsed .adtis-sidebar .adtis-nav-acompanhamento-icon,
+.adtis-workspace.adtis-is-collapsed .adtis-sidebar .adtis-nav-diagnostico-icon,
+.adtis-workspace.adtis-is-collapsed .adtis-sidebar .adtis-nav-administracao-icon{
+  display:block!important;
+  width:24px;
+  height:24px;
+  flex:0 0 24px;
+}
+.adtis-workspace.adtis-is-collapsed .adtis-sidebar .adtis-nav-analytics .adtis-nav-text,
+.adtis-workspace.adtis-is-collapsed .adtis-sidebar .adtis-nav-acompanhamento .adtis-nav-text,
+.adtis-workspace.adtis-is-collapsed .adtis-sidebar .adtis-nav-diagnostico .adtis-nav-text,
+.adtis-workspace.adtis-is-collapsed .adtis-sidebar .adtis-nav-administracao .adtis-nav-text{
+  display:none!important;
+}
+.adtis-sidebar .adtis-nav-analytics .adtis-nav-text,
+.adtis-sidebar .adtis-nav-acompanhamento .adtis-nav-text,
+.adtis-sidebar .adtis-nav-diagnostico .adtis-nav-text,
+.adtis-sidebar .adtis-nav-administracao .adtis-nav-text{
+  font-size:12.6px!important;
+}

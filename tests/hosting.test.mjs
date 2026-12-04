@@ -44,6 +44,8 @@ test("hospedagem: interface, navegação, arquivos e API compartilham um servido
   assert.equal(index.status, 200);
   assert.match(index.headers.get("content-type"), /text\/html/);
   assert.equal(index.headers.get("cache-control"), "no-cache");
+  assert.equal(index.headers.get("x-frame-options"),"SAMEORIGIN");
+  assert.equal(index.headers.get("content-security-policy"),"frame-ancestors 'self'; object-src 'none'; base-uri 'self'");
   const html = await index.text();
   const navigation = await fetch(base + "/startups/nova", {
     headers: { Accept: "text/html" },
@@ -55,6 +57,8 @@ test("hospedagem: interface, navegação, arquivos e API compartilham um servido
   assert.match(await asset.text(), /ADTIS/);
   const head = await fetch(base, { method: "HEAD" });
   assert.equal(head.status, 200);
+  assert.equal(head.headers.get("x-frame-options"),"SAMEORIGIN");
+  assert.equal(head.headers.get("content-security-policy"),index.headers.get("content-security-policy"));
   assert.equal(await head.text(), "");
   assert.equal(
     Number(head.headers.get("content-length")),
@@ -94,4 +98,18 @@ test("hospedagem: interface, navegação, arquivos e API compartilham um servido
     JSON.stringify({ mode: "integrated" }),
   );
   await requireIntegratedBuild(dist);
+});
+
+test("inicialização integrada identifica o catálogo de agendamento ausente", async () => {
+  const { requireSchedulerSchema } = await import("../server/runtime.mjs");
+  const missing = Object.assign(new Error("fixture: undefined table"), { code: "42P01" });
+  await assert.rejects(
+    requireSchedulerSchema({ query: async () => { throw missing; } }),
+    { code: "ADTIS_ANALYTICS_MIGRATIONS_PENDING", cause: missing },
+  );
+  const offline = Object.assign(new Error("fixture: connection lost"), { code: "ECONNRESET" });
+  await assert.rejects(
+    requireSchedulerSchema({ query: async () => { throw offline; } }),
+    (error) => error === offline,
+  );
 });

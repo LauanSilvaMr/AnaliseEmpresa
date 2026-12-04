@@ -3,6 +3,87 @@ import { issueInvitation } from "./access-api.mjs";
 import { insist } from "./domain.mjs";
 import { accessSecret, activationPhraseVerifier } from "./delivery-secrets.mjs";
 
+export function documentPage(url){
+ const raw=new URL(url,'http://localhost').searchParams.get('documentOffset')??'0';
+ insist(/^\d{1,7}$/.test(raw)&&Number(raw)<=1000000&&Number(raw)%100===0,400,'INVALID_PAGE','Página documental inválida.');
+ return Number(raw);
+}
+
+export function documentFilters(url){
+ const p=new URL(url,'http://localhost').searchParams;
+ const cursor=p.get('documentCursor'),state=p.get('documentState')||'all',q=(p.get('documentQuery')||'').trim(),offset=documentPage(url);
+ insist(cursor===null||(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(cursor)&&offset===0),400,'INVALID_PAGE','Cursor documental inválido.');
+ insist(['all','REQUESTED','SENT','REVIEWING','APPROVED','REJECTED','CORRECTION','UNLINKED'].includes(state)&&q.length<=200,400,'INVALID_FILTER','Filtro documental inválido.');
+ return {offset,cursor,state:state==='all'?null:state,q};
+}
+// A removed or foreign anchor is indistinguishable: neither may reveal information.
+export async function requireDocumentCursor(c,companyId,cursor){
+ if(cursor===null)return;
+ const result=await c.query('SELECT 1 FROM workflow.document_request WHERE startup_id=$1 AND id=$2',[companyId,cursor]);
+ insist(result.rowCount===1,400,'INVALID_DOCUMENT_CURSOR','Página desatualizada. Retorne ao início da consulta.');
+}
+// Aliases are fixed by the callers, never derived from request input.
+export function documentWhere(alias){
+ if(!['document_request','d'].includes(alias))throw Error('INVALID_DOCUMENT_ALIAS');
+ return ` AND ($3::uuid IS NULL OR ROW(${alias}.created_at,${alias}.id)<(SELECT anchor.created_at,anchor.id FROM workflow.document_request anchor WHERE anchor.id=$3::uuid AND anchor.startup_id=$1)) AND ($4::text IS NULL OR ${alias}.state=$4) AND ($5::text='' OR strpos(lower(concat_ws(' ',${alias}.title,${alias}.reason)),lower($5))>0 OR EXISTS(SELECT 1 FROM captacao.attachment f WHERE f.document_request_id=${alias}.id AND f.state='CLEAN' AND strpos(lower(f.name),lower($5))>0))`;
+}
+
+// Notification pages retain the active-first order and use a stable UUID tiebreak.
+export function notificationCursor(params){
+ const values=params.getAll('cursor');
+ insist(values.length<=1&&(values.length===0||/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(values[0])),400,'INVALID_NOTIFICATION_CURSOR','Página de notificações inválida.');
+ return values[0]??null;
+}
+export async function notificationPage(c,cursor){
+ const context=(await c.query("SELECT identity.context() AS context,CASE WHEN identity.context()='ENTERPRISE' THEN identity.snapshot() #>> '{activeContext,startupId}' END AS company")).rows[0];
+ insist(context?.context!=='ENTERPRISE'||Boolean(context.company),403,'FORBIDDEN','Selecione um contexto empresarial autorizado.');
+ const company=context?.company??null;
+ if(cursor!==null){
+  const anchor=await c.query('SELECT 1 FROM workflow.notification WHERE id=$1 AND ($2::uuid IS NULL OR startup_reference IS NULL OR startup_reference=$2)',[cursor,company]);
+  insist(anchor.rowCount===1,400,'INVALID_NOTIFICATION_CURSOR','Página desatualizada. Retorne ao início das notificações.');
+ }
+ const {rows}=await c.query("SELECT n.id,n.kind,identity.communication_title(n.kind) AS communication_title,n.target,n.priority,n.read_at,n.created_at,n.startup_reference,COALESCE(n.strategic_event,CASE WHEN n.dedupe LIKE 'document-validity:UPCOMING:%' THEN 'DOCUMENT_EXPIRING' WHEN n.dedupe LIKE 'document-validity:OVERDUE:%' THEN 'DOCUMENT_EXPIRED' END) AS event_type,n.strategic_due,n.resolved_at FROM workflow.notification n WHERE ($2::uuid IS NULL OR n.startup_reference IS NULL OR n.startup_reference=$2) AND ($1::uuid IS NULL OR ROW(n.resolved_at IS NULL,n.created_at,n.id)<(SELECT a.resolved_at IS NULL,a.created_at,a.id FROM workflow.notification a WHERE a.id=$1 AND ($2::uuid IS NULL OR a.startup_reference IS NULL OR a.startup_reference=$2))) ORDER BY (n.resolved_at IS NULL) DESC,n.created_at DESC,n.id DESC LIMIT 101",[cursor,company]);
+ return {items:rows.slice(0,100),nextCursor:rows.length>100?rows[99].id:null};
+}
+
+// Internal search returns only minimal projections of RLS-visible, active records.
+const searchKinds=['all','company','analysis','document','plan','task','goal','meeting','opportunity'];
+export function internalSearchFilters(params){
+ const query=(params.get('q')||'').trim(),kind=params.get('kind')||'all',raw=params.get('offset')??'0';
+ const terms=query.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().split(/\s+/).filter(Boolean);
+ insist(query.length>=2&&query.length<=120&&terms.length<=8&&terms.length>0&&!/[\x00-\x1f\x7f]/.test(query),400,'INVALID_SEARCH','Informe de 2 a 120 caracteres e até 8 termos.');
+ insist(searchKinds.includes(kind)&&/^\d{1,5}$/.test(raw)&&Number(raw)<=10000&&Number(raw)%50===0,400,'INVALID_SEARCH','Filtro ou página inválida.');
+ return {terms,kind,offset:Number(raw)};
+}
+export async function internalSearchPage(c,filters){
+ const context=(await c.query('SELECT identity.context() context')).rows[0]?.context;
+ insist(context==='INTERNAL',403,'FORBIDDEN','Busca disponível apenas no ambiente interno.');
+ const {terms,kind,offset}=filters;
+ // RLS protects the base relations. Opportunities use their scoped search projection.
+ const result=await c.query(`
+ WITH companies AS (
+  SELECT id,name,sector,city FROM adtis.startup WHERE archived_at IS NULL AND deleted_at IS NULL
+ ), records AS (
+  SELECT 'company' kind,s.id,s.id startup_id,s.name title,s.name company_name,concat_ws(' ',s.name,s.sector,s.city,s.id::text) searchable FROM companies s
+  UNION ALL SELECT 'analysis',a.id,s.id,'Análise · '||a.state,s.name,concat_ws(' ',a.id::text,a.state) FROM adtis.analysis a JOIN companies s ON s.id=a.startup_id WHERE a.state NOT IN ('SUBSTITUIDA','REPROVADA_TRIAGEM')
+  UNION ALL SELECT 'document',d.id,s.id,d.title,s.name,concat_ws(' ',d.title,d.id::text) FROM workflow.document_request d JOIN companies s ON s.id=d.startup_id
+  UNION ALL SELECT 'plan',p.id,s.id,p.title,s.name,concat_ws(' ',p.title,p.id::text) FROM workflow.plan p JOIN companies s ON s.id=p.startup_id
+  UNION ALL SELECT 'task',t.id,s.id,t.title,s.name,concat_ws(' ',t.title,t.id::text) FROM workflow.task t JOIN workflow.plan p ON p.id=t.plan_id JOIN companies s ON s.id=p.startup_id
+  UNION ALL SELECT 'goal',g.id,s.id,g.title,s.name,concat_ws(' ',g.title,g.id::text) FROM workflow.goal g JOIN workflow.plan p ON p.id=g.plan_id JOIN companies s ON s.id=p.startup_id
+  UNION ALL SELECT 'meeting',m.id,s.id,m.title,s.name,concat_ws(' ',m.title,m.id::text) FROM workflow.meeting m JOIN workflow.plan p ON p.id=m.plan_id JOIN companies s ON s.id=p.startup_id
+  UNION ALL SELECT 'opportunity',o.id,s.id,o.title,s.name,NULL
+  FROM workflow.search_opportunities($1::text[],$3::integer+51) o JOIN companies s ON s.id=o.startup_id
+  WHERE $2::text IN ('all','opportunity')
+ )
+ SELECT kind,id,startup_id,title,company_name FROM records r
+ WHERE ($2::text='all' OR kind=$2) AND (kind='opportunity' OR NOT EXISTS (
+  SELECT 1 FROM unnest($1::text[]) AS terms(term)
+  WHERE strpos(translate(lower(r.searchable),'áàâãäéèêëíìîïóòôõöúùûüçñ','aaaaaeeeeiiiiooooouuuucn'),terms.term)=0
+ ))
+ ORDER BY kind,lower(title),id LIMIT 51 OFFSET $3`,[terms,kind,offset]);
+ return {items:result.rows.slice(0,50),nextOffset:result.rows.length>50&&offset<10000?offset+50:null};
+}
+
 const phraseKey = () => {
   const value = process.env.ADTIS_DELIVERY_KEY;
   insist(/^[a-f0-9]{64}$/.test(value || ""), 503, "DELIVERY_UNAVAILABLE", "Verificação adicional não configurada.");
@@ -48,9 +129,26 @@ export async function handleOperations({
     );
   };
   let m;
+  if(path === "/api/search" && req.method === "GET"){
+    const filters=internalSearchFilters(new URL(req.url,"http://localhost").searchParams);
+    await get(c=>internalSearchPage(c,filters));
+    return true;
+  }
   if (path === "/api/identity/registrations" && req.method === "GET") {
     const state = new URL(req.url, "http://localhost").searchParams.get("state");
     await get(async c => ({ items: (await c.query("SELECT identity.registrations(100,$1) data", [state])).rows[0].data }));
+    return true;
+  }
+  if ((m = path.match(/^\/api\/identity\/registrations\/([a-f0-9-]{36})\/complements(\/cancel)?$/)) && req.method === "POST") {
+    await mutate(async (c,b) => {
+      const cancel=Boolean(m[2]);
+      shape(b,cancel?["revision","reason"]:["revision","message"]);
+      insist(Number.isSafeInteger(b.revision)&&b.revision>0,422,"INVALID_REVISION","Atualize a solicitação antes de continuar.");
+      const text=cancel?b.reason:b.message,max=cancel?500:2000;
+      insist(typeof text==="string"&&text.trim().length>=12&&text.trim().length<=max,422,"INVALID_COMPLEMENT","Confira o texto e tente novamente.");
+      await c.query(cancel?"SELECT identity.cancel_registration_complement($1,$2,$3,$4)":"SELECT identity.request_registration_complement($1,$2,$3,$4)",[m[1],b.revision,text.trim(),requestId]);
+      return {status:200,data:{ok:true}};
+    });
     return true;
   }
   if ((m = path.match(/^\/api\/identity\/registrations\/([a-f0-9-]{36})\/review$/)) && req.method === "POST") {
@@ -63,6 +161,14 @@ export async function handleOperations({
   }
   if ((m = path.match(/^\/api\/identity\/accounts\/([^/]+)\/sessions$/)) && req.method === "GET") {
     await get(async c => ({ items: (await c.query("SELECT identity.account_sessions($1) data",[decodeURIComponent(m[1])])).rows[0].data }));
+    return true;
+  }
+  if ((m = path.match(/^\/api\/identity\/accounts\/([^/]+)\/mfa-reset$/)) && req.method === "POST") {
+    await mutate(async (c,b) => {
+      shape(b,["reason"]);
+      await c.query('SELECT identity.reset_mfa($1,$2,$3)',[decodeURIComponent(m[1]),b.reason,requestId]);
+      return {status:200,data:{ok:true}};
+    });
     return true;
   }
   if ((m = path.match(/^\/api\/identity\/accounts\/([^/]+)\/recovery$/)) && req.method === "POST") {
@@ -108,15 +214,17 @@ export async function handleOperations({
     req.method === "POST"
   ) {
     await mutate(async (c, b) => {
-      shape(b, ["userId", "reason"]);
-      if (m[2] === "assign")
-        await c.query("SELECT identity.assign_evaluator($1,$2,$3,$4)", [
+      shape(b, m[2] === "assign" ? ["userId", "reason", "revision"] : ["userId", "reason"]);
+      if (m[2] === "assign") {
+        insist(Number.isSafeInteger(b.revision)&&b.revision>0,422,"INVALID_REVISION","Atualize a análise antes de atribuir o responsável.");
+        await c.query("SELECT identity.assign_evaluator($1,$2,$3,$4,$5)", [
           m[1],
           b.userId,
           b.reason,
           requestId,
+          b.revision,
         ]);
-      else
+      } else
         await c.query("SELECT identity.assign_reviewer($1,$2,$3)", [
           m[1],
           b.userId,
@@ -336,15 +444,8 @@ export async function handleOperations({
     return true;
   }
   if (path === "/api/notifications" && req.method === "GET") {
-    await get(async (c) => {
-      return {
-        items: (
-          await c.query(
-            "SELECT id,kind,target,priority,read_at,created_at,startup_reference FROM workflow.notification ORDER BY created_at DESC LIMIT 100",
-          )
-        ).rows,
-      };
-    });
+    const cursor=notificationCursor(new URL(req.url,"http://localhost").searchParams);
+    await get(c=>notificationPage(c,cursor));
     return true;
   }
   if (
@@ -381,12 +482,18 @@ export async function handleOperations({
         revisions: "evaluation_revision",
         timeline: "state_event",
       }[m[2]];
+      const filters=m[2]==='documents'?documentFilters(req.url):null;
+      const offset=filters?.offset||0;
+      if(filters)await requireDocumentCursor(c,m[1],filters.cursor);
       const items = (
         await c.query(
-          `SELECT * FROM workflow.${table} WHERE startup_id=$1 ORDER BY created_at DESC LIMIT 100`,
-          [m[1]],
+          `SELECT *${m[2] === 'documents' ? ",to_char(valid_until,'YYYY-MM-DD') validity_date,CASE WHEN valid_until IS NULL THEN 'UNKNOWN' WHEN valid_until < (now() AT TIME ZONE 'America/Fortaleza')::date THEN 'EXPIRED' WHEN valid_until <= (now() AT TIME ZONE 'America/Fortaleza')::date + 30 THEN 'EXPIRING' ELSE 'VALID' END validity_status,EXISTS(SELECT 1 FROM workflow.document_request successor WHERE successor.previous_document_id=document_request.id) has_successor,EXISTS(SELECT 1 FROM workflow.document_request successor WHERE successor.previous_document_id=document_request.id AND successor.state='APPROVED') superseded" : ''} FROM workflow.${table} WHERE startup_id=$1${filters?documentWhere('document_request'):''} ORDER BY created_at DESC${m[2]==='documents'?',id DESC LIMIT 101 OFFSET $2':' LIMIT 100'}`,
+          filters?[m[1],offset,filters.cursor,filters.state,filters.q]:[m[1]],
         )
       ).rows;
+      const nextOffset=filters&&!filters.cursor&&items.length>100&&offset<=999900?offset+100:null;
+      const nextCursor=filters&&items.length>100?items[99].id:null;
+      if(m[2]==='documents'&&items.length>100)items.pop();
       if (m[2] === "plans")
         for (const plan of items) {
           plan.tasks = (
@@ -397,7 +504,7 @@ export async function handleOperations({
           ).rows;
           plan.interactions = (
             await c.query(
-              "SELECT id,kind,body,actor_id,created_at FROM workflow.interaction WHERE plan_id=$1 ORDER BY created_at",
+              "SELECT id,kind,body,actor_id,created_at,visibility FROM workflow.interaction WHERE plan_id=$1 ORDER BY created_at",
               [plan.id],
             )
           ).rows;
@@ -414,25 +521,29 @@ export async function handleOperations({
             )
           ).rows;
         }
-      if (m[2] === "documents")
-        for (const doc of items)
-          doc.evidence = (
-            await c.query(
-              "SELECT a.id,a.name,a.mime,a.size,a.sha256,a.created_at FROM captacao.attachment a WHERE a.document_request_id=$1 ORDER BY a.created_at",
-              [doc.id],
-            )
-          ).rows;
-      return { items };
+      if (m[2] === "documents" && items.length) {
+        const grouped=new Map(items.map(d=>[d.id,[]]));
+        const evidence=(await c.query("SELECT a.document_request_id,a.id,a.name,a.mime,a.size,a.sha256,a.created_at FROM captacao.attachment a WHERE a.document_request_id=ANY($1::uuid[]) AND a.state='CLEAN' ORDER BY a.created_at DESC,a.id",[items.map(d=>d.id)])).rows;
+        for(const {document_request_id,...file} of evidence)grouped.get(document_request_id)?.push(file);
+        for(const doc of items)doc.evidence=grouped.get(doc.id);
+      }
+      return m[2]==='documents'?{items,nextOffset,nextCursor,offset}:{items};
     });
     return true;
   }
   if (
     (m = path.match(
-      /^\/api\/workflow\/(documents|revisions|plans|tasks)\/([a-f0-9-]{36})\/(transition|route)$/,
+      /^\/api\/workflow\/(documents|revisions|plans|tasks)\/([a-f0-9-]{36})\/(transition|route|renew)$/,
     )) &&
     req.method === "POST"
   ) {
     await mutate(async (c, b) => {
+      if (m[3] === "renew") {
+        insist(m[1] === "documents",404,"NOT_FOUND","Operação não encontrada.");
+        shape(b,["revision","reason","dueAt"]);
+        const id=(await c.query("SELECT workflow.renew_document($1,$2,$3,$4,$5) id",[m[2],b.revision,b.reason,b.dueAt||null,requestId])).rows[0].id;
+        return {status:201,data:{id}};
+      }
       if (m[3] === "route") {
         insist(m[1] === "plans", 404, "NOT_FOUND", "Operação não encontrada.");
         shape(b, ["route", "revision", "reason"]);
@@ -445,7 +556,13 @@ export async function handleOperations({
         ]);
         return { status: 200, data: { id: m[2], revision: b.revision + 1 } };
       }
-      shape(b, ["state", "revision", "reason"]);
+      shape(b, ["state", "revision", "reason", "validUntil"]);
+      if (Object.hasOwn(b, "validUntil")) {
+        insist(m[1] === "documents" && b.state === "APPROVED", 400, "INVALID_VALIDITY", "Validade disponível somente na aprovação documental.");
+        insist(b.validUntil === null || (typeof b.validUntil === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.validUntil)), 400, "INVALID_VALIDITY", "Data de validade inválida.");
+        const data = (await c.query("SELECT workflow.approve_document_validity($1,$2,$3,$4::date,$5) data", [m[2],b.revision,b.reason,b.validUntil,requestId])).rows[0].data;
+        return { status: 200, data };
+      }
       const kind = {
         documents: "document",
         revisions: "revision",

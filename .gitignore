@@ -10,6 +10,7 @@ work/
 
 .env.docker
 /backups/
+services/analytics-go/bin/
 
 # Segredos locais; modelos de configuração continuam publicáveis.
 .env

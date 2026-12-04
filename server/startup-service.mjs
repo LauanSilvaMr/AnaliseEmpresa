@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { shape,text,event } from "./repository.mjs";
-import { insist } from "./domain.mjs";
+import { insist, DomainError } from "./domain.mjs";
 import { validateLegalIdentity } from "./legal-identity.mjs";
-import { cleanProfile,preTriage,resolveLookup } from "./startup-onboarding.mjs";
+import { cleanProfile,preTriage,resolveLookup,applyRegistryFoundation } from "./startup-onboarding.mjs";
 import { normalizeSector } from "../shared/sectors.mjs";
+import { validateEvidence } from "../shared/triage-evidence.mjs";
 export async function createStartup(c,actor,body,requestId) {
 
               shape(body, [
@@ -14,12 +15,13 @@ export async function createStartup(c,actor,body,requestId) {
                 "document",
                 "profile",
                 "lookupToken",
+                "evidence",
               ]);
               const identity = validateLegalIdentity(
                 body.documentType,
                 body.document,
               );
-              const profile = cleanProfile(body.profile);
+              let profile = cleanProfile(body.profile);
               if (body.profile)
                 insist(
                   profile.contactName &&
@@ -35,11 +37,23 @@ export async function createStartup(c,actor,body,requestId) {
                 identity,
                 actor.id,
               );
+              profile = applyRegistryFoundation(profile,registry);
               const onboarding = {
                 ...profile,
                 registry,
                 preTriage: preTriage(identity.type, profile, registry),
               };
+              if (body.evidence !== undefined) {
+                insist(Array.isArray(body.evidence) && body.evidence.length <= 10,422,"INVALID_EVIDENCE","Informe até dez referências documentais.");
+                try {
+                  onboarding.evidence=body.evidence.map(input=>({
+                    ...validateEvidence({...input,status:"RECEBIDO"}),
+                    id:randomUUID(),createdBy:actor.id,createdAt:new Date().toISOString(),
+                  }));
+                } catch (error) {
+                  throw new DomainError(422,"INVALID_EVIDENCE",error.message);
+                }
+              }
               const name = text(body.name, "Nome", 80),
                 city = text(body.city, "Cidade", 80),
                 sector = normalizeSector(body.sector);
@@ -100,6 +114,7 @@ export async function createStartup(c,actor,body,requestId) {
                 analysisId: aid,
                 documentType: identity.type,
                 formatValidated: true,
+                ...(onboarding.evidence?.length?{evidenceCount:onboarding.evidence.length}:{}),
               });
               return { status: 201, data: { id, analysisId: aid } };
 }

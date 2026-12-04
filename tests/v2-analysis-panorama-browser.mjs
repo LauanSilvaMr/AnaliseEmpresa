@@ -1,0 +1,116 @@
+import assert from 'node:assert/strict';
+import { writeFile } from 'node:fs/promises';
+import { chromium } from 'playwright';
+import { testRuntime } from './v2-test-runtime.mjs';
+import { artifactPath } from './artifacts.mjs';
+
+// Explicit disposable Docker ID is mandatory; testRuntime validates isolation before connecting.
+let ctx=await testRuntime(process.argv[2]);
+let browser;
+let runtimeClosed=false;
+const priorHttp=[];
+const results=[],companies=[];
+try {
+  const initial=(await ctx.root.query('SELECT count(*)::int n FROM adtis.startup')).rows[0].n;
+  assert.equal(initial,0,'run against an empty disposable database, never existing portfolio data');
+  let admin=await ctx.session('lsnADMIN');
+  browser=await chromium.launch({headless:true});
+  const errors=[];
+  const context=await browser.newContext();
+  context.on('page',page=>page.on('pageerror',error=>errors.push(error.message)));
+  await context.route('https://fonts.googleapis.com/**',route=>route.abort());
+  await context.route('https://fonts.gstatic.com/**',route=>route.abort());
+  async function authenticate(){
+    await context.clearCookies();
+    await context.addCookies([{name:'adtis_session',value:admin.cookie.split('=')[1],url:ctx.origin}]);
+  }
+  await authenticate();
+  const page=await context.newPage();
+  page.setDefaultTimeout(20000);
+  async function ready(expected){
+    await page.goto(ctx.origin+'/pages/analises.html',{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(n=>window.ADTIS_BRIDGE_STATUS==='ready'&&window.Analises&&Object.values(window.Analises.empresas).length===n,expected);
+    await page.locator('#adtis-analysis-panorama').waitFor();
+    await page.waitForFunction(n=>document.querySelector('[data-testid=analysis-total]')?.textContent.trim()===String(n),expected);
+  }
+  await ready(0);
+  assert.equal(await page.locator('[data-a="view"]').count(),0);
+  assert.match(await page.getByTestId('analysis-published').innerText(),/\b0\b/);
+  await page.screenshot({path:artifactPath('analysis-empty.png'),fullPage:true});
+  results.push({id:'EMPTY_AUTHORIZED_PORTFOLIO',result:'PASS'});
+  await ctx.request('/auth/reauthenticate',{cookie:admin.cookie,method:'POST',body:{password:'Synthetic-only-password-12345'},expected:200});
+  for(const [index,document] of ['52998224725','11144477735','12345678909'].entries()){
+    ctx.tick();
+    const company=(await ctx.request('/startups',{cookie:admin.cookie,method:'POST',expected:201,body:{
+      name:`Panorama sintético ${index+1}`,sector:index===0?'Saúde digital':'Tecnologia',city:'Fortaleza',documentType:'CPF',document,
+      profile:{contactName:'Responsável sintético',email:`panorama${index}@example.invalid`,stage:'Validação',summaryMode:'OMITTED',verticals:'V4'},
+    }})).json;
+    companies.push({...company,name:`Panorama sintético ${index+1}`});
+  }
+  const portfolio=(await ctx.request('/startups',{cookie:admin.cookie,expected:200})).json.items;
+  assert.equal(portfolio.length,3);
+  assert.ok(portfolio.every(company=>!company.disecPublished),'manual intake must not fabricate official results');
+  await ready(3);
+  const linked=await page.evaluate(()=>Object.values(window.Analises.empresas).map(row=>({id:row.realId,name:row.n})));
+  assert.deepEqual(linked.map(row=>row.id).sort(),companies.map(row=>row.id).sort());
+  for(const width of [390,768,1366,1920]){
+    await page.setViewportSize({width,height:900});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`page overflow at ${width}`);
+    for(const id of ['analysis-total','analysis-published','analysis-rate','analysis-weekly','analysis-sectors','analysis-stages','analysis-average']){
+      assert.ok(await page.getByTestId(id).isVisible(),`${id} visible at ${width}`);
+    }
+    for(const company of companies) await page.getByText(company.name,{exact:true}).first().waitFor();
+    await page.screenshot({path:artifactPath(`analysis-three-${width}.png`),fullPage:true});
+  }
+  results.push({id:'THREE_REAL_COMPANIES_FOUR_VIEWPORTS',result:'PASS'});
+  const observerContext=await browser.newContext();
+  try {
+    const observerSession=await ctx.session('lsnADMIN');
+    await observerContext.addCookies([{name:'adtis_session',value:observerSession.cookie.split('=')[1],url:ctx.origin}]);
+    const observer=await observerContext.newPage();
+    await observer.goto(ctx.origin+'/pages/analises.html');
+    await observer.waitForFunction(()=>window.ADTIS_BRIDGE_STATUS==='ready');
+    const selected=companies[0];
+    const rowId=await page.evaluate(id=>Object.values(window.Analises.empresas).find(row=>row.realId===id).id,selected.id);
+    await page.locator('[data-a="view"][data-id="'+rowId+'"]').first().click();
+    const central=page.getByRole('dialog',{name:'Central de Análises · '+selected.name});
+    await central.locator('select[name=operation]').selectOption('comment');
+    await central.locator('button[type=submit]').click();
+    const editor=page.getByRole('dialog',{name:'Registrar comentário',exact:true});
+    await editor.locator('textarea[name=body]').fill('Rascunho local preservado durante atualização de outra sessão');
+    const current=(await ctx.request('/analyses/'+selected.analysisId,{cookie:admin.cookie,expected:200})).json;
+    await ctx.request('/auth/reauthenticate',{cookie:admin.cookie,method:'POST',body:{password:'Synthetic-only-password-12345'},expected:200});
+    await ctx.request('/identity/analyses/'+selected.analysisId+'/assign',{cookie:admin.cookie,method:'POST',body:{userId:'lsnADMIN',revision:current.revision,reason:'Atualização sintética de responsável entre sessões'},expected:200});
+    await observer.waitForFunction(id=>Object.values(window.Analises.empresas).find(row=>row.realId===id)?.assignedTo==='lsnADMIN',selected.id);
+    assert.equal(await editor.locator('textarea[name=body]').inputValue(),'Rascunho local preservado durante atualização de outra sessão');
+    assert.ok(await editor.isVisible(),'live refresh must retain the open editor');
+    await editor.getByRole('button',{name:'Cancelar',exact:true}).click();
+    results.push({id:'TWO_SESSIONS_LIVE_UPDATE_PRESERVES_EDITOR',result:'PASS'});
+  } finally {await observerContext.close();}
+
+  await page.route('**/api/startups',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Synthetic API failure'})}));
+  await page.reload({waitUntil:'domcontentloaded'});
+  const failure=page.locator('#adtis-analysis-load-error');
+  await failure.waitFor();
+  assert.equal(await page.locator('#adtis-analysis-panorama').isVisible(),false,'failed fetch must not display invented portfolio metrics');
+  await page.unroute('**/api/startups');
+  await failure.locator('[data-analysis-refresh]').click();
+  await page.waitForFunction(()=>window.ADTIS_BRIDGE_STATUS==='ready'&&Object.values(window.Analises.empresas).length===3);
+  await page.waitForFunction(()=>document.querySelector('[data-testid=analysis-total]')?.textContent.trim()==='3');
+  results.push({id:'API_FAILURE_RETRY',result:'PASS'});
+  await context.clearCookies();
+  await page.goto('about:blank');
+  priorHttp.push(...ctx.evidence);runtimeClosed=true;await ctx.close();
+  ctx=await testRuntime(process.argv[2]);runtimeClosed=false;
+  admin=await ctx.session('lsnADMIN');
+  await authenticate();
+  await ready(3);
+  assert.deepEqual((await ctx.request('/startups',{cookie:admin.cookie,expected:200})).json.items.map(row=>row.id).sort(),companies.map(row=>row.id).sort());
+  assert.deepEqual(errors,[],'browser must not throw JavaScript errors');
+  results.push({id:'APPLICATION_RESTART_PERSISTENCE',result:'PASS'});
+  console.log('PASS ANALYSIS_PANORAMA_BROWSER',JSON.stringify(results));
+} finally {
+  await browser?.close();
+  await writeFile(artifactPath('analysis-panorama-browser.json'),JSON.stringify({proof:ctx.target.inspect(),results,http:[...priorHttp,...ctx.evidence]},null,2)+'\n');
+  if(!runtimeClosed)await ctx.close();
+}

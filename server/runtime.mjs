@@ -11,11 +11,25 @@ import { createApp } from "./app.mjs";
 import { pool } from "./repository.mjs";
 import { requireIsolatedDatabase } from "./database-status.mjs";
 
+export async function requireSchedulerSchema(pool) {
+  try {
+    await pool.query("SELECT job_key FROM analytics.scheduled_jobs LIMIT 0");
+    await pool.query("SELECT job_key FROM analytics.job_runs LIMIT 0");
+  } catch (error) {
+    if (!["42P01", "3F000"].includes(error.code)) throw error;
+    throw Object.assign(new Error(
+      "Catálogo do Web Analytics incompleto. Confira o banco de destino e execute npm run db:migrate:analytics.",
+      { cause: error },
+    ), { code: "ADTIS_ANALYTICS_MIGRATIONS_PENDING" });
+  }
+}
+
 export async function startApplication(options = {}) {
   let server;
   try {
     validateAuthConfig();
     await requireIsolatedDatabase(pool);
+    if (options.frontendDirectory) await requireSchedulerSchema(pool);
     server = createApp({ frontendDirectory: options.frontendDirectory });
     await new Promise((resolve, reject) => {
       server.once("error", reject);
@@ -37,7 +51,7 @@ export async function startApplication(options = {}) {
   for (const signal of ["SIGINT", "SIGTERM"])
     process.once(signal, () => {
       server.close(async () => {
-        await Promise.all([pool.end(), closeAuthPool()]);
+        await Promise.allSettled([pool.end(), closeAuthPool(), options.stopServices?.()]);
         process.exit(0);
       });
       server.closeIdleConnections();

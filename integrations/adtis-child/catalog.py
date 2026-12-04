@@ -1,0 +1,100 @@
+"""Deterministic form validation. This scale is independent of DISEC."""
+import json
+import math
+import re
+from pathlib import Path
+
+FORM_VERSION = "2026.11.1"
+TERM_VERSION = "2026.11.1"
+CATALOG = json.loads(Path(__file__).with_name("catalogo-" + FORM_VERSION + ".json").read_text(encoding="utf-8"))
+QUESTIONS = CATALOG["perguntas"]
+DIMENSIONS = list(dict.fromkeys(question["dimensao"] for question in QUESTIONS))
+LEVELS = [(0, "Inicial"), (35, "Em desenvolvimento"), (60, "Estruturada"), (80, "Avançada")]
+
+
+def contact_email(value):
+    if not isinstance(value, str) or len(value) > 254:
+        raise ValueError("E-mail inválido.")
+    address = value.strip().lower()
+    if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", address):
+        raise ValueError("E-mail inválido.")
+    return address
+
+
+def normalize_profile(data):
+    if (not isinstance(data, dict) or data.get("aceite_termo") is not True
+            or data.get("declaracao_veracidade") is not True):
+        raise ValueError("Aceite o termo e a declaração de veracidade.")
+    result = {"aceite_termo": True, "declaracao_veracidade": True}
+    for field in ("organizacao", "responsavel", "tipo", "setor", "porte", "tempo"):
+        value = data.get(field, "")
+        if not isinstance(value, str) or len(value) > (80 if field in ("porte", "tempo") else 180) or re.search(r"[\x00-\x1f\x7f]", value):
+            raise ValueError("Campo da organização inválido.")
+        if field not in ("porte", "tempo") and not value.strip():
+            raise ValueError("Preencha os campos obrigatórios da organização.")
+        if value.strip():
+            result[field] = value.strip()
+    if data.get("email"):
+        result["email"] = contact_email(data["email"])
+    if data.get("telefone"):
+        value = data["telefone"]
+        if not isinstance(value, str) or not re.fullmatch(r"[0-9+() .-]{1,80}", value):
+            raise ValueError("Telefone inválido.")
+        digits = re.sub(r"\D", "", value)
+        if not 8 <= len(digits) <= 15:
+            raise ValueError("Telefone inválido.")
+        result["telefone"] = digits
+    return result
+
+
+def normalize_answers(data, stage, partial=False):
+    questions = {q["indice"]: q for q in QUESTIONS if stage is None or q["etapa"] == stage}
+    if not isinstance(data, list) or len(data) > len(questions):
+        raise ValueError("Lista de respostas inválida.")
+    answers = {}
+    for answer in data:
+        if not isinstance(answer, dict):
+            raise ValueError("Resposta inválida.")
+        index = answer.get("indice")
+        values = answer.get("valores")
+        if type(index) is not int or index not in questions or index in answers or not isinstance(values, list):
+            raise ValueError("Pergunta incompatível com a etapa.")
+        single = questions[index]["tipo"] == "sn"
+        allowed = ("0", "1") if single else ("0", "1", "2", "3")
+        if (len(values) > len(allowed) or any(value not in allowed for value in values)
+                or len(set(values)) != len(values) or (single and len(values) != 1)):
+            raise ValueError("Resposta incompatível com a pergunta.")
+        answers[index] = sorted(values)
+    if not partial and any(q["tipo"] == "sn" and i not in answers for i, q in questions.items()):
+        raise ValueError("Responda a todas as perguntas obrigatórias.")
+    return [{"indice": i, "valores": answers.get(i, [])} for i in sorted(questions) if i in answers or not partial]
+
+
+def calculate(stages):
+    points, possible, practices, totals = ({name: 0 for name in DIMENSIONS} for _ in range(4))
+    for stage in ("2", "3", "4"):
+        for item in stages[stage]["dados"]:
+            q = QUESTIONS[item["indice"]]
+            name = q["dimensao"]
+            single = q["tipo"] == "sn"
+            applied = int(item["valores"] == ["1"]) if single else len(item["valores"])
+            points[name] += applied * (4 if single else 1)
+            possible[name] += 4
+            practices[name] += applied
+            totals[name] += 1 if single else 4
+    percentages = {name: points[name] / possible[name] * 100 for name in DIMENSIONS}
+    overall = sum(points.values()) / sum(possible.values()) * 100
+    level = max(i for i, (cutoff, _) in enumerate(LEVELS) if overall >= cutoff)
+    next_level = LEVELS[level + 1] if level + 1 < len(LEVELS) else None
+    return {
+        "percentual": math.floor(overall + .5),
+        "nivel": LEVELS[level][1],
+        "proximo_nivel": next_level[1] if next_level else None,
+        "pontos_ate_proximo_nivel": max(1, math.ceil(next_level[0] - overall)) if next_level else 0,
+        "dimensoes": [{
+            "nome": name, "percentual": math.floor(percentages[name] + .5),
+            "praticas_implantadas": practices[name], "praticas_total": totals[name],
+        } for name in DIMENSIONS],
+        "pontos_fortes": [name for name in DIMENSIONS if percentages[name] >= 70],
+        "pontos_atencao": [name for name in DIMENSIONS if percentages[name] < 50],
+    }

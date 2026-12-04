@@ -103,13 +103,17 @@
 #adtis-add-dialog .adtis-wizard-btn.ghost{background:#fff;color:#205b44}
 #adtis-add-dialog .adtis-wizard-btn.primary{background:#14574b;border-color:#14574b;min-width:134px;box-shadow:0 7px 17px rgba(15,71,49,.17)}
 #adtis-add-dialog .adtis-wizard-btn.primary:hover{background:#0f4137;transform:translateY(-1px)}
+#adtis-registration-completion{min-width:0;overflow-wrap:anywhere}
+#adtis-registration-completion[hidden]{display:none}
+#adtis-registration-completion .adtis-wizard-btn{flex:0 1 auto;min-width:0;max-width:100%;white-space:normal;text-align:center;color:#14574b;background:#f1f7f4;border:1px solid #a7c7b8;border-radius:9px;padding:8px 12px;font:inherit;font-weight:650}
+#adtis-registration-completion .adtis-wizard-btn:focus-visible{outline:2px solid #14574b;outline-offset:2px}
 #adtis-add-dialog .adtis-wizard-review-block{border-color:#c8dfce;border-radius:17px;box-shadow:0 5px 19px rgba(15,67,42,.035)}
 #adtis-add-dialog .adtis-wizard-review-block h4{background:#e7f2eb;color:#14543e;font-size:15px;padding:15px 17px;border-bottom:1px solid #c9dfd0}
 #adtis-add-dialog .adtis-wizard-review-rows{padding:17px 18px;gap:16px 21px}
 #adtis-add-dialog .adtis-wizard-review-rows small{font-size:12.7px;color:#567c67}
 #adtis-add-dialog .adtis-wizard-review-rows b{font-size:14.1px;color:#153f32}
 #adtis-add-dialog .adtis-wizard-reassure{border:1px solid #bbd9c5;background:#e7f4eb;color:#1b5a43;border-radius:14px;padding:15px 17px}
-#adtis-add-dialog :is(button,input,select,textarea):focus-visible{outline:2px solid #178a6d;outline-offset:2px}
+#adtis-add-dialog :is(button,input,select,textarea,.adtis-wizard-aside):focus-visible{outline:2px solid #14574b;outline-offset:2px}
 @media(max-width:1100px){
  #adtis-add-dialog .adtis-wizard-body{grid-template-columns:minmax(0,1fr) 246px}
  #adtis-add-dialog .adtis-wizard-main{padding:19px 19px 24px}

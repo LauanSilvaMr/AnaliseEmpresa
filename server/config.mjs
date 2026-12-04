@@ -52,6 +52,8 @@ export function isHosted() {
   );
 }
 
+const databasePort = () => Number(process.env.DB_PORT || 55432);
+
 export function connection(admin = false) {
   const hosted = isHosted();
 
@@ -65,7 +67,7 @@ export function connection(admin = false) {
 
   return {
     host: process.env.DB_HOST || "localhost",
-    port: Number(process.env.DB_PORT || 55432),
+    port: databasePort(),
     database: process.env.DB_NAME || "adtis",
 
     user: admin ? process.env.DB_ADMIN_USER : "app_api",
@@ -107,7 +109,7 @@ export function workerConnection() {
     );
   return {
     host: process.env.DB_HOST,
-    port: Number(process.env.DB_PORT || 5432),
+    port: databasePort(),
     database: process.env.DB_NAME,
     user: "app_worker",
     password: process.env.DB_WORKER_PASSWORD,

@@ -6,8 +6,22 @@
   stroke:currentColor;opacity:.96;
 }
 .adtis-sidebar .adtis-navigation{
+  flex:1;
+  min-height:0;
+  overflow-y:auto;
+  scrollbar-width:thin;
+  scrollbar-color:#b7d6ca transparent;
+  padding:4px;
   gap:9px!important;
   margin-top:14px!important;
+}
+.adtis-sidebar .adtis-navigation > *{flex-shrink:0}
+/* Reserve the fixed collapse control's space; long menus scroll above it. */
+.adtis-sidebar{padding-bottom:86px}
+/* The connection label is informational and must not intercept navigation. */
+#adtis-live-status{pointer-events:none}
+@media(max-width:779px){
+  #adtis-live-status{max-width:calc(100% - 124px)!important}
 }
 .adtis-sidebar .adtis-nav-item{
   position:relative;
