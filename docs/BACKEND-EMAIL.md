@@ -9,7 +9,8 @@ Aplique o catálogo integral de migrações pelo procedimento de instalação ou
 | Configuração | Uso |
 | --- | --- |
 | `APP_ORIGIN` | Origem HTTPS exata e acessível aos destinatários, sem barra final. Para execução exclusivamente local, use o endereço da instância local. |
-| `EMAIL_LOCAL_RECIPIENTS` | Com uma origem local (`localhost`, `127.0.0.1` ou `::1`), informe as caixas de teste autorizadas, separadas por vírgula. Sem essa lista, o worker bloqueia o envio antes de chamar o provedor. Para cadastros públicos, configure uma origem HTTPS acessível aos usuários. |
+| `EMAIL_LOCAL_RECIPIENTS` | Com uma origem local (`localhost`, `127.0.0.1` ou `::1`), informe as caixas autorizadas, separadas por vírgula. Sem essa lista, o worker bloqueia o envio antes de chamar o provedor, salvo quando `EMAIL_LOCAL_ALLOW_ALL=1`. |
+| `EMAIL_LOCAL_ALLOW_ALL` | Use `1` para permitir envio a todos os destinatários cadastrados na instalação local. Links com localhost abrem apenas no computador do servidor; para acesso remoto, configure uma origem pública HTTPS. Em produção, a origem local continua sendo recusada. |
 | `ADTIS_DELIVERY_KEY` | Segredo de 64 caracteres hexadecimais. Use a mesma chave na API e no worker. Preserve-a enquanto houver mensagens na fila. |
 | `DB_HOST`, `DB_PORT`, `DB_NAME` | Endereço, porta e nome do PostgreSQL de homologação ou da implantação autorizada. |
 | `DB_WORKER_PASSWORD` | Senha do papel de entrega `app_worker`. A hospedagem com worker separado mantém esta senha no ambiente do worker. |

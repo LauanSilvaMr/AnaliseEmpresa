@@ -46,7 +46,7 @@ export function inspectEmailConfiguration(env = process.env) {
   let localOrigin = false;
   try { localOrigin = ['localhost', '127.0.0.1', '[::1]'].includes(new URL(env.APP_ORIGIN).hostname); } catch {}
   const application = section({APP_ORIGIN: value => { try { validateMailOrigin(value, env); return true; } catch { return false; } }, ADTIS_DELIVERY_KEY: v => /^[a-f0-9]{64}$/.test(v),
-    ...(localOrigin ? {EMAIL_LOCAL_RECIPIENTS: value => value.split(',').every(address => email(address.trim()))} : {})});
+    ...(localOrigin && env.EMAIL_LOCAL_ALLOW_ALL !== '1' ? {EMAIL_LOCAL_RECIPIENTS: value => value.split(',').every(address => email(address.trim()))} : {})});
   const worker = section({DB_HOST: safeHost, DB_NAME: present, DB_WORKER_PASSWORD: present}, {DB_PORT: validPort});
   const webhook = provider === 'resend' || present(env.RESEND_WEBHOOK_SECRET) ? section({RESEND_WEBHOOK_SECRET: webhookSecret}) : {missing: [], invalid: [], status: 'NOT_APPLICABLE'};
   if (provider === 'resend' && !present(env.RESEND_WEBHOOK_SECRET)) webhook.status = 'NOT_CONFIGURED';

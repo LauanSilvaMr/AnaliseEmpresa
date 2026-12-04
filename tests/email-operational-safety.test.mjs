@@ -1,9 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { validateDeliverySettings } from '../server/delivery-secrets.mjs';
+import { validateMailDestination } from '../server/email-origin.mjs';
 import { EmailCenterService } from '../server/analytics/bundle.mjs';
 
 const key = 'a'.repeat(64);
+test('explicit local delivery mode allows registration recipients while hosted mode still rejects localhost', () => {
+  const local = {EMAIL_LOCAL_ALLOW_ALL: '1'};
+  assert.doesNotThrow(() => validateMailDestination('http://localhost:3000/#acesso', 'new@example.org', local));
+  assert.throws(() => validateMailDestination('http://localhost:3000/#acesso', 'new@example.org', {}), /LOCAL_MAIL_RECIPIENT_NOT_AUTHORIZED/);
+  assert.throws(() => validateMailDestination('http://localhost:3000/#acesso', 'new@example.org', {...local, NODE_ENV:'production'}), /INVALID_MAIL_ORIGIN/);
+});
 test('hosted delivery refuses loopback and non-institutional origins', () => {
   const hosted = { NODE_ENV: 'production' };
   for (const origin of ['http://localhost:3000', 'https://localhost', 'https://evil.example']) {

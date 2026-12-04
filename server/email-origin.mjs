@@ -15,12 +15,12 @@ export function validateMailOrigin(origin, environment = process.env) {
   return url;
 }
 
-// Local links may be sent only to explicitly configured development recipients.
+// Local installations can explicitly allow public registration delivery.
 export function validateMailDestination(actionUrl, recipient, environment = process.env) {
   let url;
   try { url = new URL(actionUrl); } catch { throw Error('INVALID_MAIL_ORIGIN'); }
   validateMailOrigin(url.origin, environment);
-  if (loopback(url.hostname)) {
+  if (loopback(url.hostname) && environment.EMAIL_LOCAL_ALLOW_ALL !== '1') {
     const allowed = String(environment.EMAIL_LOCAL_RECIPIENTS || '').split(',').map(v => v.trim().toLowerCase());
     if (!allowed.includes(String(recipient).trim().toLowerCase())) throw Error('LOCAL_MAIL_RECIPIENT_NOT_AUTHORIZED');
   }

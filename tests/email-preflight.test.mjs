@@ -25,6 +25,10 @@ test('absence is distinct from incomplete and invalid configuration', () => {
   assert.equal(inspectEmailConfiguration({...base, EMAIL_PROVIDER: 'private-unrecognized-value'}).status, 'CONFIG_INVALID');
 });
 
+test('explicit local delivery mode does not require a recipient allowlist', () => {
+  assert.equal(inspectEmailConfiguration({...base, APP_ORIGIN:'http://localhost:3000', EMAIL_LOCAL_ALLOW_ALL:'1'}).status, 'CONFIGURED');
+});
+
 test('valid syntax does not imply connectivity or delivery', () => {
   const r = inspectEmailConfiguration(base);
   assert.equal(r.status, 'CONFIGURED');
