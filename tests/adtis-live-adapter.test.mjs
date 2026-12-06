@@ -331,7 +331,10 @@ test('operações DISEC respeitam autoria, conclusão, aprovação e publicaçã
  let ops=api.analysisOperations(company,{items:[row],canCreate:true,methods:[{version:1}]},session);
  assert.ok(ops.includes('save'));assert.ok(ops.includes('complete'));assert.ok(!ops.includes('approve'));assert.ok(!ops.includes('publish'));
  ops=api.analysisOperations(company,{items:[{...row,completed_at:'2026-11-23',result:{complete:true}}]},session);
- assert.ok(ops.includes('approve'));assert.ok(!ops.includes('save'));assert.ok(!ops.includes('publish'));
+ assert.ok(!ops.includes('approve'),'o autor não pode aprovar a própria avaliação');assert.ok(!ops.includes('save'));assert.ok(!ops.includes('publish'));
+ const reviewer={...session,actor:{id:'u2'}};
+ const reviewed=api.analysisOperations(company,{items:[{...row,completed_at:'2026-11-23',result:{complete:true}}]},reviewer);
+ assert.ok(reviewed.includes('approve'),'outro avaliador autorizado pode aprovar');
  ops=api.analysisOperations(company,{items:[{...row,completed_at:'2026-11-23',approved_at:'2026-11-23',result:{complete:true}}]},session);
  assert.ok(ops.includes('publish'));assert.ok(!ops.includes('approve'));
  assert.ok(!api.analysisOperations({...company,assignedTo:'u2'},{items:[row]},session).includes('save'));
@@ -504,7 +507,7 @@ test('visão geral consolida uma publicação real por empresa, separada das rea
  assert.deepEqual(Array.from(data.serie,r=>r.media),[60,80]);
  assert.deepEqual(Array.from(data.dimensoes,r=>r.valor),[70,70,70]);
  assert.equal(data.trilhaSerie.reduce((sum,row)=>sum+row.valores.converter,0),2);
- assert.equal(api.analysisProjection(companies[0],0).nota,null);
+ assert.equal(api.analysisProjection(companies[0],0).nota,60,'a publicação anterior permanece visível durante a reavaliação');
  assert.equal(api.analysisProjection(companies[1],1).nota,80);
  assert.equal(api.makeOverview([],null,[]).indicadores.indiceMedio.valor,null);
  const distinct=structuredClone(companies);distinct[0].disecPublished.result.notes.maturity=40;
