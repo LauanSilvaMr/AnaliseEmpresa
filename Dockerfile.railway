@@ -13,6 +13,10 @@ COPY --chown=node:node package*.json ./
 RUN npm ci --omit=dev
 COPY --from=build --chown=node:node /app/dist ./dist
 COPY --from=build --chown=node:node /app/server ./server
+# Runtime routing imports the shared frontend dashboard registry and its access profiles.
+COPY --from=build --chown=node:node /app/frontend/src/shell/dashboard-registry.js ./frontend/src/shell/dashboard-registry.js
+COPY --from=build --chown=node:node /app/frontend/src/access/profiles.js ./frontend/src/access/profiles.js
+RUN node --input-type=module -e "await import('./server/frontend.mjs')"
 COPY --from=build --chown=node:node /app/shared ./shared
 COPY --from=build --chown=node:node /app/db ./db
 COPY --from=build --chown=node:node /app/scripts ./scripts
