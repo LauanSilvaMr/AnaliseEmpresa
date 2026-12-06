@@ -106,6 +106,7 @@ test('module authorization, lazy loading, scoped realtime, telemetry, and comple
 
   // A scoped read-only analyst can access diagnostics and see the full retained report.
   await page.evaluate(() => window.postMessage({ type: 'adtis:set-dashboard', module: 'diagnostico' }, location.origin));
+  await page.getByRole('tab', { name: 'Inteligência de Captação' }).click();
   await page.getByRole('tab', { name: 'Inteligência analítica e histórico' }).click();
   await page.getByRole('heading', { name: 'Inteligência analítica do Diagnóstico Empresarial' }).waitFor();
   await page.getByLabel('Setor', { exact: true }).fill('Tecnologia');
@@ -146,13 +147,13 @@ test('module authorization, lazy loading, scoped realtime, telemetry, and comple
     for (const key of ['geo_country', 'geo_state', 'geo_city', 'inp_ms', 'cls']) assert.equal(key in call.body.properties, false, `no fabricated ${key}`);
   }
   await page.evaluate(() => window.postMessage({ type: 'adtis:set-dashboard', module: 'diagnostico' }, location.origin));
-  await page.getByRole('tab', { name: 'Inteligência analítica e histórico' }).waitFor();
+  await page.getByRole('tab', { name: 'Inteligência de Captação' }).waitFor();
   assert.deepEqual(await page.evaluate(() => [window.__realtime.sse, window.__realtime.ws]), [0, 0]);
   assert.equal(await page.evaluate(() => [...window.__realtime.timers.values()].some(delay => [20000, 25000, 4000, 3000].includes(delay))), false, 'Global ping/SDK/stale/prototype timers end on exit');
-  await page.getByRole('tab', { name: 'Laboratório DISEC & Captação' }).click();
-  await page.getByRole('button', { name: /Gerar Parecer & Plano/ }).waitFor();
-  assert.equal(calls.filter(call => call.path === '/api/analytics/evaluation/simulate').length, 0, 'opening lab never submits a simulation');
+  assert.equal(await page.getByRole('tab', { name: 'Laboratório DISEC & Captação' }).count(), 0, 'DISEC lab is not part of the diagnosis module');
+  assert.equal(calls.filter(call => call.path === '/api/analytics/evaluation/simulate').length, 0, 'diagnosis module never submits a simulation');
 
+  await page.getByRole('tab', { name: 'Inteligência de Captação' }).click();
   await page.getByRole('tab', { name: 'Inteligência analítica e histórico' }).click();
   await page.getByRole('button', { name: 'Empresa de teste', exact: true }).click();
   await dialog.getByText('Registrar encaminhamento', { exact: true }).click();
