@@ -175,6 +175,14 @@ export async function mutation(actor, route, key, body, requestId, fn) {
     },
   );
 }
+// Documento para listagens: CNPJ formatado (dado público da empresa); CPF mascarado.
+export function displayDocument(type, value) {
+  const d = String(value || "").replace(/\D/g, "");
+  if (type === "CNPJ" && d.length === 14)
+    return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}`;
+  if (type === "CPF" && d.length === 11) return `***.***.***-${d.slice(-2)}`;
+  return null;
+}
 // Grava auditoria e evento operacional na mesma transação. A outbox registra intenção; não significa que
 // já exista entrega de notificações.
 export async function event(
@@ -220,6 +228,10 @@ export async function startups(c, state = "ACTIVE") {
       a.updated_at AS analysis_updated_at,
       li.profile AS onboarding_private,
       li.document_type AS identity_type,
+      li.document_value AS identity_document,
+      li.created_at AS identity_created_at,
+      identity_creator.name AS identity_created_by_name,
+      stage_entries.items AS stage_entries,
 
       (
         SELECT count(*)::int
@@ -290,6 +302,19 @@ export async function startups(c, state = "ACTIVE") {
 
     LEFT JOIN startup_legal_identity li
       ON li.startup_id = s.id
+
+    LEFT JOIN app_user identity_creator
+      ON identity_creator.id = li.created_by
+
+    -- Protocolos de passagem de etapa do Dash Geral (db/091_startup_stage_protocol.sql).
+    LEFT JOIN LATERAL (
+      SELECT jsonb_agg(jsonb_build_object('stage', e.stage, 'protocol', e.protocol, 'reason', e.reason,
+        'createdAt', e.created_at, 'createdBy', e.created_by, 'createdByName', creator.name, 'snapshot', e.snapshot)
+        ORDER BY e.created_at, e.id) AS items
+      FROM startup_stage_entry e
+      LEFT JOIN app_user creator ON creator.id = e.created_by
+      WHERE e.startup_id = s.id
+    ) stage_entries ON true
 
     LEFT JOIN LATERAL (
       SELECT
@@ -581,6 +606,18 @@ export async function startups(c, state = "ACTIVE") {
             };
           })()
         : null,
+    // Dash Geral: documento, origem e contatos principais do cadastro. A identidade legal só é lida com
+    // evaluation.read (RLS); sem ela, todos estes campos ficam nulos. CNPJ é dado público da empresa e vai
+    // formatado; CPF de pessoa física continua mascarado. O restante do cadastro fica no perfil autorizado.
+    documentType: row.identity_type || null,
+    document: row.identity_type ? displayDocument(row.identity_type, row.identity_document) : null,
+    intakeOrigin: row.identity_type ? (row.onboarding_private?.intakeOrigin || null) : null,
+    contactName: row.identity_type ? (row.onboarding_private?.contactName || null) : null,
+    contactEmail: row.identity_type ? (row.onboarding_private?.email || null) : null,
+    contactPhone: row.identity_type ? (row.onboarding_private?.phone || null) : null,
+    registeredAt: row.identity_created_at || null,
+    registeredByName: row.identity_created_by_name || null,
+    stageEntries: row.stage_entries || [],
     analysisId: row.analysis_id,
     revision: row.revision,
     assignedTo: row.assigned_to,

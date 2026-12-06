@@ -89,5 +89,6 @@ export const migrationNames = [
   "088_disec_independent_approval",
   "089_analysis_stage_history",
   "090_operational_access_profiles",
+  "091_startup_stage_protocol",
 ];
 export const latestMigration = migrationNames.length;

@@ -80,6 +80,12 @@ try {
     ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-analysis-panorama-browser.mjs", id]]
     : process.argv.includes("--worker-cli-only")
     ? [["tests/v2-bootstrap.mjs", id], ["tests/worker-cli-isolated.mjs", id]]
+    : process.argv.includes("--sidebar-capture")
+    ? [["tests/v2-bootstrap.mjs", id], ["tests/v2-sidebar-capture.mjs", id]]
+    : process.argv.includes("--dash-geral-only")
+    ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-dash-geral.mjs", id]]
+    : process.argv.includes("--login-only")
+    ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-login-only.mjs", id]]
     : process.argv.includes("--authorized-registration-only")
     ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/registration-resend-authorized.mjs", id, "--authorized-registration-only"]]
     : process.argv.includes("--authorize-one-delivered-resend-dev")

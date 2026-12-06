@@ -35,6 +35,7 @@ import {
 import { handleDisec } from "./disec.mjs";
 import { validateEvidence } from "../shared/triage-evidence.mjs";
 import { normalizeSector } from "../shared/sectors.mjs";
+import { normalizePhone } from "../shared/input-masks.mjs";
 import {
   cleanProfile,
   preTriage,
@@ -1049,7 +1050,9 @@ export function createApp({
             city:body.city || source.cidade || identity.cidade,
             sector:body.sector || source.setor || identity.setor,
             documentType:body.documentType,document:body.document,
-            profile:{contactName:body.contactName || identity.nome || source.responsavel,email:body.email || identity.email || source.email,stage:body.stage || source.estagio,summaryMode:"OMITTED",intakeOrigin:"Sistema Filho"},
+            // Telefone do formulário só entra quando já é um número brasileiro válido; a justificativa do encaminhamento
+            // fica registrada como observação de entrada, visível no perfil do Dash Geral.
+            profile:{contactName:body.contactName || identity.nome || source.responsavel,email:body.email || identity.email || source.email,...(normalizePhone(identity.telefone || source.telefone)?{phone:identity.telefone || source.telefone}:{}),stage:body.stage || source.estagio,summaryMode:"OMITTED",intakeOrigin:"Sistema Filho",intakeNotes:("Encaminhada pelo Diagnóstico Empresarial: "+reason).slice(0,800)},
           },requestId);
           const patch={revision:body.revision,reason,state:"CONVERTED",companyId:created.data.id};
           const hash=createHash("sha256").update(JSON.stringify(patch)).digest("hex");

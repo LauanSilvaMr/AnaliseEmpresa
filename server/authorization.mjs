@@ -62,6 +62,9 @@ export function routeContract(route, body = {}) {
   if (/^\/api\/identity\/accounts\/[^/]+\/recovery$/.test(path)) return { action: "account.recovery.request" };
   if (method==='POST' && /^\/api\/identity\/accounts\/[^/]+\/mfa-reset$/.test(path)) return {action:'account.recovery.request'};
   if (method === "GET" && /^\/api\/identity\/accounts\/[^/]+\/sessions$/.test(path)) return { action: "account.read" };
+  // Protocolos do Dash Geral: entrar na triagem exige quem tria; acompanhamento, quem gere o acompanhamento.
+  if((m=path.match(/^\/api\/startups\/([a-f0-9-]{36})\/stage-entries$/))&&['GET','POST'].includes(method))
+    return {action:method==='GET'?'startup.read':body?.stage==='ACOMPANHAMENTO'?'workflow.manage':'evaluation.triage',startupId:m[1]};
   if(/^\/api\/development\/mentors\/[a-f0-9-]{36}\/availability$/.test(path))return {action:"workflow.manage",any:true};
   if ((m=path.match(/^\/api\/enterprise\/startups\/([a-f0-9-]{36})\/(profile|submissions\/([a-f0-9-]{36}))$/))) return {granular:true,startupId:m[1],resourceType:m[2]==="profile"?"PROFILE":"SUBMISSION",resourceId:m[3]||m[1]};
   if ((m=path.match(/^\/api\/enterprise\/startups\/([a-f0-9-]{36})\/delegations$/))) return {action:"enterprise.collaborator.manage",startupId:m[1]};
