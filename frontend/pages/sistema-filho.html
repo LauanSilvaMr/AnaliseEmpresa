@@ -3521,9 +3521,9 @@ html body.results.results.results #res .rf .disc::before{content:"i";flex:none;d
 <section class="step show" data-step="0">
 <div class="grid">
 <div class="span2"><label for="emp">Nome da organização ou projeto</label><input id="emp" placeholder="Ex.: nome da organização, projeto ou empresa" autocomplete="organization"></div>
-<div><label for="tel">Telefone ou WhatsApp (opcional)</label><input id="tel" type="tel" inputmode="tel" placeholder="(00) 00000-0000" autocomplete="tel"></div>
+<div><label for="tel">Telefone ou WhatsApp</label><input id="tel" type="tel" inputmode="tel" placeholder="(00) 00000-0000" autocomplete="tel" required aria-required="true"></div>
 <div><label for="tipo">Tipo de organização</label><select id="tipo"><option value="">Selecione o tipo</option><option>Empresa privada</option><option>Startup</option><option>ONG ou OSC</option><option>Instituição de ensino</option><option>Instituição religiosa</option><option>Cooperativa</option><option>Associação ou coletivo</option><option>Fundação ou instituto</option><option>Órgão ou serviço público</option><option>Outro</option></select></div><div><label for="resp">Responsável</label><input id="resp" placeholder="Seu nome completo" autocomplete="name"></div>
-<div><label for="email">E-mail (opcional)</label><input id="email" type="email" placeholder="seuemail@exemplo.com" autocomplete="email"></div>
+<div><label for="email">E-mail</label><input id="email" type="email" placeholder="seuemail@exemplo.com" autocomplete="email" required aria-required="true"></div>
 <div><label for="setor">Setor</label><select id="setor"><option value="">Selecione o setor</option><option>Tecnologia</option><option>Saúde</option><option>Educação</option><option>Indústria</option><option>Comércio</option><option>Serviços</option><option>Agronegócio</option><option>Assistência social</option><option>Cultura e arte</option><option>Esporte e lazer</option><option>Meio ambiente</option><option>Habitação</option><option>Segurança alimentar</option><option>Finanças e crédito</option><option>Turismo</option><option>Governo e administração pública</option><option>Outro</option></select></div>
 <div><label for="porte">Porte</label><select id="porte"><option value="">Selecione o porte</option><option>Micro (inclui MEI)</option><option>Pequena</option><option>Média</option><option>Grande</option><option>Coletivo ou iniciativa informal</option></select></div>
 <div><label for="tempo">Tempo de operação</label><select id="tempo"><option value="">Selecione o tempo</option><option>Ainda não iniciou</option><option>Menos de 1 ano</option><option>1 a 3 anos</option><option>3 a 10 anos</option><option>Mais de 10 anos</option></select></div>
@@ -3681,8 +3681,9 @@ function validate(){
  if(step===0){
   if(!$("emp").value.trim())return fail($("emp"),"Informe o nome da organização ou projeto.");
   if(!$("resp").value.trim())return fail($("resp"),"Informe o responsável pelo diagnóstico.");
-  if($("email").value&&!/^\S+@\S+\.\S+$/.test($("email").value))return fail($("email"),"Informe um e-mail válido ou deixe em branco.");
-  if($("tel").value.trim()&&$("tel").value.replace(/\D/g,"").length<8)return fail($("tel"),"Informe um telefone válido ou deixe em branco.");
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test($("email").value.trim()))return fail($("email"),"Informe um e-mail válido. O e-mail é obrigatório.");
+  const telDig=$("tel").value.replace(/\D/g,"");
+  if(telDig.length<10||telDig.length>15)return fail($("tel"),"Informe o telefone ou WhatsApp com DDD. O telefone é obrigatório.");
   if(!$("tipo").value)return fail($("tipo"),"Selecione o tipo de organização.");
   if(!$("aceite").checked)return fail($("aceite"),"Aceite os termos de uso dos dados para continuar.");
   if(!$("veraz").checked)return fail($("veraz"),"Confirme a declaração de veracidade das informações para continuar.");

@@ -573,6 +573,10 @@ export function createApp({
         }
         const stage = Number(body.etapa_concluida);
         insist(Number.isInteger(stage) && stage >= 1 && stage <= 5, 422, "INVALID_CHILD_PAYLOAD", "Etapa inválida.");
+        // E-mail e telefone são obrigatórios no formulário público: sem eles a empresa não pode ser contatada nem encaminhada.
+        const rawPhone = body?.etapas?.[1]?.dados?.telefone;
+        insist(typeof rawEmail === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(rawEmail.trim()), 422, "INVALID_CHILD_PAYLOAD", "Informe um e-mail válido.");
+        insist(typeof rawPhone === "string" && /^[0-9+() .-]+$/.test(rawPhone) && rawPhone.replace(/\D/g, "").length >= 10 && rawPhone.replace(/\D/g, "").length <= 15, 422, "INVALID_CHILD_PAYLOAD", "Informe um telefone ou WhatsApp com DDD.");
         const activeQuestions = await analytics.childQuestions.listQuestions({ includeInactive: false });
         const isDefaultForm =
           body.form_versao === "2026.11.1" &&
@@ -985,6 +989,8 @@ export function createApp({
                 });
                 return {
                   ...scored,
+                  tipo: String(s1.tipo || ''),
+                  porte: String(s1.porte || ''),
                   opportunity_state: row.opportunity_state || 'IDENTIFIED',
                   company_id: row.company_id || null,
                   opportunity_revision: row.opportunity_revision,

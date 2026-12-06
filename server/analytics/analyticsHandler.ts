@@ -1175,9 +1175,9 @@ export function createAnalyticsHandler(
 
       const companies = [
         {
-          personId: 'a1000000-0000-4000-8000-000000000001',
-          visitorId: 'b1000000-0000-4000-8000-000000000001',
-          sessionId: 'c1000000-0000-4000-8000-000000000001',
+          personId: 'a2000000-0000-4000-8000-000000000001',
+          visitorId: 'b2000000-0000-4000-8000-000000000001',
+          sessionId: 'c2000000-0000-4000-8000-000000000001',
           org: 'BioNova Saúde Digital',
           resp: 'Mariana Costa',
           sector: 'Saúde',
@@ -1191,9 +1191,9 @@ export function createAnalyticsHandler(
           liveNow: true,
         },
         {
-          personId: 'a1000000-0000-4000-8000-000000000002',
-          visitorId: 'b1000000-0000-4000-8000-000000000002',
-          sessionId: 'c1000000-0000-4000-8000-000000000002',
+          personId: 'a2000000-0000-4000-8000-000000000002',
+          visitorId: 'b2000000-0000-4000-8000-000000000002',
+          sessionId: 'c2000000-0000-4000-8000-000000000002',
           org: 'AgroPulse Monitoramento',
           resp: 'Carlos Henrique',
           sector: 'Agronegócio',
@@ -1207,9 +1207,9 @@ export function createAnalyticsHandler(
           liveNow: false,
         },
         {
-          personId: 'a1000000-0000-4000-8000-000000000003',
-          visitorId: 'b1000000-0000-4000-8000-000000000003',
-          sessionId: 'c1000000-0000-4000-8000-000000000003',
+          personId: 'a2000000-0000-4000-8000-000000000003',
+          visitorId: 'b2000000-0000-4000-8000-000000000003',
+          sessionId: 'c2000000-0000-4000-8000-000000000003',
           org: 'EcoRota Logística Verde',
           resp: 'Fernanda Alves',
           sector: 'Logística',
@@ -1223,9 +1223,9 @@ export function createAnalyticsHandler(
           liveNow: false,
         },
         {
-          personId: 'a1000000-0000-4000-8000-000000000004',
-          visitorId: 'b1000000-0000-4000-8000-000000000004',
-          sessionId: 'c1000000-0000-4000-8000-000000000004',
+          personId: 'a2000000-0000-4000-8000-000000000004',
+          visitorId: 'b2000000-0000-4000-8000-000000000004',
+          sessionId: 'c2000000-0000-4000-8000-000000000004',
           org: 'EducaConecta Instituto',
           resp: 'Rafael Mendes',
           sector: 'Educação',
@@ -1309,8 +1309,14 @@ export function createAnalyticsHandler(
       const seedPresence: any[] = [];
       const seedSessions: any[] = [];
 
-      for (const c of companies) {
+      // E-mail e telefone são obrigatórios no formulário: os dados locais também os trazem
+      // (domínio reservado .example e números sintéticos com DDD, nunca contatos reais).
+      // IDs a2…/b2…/c2…: os a1… antigos (gravados sem contato) foram excluídos e ficam bloqueados 31 dias.
+      const slugSeed = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+      for (const [ci, c] of companies.entries()) {
         const consentEm = iso(-3_600_000);
+        const seedEmail = `${slugSeed(c.resp.split(' ')[0])}@${slugSeed(c.org.split(' ')[0])}.example`;
+        const seedTelefone = `859${String(88000000 + (ci + 1) * 1101).slice(0, 8)}`;
         const etapas: Record<number, any> = {
           1: {
             concluida_em: iso(-3_300_000),
@@ -1319,6 +1325,8 @@ export function createAnalyticsHandler(
               declaracao_veracidade: true,
               organizacao: c.org,
               responsavel: c.resp,
+              email: seedEmail,
+              telefone: seedTelefone,
               tipo: c.tipo,
               setor: c.sector,
               porte: c.porte,
@@ -1338,7 +1346,7 @@ export function createAnalyticsHandler(
             : null;
         const diagPayload = {
           id_pessoa: c.personId,
-          identificacao: { nome: c.resp, organizacao: c.org, email: null, telefone: null },
+          identificacao: { nome: c.resp, organizacao: c.org, email: seedEmail, telefone: seedTelefone },
           etapa_concluida: c.stage,
           versao: 1,
           form_versao: '2026.11.1',
@@ -1410,9 +1418,9 @@ export function createAnalyticsHandler(
 
       await childAlerts.createAlert({
         alertType: 'SOLICITACAO_CONTATO',
-        dedupKey: 'SOLICITACAO_CONTATO:adtis-filho-web:a1000000-0000-4000-8000-000000000001',
+        dedupKey: 'SOLICITACAO_CONTATO:adtis-filho-web:a2000000-0000-4000-8000-000000000001',
         instanceId,
-        personId: 'a1000000-0000-4000-8000-000000000001',
+        personId: 'a2000000-0000-4000-8000-000000000001',
         organizationName: 'BioNova Saúde Digital',
         contactChannel: 'WHATSAPP',
         externalLevel: 'Avançada',
@@ -1421,9 +1429,9 @@ export function createAnalyticsHandler(
       });
       await childAlerts.createAlert({
         alertType: 'ABANDONO_DETECTADO',
-        dedupKey: 'ABANDONO_DETECTADO:adtis-filho-web:a1000000-0000-4000-8000-000000000004',
+        dedupKey: 'ABANDONO_DETECTADO:adtis-filho-web:a2000000-0000-4000-8000-000000000004',
         instanceId,
-        personId: 'a1000000-0000-4000-8000-000000000004',
+        personId: 'a2000000-0000-4000-8000-000000000004',
         organizationName: 'EducaConecta Instituto',
         priority: 'media',
         notes: 'Sessão parada na Etapa 3 (Pergunta 8 — Controles de operação).',

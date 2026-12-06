@@ -311,7 +311,10 @@
           sector: perfil().setor,
         });
       } else {
-        aviso('Não foi possível sincronizar esta etapa agora.', true);
+        // 422 traz o motivo (ex.: e-mail ou telefone obrigatório); mostra ao respondente em vez de um aviso genérico.
+        const erro = res.status === 422 ? await res.json().catch(() => null) : null;
+        const motivo = erro && erro.detail;
+        aviso(motivo ? `Etapa não salva: ${motivo}` : 'Não foi possível sincronizar esta etapa agora.', true);
       }
     } catch {
       aviso('Falha de rede ao salvar etapa.', true);
