@@ -1,15 +1,13 @@
 import { Component, Suspense, lazy, useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { useDashboardSession, type DashboardSession } from './modules/shared/useDashboardSession';
 import { canAccessDashboard, getDashboard, resolveDashboardRoute } from '../../frontend/src/shell/dashboard-registry.js';
-import { ADMIN_PAGE_LOADERS } from './modules/admin';
 
 type Session = DashboardSession;
 type ModulePage = ComponentType<{ session: Session; reportCompanyId?: string | null; mailboxRequestId?: string | null; onClearReportCompany?: () => void }>;
 const PAGE_LOADERS = {
   analytics: () => import('./modules/global/GlobalAnalyticsPage'),
   diagnostico: () => import('./modules/diagnosis/EnterpriseDiagnosticsPage'),
-  people_governance: () => import('./modules/people/PeopleInvitationsPage'),
-  ...ADMIN_PAGE_LOADERS,
+  empresas: () => import('./modules/empresas/DashGeralPage'),
 };
 const PAGES = Object.fromEntries(Object.entries(PAGE_LOADERS).map(([id, load]) => [id, lazy(load as () => Promise<{ default: ModulePage }>)]));
 function initialRoute() {
@@ -44,8 +42,6 @@ export default function App() {
         url.searchParams.set('module', id);
         url.searchParams.delete('empresa');
         url.searchParams.delete('mailboxRequest');
-        if (id === 'mailboxes' && typeof message.mailboxRequestId === 'string') url.searchParams.set('mailboxRequest', message.mailboxRequestId);
-        if (id === 'reports' && typeof message.companyId === 'string') url.searchParams.set('empresa', message.companyId);
         history.replaceState(null, '', url);
         revalidate();
         setRoute(initialRoute());
@@ -65,7 +61,7 @@ export default function App() {
   if (!dashboard || !Page) return <p role="alert" className="p-6">Módulo não encontrado.</p>;
   if (!canAccessDashboard(session, moduleId)) return <p role="alert" className="p-6">Acesso negado. Sua sessão não possui permissão para {dashboard.title}.</p>;
   return <div className="min-h-screen bg-[#f1f5f3] text-[#0d2925]" data-module-host={moduleId}>
-    {moduleId !== 'analytics' && <header className="border-b border-[#e1eae6] bg-white px-5 py-4"><h1 className="text-xl font-bold">{dashboard.title}</h1></header>}
+    {moduleId !== 'analytics' && moduleId !== 'empresas' && <header className="border-b border-[#e1eae6] bg-white px-5 py-4"><h1 className="text-xl font-bold">{dashboard.title}</h1></header>}
     <ModuleBoundary key={moduleId}><Suspense fallback={<p role="status" className="p-6">Carregando {dashboard.title}…</p>}>
       <Page key={`${moduleId}:${generation}:${session.actor?.id}:${route.companyId || ''}:${route.mailboxRequestId || ''}`} session={session} reportCompanyId={route.companyId} mailboxRequestId={route.mailboxRequestId} onClearReportCompany={() => {
         const url = new URL(window.location.href);

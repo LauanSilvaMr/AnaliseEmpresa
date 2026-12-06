@@ -7,7 +7,7 @@ const analystActions=Object.freeze([
 ]);
 export const ACCESS_PROFILES=Object.freeze({
  ANALISTA:Object.freeze({title:'Analista',dashboards:Object.freeze(['visao','analises','ranking','metodologia']),actions:analystActions}),
- ADMIN_DELEGADO:Object.freeze({title:'Administrador',dashboards:Object.freeze(['visao','analises','ranking','metodologia','diagnostico','analytics']),actions:Object.freeze([...analystActions,'captacao.read','captacao.triage','questionnaire.read','questionnaire.manage','analytics.access'])})
+ ADMIN_DELEGADO:Object.freeze({title:'Administrador',dashboards:Object.freeze(['visao','analises','ranking','metodologia','diagnostico','analytics','empresas']),actions:Object.freeze([...analystActions,'captacao.read','captacao.triage','questionnaire.read','questionnaire.manage','analytics.access'])})
 });
 export function profileAllowsDashboard(session,id){
  const roles=(session?.assignments||[]).filter(a=>!a.revokedAt&&a.context==='INTERNAL').map(a=>a.role);

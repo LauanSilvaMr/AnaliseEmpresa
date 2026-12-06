@@ -32,10 +32,10 @@ function makeRes() {
   };
 }
 
-test("contrato centralizado deriva 23 rotas independentes sem as quatro abas agrupadoras", async () => {
+test("contrato centralizado deriva 8 rotas independentes sem as quatro abas agrupadoras", async () => {
   const src = await readFile(new URL("../shared/navigationContract.ts", import.meta.url), "utf8");
   assert.match(src,/dashboard-registry/);
-  assert.equal(DASHBOARDS.length,23);
+  assert.equal(DASHBOARDS.length,9);
   assert.equal(DASHBOARDS.filter(d=>d.id==='analytics').length,1);
   assert.equal(DASHBOARDS.some(d=>d.id==='administracao'),false);
   assert.match(src,/ANALYTICS_HORIZONTAL_TABS[^=]*=\s*\[\]/);

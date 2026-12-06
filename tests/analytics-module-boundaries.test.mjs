@@ -130,11 +130,10 @@ test('module authorization, lazy loading, scoped realtime, telemetry, and comple
   await dialog.getByRole('button', { name: 'Fechar', exact: true }).click();
   assert.equal(calls.some(call => call.query.periodo), false);
 
+  // Gestão de Pessoas e Convites foi removida do painel: o módulo não carrega nem consulta a API de identidade.
   await page.evaluate(() => window.postMessage({ type: 'adtis:set-dashboard', module: 'people_governance' }, location.origin));
-  await page.getByRole('tab', { name: /^Contas/ }).waitFor();
-  assert.equal(await page.getByRole('button', { name: 'Recuperação', exact: true }).isDisabled(), true);
-  assert.equal(await page.getByRole('button', { name: 'Revogar sessões', exact: true }).isDisabled(), true);
-  assert.equal(calls.some(call => call.path === '/api/identity/teams' || call.path === '/api/startups'), false, 'ungranted auxiliary resources are not fetched');
+  await page.getByRole('alert').filter({ hasText: 'Módulo não encontrado.' }).waitFor();
+  assert.equal(calls.some(call => call.path.startsWith('/api/identity/') || call.path === '/api/startups'), false, 'removed module fetches nothing');
   assert.deepEqual(await page.evaluate(() => [window.__realtime.sse, window.__realtime.ws]), [0, 0]);
 
   // Elevated fixture grants the existing operations, with no real external mutations.
@@ -181,8 +180,10 @@ test('module authorization, lazy loading, scoped realtime, telemetry, and comple
   await page.evaluate(() => window.postMessage({ type: 'adtis:set-dashboard', module: 'analytics' }, location.origin));
   await page.getByRole('alert').filter({ hasText: 'Acesso negado' }).waitFor();
   assert.equal(calls.filter(call => call.path === '/api/analytics/views').length, globalFetches);
+  // Um módulo que a sessão pode abrir recebe 401 da própria API e encerra a identidade visível.
+  session = capabilities(['captacao.read']);
   expired = true;
-  await page.evaluate(() => window.postMessage({ type: 'adtis:set-dashboard', module: 'people_governance' }, location.origin));
+  await page.evaluate(() => window.postMessage({ type: 'adtis:set-dashboard', module: 'diagnostico' }, location.origin));
   await page.getByText('Autenticação necessária.', { exact: true }).waitFor();
   assert.equal(await page.getByText('Outra conta', { exact: true }).count(), 0, '401 removes previous identity data');
   assert.deepEqual(await page.evaluate(() => [window.__realtime.sse, window.__realtime.ws]), [0, 0]);

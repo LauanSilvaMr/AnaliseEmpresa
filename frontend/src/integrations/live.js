@@ -45,16 +45,22 @@ function securityControl(){
   catch(err){label(err.message||'Não foi possível consultar a segurança da conta.','error');}
  });
 }
+// Rodapé fixo da barra lateral: "Trocar ambiente" (quando houver) e "Sair", logo acima de "Recolher menu".
+// A segurança da conta (MFA) continua no próprio fluxo de login, não na barra lateral.
+function sidebarControl(button,icon,text){
+ button.style.cssText='';button.className='adtis-sidebar-action';button.title=text;button.setAttribute('aria-label',text);
+ button.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'+icon+'</svg><span class="adtis-sidebar-action-text"></span>';
+ button.querySelector('span').textContent=text;return button;
+}
 function mountSessionControls(){
  if(!root||document.getElementById('adtis-session-controls'))return;
- const sidebar=document.getElementById('adtis-menu')||document.querySelector('.adtis-navigation');
+ const sidebar=document.getElementById('adtis-sidebar-foot')||document.getElementById('adtis-menu')||document.querySelector('.adtis-navigation');
  if(!sidebar)return;
- const controls=document.createElement('div');controls.id='adtis-session-controls';controls.style.cssText='display:grid;gap:8px';
- controls.append(securityControl());
+ const controls=document.createElement('div');controls.id='adtis-session-controls';controls.className='adtis-session-controls';
  if(session?.activeContext?.type==='INTERNAL'&&list(session.contexts).some(c=>c.type==='ENTERPRISE')){
-  controls.append(sessionButton('Trocar ambiente',()=>location.assign('/pages/portal-empresa.html')));
+  controls.append(sidebarControl(sessionButton('Trocar ambiente',()=>location.assign('/pages/portal-empresa.html')),'<path d="M7 7h11l-3-3M17 17H6l3 3"/>','Trocar ambiente'));
  }
- const logout=logoutControl();logout.id='adtis-logout-control';controls.append(logout);sidebar.append(controls);
+ const logout=sidebarControl(logoutControl(),'<path d="M14.5 4.5h3a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-3"/><path d="M10 16.5 5.5 12 10 7.5M5.5 12H15"/>','Sair');logout.id='adtis-logout-control';controls.append(logout);sidebar.append(controls);
 }
 async function finishLoginMfa(result,slot){
  if(!result.mfaRequired)return;
@@ -106,7 +112,7 @@ function veil(title,detail,signIn=false){
  document.body.append(el);}
  gateBackground(el);
  el.innerHTML='<div style="background:white;border:1px solid #dce9e1;box-shadow:0 14px 35px #0e3a3421;border-radius:18px;max-width:460px;width:100%;padding:30px"><strong style="font-size:13px;color:#14574b">ADTIS 2.0 · Acesso protegido</strong><h2 id="adtis-access-heading" style="font-size:25px;margin:12px 0">'+esc(title)+'</h2><p style="line-height:1.6;color:#4a625d">'+esc(detail)+'</p>'+(
- signIn?'<form id="adtis-live-login" style="display:grid;gap:12px;margin-top:20px"><label>E-mail ou identificação de acesso<span style="display:flex;align-items:center;border:1px solid #c6ddd3;border-radius:9px;min-width:0"><input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" aria-label="E-mail ou identificação de acesso" required style="display:block;min-width:0;flex:1;width:0;box-sizing:border-box;padding:12px;border:0;border-radius:9px"><span id="adtis-login-domain" hidden aria-hidden="true" style="padding-right:12px;white-space:nowrap;color:#14574b">@adtis.org.br</span></span></label><label style="display:flex;gap:8px;align-items:center"><input name="legacy" type="checkbox">Usar identificação de uma conta anterior</label><label>Senha<input type="password" name="password" autocomplete="current-password" required style="display:block;width:100%;box-sizing:border-box;padding:12px;border:1px solid #c6ddd3;border-radius:9px"></label><button style="background:#14574b;color:white;padding:13px;border:0;border-radius:9px;cursor:pointer">Entrar no sistema</button><p role="alert" id="adtis-login-error" style="color:#9a2e2e;margin:0"></p><p role="status" id="adtis-login-guidance" hidden style="color:#4a625d;margin:0"></p></form><nav style="display:flex;flex-wrap:wrap;gap:16px;margin-top:16px"><a style="color:#14574b" href="/pages/acesso.html?mode=register">Solicitar cadastro</a><a style="color:#14574b" href="/pages/acesso.html?mode=recovery">Esqueci minha senha</a><a style="color:#14574b" href="/pages/acesso.html?mode=status">Acompanhar solicitação</a><a style="color:#14574b" href="/pages/caixa-institucional.html">Solicitar caixa institucional</a></nav>':'')+'</div>';
+ signIn?'<form id="adtis-live-login" style="display:grid;gap:12px;margin-top:20px"><label>E-mail ou identificação de acesso<span style="display:flex;align-items:center;border:1px solid #c6ddd3;border-radius:9px;min-width:0"><input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" aria-label="E-mail ou identificação de acesso" required style="display:block;min-width:0;flex:1;width:0;box-sizing:border-box;padding:12px;border:0;border-radius:9px"><span id="adtis-login-domain" hidden aria-hidden="true" style="padding-right:12px;white-space:nowrap;color:#14574b">@adtis.org.br</span></span></label><label style="display:flex;gap:8px;align-items:center"><input name="legacy" type="checkbox">Usar identificação de uma conta anterior</label><label>Senha<input type="password" name="password" autocomplete="current-password" required style="display:block;width:100%;box-sizing:border-box;padding:12px;border:1px solid #c6ddd3;border-radius:9px"></label><button style="background:#14574b;color:white;padding:13px;border:0;border-radius:9px;cursor:pointer">Entrar no sistema</button><p role="alert" id="adtis-login-error" style="color:#9a2e2e;margin:0"></p><p role="status" id="adtis-login-guidance" hidden style="color:#4a625d;margin:0"></p></form><nav style="display:flex;flex-wrap:wrap;gap:16px;margin-top:16px"><a style="color:#14574b" href="/pages/acesso.html?mode=recovery">Esqueci minha senha</a><a style="color:#14574b" href="/pages/acesso.html?mode=status">Acompanhar solicitação</a><a style="color:#14574b" href="/pages/caixa-institucional.html">Solicitar caixa institucional</a></nav>':'')+'</div>';
  if(signIn){
   const loginForm=el.querySelector('form'),domain=el.querySelector('#adtis-login-domain');
   loginForm.legacy.onchange=()=>{domain.hidden=true;};
@@ -421,6 +427,7 @@ function showRegistrationNextSteps(created,draft){
   (can('invitation.create')?'<button class="adtis-wizard-btn soft" type="button" data-next="invite">Convidar representante</button>':'')+
   (can('document.request')&&can('document.read')?'<button class="adtis-wizard-btn soft" type="button" data-next="document">Solicitar documento</button>':'')+
   (can('role.grant')?'<button class="adtis-wizard-btn soft" type="button" data-next="assign">Atribuir analista</button>':'')+
+  '<a class="adtis-wizard-btn" href="/#dash-geral?empresa='+encodeURIComponent(startupId)+'" style="text-decoration:none">Abrir no Dash Geral</a>'+
   (can('workflow.read')?'<a class="adtis-wizard-btn soft" href="/pages/acompanhamento-360.html#empresa/'+encodeURIComponent(startupId)+'" style="text-decoration:none">Abrir cadastro no Acompanhamento</a>':'')+
   '<button class="adtis-wizard-btn ghost" type="button" data-next="close">Concluir</button></div>';
  region.onclick=event=>{
@@ -431,6 +438,9 @@ function showRegistrationNextSteps(created,draft){
   if(action==='assign'&&can('role.grant'))analysisAssign({realId:startupId,analysisId:analysis.id,revision:analysis.revision,n:draft.nome,assignedTo:session.actor?.id});
  };
  region.hidden=false;
+ // Ao concluir o cadastro, a empresa abre direto no Dash Geral de Empresas (quando a conta pode vê-lo).
+ const views=window.ADTIS_ALLOWED_VIEWS;
+ if(!Array.isArray(views)||views.includes('empresas'))location.hash='#dash-geral?empresa='+encodeURIComponent(startupId);
 }
 function startupPayload(v){
 

@@ -12,7 +12,7 @@ test('analyst menu exposes exactly the four requested modules',()=>{
 });
 test('admin adds forms and analytics without acquiring superadmin powers',()=>{
  const s=session('ADMIN_DELEGADO',[...base,'captacao.read','questionnaire.read','questionnaire.manage','analytics.access']);
- assert.deepEqual(DASHBOARDS.filter(d=>canAccessDashboard(s,d.id)).map(d=>d.id),['visao','analises','ranking','metodologia','analytics','diagnostico']);
+ assert.deepEqual(DASHBOARDS.filter(d=>canAccessDashboard(s,d.id)).map(d=>d.id),['visao','analises','empresas','ranking','metodologia','analytics','diagnostico']);
  assert.equal(canOpenPage(s,'analytics'),true);
  assert.equal(canAccessDashboard(s,'people_governance'),false);
 });

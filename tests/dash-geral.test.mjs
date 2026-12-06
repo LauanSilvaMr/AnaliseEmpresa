@@ -1,0 +1,106 @@
+// Regras puras do Dash Geral de Empresas (web-analytics/src/modules/empresas/jornada.ts).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { build } from 'esbuild';
+
+const mod = await (async () => {
+  const out = await build({ entryPoints: ['web-analytics/src/modules/empresas/jornada.ts'], bundle: true, write: false, format: 'esm', platform: 'node' });
+  return import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
+})();
+
+test('a jornada soma cada fonte real e marca como sem acesso (null) a fonte não lida', () => {
+  const cadastros = [{ state: 'EMAIL_PENDING' }, { state: 'PENDING_REVIEW' }, { state: 'COMPLEMENT_REQUIRED' }, { state: 'APPROVED' }, { state: 'REJECTED' }];
+  const empresas = [{ analysisId: null, currentAnalysisState: null }, { analysisId: 'a', currentAnalysisState: 'EM_TRIAGEM' }, { analysisId: 'b', currentAnalysisState: 'EM_AUDITORIA' }, { analysisId: 'c', currentAnalysisState: 'PUBLICADA' }];
+  const j = Object.fromEntries(mod.montarJornada(cadastros, { IDENTIFIED: 2, TRIAGE: 1, ANALYSIS: 1, CONVERTED: 3, DISCARDED: 9 }, empresas).map((e) => [e.id, e.valor]));
+  assert.deepEqual(j, { cadastro: 1, liberacao: 2, liberado: 1, captacao: 4, encaminhada: 3, triagem: 2, analise: 1, revisao: 0, aguardando: 0, publicada: 1 });
+  const sem = mod.montarJornada(null, null, null);
+  assert.ok(sem.every((e) => e.valor === null), 'sem permissão não vira zero');
+});
+
+test('etapa da empresa: sem análise aberta e estados desconhecidos preservados', () => {
+  assert.equal(mod.etapaEmpresa({ analysisId: null, currentAnalysisState: null }), 'SEM_ANALISE');
+  assert.equal(mod.etapaEmpresa({ analysisId: 'x', currentAnalysisState: 'em_revisao' }), 'EM_REVISAO');
+  assert.equal(mod.rotuloEtapa('CONCLUIDA'), 'Aguardando publicação');
+  assert.equal(mod.rotuloEtapa('NOVO_ESTADO'), 'NOVO_ESTADO');
+  // Pendências vêm de pendingItems; o rótulo do servidor começa pela quantidade.
+  assert.deepEqual(mod.pendencias({ pendingItems: [{ type: 'DOCUMENT', label: '2 solicitação(ões) documental(is) pendente(s)' }, { type: 'TASK', label: '1 tarefa(s) em aberto' }, { type: 'TRIAGE', label: 'Concluir triagem cadastral' }] }), { docs: 2, revisoes: 0, tarefas: 1, total: 3 });
+});
+
+test('o CSV exporta todas as empresas e neutraliza fórmulas', () => {
+  const csv = mod.csvEmpresas([{ id: '1', name: '=HYPERLINK("x")', sector: 'Saúde; bem-estar', city: 'Fortaleza', analysisId: 'a', currentAnalysisState: 'EM_TRIAGEM', pendingItems: [{ type: 'DOCUMENT', label: '1 solicitação' }] }]);
+  assert.ok(csv.startsWith('﻿Empresa;Setor'));
+  const linha = csv.split('\n')[1];
+  assert.ok(linha.startsWith(`"'=HYPERLINK(""x"")"`), linha);
+  assert.ok(linha.includes('"Saúde; bem-estar"'));
+  assert.ok(linha.includes(';Triagem;'));
+});
+
+test('empresa: duas origens, fluxo por protocolos, pendências e próxima passagem (formato real de /api/startups)', async () => {
+  const out = await build({ entryPoints: ['web-analytics/src/modules/empresas/empresa.ts'], bundle: true, write: false, format: 'esm', platform: 'node' });
+  const e = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
+  const base = { id: '1', name: 'X', analysisId: 'a', currentAnalysisState: 'EM_TRIAGEM', documentType: 'CNPJ', document: '11.222.333/0001-81', contactEmail: 'a@b.co', contactPhone: '+5585988887777' };
+  const tri = { stage: 'TRIAGEM', protocol: 'ADTIS-TRI-2026-000001', reason: 'Cadastro conferido e CNPJ ativo.', createdAt: '2026-12-06T10:00:00Z' };
+  const aco = { ...tri, stage: 'ACOMPANHAMENTO', protocol: 'ADTIS-ACO-2026-000002' };
+  const aprovada = { result: { complete: true, final: 71.26, notes: { maturity: 64 }, status: 'Converter' }, approvedAt: '2026-12-06T12:00:00Z' };
+  // Só dois meios de entrada: formulário (Sistema Filho) ou sistema interno (todo o resto).
+  assert.equal(e.origemEmpresa({ ...base, intakeOrigin: 'Sistema Filho' }), 'FORMULARIO');
+  for (const o of [null, 'Importação em Lote', 'Outra']) assert.equal(e.origemEmpresa({ ...base, intakeOrigin: o }), 'INTERNO');
+  assert.equal(e.origemEmpresa({ ...base, documentType: null }), 'INTERNO');
+  assert.match(e.meioDeEntrada({ ...base, intakeOrigin: 'Importação em Lote' }), /lote/i);
+  // Chega "zerada": cadastrada até alguém decidir, com justificativa, enviar para a triagem.
+  assert.equal(e.statusEmpresa(base), 'CADASTRADA');
+  assert.equal(e.proximaPassagem(base).etapa, 'TRIAGEM');
+  assert.equal(e.proximaPassagem(base).rotulo, 'Ir para a triagem');
+  assert.equal(e.statusEmpresa({ ...base, stageEntries: [tri] }), 'EM_TRIAGEM');
+  assert.equal(e.proximaPassagem({ ...base, stageEntries: [tri] }), null, 'em triagem, sem nota, não há passagem');
+  // Triagem concluída = nota, maturidade e trilha aprovadas → "Enviar para acompanhamento".
+  const concl = { ...base, currentAnalysisState: 'PUBLICADA', stageEntries: [tri], disecApproved: aprovada };
+  assert.equal(e.statusEmpresa(concl), 'TRIAGEM_CONCLUIDA');
+  assert.deepEqual(e.resultadoTriagem(concl), { nota: 71.3, maturidade: 64, trilha: 'Converter', aprovadaEm: '2026-12-06T12:00:00Z' });
+  assert.equal(e.proximaPassagem(concl).rotulo, 'Enviar para acompanhamento');
+  assert.equal(e.proximaPassagem(concl).permissao, 'workflow.manage');
+  assert.equal(e.statusEmpresa({ ...concl, stageEntries: [tri, aco] }), 'ACOMPANHAMENTO');
+  assert.equal(e.proximaPassagem({ ...concl, stageEntries: [tri, aco] }), null);
+  // Avançou na Central antes dos protocolos: regulariza a triagem antes do acompanhamento.
+  const antiga = { ...base, currentAnalysisState: 'PUBLICADA', disecApproved: aprovada };
+  assert.equal(e.proximaPassagem(antiga).etapa, 'TRIAGEM');
+  assert.equal(e.proximaPassagem(antiga).rotulo, 'Registrar protocolo de triagem');
+  assert.equal(e.statusEmpresa({ ...base, currentAnalysisState: 'REPROVADA_TRIAGEM' }), 'REPROVADA');
+  assert.equal(e.proximaPassagem({ ...base, currentAnalysisState: 'REPROVADA_TRIAGEM' }), null);
+  // Sem cadastro legal é pendência bloqueante (a N1 diz "sem cadastro legal"; as pendências não podem dizer "Nenhuma").
+  const sem = { ...base, documentType: null, document: null, contactEmail: null, contactPhone: null };
+  assert.equal(e.n1Empresa(sem).status, 'SEM_DADOS');
+  assert.deepEqual(e.pendenciasEmpresa(sem), [{ rotulo: 'Cadastro legal (CNPJ ou CPF) não informado', bloqueia: true }]);
+  assert.deepEqual(e.pendenciasEmpresa(sem, undefined, false), [], 'sem acesso ao cadastro não inventa pendência');
+  const pend = e.pendenciasEmpresa({ ...base, documentType: 'CPF', contactPhone: null, triageSummary: { status: 'PENDENCIAS', completion: 60, pendingCount: 3 }, pendingItems: [{ type: 'DOCUMENT', label: '2 solicitação(ões)' }] }).map((p) => p.rotulo);
+  assert.deepEqual(pend, ['Empresa sem CNPJ: confirmar o documento', 'Telefone de contato não informado', '3 conferência(s) da N1 pendente(s)', '2 documento(s) pendente(s)']);
+  assert.equal(e.n1Empresa({ ...base, currentAnalysisState: 'EM_AUDITORIA' }).status, 'CONCLUIDA');
+  assert.equal(e.progressoN1(e.n1Empresa({ ...base, triageSummary: { status: 'PENDENCIAS', completion: 60, pendingCount: 3 } })), '60% · 3 pendência(s)');
+  assert.equal(e.dataCivil('2020-01-03'), '03/01/2020');
+  assert.equal(e.dataCivil('texto'), 'texto');
+  // Prioridade: CNPJ, depois CPF, depois sem documento; em cada grupo, mais recentes primeiro.
+  const ord = e.ordenarEmpresas([{ id: 'a', documentType: null, createdAt: '2026-12-05' }, { id: 'b', documentType: 'CPF', createdAt: '2026-12-01' }, { id: 'c', documentType: 'CNPJ', createdAt: '2026-11-01' }, { id: 'd', documentType: 'CNPJ', createdAt: '2026-12-02' }]);
+  assert.deepEqual(ord.map((x) => x.id), ['d', 'c', 'b', 'a']);
+});
+
+test('protocolo de etapa: número, regras de passagem e contrato de autorização (servidor)', async () => {
+  const { protocolNumber, stageDecision } = await import('../server/startup-stage-api.mjs');
+  const { routeContract } = await import('../server/authorization.mjs');
+  assert.equal(protocolNumber('TRIAGEM', 2026, 7), 'ADTIS-TRI-2026-000007');
+  assert.equal(protocolNumber('ACOMPANHAMENTO', 2026, 123456), 'ADTIS-ACO-2026-123456');
+  const code = (fn) => { try { fn(); return 'OK'; } catch (err) { return err.code; } };
+  const zerada = { analysisState: 'EM_TRIAGEM', documentType: null, profile: {}, entries: [] };
+  assert.equal(code(() => stageDecision('OUTRA', zerada)), 'INVALID_STAGE');
+  assert.deepEqual(stageDecision('TRIAGEM', zerada).n1, { status: 'SEM_CADASTRO_LEGAL', pendingCount: 1, completion: 0 });
+  assert.equal(code(() => stageDecision('TRIAGEM', { ...zerada, analysisState: null })), 'STAGE_NOT_AVAILABLE');
+  assert.equal(code(() => stageDecision('TRIAGEM', { ...zerada, entries: [{ stage: 'TRIAGEM' }] })), 'STAGE_ALREADY_ENTERED');
+  assert.equal(code(() => stageDecision('ACOMPANHAMENTO', zerada)), 'TRIAGE_REQUIRED');
+  const triada = { ...zerada, analysisState: 'PUBLICADA', entries: [{ stage: 'TRIAGEM' }] };
+  assert.equal(code(() => stageDecision('ACOMPANHAMENTO', triada)), 'TRIAGE_NOT_COMPLETE');
+  const snap = stageDecision('ACOMPANHAMENTO', { ...triada, approvedEvaluationId: 'ev', approvedAt: 't', approvedResult: { complete: true, final: 70.5, notes: { maturity: 60 }, status: 'Nutrir' } });
+  assert.deepEqual(snap, { analysisState: 'PUBLICADA', evaluationId: 'ev', score: 70.5, maturity: 60, route: 'Nutrir', approvedAt: 't' });
+  const id = '00000000-0000-4000-8000-000000000001';
+  assert.deepEqual(routeContract(`GET /api/startups/${id}/stage-entries`), { action: 'startup.read', startupId: id });
+  assert.deepEqual(routeContract(`POST /api/startups/${id}/stage-entries`, { stage: 'TRIAGEM' }), { action: 'evaluation.triage', startupId: id });
+  assert.deepEqual(routeContract(`POST /api/startups/${id}/stage-entries`, { stage: 'ACOMPANHAMENTO' }), { action: 'workflow.manage', startupId: id });
+});

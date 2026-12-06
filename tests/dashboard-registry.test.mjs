@@ -2,38 +2,57 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DASHBOARDS,GROUPS,getDashboard,resolveDashboardRoute,canAccessDashboard,moduleFrameUrl,dashboardHash} from '../frontend/src/shell/dashboard-registry.js';
 const session=actions=>({actor:{id:'operator'},activeContext:{type:'INTERNAL'},capabilities:actions.map(action=>({action,context:'INTERNAL',scope:{type:'GLOBAL'}}))});
-test('o catálogo tem exatamente os 23 destinos e preserva seis hashes aprovados',()=>{
- assert.equal(DASHBOARDS.length,23);assert.equal(new Set(DASHBOARDS.map(d=>d.id)).size,23);assert.equal(GROUPS.length,5);
- assert.deepEqual(DASHBOARDS.filter(d=>d.protected).map(d=>d.hash),['#visao-geral','#central-analise','#gestao-de-pessoas','#ranking-geral','#acompanhamento-empresarial','#metodologia-disec']);
+const REMOVED=['sla_benchmark','people_governance','audit','health','institution','approvals','reports','mailboxes','client_portals','email_center','bulk_import','integrations','scheduler','webhooks','inspect'];
+test('o catálogo tem exatamente os 9 destinos e preserva seis hashes aprovados',()=>{
+ assert.equal(DASHBOARDS.length,9);assert.equal(new Set(DASHBOARDS.map(d=>d.id)).size,9);assert.equal(GROUPS.length,2);
+ for(const id of REMOVED)assert.equal(getDashboard(id),null,id);
+ // Os seis painéis protegidos mantêm os hashes aprovados; a ordem segue o menu (Gestão de Pessoas foi para Monitoramento e inteligência).
+ assert.deepEqual(DASHBOARDS.filter(d=>d.protected).map(d=>d.hash),['#visao-geral','#central-analise','#ranking-geral','#acompanhamento-empresarial','#metodologia-disec','#gestao-de-pessoas']);
+ assert.deepEqual(DASHBOARDS.map(d=>d.id),['visao','analises','empresas','ranking','acompanhamento','metodologia','analytics','diagnostico','pessoas']);
+ assert.deepEqual(DASHBOARDS.filter(d=>d.global).map(d=>d.id),['empresas','analytics']);
+ assert.equal(getDashboard('empresas').group,'principal');assert.equal(getDashboard('pessoas').group,'intelligence');
  assert.equal(DASHBOARDS.filter(d=>d.title==='Diagnóstico Empresarial').length,1);
  for(const d of DASHBOARDS){assert.equal(resolveDashboardRoute(d.hash).id,d.id);assert.equal(getDashboard(d.id),d);}
 });
-test('links legados preservam seleção de empresa e terminam em um único destino',()=>{
+test('links legados de módulos removidos não resolvem e os demais terminam em um único destino',()=>{
  const uuid='00000000-0000-4000-8000-000000000001';
- assert.deepEqual(resolveDashboardRoute('#administracao-disec?area=reports&empresa='+uuid),{id:'reports',companyId:uuid});
- assert.equal(resolveDashboardRoute('/auditoria-seguranca').id,'audit');
+ assert.equal(resolveDashboardRoute('#administracao-disec?area=reports&empresa='+uuid),null);
+ assert.equal(resolveDashboardRoute('/auditoria-seguranca'),null);
+ assert.equal(resolveDashboardRoute('#administracao?area=caixas'),null);
+ assert.equal(resolveDashboardRoute('/web-analytics/index.html?tab=people_governance').id,'analytics');
+ assert.equal(resolveDashboardRoute('#administracao').id,'metodologia');
  assert.equal(resolveDashboardRoute('/web-analytics/index.html?tab=child_diagnostics').id,'diagnostico');
  assert.equal(resolveDashboardRoute('#administracao?area=filho').id,'diagnostico');
  assert.equal(resolveDashboardRoute('#inexistente'),null);
- assert.ok(!moduleFrameUrl('reports').includes('admin_disec'));
+ assert.throws(()=>moduleFrameUrl('reports'));
+ assert.equal(moduleFrameUrl('diagnostico'),'/web-analytics/index.html?module=diagnostico');
+ assert.equal(resolveDashboardRoute('#administracao?area=sla_benchmark'),null);
 });
 test('permissões independentes não ampliam privilégio ou contexto',()=>{
  assert.equal(canAccessDashboard(session(['captacao.read']),'diagnostico'),true);
  assert.equal(canAccessDashboard(session(['captacao.read']),'analytics'),false);
- assert.equal(canAccessDashboard(session(['audit.read']),'audit'),true);
- assert.equal(canAccessDashboard(session(['environment.read']),'health'),false);
- assert.equal(canAccessDashboard(session(['superadmin.manage']),'bulk_import'),false);
- assert.equal(canAccessDashboard(session(['superadmin.manage','startup.analysis.create']),'bulk_import'),true);
+ assert.equal(canAccessDashboard(session(['analytics.access']),'analytics'),true);
+ // Dash Geral: qualquer uma das fontes (empresas, captação ou cadastros) abre o painel; cada seção confere a sua.
+ for(const a of ['startup.read','captacao.read','account.read'])assert.equal(canAccessDashboard(session([a]),'empresas'),true,a);
+ assert.equal(canAccessDashboard(session(['reports.read']),'empresas'),false);
+ assert.equal(canAccessDashboard({...session(['startup.read']),capabilities:[{action:'startup.read',context:'INTERNAL',scope:{type:'STARTUP'}}]},'empresas'),false);
+ assert.equal(resolveDashboardRoute('#dash-geral').id,'empresas');
+ assert.equal(moduleFrameUrl('empresas'),'/web-analytics/index.html?module=empresas');
+ // ?empresa= abre o perfil no Dash Geral (ex.: logo após Cadastrar startup); valor inválido é descartado.
+ const id='00000000-0000-4000-8000-0000000000AB';
+ assert.deepEqual(resolveDashboardRoute('#dash-geral?empresa='+id),{id:'empresas',companyId:id.toLowerCase()});
+ assert.equal(resolveDashboardRoute('#dash-geral?empresa=x').companyId,null);
+ assert.equal(moduleFrameUrl('empresas',{companyId:id.toLowerCase()}),'/web-analytics/index.html?module=empresas&empresa='+id.toLowerCase());
+ assert.equal(dashboardHash('empresas',{companyId:id.toLowerCase()}),'#dash-geral?empresa='+id.toLowerCase());
+ for(const id of REMOVED)assert.equal(canAccessDashboard(session(['superadmin.manage','audit.read','account.read','reports.read','environment.read','startup.analysis.create']),id),false,id);
  assert.equal(canAccessDashboard({...session(['superadmin.manage']),activeContext:{type:'ENTERPRISE'}},'analytics'),false);
  assert.equal(canAccessDashboard(null,'audit'),false);
  assert.equal(canAccessDashboard(session(['superadmin.manage']),'unknown'),false);
 });
 
- test('mailbox request deep links retain one strict UUID through canonical routing',()=>{
+ test('links de pedido de caixa institucional (módulo removido) não abrem mais nenhum destino',()=>{
  const id='00000000-0000-4000-8000-000000000001';
- const route=resolveDashboardRoute('/pages/administracao-avancada.html?area=caixas&mailboxRequest='+id);
- assert.deepEqual(route,{id:'mailboxes',companyId:null,mailboxRequestId:id});
- assert.equal(moduleFrameUrl(route.id,route),'/web-analytics/index.html?module=mailboxes&mailboxRequest='+id);
- assert.equal(dashboardHash(route.id,route),'#caixas-institucionais?mailboxRequest='+id);
- for(const query of ['abc',id+'&mailboxRequest='+id]) assert.equal(resolveDashboardRoute('#caixas-institucionais?mailboxRequest='+query).mailboxRequestId,undefined);
+ assert.equal(resolveDashboardRoute('/pages/administracao-avancada.html?area=caixas&mailboxRequest='+id),null);
+ assert.equal(resolveDashboardRoute('#caixas-institucionais?mailboxRequest='+id),null);
+ assert.equal(dashboardHash('mailboxes'),null);
  });
