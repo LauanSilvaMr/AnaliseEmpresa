@@ -4,10 +4,8 @@ const ACCOUNT_SLOT_PATTERN = /^[a-f0-9]{32}$/;
 export function getSelectedAccountSlot(): string | null {
   if (typeof sessionStorage === 'undefined') return null;
   const slot = sessionStorage.getItem(ACCOUNT_TAB_KEY);
-  if (slot === 'legacy' || (slot && ACCOUNT_SLOT_PATTERN.test(slot))) {
-    return slot;
-  }
-  return null;
+  if (slot === null) return null;
+  return slot === 'legacy' || ACCOUNT_SLOT_PATTERN.test(slot) ? slot : 'invalid';
 }
 
 export function analyticsHeaders(extra?: HeadersInit): Headers {

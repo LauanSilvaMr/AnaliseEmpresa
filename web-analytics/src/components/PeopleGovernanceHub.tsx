@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { ACCESS_PROFILES } from '../../../frontend/src/access/profiles.js';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   CheckCircle2,
   FileCheck2,
@@ -16,7 +17,8 @@ import {
   UsersRound,
   XCircle,
 } from 'lucide-react';
-import { analyticsFetch } from '../utils/apiClient';
+import { useModuleFetch } from '../modules/shared/useModuleFetch';
+import { hasInternalCapability } from '../../../shared/hub-access.mjs';
 import { formatTimestamp } from '../utils/formatters';
 import type { TimezoneOption } from '../../../shared/analyticsTypes';
 
@@ -24,6 +26,7 @@ type PeopleSubTab = 'accounts' | 'invite' | 'registrations' | 'teams' | 'permiss
 
 interface PeopleGovernanceHubProps {
   timezone: TimezoneOption;
+  session?: any;
 }
 
 interface PermissionOption {
@@ -80,6 +83,9 @@ const PERMISSION_CATALOG: PermissionOption[] = [
   { action: 'team.manage', label: 'Gerir equipes internas', group: 'Pessoas & Governança', context: 'INTERNAL', scope: 'GLOBAL' },
   { action: 'audit.read', label: 'Consultar logs de auditoria', group: 'Pessoas & Governança', context: 'INTERNAL', scope: 'GLOBAL' },
   { action: 'environment.read', label: 'Inspecionar integrações e saúde', group: 'Pessoas & Governança', context: 'INTERNAL', scope: 'GLOBAL' },
+  { action: 'analytics.access', label: 'Acessar Web Analytics', group: 'Monitoramento', context: 'INTERNAL', scope: 'GLOBAL' },
+  { action: 'questionnaire.read', label: 'Consultar formulários', group: 'Formulários', context: 'INTERNAL', scope: 'GLOBAL' },
+  { action: 'questionnaire.manage', label: 'Gerenciar formulários', group: 'Formulários', context: 'INTERNAL', scope: 'GLOBAL' },
   // Portal Empresa (ENTERPRISE)
   { action: 'enterprise.profile.read', label: 'Visualizar perfil da empresa', group: 'Portal Empresa', context: 'ENTERPRISE', scope: 'STARTUP' },
   { action: 'enterprise.profile.write', label: 'Atualizar dados cadastrais da empresa', group: 'Portal Empresa', context: 'ENTERPRISE', scope: 'STARTUP' },
@@ -99,23 +105,13 @@ const INVITE_ROLE_OPTIONS = [
     role: 'ANALISTA',
     context: 'INTERNAL' as const,
     label: 'Analista Geral (Interno)',
-    defaultActions: ['startup.read', 'evaluation.read', 'evaluation.edit', 'captacao.read', 'workflow.read', 'document.read'],
+    defaultActions: [...ACCESS_PROFILES.ANALISTA.actions],
   },
   {
     role: 'ADMIN_DELEGADO',
     context: 'INTERNAL' as const,
     label: 'Administrador Delegado (Interno)',
-    defaultActions: [
-      'startup.read',
-      'startup.analysis.create',
-      'evaluation.read',
-      'evaluation.approve',
-      'evaluation.publish',
-      'account.read',
-      'invitation.create',
-      'role.grant',
-      'workflow.manage',
-    ],
+    defaultActions: [...ACCESS_PROFILES.ADMIN_DELEGADO.actions],
   },
   {
     role: 'GESTOR_STARTUP',
@@ -148,10 +144,26 @@ const INVITE_ROLE_OPTIONS = [
   },
 ] as const;
 
-export function PeopleGovernanceHub({ timezone }: PeopleGovernanceHubProps) {
+export function PeopleGovernanceHub({ timezone, session }: PeopleGovernanceHubProps) {
+  const analyticsFetch = useModuleFetch();
+  const accountRequest = useRef<AbortController | null>(null);
+  const can = (action: string) => hasInternalCapability(session, action);
+  const canRead = can('account.read');
+  const canInvite = can('invitation.create');
+  const canResend = can('invitation.resend');
+  const canRevokeInvite = can('invitation.revoke');
+  const canReview = can('account.review');
+  const canTeams = can('team.manage');
+  const canStartups = can('startup.read');
+  const canRecover = can('account.recovery.request');
+  const canRevokeSessions = can('account.sessions.revoke');
   const [subTab, setSubTab] = useState<PeopleSubTab>('accounts');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const attempt = async (operation: Promise<unknown>) => {
+    try { await operation; }
+    catch (failure: any) { if (failure.name !== 'AbortError') setError(failure.message || 'Não foi possível concluir a operação.'); }
+  };
   const [notice, setNotice] = useState<string | null>(null);
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -196,6 +208,10 @@ export function PeopleGovernanceHub({ timezone }: PeopleGovernanceHubProps) {
   const [pwSaving, setPwSaving] = useState(false);
 
   const loadAccounts = useCallback(async () => {
+    if (!canRead) return;
+    accountRequest.current?.abort();
+    const controller = new AbortController();
+    accountRequest.current = controller;
     setLoading(true);
     setError(null);
     try {
@@ -203,54 +219,41 @@ export function PeopleGovernanceHub({ timezone }: PeopleGovernanceHubProps) {
         limit: '50',
         ...(searchQuery.trim() ? { q: searchQuery.trim() } : {}),
       });
-      const res = await analyticsFetch(`/api/identity/accounts?${qs.toString()}`);
+      const res = await analyticsFetch(`/api/identity/accounts?${qs.toString()}`, { signal: controller.signal });
       if (!res.ok) {
         const b = await res.json().catch(() => ({}));
         setError(b?.detail || 'Não foi possível carregar contas.');
         return;
       }
       const d = await res.json();
-      setAccounts(Array.isArray(d.items) ? d.items : []);
+      if (!controller.signal.aborted) setAccounts(Array.isArray(d.items) ? d.items : []);
     } catch {
-      setError('Falha de rede ao consultar /api/identity/accounts.');
+      if (!controller.signal.aborted) setError('Falha de rede ao consultar contas.');
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
-  }, [searchQuery]);
+  }, [searchQuery, analyticsFetch, canRead]);
 
   const loadSecondary = useCallback(async () => {
-    try {
-      const [regRes, teamRes, invRes, grpRes, stRes] = await Promise.all([
-        analyticsFetch('/api/identity/registrations'),
-        analyticsFetch('/api/identity/teams'),
-        analyticsFetch('/api/identity/invitations'),
-        analyticsFetch('/api/identity/permission-groups'),
-        analyticsFetch('/api/startups'),
-      ]);
-      if (regRes.ok) {
-        const d = await regRes.json();
-        setRegistrations(Array.isArray(d.items) ? d.items : []);
+    const resources = [
+      [canRead, '/api/identity/registrations', setRegistrations, 'solicitações'],
+      [canTeams, '/api/identity/teams', setTeams, 'equipes'],
+      [canRead, '/api/identity/invitations', setInvitations, 'convites'],
+      [canRead, '/api/identity/permission-groups', setPermissionGroups, 'grupos'],
+      [canStartups, '/api/startups', setStartupsList, 'empresas'],
+    ] as const;
+    await Promise.all(resources.map(async ([allowed, path, update, title]) => {
+      if (!allowed) { update([]); return; }
+      try {
+        const response = await analyticsFetch(path);
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data?.detail || data?.message || `Consulta de ${title} indisponível (HTTP ${response.status}).`);
+        update(Array.isArray(data.items) ? data.items : Array.isArray(data) ? data : []);
+      } catch (error: any) {
+        if (error.name !== 'AbortError') setError(error.message || `Não foi possível consultar ${title}.`);
       }
-      if (teamRes.ok) {
-        const d = await teamRes.json();
-        setTeams(Array.isArray(d.items) ? d.items : []);
-      }
-      if (invRes.ok) {
-        const d = await invRes.json();
-        setInvitations(Array.isArray(d.items) ? d.items : []);
-      }
-      if (grpRes.ok) {
-        const d = await grpRes.json();
-        setPermissionGroups(Array.isArray(d.items) ? d.items : Array.isArray(d) ? d : []);
-      }
-      if (stRes.ok) {
-        const d = await stRes.json();
-        setStartupsList(Array.isArray(d.items) ? d.items : []);
-      }
-    } catch {
-      // Erros específicos aparecem nas abas respectivas
-    }
-  }, []);
+    }));
+  }, [analyticsFetch, canRead, canTeams, canStartups]);
 
   const loadMyAccount = useCallback(async () => {
     try {
@@ -258,6 +261,7 @@ export function PeopleGovernanceHub({ timezone }: PeopleGovernanceHubProps) {
         analyticsFetch('/api/identity/me'),
         analyticsFetch('/api/identity/me/sessions'),
       ]);
+      if (!meRes.ok || !sessRes.ok) throw new Error('Minha conta temporariamente indisponível.');
       if (meRes.ok) setMeInfo(await meRes.json());
       if (sessRes.ok) {
         const s = await sessRes.json();
@@ -265,9 +269,9 @@ export function PeopleGovernanceHub({ timezone }: PeopleGovernanceHubProps) {
         setMfaStatus(s.mfa || null);
       }
     } catch {
-      // Ignora em modo demo
+      setError('Não foi possível consultar sua conta e sessões.');
     }
-  }, []);
+  }, [analyticsFetch]);
 
   useEffect(() => {
     void loadAccounts();
@@ -297,6 +301,7 @@ export function PeopleGovernanceHub({ timezone }: PeopleGovernanceHubProps) {
 
   const handleSendInvite = async (e: FormEvent) => {
     e.preventDefault();
+    if (!canInvite) return;
     setError(null);
     setNotice(null);
     const roleMeta = INVITE_ROLE_OPTIONS.find((r) => r.role === inviteRole) || INVITE_ROLE_OPTIONS[0];
@@ -317,7 +322,7 @@ export function PeopleGovernanceHub({ timezone }: PeopleGovernanceHubProps) {
     }
     setInviteSubmitting(true);
     try {
-      const expiresAtIso = inviteExpiresAt ? new Date(`${inviteExpiresAt}T23:59:59Z`).toISOString() : null;
+      const expiresAtIso = inviteExpiresAt ? new Date(`${inviteExpiresAt}T23:59:59-03:00`).toISOString() : null;
       const res = await analyticsFetch('/api/identity/invitations', {
         method: 'POST',
         headers: { 'Idempotency-Key': crypto.randomUUID() },
@@ -358,6 +363,7 @@ export function PeopleGovernanceHub({ timezone }: PeopleGovernanceHubProps) {
   };
 
   const handleInvitationAction = async (invId: string, action: 'resend' | 'revoke') => {
+    if (action === 'resend' ? !canResend : !canRevokeInvite) return;
     setError(null);
     setNotice(null);
     const res = await analyticsFetch(`/api/identity/invitations/${encodeURIComponent(invId)}/${action}`, {
@@ -379,6 +385,7 @@ export function PeopleGovernanceHub({ timezone }: PeopleGovernanceHubProps) {
   };
 
   const handleInspectAccountSessions = async (accountId: string) => {
+    if (!canRead) return;
     setError(null);
     const res = await analyticsFetch(`/api/identity/accounts/${encodeURIComponent(accountId)}/sessions`);
     const d = await res.json().catch(() => ({}));
@@ -390,6 +397,7 @@ export function PeopleGovernanceHub({ timezone }: PeopleGovernanceHubProps) {
   };
 
   const handleRevokeSessions = async (accountId: string) => {
+    if (!canRevokeSessions) return;
     setError(null);
     setNotice(null);
     const res = await analyticsFetch(`/api/identity/accounts/${encodeURIComponent(accountId)}/sessions`, {
@@ -407,6 +415,7 @@ export function PeopleGovernanceHub({ timezone }: PeopleGovernanceHubProps) {
   };
 
   const handleAccountRecovery = async (accountId: string) => {
+    if (!canRecover) return;
     setError(null);
     setNotice(null);
     const res = await analyticsFetch(`/api/identity/accounts/${encodeURIComponent(accountId)}/recovery`, {
@@ -423,6 +432,7 @@ export function PeopleGovernanceHub({ timezone }: PeopleGovernanceHubProps) {
   };
 
   const handleAccountMfaReset = async (accountId: string) => {
+    if (!canRecover) return;
     setError(null);
     setNotice(null);
     const res = await analyticsFetch(`/api/identity/accounts/${encodeURIComponent(accountId)}/mfa-reset`, {
@@ -439,6 +449,7 @@ export function PeopleGovernanceHub({ timezone }: PeopleGovernanceHubProps) {
   };
 
   const handleReviewRegistration = async (reg: any, decision: 'APPROVED' | 'REJECTED') => {
+    if (!canReview) return;
     setError(null);
     setNotice(null);
     const reason = (regReasonMap[reg.id] || '').trim() ||
@@ -472,6 +483,7 @@ export function PeopleGovernanceHub({ timezone }: PeopleGovernanceHubProps) {
   };
 
   const handleRequestComplement = async (reg: any) => {
+    if (!canReview) return;
     setError(null);
     setNotice(null);
     const message = (regReasonMap[reg.id] || '').trim();
@@ -498,6 +510,7 @@ export function PeopleGovernanceHub({ timezone }: PeopleGovernanceHubProps) {
 
   const handleCreateTeam = async (e: FormEvent) => {
     e.preventDefault();
+    if (!canTeams) return;
     if (!teamName.trim()) return;
     setError(null);
     setNotice(null);
@@ -625,7 +638,7 @@ export function PeopleGovernanceHub({ timezone }: PeopleGovernanceHubProps) {
               { id: 'permissions', label: `Grupos (${permissionGroups.length})`, icon: Shield },
               { id: 'my_account', label: 'Minha Conta & Segurança', icon: Lock },
             ] as const
-          ).map((t) => {
+          ).filter(t => t.id !== 'teams' || canTeams).map((t) => {
             const Icon = t.icon;
             const active = subTab === t.id;
             return (
@@ -736,7 +749,7 @@ export function PeopleGovernanceHub({ timezone }: PeopleGovernanceHubProps) {
                         <div className="flex flex-wrap gap-1">
                           <button
                             type="button"
-                            onClick={() => void handleInspectAccountSessions(acc.id)}
+                            onClick={() => void attempt(handleInspectAccountSessions(acc.id))}
                             className="px-2 py-1 text-[11px] border border-[#E1EAE6] rounded bg-white hover:bg-[#F1F5F3]"
                           >
                             Ver sessões
@@ -745,7 +758,8 @@ export function PeopleGovernanceHub({ timezone }: PeopleGovernanceHubProps) {
                             <>
                               <button
                                 type="button"
-                                onClick={() => void handleAccountRecovery(acc.id)}
+                                disabled={!canRecover}
+                                onClick={() => void attempt(handleAccountRecovery(acc.id))}
                                 className="px-2 py-1 text-[11px] border border-[#E1EAE6] rounded bg-[#F1F5F3] hover:bg-[#E1EAE6] inline-flex items-center gap-1"
                               >
                                 <Mail className="w-3 h-3" aria-hidden="true" />
@@ -753,7 +767,8 @@ export function PeopleGovernanceHub({ timezone }: PeopleGovernanceHubProps) {
                               </button>
                               <button
                                 type="button"
-                                onClick={() => void handleAccountMfaReset(acc.id)}
+                                disabled={!canRecover}
+                                onClick={() => void attempt(handleAccountMfaReset(acc.id))}
                                 className="px-2 py-1 text-[11px] border border-[#E1EAE6] rounded bg-[#F1F5F3] hover:bg-[#E1EAE6] inline-flex items-center gap-1"
                               >
                                 <RotateCcw className="w-3 h-3" aria-hidden="true" />
@@ -761,7 +776,8 @@ export function PeopleGovernanceHub({ timezone }: PeopleGovernanceHubProps) {
                               </button>
                               <button
                                 type="button"
-                                onClick={() => void handleRevokeSessions(acc.id)}
+                                disabled={!canRevokeSessions}
+                                onClick={() => void attempt(handleRevokeSessions(acc.id))}
                                 className="px-2 py-1 text-[11px] border border-red-200 text-red-900 rounded bg-red-50 hover:bg-red-100"
                               >
                                 Revogar sessões
@@ -800,7 +816,7 @@ export function PeopleGovernanceHub({ timezone }: PeopleGovernanceHubProps) {
 
         return (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <form onSubmit={handleSendInvite} className="lg:col-span-7 bg-white border border-[#E1EAE6] rounded-lg p-4 space-y-3 text-xs">
+            <form onSubmit={event => void attempt(handleSendInvite(event))} className="lg:col-span-7 bg-white border border-[#E1EAE6] rounded-lg p-4 space-y-3 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-bold text-[#0D2925]">Emitir Convite Oficial</h3>
                 <span className="px-2 py-0.5 rounded bg-[#EEF3F1] text-[#14574B] font-semibold">
@@ -1008,7 +1024,7 @@ export function PeopleGovernanceHub({ timezone }: PeopleGovernanceHubProps) {
 
               <button
                 type="submit"
-                disabled={inviteSubmitting}
+                disabled={inviteSubmitting || !canInvite}
                 className="px-4 py-2 bg-[#14574B] text-white font-semibold rounded-md disabled:opacity-50"
               >
                 {inviteSubmitting ? 'Registrando convite...' : 'Registrar convite oficial'}
@@ -1034,14 +1050,16 @@ export function PeopleGovernanceHub({ timezone }: PeopleGovernanceHubProps) {
                           <div className="flex gap-1.5">
                             <button
                               type="button"
-                              onClick={() => void handleInvitationAction(inv.id, 'resend')}
+                              disabled={!canResend}
+                                onClick={() => void attempt(handleInvitationAction(inv.id, 'resend'))}
                               className="px-2 py-0.5 text-[11px] bg-[#14574B] text-white rounded"
                             >
                               Reenviar
                             </button>
                             <button
                               type="button"
-                              onClick={() => void handleInvitationAction(inv.id, 'revoke')}
+                              disabled={!canRevokeInvite}
+                                onClick={() => void attempt(handleInvitationAction(inv.id, 'revoke'))}
                               className="px-2 py-0.5 text-[11px] border border-red-300 text-red-800 rounded"
                             >
                               Revogar
@@ -1135,7 +1153,8 @@ export function PeopleGovernanceHub({ timezone }: PeopleGovernanceHubProps) {
                         <div className="flex flex-wrap gap-2">
                           <button
                             type="button"
-                            onClick={() => void handleReviewRegistration(reg, 'APPROVED')}
+                            disabled={!canReview}
+                                onClick={() => void attempt(handleReviewRegistration(reg, 'APPROVED'))}
                             className="px-3 py-1.5 bg-[#14574B] text-white rounded font-semibold inline-flex items-center gap-1"
                           >
                             <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1143,7 +1162,8 @@ export function PeopleGovernanceHub({ timezone }: PeopleGovernanceHubProps) {
                           </button>
                           <button
                             type="button"
-                            onClick={() => void handleReviewRegistration(reg, 'REJECTED')}
+                            disabled={!canReview}
+                                onClick={() => void attempt(handleReviewRegistration(reg, 'REJECTED'))}
                             className="px-3 py-1.5 border border-red-300 text-red-800 rounded font-semibold inline-flex items-center gap-1"
                           >
                             <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1152,7 +1172,8 @@ export function PeopleGovernanceHub({ timezone }: PeopleGovernanceHubProps) {
                           {reg.canRequestComplement !== false && (
                             <button
                               type="button"
-                              onClick={() => void handleRequestComplement(reg)}
+                              disabled={!canReview}
+                                onClick={() => void attempt(handleRequestComplement(reg))}
                               className="px-3 py-1.5 border border-[#14574B] text-[#14574B] rounded font-semibold inline-flex items-center gap-1"
                             >
                               <MessageSquarePlus className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1172,7 +1193,7 @@ export function PeopleGovernanceHub({ timezone }: PeopleGovernanceHubProps) {
 
       {subTab === 'teams' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-          <form onSubmit={handleCreateTeam} className="bg-white border border-[#E1EAE6] rounded-lg p-4 space-y-3">
+          <form onSubmit={event => void attempt(handleCreateTeam(event))} className="bg-white border border-[#E1EAE6] rounded-lg p-4 space-y-3">
             <h3 className="text-sm font-bold text-[#0D2925]">Criar Equipe</h3>
             <input
               type="text"
@@ -1183,7 +1204,7 @@ export function PeopleGovernanceHub({ timezone }: PeopleGovernanceHubProps) {
             />
             <button
               type="submit"
-              disabled={teamSubmitting || !teamName.trim()}
+              disabled={teamSubmitting || !teamName.trim() || !canTeams}
               className="px-4 py-2 bg-[#14574B] text-white font-semibold rounded-md disabled:opacity-50"
             >
               {teamSubmitting ? 'Salvando...' : 'Criar equipe'}
@@ -1287,7 +1308,7 @@ export function PeopleGovernanceHub({ timezone }: PeopleGovernanceHubProps) {
                   Configurar / Renovar Autenticador TOTP
                 </button>
               ) : (
-                <form onSubmit={handleVerifyMfaSetup} className="space-y-2 border-t border-[#E1EAE6] pt-2">
+                <form onSubmit={event => void attempt(handleVerifyMfaSetup(event))} className="space-y-2 border-t border-[#E1EAE6] pt-2">
                   {mfaSetupSecret.secret && (
                     <div className="bg-[#F1F5F3] p-2 rounded font-mono break-all">
                       Chave TOTP: {mfaSetupSecret.secret}
@@ -1356,7 +1377,7 @@ export function PeopleGovernanceHub({ timezone }: PeopleGovernanceHubProps) {
           </div>
 
           <form
-            onSubmit={handleChangeOwnPassword}
+            onSubmit={event => void attempt(handleChangeOwnPassword(event))}
             className="lg:col-span-6 bg-white border border-[#E1EAE6] rounded-lg p-4 space-y-3 h-fit"
           >
             <div className="flex items-center gap-2 text-sm font-bold text-[#0D2925]">

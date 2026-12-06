@@ -156,9 +156,8 @@ if (shell) {
     ].every(Boolean);
     if (!valid) return;
     working = true; setBusy(forms.login, true);
-    let slot = null;
+    const slot = 'legacy';
     try {
-      slot = crypto.randomUUID().replace(/-/g, '');
       const result = await request('/api/auth/login',
         {username: loginIdentity(username), password},
         {'X-ADTIS-Account': slot});
@@ -172,7 +171,7 @@ if (shell) {
           throw e;
         }
       }
-      sessionStorage.setItem('adtis-account-tab-v1', slot);
+      sessionStorage.removeItem('adtis-account-tab-v1');
       location.replace('/');
     } catch (error) {
       $('l-pass').value = '';

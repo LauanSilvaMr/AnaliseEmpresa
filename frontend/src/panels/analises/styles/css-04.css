@@ -1,0 +1,22 @@
+
+/* ADTIS PADRÃO VISUAL v1 — tokens únicos */
+:root{--ad-font:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+--ad-bg:#f1f5f3;--ad-surface:#fff;--ad-soft:#f5f9f7;--ad-alt:#eef3f1;--ad-line:#e1eae6;--ad-line-strong:#cfe4de;
+--ad-ink:#0d2925;--ad-ink-2:#2f4a44;--ad-muted:#4a625d;--ad-faint:#6b837d;
+--ad-primary:#14574b;--ad-primary-2:#1f7a67;--ad-dark:#0e3a34;--ad-accent:#2f9b83;--ad-mint:#e6f3ee;--ad-tag:#dff1ea;--ad-on-dark:#cfe4de;
+--ad-amber:#c98a2b;--ad-amber-bg:#fbead5;--ad-amber-ink:#7a4a0c;
+--ad-r-card:20px;--ad-r-inner:14px;--ad-r-control:12px;--ad-r-chip:999px;
+--ad-shadow:0 1px 2px rgba(13,41,37,.04),0 12px 32px -12px rgba(13,41,37,.10);
+--ad-fs-kpi:clamp(30px,2.7vw,38px);--ad-fs-h1:28px;--ad-fs-h2:18px}
+/* ADTIS PADRÃO VISUAL v1 — camada final (analises) */
+:root:root:root{--cor-fundo:var(--ad-bg);--cor-superficie:var(--ad-surface);--cor-superficie-suave:var(--ad-soft);--cor-superficie-alt:var(--ad-alt);
+--cor-borda:var(--ad-line);--cor-borda-botao:var(--ad-line-strong);--cor-texto:var(--ad-ink);--cor-texto-suave:var(--ad-muted);
+--cor-primario:var(--ad-primary);--cor-primario-2:var(--ad-primary-2);--cor-botao:var(--ad-dark);--cor-verde-claro-fundo:var(--ad-tag);
+--cor-texto-sobre-escuro:var(--ad-on-dark);--gradiente-fundo:none;}
+html,body,button,input,select,textarea{font-family:var(--ad-font)!important}
+.card{border-radius:var(--ad-r-card)!important;border-color:var(--ad-line);box-shadow:var(--ad-shadow)}
+.m .v,.kc .v,.pn2,.pubn{font-size:var(--ad-fs-kpi)!important;font-weight:800!important;letter-spacing:-.03em!important;line-height:1.05}
+h1{font-size:var(--ad-fs-h1);font-weight:700;letter-spacing:-.02em;line-height:1.15}
+h2,.adtis-pub-heading{font-size:var(--ad-fs-h2);font-weight:700;letter-spacing:-.01em}
+.btn,.btn-soft,.btn-quiet,.btn-outline,input:not([type=checkbox]):not([type=radio]),select,textarea{border-radius:var(--ad-r-control)!important}
+.btn{font-weight:700}

@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { Readable } from "node:stream";
 import { Script, createContext } from "node:vm";
+import { build } from "esbuild";
+import { DASHBOARDS, GROUPS } from "../frontend/src/shell/dashboard-registry.js";
 import { canOpenPage, pagePermissions } from "../frontend/src/access/session-ui.js";
 import { routeContract } from "../server/authorization.mjs";
 import { createAnalyticsHandler } from "../server/analytics/bundle.mjs";
@@ -40,64 +42,29 @@ function makeRes() {
   };
 }
 
-test("frontend/index.html contém exclusivamente as 8 rotas aprovadas na sidebar única", async () => {
+test("sidebar única contém os 23 módulos em cinco categorias e preserva os seis painéis", async () => {
   const html = await readFile(new URL("../frontend/index.html", import.meta.url), "utf8");
-  const navMatch = html.match(/<nav class="adtis-navigation" id="adtis-menu"[\s\S]*?<\/nav>/);
-  assert.ok(navMatch, "barra de navegação principal deve existir");
-  const navHtml = navMatch[0];
-  const views = [...navHtml.matchAll(/data-adtis-view="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(views, [
-    "visao",
-    "analises",
-    "pessoas",
-    "ranking",
-    "acompanhamento",
-    "diagnostico",
-    "analytics",
-    "administracao",
-  ]);
-
-  for (const forbidden of ["metodologia", "laboratorio", "adtis-admin-menu"]) {
-    assert.equal(navHtml.includes(forbidden), false, `módulo não autorizado na navegação: ${forbidden}`);
-  }
-  assert.equal(html.includes('id="administracao"'), false);
-  assert.equal(html.includes('id="metodologia"'), false);
-  assert.equal(html.includes('id="laboratorio-inovacao"'), false);
-  assert.ok(html.includes('id="acompanhamento-empresarial"'));
-  assert.ok(html.includes('id="web-analytics"'));
+  const nav = html.match(/<nav class="adtis-navigation" id="adtis-menu"[\s\S]*?<\/nav>/)?.[0];
+  assert.ok(nav);
+  assert.deepEqual([...nav.matchAll(/data-adtis-view="([^"]+)"/g)].map(m=>m[1]), DASHBOARDS.map(d=>d.id));
+  assert.deepEqual([...nav.matchAll(/data-nav-group="([^"]+)"/g)].map(m=>m[1]), GROUPS.map(g=>g.id));
+  for(const d of DASHBOARDS.filter(d=>d.protected)) assert.ok(html.includes('id="'+d.hash.slice(1)+'"'));
+  assert.ok(html.includes('id="institutional-module-view"'));
+  assert.equal(nav.includes('data-adtis-view="administracao"'),false);
+  assert.equal(html.includes('id="web-analytics-frame"'),false);
 });
 
-test("navegacao.js mapeia exclusivamente as 8 visões da sidebar única", async () => {
-  const src = await readFile(new URL("../frontend/src/shell/scripts/navegacao.js", import.meta.url), "utf8");
-  for (const forbidden of ["metodologia", "laboratorio"]) {
-    assert.equal(src.includes(forbidden), false, `roteamento legado inesperado: ${forbidden}`);
-  }
-  assert.ok(src.includes("acompanhamento-empresarial"));
-  assert.ok(src.includes("diagnostico-empresarial"));
-  assert.ok(src.includes("administracao-disec"));
+test("navegação ESM publica o contrato do shell sem iniciar módulo antes da sessão", async () => {
+  const bundle=await build({entryPoints:['frontend/src/shell/scripts/navegacao.js'],bundle:true,write:false,format:'iife',platform:'browser'});
   const MockCustomEvent = class { constructor(type, init) { this.type = type; this.detail = init?.detail; } };
-  const win = {
-    location: { hash: "#web-analytics" },
-    scrollTo() {},
-    addEventListener() {},
-    dispatchEvent() {},
-    CustomEvent: MockCustomEvent,
-  };
-  const state = {
-    window: win,
-    CustomEvent: MockCustomEvent,
-    document: {
-      readyState: "complete",
-      getElementById: () => null,
-      querySelectorAll: () => [],
-      addEventListener() {},
-    },
-    history: { replaceState() {} },
-  };
+  const win = { location: { hash:'#web-analytics',pathname:'/',search:'' },scrollTo(){},addEventListener(){},dispatchEvent(){},CustomEvent:MockCustomEvent };
+  const state = {window:win,location:win.location,CustomEvent:MockCustomEvent,
+    document:{getElementById:()=>null,querySelectorAll:()=>[],addEventListener(){}},
+    history:{replaceState(){}},setInterval(){return 1;},clearInterval(){},setTimeout,clearTimeout,URLSearchParams,URL};
   createContext(state);
-  new Script(src, { filename: "frontend/src/shell/scripts/navegacao.js" }).runInContext(state);
-  assert.equal(typeof win.adtisMostrarPainel, "function");
-  assert.equal(typeof win.adtisRevalidateNavigation, "function");
+  new Script(bundle.outputFiles[0].text).runInContext(state);
+  assert.equal(typeof win.adtisMostrarPainel,'function');
+  assert.equal(typeof win.adtisRevalidateNavigation,'function');
 });
 
 test("session-ui.js restringe Web Analytics ao contexto INTERNAL com superadmin.manage", () => {
@@ -135,13 +102,13 @@ test("session-ui.js restringe Web Analytics ao contexto INTERNAL com superadmin.
   assert.equal(canOpenPage(enterpriseSession, "overview"), false);
 });
 
-test("authorization.mjs exige superadmin.manage em /api/analytics/* protegidas e mantém ingestão pública", () => {
+test("authorization.mjs separa acesso ao analytics de operações de superadmin e mantém ingestão pública", () => {
   assert.equal(routeContract("POST /api/analytics/events"), null);
-  assert.deepEqual(routeContract("GET /api/analytics/overview"), { action: "superadmin.manage" });
-  assert.deepEqual(routeContract("GET /api/analytics/stream"), { action: "superadmin.manage" });
+  assert.deepEqual(routeContract("GET /api/analytics/overview"), { action: "analytics.access", global: true });
+  assert.deepEqual(routeContract("GET /api/analytics/stream"), { action: "analytics.access", global: true });
   assert.deepEqual(routeContract("POST /api/analytics/prototype/seed"), { action: "superadmin.manage" });
   assert.deepEqual(routeContract("DELETE /api/analytics/prototype"), { action: "superadmin.manage" });
-  assert.deepEqual(routeContract("POST /api/analytics/reports"), { action: "superadmin.manage" });
+  assert.deepEqual(routeContract("POST /api/analytics/reports"), { action: "analytics.access", global: true });
 });
 
 test("analyticsHandler ingere eventos, gera protótipo, salva visões, valida operações e exporta CSV", async () => {

@@ -1,3 +1,4 @@
+
 /* A barra segmentada repetia exatamente os percentuais dos cartões de etapa. */
 #fun.fun{display:none!important}
 /* Reorganiza somente a legenda do gráfico de setores, preservando a rosca e as cores. */
@@ -11,7 +12,7 @@
 .adtis-publication-card .adtis-pub-insight{grid-template-columns:minmax(0,1fr)!important}
 .adtis-publication-card .adtis-pub-insight>div{gap:3px!important}
 .adtis-publication-card .adtis-pub-insight strong{font-size:23px!important;color:#b5efb8!important}
-.adtis-publication-card .adtis-pub-insight small{font-size:11.5px!important;line-height:1.4!important}
+.adtis-publication-card .adtis-pub-insight small{font-size:12px!important;line-height:1.4!important}
 @media(max-width:1100px){
   .adtis-sector-panel ul li{grid-template-columns:10px minmax(96px,1fr) 32px 42px!important}
 }

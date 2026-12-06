@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -26,12 +26,15 @@ import {
   Users,
 } from 'lucide-react';
 import { hasInternalCapability } from '../../../shared/hub-access.mjs';
-import { analyticsFetch } from '../utils/apiClient';
+import { useModuleFetch } from '../modules/shared/useModuleFetch';
+import { childPeriodQuery } from '../modules/diagnosis/child-period.mjs';
+import { ChildAnalyticsReport } from '../modules/diagnosis/ChildAnalyticsReport';
+import { reauthenticate } from '../modules/admin/shared';
 import { formatTimestamp } from '../utils/formatters';
 import { EChartPanel } from './EChartPanel';
 import type { TimezoneOption } from '../../../shared/analyticsTypes';
 
-type ChildSubTab = 'resumo' | 'ao_vivo' | 'diagnosticos' | 'alertas' | 'acessar' | 'perguntas_crud' | 'lab_inovacao';
+type ChildSubTab = 'resumo' | 'ao_vivo' | 'diagnosticos' | 'alertas' | 'acessar' | 'perguntas_crud' | 'lab_inovacao' | 'inteligencia';
 
 const DIMENSION_LABELS = [
   'Estratégia e gestão',
@@ -96,8 +99,14 @@ interface ChildDiagnosticHubProps {
 }
 
 export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProps) {
+  const analyticsFetch = useModuleFetch();
+  const analyticsRequest = useRef<AbortController | null>(null);
+  const liveRequest = useRef(false);
+  const detailRequest = useRef<AbortController | null>(null);
   const can=(action:string)=>hasInternalCapability(session,action);
   const canQuestions=can('questionnaire.manage');
+  const canTriage=can('captacao.triage');
+  const canSeed=can('superadmin.manage');
   const canSimulate=can('superadmin.manage') && can('methodology.simulate');
   const canAssign=can('captacao.assign');
   const canDecide=can('captacao.decide');
@@ -106,6 +115,10 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
   const [period, setPeriod] = useState<'24h' | '7d' | '30d'>('24h');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const attempt = async (operation: Promise<unknown>) => {
+    try { await operation; }
+    catch (failure: any) { if (failure.name !== 'AbortError') setError(failure.message || 'Não foi possível concluir a operação.'); }
+  };
   const [analyticsData, setAnalyticsData] = useState<any>(null);
   const [liveData, setLiveData] = useState<any[]>([]);
   const [alerts, setAlerts] = useState<ChildAlertItem[]>([]);
@@ -115,6 +128,7 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
   const [selectedDiag, setSelectedDiag] = useState<{ instance: string; person: string } | null>(null);
   const [diagDetail, setDiagDetail] = useState<any>(null);
   const [opportunityData, setOpportunityData] = useState<any>(null);
+  const [opportunityPassword, setOpportunityPassword] = useState('');
   const [oppState, setOppState] = useState<string>('TRIAGE');
   const [oppReason, setOppReason] = useState<string>('');
   const [oppSaving, setOppSaving] = useState(false);
@@ -170,39 +184,46 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
   const [copiedOpinion, setCopiedOpinion] = useState(false);
 
   const loadAnalytics = useCallback(async () => {
+    analyticsRequest.current?.abort();
+    const controller = new AbortController();
+    analyticsRequest.current = controller;
     setLoading(true);
     setError(null);
     try {
-      const res = await analyticsFetch(`/api/filho/analitica?periodo=${period}`);
+      const res = await analyticsFetch(`/api/filho/analitica?${childPeriodQuery(period)}`, { signal: controller.signal });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         setError(body?.detail || 'Não foi possível consultar a analítica do Sistema Filho.');
         return;
       }
-      setAnalyticsData(await res.json());
+      const data = await res.json();
+      if (!controller.signal.aborted) setAnalyticsData(data);
     } catch {
-      setError('Falha de rede ao consultar /api/filho/analitica.');
+      if (!controller.signal.aborted) setError('Falha de rede ao consultar a analítica empresarial.');
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
-  }, [period]);
+  }, [period, analyticsFetch]);
 
   const loadLive = useCallback(async () => {
+    if (liveRequest.current || document.hidden) return;
+    liveRequest.current = true;
     try {
-      const res = await analyticsFetch('/api/filho/analitica?formato=ao-vivo');
+      const res = await analyticsFetch(`/api/filho/analitica?${childPeriodQuery(period)}&formato=ao-vivo`);
+      if (!res.ok) throw new Error('Monitoramento temporariamente indisponível.');
       if (res.ok) {
         const d = await res.json();
         setLiveData(Array.isArray(d.ao_vivo) ? d.ao_vivo : []);
       }
     } catch {
-      // Silencioso em polling
-    }
-  }, []);
+      setError('Monitoramento ao vivo temporariamente indisponível.');
+    } finally { liveRequest.current = false; }
+  }, [period, analyticsFetch]);
 
   const loadAlerts = useCallback(
     async (sync = false) => {
       try {
-        if(sync) await analyticsFetch('/api/analytics/child-alerts/sync',{method:'POST'});
+        if(sync && canTriage) await analyticsFetch('/api/analytics/child-alerts/sync',{method:'POST'});
         const qs = new URLSearchParams({
           type: alertTypeFilter,
           status: alertStatusFilter,
@@ -212,11 +233,12 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
           const d = await res.json();
           setAlerts(Array.isArray(d.items) ? d.items : []);
         }
+        else setError('Não foi possível consultar os alertas (HTTP ' + res.status + ').');
       } catch {
-        // Silencioso
+        setError('Falha de rede ao consultar alertas.');
       }
     },
-    [alertTypeFilter, alertStatusFilter],
+    [alertTypeFilter, alertStatusFilter, canTriage, analyticsFetch],
   );
 
   useEffect(() => {
@@ -239,9 +261,9 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
         setQuestionVersions(Array.isArray(vd.items) ? vd.items : []);
       }
     } catch {
-      // Silencioso
+      setQNotice('Não foi possível consultar perguntas e versões.');
     }
-  }, []);
+  }, [analyticsFetch]);
 
   useEffect(() => {
     if(canQuestions)void loadQuestions();
@@ -285,6 +307,8 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
 
   const runServerSimulation = useCallback(async () => {
     setLabNotice(null);
+    if (!canSimulate) return;
+    try {
     const res = await analyticsFetch('/api/analytics/evaluation/simulate', {
       method: 'POST',
       body: JSON.stringify({
@@ -299,17 +323,19 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
     if (res.ok && d?.simulation) {
       setSimResult(d.simulation);
       setLabNotice(`Simulação validada e registrada: ${d.simulation.weighted_score}/5 (${d.simulation.track}).`);
-    }
-  }, [simCompany, simVertical, simMaturity, simAlignment, simReadiness]);
+    } else setLabNotice(d?.message || d?.detail || 'Não foi possível executar a simulação.');
+    } catch { setLabNotice('Falha de rede ao executar a simulação.'); }
+  }, [simCompany, simVertical, simMaturity, simAlignment, simReadiness, canSimulate, analyticsFetch]);
 
   useEffect(() => {
-    if (subTab === 'lab_inovacao') {
-      void loadWorkbench();
-      void runServerSimulation();
-    }
-  }, [subTab, loadWorkbench, runServerSimulation]);
+    if (subTab === 'lab_inovacao' && canSimulate) void loadWorkbench();
+  }, [subTab, loadWorkbench, canSimulate]);
 
   const openDiagnosticDetail = async (instance: string, person: string) => {
+    detailRequest.current?.abort();
+    const controller = new AbortController();
+    detailRequest.current = controller;
+    setOpportunityPassword('');
     setSelectedDiag({ instance, person });
     setDiagDetail(null);
     setOpportunityData(null);
@@ -318,9 +344,11 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
     setConvertDoc('');
     try {
       const [dRes, oRes] = await Promise.all([
-        analyticsFetch(`/api/filho/diagnosticos/${encodeURIComponent(instance)}/${encodeURIComponent(person)}`),
-        analyticsFetch(`/api/filho/oportunidades/${encodeURIComponent(instance)}/${encodeURIComponent(person)}`),
+        analyticsFetch(`/api/filho/diagnosticos/${encodeURIComponent(instance)}/${encodeURIComponent(person)}`, { signal: controller.signal }),
+        analyticsFetch(`/api/filho/oportunidades/${encodeURIComponent(instance)}/${encodeURIComponent(person)}`, { signal: controller.signal }),
       ]);
+      if (!dRes.ok) throw new Error('Diagnóstico indisponível.');
+      if (controller.signal.aborted) return;
       if (dRes.ok) {
         const detail = await dRes.json();
         setDiagDetail(detail);
@@ -334,12 +362,13 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
         if (opp?.state) setOppState(opp.state);
       }
     } catch {
-      setError('Falha ao carregar detalhe do diagnóstico.');
+      if (!controller.signal.aborted) setError('Falha ao carregar detalhe do diagnóstico.');
     }
   };
 
   const handleSaveOpportunity = async () => {
     if (!canAssign || !selectedDiag || !opportunityData) return;
+    if (!opportunityPassword) { setOppNotice('Confirme sua senha para registrar a triagem.'); return; }
     if (oppReason.trim().length < 8) {
       setOppNotice('Informe uma justificativa de pelo menos 8 caracteres.');
       return;
@@ -347,6 +376,7 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
     setOppSaving(true);
     setOppNotice(null);
     try {
+      await reauthenticate(opportunityPassword);
       const res = await analyticsFetch(
         `/api/filho/oportunidades/${encodeURIComponent(selectedDiag.instance)}/${encodeURIComponent(selectedDiag.person)}`,
         {
@@ -371,13 +401,14 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
     } catch {
       setOppNotice('Erro de rede ao salvar triagem.');
     } finally {
+      setOpportunityPassword('');
       setOppSaving(false);
     }
   };
 
   const handleExportCsv = async () => {
-    const res = await analyticsFetch(`/api/filho/analitica?periodo=${period}&formato=csv`);
-    if (!res.ok) return;
+    const res = await analyticsFetch(`/api/filho/analitica?${childPeriodQuery(period)}&formato=csv`);
+    if (!res.ok) { setError('Não foi possível exportar os diagnósticos.'); return; }
     const data = await res.json();
     if (!data?.csv) return;
     const blob = new Blob([data.csv], { type: 'text/csv;charset=utf-8' });
@@ -392,6 +423,7 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
   };
 
   const handleMarkAlertRead = async (alertId: string) => {
+    if (!canTriage) return;
     const res = await analyticsFetch(`/api/analytics/child-alerts/${encodeURIComponent(alertId)}/read`, {
       method: 'POST',
     });
@@ -399,6 +431,7 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
   };
 
   const handleUpdateAlertStatus = async (alertId: string, status: ChildAlertItem['status']) => {
+    if (!canTriage) return;
     const res = await analyticsFetch(`/api/analytics/child-alerts/${encodeURIComponent(alertId)}/status`, {
       method: 'POST',
       body: JSON.stringify({ status }),
@@ -515,6 +548,7 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
   };
 
   const handleSeedLocal = async () => {
+    if (!canSeed) return;
     setSeedingLocal(true);
     setSeedNotice(null);
     try {
@@ -585,7 +619,7 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
 
   const handleConvertToStartup = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedDiag || !diagDetail) return;
+    if (!canConvert || !selectedDiag || !diagDetail) return;
     const s1 = diagDetail?.etapas?.['1']?.dados || {};
     const orgName = String(diagDetail?.identificacao?.organizacao || s1.organizacao || '').trim();
     const contactName = String(diagDetail?.identificacao?.nome || s1.responsavel || '').trim();
@@ -701,9 +735,10 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
     <div className="space-y-4">
       {/* Barra horizontal contextual (sem segunda sidebar) */}
       <div className="bg-white border border-[#E1EAE6] rounded-lg px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Abas do Sistema Filho">
+        <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Áreas do Diagnóstico Empresarial">
           {(
             [
+              { id: 'inteligencia', label: 'Inteligência analítica e histórico', icon: Database },
               { id: 'resumo', label: 'Resumo & Funil', icon: Activity },
               { id: 'lab_inovacao', label: 'Laboratório DISEC & Captação', icon: Sparkles },
               { id: 'ao_vivo', label: `Ao Vivo (${liveData.length})`, icon: Users },
@@ -742,9 +777,9 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
             aria-label="Período do diagnóstico"
             className="px-2.5 py-1.5 text-xs bg-[#F1F5F3] border border-[#E1EAE6] rounded-md text-[#0D2925]"
           >
-            <option value="24h">Últimas 24h</option>
-            <option value="7d">Últimos 7 dias</option>
-            <option value="30d">Últimos 30 dias</option>
+            <option value="24h">Hoje (America/Fortaleza)</option>
+            <option value="7d">Últimos 7 dias de calendário</option>
+            <option value="30d">Últimos 30 dias de calendário</option>
           </select>
           <button
             type="button"
@@ -767,7 +802,7 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
           </button>
           <button
             type="button"
-            disabled={seedingLocal}
+            disabled={seedingLocal || !canSeed}
             onClick={() => void handleSeedLocal()}
             className="px-2.5 py-1.5 text-xs font-medium bg-[#F1F5F3] border border-[#E1EAE6] hover:border-[#14574B] text-[#0D2925] rounded-md inline-flex items-center gap-1 disabled:opacity-60"
           >
@@ -797,6 +832,8 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
           {error}
         </div>
       )}
+
+      {subTab === 'inteligencia' && <ChildAnalyticsReport session={session} />}
 
       {subTab === 'acessar' && (
         <div className="space-y-3">
@@ -863,7 +900,7 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
       {subTab === 'perguntas_crud' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
           <form
-            onSubmit={handleSaveQuestion}
+            onSubmit={event => void attempt(handleSaveQuestion(event))}
             className="lg:col-span-5 bg-white border border-[#E1EAE6] rounded-lg p-4 space-y-3 text-xs"
           >
             <div className="flex items-center justify-between border-b border-[#E1EAE6] pb-2">
@@ -1094,7 +1131,7 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
                       <button
                         type="button"
                         disabled={qSaving}
-                        onClick={() => void handleMoveQuestion(item, -1)}
+                        onClick={() => void attempt(handleMoveQuestion(item, -1))}
                         title="Mover para cima"
                         aria-label="Mover pergunta para cima"
                         className="p-1 border border-[#E1EAE6] rounded bg-white hover:bg-[#F1F5F3] disabled:opacity-40"
@@ -1104,7 +1141,7 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
                       <button
                         type="button"
                         disabled={qSaving}
-                        onClick={() => void handleMoveQuestion(item, 1)}
+                        onClick={() => void attempt(handleMoveQuestion(item, 1))}
                         title="Mover para baixo"
                         aria-label="Mover pergunta para baixo"
                         className="p-1 border border-[#E1EAE6] rounded bg-white hover:bg-[#F1F5F3] disabled:opacity-40"
@@ -1114,7 +1151,7 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
                       <button
                         type="button"
                         disabled={qSaving}
-                        onClick={() => void handleDuplicateQuestion(item)}
+                        onClick={() => void attempt(handleDuplicateQuestion(item))}
                         className="px-2 py-1 border border-[#E1EAE6] rounded bg-white hover:bg-[#F1F5F3] inline-flex items-center gap-1"
                       >
                         <Copy className="w-3 h-3" aria-hidden="true" />
@@ -1130,7 +1167,7 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
                       </button>
                       <button
                         type="button"
-                        onClick={() => void handleToggleQuestionActive(item)}
+                        onClick={() => void attempt(handleToggleQuestionActive(item))}
                         className="px-2 py-1 border border-[#E1EAE6] rounded bg-white hover:bg-[#F1F5F3] inline-flex items-center gap-1"
                       >
                         <Archive className="w-3 h-3" aria-hidden="true" />
@@ -1166,7 +1203,7 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
         <div className="space-y-4">
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
             {[
-              { label: 'Online agora (15s)', value: metrics.online ?? 0 },
+              { label: `Online agora (${analyticsData?.janela_presenca ?? '—'}s)`, value: metrics.online ?? 0 },
               { label: 'Sessões totais', value: metrics.sessoes ?? 0 },
               { label: 'Iniciados', value: metrics.iniciados ?? 0 },
               { label: 'Concluídos', value: metrics.concluidos ?? 0 },
@@ -1364,6 +1401,7 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
                       placeholder="Justificativa da triagem (mín. 8 caracteres)..."
                       className="w-full px-2.5 py-1.5 border border-[#E1EAE6] rounded"
                     />
+                    <label className="grid gap-1">Confirme sua senha para triagem<input type="password" autoComplete="current-password" value={opportunityPassword} onChange={e => setOpportunityPassword(e.target.value)} disabled={!canAssign} className="w-full border rounded p-2" /></label>
                     <button
                       type="button"
                       disabled={oppSaving || !canAssign}
@@ -1377,7 +1415,7 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
                 )}
 
                 {diagDetail && canConvert && opportunityData?.state === "ANALYSIS" && !opportunityData?.companyId && (
-                  <form onSubmit={handleConvertToStartup} className="border border-[#14574B]/30 bg-[#F1F5F3]/50 rounded p-3 space-y-2">
+                  <form onSubmit={event => void attempt(handleConvertToStartup(event))} className="border border-[#14574B]/30 bg-[#F1F5F3]/50 rounded p-3 space-y-2">
                     <div className="font-semibold text-[#0D2925] flex items-center gap-1.5">
                       <Rocket className="w-3.5 h-3.5 text-[#14574B]" aria-hidden="true" />
                       <span>Converter Diagnóstico em Startup na Triagem</span>
@@ -1508,7 +1546,8 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
                     {can('captacao.triage') && al.status === 'NOVO' && (
                       <button
                         type="button"
-                        onClick={() => void handleMarkAlertRead(al.alert_id)}
+                        disabled={!canTriage}
+                            onClick={() => void attempt(handleMarkAlertRead(al.alert_id))}
                         className="px-2 py-1 border border-[#E1EAE6] rounded bg-[#F1F5F3] hover:bg-[#E1EAE6]"
                       >
                         Marcar lido
@@ -1517,7 +1556,7 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
                     {can('captacao.triage') && al.status !== 'EM_ATENDIMENTO' && al.status !== 'RESOLVIDO' && (
                       <button
                         type="button"
-                        onClick={() => void handleUpdateAlertStatus(al.alert_id, 'EM_ATENDIMENTO')}
+                        onClick={() => void attempt(handleUpdateAlertStatus(al.alert_id, 'EM_ATENDIMENTO'))}
                         className="px-2 py-1 border border-[#E1EAE6] rounded bg-white hover:bg-[#F1F5F3]"
                       >
                         Assumir
@@ -1526,7 +1565,7 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
                     {can('captacao.triage') && al.status !== 'RESOLVIDO' && (
                       <button
                         type="button"
-                        onClick={() => void handleUpdateAlertStatus(al.alert_id, 'RESOLVIDO')}
+                        onClick={() => void attempt(handleUpdateAlertStatus(al.alert_id, 'RESOLVIDO'))}
                         className="px-2 py-1 bg-[#14574B] text-white rounded inline-flex items-center gap-1"
                       >
                         <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
@@ -1541,8 +1580,9 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
         </div>
       )}
 
-      {subTab === 'lab_inovacao' && (
+      {subTab === 'lab_inovacao' && canSimulate && (
         <div className="space-y-4 text-xs">
+          <p role="status" className="rounded border border-amber-300 bg-amber-50 p-3 text-amber-900">Cenário de simulação. Os valores editáveis não representam um diagnóstico recebido nem uma publicação oficial. A simulação só é registrada ao gerar o parecer.</p>
           {/* Bloco 1: Funil Inteligente de Captação & Análise */}
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
             <div className="bg-white border border-[#E1EAE6] rounded-lg p-3">

@@ -1,3 +1,4 @@
+import { analyticsFetch } from '../utils/apiClient';
 import type { EventOrigin, SystemId } from '../../../shared/analyticsTypes';
 
 class AdtisAnalyticsSDK {
@@ -6,6 +7,7 @@ class AdtisAnalyticsSDK {
   private currentPage = '/';
   private heartbeatTimer: number | null = null;
   private initialized = false;
+  private requests = new AbortController();
 
   constructor() {
     const existing = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('adtis_v4_sid') : null;
@@ -15,66 +17,44 @@ class AdtisAnalyticsSDK {
     }
   }
 
+  private cleanup: Array<() => void> = [];
+
   public init(userId?: string): void {
     this.userId = userId;
     if (this.initialized) return;
     this.initialized = true;
+    this.requests = new AbortController();
+    this.track('session_start', this.currentPage, { acquisition_source: 'direto' });
+    this.track('page_view', this.currentPage, {});
+    this.heartbeatTimer = window.setInterval(() => this.track('session_heartbeat', this.currentPage, {}), 25000);
 
-    this.track('session_start', '/', {
-      device_type: this.detectDeviceType(),
-      os: this.detectOS(),
-      browser: this.detectBrowser(),
-      viewport: `${window.innerWidth}x${window.innerHeight}`,
-      acquisition_source: 'direto',
-      geo_country: 'Brasil',
-      geo_state: 'CE',
-      geo_city: 'Fortaleza',
-      geo_confidence: 'media',
-    });
-
-    // Capture Web Vitals approximation from Navigation Timing
-    window.setTimeout(() => {
-      const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
-      const lcpMs = nav ? Math.round(nav.domContentLoadedEventEnd || nav.loadEventEnd || 420) : 420;
-      this.track('page_view', this.currentPage, {
-        lcp_ms: Math.max(120, Math.min(8000, lcpMs)),
-        inp_ms: 45,
-        cls: 0.01,
+    // Only observed browser measurements enter real telemetry. Unsupported vitals
+    // remain absent; no geographic location is inferred from the institutional timezone.
+    if (typeof PerformanceObserver !== 'undefined' && PerformanceObserver.supportedEntryTypes?.includes('largest-contentful-paint')) {
+      const observer = new PerformanceObserver(list => {
+        const entry = list.getEntries().at(-1);
+        if (entry) this.track('web_vital', this.currentPage, { lcp_ms: entry.startTime });
       });
-    }, 500);
-
-    // Real session heartbeat every 25s
-    this.heartbeatTimer = window.setInterval(() => {
-      this.track('session_heartbeat', this.currentPage, {});
-    }, 25000);
-
-    // Global JS Exception capture
-    window.addEventListener('error', (ev) => {
-      this.track('js_exception', this.currentPage, {
-        error_signature: `adtis_v4_analytics:js:${ev.message?.slice(0, 80) || 'unknown'}`,
-        error_code: 'WindowError',
-      });
+      observer.observe({ type: 'largest-contentful-paint', buffered: true });
+      this.cleanup.push(() => observer.disconnect());
+    }
+    const onError = (event: ErrorEvent) => this.track('js_exception', this.currentPage, {
+      error_signature: `adtis_v4_analytics:js:${event.message?.slice(0, 80) || 'unknown'}`,
+      error_code: 'WindowError',
     });
+    const onExit = () => this.track('page_exit', this.currentPage, {});
+    window.addEventListener('error', onError);
+    window.addEventListener('pagehide', onExit);
+    this.cleanup.push(() => window.removeEventListener('error', onError), () => window.removeEventListener('pagehide', onExit));
+  }
 
-    window.addEventListener('beforeunload', () => {
-      if (this.heartbeatTimer) window.clearInterval(this.heartbeatTimer);
-      const payload = JSON.stringify({
-        event_id: `evt_${crypto.randomUUID()}`,
-        event_name: 'page_exit',
-        schema_version: '1.0',
-        occurred_at: new Date().toISOString(),
-        system: 'adtis_v4_analytics' as SystemId,
-        service: 'analytics-console-web',
-        environment: 'production',
-        session_id: this.sessionId,
-        user_id: this.userId,
-        page_id: this.currentPage,
-        trace_id: `tr_${crypto.randomUUID().slice(0, 10)}`,
-        origin: 'real_telemetry' as EventOrigin,
-        properties: {},
-      });
-      navigator.sendBeacon?.('/api/analytics/events', new Blob([payload], { type: 'application/json' }));
-    });
+  public dispose(): void {
+    if (this.heartbeatTimer !== null) window.clearInterval(this.heartbeatTimer);
+    this.heartbeatTimer = null;
+    for (const cleanup of this.cleanup.splice(0)) cleanup();
+    this.requests.abort();
+    this.initialized = false;
+    this.userId = undefined;
   }
 
   public setUserId(userId?: string): void {
@@ -88,11 +68,7 @@ class AdtisAnalyticsSDK {
       device_type: this.detectDeviceType(),
       viewport: `${window.innerWidth}x${window.innerHeight}`,
     });
-    this.track('page_view', pageId, {
-      lcp_ms: Math.round(performance.now() % 450) + 180,
-      inp_ms: 38,
-      cls: 0.01,
-    });
+    this.track('page_view', pageId, {});
   }
 
   public track(
@@ -122,7 +98,9 @@ class AdtisAnalyticsSDK {
       },
     };
 
-    fetch('/api/analytics/events', {
+    if (!this.initialized) return;
+    analyticsFetch('/api/analytics/events', {
+      signal: this.requests.signal,
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },

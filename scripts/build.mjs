@@ -5,6 +5,7 @@
 import { readdir, cp, rm, writeFile, readFile, stat } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { execFileSync } from "node:child_process";
+import { buildOverview } from "./build-overview.mjs";
 
 process.chdir(resolve(import.meta.dirname, ".."));
 
@@ -39,6 +40,9 @@ await writeFile(
   "// Generated from shared/institutional-identity.mjs by npm run build.\n" +
     await readFile("shared/institutional-identity.mjs", "utf8"),
 );
+// Telas React/TypeScript (Visão Geral e Central de Análises); React vem dos UMD de /vendor.
+await buildOverview();
+await import("./render-dashboard-navigation.mjs");
 await stat("frontend/index.html");
 execFileSync(process.execPath, ["tools/verify.mjs"], { cwd: "frontend", stdio: "inherit" });
 execFileSync(process.execPath, ["tools/build.mjs"], { cwd: "frontend", stdio: "inherit" });

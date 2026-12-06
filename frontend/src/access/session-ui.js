@@ -1,3 +1,5 @@
+import {profileAllowsDashboard} from './profiles.js';
+export {canAccessDashboard, getDashboard} from '../shell/dashboard-registry.js';
 // Presentation policy only. API/database authorization remains authoritative.
 const roleNames = {
   SUPERADMIN: "Superadmin", ADMIN_DELEGADO: "Administrador", ANALISTA: "Analista",
@@ -22,20 +24,22 @@ export const pagePermissions = {
   analyses: ["evaluation.read"], documents: ["document.read"], reports: ["reports.read"],
   data: ["retention.read"], criteria: ["criteria.manage"], audit: ["audit.read"], settings: ["environment.read"],
   people: ["account.read", "invitation.create", "team.manage", "role.grant", "account.sessions.revoke"],
-  analytics: ["superadmin.manage"],
+  metodologia: ["methodology.read", "methodology.manage", "criteria.manage"],
+  analytics: ["analytics.access", "superadmin.manage"],
   diagnostico: ["captacao.read"],
-  campaigns: ["questionnaire.manage", "questionnaire.publish"],
   supervision: ["superadmin.manage", "role.grant", "evaluation.approve", "evaluation.publish", "captacao.read", "captacao.assign", "captacao.decide", "workflow.read"],
 };
 export function canOpenPage(session, page) {
   if (!session?.capabilities) return true;
+  const dashboard={overview:'visao',analyses:'analises',people:'pessoas',ranking:'ranking',acompanhamento:'acompanhamento',metodologia:'metodologia',analytics:'analytics',diagnostico:'diagnostico'}[page];
+  if(dashboard&&!profileAllowsDashboard(session,dashboard))return false;
   if (session.activeContext?.type !== "INTERNAL" || !pagePermissions[page]) return false;
   // Administrative management does not grant unrelated data-reading permissions.
   return pagePermissions[page].some(action =>
     session.capabilities.some(c => c.action === action && c.context === "INTERNAL"));
 }
 export function firstAvailablePage(session) {
-  return ["overview", "analyses", "people", "ranking", "diagnostico", "analytics", "startups", "acompanhamento", "supervision", "documents", "reports", "triage", "pending", "data", "criteria", "audit", "settings", "campaigns"]
+  return ["overview", "analyses", "people", "ranking", "diagnostico", "analytics", "startups", "acompanhamento", "supervision", "documents", "reports", "triage", "pending", "data", "criteria", "audit", "settings"]
     .find(page => canOpenPage(session, page)) || "";
 }
 export function loginGuidance(code) {

@@ -7,10 +7,10 @@ var FORM_KEY='adtis-startup-draft-v3', step=0, maxVisited=0, pendente=null, cont
 var lookupToken=null,lookupDocument='',lookupEpoch=0;
 var steps=['Empresa','Contato','Acompanhamento','Revisão'];
 var descriptions=[
- 'Preencha a identificação da empresa e avance para informar o contato.',
- 'Inclua o responsável, e-mail e telefone para o acompanhamento.',
- 'Defina o direcionamento e então confira o resumo do cadastro.',
- 'Revise os dados antes de adicionar a startup à Triagem.'
+ 'Informe o nome, a área de atuação e uma pessoa de contato. Os demais dados podem ficar para depois.',
+ 'Site e preferências são opcionais. Se não souber, clique em Continuar.',
+ 'Se estiver em dúvida, mantenha as opções selecionadas e continue.',
+ 'Confira nome e contato antes de confirmar o cadastro.'
 ];
 var ids=['adtis-new-name','adtis-new-sector','adtis-new-cnpj','adtis-new-other','adtis-new-stage','adtis-new-city','adtis-new-site','adtis-new-contact','adtis-new-role','adtis-new-email','adtis-new-phone','adtis-new-owner','adtis-new-priority','adtis-new-origin','adtis-new-notes','adtis-new-summary','adtis-new-foundation','adtis-new-model','adtis-new-audience','adtis-new-problem','adtis-new-channel','adtis-new-decision','adtis-new-contact-window','adtis-new-pilot','adtis-new-urgency','adtis-new-need'];
 function setText(id,v){var e=$(id);if(e)e.textContent=String(v==null?'':v)}

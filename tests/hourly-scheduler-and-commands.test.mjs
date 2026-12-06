@@ -97,11 +97,12 @@ test("HourlySchedulerService lista 5 rotinas, altera frequência, executa manual
   }
 });
 
-test("Shell navegacao.js preserva 8 módulos e expõe Super Paleta Cmd+K e atalhos g+1..8 / ?", () => {
+test("Shell publica paleta acessível e atalhos de navegação sem executar automações", () => {
   const src = readFileSync(new URL("../frontend/src/shell/scripts/navegacao.js", import.meta.url), "utf8");
-  assert.ok(src.includes("adtis-cmdk-modal"));
+  assert.ok(src.includes("adtis-command-palette"));
   assert.ok(src.includes("adtis-shortcuts-modal"));
-  assert.ok(src.includes("hourly_sla_scan"));
+  assert.equal(src.includes("hourly_sla_scan"),false);
+  assert.ok(src.includes("/api/search?q="));
   assert.ok(src.includes("ArrowDown"));
 });
 

@@ -6,6 +6,7 @@ import { readFile } from "node:fs/promises";
 import pg from "pg";
 import { ChildAlertsService, createAnalyticsHandler } from "../server/analytics/bundle.mjs";
 import { routeContract } from "../server/authorization.mjs";
+import { DASHBOARDS } from "../frontend/src/shell/dashboard-registry.js";
 
 function makeReq({ method = "GET", url = "/", body, headers = {} } = {}) {
   const payload =
@@ -31,27 +32,13 @@ function makeRes() {
   };
 }
 
-test("Contrato centralizado de navegação (shared/navigationContract.ts) preserva 8 rotas únicas e abas horizontais", async () => {
+test("contrato centralizado deriva 23 rotas independentes sem as quatro abas agrupadoras", async () => {
   const src = await readFile(new URL("../shared/navigationContract.ts", import.meta.url), "utf8");
-  const ids = [
-    ...src.matchAll(
-      /id:\s*'(visao|analises|pessoas|ranking|acompanhamento|diagnostico|analytics|administracao)'/g,
-    ),
-  ].map((m) => m[1]);
-  assert.deepEqual(ids, [
-    "visao",
-    "analises",
-    "pessoas",
-    "ranking",
-    "acompanhamento",
-    "diagnostico",
-    "analytics",
-    "administracao",
-  ]);
-  assert.ok(src.includes("global_analytics"));
-  assert.ok(src.includes("child_diagnostics"));
-  assert.ok(src.includes("people_governance"));
-  assert.ok(src.includes("admin_disec"));
+  assert.match(src,/dashboard-registry/);
+  assert.equal(DASHBOARDS.length,23);
+  assert.equal(DASHBOARDS.filter(d=>d.id==='analytics').length,1);
+  assert.equal(DASHBOARDS.some(d=>d.id==='administracao'),false);
+  assert.match(src,/ANALYTICS_HORIZONTAL_TABS[^=]*=\s*\[\]/);
 });
 
 test("Alertas do Sistema Filho: criação deduplicada, leitura, mudança de status e auditoria", async () => {

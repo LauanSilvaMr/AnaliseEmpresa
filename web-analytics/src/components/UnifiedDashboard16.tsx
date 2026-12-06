@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { EChartsOption } from 'echarts';
 import {
   Activity,
@@ -43,7 +43,9 @@ import {
   formatSystemName,
   formatTimestamp,
 } from '../utils/formatters';
-import { analyticsFetch, withAccountParam } from '../utils/apiClient';
+import { withAccountParam } from '../utils/apiClient';
+
+import { useModuleFetch } from '../modules/shared/useModuleFetch';
 
 interface SecurityData {
   active_sessions: Array<{
@@ -135,6 +137,8 @@ export function UnifiedDashboard16({
   onRestoreDefaultWidgets,
   onViewSaved,
 }: UnifiedDashboard16Props) {
+  const analyticsFetch = useModuleFetch();
+  const securityRequest = useRef<AbortController | null>(null);
   // Drill-down interactive filters
   const [drillState, setDrillState] = useState<string | null>(null);
   const [drillRoute, setDrillRoute] = useState<string | null>(null);
@@ -177,16 +181,23 @@ export function UnifiedDashboard16({
   const [configMsg, setConfigMsg] = useState<string | null>(null);
   const [editingRuleThresholds, setEditingRuleThresholds] = useState<Record<string, number>>({});
 
-  const loadSecurityData = () => {
-    analyticsFetch('/api/analytics/security')
-      .then((r) => r.json())
-      .then((d) => setSecData(d))
-      .catch(() => {});
-  };
+  const securityVisible = widgets.some(widget => widget.id === 'sec_12' && widget.visible);
+  const loadSecurityData = useCallback(() => {
+    securityRequest.current?.abort();
+    const controller = new AbortController();
+    securityRequest.current = controller;
+    analyticsFetch('/api/analytics/security', { signal: controller.signal })
+      .then(r => { if (!r.ok) throw new Error('Monitoramento de segurança indisponível.'); return r.json(); })
+      .then(data => { if (!controller.signal.aborted) setSecData(data); })
+      .catch(error => { if (!controller.signal.aborted && error.name !== 'AbortError') setSecActionMsg(error.message); });
+  }, [analyticsFetch]);
 
   useEffect(() => {
+    if (!securityVisible || isPaused) return;
     loadSecurityData();
-  }, [authToken, snapshot.cursor]);
+    const timer = window.setInterval(() => { if (!document.hidden) loadSecurityData(); }, 30_000);
+    return () => { window.clearInterval(timer); securityRequest.current?.abort(); };
+  }, [authToken, securityVisible, isPaused, loadSecurityData]);
 
   const { kpis, kpi_deltas, traffic_breakdown, product_engagement } = snapshot;
   const activeDefinition = metricDefinitions.find((d) => d.key === selectedMetricKey) || null;

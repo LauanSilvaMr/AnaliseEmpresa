@@ -10,12 +10,12 @@ const metricLabels = {
   tempo_medio: "Tempo ativo médio (s)", tempo_mediano: "Tempo ativo mediano (s)", contatos: "Solicitações de contato", oportunidades: "Oportunidades identificadas",
 };
 const number = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
-const date = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
+const date = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Fortaleza" });
 const show = (value) => value == null ? "—" : typeof value === "number" ? number.format(value) : String(value);
 const when = (value) => value && Number.isFinite(Date.parse(value)) ? date.format(new Date(value)) : "—";
 
-export async function renderChildAnalytics({ api, panel, node, label, button, can, isCurrent }) {
-  const root = panel("Analítica do Sistema Filho");
+export async function renderChildAnalytics({ api, panel, node, label, button, can, isCurrent, signal }) {
+  const root = panel("Inteligência analítica do Diagnóstico Empresarial");
   const filters = node("form");
   const grid = node("div", undefined, "field-grid");
   const current = node("div");
@@ -23,6 +23,9 @@ export async function renderChildAnalytics({ api, panel, node, label, button, ca
   feedback.setAttribute("role", "status");
   let params = new URLSearchParams();
   let reportGeneration = 0;
+  let pollTimer;
+  const stopPolling = () => { clearTimeout(pollTimer); pollTimer = undefined; };
+  signal?.addEventListener('abort', stopPolling, { once: true });
   function filter(key, title, type, options) {
     const control = node(options ? "select" : "input");
     control.name = key;
@@ -228,9 +231,9 @@ export async function renderChildAnalytics({ api, panel, node, label, button, ca
     };
     const poll = () => {
       if (!isCurrent() || generation !== reportGeneration) return;
-      void tick().finally(() => setTimeout(poll, 10_000));
+      void tick().finally(() => { if (isCurrent() && generation === reportGeneration) pollTimer = setTimeout(poll, 10_000); });
     };
-    setTimeout(poll, 10_000);
+    pollTimer = setTimeout(poll, 10_000);
     const origins = node("div");
     addTable(origins, "Origens de acesso", ["Origem", "Sessões"], data.origens.map(row => [row.origem, row.sessoes]));
     addTable(origins, "Evolução de sessões", ["Período", "Sessões"], data.picos.map(row => [when(row.momento), row.sessoes]));
@@ -252,6 +255,7 @@ export async function renderChildAnalytics({ api, panel, node, label, button, ca
   }
 
   async function refresh(marker) {
+    stopPolling();
     const generation = ++reportGeneration;
     submit.disabled = download.disabled = true;
     feedback.textContent = "Consultando registros…";

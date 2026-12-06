@@ -63,8 +63,9 @@ try {
      ]);
      assert.equal(await page.locator('#adtis-menu [data-adtis-view="administracao"]').isVisible(),true);
      assert.equal(await page.locator('#adtis-menu [data-adtis-view="administracao"]').getAttribute('href'),'#administracao-disec');
-     await page.getByRole('heading',{name:'Situação da carteira',exact:true}).waitFor();
-     await page.getByText('Sem publicações para exibir.',{exact:true}).waitFor();
+     await page.getByRole('heading',{name:'Conversão e tempo por etapa',exact:true}).waitFor();
+     await page.getByText('Nenhuma startup publicada no ranking ainda.',{exact:true}).waitFor();
+     assert.equal(await page.getByText('Dados de exemplo',{exact:true}).count(),0);
      assert.equal(await page.getByText('Onde as 18 startups estão concentradas',{exact:true}).count(),0);
      assert.equal(await page.getByRole('button',{name:'Redefinir demonstração',exact:true}).count(),0);
      assert.equal(await page.locator('#gs1,#gs2,#gs3,#gs4').count(),0);
@@ -89,12 +90,8 @@ try {
      await records.getByLabel('Área',{exact:true}).selectOption('documents');
      await records.getByText('Nenhuma empresa autorizada nesta área.').waitFor();
      await records.getByRole('button',{name:'Fechar',exact:true}).click();
-     await page.getByRole('link',{name:'Captação e Questionários',exact:true}).click();
-     const capture=page.getByRole('dialog',{name:'Captação e Questionários',exact:true});
-     await capture.getByRole('status').filter({hasText:'registro(s) visível(is)'}).waitFor();
-     await capture.getByLabel('Área',{exact:true}).selectOption('submissions');
-     await capture.getByText('Nenhum registro corresponde aos filtros selecionados.').waitFor();
-     await capture.getByRole('button',{name:'Fechar',exact:true}).click();
+     assert.equal(await page.getByRole('link',{name:'Captação e Questionários',exact:true}).count(),0);
+     assert.equal(await page.getByRole('dialog',{name:'Captação e Questionários',exact:true}).count(),0);
      await page.getByRole('link',{name:'Inteligência Empresarial',exact:true}).click();
      const intel=page.getByRole('dialog',{name:'Inteligência Empresarial',exact:true});
      await intel.getByText('Nenhuma empresa corresponde aos filtros selecionados.').waitFor();

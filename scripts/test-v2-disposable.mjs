@@ -68,7 +68,9 @@ try {
   }
   assert.ok(ready, "fresh disposable server did not become ready");
   const focus = process.argv.includes("--focused");
-  const suite = process.argv.includes("--analysis-independent-review-only")
+  const suite = process.argv.includes("--dashboard-modularization-only")
+    ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/dashboard-modularization-isolated.mjs", id], ["tests/v2-child-integration.mjs", id], ["tests/v2-capture-identity.mjs", id]]
+    : process.argv.includes("--analysis-independent-review-only")
     ? [["tests/v2-bootstrap.mjs", id], ["tests/analysis-independent-approval-isolated.mjs", id]]
     : process.argv.includes("--child-publication-proof-only")
     ? [["tests/v2-bootstrap.mjs", id], ["tests/v2-child-publication-proof.mjs", id]]

@@ -9,42 +9,9 @@
 <link rel="stylesheet" href="/src/panels/analises/styles/css-03.css" id="adtis-auditoria-redundancias">
 
 
-<link rel="stylesheet" href="/src/panels/analises/styles/connected.css">
+<link rel="stylesheet" href="/src/panels/analises/styles/css-04.css" id="adtis-padrao-visual">
 </head><body>
-
-<div style="min-height:100vh">
-<header class="top">
-  <nav class="crumb" aria-label="Navegação"><span>Workspace</span><span aria-hidden="true">/</span><b>Central de Análises</b></nav>
-  <div class="row">
-    <button class="btn btn-soft" id="bacc" type="button" aria-haspopup="true">Alternar perfil</button>
-    <button class="btn btn-quiet" id="bout" type="button">Sair</button>
-    <span class="av" style="width:36px;height:36px;border-radius:50%;font-size:13px" id="avtop" aria-label="Usuário S">S</span>
-  </div>
-</header>
-
-<main class="wrap">
-  <section class="intro" aria-label="Apresentação e ações da central">
-    <div><h1>Central de Análises</h1><div style="color:var(--mut);font-size:15px">Triagem, auditoria e DISEC em um único fluxo de acompanhamento.</div></div>
-    <div class="row">
-      <span class="chip" id="rolechip" style="background:var(--cor-superficie);border:1px solid var(--cor-borda-botao);color:var(--br)">Superadmin · nível 1</span>
-      <button class="btn btn-outline" id="bperm" type="button" hidden><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z"></path><path d="M9 12l2 2 4-4"></path></svg>Gerenciar acessos</button><button class="btn p" id="bview" type="button" aria-haspopup="true">Ajustar visualização</button>
-    </div>
-  </section>
-
-  <section class="kp" aria-label="Indicadores"><div class="kpg" id="mets"></div><div class="card mat" id="mat"></div></section>
-
-  
-  <section class="card" aria-label="Fila de análises">
-<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:18px 20px 0;flex-wrap:wrap"><div><h2 style="margin:0;font-size:18px;font-weight:800">Fila de análises</h2><span style="font-size:13px;color:var(--cor-texto-suave)"><span id="adtis-base-operacional">Fila operacional · 14 startups</span> · Triagem → Auditoria → DISEC → Publicada</span></div></div>
-<div class="phs" id="phs" role="group" aria-label="Filtrar por etapa"></div>
-<div class="fun" id="fun" role="img" aria-label="Proporção por etapa"></div>
-<div class="tb"><div class="sw"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M21 21l-5-5"></path></svg><input class="in" id="q" type="search" aria-label="Buscar" placeholder="Buscar por startup ou setor…"></div><button class="chip fchip" id="att" aria-pressed="false" type="button" style="min-height:44px;cursor:pointer"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"></path><path d="M12 10v5M12 18h.01"></path></svg>Precisam de atenção<b id="attn">3</b></button><button class="chip fchip" id="bl" aria-pressed="false" type="button" style="min-height:44px;cursor:pointer"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M5.6 5.6l12.8 12.8"></path></svg>Bloqueadas<b id="bln">4</b></button><button class="chip fchip" id="lk" aria-pressed="false" type="button" style="min-height:44px;cursor:pointer"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 018 0v3"></path></svg>Liberação pendente<b id="lkn">1</b></button><button class="chip fchip" id="dr" aria-pressed="false" type="button" style="min-height:44px;cursor:pointer"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"></circle><path d="M2 21c0-4 3-6 7-6s7 2 7 6M19 8v6M16 11h6"></path></svg>Sem analista<b id="drn">3</b></button><button class="chip" id="clrf" type="button" hidden style="min-height:44px;cursor:pointer"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>Limpar filtros</button><select class="sel" id="fs" aria-label="Setor"><option>Todos os setores</option><option>Agtech</option><option>Climatech</option><option>Economia criativa</option><option>Educação</option><option>Energia</option><option>Fintech</option><option>Govtech</option><option>Indústria 4.0</option><option>Logística</option><option>Mobilidade</option><option>Saúde</option><option>Terceiro Setor</option></select><select class="sel" id="fd" aria-label="Situação da etapa"><option>Situação: todas</option><option>Preenchimento pendente</option><option>Pronta para avançar</option><option>Aguardando liberação</option><option>Liberado para preencher</option><option>Sem analista</option></select><select class="sel" id="fo" aria-label="Responsável"><option>Responsável: todos</option><option>Ana Lima</option><option>Marcos Reis</option><option>Júlia Prado</option><option>Caio Santos</option><option>Sem responsável</option></select><select class="sel" id="so" aria-label="Ordenar"><option>Prioridade (atenção primeiro)</option><option>Mais recentes</option><option>Maior maturidade</option><option>Nome (A–Z)</option></select></div>
-<div class="tw"><div class="tr h r5"><span>Startup / setor</span><span>Etapa e progresso</span><span>Situação da etapa</span><span>Responsável</span><span>Atualização ↓</span><span></span></div><div id="rows"></div></div>
-<div class="lgd"><span><b>Etapas</b><i style="background:#5a3cc0"></i>Triagem<i style="background:#0a7b9c"></i>Auditoria<i style="background:#c2680c"></i>DISEC<i style="background:#0b8a3e"></i>Publicada</span><span><b>Maturidade DISEC</b><i style="background:var(--cor-marca-verde-3)"></i>70+ alta<i style="background:var(--cor-alerta)"></i>50–69 média<i style="background:var(--cor-perigo-texto)"></i>abaixo de 50 baixa</span><span><b>Atenção</b><i style="background:var(--cor-perigo)"></i>parada há mais de 10 dias</span></div><div class="pg"><span id="info"></span><span class="row" style="gap:8px">Por página <select class="sel" id="size" style="min-height:36px" aria-label="Itens por página"><option>5</option><option selected>10</option><option>25</option><option>50</option><option>100</option></select><button class="btn" id="prev" type="button" style="min-height:36px">← Anterior</button><button class="btn" id="next" type="button" style="min-height:36px">Próxima →</button></span></div>
-</section>
-  <section id="an" aria-label="Painel analítico"><div id="adtis-analysis-panorama" aria-live="polite"><p>Carregando panorama autorizado…</p></div></section>
-</main>
-</div>
-
-
-<div class="ov" id="ov" hidden></div><aside class="dw" id="dw" role="dialog" aria-modal="true" aria-labelledby="dwt" hidden><div style="display:flex;justify-content:space-between;align-items:center"><span class="eyebrow" id="dwe">Detalhes da análise</span><button class="btn" id="dwx" type="button" style="min-height:36px">Fechar</button></div><div id="dwb" style="display:flex;flex-direction:column;gap:16px;flex:1"></div></aside><div class="menu" id="menu" role="menu" hidden></div><div class="pop" id="pop" hidden></div><div class="toast" id="toast" role="status" aria-live="polite"></div><script src="/src/panels/analises/scripts/central-analises.js"></script><script src="/src/integrations/live.js"></script></body></html>
+<!-- Central de Análises em React/TypeScript (src/features/analyses → src/panels/analises/analises-app.js). -->
+<div id="adtis-central-root"></div>
+<script src="/vendor/react.production.min.js"></script><script src="/vendor/react-dom.production.min.js"></script><script src="/src/panels/analises/analises-app.js"></script><script src="/src/integrations/live.js"></script>
+</body></html>

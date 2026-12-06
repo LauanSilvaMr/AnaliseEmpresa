@@ -34,77 +34,27 @@ function selectedAccountSlot(){
  // Missing selectors retain legacy compatibility; a malformed stored selector must never fall back to another cookie.
  return slot===null?null:slot==='legacy'||accountSlotPattern.test(slot)?slot:'invalid';
 }
-function persistAccountSlot(slot){
- if(slot==='legacy'||accountSlotPattern.test(slot||''))sessionStorage.setItem(accountTabKey,slot);
- else throw Error('Seleção de conta inválida.');
-}
-function accountEntry(label,click){
+function sessionButton(label,click){
  const button=document.createElement('button');button.type='button';button.textContent=label;
  button.style.cssText='padding:10px 12px;border:1px solid #b7d6ca;background:#fff;color:#14574b;border-radius:9px;text-align:left;cursor:pointer;font:inherit';
  button.addEventListener('click',click);return button;
 }
-async function accountManager(){
- const previous=document.getElementById('adtis-accounts-dialog');
- if(previous){previous.close();return;}
- const dialog=document.createElement('dialog');dialog.id='adtis-accounts-dialog';dialog.setAttribute('aria-label','Contas neste navegador');
- dialog.style.cssText='width:min(460px,calc(100% - 24px));max-height:80vh;overflow:auto;border:1px solid #c5d9d0;border-radius:16px;background:#f5f9f7;color:#0d2925;padding:24px;box-shadow:0 16px 45px #0e3a3433';
- dialog.addEventListener('close',()=>dialog.remove(),{once:true});
- const title=document.createElement('h2');title.textContent='Contas neste navegador';title.style.cssText='font-size:20px;margin:0 0 14px';
- const content=document.createElement('div');content.style.cssText='display:grid;gap:10px';
- const status=document.createElement('p');status.setAttribute('role','alert');status.style.cssText='color:#8c2929;font-size:13px';
- dialog.append(title,content,status,accountEntry('Fechar',()=>dialog.close()));document.body.append(dialog);dialog.showModal();
- try{
-  const result=await request('/api/auth/accounts');
-  const current=selectedAccountSlot();
-  for(const entry of list(result.items)){
-   const description=(entry.actor?.name||'Conta')+' · '+(entry.actor?.id||'')+(entry.slot===current?' · Conta atual':'');
-   content.append(accountEntry(description+' · Abrir nesta aba',()=>{
-    persistAccountSlot(entry.slot);dialog.close();location.reload();
-   }));
-  }
-  if(session?.activeContext?.type==='INTERNAL'&&list(session.contexts).some(c=>c.type==='ENTERPRISE')){
-   content.append(accountEntry('Trocar ambiente',()=>location.assign('/pages/portal-empresa.html')));
-  }
-  content.append(accountEntry('Adicionar outra conta',()=>{dialog.close();accountLoginModal();}));
-  content.append(accountEntry('Segurança da minha conta',async()=>{
-   try{
-    const {manageMfa}=await import('../access/mfa-dialog.js');await manageMfa(request);dialog.close();
-   }catch(err){status.textContent=err.message;}
-  }));
- }catch(err){status.textContent=err.message||'Não foi possível consultar contas.';}
-}
-function accountLoginModal(){
- const dialog=document.createElement('dialog');dialog.setAttribute('aria-label','Adicionar outra conta');dialog.id='adtis-add-account-dialog';
- dialog.style.cssText='width:min(430px,calc(100% - 24px));border:1px solid #c5d9d0;border-radius:16px;padding:24px;color:#0d2925;background:#fff';
- const heading=document.createElement('h2');heading.textContent='Adicionar outra conta';heading.style.cssText='font-size:20px;margin:0 0 12px';
- const form=document.createElement('form');form.style.cssText='display:grid;gap:12px';
- const makeField=(label,name,type)=>{const wrap=document.createElement('label');wrap.textContent=label;wrap.style.cssText='display:grid;gap:6px';const el=document.createElement('input');el.name=name;el.type=type;el.required=true;el.style.cssText='padding:11px;border:1px solid #b7d6ca;border-radius:8px';wrap.append(el);form.append(wrap);return el;};
- const username=makeField('Usuário','username','text');
- const password=makeField('Senha','password','password');
- const status=document.createElement('p');status.setAttribute('role','alert');status.style.cssText='color:#8c2929;font-size:13px';
- const confirm=accountEntry('Confirmar',()=>form.requestSubmit());
- form.append(confirm,accountEntry('Cancelar',()=>dialog.close()),status);dialog.append(heading,form);
- dialog.addEventListener('close',()=>dialog.remove(),{once:true});document.body.append(dialog);dialog.showModal();
- form.addEventListener('submit',async e=>{
-  e.preventDefault();confirm.disabled=true;status.textContent='';
-  try{
-   const slot=crypto.randomUUID().replace(/-/g,'');
-   const {loginIdentity}=await import('../access/login-identity.js');
-   const result=await request('/api/auth/login',{method:'POST',headers:{'X-ADTIS-Account':slot},body:{username:loginIdentity(username.value),password:password.value}});
-   password.value='';await finishLoginMfa(result,slot);
-   persistAccountSlot(slot);dialog.close();location.reload();
-  }catch(err){status.textContent=err.message||'Falha ao adicionar conta.';confirm.disabled=false;}
+function securityControl(){
+ return sessionButton('Segurança da minha conta',async()=>{
+  try{const {manageMfa}=await import('../access/mfa-dialog.js');await manageMfa(request);}
+  catch(err){label(err.message||'Não foi possível consultar a segurança da conta.','error');}
  });
 }
-function mountAccountControl(){
- if(!root||document.getElementById('adtis-accounts-control'))return;
+function mountSessionControls(){
+ if(!root||document.getElementById('adtis-session-controls'))return;
  const sidebar=document.getElementById('adtis-menu')||document.querySelector('.adtis-navigation');
  if(!sidebar)return;
- const trigger=document.createElement('button');trigger.id='adtis-accounts-control';trigger.type='button';trigger.textContent='Contas neste navegador';
- trigger.style.cssText='display:block;width:100%;padding:10px 12px;border-radius:9px;background:#f5f9f7;color:#14574b;border:1px solid #b7d6ca;cursor:pointer;font:600 12px "Plus Jakarta Sans",sans-serif';
- trigger.addEventListener('click',accountManager);sidebar.append(trigger);
- const logout=logoutControl();
- logout.id='adtis-logout-control';logout.style.marginTop='8px';sidebar.append(logout);
+ const controls=document.createElement('div');controls.id='adtis-session-controls';controls.style.cssText='display:grid;gap:8px';
+ controls.append(securityControl());
+ if(session?.activeContext?.type==='INTERNAL'&&list(session.contexts).some(c=>c.type==='ENTERPRISE')){
+  controls.append(sessionButton('Trocar ambiente',()=>location.assign('/pages/portal-empresa.html')));
+ }
+ const logout=logoutControl();logout.id='adtis-logout-control';controls.append(logout);sidebar.append(controls);
 }
 async function finishLoginMfa(result,slot){
  if(!result.mfaRequired)return;
@@ -113,7 +63,7 @@ async function finishLoginMfa(result,slot){
  catch(error){await scoped('/api/auth/logout',{method:'POST',body:{}}).catch(()=>{});throw error;}
 }
 function logoutControl(){
- const logout=accountEntry('Sair',async()=>{
+ const logout=sessionButton('Sair',async()=>{
   logout.disabled=true;
   try{await request('/api/auth/logout',{method:'POST',body:{}});reloadAuthorization();}
   catch(err){logout.disabled=false;label('Não foi possível sair: '+err.message,'error');}
@@ -158,8 +108,6 @@ function veil(title,detail,signIn=false){
  el.innerHTML='<div style="background:white;border:1px solid #dce9e1;box-shadow:0 14px 35px #0e3a3421;border-radius:18px;max-width:460px;width:100%;padding:30px"><strong style="font-size:13px;color:#14574b">ADTIS 2.0 · Acesso protegido</strong><h2 id="adtis-access-heading" style="font-size:25px;margin:12px 0">'+esc(title)+'</h2><p style="line-height:1.6;color:#4a625d">'+esc(detail)+'</p>'+(
  signIn?'<form id="adtis-live-login" style="display:grid;gap:12px;margin-top:20px"><label>E-mail ou identificação de acesso<span style="display:flex;align-items:center;border:1px solid #c6ddd3;border-radius:9px;min-width:0"><input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" aria-label="E-mail ou identificação de acesso" required style="display:block;min-width:0;flex:1;width:0;box-sizing:border-box;padding:12px;border:0;border-radius:9px"><span id="adtis-login-domain" hidden aria-hidden="true" style="padding-right:12px;white-space:nowrap;color:#14574b">@adtis.org.br</span></span></label><label style="display:flex;gap:8px;align-items:center"><input name="legacy" type="checkbox">Usar identificação de uma conta anterior</label><label>Senha<input type="password" name="password" autocomplete="current-password" required style="display:block;width:100%;box-sizing:border-box;padding:12px;border:1px solid #c6ddd3;border-radius:9px"></label><button style="background:#14574b;color:white;padding:13px;border:0;border-radius:9px;cursor:pointer">Entrar no sistema</button><p role="alert" id="adtis-login-error" style="color:#9a2e2e;margin:0"></p><p role="status" id="adtis-login-guidance" hidden style="color:#4a625d;margin:0"></p></form><nav style="display:flex;flex-wrap:wrap;gap:16px;margin-top:16px"><a style="color:#14574b" href="/pages/acesso.html?mode=register">Solicitar cadastro</a><a style="color:#14574b" href="/pages/acesso.html?mode=recovery">Esqueci minha senha</a><a style="color:#14574b" href="/pages/acesso.html?mode=status">Acompanhar solicitação</a><a style="color:#14574b" href="/pages/caixa-institucional.html">Solicitar caixa institucional</a></nav>':'')+'</div>';
  if(signIn){
-  const accounts=accountEntry('Contas neste navegador',accountManager);
-  accounts.style.marginTop='16px';el.firstElementChild.append(accounts);
   const loginForm=el.querySelector('form'),domain=el.querySelector('#adtis-login-domain');
   loginForm.legacy.onchange=()=>{domain.hidden=true;};
   loginForm.username.oninput=()=>{domain.hidden=true;};
@@ -171,10 +119,10 @@ function veil(title,detail,signIn=false){
    button.disabled=true;error.textContent='';guidance.hidden=true;guidance.textContent='';
    try {
     const {loginIdentity}=await import('../access/login-identity.js');
-    const slot=crypto.randomUUID().replace(/-/g,'');
+    const slot='legacy';
     const result=await request('/api/auth/login',{method:'POST',headers:{'X-ADTIS-Account':slot},body:{username:loginIdentity(form.username.value,form.legacy.checked),password:form.password.value}});
     form.password.value='';await finishLoginMfa(result,slot);
-    persistAccountSlot(slot);
+    sessionStorage.removeItem(accountTabKey);
     location.reload();
    } catch(ex){
     form.password.value='';error.textContent=ex.message;
@@ -266,6 +214,46 @@ function overviewRanking(companies,ranked){
  return list(ranked).filter(r=>approved(r)&&published.has(r.startupId)&&published.get(r.startupId)===r.evaluationId&&Number.isInteger(r.position)&&r.position>0)
   .slice(0,8).map(r=>({startupId:r.startupId,nome:r.name,indice:Number(r.score),position:r.position,methodVersion:r.methodVersion,variacao6m:null,trilhaId:(r.route||'').toLowerCase()}));
 }
+// Etapa operacional única (0 Triagem, 1 Auditoria, 2 DISEC, 3 Publicada), usada pela fila e pelo
+// panorama da Central e pelo funil da Visão Geral, para que as duas telas mostrem os mesmos números.
+// CONCLUIDA = aprovada aguardando publicação: continua em DISEC até a publicação do DISEC atual.
+function stageOf(s){
+ if(s?.publicationStatus==='PUBLISHED'||(!s?.publicationStatus&&s?.disecPublished?.currentAnalysis===true))return 3;
+ return ({EM_TRIAGEM:0,EM_AUDITORIA:1,EM_REVISAO:2,CONCLUIDA:2,PUBLICADA:3})[s?.currentAnalysisState||s?.evaluationStatus]??0;
+}
+const STAGE_OF_STATE={EM_TRIAGEM:0,EM_AUDITORIA:1,EM_REVISAO:2,CONCLUIDA:2,PUBLICADA:3};
+// Tempo por etapa a partir das datas reais de entrada (stageHistory, db/089) e da publicação do
+// DISEC atual. Estados seguidos da mesma etapa viram um só trecho. `desde` = entrada na etapa
+// atual (null se o histórico não confirma a etapa); `concluidas` = dias gastos em etapas já deixadas.
+function stageTiming(s){
+ const at=v=>{const t=Date.parse(v);return Number.isFinite(t)?t:null;};
+ const marks=list(s?.stageHistory).map(h=>({stage:STAGE_OF_STATE[h?.state]??0,t:at(h?.at)})).filter(h=>h.t!==null);
+ const current=stageOf(s);
+ if(current===3&&at(s?.currentPublishedAt)!==null)marks.push({stage:3,t:at(s.currentPublishedAt)});
+ const segments=[];
+ for(const m of marks.sort((a,b)=>a.t-b.t))if(segments.at(-1)?.stage!==m.stage)segments.push(m);
+ const last=segments.at(-1);
+ return {desde:last&&last.stage===current?new Date(last.t).toISOString():null,
+  concluidas:segments.slice(0,-1).map((m,i)=>({etapa:m.stage,dias:(segments[i+1].t-m.t)/864e5}))};
+}
+// Projeção mínima entregue ao panorama React da Central (src/features/analyses).
+function panoramaEntries(companies){
+ return list(companies).map(s=>({id:String(s.id),setor:s.sector||'Setor não informado',etapa:stageOf(s),
+  criadaEm:s.createdAt||s.created_at||null,desde:stageTiming(s).desde,
+  publicadaEm:isPublished(s)?s.disecPublished.publishedAt||null:null,
+  nota:isPublished(s)?s.disecPublished.result.final:null}));
+}
+// Funil real: quem está numa etapa já passou pelas anteriores. Tempo médio = média dos dias
+// gastos nas passagens já concluídas pela etapa (histórico real); sem passagem concluída, null.
+function funnelStages(companies){
+ const at=list(companies).map(stageOf);
+ if(!at.length)return [];
+ const count=min=>at.filter(p=>p>=min).length;
+ const done=list(companies).flatMap(s=>stageTiming(s).concluidas);
+ const average=i=>{const d=done.filter(x=>x.etapa===i).map(x=>x.dias);return d.length?Math.round(d.reduce((a,b)=>a+b,0)/d.length*10)/10:null;};
+ return [['triagem','Triagem'],['auditoria','Auditoria'],['disec','DISEC']]
+  .map(([id,nome],i)=>({id,nome,diasMedios:average(i),entraram:count(i),avancaram:count(i+1)}));
+}
 function makeOverview(companies,metrics,ranked){
  const pub=publishedRows(companies);
  const months=new Map();
@@ -298,7 +286,6 @@ function makeOverview(companies,metrics,ranked){
  const trilhas=trailNames.map((nome,i)=>({id:nome.toLowerCase(),nome,cor:trailColors[i]}));
  const faixas=trilhas.map(({id,nome})=>({id,nome,valores:[0,0,0,0]}));
  const verticais=new Map();
- const estado=c=>c.currentAnalysisState||c.state;
  const pendentes=companies.filter(c=>list(c.pendingItems).length>0);
  for(const c of companies){
   const vertical=verticalOf(c)||'Sem vertical';
@@ -323,17 +310,17 @@ function makeOverview(companies,metrics,ranked){
  const ranking=overviewRanking(companies,ranked);
  return {
   versao:'1.0',meta:70,indicadores:{
-   startups:{valor:companies.length,variacao:null},emAnalise:n(metrics?.inProgress),
+   startups:{valor:companies.length,variacao:null},emAnalise:companies.filter(c=>stageOf(c)<3).length,
    publicadas:pub.length,metaPublicadas:null,
    indiceGeral:pub.length?pub.reduce((sum,r)=>sum+r.score,0)/pub.length:null,
-   triagem:companies.filter(c=>estado(c)==='EM_TRIAGEM').length,
-   emAvaliacao:companies.filter(c=>['EM_AUDITORIA','EM_REVISAO'].includes(estado(c))).length,
+   triagem:companies.filter(c=>stageOf(c)===0).length,
+   emAvaliacao:companies.filter(c=>[1,2].includes(stageOf(c))).length,
    comPendencias:pendentes.length,
    criticas:pendentes.filter(c=>c.pendingItems.some(p=>p.severity==='HIGH')).length,
    emAcompanhamento:companies.filter(c=>c.activePlans>0).length,
    indiceMedio:{valor:dim.find(d=>d.id==='maturity')?.valor??null,variacao:null}
   },
-  serie,trilhas,trilhaSerie,dimensoes:dim,etapas:[],avaliacoesPendentes:pend,ranking,faixas,cadastrosMensais,publicacoesMensais:releaseMonths,
+  serie,trilhas,trilhaSerie,dimensoes:dim,etapas:funnelStages(companies),avaliacoesPendentes:pend,ranking,faixas,cadastrosMensais,publicacoesMensais:releaseMonths,
   verticais:[...verticais].sort(([a],[b])=>a.localeCompare(b,'pt-BR')).map(([nome,total])=>({nome,total})),
   atividades:[
    ...companies.map(c=>({titulo:c.name,detalhe:'Cadastro empresarial',timestamp:c.createdAt})),
@@ -484,14 +471,13 @@ function startupStage(value){
 
 function analysisProjection(s,i){
  const analysisState=s.currentAnalysisState||s.evaluationStatus||null;
- const pub=s.publicationStatus==='PUBLISHED'||(!s.publicationStatus&&s.disecPublished?.currentAnalysis===true);
- const progress=pub?3:({EM_TRIAGEM:0,EM_AUDITORIA:1,EM_REVISAO:2,CONCLUIDA:2,PUBLICADA:3})[analysisState]??0;
+ const progress=stageOf(s);
  const score=isPublished(s)?s.disecPublished.result.final:null;
  const assignedTo=s.assignedTo||null;
  return {id:i,realId:s.id,analysisId:s.analysisId||null,analysisState,assignedTo,revision:s.revision,
   publicationStatus:s.publicationStatus||'NOT_PUBLISHED',currentEvaluationId:s.currentEvaluationId||null,
   n:s.name,s:s.sector||'Não informado',k:progress,o:assignedTo?'u:'+assignedTo:'',ownerName:s.assignedName||(s.responsibleId===assignedTo?s.responsible:null)||assignedTo||'',evaluationLabel:s.evaluationLabel||'',nextAction:s.nextAction||'',
-  dt:date(s.date)||date(s.created_at)||'',f:[progress>0?1:0,progress>1?1:0,progress>2?1:0],
+  desde:stageTiming(s).desde,dt:date(s.date)||date(s.created_at)||'',f:[progress>0?1:0,progress>1?1:0,progress>2?1:0],
   lib:analysisState==='EM_AUDITORIA'||analysisState==='EM_REVISAO'||analysisState==='CONCLUIDA',nota:score,
   dados:{cidade:s.city||'',contato:'',email:'',cnpj:''},_real:true};
 }
@@ -500,8 +486,10 @@ async function applyAnalyses(companies,actor){
  const owners={},entries=companies.map((s,i)=>analysisProjection(s,i));
  for(const e of entries)if(e.o)owners[e.o]=[e.ownerName,'#14574b'];
  window.Analises.atualizarEmpresasReais(entries,owners);
- const panorama=await import('../panels/analises/analysis-panorama.js');
- panorama.renderAnalysisPanorama(document.getElementById('adtis-analysis-panorama'),panorama.deriveAnalysisPanorama(companies));
+ // Panorama React (src/features/analyses → panels/analises/analises-app.js) lê esta projeção.
+ const panorama=document.getElementById('adtis-analysis-panorama');if(panorama)panorama.hidden=false;
+ window.ADTIS_PANORAMA_DADOS=panoramaEntries(companies);
+ window.dispatchEvent(new Event('adtis:panorama-dados'));
  document.getElementById('adtis-analysis-load-error')?.remove();
  const caps=list(session?.capabilities),can=a=>caps.some(c=>c.action===a);
  const role=can('superadmin.manage')?'sa':can('role.grant')?'admin':can('evaluation.disec.edit')?'analista':'leitor';
@@ -784,7 +772,7 @@ async function openAnalysisReal(company){
     }),100);
    return false;
   },options?'Continuar':'Fechar');
-  const captureButton=analysisDialog.querySelector('[data-open-linked-capture]');if(captureButton)captureButton.onclick=()=>{analysisDialog.close();openCaptureCenter();};
+  const captureButton=analysisDialog.querySelector('[data-open-linked-capture]');if(captureButton)captureButton.onclick=()=>{analysisDialog.close();openLinkedDiagnosticSubmissions(company.realId,list(history.captureSubmissions).map(item=>item.id));};
  }catch(e){window.alert(e.message);}
 }
 window.adtisCanAssignAnalysis=e=>analysisCan(session,'role.grant',e.realId);
@@ -1118,7 +1106,7 @@ function preparePeopleLive(s,role,{accounts,registrations,teams,audit}){
  }
  const chip=document.querySelector('.gp-chip');if(chip)chip.textContent=role;
  const refreshHost=document.querySelector('#pageRequests .n-hero-panel .n-actions');
- if(refreshHost&&!document.getElementById('adtis-refresh-registrations')){const button=accountEntry('Atualizar solicitações',()=>start(true));button.id='adtis-refresh-registrations';button.className='btn';refreshHost.prepend(button);}
+ if(refreshHost&&!document.getElementById('adtis-refresh-registrations')){const button=sessionButton('Atualizar solicitações',()=>start(true));button.id='adtis-refresh-registrations';button.className='btn';refreshHost.prepend(button);}
  if(typeof syncTeamChoices==='function')syncTeamChoices();
  const b=document.getElementById('makeInvite');if(b)b.textContent='Criar convite real';
  const note=document.querySelector('#pageCreate .summary .smallnote');if(note)note.textContent='A emissão abre revisão com permissões oficiais, aprovação administrativa e confirmação de senha.';
@@ -2287,20 +2275,8 @@ async function openInstitutionalRecords(){
 }
 
 
-function captureTabs(s){
- if(s?.activeContext?.type!=='INTERNAL')return [];
- const has=(action,global=false)=>list(s.capabilities).some(c=>c.context==='INTERNAL'&&c.action===action&&(!global||c.scope?.type==='GLOBAL'));
- return [...(has('questionnaire.read',true)?['campaigns','questionnaires']:[]),...(has('captacao.read')?['submissions']:[])];
-}
-function captureRows(mode,items,now=Date.now()){
- const counts=v=>Number.isInteger(v)&&v>=0?v:null;
+function diagnosticSubmissionRows(items){
  return list(items).filter(r=>r?.id).map(r=>{
-  if(mode==='campaigns'){
-   const started=counts(r.started),submitted=counts(r.submitted);
-   const status=r.state==='OPEN'&&Date.parse(r.starts_at)>now?'SCHEDULED':r.state==='OPEN'&&Date.parse(r.ends_at)<=now?'EXPIRED':r.state;
-   return {id:r.id,title:r.name||r.title||'Campanha',status,audience:r.audience,started,submitted,rate:started>0&&submitted!==null&&submitted<=started?submitted/started*100:null,starts:r.starts_at,ends:r.ends_at,detail:r.objective||''};
-  }
-  if(mode==='questionnaires')return {id:r.id,title:r.title||'Questionário',status:'CATALOG',version:r.latest_version,detail:''};
   const submitted=r.state==='SUBMITTED',answers=[];
   if(submitted&&r.answers&&typeof r.answers==='object'){
    for(const q of list(r.definition?.sections).flatMap(s=>list(s.questions))){
@@ -2314,7 +2290,7 @@ function captureRows(mode,items,now=Date.now()){
   return {id:r.id,title:r.definition?.title||'Resposta',status:submitted?r.triage_state||'RECEIVED':'DRAFT',author:r.author_id,publication:r.publication_id,submittedAt:r.submitted_at,linked:r.startup_id||null,revision:r.revision,submitted,answers,detail:submitted?'Resposta enviada':'Rascunho ainda não enviado'};
  });
 }
-function captureFilter(rows,status,query){
+function filterDiagnosticSubmissions(rows,status,query){
  const fold=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
  return rows.filter(r=>(status==='all'||r.status===status)&&fold([r.title,r.id,r.author,r.publication,r.linked].join(' ')).includes(fold(query).trim()));
 }
@@ -2396,25 +2372,24 @@ function captureAdmissionRequest(action,row,data,s,input){
  }
  return {path:'/api/captacao/submissions/'+encodeURIComponent(row.id)+'/convert',body};
 }
-function openCaptureCenter(){
- if(document.getElementById('adtis-capture-center'))return;
- const tabs=captureTabs(session);if(!tabs.length)return;
- const d=document.createElement('dialog');d.id='adtis-capture-center';d.setAttribute('aria-label','Captação e Questionários');
+function openLinkedDiagnosticSubmissions(startupId,submissionIds){
+ if(document.getElementById('adtis-linked-diagnostics'))return;
+ if(!startupId||!Array.isArray(submissionIds)||!submissionIds.length||!captureCapability(session,'captacao.read',startupId))return;
+ const linkedIds=new Set(submissionIds),snapshot=session,slot=selectedAccountSlot();
+ const sameSession=()=>!leaving&&session===snapshot&&selectedAccountSlot()===slot&&captureCapability(session,'captacao.read',startupId);
+ const d=document.createElement('dialog');d.id='adtis-linked-diagnostics';d.setAttribute('aria-label','Diagnósticos e entrevistas vinculados');
  d.style.cssText='width:min(1000px,calc(100% - 32px));max-height:86vh;overflow:auto;box-sizing:border-box;border:1px solid #c5d9d0;border-radius:14px;padding:24px;color:#0d2925;background:white;font:15px "Plus Jakarta Sans",system-ui';
  const node=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
- const title=node('h2','Captação e Questionários');title.style.margin='0 0 8px';
- const intro=node('p','Acompanhe campanhas, respostas e entrevistas no seu escopo de acesso.');
+ const title=node('h2','Diagnósticos e entrevistas vinculados');title.style.margin='0 0 8px';
+ const intro=node('p','Consulte as respostas e a jornada de diagnósticos vinculados a esta análise.');
  const bar=node('div');bar.style.cssText='display:flex;flex-wrap:wrap;gap:12px;margin:16px 0';
  const field=(name,el)=>{const l=node('label',name);l.style.cssText='display:grid;gap:6px;flex:1 1 180px;min-width:0';el.setAttribute('aria-label',name);el.style.cssText='width:100%;box-sizing:border-box;min-width:0;padding:10px;border:1px solid #b9cec5;border-radius:8px;color:#0d2925;background:white;font:inherit';l.append(el);bar.append(l);return el;};
  const option=(el,v,label)=>{const o=node('option',label);o.value=v;el.append(o);};
- const mode=field('Área',node('select')),state=field('Situação',node('select')),query=field('Pesquisar',node('input'));query.type='search';
- const names={campaigns:'Campanhas',questionnaires:'Questionários',submissions:'Respostas'};
- for(const t of tabs)option(mode,t,names[t]);
+ const state=field('Situação',node('select')),query=field('Pesquisar',node('input'));query.type='search';
  const labels={OPEN:'Aberta',SCHEDULED:'Programada',EXPIRED:'Prazo encerrado',SUSPENDED:'Suspensa',CLOSED:'Encerrada',ARCHIVED:'Arquivada',CATALOG:'Cadastrado',DRAFT:'Rascunho',RECEIVED:'Recebida',INCOMPLETE:'Incompleta',DOCUMENTS:'Documentos pendentes',VERIFYING:'Em verificação',VALIDATED:'Validada',INELIGIBLE:'Inelegível',LINKED:'Vinculada',UNLINKED:'Desvinculada'};
- const audience={INVITED:'Somente convidados',AUTHENTICATED:'Autenticados',PUBLIC:'Pública'};
  const summary=node('p');summary.setAttribute('role','status');summary.style.cssText='font-weight:700;color:#14574b';
  const body=node('div');body.style.cssText='border-top:1px solid #e1eae6';
- const footer=node('p','A listagem mostra até 100 registros por área. A publicação, o envio de convites e a importação externa ainda não estão disponíveis nesta central.');footer.style.color='#4a625d';
+ const footer=node('p','Os registros históricos mantêm as permissões e a rastreabilidade da análise de origem.');footer.style.color='#4a625d';
  const actions=node('div');actions.style.cssText='display:flex;gap:12px;justify-content:flex-end;flex-wrap:wrap';
  const button=(label,fn)=>{const b=node('button',label);b.type='button';b.style.cssText='padding:10px 16px;border:1px solid #b9cec5;border-radius:8px;color:#14574b;background:white;font:inherit;cursor:pointer';b.onclick=fn;actions.append(b);return b;};
  let records=[],generation=0,controller=null,closed=false,loaded=false;
@@ -2422,7 +2397,7 @@ function openCaptureCenter(){
  async function processDetail(r,host,trigger){
   const g=generation;trigger.disabled=true;host.replaceChildren(node('p','Consultando jornada…'));
   const path='/api/journey/submissions/'+encodeURIComponent(r.id);
-  const active=()=>!closed&&generation===g&&host.isConnected;
+  const active=()=>!closed&&sameSession()&&generation===g&&host.isConnected;
   try{
    const data=await request(path,{signal:controller?.signal});if(!active())return;
    host.replaceChildren();const p=data.process;
@@ -2496,35 +2471,30 @@ function openCaptureCenter(){
  const fmt=v=>v&&Number.isFinite(Date.parse(v))?new Date(v).toLocaleString('pt-BR',{timeZone:'America/Fortaleza'}):'Não informado';
  function render(){
   if(!loaded)return;
-  const filtered=captureFilter(records,state.value,query.value);summary.textContent=filtered.length+' registro(s) visível(is)';body.replaceChildren();
+  const filtered=filterDiagnosticSubmissions(records,state.value,query.value);summary.textContent=filtered.length+' registro(s) visível(is)';body.replaceChildren();
   if(!filtered.length){body.append(node('p','Nenhum registro corresponde aos filtros selecionados.'));return;}
   for(const r of filtered){
    const row=node('section');row.style.cssText='padding:15px 0;border-bottom:1px solid #e1eae6;overflow-wrap:anywhere';
    row.append(node('strong',r.title));const meta=node('p',labels[r.status]||r.status||'Não informado');meta.style.cssText='margin:6px 0;color:#4a625d';row.append(meta);
-   if(mode.value==='campaigns'){
-    row.append(node('p',[audience[r.audience]||'Público não informado','Iniciadas: '+(r.started??'—'),'Enviadas: '+(r.submitted??'—'),'Conclusão: '+(r.rate===null?'—':r.rate.toLocaleString('pt-BR',{maximumFractionDigits:1})+'%')].join(' · ')),node('p','Início: '+fmt(r.starts)+' · Fim: '+fmt(r.ends)));
-   }else if(mode.value==='questionnaires'){row.append(node('p','Última versão: '+(r.version??'—')));}
-   else{
     row.append(node('p','Respondente (ID): '+(r.author||'Não informado')+' · Envio: '+fmt(r.submittedAt)),node('p',r.linked?'Empresa vinculada: '+r.linked:'Sem empresa vinculada'));
     if(r.submitted){const trigger=node('button','Consultar jornada');trigger.type='button';trigger.style.cssText='padding:9px 12px;border:1px solid #b9cec5;border-radius:8px;color:#14574b;background:white;font:inherit';const host=node('div');host.setAttribute('aria-live','polite');trigger.onclick=()=>processDetail(r,host,trigger);row.append(trigger,host);}
     if(r.answers.length){const details=node('details');details.append(node('summary','Consultar respostas enviadas'));for(const answer of r.answers){const question=node('p');question.append(node('strong',answer.label),node('br'),node('span',answer.value));details.append(question);}row.append(details);}
-   }
    if(r.detail)row.append(node('p',r.detail));body.append(row);
   }
  }
  async function load(){
   const g=++generation;controller?.abort();records=[];loaded=false;body.replaceChildren();summary.textContent='Consultando registros no servidor…';state.replaceChildren();option(state,'all','Todas');
-  const current=mode.value;if(!captureTabs(session).includes(current)){summary.textContent='Acesso não autorizado.';return;}
+  if(!sameSession()){summary.textContent='A sessão mudou. Reabra os registros pela análise.';return;}
   const ac=new AbortController();controller=ac;
   try{
-   const data=await request(({campaigns:'/api/v2/campaigns',questionnaires:'/api/captacao/questionnaires',submissions:'/api/captacao/submissions'})[current],{signal:ac.signal});
-   if(closed||g!==generation)return;if(!Array.isArray(data.items))throw Error('Resposta de captação inválida.');
-   records=captureRows(current,data.items);for(const status of [...new Set(records.map(r=>r.status).filter(Boolean))])option(state,status,labels[status]||status);loaded=true;render();
-  }catch(e){if(!closed&&g===generation)summary.textContent='Não foi possível carregar os registros: '+e.message;}
+   const data=await request('/api/captacao/submissions?startupId='+encodeURIComponent(startupId),{signal:ac.signal});
+   if(closed||!sameSession()||g!==generation)return;if(!Array.isArray(data.items))throw Error('Resposta de captação inválida.');
+   records=diagnosticSubmissionRows(data.items.filter(item=>item.startup_id===startupId&&linkedIds.has(item.id)));for(const status of [...new Set(records.map(r=>r.status).filter(Boolean))])option(state,status,labels[status]||status);loaded=true;render();
+  }catch(e){if(!closed&&sameSession()&&g===generation)summary.textContent='Não foi possível carregar os registros: '+e.message;}
  }
- button('Atualizar',load);button('Fechar',()=>d.close());mode.onchange=load;state.onchange=render;query.oninput=render;
+ button('Atualizar',load);button('Fechar',()=>d.close());state.onchange=render;query.oninput=render;
  const cleanup=()=>{closed=true;generation++;controller?.abort();};
- d.addEventListener('close',()=>{cleanup();window.removeEventListener('pagehide',cleanup);d.remove();document.getElementById('adtis-capture-link')?.focus();},{once:true});window.addEventListener('pagehide',cleanup,{once:true});
+ d.addEventListener('close',()=>{cleanup();window.removeEventListener('pagehide',cleanup);d.remove();},{once:true});window.addEventListener('pagehide',cleanup,{once:true});
  d.append(title,intro,bar,summary,body,footer,actions);document.body.append(d);d.showModal();load();
 }
 
@@ -2851,13 +2821,6 @@ function mountInternalControls(s){
   a.innerHTML='<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18M7 14h4m-4 3h8"/></svg><span class="adtis-nav-text">Agenda e Documentos</span>';
   a.addEventListener('click',e=>{e.preventDefault();openInstitutionalRecords();});nav.append(a);
  }
- const captureLink=document.getElementById('adtis-capture-link');
- if(!captureTabs(s).length)captureLink?.remove();
- else if(nav&&!captureLink){
-  const a=document.createElement('a');a.id='adtis-capture-link';a.className='adtis-nav-item';a.href='#captacao';a.title='Captação e Questionários';a.setAttribute('aria-label',a.title);
-  a.innerHTML='<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span class="adtis-nav-text">Captação e Questionários</span>';
-  a.addEventListener('click',e=>{e.preventDefault();openCaptureCenter();});nav.append(a);
- }
  if(archivedNavigation&&nav&&!document.getElementById('adtis-intelligence-link')&&intelligenceAccess(s,'startup.read')){
   const a=document.createElement('a');a.id='adtis-intelligence-link';a.className='adtis-nav-item';a.href='#inteligencia';a.title='Inteligência Empresarial';a.setAttribute('aria-label',a.title);
   a.innerHTML='<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l7-7"/></svg><span class="adtis-nav-text">Inteligência Empresarial</span>';
@@ -2890,24 +2853,19 @@ function mountInternalControls(s){
  },true);}
 }
 
-const shellViews={
- visao:'overview',analises:'analyses',pessoas:'people',ranking:'ranking',acompanhamento:'acompanhamento',diagnostico:'diagnostico',analytics:'analytics',administracao:'analytics'
-};
+const shellViews={visao:'overview',analises:'analyses',pessoas:'people',ranking:'ranking',acompanhamento:'acompanhamento',metodologia:'metodologia'};
 const sectionAccess={analyses:'analyses',portfolio:'acompanhamento',ranking:'ranking',people:'people'};
-function applyShellAccess(s,canOpenPage){
+function applyShellAccess(s,canOpenPage,canAccessDashboard){
  const allowedViews=[];
- const panels=new Map();
  for(const link of document.querySelectorAll('#adtis-menu [data-adtis-view]')){
   const view=link.dataset.adtisView;
-  const allowed=Boolean(shellViews[view]&&canOpenPage(s,shellViews[view]));
+  const allowed=shellViews[view]?canOpenPage(s,shellViews[view]):canAccessDashboard(s,view);
   link.hidden=!allowed;link.inert=!allowed;
-  // Several authorized views share the React hub. A denied sibling must not
-  // hide the shared panel for an allowed diagnostic or administration view.
-  const panelId=['diagnostico','analytics','administracao'].includes(view)?'web-analytics':link.hash.slice(1);
-  panels.set(panelId,Boolean(panels.get(panelId)||allowed));
+  if(shellViews[view])document.getElementById(link.hash.slice(1))?.toggleAttribute('data-adtis-panel-denied',!allowed);
   if(allowed)allowedViews.push(view);
  }
- for(const [panelId,allowed] of panels)document.getElementById(panelId)?.toggleAttribute('data-adtis-panel-denied',!allowed);
+ for(const category of document.querySelectorAll('#adtis-menu [data-nav-group]'))category.hidden=!category.querySelector('[data-adtis-view]:not([hidden])');
+ window.ADTIS_ALLOWED_VIEWS=allowedViews;
  return allowedViews;
 }
 
@@ -2920,7 +2878,7 @@ async function start(reload){
   const s=await request('/api/session');
   if(leaving)return;
   if(!s?.actor)throw Error('Sessão inválida.');
-  const {canOpenPage,internalDestination,accountRoleLabel,accessChanged}=await accessPolicy();
+  const {canOpenPage,internalDestination,accountRoleLabel,accessChanged,canAccessDashboard}=await accessPolicy();
   if(leaving)return;
   if(accessChanged(session,s)){reloadAuthorization();return;}
   session=s;live=true;window.ADTIS_LIVE=true;
@@ -2990,16 +2948,16 @@ async function start(reload){
   }
   if(leaving)return;
   if(root){
-   const allowedViews=applyShellAccess(s,canOpenPage);
+   const allowedViews=applyShellAccess(s,canOpenPage,canAccessDashboard);
    mountInternalControls(s);
    if(!allowedViews.length&&!document.querySelector('#adtis-menu a:not([data-adtis-view])')){
     const gate=veil('Acesso sem módulos disponíveis','Solicite ao administrador acesso aos módulos necessários.');
-    gate.firstElementChild.append(accountEntry('Contas neste navegador',accountManager),logoutControl());
+    gate.firstElementChild.append(securityControl(),logoutControl());
     window.ADTIS_BRIDGE_STATUS='restricted';return;
    }
    window.adtisRevalidateNavigation?.(allowedViews);
    label('PostgreSQL conectado · '+(s.actor.name||'Sessão autenticada')+' · '+accountRoleLabel(s));
-   mountAccountControl();
+   mountSessionControls();
   }
   clearVeil();
   if(!companies.length && !root && section!=='people' && section!=='ranking' && section!=='analyses')emptyReal('Nenhuma empresa cadastrada neste ambiente.');

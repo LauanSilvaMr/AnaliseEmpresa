@@ -1,1 +1,15 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ADTIS 2.0 — Administração avançada</title><link rel="stylesheet" href="/src/portal/portal.css"><link rel="stylesheet" href="/src/admin/integrations.css"><link rel="stylesheet" href="/src/admin/methodology-editor.css"><style>@media print{body{display:block;background:white}aside,header button,#status,form{display:none!important}main{padding:0;max-width:none}.panel{border:0;padding:0}.item{break-inside:avoid}h1{font-size:24px}}</style><link rel="stylesheet" href="/src/admin/embedded.css"></head><body><aside><div class="brand">ADTIS <span>2.0</span></div><p>Administração avançada</p><nav aria-label="Administração"><button data-tab="methods">Metodologia DISEC</button><button data-tab="audit">Auditoria</button><button data-tab="health">Diagnóstico</button><button data-tab="integrations" hidden>APIs e integrações</button><button data-tab="mailboxes" hidden>Caixas institucionais</button><button data-tab="institution" hidden>Instituição</button><button data-tab="reports" hidden>Relatórios</button><button data-tab="child" hidden>Analítica do Sistema Filho</button></nav><a class="action secondary" href="/">Voltar ao sistema</a></aside><main><header><div><p class="eyebrow">Governança e configuração</p><h1>Administração</h1><p id="identity">Verificando sessão...</p></div><button id="reload" class="secondary">Atualizar</button></header><p id="status" role="status" aria-live="polite"></p><div id="content"></div></main><script type="module" src="/src/admin/admin.js"></script></body></html>
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>ADTIS — Abrindo módulo</title>
+  </head>
+  <body>
+    <main>
+      <p role="status">Abrindo o módulo no ADTIS…</p>
+      <a href="/">Voltar ao sistema</a>
+    </main>
+    <script type="module" src="/src/admin/admin-redirect.js"></script>
+  </body>
+</html>

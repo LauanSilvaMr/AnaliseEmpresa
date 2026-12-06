@@ -7,7 +7,7 @@ const source = await readFile(new URL('../frontend/src/integrations/live.js', im
 const marker = /\nstart\(\);\s*\}\)\(\);\s*$/;
 assert.match(source, marker, 'test harness must not execute the HTTP bootstrap');
 const testSource = source.replace(marker, `
-window.__adtisBridgeTest = { request, registrationDetails, peopleLiveAction, activateForMutationTest:()=>{live=true;session={actor:{id:'synthetic'},activeContext:{type:'INTERNAL'}};}, companyFromHash: typeof companyFromHash === 'function' ? companyFromHash : null, optional, applyRanking, applyPortfolio, projectCompanyProfile, blockSyntheticWrites, verticalOf: typeof verticalOf === 'function' ? verticalOf : null, sourcesFor: typeof sourcesFor === 'function' ? sourcesFor : null, emptyReal, projectRegistrations: typeof projectRegistrations === 'function' ? projectRegistrations : null, identityPayload: typeof identityPayload === 'function' ? identityPayload : null, teamChange: typeof teamChange === 'function' ? teamChange : null, loadAccounts: typeof loadAccounts === 'function' ? loadAccounts : null, disecPayload: typeof disecPayload === 'function' ? disecPayload : null, analysisProjection: typeof analysisProjection === 'function' ? analysisProjection : null, analysisOperations: typeof analysisOperations === 'function' ? analysisOperations : null, projectWorkflow: typeof projectWorkflow === 'function' ? projectWorkflow : null, workflowChange: typeof workflowChange === 'function' ? workflowChange : null, projectPublishedHistory: typeof projectPublishedHistory === 'function' ? projectPublishedHistory : null, applyPeople, accountActionRequest, registrationDecision, invitationActionRequest, invitationOperations, searchCompanies, revisionOperations, analysisRecordActions, startupStage, disecHistorySummary, makeOverview, overviewRanking, workQueue, filterWorkQueue, institutionalAccess, institutionalRecords, filterInstitutionalRecords, captureTabs, captureRows, captureFilter, intelligenceAccess, intelligenceRows, intelligenceFilter, intelligenceSummary, intelligenceRecommendation, startupPayload, preparePeopleControls, intelligenceRelationships, analysisCan, captureTransitions, captureAdmissionActions, captureAdmissionRequest, captureSurveyFields, workTaskModel, workTaskCreate, internalNotesModel, internalNoteRequest, agendaCalendar, agendaCreate, agendaUpdate, documentCreate:typeof documentCreate==='function'?documentCreate:null, documentOperations:typeof documentOperations==='function'?documentOperations:null, documentDecision:typeof documentDecision==='function'?documentDecision:null, documentEvidenceHistory:typeof documentEvidenceHistory==='function'?documentEvidenceHistory:null, documentValidityDate:typeof documentValidityDate==='function'?documentValidityDate:null, canRenew:typeof canRenew==='function'?canRenew:null, documentRenew:typeof documentRenew==='function'?documentRenew:null };
+window.__adtisBridgeTest = { request, registrationDetails, peopleLiveAction, activateForMutationTest:()=>{live=true;session={actor:{id:'synthetic'},activeContext:{type:'INTERNAL'}};}, companyFromHash: typeof companyFromHash === 'function' ? companyFromHash : null, optional, applyRanking, applyPortfolio, projectCompanyProfile, blockSyntheticWrites, verticalOf: typeof verticalOf === 'function' ? verticalOf : null, sourcesFor: typeof sourcesFor === 'function' ? sourcesFor : null, emptyReal, projectRegistrations: typeof projectRegistrations === 'function' ? projectRegistrations : null, identityPayload: typeof identityPayload === 'function' ? identityPayload : null, teamChange: typeof teamChange === 'function' ? teamChange : null, loadAccounts: typeof loadAccounts === 'function' ? loadAccounts : null, disecPayload: typeof disecPayload === 'function' ? disecPayload : null, analysisProjection: typeof analysisProjection === 'function' ? analysisProjection : null, stageOf: typeof stageOf === 'function' ? stageOf : null, panoramaEntries: typeof panoramaEntries === 'function' ? panoramaEntries : null, stageTiming: typeof stageTiming === 'function' ? stageTiming : null, analysisOperations: typeof analysisOperations === 'function' ? analysisOperations : null, projectWorkflow: typeof projectWorkflow === 'function' ? projectWorkflow : null, workflowChange: typeof workflowChange === 'function' ? workflowChange : null, projectPublishedHistory: typeof projectPublishedHistory === 'function' ? projectPublishedHistory : null, applyPeople, accountActionRequest, registrationDecision, invitationActionRequest, invitationOperations, searchCompanies, revisionOperations, analysisRecordActions, startupStage, disecHistorySummary, makeOverview, overviewRanking, workQueue, filterWorkQueue, institutionalAccess, institutionalRecords, filterInstitutionalRecords, diagnosticSubmissionRows, filterDiagnosticSubmissions, intelligenceAccess, intelligenceRows, intelligenceFilter, intelligenceSummary, intelligenceRecommendation, startupPayload, preparePeopleControls, intelligenceRelationships, analysisCan, captureTransitions, captureAdmissionActions, captureAdmissionRequest, captureSurveyFields, workTaskModel, workTaskCreate, internalNotesModel, internalNoteRequest, agendaCalendar, agendaCreate, agendaUpdate, documentCreate:typeof documentCreate==='function'?documentCreate:null, documentOperations:typeof documentOperations==='function'?documentOperations:null, documentDecision:typeof documentDecision==='function'?documentDecision:null, documentEvidenceHistory:typeof documentEvidenceHistory==='function'?documentEvidenceHistory:null, documentValidityDate:typeof documentValidityDate==='function'?documentValidityDate:null, canRenew:typeof canRenew==='function'?canRenew:null, documentRenew:typeof documentRenew==='function'?documentRenew:null };
 })();`);
 
 function bridge({ status = 200, pathname = '/', onEvent } = {}) {
@@ -534,11 +534,15 @@ test('agenda e documentos mantêm escopo, datas, estados e revisões reais',()=>
  const d=api.institutionalRecords('documents',docs,now);assert.equal(d.find(x=>x.id==='d').overdue,true);assert.equal(d.find(x=>x.id==='d').revision,3);assert.equal(d.find(x=>x.id==='ok').overdue,false);assert.equal(d.find(x=>x.id==='none').overdue,false);assert.equal(d.find(x=>x.id==='d').files[0],'Contrato.pdf');assert.equal(api.filterInstitutionalRecords(d,'','CORRECTION','contrato').length,1);assert.equal(api.institutionalRecords('agenda',{items:[]},now).length,0);
 });
 
-test('captação diferencia registros autorizados, campanhas futuras e respostas enviadas sem inventar índices',()=>{
- const {api}=bridge();const snap={"activeContext":{"type":"INTERNAL"},"capabilities":[{"context":"INTERNAL","action":"questionnaire.read","scope":{"type":"GLOBAL"}},{"context":"INTERNAL","action":"captacao.read","scope":{"type":"STARTUP","id":"A"}}]},campaigns=[{"id":"p","name":"Inovação","state":"OPEN","audience":"INVITED","started":5,"submitted":3,"starts_at":"2026-11-01T00:00:00Z","ends_at":"2026-12-01T00:00:00Z"},{"id":"q","title":"Outra","state":"OPEN","audience":"PUBLIC","started":0,"submitted":0,"starts_at":"2026-12-01T00:00:00Z"},{"id":"r","title":"Encerrada","state":"CLOSED","audience":"AUTHENTICATED","started":2,"submitted":2}],submissions=[{"id":"s","publication_id":"p","state":"SUBMITTED","triage_state":"RECEIVED","author_id":"u","revision":2,"definition":{"title":"Diagnóstico","sections":[{"questions":[{"id":"a","label":"Possui protótipo?"},{"id":"b","label":"Nota"}]}]},"answers":{"a":"Não","b":0,"unknown":"not shown"}},{"id":"t","publication_id":"p","state":"DRAFT","triage_state":"RECEIVED","author_id":"v","definition":{"title":"Diagnóstico","sections":[{"questions":[{"id":"a","label":"Questão"}]}]},"answers":{"a":"rascunho"}}],now=1795435200000;
- assert.deepEqual(Array.from(api.captureTabs(snap)),['campaigns','questionnaires','submissions']);assert.equal(api.captureTabs({...snap,activeContext:{type:'ENTERPRISE'}}).length,0);assert.deepEqual(Array.from(api.captureTabs({...snap,capabilities:snap.capabilities.slice(1)})),['submissions']);
- const c=api.captureRows('campaigns',campaigns,now);assert.equal(c[0].rate,60);assert.equal(c[0].status,'OPEN');assert.equal(c[1].rate,null);assert.equal(c[1].status,'SCHEDULED');assert.equal(c[2].status,'CLOSED');assert.equal(api.captureFilter(c,'OPEN','inovacao').length,1);
- const s=api.captureRows('submissions',submissions,now);assert.equal(s[0].answers.length,2);assert.equal(s[0].answers[1].value,'0');assert.equal(s[1].answers.length,0);assert.equal(s[0].status,'RECEIVED');assert.equal(s[1].status,'DRAFT');assert.equal(api.captureRows('campaigns',[],now).length,0);
+test('diagnósticos vinculados exibem apenas respostas enviadas com filtros e evidências compartilhadas',()=>{
+ const {api}=bridge();
+ const submissions=[{id:'s',publication_id:'p',startup_id:'A',state:'SUBMITTED',triage_state:'RECEIVED',author_id:'u',revision:2,definition:{title:'Diagnóstico',sections:[{questions:[{id:'a',label:'Possui protótipo?'},{id:'b',label:'Nota'},{id:'file',label:'Anexo',type:'upload'}]}]},answers:{a:'Não',b:0,file:'opaque',unknown:'not shown'}},{id:'t',state:'DRAFT',definition:{sections:[{questions:[{id:'a',label:'Questão'}]}]},answers:{a:'rascunho'}}];
+ const rows=api.diagnosticSubmissionRows(submissions);
+ assert.equal(rows[0].answers.length,3);assert.equal(rows[0].answers[1].value,'0');
+ assert.match(rows[0].answers[2].value,/gestão documental/);assert.equal(rows[1].answers.length,0);
+ assert.equal(rows[0].status,'RECEIVED');assert.equal(rows[1].status,'DRAFT');
+ assert.equal(api.filterDiagnosticSubmissions(rows,'RECEIVED','diagnostico').length,1);
+ assert.equal(api.diagnosticSubmissionRows([]).length,0);
 });
 
 test('inteligência empresarial respeita publicações, escopo, pendências e dados ausentes',()=>{
@@ -820,8 +824,8 @@ test('cadastro sem CNPJ usa CPF do responsável e descarta token de consulta cad
 
 test('Visão Geral deriva situação da carteira, média geral e faixas das notas publicadas',()=>{
  const {api}=bridge();
- const published=(id,score)=>({id,name:id,state:'PUBLICADA',vertical:'V4',disecPublished:{evaluationId:id,publishedAt:'2026-11-13',result:{complete:true,final:score,status:'Converter',notes:{maturity:70,alignment:60,readiness:50}}}});
- const companies=[published('a',75.5),published('b',0),{id:'c',state:'EM_TRIAGEM'},{id:'d',state:'EM_AUDITORIA',pendingItems:[{severity:'HIGH'}],activePlans:1}];
+ const published=(id,score)=>({id,name:id,state:'PUBLICADA',publicationStatus:'PUBLISHED',vertical:'V4',disecPublished:{evaluationId:id,publishedAt:'2026-11-13',result:{complete:true,final:score,status:'Converter',notes:{maturity:70,alignment:60,readiness:50}}}});
+ const companies=[published('a',75.5),published('b',0),{id:'c',state:'EM_TRIAGEM',currentAnalysisState:'EM_TRIAGEM'},{id:'d',state:'EM_AUDITORIA',currentAnalysisState:'EM_AUDITORIA',pendingItems:[{severity:'HIGH'}],activePlans:1}];
  const data=api.makeOverview(companies,{inProgress:2},[]);
  assert.equal(data.indicadores.indiceGeral,37.75);
  assert.equal(data.indicadores.triagem,1);
@@ -831,6 +835,64 @@ test('Visão Geral deriva situação da carteira, média geral e faixas das nota
  assert.equal(data.indicadores.emAcompanhamento,1);
  assert.deepEqual(Array.from(data.faixas[0].valores),[1,0,0,1]);
  assert.equal(api.makeOverview([],null,[]).indicadores.indiceGeral,null);
+ // Funil real: quem está numa etapa passou pelas anteriores; o tempo por etapa não é estimado.
+ assert.deepEqual(JSON.parse(JSON.stringify(data.etapas)),[
+  {id:'triagem',nome:'Triagem',diasMedios:null,entraram:4,avancaram:3},
+  {id:'auditoria',nome:'Auditoria',diasMedios:null,entraram:3,avancaram:2},
+  {id:'disec',nome:'DISEC',diasMedios:null,entraram:2,avancaram:2}]);
+ assert.equal(data.indicadores.emAnalise,2);
+ assert.deepEqual(Array.from(api.makeOverview([],null,[]).etapas),[]);
+});
+
+test('Visão Geral e Central usam a mesma etapa operacional e os mesmos publicados',()=>{
+ const {api}=bridge();
+ const pub={complete:true,final:82,status:'Converter',notes:{}};
+ const companies=[
+  {id:'t',sector:'Saúde',currentAnalysisState:'EM_TRIAGEM',publicationStatus:'NOT_PUBLISHED',createdAt:'2026-11-30T12:00:00Z'},
+  {id:'a',sector:'Saúde',currentAnalysisState:'EM_AUDITORIA',publicationStatus:'NOT_PUBLISHED'},
+  {id:'r',sector:'Educação',currentAnalysisState:'EM_REVISAO',publicationStatus:'NOT_PUBLISHED'},
+  // Aprovada sem publicação: continua em DISEC nas duas telas.
+  {id:'c',sector:'Educação',currentAnalysisState:'CONCLUIDA',publicationStatus:'APPROVED_NOT_PUBLISHED'},
+  {id:'p',sector:'Fintech',currentAnalysisState:'CONCLUIDA',publicationStatus:'PUBLISHED',disecPublished:{evaluationId:'e',publishedAt:'2026-12-01T10:00:00Z',result:pub}},
+  // Reavaliação: a publicação anterior segue oficial, mas a etapa atual é Triagem.
+  {id:'v',sector:'Fintech',currentAnalysisState:'EM_TRIAGEM',publicationStatus:'NOT_PUBLISHED',disecPublished:{evaluationId:'old',publishedAt:'2026-10-01T10:00:00Z',result:{...pub,final:0}}}];
+ const stages=companies.map(c=>api.stageOf(c));
+ assert.deepEqual(stages,[0,1,2,2,3,0]);
+ assert.deepEqual(companies.map((c,i)=>api.analysisProjection(c,i).k),stages);
+ const entries=Array.from(api.panoramaEntries(companies));
+ assert.deepEqual(entries.map(e=>e.etapa),stages);
+ assert.deepEqual(entries.filter(e=>e.nota!==null).map(e=>[e.id,e.nota]),[['p',82],['v',0]]);
+ const data=api.makeOverview(companies,null,[]);
+ assert.equal(data.indicadores.publicadas,entries.filter(e=>e.nota!==null).length);
+ assert.equal(data.indicadores.emAnalise,stages.filter(k=>k<3).length);
+ assert.deepEqual(JSON.parse(JSON.stringify(data.etapas)).map(e=>[e.id,e.entraram,e.avancaram]),[['triagem',6,4],['auditoria',4,3],['disec',3,1]]);
+});
+
+test('tempo por etapa vem do histórico real e alimenta a Central e o funil da Visão Geral',()=>{
+ const {api}=bridge();
+ const h=(...p)=>p.map(([state,at])=>({state,at}));
+ const companies=[
+  // Triagem 2 dias, Auditoria 4 dias, ainda em DISEC (EM_REVISAO → CONCLUIDA é a mesma etapa).
+  {id:'x',currentAnalysisState:'CONCLUIDA',publicationStatus:'APPROVED_NOT_PUBLISHED',
+   stageHistory:h(['EM_TRIAGEM','2026-11-01T00:00:00Z'],['EM_AUDITORIA','2026-11-03T00:00:00Z'],['EM_REVISAO','2026-11-07T00:00:00Z'],['CONCLUIDA','2026-11-09T00:00:00Z'])},
+  // Triagem 1 dia, Auditoria 1 dia, DISEC 3 dias até a publicação do DISEC atual.
+  {id:'y',currentAnalysisState:'CONCLUIDA',publicationStatus:'PUBLISHED',currentPublishedAt:'2026-11-05T00:00:00Z',
+   stageHistory:h(['EM_TRIAGEM','2026-11-01T00:00:00Z'],['EM_AUDITORIA','2026-11-02T00:00:00Z'],['EM_REVISAO','2026-11-02T00:00:00Z'])},
+  // Sem histórico (servidor antigo): nenhuma data inventada.
+  {id:'z',currentAnalysisState:'EM_TRIAGEM',publicationStatus:'NOT_PUBLISHED'}];
+ const t=companies.map(c=>JSON.parse(JSON.stringify(api.stageTiming(c))));
+ assert.equal(t[0].desde,'2026-11-07T00:00:00.000Z','entrada em DISEC, não a troca para CONCLUIDA');
+ assert.deepEqual(t[0].concluidas,[{etapa:0,dias:2},{etapa:1,dias:4}]);
+ assert.equal(t[1].desde,'2026-11-05T00:00:00.000Z');
+ assert.deepEqual(t[1].concluidas,[{etapa:0,dias:1},{etapa:1,dias:0},{etapa:2,dias:3}]);
+ assert.deepEqual(t[2],{desde:null,concluidas:[]});
+ // Histórico que não confirma a etapa atual não vira contador.
+ assert.equal(api.stageTiming({currentAnalysisState:'EM_AUDITORIA',stageHistory:h(['EM_TRIAGEM','2026-11-01T00:00:00Z'])}).desde,null);
+ assert.deepEqual(companies.map((c,i)=>api.analysisProjection(c,i).desde),t.map(x=>x.desde));
+ assert.deepEqual(Array.from(api.panoramaEntries(companies),e=>e.desde),t.map(x=>x.desde));
+ const etapas=JSON.parse(JSON.stringify(api.makeOverview(companies,null,[]).etapas));
+ assert.deepEqual(etapas.map(e=>[e.id,e.diasMedios]),[['triagem',1.5],['auditoria',2],['disec',3]]);
+ assert.deepEqual(JSON.parse(JSON.stringify(api.makeOverview(companies.slice(2),null,[]).etapas)).map(e=>e.diasMedios),[null,null,null]);
 });
 
 test('exportação binária usa a sessão selecionada e preserva erro JSON',async()=>{

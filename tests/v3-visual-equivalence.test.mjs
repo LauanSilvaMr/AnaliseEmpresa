@@ -97,7 +97,7 @@ function attachLocalDiagnostics(page, { allowLegacyXdcSvgParseLogs = false } = {
 
 async function collectKpiMetrics(page) {
   return page.evaluate(() => {
-    const grid = document.querySelector('#visao-geral > section[aria-label="Indicadores"]');
+    const grid = document.querySelector('#visao-geral section[aria-label="Indicadores"]');
     if (!grid) return null;
     const cards = [...grid.querySelectorAll(':scope > article.card')];
     return cards.map((card) => {
@@ -181,7 +181,7 @@ test('componentes TSX preservam equivalência visual, responsividade e funcionam
     await legacyPage.goto(`${server.origin}/`, { waitUntil: 'load' });
     await legacyPage.waitForFunction(
       () => window.ADTIS_BRIDGE_STATUS === 'preview' &&
-        document.querySelectorAll('#visao-geral > section[aria-label="Indicadores"] > article.card').length === 4,
+        document.querySelectorAll('#visao-geral section[aria-label="Indicadores"] > article.card').length === 4,
       null,
       { timeout: 10000 },
     );
@@ -198,7 +198,7 @@ test('componentes TSX preservam equivalência visual, responsividade e funcionam
 
     const legacyMetrics = await collectKpiMetrics(legacyPage);
     if (screenshotDir && (vp.name === '1366x768' || vp.name === '1440x900')) {
-      const grid = legacyPage.locator('#visao-geral > section[aria-label="Indicadores"]');
+      const grid = legacyPage.locator('#visao-geral section[aria-label="Indicadores"]');
       await grid.screenshot({ path: join(screenshotDir, `legacy-kpi-${vp.name}.png`) });
       await legacyPage.screenshot({ path: join(screenshotDir, `legacy-full-${vp.name}.png`) });
     }
@@ -211,14 +211,14 @@ test('componentes TSX preservam equivalência visual, responsividade e funcionam
 
     await v3Page.goto(`${server.origin}/v3/v3-homologacao.html`, { waitUntil: 'load' });
     await v3Page.waitForFunction(
-      () => document.querySelectorAll('#visao-geral > section[aria-label="Indicadores"] > article.card').length === 4,
+      () => document.querySelectorAll('#visao-geral section[aria-label="Indicadores"] > article.card').length === 4,
       null,
       { timeout: 10000 },
     );
 
     const v3Metrics = await collectKpiMetrics(v3Page);
     if (screenshotDir && (vp.name === '1366x768' || vp.name === '1440x900')) {
-      const grid = v3Page.locator('#visao-geral > section[aria-label="Indicadores"]');
+      const grid = v3Page.locator('#visao-geral section[aria-label="Indicadores"]');
       await grid.screenshot({ path: join(screenshotDir, `v3-kpi-${vp.name}.png`) });
       await v3Page.screenshot({ path: join(screenshotDir, `v3-full-${vp.name}.png`) });
     }
@@ -275,7 +275,7 @@ test('componentes TSX preservam equivalência visual, responsividade e funcionam
         assert.equal(card.emptyHeight, 40, `card ${i} altura neutra esperada 40px`);
       }
       if (screenshotDir) {
-        const grid = v3Page.locator('#visao-geral > section[aria-label="Indicadores"]');
+        const grid = v3Page.locator('#visao-geral section[aria-label="Indicadores"]');
         await grid.screenshot({ path: join(screenshotDir, 'v3-kpi-real-1366x768.png') });
       }
     }
