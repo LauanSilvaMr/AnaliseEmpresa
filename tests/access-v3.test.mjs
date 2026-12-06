@@ -43,3 +43,13 @@ test('legacy recovery, invitation and tracking stages remain reachable',()=>{
 test('unauthenticated main workspace sends users to the V3 access page',()=>{
  assert.match(live,/if\(root&&standalone\)\{location\.replace\('\/pages\/acesso\.html\?mode=login'\);return;\}/);
 });
+
+test('o painel de login oferece apenas "Entrar"; cadastro só por link de publicação',()=>{
+ assert.doesNotMatch(html,/data-t="signup"/);
+ assert.doesNotMatch(html,/data-go="signup"/);
+ assert.doesNotMatch(html,/Ainda não tem conta/);
+ assert.doesNotMatch(live,/mode=register|Solicitar cadastro/);
+ assert.match(script,/tabs\.hidden = true/);
+ assert.match(script,/view === 'signup' && !publicationLink/);
+ assert.match(script,/&& publicationLink\) visible\('signup'\)/);
+});

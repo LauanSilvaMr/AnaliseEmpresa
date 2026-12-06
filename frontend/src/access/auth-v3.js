@@ -15,11 +15,14 @@ if (shell) {
   let countdown = null;
   let working = false;
   let disposed = false;
+  // O painel de login só oferece "Entrar". O formulário de cadastro abre apenas por um link de
+  // cadastro entregue pelo responsável (?mode=register&publication=<uuid>), nunca como opção pública.
+  const publicationLink = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(new URLSearchParams(location.search).get('publication') || '');
 
   function clearTimer() { if (countdown) clearInterval(countdown); countdown = null; }
   function visible(view) {
     const regular = view === 'login' || view === 'signup';
-    tabs.hidden = !regular;
+    tabs.hidden = true; // Só existe "Entrar": a barra de abas não é exibida.
     subtitle.hidden = !regular;
     forms.login.hidden = view !== 'login';
     forms.signup.hidden = view !== 'signup';
@@ -75,6 +78,7 @@ if (shell) {
   }
   function show(view) {
     if (working || disposed || !['login','signup'].includes(view)) return;
+    if (view === 'signup' && !publicationLink) view = 'login';
     visible(view);
     clearNotice('t-login'); clearNotice('t-signup');
     history.replaceState(null, '', location.pathname + '?mode=' + (view === 'signup' ? 'register' : 'login'));
@@ -355,6 +359,7 @@ if (shell) {
 
   const initialMode = new URLSearchParams(location.search).get('mode');
   const hasCapability = Boolean(location.hash);
-  if (!hasCapability && (initialMode === 'register' || initialMode === 'signup')) visible('signup');
+  if (!hasCapability && (initialMode === 'register' || initialMode === 'signup') && publicationLink) visible('signup');
+  else if (!hasCapability && (initialMode === 'register' || initialMode === 'signup')) { visible('login'); history.replaceState(null, '', location.pathname + '?mode=login'); }
   else if (!hasCapability && (!initialMode || initialMode === 'login')) visible('login');
 }
