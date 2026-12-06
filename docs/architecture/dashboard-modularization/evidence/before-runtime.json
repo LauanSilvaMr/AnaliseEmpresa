@@ -1,0 +1,71 @@
+[
+  {
+    "name": "overview",
+    "hash": "#visao-geral",
+    "bridge": "ready",
+    "perf": {
+      "resources": 46,
+      "transferBytes": 1150955,
+      "domContentLoaded": 521.1000000014901,
+      "heap": 15200000
+    }
+  },
+  {
+    "name": "analyses",
+    "hash": "#central-analise",
+    "bridge": "ready",
+    "perf": {
+      "resources": 46,
+      "transferBytes": 1150955,
+      "domContentLoaded": 521.1000000014901,
+      "heap": 15200000
+    }
+  },
+  {
+    "name": "people",
+    "hash": "#gestao-de-pessoas",
+    "bridge": "ready",
+    "perf": {
+      "resources": 46,
+      "transferBytes": 1150955,
+      "domContentLoaded": 521.1000000014901,
+      "heap": 15200000
+    }
+  },
+  {
+    "name": "ranking",
+    "hash": "#ranking-geral",
+    "bridge": "ready",
+    "perf": {
+      "resources": 46,
+      "transferBytes": 1150955,
+      "domContentLoaded": 521.1000000014901,
+      "heap": 15200000
+    }
+  },
+  {
+    "name": "portfolio",
+    "hash": "#acompanhamento-empresarial",
+    "bridge": "ready",
+    "perf": {
+      "resources": 47,
+      "transferBytes": 1150955,
+      "domContentLoaded": 521.1000000014901,
+      "heap": 15200000
+    }
+  },
+  {
+    "name": "methodology",
+    "hash": "#metodologia-disec",
+    "bridge": "ready",
+    "perf": {
+      "resources": 47,
+      "transferBytes": 1150955,
+      "domContentLoaded": 521.1000000014901,
+      "heap": 15200000
+    }
+  },
+  {
+    "errors": []
+  }
+]
