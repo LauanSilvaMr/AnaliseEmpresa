@@ -161,3 +161,34 @@ test('a página da Central monta só o React e o script antigo saiu',()=>{
  assert.doesNotMatch(page,/central-analises\.js|id="rows"|Casa Sertão/);
  assert.equal(existsSync(new URL('../frontend/src/panels/analises/scripts/central-analises.js',import.meta.url)),false);
 });
+
+test('preenchimento completo: rascunhos, obrigatórios e liberação da triagem até a publicação',()=>{
+ window.ADTIS_LIVE=false;
+ C.reiniciarParaTeste({previa:true,carregado:true,usuarios:[sa],sessaoId:'sa',analistas:{a:['Analista','#000']},empresas:[empresa(0)]});
+ const atual=()=>window.Analises.empresas[0];
+ const salvar=(etapa,dados,concluir=true)=>C.salvarEtapa(atual(),etapa,dados,concluir);
+ C.atribuir(atual(),'a');
+ assert.ok(salvar(3,{ok:true}).length,'publicação bloqueada antes da avaliação');
+ assert.deepEqual(salvar(0,{obs:'Triagem em elaboração'},false),[]);
+ assert.equal(atual().dados[0].obs,'Triagem em elaboração');assert.equal(atual().f[0],0);
+ assert.ok(salvar(0,{docs:true}).length,'triagem incompleta não conclui');
+ assert.deepEqual(salvar(0,{docs:true,setor:true,elig:true,obs:'Documentos e elegibilidade conferidos'}),[]);
+ assert.equal(atual().f[0],1);C.avancar(atual());assert.equal(atual().k,1);
+ assert.deepEqual(salvar(1,{parecer:'Auditoria em elaboração'},false),[]);
+ assert.equal(atual().f[1],0);C.avancar(atual());assert.equal(atual().k,1);
+ assert.ok(salvar(1,{ev:'Completa'}).length,'parecer obrigatório');
+ assert.deepEqual(salvar(1,{ev:'Completa',campo:true,parecer:'Evidências e documentação conferidas'}),[]);
+ C.avancar(atual());assert.equal(atual().k,2);
+ const avaliacao={d1:'60',d2:'70',d3:'80',d4:'90',d5:'100',just:'Avaliação fundamentada nas evidências verificadas'};
+ assert.deepEqual(salvar(2,avaliacao),['DISEC aguardando liberação']);
+ C.liberarDisec(atual().id);assert.equal(atual().lib,1);
+ assert.deepEqual(salvar(2,{d1:'60'},false),[]);assert.equal(atual().f[2],0);assert.equal(atual().nota,null);
+ assert.ok(salvar(2,{...avaliacao,just:''}).length,'justificativa obrigatória');
+ assert.deepEqual(salvar(2,avaliacao),[]);assert.equal(atual().f[2],1);assert.equal(atual().nota,80);
+ assert.ok(salvar(3,{ok:false}).length,'confirmação da aprovação obrigatória');
+ assert.equal(atual().k,2);
+ assert.deepEqual(salvar(3,{ok:true}),[]);assert.equal(atual().k,3);
+ assert.equal(atual().dados[0].docs,true);assert.equal(atual().dados[1].ev,'Completa');
+ assert.equal(atual().dados[2].just,avaliacao.just);assert.equal(atual().dados[3].ok,true);
+ assert.equal(R.situacao(atual()),'pub');
+});
