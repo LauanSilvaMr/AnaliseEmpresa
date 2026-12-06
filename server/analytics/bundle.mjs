@@ -2313,6 +2313,12 @@ var MakerCheckerService = class {
           [requestId, input.status, input.decidedBy, String(input.note || "").trim().slice(0, 350)]
         );
         const r = upd.rows[0];
+        if (!r) {
+          throw Object.assign(new Error("Esta solicita\xE7\xE3o j\xE1 foi decidida."), {
+            status: 409,
+            code: "ALREADY_DECIDED"
+          });
+        }
         return {
           request_id: String(r.request_id),
           action_type: String(r.action_type),

@@ -441,6 +441,12 @@ export class MakerCheckerService {
           [requestId, input.status, input.decidedBy, String(input.note || '').trim().slice(0, 350)],
         );
         const r = upd.rows[0];
+        if (!r) {
+          throw Object.assign(new Error('Esta solicitação já foi decidida.'), {
+            status: 409,
+            code: 'ALREADY_DECIDED',
+          });
+        }
         return {
           request_id: String(r.request_id),
           action_type: String(r.action_type),

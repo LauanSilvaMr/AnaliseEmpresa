@@ -742,10 +742,6 @@ export function createApp({
       )
         return;
       if (realAuth && await handlePublicCapture({path,req,res,actor,reply,bodyOf,requestId})) return;
-      if (path === "/api/auth/accounts" && req.method === "GET") {
-        insist(realAuth, 404, "NOT_FOUND", "Recurso não encontrado.");
-        return reply(res, 200, await auth.accounts(req));
-      }
       if (path === "/api/auth/login" && req.method === "POST") {
         insist(realAuth, 404, "NOT_FOUND", "Recurso não encontrado.");
         insist(

@@ -1,3 +1,4 @@
+import {sharedPublicationFixture} from './shared-publication-fixture.mjs';
 import {artifactPath} from './artifacts.mjs';
 import assert from 'node:assert/strict';
 import {randomUUID,createHash} from 'node:crypto';
@@ -75,9 +76,7 @@ try {
   transport:createSmtpTransport({host:'127.0.0.1',port:mailServer.address().port,secure:false,from:'adtis@example.invalid'})});
  await check('F07_SMTP_CAPTURE_REGISTRATION_AND_NEW_STARTUP',async()=>{
   const definition={title:'Captação sintética',sections:[{id:'intro',title:'Empresa',questions:[{id:'solution',label:'Descrição da solução',type:'long',required:true}]}]};
-  const q=(await request('/captacao/questionnaires',{cookie:rootSession.cookie,method:'POST',body:{definition},expected:201})).json;
-  await request('/captacao/versions/'+q.versionId+'/review',{cookie:rootSession.cookie,method:'POST',body:{revision:1},expected:200});
-  const pub=(await request('/captacao/versions/'+q.versionId+'/publish',{cookie:rootSession.cookie,method:'POST',body:{revision:2,audience:'PUBLIC'},expected:201})).json;
+  const pub=await sharedPublicationFixture(ctx,definition);
   await request('/captacao/forms/'+pub.slug,{expected:200});
   const email='prospect.'+randomUUID().replaceAll('-','')+'@adtis.org.br';
   const registered=await request('/captacao/register',{method:'POST',body:{slug:pub.slug,email,name:'Prospect sintético',phone:'85999990000',organization:'Instituição sintética da jornada',purpose:'Avaliação institucional de candidatura sintética'},expected:202});

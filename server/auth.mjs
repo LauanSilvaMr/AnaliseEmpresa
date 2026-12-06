@@ -53,16 +53,6 @@ export function sessionCookie(token = "", req) {
   insist(slot !== null, 400, "INVALID_ACCOUNT_SELECTOR", "Selecione uma conta válida.");
   return `${selectedCookie(slot)}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${token ? 900 : 0}${isHosted() || process.env.APP_ORIGIN?.startsWith("https:") ? "; Secure" : ""}`;
 }
-function browserSlots(req) {
-  const prefix = cookieName();
-  const slots = new Set();
-  for (const item of (req.headers.cookie || "").split(";")) {
-    const name = item.trim().split("=", 1)[0];
-    if (name === prefix) slots.add("legacy");
-    else if (name.startsWith(prefix + "_s") && slotPattern.test(name.slice(prefix.length + 2))) slots.add(name.slice(prefix.length + 2));
-  }
-  return [...slots].slice(0, 16);
-}
 // Same password work for absent users; random value is never an account credential.
 let dummyHash;
 export function createAuth(
@@ -123,13 +113,9 @@ export function createAuth(
         "INVALID_CREDENTIALS",
         "Usuário ou senha inválidos.",
       );
-      insist(accountSlot(req) !== null, 400, "INVALID_ACCOUNT_SELECTOR", "Selecione uma conta válida.");
-      // Bound the browser cookie jar; expired cookies do not count as active accounts.
-      if (accountSlot(req) !== "legacy") {
-        const active = await this.accounts(req);
-        insist(active.items.length < 8 || active.items.some(a => a.slot === accountSlot(req)),
-          409, "ACCOUNT_LIMIT", "Até oito contas podem ficar abertas neste navegador. Saia de uma delas para adicionar outra.");
-      }
+      // New logins use one institutional cookie. Existing slotted sessions remain
+      // resolvable for their remaining lifetime, without exposing an account switcher.
+      insist(accountSlot(req) === "legacy", 400, "SINGLE_ACCOUNT_LOGIN", "Entre pelo acesso principal do ADTIS.");
       const token = randomBytes(32).toString("hex");
       const created = await query(
         "SELECT adtis.auth_create_session($1,$2,$3) AS created",
@@ -150,19 +136,6 @@ export function createAuth(
         mfaRequired: !!user.mfa_required,
         setupRequired: !!user.mfa_required && !user.mfa_enrolled,
       };
-    },
-    async accounts(req) {
-      const items = [];
-      for (const slot of browserSlots(req)) {
-        const token = sessionToken({ ...req, headers: { ...req.headers, "x-adtis-account": slot } });
-        if (!token) continue;
-        const result = await query("SELECT * FROM adtis.auth_session($1)", [digest(token)]);
-        const actor = result.rows[0];
-        if (actor && (unified || actor.id === "lsnADMIN" && actor.role === "ADMIN")) {
-          items.push({ slot, actor: { id: actor.id, name: actor.name, role: actor.role } });
-        }
-      }
-      return { items };
     },
     async identity(req) {
       const token = sessionToken(req);

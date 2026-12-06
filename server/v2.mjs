@@ -10,7 +10,6 @@ import { handleChildOpportunity } from "./child-opportunity-api.mjs";
 import { handleChildAnalytics } from "./child-analytics-api.mjs";
 import { handleCapture } from "./capture-api.mjs";
 import { issueInvitation } from "./access-api.mjs";
-import { randomUUID } from "node:crypto";
 import {
   transaction,
   mutation,
@@ -21,7 +20,6 @@ import {
 } from "./repository.mjs";
 import { insist, DomainError } from "./domain.mjs";
 import {
-  validateQuestionnaire,
   validateAnswers,
 } from "../shared/questionnaire.mjs";
 import { captureIndicators, internalRanking } from "../shared/ranking.mjs";
@@ -30,13 +28,6 @@ const routeId = (path, index) => {
   const id = path.split("/")[index];
   insist(uuid.test(id || ""), 422, "INVALID_ID", "Identificador inválido.");
   return id;
-};
-const parseForm = (input) => {
-  try {
-    return validateQuestionnaire(input);
-  } catch (e) {
-    throw new DomainError(422, "INVALID_QUESTIONNAIRE", e.message);
-  }
 };
 async function permission(c, action, id = null) {
   await c.query("SELECT identity.require_permission($1,$2)", [action, id]);
@@ -250,62 +241,11 @@ export async function handleV2({
     );
     return true;
   }
-  if (path === "/api/captacao/questionnaires" && req.method === "GET") {
-    reply(
-      res,
-      200,
-      await read(async (c) => {
-        await permission(c, "questionnaire.read");
-        return {
-          items: (
-            await c.query(
-              "SELECT q.*,coalesce((SELECT max(number) FROM captacao.version v WHERE v.questionnaire_id=q.id),0) latest_version FROM captacao.questionnaire q ORDER BY created_at DESC LIMIT 100",
-            )
-          ).rows,
-        };
-      }),
-    );
-    return true;
-  }
-  if (
-    /^\/api\/captacao\/questionnaires\/[a-f0-9-]{36}\/versions$/.test(path) &&
-    req.method === "GET"
-  ) {
-    reply(
-      res,
-      200,
-      await read(async (c) => {
-        await permission(c, "questionnaire.read");
-        return {
-          items: (
-            await c.query(
-              "SELECT * FROM captacao.version WHERE questionnaire_id=$1 ORDER BY number DESC LIMIT 100",
-              [routeId(path, 4)],
-            )
-          ).rows,
-        };
-      }),
-    );
-    return true;
-  }
-  if (path === "/api/captacao/library" && req.method === "GET") {
-    reply(
-      res,
-      200,
-      await read(async (c) => {
-        await permission(c, "questionnaire.read");
-        return {
-          items: (
-            await c.query(
-              "SELECT * FROM captacao.library ORDER BY created_at DESC LIMIT 100",
-            )
-          ).rows,
-        };
-      }),
-    );
-    return true;
-  }
   if (path === "/api/captacao/submissions" && req.method === "GET") {
+    const query = new URL(req.url, "http://localhost").searchParams;
+    const startupId = query.get("startupId");
+    insist([...query.keys()].every(key => key === "startupId") && query.getAll("startupId").length <= 1 &&
+      (startupId === null || uuid.test(startupId)), 422, "INVALID_FILTER", "Selecione uma empresa válida.");
     reply(
       res,
       200,
@@ -314,7 +254,8 @@ export async function handleV2({
         return {
           items: (
             await c.query(
-              "SELECT s.*,v.definition FROM captacao.submission s JOIN captacao.version v ON v.id=s.version_id ORDER BY s.created_at DESC LIMIT 100",
+              "SELECT s.*,v.definition FROM captacao.submission s JOIN captacao.version v ON v.id=s.version_id WHERE ($1::uuid IS NULL OR s.startup_id=$1) ORDER BY s.created_at DESC,s.id LIMIT 100",
+              [startupId],
             )
           ).rows,
         };
@@ -619,10 +560,7 @@ export async function handleV2({
   }
   if (
     req.method === "POST" &&
-    (/^\/api\/captacao\/(questionnaires|library|versions|publications)/.test(
-      path,
-    ) ||
-      /^\/api\/workflow\/startups\//.test(path))
+    /^\/api\/workflow\/startups\//.test(path)
   ) {
     const b = await bodyOf(req);
     const response = await mutation(
@@ -632,189 +570,6 @@ export async function handleV2({
       b,
       requestId,
       async (c) => {
-        if (path === "/api/captacao/questionnaires") {
-          shape(b, ["definition"]);
-          const definition = parseForm(b.definition);
-          const id = randomUUID(),
-            versionId = randomUUID();
-          await c.query(
-            "INSERT INTO captacao.questionnaire(id,title,created_by) VALUES($1,$2,$3)",
-            [id, definition.title, actor.id],
-          );
-          await c.query(
-            "INSERT INTO captacao.version(id,questionnaire_id,number,definition,created_by) VALUES($1,$2,1,$3,$4)",
-            [versionId, id, definition, actor.id],
-          );
-          await event(c, actor, "QUESTIONNAIRE_CREATED", id, requestId, null, {
-            versionId,
-          });
-          return { status: 201, data: { id, versionId } };
-        }
-        if (path === "/api/captacao/library") {
-          shape(b, ["question","supersedes"]);
-          parseForm({
-            title: "Library",
-            sections: [
-              { id: "library", title: "Biblioteca", questions: [b.question] },
-            ],
-          });
-          let familyId=randomUUID(),number=1;
-          if(b.supersedes){
-            const source=await row(c,'SELECT family_id FROM captacao.library WHERE id=$1',[b.supersedes]);familyId=source.family_id;
-            await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',['library:'+familyId]);
-            number=(await c.query('SELECT max(version)+1 n FROM captacao.library WHERE family_id=$1',[familyId])).rows[0].n;
-          }
-          const r = await c.query(
-            "INSERT INTO captacao.library(label,definition,created_by,family_id,version,supersedes) VALUES($1,$2,$3,$4,$5,$6) RETURNING id",
-            [b.question.label, b.question, actor.id,familyId,number,b.supersedes||null],
-          );
-          await event(
-            c,
-            actor,
-            "QUESTION_LIBRARY_CREATED",
-            r.rows[0].id,
-            requestId,
-          );
-          return { status: 201, data: r.rows[0] };
-        }
-        if (
-          /^\/api\/captacao\/versions\/[a-f0-9-]{36}\/(save|review|publish|duplicate)$/.test(
-            path,
-          )
-        ) {
-          const id = routeId(path, 4),
-            action = path.split("/")[5];
-          const v = await row(
-            c,
-            "SELECT * FROM captacao.version WHERE id=$1 FOR UPDATE",
-            [id],
-          );
-          if (action === "duplicate") {
-            shape(b, []);
-            await c.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
-              "questionnaire:" + v.questionnaire_id,
-            ]);
-            const n = (
-              await c.query(
-                "SELECT max(number)+1 n FROM captacao.version WHERE questionnaire_id=$1",
-                [v.questionnaire_id],
-              )
-            ).rows[0].n;
-            const newId = randomUUID();
-            await c.query(
-              "INSERT INTO captacao.version(id,questionnaire_id,number,definition,created_by) VALUES($1,$2,$3,$4,$5)",
-              [newId, v.questionnaire_id, n, v.definition, actor.id],
-            );
-            await event(
-              c,
-              actor,
-              "QUESTIONNAIRE_VERSION_CREATED",
-              newId,
-              requestId,
-              null,
-              { originalId: id },
-            );
-            return { status: 201, data: { id: newId, number: n } };
-          }
-          shape(
-            b,
-            action === "save"
-              ? ["revision", "definition"]
-              : action === "publish"
-                ? ["revision", "startsAt", "endsAt", "audience"]
-                : ["revision"],
-          );
-          version(v, b.revision);
-          insist(
-            v.state !== "PUBLISHED",
-            409,
-            "IMMUTABLE_VERSION",
-            "Crie uma nova versão para editar.",
-          );
-          if (action === "save") {
-            const definition = parseForm(b.definition);
-            await c.query(
-              "UPDATE captacao.version SET definition=$2,state='DRAFT',revision=revision+1 WHERE id=$1",
-              [id, definition],
-            );
-          }
-          if (action === "review") {
-            parseForm(v.definition);
-            await c.query(
-              "UPDATE captacao.version SET state='REVIEW',revision=revision+1 WHERE id=$1",
-              [id],
-            );
-          }
-          if (action === "publish") {
-            insist(
-              v.state === "REVIEW",
-              409,
-              "REVIEW_REQUIRED",
-              "Envie a versão à revisão antes de publicar.",
-            );
-            parseForm(v.definition);
-            await c.query(
-              "UPDATE captacao.version SET state='PUBLISHED',published_at=now(),revision=revision+1 WHERE id=$1",
-              [id],
-            );
-            const pub = (
-              await c.query(
-                "INSERT INTO captacao.publication(version_id,starts_at,ends_at,audience,created_by) VALUES($1,coalesce($2::timestamptz,now()),$3,$4,$5) RETURNING id,slug",
-                [id, b.startsAt || null, b.endsAt || null, b.audience || 'AUTHENTICATED', actor.id],
-              )
-            ).rows[0];
-            await event(
-              c,
-              actor,
-              "QUESTIONNAIRE_PUBLISHED",
-              id,
-              requestId,
-              null,
-              { publicationId: pub.id },
-            );
-            return {
-              status: 201,
-              data: { ...pub, link: "#captacao/" + pub.slug },
-            };
-          }
-          await event(
-            c,
-            actor,
-            "QUESTIONNAIRE_" + action.toUpperCase(),
-            id,
-            requestId,
-          );
-          return { status: 200, data: { id, revision: v.revision + 1 } };
-        }
-        if (
-          /^\/api\/captacao\/publications\/[a-f0-9-]{36}\/(suspend|close|archive)$/.test(
-            path,
-          )
-        ) {
-          shape(b, []);
-          const id = routeId(path, 4),
-            state = {
-              suspend: "SUSPENDED",
-              close: "CLOSED",
-              archive: "ARCHIVED",
-            }[path.split("/")[5]];
-          await c.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
-            "publication:" + id,
-          ]);
-          insist(
-            (
-              await c.query(
-                "UPDATE captacao.publication SET state=$2 WHERE id=$1 RETURNING id",
-                [id, state],
-              )
-            ).rowCount,
-            404,
-            "NOT_FOUND",
-            "Publicação não encontrada.",
-          );
-          await event(c, actor, "PUBLICATION_" + state, id, requestId);
-          return { status: 200, data: { id, state } };
-        }
         const startupId = routeId(path, 4),
           kind = path.split("/")[5];
         insist(

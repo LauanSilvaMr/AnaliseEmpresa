@@ -1,3 +1,4 @@
+import {sharedPublicationFixture} from './shared-publication-fixture.mjs';
 import { artifactPath } from "./artifacts.mjs";
 import assert from "node:assert/strict";
 import { finishSyntheticMfa } from './mfa-fixtures.mjs';
@@ -767,7 +768,7 @@ try {
   });
   let draft, publicSlug, prospect, completedInterviewRevision;
   await check(
-    "CAMPAIGN_PROSPECT_ASSIGNMENT_COMPLEMENT_INTERVIEW_DECISION_AND_ADMISSION",
+    "SHARED_PROSPECT_ASSIGNMENT_COMPLEMENT_INTERVIEW_DECISION_AND_ADMISSION",
     async () => {
       const definition = {
         title: "Jornada integrada sintética",
@@ -781,41 +782,8 @@ try {
           },
         ],
       };
-      const form = (
-        await req("/captacao/questionnaires", {
-          cookie: rootSession.cookie,
-          method: "POST",
-          body: { definition },
-          expected: 201,
-        })
-      ).json;
-      await req("/captacao/versions/" + form.versionId + "/review", {
-        cookie: rootSession.cookie,
-        method: "POST",
-        body: { revision: 1 },
-        expected: 200,
-      });
-      await req("/captacao/versions/" + form.versionId + "/publish", {
-        cookie: rootSession.cookie,
-        method: "POST",
-        body: { revision: 2 },
-        expected: 201,
-      });
-      const campaign = (
-        await req("/v2/campaigns", {
-          cookie: rootSession.cookie,
-          method: "POST",
-          body: {
-            versionId: form.versionId,
-            name: "Campanha de teste integrada",
-            objective: "Validar admissão, acompanhamento e mentoria",
-            responsibleId: rootSession.id || "lsnADMIN",
-            access: "PUBLIC",
-          },
-          expected: 201,
-        })
-      ).json;
-      publicSlug = campaign.slug;
+      const publication=await sharedPublicationFixture(ctx,definition);
+      publicSlug = publication.slug;
       const login = "prospect." + randomUUID().replaceAll("-", "") + "@adtis.org.br";
       await req("/captacao/register", {
         method: "POST",
@@ -868,26 +836,8 @@ try {
         expected: 200,
       });
       const base = "/journey/submissions/" + draft.id;
-      // Exercise the real capture center, not an API-only simulation.
-      const captureBrowser=await chromium.launch({headless:true});
-      try{
-       const context=await captureBrowser.newContext();
-       await context.addCookies([{name:'adtis_session',value:analyst.cookie.split('=')[1],url:ctx.origin}]);
-       const page=await context.newPage();await page.goto(ctx.origin);
-       await page.waitForFunction(()=>window.ADTIS_BRIDGE_STATUS==='ready');
-       await page.getByRole('link',{name:'Captação e Questionários',exact:true}).click();
-       const dlg=page.getByRole('dialog',{name:'Captação e Questionários',exact:true});
-       await dlg.getByLabel('Área',{exact:true}).selectOption('submissions');
-       await dlg.getByLabel('Pesquisar',{exact:true}).fill(draft.id);
-       await dlg.getByRole('button',{name:'Consultar jornada',exact:true}).click();
-       await dlg.getByText('Etapa atual: Recebida',{exact:true}).waitFor();
-       await dlg.getByLabel('Próxima etapa',{exact:true}).selectOption('IN_TRIAGE');
-       await dlg.getByLabel('Justificativa da triagem',{exact:true}).fill('Triagem documental inicial iniciada');
-       await dlg.getByRole('button',{name:'Registrar etapa no servidor',exact:true}).click();
-       await dlg.getByText('Etapa atual: Em triagem',{exact:true}).waitFor();
-       assert.equal((await req(base,{cookie:analyst.cookie,expected:200})).json.process.stage,'IN_TRIAGE');
-       console.log('PASS_BROWSER_CAPTURE_TRIAGE: real transition persisted');
-      }finally{await captureBrowser.close();}
+      // Shared journey remains operable without a standalone capture dashboard.
+      await req(base + '/advance',{cookie:analyst.cookie,method:'POST',body:{revision:2,stage:'IN_TRIAGE',reason:'Triagem documental inicial iniciada'},expected:200});
       await req(base + "/advance", {
         cookie: analyst.cookie,
         method: "POST",
@@ -966,32 +916,14 @@ try {
         },
         expected: 200,
       });
-      const interviewBrowser=await chromium.launch({headless:true});
-      try{
-       const context=await interviewBrowser.newContext();
-       const [name,value]=analyst.cookie.split('=');
-       await context.addCookies([{name,value,url:ctx.origin}]);
-       const page=await context.newPage();await page.goto(ctx.origin);
-       await page.waitForFunction(()=>window.ADTIS_BRIDGE_STATUS==='ready');
-       await page.getByRole('link',{name:'Captação e Questionários',exact:true}).click();
-       const dlg=page.getByRole('dialog',{name:'Captação e Questionários',exact:true});
-       await dlg.getByLabel('Área',{exact:true}).selectOption('submissions');
-       await dlg.getByLabel('Pesquisar',{exact:true}).fill(draft.id);
-       await dlg.getByRole('button',{name:'Consultar jornada',exact:true}).click();
-       await dlg.getByLabel('Data e hora',{exact:true}).fill('2026-12-02T14:30');
-       await dlg.getByLabel('Participantes',{exact:true}).fill('Analista e gestor sintéticos');
-       await dlg.getByLabel('Pauta',{exact:true}).fill('Levantamento DISEC de tecnologia e alinhamento');
-       await dlg.getByRole('button',{name:'Agendar entrevista',exact:true}).click();
-       await dlg.getByText('Etapa atual: Entrevista agendada',{exact:true}).waitFor();
-       const changeBooking = async (action, label, status, rescheduledAt) => {
-         await dlg.getByLabel('Operação', { exact: true }).selectOption(action);
-         await dlg.getByLabel('Justificativa da alteração').fill('Alteração de agenda conferida na jornada sintética.');
-         if (rescheduledAt) await dlg.getByLabel('Nova data e hora').fill(rescheduledAt);
-         await dlg.getByRole('button', { name: label, exact: true }).click();
-         await dlg.getByText('Situação da entrevista: ' + status, { exact: true }).waitFor();
-       };
-       await changeBooking('confirm', 'Confirmar entrevista', 'Confirmada');
-       await changeBooking('reschedule', 'Reagendar entrevista', 'Agendada', '2026-12-02T15:30');
+      {
+       const appointmentPath=base+'/interviews';
+       await req(appointmentPath,{cookie:analyst.cookie,method:'POST',body:{revision:6,startsAt:'2026-12-02T17:30:00.000Z',participants:'Analista e gestor sintéticos',agenda:'Levantamento DISEC de tecnologia e alinhamento'},expected:200});
+       const initialBooking=(await req(base,{cookie:analyst.cookie,expected:200})).json;
+       const initialInterview=initialBooking.interviews.find(row=>row.booking_state==='SCHEDULED');
+       await req(appointmentPath,{cookie:analyst.cookie,method:'POST',body:{action:'confirm',interviewId:initialInterview.id,revision:initialBooking.process.revision,reason:'Agendamento confirmado na jornada sintética.'},expected:200});
+       const confirmedBooking=(await req(base,{cookie:analyst.cookie,expected:200})).json;
+       await req(appointmentPath,{cookie:analyst.cookie,method:'POST',body:{action:'reschedule',interviewId:initialInterview.id,revision:confirmedBooking.process.revision,startsAt:'2026-12-02T18:30:00.000Z',reason:'Reagendamento conferido na jornada sintética.'},expected:200});
        const booking = (await req(base, { cookie: analyst.cookie, expected: 200 })).json;
        assert.equal(booking.interviews.find(row => row.booking_state === 'RESCHEDULED').starts_at, '2026-12-02T17:30:00.000Z');
        const activeInterview = booking.interviews.find(row => row.booking_state === 'SCHEDULED');
@@ -1041,13 +973,10 @@ try {
        const replacement = (await change({ ...appointment, revision: booking.process.revision + 1 })).json;
        await change({ action: 'noShow', interviewId: replacement.id, revision: booking.process.revision + 2, reason: 'Ausência confirmada pelo entrevistador.' });
        await change({ ...appointment, revision: booking.process.revision + 3 });
-       await dlg.getByRole('button',{name:'Atualizar jornada',exact:true}).click();
-       await dlg.getByText('Situação da entrevista: Agendada', { exact: true }).waitFor();
-       await dlg.getByLabel('Ata da entrevista',{exact:true}).fill('Ata sintética de levantamento e validação das evidências');
-       for(const field of ['Tecnologia','Tração','Equipe','Capital','Regulatório','Propriedade intelectual','Vertical DISEC','Sinergia com âncora','Impacto no SUS','Persona','Território','Intenção','Agenda','Decisor'])await dlg.getByLabel(field,{exact:true}).fill('Evidência sintética para '+field);
-       await dlg.getByLabel('Parecer técnico',{exact:true}).fill('Parecer técnico sintético favorável à admissão');
-       await dlg.getByRole('button',{name:'Concluir entrevista',exact:true}).click();
-       await dlg.getByText('Etapa atual: Entrevista concluída',{exact:true}).waitFor();
+       const pending=(await req(base,{cookie:analyst.cookie,expected:200})).json;
+       const interview=pending.interviews.find(row=>!row.completed_at&&['SCHEDULED','CONFIRMED'].includes(row.booking_state));
+       const survey=Object.fromEntries(['technology','traction','team','capital','regulatory','ip','vertical','synergy','susImpact','persona','territory','intention','agenda','decisionMaker'].map(key=>[key,'Evidência sintética para '+key]));
+       await req('/journey/interviews/'+interview.id+'/complete',{cookie:analyst.cookie,method:'POST',body:{revision:pending.process.revision,minutes:'Ata sintética de levantamento e validação das evidências',survey,opinion:'Parecer técnico sintético favorável à admissão'},expected:200});
        const observed=(await req(base,{cookie:analyst.cookie,expected:200})).json;
        assert.equal(observed.process.stage,'INTERVIEW_DONE');
        completedInterviewRevision = observed.process.revision;
@@ -1055,8 +984,8 @@ try {
        assert.ok(observed.interviews.some(row => row.booking_state === 'CANCELLED'));
        assert.ok(observed.interviews.some(row => row.booking_state === 'NO_SHOW'));
        assert.equal(Object.keys(observed.interviews.find(row => row.completed_at).survey).length,14);
-       console.log('PASS_BROWSER_CAPTURE_INTERVIEW: schedule, confirm, reschedule, cancel, no-show and complete persisted');
-      }finally{await interviewBrowser.close();}
+       console.log('PASS_SHARED_JOURNEY_INTERVIEW: schedule, confirm, reschedule, cancel, no-show and complete persisted');
+      }
       await req(base + "/advance", {
         cookie: analyst.cookie,
         method: "POST",

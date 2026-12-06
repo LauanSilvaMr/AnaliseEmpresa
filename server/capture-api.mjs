@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import {
   pool,
   transaction,
@@ -9,20 +8,10 @@ import {
   version,
 } from "./repository.mjs";
 import { startInstitutionalRegistration } from "./access-api.mjs";
-import { accessSecret } from "./delivery-secrets.mjs";
 import { validateAnswers } from "../shared/questionnaire.mjs";
 import { roleActions } from "../shared/permissions.mjs";
 import { insist, DomainError } from "./domain.mjs";
 import { createStartup } from "./startup-service.mjs";
-const secret = () => {
-  insist(
-    /^[a-f0-9]{64}$/.test(process.env.ADTIS_DELIVERY_KEY || ""),
-    503,
-    "DELIVERY_UNAVAILABLE",
-    "Entrega transacional não configurada.",
-  );
-  return accessSecret("INVITE", process.env.ADTIS_DELIVERY_KEY);
-};
 export async function handlePublicCapture({
   path,
   req,
@@ -68,34 +57,6 @@ export async function handleCapture({
 }) {
   if (!actor.v2) return false;
   let m;
-  if (
-    (m = path.match(
-      /^\/api\/captacao\/publications\/([a-f0-9-]{36})\/invite$/,
-    )) &&
-    req.method === "POST"
-  ) {
-    const b = await bodyOf(req);
-    shape(b, ["email"]);
-    const s = secret();
-    await transaction(
-      actor,
-      async (c) => {
-        const p = (
-          await c.query("SELECT slug FROM captacao.publication WHERE id=$1", [
-            m[1],
-          ])
-        ).rows[0];
-        insist(p, 404, "NOT_FOUND", "Publicação não encontrada.");
-        await c.query(
-          "SELECT captacao.register_prospect($1,$2,$3,$4,$5,true,$6)",
-          [p.slug, b.email, s.digest, s.ciphertext, "env-v1", requestId],
-        );
-      },
-      { authorizationWrite: true },
-    );
-    reply(res, 202, { queued: true });
-    return true;
-  }
   if (path === "/api/captacao/my-submissions" && req.method === "GET") {
     const data = await transaction(actor, async (c) => ({
       items: (

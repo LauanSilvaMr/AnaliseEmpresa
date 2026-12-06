@@ -9,6 +9,8 @@
 import { readFile, realpath, stat } from "node:fs/promises";
 import { extname, isAbsolute, relative, resolve, sep } from "node:path";
 
+import {DASHBOARDS,resolveDashboardRoute,dashboardHash} from "../frontend/src/shell/dashboard-registry.js";
+
 const types = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -75,6 +77,17 @@ export function frontendHandler(directory) {
       path.split("/").some((part) => part.startsWith("."))
     )
       return send(404, "Arquivo não encontrado.");
+    // Known module URLs converge on the institutional shell. Authorization is
+    // independently checked by the shell, React route gate, API and PostgreSQL.
+    const normalized=path.length>1?path.replace(/\/$/,''):path;
+    if(DASHBOARDS.some(d=>!d.protected&&d.path===normalized)||normalized==='/pages/administracao-avancada.html'){
+      const query=new URL(req.url,'http://localhost').search;
+      const target=resolveDashboardRoute(normalized+query);
+      if(target){
+        res.writeHead(302,{'Location':'/'+dashboardHash(target.id,target),'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
+        res.end();return true;
+      }
+    }
     const mappedPath =
       path === "/"
         ? "/index.html"

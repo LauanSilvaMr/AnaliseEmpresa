@@ -217,49 +217,25 @@ try {
   assert.equal((await raw("/notifications",{cookie:formerSession.cookie})).json.items.some(n=>n.id===note),false);
   await raw("/notifications/"+note+"/read",{cookie:formerSession.cookie,body:{},expected:404});
   pass("REGISTRATION_NOTIFICATION_ACCESS_RECHECKED_AFTER_SUPERADMIN_REVOCATION");
-  // Exact cookie selection, invalid selector, logout isolation, and legacy cookie all hit real SQL auth.
-  const slotA = randomBytes(16).toString("hex"),
-    slotB = randomBytes(16).toString("hex");
-  const first = await raw("/auth/login", {
-    slot: slotA,
-    body: { username: "lsnADMIN", password: "Synthetic-only-password-12345" },
-  });
-  const cookieA = first.response.headers.get("set-cookie").split(";")[0];
-  const second = await raw("/auth/login", {
-    cookie: cookieA,
-    slot: slotB,
-    body: { username: email, password },
-  });
-  const jar =
-    cookieA + "; " + second.response.headers.get("set-cookie").split(";")[0];
-  assert.equal(
-    (await raw("/session", { cookie: jar, slot: slotA })).json.actor.id,
-    "lsnADMIN",
-  );
-  assert.equal(
-    (await raw("/session", { cookie: jar, slot: slotB })).json.actor.id,
-    uid,
-  );
-  assert.equal(
-    (await raw("/auth/accounts", { cookie: jar })).json.items.length,
-    2,
-  );
-  await raw("/session", {
-    cookie: jar,
-    slot: randomBytes(16).toString("hex"),
-    expected: 401,
-  });
-  await raw("/auth/logout", { cookie: jar, slot: slotB, body: {} });
-  await raw("/session", { cookie: jar, slot: slotB, expected: 401 });
-  assert.equal(
-    (await raw("/session", { cookie: jar, slot: slotA })).json.actor.id,
-    "lsnADMIN",
-  );
+  // Preexisting selected cookies stay valid; new login cannot allocate a browser slot.
+  const slotA=randomBytes(16).toString('hex'),slotB=randomBytes(16).toString('hex');
+  const cookieA='adtis_session_s'+slotA+'='+sa.cookie.split('=')[1];
+  const existing=await ctx.session(uid);
+  const cookieB='adtis_session_s'+slotB+'='+existing.cookie.split('=')[1];
+  const jar=cookieA+'; '+cookieB;
+  assert.equal((await raw('/session',{cookie:jar,slot:slotA})).json.actor.id,'lsnADMIN');
+  assert.equal((await raw('/session',{cookie:jar,slot:slotB})).json.actor.id,uid);
+  await raw('/auth/accounts',{cookie:jar,slot:slotA,expected:404});
+  await raw('/auth/login',{slot:slotB,body:{username:email,password},expected:400});
+  await raw('/session',{cookie:jar,slot:randomBytes(16).toString('hex'),expected:401});
+  await raw('/auth/logout',{cookie:jar,slot:slotB,body:{}});
+  await raw('/session',{cookie:jar,slot:slotB,expected:401});
+  assert.equal((await raw('/session',{cookie:jar,slot:slotA})).json.actor.id,'lsnADMIN');
   assert.equal(
     (await raw("/session", { cookie: sa.cookie })).json.actor.id,
     "lsnADMIN",
   );
-  pass("REAL_SQL_MULTI_ACCOUNT_LOGIN_LOGOUT_AND_LEGACY_SESSION_ISOLATION");
+  pass("REAL_SQL_SINGLE_LOGIN_AND_PREEXISTING_SESSION_ISOLATION");
   const account = (
     await raw("/identity/accounts?q=" + encodeURIComponent(email), {
       cookie: sa.cookie,
@@ -324,7 +300,6 @@ try {
     expected: 401,
   });
   await raw("/auth/login", {
-    slot: randomBytes(16).toString("hex"),
     body: { username: email, password: recovered },
   });
   await raw("/identity/accounts/lsnADMIN/recovery", {
@@ -372,22 +347,18 @@ try {
   pass(
     "ASSISTED_RECOVERY_OWNER_ONLY_ONE_USE_IDEMPOTENCY_AND_LSNADMIN_PROTECTION",
   );
-  // Real browser: two tabs share a cookie jar but keep different selected accounts.
+  // Browser accounts live in independent browser contexts; the local switcher is absent.
   ctx.tick();
   browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({
       viewport: { width: 1440, height: 1000 },
     }),
     rootPage = await context.newPage(),
-    userPage = await context.newPage();
+    userContext = await browser.newContext({viewport:{width:1440,height:1000}}),
+    userPage = await userContext.newPage();
   const login = async (page, username, pw, freshSlot = false) => {
     await page.goto(ctx.origin);
-    // A browser context shares cookies. An independent account must select
-    // a different slot rather than overwriting the authenticated legacy cookie.
-    if (freshSlot) {
-      await page.evaluate(slot => sessionStorage.setItem("adtis-account-tab-v1", slot), randomBytes(16).toString("hex"));
-      await page.reload();
-    }
+    if(freshSlot)await page.goto(ctx.origin+'/pages/acesso.html?mode=login');
     const form = page.locator("form#login:visible,form#adtis-live-login:visible");
     await form.getByLabel("E-mail ou identificação de acesso", { exact: true }).fill(username);
     await form.getByLabel("Senha", { exact: true }).fill(pw);
@@ -445,36 +416,11 @@ try {
   await userPage.locator('form#login:visible,form#adtis-live-login:visible').getByLabel('E-mail ou identificação de acesso',{exact:true}).waitFor();
   assert.equal((await identity(rootPage)).data.actor.id, "lsnADMIN");
   assert.equal((await identity(userPage)).status, 401);
-  pass("BROWSER_TWO_TABS_RELOAD_AND_LOGOUT_PRESERVE_OTHER_ACCOUNT");
-  // Select the same existing root session in the other tab (shared selector), then add a new account.
-  // A new login must allocate a fresh slot even when both tabs began with the same selector.
-  const rootSlot = await rootPage.evaluate(() => sessionStorage.getItem("adtis-account-tab-v1") || "legacy");
-  await userPage.evaluate(slot => sessionStorage.setItem("adtis-account-tab-v1", slot), rootSlot);
-  await userPage.goto(ctx.origin);
-  await userPage.waitForFunction(() => window.ADTIS_BRIDGE_STATUS === "ready");
-  await userPage.getByRole("button", { name: "Contas neste navegador", exact: true }).click();
-  await userPage
-    .getByRole("button", { name: /Superadmin sintético.*Abrir nesta aba/ })
-    .click();
-  await userPage
-    .getByRole("link", { name: "Gestão de Pessoas", exact: true })
-    .waitFor();
-  await userPage.getByRole("button", { name: "Contas neste navegador", exact: true }).click();
-  await userPage
-    .getByRole("button", { name: "Adicionar outra conta", exact: true })
-    .click();
-  const add = userPage.getByRole("dialog", {
-    name: "Adicionar outra conta",
-    exact: true,
-  });
-  await add.getByLabel("Usuário", { exact: true }).fill(email);
-  await add.getByLabel("Senha", { exact: true }).fill(recovered);
-  await add.getByRole("button", { name: "Confirmar", exact: true }).click();
-  await add.waitFor({ state: "hidden" });
-  await userPage.waitForFunction(() => ["ready", "context"].includes(document.body?.dataset.portalState));
-  assert.equal((await identity(rootPage)).data.actor.id, "lsnADMIN");
-  assert.equal((await identity(userPage)).data.actor.id, uid);
-  pass("BROWSER_SWITCH_SHARED_SESSION_THEN_ADD_ACCOUNT_ALLOCATES_NEW_SLOT");
+  pass("BROWSER_INDEPENDENT_CONTEXTS_RELOAD_AND_LOGOUT_PRESERVE_OTHER_SESSION");
+  assert.equal(await rootPage.getByRole('button',{name:'Contas neste navegador',exact:true}).count(),0);
+  assert.equal(await userPage.getByRole('button',{name:'Adicionar outra conta',exact:true}).count(),0);
+  assert.equal(await rootPage.evaluate(()=>sessionStorage.getItem('adtis-account-tab-v1')),null);
+  pass('BROWSER_SINGLE_LOGIN_NO_LOCAL_ACCOUNT_MANAGER');
   // Keep account.read after removing SUPERADMIN: old account/session data must still disappear.
   const limitedLogin="limited.review." + randomUUID().replaceAll("-", "") + "@adtis.org.br", parent=(await ctx.root.query("SELECT id FROM identity.assignment WHERE user_id='lsnADMIN' AND role='SUPERADMIN' AND parent_id IS NULL LIMIT 1")).rows[0].id;
   await ctx.root.query("INSERT INTO identity.principal(user_id,login) VALUES($1,$2)",[former,limitedLogin]);
@@ -489,7 +435,8 @@ try {
     "INSERT INTO identity.assignment(user_id,role,actions,context,scope_type,startup_id,scope_reference,parent_id,issued_by) VALUES($1,'GESTOR_STARTUP',ARRAY['enterprise.profile.read'],'ENTERPRISE','STARTUP',$2,$2,$3,'lsnADMIN')",
     [former, companyId, parent],
   );
-  const limitedPage = await context.newPage();
+  const limitedContext=await browser.newContext({viewport:{width:1440,height:1000}});
+  const limitedPage = await limitedContext.newPage();
   captureBrowser = observeBrowserSession(limitedPage, "cadastro-autoridade-navegador");
   ctx.tick();
   await login(limitedPage, limitedLogin, password, true);
@@ -536,7 +483,7 @@ try {
   assert.equal((await identity(rootPage)).data.actor.id, "lsnADMIN");
   pass("BROWSER_AUTHORITY_NARROWING_CLEARS_CACHED_ACCOUNT_AND_LOGIN_DATA");
   await captureBrowser("depois");
-  await limitedPage.getByRole("button", { name: "Contas neste navegador", exact: true }).click();
+  assert.equal(await limitedPage.getByRole("button", { name: "Contas neste navegador", exact: true }).count(),0);
   await limitedPage.getByRole("button", { name: "Trocar ambiente", exact: true }).click();
   await limitedPage.waitForURL("**/pages/portal-empresa.html");
   await limitedPage.getByRole("button", { name: "Voltar ao ambiente interno", exact: true }).click();

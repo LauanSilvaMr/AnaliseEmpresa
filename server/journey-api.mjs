@@ -260,44 +260,6 @@ export async function handleJourney({
     });
     return true;
   }
-  if (path === "/api/v2/campaigns" && req.method === "GET") {
-    await read(async (c) => {
-      await c.query("SELECT identity.require_permission('questionnaire.read')");
-      return {
-        items: (
-          await c.query(`SELECT p.*,c.name,c.objective,c.description,c.criteria,c.responsible_id,v.definition->>'title' title,
-        (SELECT count(*)::int FROM captacao.submission s WHERE s.publication_id=p.id) started,
-        (SELECT count(*)::int FROM captacao.submission s WHERE s.publication_id=p.id AND s.state='SUBMITTED') submitted
-        FROM captacao.publication p JOIN captacao.version v ON v.id=p.version_id LEFT JOIN captacao.campaign c ON c.publication_id=p.id ORDER BY p.created_at DESC LIMIT 100`)
-        ).rows,
-      };
-    });
-    return true;
-  }
-  if (path === "/api/v2/campaigns" && req.method === "POST") {
-    await write(async (c, b) => {
-      shape(b, [
-        "versionId",
-        "name",
-        "objective",
-        "description",
-        "audience",
-        "criteria",
-        "responsibleId",
-        "startsAt",
-        "endsAt",
-        "access",
-      ]);
-      const data = (
-        await c.query("SELECT captacao.create_campaign($1,$2) data", [
-          b,
-          requestId,
-        ])
-      ).rows[0].data;
-      return { status: 201, data };
-    });
-    return true;
-  }
   if (path === "/api/development/mentors" && req.method === "GET") {
     await read(async (c) => {
       await c.query(

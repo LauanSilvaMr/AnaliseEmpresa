@@ -314,9 +314,7 @@ try{
   const transitionPage=await transitionContext.newPage();transitionPage.on('pageerror',e=>browserErrors.push(e.message));
   const reauthRequests=[];transitionPage.on('request',request=>{if(new URL(request.url()).pathname==='/api/auth/reauthenticate')reauthRequests.push(request);});
   await transitionPage.goto(ctx.origin+'/pages/identity-continuity.html?mode=transition');
-  await transitionPage.getByRole('heading',{name:'Escolha sua conta',exact:true}).waitFor();
-  await transitionPage.getByLabel('Conta',{exact:true}).selectOption('legacy');
-  await transitionPage.getByRole('button',{name:'Continuar com esta conta',exact:true}).click();
+  assert.equal(await transitionPage.getByLabel('Conta',{exact:true}).count(),0);
   await transitionPage.getByRole('heading',{name:'Use sua identidade institucional',exact:true}).waitFor();
   await transitionPage.getByLabel('Nova identidade institucional',{exact:true}).fill(owner.newLogin);
   await transitionPage.getByLabel('Senha atual',{exact:true}).fill(password);
@@ -324,11 +322,9 @@ try{
   await transitionPage.getByRole('button',{name:'Solicitar confirmação da nova identidade',exact:true}).click();
   const transitionChallenge=(await (await transitionResponse).json()).challengeToken,transitionProof=await codeFor(transitionChallenge);
   await transitionPage.getByRole('heading',{name:'Confirme a nova identidade',exact:true}).waitFor();
-  // Reopen the fragment and select its original session among independent account slots.
+  // Reopen the fragment using the current authenticated session; no account enumeration.
   await transitionPage.goto(ctx.origin+'/pages/identity-continuity.html#transition/'+transitionChallenge);
-  await transitionPage.getByRole('heading',{name:'Escolha sua conta',exact:true}).waitFor();
-  await transitionPage.getByLabel('Conta',{exact:true}).selectOption('legacy');
-  await transitionPage.getByRole('button',{name:'Continuar com esta conta',exact:true}).click();
+  assert.equal(await transitionPage.getByLabel('Conta',{exact:true}).count(),0);
   await transitionPage.getByRole('heading',{name:'Confirme a nova identidade',exact:true}).waitFor();
   await assertBrowserSecrets(transitionPage,[transitionChallenge,transitionProof.code,password]);
   await transitionPage.getByLabel('Nova identidade institucional',{exact:true}).fill(owner.newLogin);
@@ -397,5 +393,5 @@ try{
  const lateTransitionOwner=await legacy(),lateTransitionStart=(await startChange(lateTransitionOwner)).json,lateTransitionProof=await codeFor(lateTransitionStart.challengeToken);
  await delayedConfirmation({mode:'transition',own:lateTransitionOwner,started:lateTransitionStart,proof:lateTransitionProof,endpoint:changePath+'/confirm',cookie:lateTransitionOwner.cookie});
  assert.deepEqual(browserErrors,[]);
- console.log('PASS IDENTITY_CONTINUITY_BROWSER: 1440/390, renewal OTP through status, legacy OTP with real reauth, independent slots, private fragments removed, no browser storage/overflow, masked screenshots and pagehide/BFCache/late response disposal');
+ console.log('PASS IDENTITY_CONTINUITY_BROWSER: 1440/390, renewal OTP through status, legacy OTP with real reauth, existing slotted session compatibility, private fragments removed, no browser storage/overflow, masked screenshots and pagehide/BFCache/late response disposal');
 }finally{await browser?.close();await ctx.close();}

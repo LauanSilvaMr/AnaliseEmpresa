@@ -8,6 +8,13 @@ export function routeContract(route, body = {}) {
   if (path==='/api/analytics/child-alerts/sync'&&method==='POST') return {action:'captacao.triage'};
   if (/^\/api\/analytics\/child-alerts\/[^/]+\/(?:read|status)$/.test(path)&&method==='POST') return {action:'captacao.triage'};
   if (/^\/api\/analytics\/child-questions(?:\/[^/]+)?$/.test(path)) return {action:method==='GET'?'questionnaire.read':'questionnaire.manage'};
+  if(path==='/api/analytics/child-questions/versions'&&method==='GET')return {action:'questionnaire.read',global:true};
+  if(path==='/api/analytics/child-questions/reset'&&method==='POST')return {action:'questionnaire.manage',global:true};
+  // Global dashboard access never grants account administration or infrastructure operations.
+  if ((method==='GET' && /^\/api\/analytics\/(?:overview|stream|ws|realtime-status|metrics-definitions|views|config|incidents|alerts|reports(?:\/[^/]+\/download)?)$/.test(path)) ||
+      (['POST','PUT','PATCH','DELETE'].includes(method) && /^\/api\/analytics\/(?:views|config|incidents\/[^/]+(?:\/status)?|alerts\/[^/]+(?:\/mute)?|reports(?:\/schedule(?:\/[^/]+)?)?)$/.test(path))) {
+    return {action:'analytics.access',global:true};
+  }
   if (path.startsWith("/api/analytics/") && !(method === "POST" && path === "/api/analytics/events")) {
     return { action: "superadmin.manage" };
   }
@@ -86,10 +93,6 @@ export function routeContract(route, body = {}) {
     (m = path.match(/^\/api\/journey\/interviews\/([a-f0-9-]{36})\/complete$/))
   )
     return { interviewId: m[1], action: "captacao.triage" };
-  if (path === "/api/v2/campaigns")
-    return {
-      action: method === "GET" ? "questionnaire.read" : "questionnaire.publish",
-    };
   if (path === "/api/development/mentors")
     return { action: "workflow.manage", any: true };
   if (
@@ -150,10 +153,6 @@ export function routeContract(route, body = {}) {
     "POST /api/identity/teams": "team.manage",
     "GET /api/identity/teams": "team.manage",
     "POST /api/identity/memberships": "membership.manage",
-    "GET /api/captacao/questionnaires": "questionnaire.read",
-    "POST /api/captacao/questionnaires": "questionnaire.manage",
-    "GET /api/captacao/library": "questionnaire.read",
-    "POST /api/captacao/library": "questionnaire.library",
     "GET /api/captacao/submissions": "captacao.read",
     "POST /api/captacao/submissions": "enterprise.submission.write",
   };
@@ -279,26 +278,6 @@ export function routeContract(route, body = {}) {
     };
   if (/^\/api\/identity\/grants\/[a-f0-9-]{36}\/revoke$/.test(path))
     return { action: "role.revoke", grantId: path.split("/")[4] };
-  if (/^\/api\/captacao\/questionnaires\/[a-f0-9-]{36}\/versions$/.test(path))
-    return {
-      action: method === "GET" ? "questionnaire.read" : "questionnaire.manage",
-    };
-  if (
-    /^\/api\/captacao\/versions\/[a-f0-9-]{36}\/(save|review|publish|duplicate)$/.test(
-      path,
-    )
-  )
-    return {
-      action: path.endsWith("/publish")
-        ? "questionnaire.publish"
-        : "questionnaire.manage",
-    };
-  if (
-    /^\/api\/captacao\/publications\/[a-f0-9-]{36}\/(suspend|close|archive)$/.test(
-      path,
-    )
-  )
-    return { action: "questionnaire.publish" };
   if (
     /^\/api\/workflow\/startups\/[a-f0-9-]{36}\/(plans|documents|revisions)$/.test(
       path,

@@ -1,3 +1,4 @@
+import {sharedPublicationFixture} from './shared-publication-fixture.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { testRuntime } from './v2-test-runtime.mjs';
@@ -11,9 +12,7 @@ let browser;
 try{
  const sa=await ctx.session('lsnADMIN');
  const definition={title:'Chamada sintética',sections:[{id:'company',title:'Identificação',questions:[{id:'summary',label:'Solução',type:'long',required:true}]}]};
- const questionnaire=(await ctx.request('/captacao/questionnaires',{cookie:sa.cookie,method:'POST',body:{definition},expected:201})).json;
- await ctx.request('/captacao/versions/'+questionnaire.versionId+'/review',{cookie:sa.cookie,method:'POST',body:{revision:1},expected:200});
- const publication=(await ctx.request('/captacao/versions/'+questionnaire.versionId+'/publish',{cookie:sa.cookie,method:'POST',body:{revision:2,audience:'PUBLIC'},expected:201})).json;
+ const publication=await sharedPublicationFixture(ctx,definition);
  const email='capture.'+randomUUID().replaceAll('-','')+'@adtis.org.br';
  const legacyEmail='legacy.capture.'+randomUUID().replaceAll('-','')+'@adtis.org.br';
  const legacy=accessSecret('INVITE',process.env.ADTIS_DELIVERY_KEY);

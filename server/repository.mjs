@@ -261,7 +261,8 @@ export async function startups(c, state = "ACTIVE") {
       latest_disec.evaluation_id AS latest_disec_id,
       latest_disec.completed_at AS latest_disec_completed_at,
       latest_disec.approved_at AS latest_disec_approved_at,
-      latest_disec.published_at AS latest_disec_published_at
+      latest_disec.published_at AS latest_disec_published_at,
+      stage.history AS stage_history
 
     FROM startup s
 
@@ -276,6 +277,13 @@ export async function startups(c, state = "ACTIVE") {
         id DESC
       LIMIT 1
     ) a ON true
+
+    -- Datas reais de entrada em cada estado da análise atual (db/089_analysis_stage_history.sql).
+    LEFT JOIN LATERAL (
+      SELECT jsonb_agg(jsonb_build_object('state', h.state, 'at', h.entered_at) ORDER BY h.entered_at, h.id) AS history
+      FROM analysis_stage_history h
+      WHERE h.analysis_id = a.id
+    ) stage ON true
 
     LEFT JOIN app_user assigned_user
       ON assigned_user.id = a.assigned_to
@@ -507,6 +515,8 @@ export async function startups(c, state = "ACTIVE") {
     evaluationLabel: !row.analysis_id ? "Sem avaliação DISEC" : row.latest_disec_published_at ? "DISEC atual publicado" : row.latest_disec_approved_at ? "DISEC atual aprovado — aguardando publicação" : row.latest_disec_completed_at ? "DISEC atual concluído — aguardando aprovação" : row.analysis_state === "EM_TRIAGEM" ? "Triagem da análise atual" : row.latest_disec_id ? "DISEC atual em preenchimento" : "DISEC da análise atual ainda não iniciado",
     currentEvaluationId: row.latest_disec_id || null,
     currentAnalysisState: row.analysis_state || null,
+    stageHistory: Array.isArray(row.stage_history) ? row.stage_history : [],
+    currentPublishedAt: row.latest_disec_published_at || null,
     independentReviewPending: row.analysis_state === "EM_REVISAO",
     evaluationStatus: row.analysis_id
       ? row.analysis_state
