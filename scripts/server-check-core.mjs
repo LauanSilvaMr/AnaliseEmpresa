@@ -34,7 +34,8 @@ export function checkPlan(mode,scripts) {
     {id:'frontend',label:'Integridade do frontend',script:'frontend:verify'},
   ];
   if(mode!=='quick')checks.push(
-    {id:'types',label:'Tipagem dos painéis',script:'web-analytics:typecheck'},
+    {id:'types',label:'Tipagem do Web Analytics',script:'web-analytics:typecheck'},
+    {id:'frontend-types',label:'Tipagem do frontend',script:'frontend:typecheck'},
     {id:'unit',label:'Regras, segurança e módulos (suíte padrão)',script:'test'},
     {id:'session',label:'Sessões persistentes',direct:['--test','tests/persistent-login.test.mjs']},
     {id:'browser',label:'Empresas, ranking e acompanhamento no navegador',direct:['--test','tests/dash-geral-browser.test.mjs','tests/ranking-browser.test.mjs','tests/acompanhamento-browser.test.mjs'],timeout:300000},

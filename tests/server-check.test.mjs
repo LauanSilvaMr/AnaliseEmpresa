@@ -23,3 +23,8 @@ test('completo deduplica aliases e rápido não executa testes nem migrações',
  const complete=checkPlan('complete',scripts);assert.equal(complete.filter(c=>c.script?.endsWith(':isolated')).length,1);
  assert.ok(!complete.some(c=>c.script==='db:migrate'));
 });
+test('diagnóstico funcional verifica os dois projetos TypeScript',()=>{
+ const plan=checkPlan('full',{});
+ assert.ok(plan.some(c=>c.script==='frontend:typecheck'));
+ assert.ok(plan.some(c=>c.script==='web-analytics:typecheck'));
+});
