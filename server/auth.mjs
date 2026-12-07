@@ -48,10 +48,12 @@ export function sessionToken(req) {
   const token = values.length === 1 ? values[0].slice(name.length + 1) : "";
   return /^[a-f0-9]{64}$/.test(token) ? token : null;
 }
+// Browsers cap persistent cookies at 400 days; authenticated session reads renew this cookie.
+// The server session has no automatic expiry and logout still revokes it.
 export function sessionCookie(token = "", req) {
   const slot = req ? accountSlot(req) : "legacy";
   insist(slot !== null, 400, "INVALID_ACCOUNT_SELECTOR", "Selecione uma conta válida.");
-  return `${selectedCookie(slot)}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${token ? 900 : 0}${isHosted() || process.env.APP_ORIGIN?.startsWith("https:") ? "; Secure" : ""}`;
+  return `${selectedCookie(slot)}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${token ? 34560000 : 0}${isHosted() || process.env.APP_ORIGIN?.startsWith("https:") ? "; Secure" : ""}`;
 }
 // Same password work for absent users; random value is never an account credential.
 let dummyHash;

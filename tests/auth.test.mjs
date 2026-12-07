@@ -89,7 +89,7 @@ test("Railway forces real auth and secure host cookie even with DEMO_MODE", () =
     assert.equal(config.ssl.rejectUnauthorized, true);
     assert.match(
       sessionCookie("a".repeat(64)),
-      /^__Host-adtis_session=.*HttpOnly; SameSite=Strict; Path=\/; Max-Age=900; Secure$/,
+      /^__Host-adtis_session=.*HttpOnly; SameSite=Strict; Path=\/; Max-Age=34560000; Secure$/,
     );
     assert.match(sessionCookie(), /Max-Age=0; Secure/);
   } finally {

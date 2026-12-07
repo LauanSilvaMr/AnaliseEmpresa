@@ -90,5 +90,6 @@ export const migrationNames = [
   "089_analysis_stage_history",
   "090_operational_access_profiles",
   "091_startup_stage_protocol",
+  "092_persistent_login_sessions",
 ];
 export const latestMigration = migrationNames.length;

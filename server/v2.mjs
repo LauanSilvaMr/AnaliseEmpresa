@@ -1,3 +1,4 @@
+import {sessionCookie,sessionToken} from './auth.mjs';
 import {handleMailboxRequestAdmin} from './mailbox-request-admin-api.mjs';
 import {handleCommunications} from './communications-api.mjs';
 import { handleEnterprise } from "./enterprise-api.mjs";
@@ -113,7 +114,7 @@ export async function handleV2({
       ...(process.env.NODE_ENV === "test" && process.env.ADTIS_TEST_LEGACY_NAVIGATION === "true" ? { testLegacyNavigation: true } : {}),
       ...(mailbox ? { syntheticMailboxUrl: mailbox } : {}),
       ...snapshot,
-    });
+    }, {"Set-Cookie": sessionCookie(sessionToken(req), req)});
     return true;
   }
   if (path === "/api/identity/context" && req.method === "POST") {
