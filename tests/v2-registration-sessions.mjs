@@ -7,6 +7,7 @@ import { persistentDeliveryWorker } from "../server/delivery-worker.mjs";
 import { revealVerificationCode } from "../server/delivery-secrets.mjs";
 import { artifactPath } from "./artifacts.mjs";
 import { observeBrowserSession } from "./browser-session-evidence.mjs";
+import {sharedPublicationFixture} from './shared-publication-fixture.mjs';
 import { captureLogin,finishBrowserMfa } from './mfa-fixtures.mjs';
 let captureBrowser;
 const ctx = await testRuntime(process.argv[2]);
@@ -470,8 +471,7 @@ try {
   await reloaded;
   await limitedPage.waitForFunction(() => window.ADTIS_BRIDGE_STATUS === "ready");
   assert.equal(await limitedPage.locator("#visao-geral").isVisible(), false);
-  await limitedPage.getByRole("link", { name: "Gestão de Pessoas", exact: true }).click();
-  await limitedPeople.getByRole("row").filter({ hasText: limitedLogin }).waitFor();
+  assert.equal(await limitedPage.getByRole("link", { name: "Gestão de Pessoas", exact: true }).isVisible(),false,'perfil histórico sem acesso ao painel de pessoas após revogação');
   assert.equal(await limitedPeople.getByRole("tab", { name: /Solicitações/ }).isVisible(), false);
   assert.equal(await otherAccount.count(), 0);
   assert.equal(await privateDialog.count(), 0);
@@ -496,10 +496,10 @@ try {
   const signup = await context.newPage(),
     secondEmail = "signup." + randomUUID().replaceAll("-", "") + "@adtis.org.br";
   const declaredOrganization='Instituição de teste <img src=x onerror=window.__registrationXss=1>';
-  await signup.goto(ctx.origin);
-  await signup.getByRole("tab", { name: "Criar conta", exact: true }).waitFor();
+  const publication=await sharedPublicationFixture(ctx,{title:"Cadastro publicado de regressão",sections:[{id:"main",title:"Dados",questions:[{id:"name",type:"short",label:"Nome",required:true}]}]});
+  await signup.goto(ctx.origin+"/pages/acesso.html?mode=register&publication="+publication.slug);
+  await signup.locator("#signup").waitFor();
   await signup.screenshot({path:artifactPath("cadastro-entrada.png"),animations:"disabled"});
-  await signup.getByRole("tab", { name: "Criar conta", exact: true }).click();
   const signupForm = signup.locator("#signup");
   await signupForm.getByLabel("Nome completo", { exact: true }).fill("Segundo cadastro supervisionado");
   await signupForm.getByLabel("Telefone", { exact: true }).fill("85999990000");
@@ -596,7 +596,13 @@ try {
       animations: "disabled",
     });
     await row.getByRole('button',{name:'Detalhes do cadastro',exact:true}).click();
-    await requestDetails.getByText(declaredOrganization,{exact:true}).waitFor();
+    try{await requestDetails.getByText(declaredOrganization,{exact:true}).waitFor({timeout:5000});}
+    catch(error){
+      const diagnostic=await peopleFrame.locator('body').evaluate(()=>({bridge:window.ADTIS_BRIDGE_STATUS,title:document.getElementById('editTitle')?.textContent,body:document.getElementById('editBody')?.textContent,open:document.getElementById('editModal')?.open,requestsHidden:document.getElementById('pageRequests')?.hidden,dialogs:[...document.querySelectorAll('dialog[open]')].map(d=>d.textContent)}));
+      console.error('REGISTRATION_DETAILS_DIAGNOSTIC',JSON.stringify(diagnostic));
+      await writeFile(artifactPath('cadastro-detalhes-'+width+'-falha.json'),JSON.stringify(diagnostic,null,2));
+      await rootPage.screenshot({path:artifactPath('cadastro-detalhes-'+width+'-falha.png'),animations:'disabled'});throw error;
+    }
     await requestDetails.getByText('Cadastro verificado e aprovado pelo Superadmin sintético',{exact:true}).waitFor();
     await requestDetails.getByText('Aceita pelo transporte',{exact:true}).waitFor();
     assert.ok(await requestDetails.evaluate(node=>node.ownerDocument.documentElement.scrollWidth<=node.ownerDocument.defaultView.innerWidth));

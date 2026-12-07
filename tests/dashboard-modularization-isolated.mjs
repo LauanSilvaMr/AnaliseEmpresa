@@ -14,7 +14,7 @@ let browser;
 try{
  const admin=await ctx.session('lsnADMIN');
  const snapshot=(await ctx.request('/session',{cookie:admin.cookie,expected:200})).json;
- assert.equal(DASHBOARDS.filter(d=>d.protected?canOpenPage(snapshot,d.page):canAccessDashboard(snapshot,d.id)).length,23);
+ assert.equal(DASHBOARDS.filter(d=>d.protected?canOpenPage(snapshot,d.page):canAccessDashboard(snapshot,d.id)).length,9);
  browser=await chromium.launch({headless:true});
  const context=await browser.newContext({viewport:{width:1440,height:1000},reducedMotion:'reduce'});
  await context.addCookies([{name:'adtis_session',value:admin.cookie.split('=')[1],url:ctx.origin,httpOnly:true,sameSite:'Strict'}]);
@@ -45,22 +45,23 @@ try{
   results.push({id:d.id,hash:d.hash,result:'PASS'});
   await page.screenshot({path:artifactPath('dashboard-'+d.id+'.png'),fullPage:false});
  }
- // Refresh, Back/Forward and compatibility URLs use the same module host.
- ctx.tick();await page.reload({waitUntil:'domcontentloaded'});
- await page.frameLocator('#adtis-module-frame').locator('[data-module-host="inspect"]').waitFor({timeout:20000});
+ // Histórico e refresh entre os módulos que continuam na navegação.
+ await page.locator('#adtis-menu [data-adtis-view="empresas"]').click();
+ await page.frameLocator('#adtis-module-frame').locator('[data-module-host="empresas"]').waitFor();
+ await page.locator('#adtis-menu [data-adtis-view="ranking"]').click();
+ await page.frameLocator('#adtis-module-frame').locator('[data-module-host="ranking"]').waitFor();
  await page.goBack();
- await page.frameLocator('#adtis-module-frame').locator('[data-module-host="webhooks"]').waitFor();
+ await page.frameLocator('#adtis-module-frame').locator('[data-module-host="empresas"]').waitFor();
  await page.goForward();
- await page.frameLocator('#adtis-module-frame').locator('[data-module-host="inspect"]').waitFor();
+ await page.frameLocator('#adtis-module-frame').locator('[data-module-host="ranking"]').waitFor();
+ ctx.tick();await page.reload({waitUntil:'domcontentloaded'});
+ await page.frameLocator('#adtis-module-frame').locator('[data-module-host="ranking"]').waitFor();
  for(const d of DASHBOARDS.filter(d=>!d.protected)){
   const response=await fetch(ctx.origin+d.path,{redirect:'manual'});
   assert.equal(response.status,302);assert.equal(response.headers.get('location'),'/'+d.hash);
  }
- const company=randomUUID(),request=randomUUID();
- for(const [old,expected] of [
-  ['/pages/administracao-avancada.html?empresa='+company,'/#relatorios-oficiais?empresa='+company],
-  ['/pages/administracao-avancada.html?area=caixas&mailboxRequest='+request,'/#caixas-institucionais?mailboxRequest='+request]
- ]){const response=await fetch(ctx.origin+old,{redirect:'manual'});assert.equal(response.headers.get('location'),expected);}
+ const response=await fetch(ctx.origin+'/pages/administracao-avancada.html?area=methods',{redirect:'manual'});
+ assert.equal(response.headers.get('location'),'/#metodologia-disec');
  const publicChild=await fetch(ctx.origin+'/diagnostico');assert.equal(publicChild.status,200);assert.match(await publicChild.text(),/adtis-sync/);
  const forbidden=['/auth/accounts','/captacao/campaigns','/captacao/questionnaires','/captacao/library'];
  for(const path of forbidden)await ctx.request(path,{cookie:admin.cookie,expected:404});
@@ -91,5 +92,5 @@ try{
  await anonymous.goto(ctx.origin+'/web-analytics/index.html?module=audit');await anonymous.getByText('Autenticação necessária.',{exact:true}).waitFor();await anonymous.close();
  assert.deepEqual(errors,[],'real browser page errors');
  await writeFile(artifactPath('modularization-results.json'),JSON.stringify({target:ctx.target.inspect(),results,errors,requests:ctx.evidence},null,2));
- console.log('PASS MODULARIZATION: 23 dashboards, 17 paths, refresh/history, legacy deep links, retired endpoints, 3 restricted role matrices, backend denial and public child retained');
+ console.log('PASS MODULARIZATION: 9 dashboards atuais, caminhos canônicos, refresh/history, legacy deep links, retired endpoints, 3 restricted role matrices, backend denial and public child retained');
 }finally{await browser?.close();await ctx.close();}

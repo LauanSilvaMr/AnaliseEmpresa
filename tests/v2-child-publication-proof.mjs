@@ -156,20 +156,22 @@ try {
  const browser=await chromium.launch({headless:true});
  try {
   const context=await browser.newContext();
-  await context.addCookies([{name:'adtis_session',value:admin.cookie.split('=')[1],url:ctx.origin}]);
+  // A carteira do analista contém apenas a empresa atribuída, mesmo com outras publicações no banco.
+  await context.addCookies([{name:'adtis_session',value:analyst.cookie.split('=')[1],url:ctx.origin}]);
   const page=await context.newPage();
   await page.goto(ctx.origin+'/pages/analises.html');
   await page.waitForFunction(id=>window.ADTIS_BRIDGE_STATUS==='ready'&&Object.values(window.Analises.empresas).some(row=>row.realId===id),company.startupId);
   assert.equal((await page.getByTestId('analysis-published').innerText()).trim(),'1');
   assert.equal((await page.getByTestId('analysis-average').innerText()).trim(),'0','panorama must retain a legitimate published zero');
-  const rowId=await page.evaluate(id=>Object.values(window.Analises.empresas).find(row=>row.realId===id).id,company.startupId);
-  await page.locator('[data-a="view"][data-id="'+rowId+'"]').first().click();
-  const dialog=page.getByRole('dialog',{name:'Central de Análises · Empresa Filho publicada'});
-  await dialog.waitFor();
+  const publishedRow=page.getByRole('row').filter({hasText:'Empresa Filho publicada'}).first();
+  await publishedRow.waitFor();
+  assert.equal(await publishedRow.getAttribute('data-etapa'),'8');
+  assert.equal(await publishedRow.locator('[data-acao]').count(),0,'publicação é final e não oferece ação de edição');
   for(const width of [390,768,1366,1920]){
    await page.setViewportSize({width,height:900});
-   assert.ok(await dialog.isVisible());
-   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'published dialog must fit '+width);
+   assert.ok(await publishedRow.isVisible());
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'fila publicada deve caber em '+width);
+   assert.equal((await page.getByTestId('analysis-average').innerText()).trim(),'0');
    await page.screenshot({path:artifactPath('child-published-'+width+'.png'),fullPage:true});
   }
  } finally {await browser.close();}

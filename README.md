@@ -41,6 +41,10 @@ O modo rápido consulta os serviços, o banco, a configuração/contrato de e-ma
 
 O script não aplica migrações, não reinicia serviços e não executa seed. O build atualiza artefatos locais. As integrações usam os bancos descartáveis dos runners existentes. Nenhum modo comprova recebimento de e-mail externo ou saúde de produção. A configuração ativa é verificada sem corrigir automaticamente problemas encontrados.
 
+Os diagnósticos atuais usam os nove painéis em operação e o fluxo de oito etapas. `test:journey:isolated` verifica convite Superadmin, aprovação/MFA, análise e publicação com dados do Sistema Filho; `test:ui:isolated` verifica os painéis e formulários atuais. Os cenários da administração antiga permanecem disponíveis explicitamente em `test:legacy:journey` e `test:legacy:ui`; eles não homologam a navegação atual. `test:v3` verifica os componentes TSX e sua montagem no shell atual; a comparação com o protótipo antigo, que exige um artefato descontinuado, ficou em `test:legacy:v3-visual`. `test:registration:details:isolated` verifica a consulta de cadastro durante uma atualização concorrente da sessão. `test:database:catalog:isolated` comprova que uma migração pendente impede a aprovação do diagnóstico completo.
+
+[Correções funcionais e resultados de verificação de 07/12/2026](docs/CORRECOES-FUNCIONAIS-2026-12-07.md).
+
 ## Homologar manualmente
 
 Siga o roteiro da preparação do ambiente até a reavaliação e a conferência após reinício. Use uma cópia do registro por rodada para anotar resultados, evidências e correções. [Roteiro manual](docs/HOMOLOGACAO-MANUAL.md) · [Registro editável](docs/REGISTRO-HOMOLOGACAO-MANUAL.csv)

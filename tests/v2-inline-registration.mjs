@@ -3,6 +3,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
 import { artifactPath } from './artifacts.mjs';
 import { testRuntime } from './v2-test-runtime.mjs';
+import {sharedPublicationFixture} from './shared-publication-fixture.mjs';
 import { revealVerificationCode } from '../server/delivery-secrets.mjs';
 import {persistentDeliveryWorker} from '../server/delivery-worker.mjs';
 import {createResendTransport} from '../server/integrations/resend.mjs';
@@ -47,10 +48,11 @@ try{
   assert.equal((await ctx.root.query('SELECT count(*)::int n FROM identity.registration WHERE login=$1',[failedEmail])).rows[0].n,0);
  }finally{await ctx.root.query('ALTER TABLE identity.delivery_secret DROP CONSTRAINT synthetic_queue_failure');}
  console.log('PASS INLINE_REGISTRATION: continuation, replacement invalidates OTP, consent, protocol, duplicate privacy, no replay, atomic persistence failure');
+ const publication=await sharedPublicationFixture(ctx,{title:'Cadastro sintético publicado',sections:[{id:'main',title:'Dados',questions:[{id:'name',type:'short',label:'Nome',required:true}]}]});
  browser=await chromium.launch({headless:true});
  for(const width of [1440,390]){
   const context=await browser.newContext({viewport:{width,height:900}}),page=await context.newPage();
-  await page.goto(ctx.origin+'/pages/acesso.html?mode=register');
+  await page.goto(ctx.origin+'/pages/acesso.html?mode=register&publication='+publication.slug);
   await page.getByLabel('Nome completo',{exact:true}).fill(profile.name);
   const identity='browser.'+randomBytes(8).toString('hex')+'@example.invalid';
   await page.getByLabel('E-mail',{exact:true}).fill(identity);
@@ -60,7 +62,7 @@ try{
   await page.locator('#signup').getByLabel('Senha',{exact:true}).fill('Synthetic-browser-password-12345');
   await page.locator('#signup').getByLabel('Confirmar senha',{exact:true}).fill('Synthetic-browser-password-12345');
   await page.locator('#s-terms').check();
-  const started=page.waitForResponse(r=>r.url().endsWith('/api/identity/registration/start')&&r.status()===202);
+  const started=page.waitForResponse(r=>r.url().endsWith('/api/captacao/register')&&r.status()===202);
   await page.locator('#signup').getByRole('button',{name:'Criar conta',exact:true}).click();
   const browserToken=(await (await started).json()).continuationToken;
   await page.getByLabel('Código de verificação',{exact:true}).waitFor();

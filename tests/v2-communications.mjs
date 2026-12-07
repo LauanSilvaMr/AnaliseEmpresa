@@ -97,7 +97,7 @@ try{
    const business=dialog.locator('form').filter({has:page.locator('legend',{hasText:'Empresas e acompanhamento'})});await business.getByRole('checkbox',{name:'E-mail',exact:true}).setChecked(width===390);
    await business.getByRole('button',{name:'Salvar Empresas e acompanhamento',exact:true}).click();await dialog.getByRole('status').filter({hasText:'Preferências salvas.'}).waitFor();
    assert.equal(await dialog.evaluate(element=>element.scrollWidth>element.clientWidth),false);await dialog.screenshot({path:artifactPath('communication-preferences-'+width+'.png')});
-   await dialog.getByRole('button',{name:'Fechar',exact:true}).click();assert.equal(await page.locator('#adtis-notification-dialog').count(),0);await context.close();
+   await dialog.getByRole('button',{name:'Fechar',exact:true}).click();await page.locator('#adtis-notification-dialog').waitFor({state:'detached'});assert.equal(await page.locator('#adtis-notification-dialog').count(),0);await context.close();
   }
  }finally{await browser.close();}
  console.log('PASS COMMUNICATION_QUEUE: dedupe, lease CAS, Retry-After, permanent failure, receipt-before-settle, monotonic webhook, provider fencing, 23h, portfolio revocation and login-block warning');

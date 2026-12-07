@@ -124,28 +124,16 @@ try {
     name: "adtis_session", value: admin.cookie.split("=")[1], url: ctx.origin, httpOnly: true, sameSite: "Strict",
   }]);
   const analytics = await adminContext.newPage();
-  await analytics.goto(ctx.origin + "/pages/administracao-avancada.html?area=filho");
-  await analytics.getByRole("heading", { name: "Analítica do Sistema Filho" }).waitFor();
-  await analytics.getByRole("table", { name: "Conversão por etapa" }).waitFor();
-  const diagnosed = analytics.getByRole("button", { name: "Organização sintética do teste" });
+  await analytics.goto(ctx.origin + "/web-analytics/index.html?module=diagnostico");
+  await analytics.getByRole("heading", { name: "Diagnóstico Empresarial",exact:true }).waitFor();
+  await analytics.locator('#dg-tab-leads').click();
+  const diagnosed = analytics.getByRole('button',{name:'Abrir lead Organização sintética do teste',exact:true});
   await diagnosed.click();
-  const profile = analytics.getByRole("dialog", { name: "Diagnóstico externo" });
-  await profile.getByText("Avançada · 100%", { exact: true }).waitFor();
-  await profile.getByText("Identificada · Prioridade Baixa", { exact: true }).waitFor();
-  await profile.getByText("Registrar encaminhamento", { exact: true }).click();
-  await profile.getByLabel("Etapa da oportunidade", { exact: true }).selectOption("TRIAGE");
-  await profile.getByLabel("Justificativa do encaminhamento", { exact: true }).fill("Triagem sintética do diagnóstico externo");
-  await profile.getByLabel("Confirme sua senha para encaminhar", { exact: true }).fill("Synthetic-only-password-12345");
-  await profile.getByRole("button", { name: "Salvar encaminhamento" }).click();
-  await profile.getByText("Em triagem · Prioridade Baixa", { exact: true }).waitFor();
-
-  await profile.getByRole("button", { name: "Fechar", exact: true }).click();
-  await analytics.getByLabel("Instância", { exact: true }).fill("sem-diagnosticos");
-  await analytics.getByRole("button", { name: "Aplicar filtros" }).click();
-  await analytics.getByRole("heading", { name: "Diagnósticos registrados" }).locator("..")
-    .getByText("Nenhum registro no período.", { exact: true }).waitFor();
-  await analytics.getByRole("button", { name: "Limpar filtros" }).click();
-  await diagnosed.waitFor();
+  const profile = analytics.getByRole('dialog',{name:'Organização sintética do teste',exact:true});await profile.waitFor();
+  await profile.getByText('100%',{exact:true}).first().waitFor();
+  await profile.getByRole('button',{name:'Fechar lead',exact:true}).click();
+  const search=analytics.getByLabel('Buscar lead',{exact:true});await search.fill('sem-diagnosticos');
+  await diagnosed.waitFor({state:'hidden'});await search.fill('');await diagnosed.waitFor();
   await analytics.screenshot({ path: artifactPath("analitica-sistema-filho-desktop.png"), fullPage: true, animations: "disabled" });
 
   await resumed.getByRole("button", { name: "Meus dados", exact: true }).click();

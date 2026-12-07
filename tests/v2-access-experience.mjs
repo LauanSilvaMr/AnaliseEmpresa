@@ -46,7 +46,7 @@ async function openPeople(page) {
 }
 try {
   browser = await chromium.launch({ headless: true });
-  const creator = await principal("ADMIN_DELEGADO", ["invitation.create", "team.manage"]);
+  const creator = await principal("SUPERADMIN", ["team.manage"]);
   const analyst = await principal("ANALISTA", ["startup.read"]);
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   const page = await context.newPage();
@@ -74,7 +74,7 @@ try {
   await username(page).fill(analyst.login);
   await secret(page).fill("Wrong-synthetic-password");
   await loginForm(page).evaluate(form => { form.requestSubmit(); form.requestSubmit(); });
-  await loginForm(page).getByRole("alert").filter({ hasText: "Usuário ou senha inválidos" }).waitFor();
+  await loginForm(page).getByRole("alert").filter({ hasText: "Identificação ou senha inválida" }).waitFor();
   assert.equal(attempts, 1);
   assert.equal(await secret(page).inputValue(), "");
   await loginForm(page).getByRole("status").filter({ hasText: "mesma instância" }).waitFor();
@@ -112,10 +112,10 @@ try {
   assert.equal(await people(page).locator("#gpNew").isVisible(), false);
   assert.equal(await people(page).getByRole("tab", { name: /^Pessoas/ }).isVisible(), false);
   assert.equal(await page.getByRole("link", { name: "Visão Geral", exact: true }).isVisible(), false);
-  assert.equal((await people(page).locator(".gp-chip").textContent()).trim(), "Administrador");
+  assert.equal((await people(page).locator(".gp-chip").textContent()).trim(), "Superadmin");
   assert.equal(await people(page).getByText("Superadmin · nível 1", { exact: true }).isVisible(), false);
   assert.deepEqual(accountRequests, []);
-  pass("INVITATION_ONLY_ADMIN_LOADS_ALLOWED_MODULE_WITHOUT_ACCOUNT_READ");
+  pass("TEAM_ONLY_SUPERADMIN_LOADS_ALLOWED_MODULE_WITHOUT_ACCOUNT_READ");
 
   const { promise: held, resolve: signalHeld } = Promise.withResolvers();
   const { promise: release, resolve: releaseHeld } = Promise.withResolvers();
@@ -173,13 +173,15 @@ try {
   await username(page).waitFor();
   ctx.tick();
   await login(page, analyst.login.split("@")[0]);
-  await enterInternal(page);
-  await page.getByRole("link", { name: "Acompanhamento Empresarial 360°", exact: true }).waitFor();
+  await page.waitForURL("**/pages/portal-empresa.html");
+  await page.getByRole("button", { name: "Ambiente interno", exact: true }).click();
+  await page.getByRole("heading", { name: "Acesso sem módulos disponíveis", exact: true }).waitFor();
   for (const title of ["Agenda e Documentos", "Central de Análise", "Gestão de Pessoas", "Ranking Geral · Diagnóstico 360", "Relatórios"]) {
     assert.equal(await page.getByRole("link", { name: title, exact: true }).isVisible(), false, title);
   }
   assert.deepEqual((await session(page)).capabilities.map(c => c.action), ["startup.read"]);
-  assert.match(await page.locator("#adtis-live-status").innerText(), / · Analista$/);
+  assert.equal(await page.evaluate(() => window.ADTIS_BRIDGE_STATUS), "restricted");
+  assert.ok((await session(page)).assignments.some(grant => grant.role === "ANALISTA"));
   await page.screenshot({ path: artifactPath("analista-acesso-limitado.png") });
   pass("STARTUP_ONLY_ANALYST_HAS_CORRECT_ROLE_AND_NO_UNGRANTED_MODULES");
   await captureBrowser("analista");
