@@ -219,7 +219,7 @@ export function Painel(props: PainelProps) {
       <div className="shell">
         {erro && <p role="alert" className="alerta-topo">{erro}</p>}
         {prototipo.incluir && <div role="status" className="aviso-topo">Modo demonstrativo: os dados de protótipo incluídos não representam a operação real.</div>}
-        {!prototipo.incluir && snap?.counts.real_events === 0 && <div role="status" className="aviso-topo neutro">Nenhum dado real capturado neste ambiente. Métricas sem observação aparecem como indisponíveis.</div>}
+        {!prototipo.incluir && snap?.counts?.real_events === 0 && <div role="status" className="aviso-topo neutro">Nenhum dado real capturado neste ambiente. Métricas sem observação aparecem como indisponíveis.</div>}
 
         <section className="hero">
           <div>
@@ -227,20 +227,20 @@ export function Painel(props: PainelProps) {
             <h1>Central de inteligência analítica</h1>
             <p>ADTIS Principal, Sistema Filho, Portal Empresa e Console V4 — telemetria real recebida pelo servidor.</p>
             <div className="chips">
-              <span>{snap ? `${snap.system_summary.length} sistemas com dados` : '4 sistemas monitorados'}</span>
+              <span>{snap ? `${snap.system_summary?.length ?? 0} sistemas com dados` : '4 sistemas monitorados'}</span>
               <span>16 seções</span>
               <span>{snap ? (snap.has_prototype_data && prototipo.incluir ? 'Inclui protótipo' : 'Dados reais') : 'Aguardando snapshot'}</span>
             </div>
           </div>
           <div className="stats">
-            <div className="stat"><p>Sessões ativas</p><strong>{num(snap?.kpis.sessions_active)}</strong><em>{snap ? `${num(snap.kpis.online_users)} usuários online` : '—'}</em></div>
-            <div className="stat"><p>Req / min</p><strong>{num(snap?.kpis.requests_per_minute)}</strong><em>{snap?.kpis.service_availability_percent != null ? `disponibilidade ${dec(snap.kpis.service_availability_percent, 2)}%` : 'disponibilidade não medida'}</em></div>
-            <div className="stat"><p>Eventos / min</p><strong>{num(snap?.kpis.events_per_minute)}</strong>{snap ? variacao(snap.kpi_deltas.events_percent, 'vs. período anterior') : <em>—</em>}</div>
+            <div className="stat"><p>Sessões ativas</p><strong>{num(snap?.kpis?.sessions_active)}</strong><em>{snap ? `${num(snap?.kpis?.online_users)} usuários online` : '—'}</em></div>
+            <div className="stat"><p>Req / min</p><strong>{num(snap?.kpis?.requests_per_minute)}</strong><em>{snap?.kpis?.service_availability_percent != null ? `disponibilidade ${dec(snap.kpis.service_availability_percent, 2)}%` : 'disponibilidade não medida'}</em></div>
+            <div className="stat"><p>Eventos / min</p><strong>{num(snap?.kpis?.events_per_minute)}</strong>{snap?.kpi_deltas ? variacao(snap.kpi_deltas.events_percent, 'vs. período anterior') : <em>—</em>}</div>
           </div>
         </section>
 
         <div className="controls">
-          <span className="origem">Origem dos dados: reais <b>{num(snap?.counts.real_events ?? 0)}</b> · protótipo <b>{num(snap?.counts.prototype_events ?? 0)}</b></span>
+          <span className="origem">Origem dos dados: reais <b>{num(snap?.counts?.real_events ?? 0)}</b> · protótipo <b>{num(snap?.counts?.prototype_events ?? 0)}</b></span>
           <div className="end">
             <label><input type="checkbox" checked={prototipo.incluir} onChange={(e) => prototipo.aoIncluir(e.target.checked)} />Exibir dados de protótipo</label>
             <button type="button" onClick={prototipo.aoGerar}>Gerar carga protótipo</button>

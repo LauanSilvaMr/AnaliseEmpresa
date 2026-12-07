@@ -64,7 +64,7 @@ function EvolutionChart({ ev, comparar }: { ev: Evolucao; comparar: boolean }) {
           </p>
         </div>
       </div>
-      <div role="group" aria-label="Como ler o gráfico" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(210px,1fr))', gap: 10 }}>
+      <div role="group" aria-label="Como ler o gráfico" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(210px,100%),1fr))', gap: 10 }}>
         <Legenda
           icone={<svg width="34" height="10"><path d="M2 5H32" stroke="#7fd4bd" strokeWidth="4" strokeLinecap="round" /></svg>}
           titulo="Linha verde: média"
@@ -463,8 +463,8 @@ export function EcosystemAnalysis(p: EcosystemAnalysisProps) {
           </h2>
           <p className="sub">Período e comparação atuam no gráfico de evolução. Passe o mouse sobre ele para ver cada mês.</p>
         </div>
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-          <div role="group" aria-label="Período" style={{ display: 'flex', background: '#e6eeea', borderRadius: 12, padding: 4, gap: 4 }}>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', maxWidth: '100%' }}>
+          <div role="group" aria-label="Período" style={{ display: 'flex', flexWrap: 'wrap', maxWidth: '100%', background: '#e6eeea', borderRadius: 12, padding: 4, gap: 4 }}>
             {periodos.map((o) => {
               const on = p.periodo === o.k;
               return (
@@ -489,12 +489,12 @@ export function EcosystemAnalysis(p: EcosystemAnalysisProps) {
               );
             })}
           </div>
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600, background: '#fff', border: '1px solid #e1eae6', borderRadius: 12, padding: '12px 14px', cursor: 'pointer' }}>
-            <input type="checkbox" checked={p.comparar} onChange={p.alternarComparar} style={{ accentColor: '#14574b', width: 16, height: 16, margin: 0 }} />
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600, background: '#fff', border: '1px solid #e1eae6', borderRadius: 12, padding: '12px 14px', cursor: 'pointer', maxWidth: '100%', boxSizing: 'border-box' }}>
+            <input type="checkbox" checked={p.comparar} onChange={p.alternarComparar} style={{ accentColor: '#14574b', width: 16, height: 16, margin: 0, flexShrink: 0 }} />
             Comparar com período anterior
           </label>
           {p.demo && (
-            <button type="button" onClick={p.redefinir} style={{ fontSize: 13, fontWeight: 700, background: '#fff', color: '#0d2925', border: '1px solid #e1eae6', borderRadius: 12, padding: '12px 16px' }}>
+            <button type="button" onClick={p.redefinir} style={{ fontSize: 13, fontWeight: 700, background: '#fff', color: '#0d2925', border: '1px solid #e1eae6', borderRadius: 12, padding: '12px 16px', maxWidth: '100%', boxSizing: 'border-box' }}>
               Redefinir demonstração
             </button>
           )}
@@ -502,7 +502,7 @@ export function EcosystemAnalysis(p: EcosystemAnalysisProps) {
       </div>
 
       <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'flex-start' }}>
-        <section className="card" style={{ flex: '2.4 1 640px' }} aria-label="Gráficos do ecossistema">
+        <section className="card" style={{ flex: '2.4 1 min(640px, 100%)', minWidth: 0, maxWidth: '100%', boxSizing: 'border-box' }} aria-label="Gráficos do ecossistema">
           {ABAS.map((a) => (
             <input
               key={a.id}

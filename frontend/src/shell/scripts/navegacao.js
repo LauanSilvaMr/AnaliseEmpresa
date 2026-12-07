@@ -3,7 +3,11 @@ import {DASHBOARDS,GROUPS,getDashboard,resolveDashboardRoute,moduleFrameUrl,dash
 let authorizedViews=[];
 let currentView=null;
 function route(){return resolveDashboardRoute(location.hash||location.pathname+location.search);}
-function routePanel(id){const d=getDashboard(id);return d?.protected?d.hash.slice(1):'institutional-module-view';}
+function useV3Portfolio(id){return id==='acompanhamento'&&window.adtisPortfolioV3?.isEnabled();}
+function routePanel(id){
+ if(useV3Portfolio(id))return 'acompanhamento-empresarial';
+ const d=getDashboard(id);return d?.protected?d.hash.slice(1):'institutional-module-view';
+}
 function clearModule(){document.getElementById('adtis-module-frame')?.remove();}
 function routeNotice(message){
  const panel=document.getElementById('institutional-module-view');if(!panel)return;
@@ -20,7 +24,7 @@ function telemetry(eventName,id,props={}){
 function mostrar(id,updateUrl=false){
  const d=getDashboard(id), selection=route();
  const waiting=Array.isArray(authorizedViews)&&authorizedViews.length===0;
- for(const name of new Set([...DASHBOARDS.filter(d=>d.protected).map(d=>d.hash.slice(1)),'institutional-module-view'])){
+ for(const name of new Set([...DASHBOARDS.filter(d=>d.protected).map(d=>d.hash.slice(1)),'acompanhamento-empresarial','institutional-module-view'])){
   const panel=document.getElementById(name);if(panel)panel.hidden=true;
  }
  if(waiting){clearModule();return;}
@@ -31,8 +35,19 @@ function mostrar(id,updateUrl=false){
   routeNotice('Acesso negado. Sua conta não possui permissão para este módulo.');return;
  }
  const options=selection?.id===id?selection:{};
+ const v3Portfolio=useV3Portfolio(id);
  const panel=document.getElementById(routePanel(id));if(panel)panel.hidden=false;
- if(d.protected)clearModule();
+ if(d.protected||v3Portfolio){
+  clearModule();
+  if(v3Portfolio){
+   const frame=document.getElementById('adtis-acompanhamento-frame');
+   const target=window.adtisPortfolioV3?.targetUrl?.();
+   if(frame){
+    frame.setAttribute('loading','eager');
+    if(target&&!(frame.getAttribute('src')||'').startsWith(target))frame.setAttribute('src',target);
+   }
+  }
+ }
  else{
   const src=moduleFrameUrl(id,options);
   let frame=document.getElementById('adtis-module-frame');

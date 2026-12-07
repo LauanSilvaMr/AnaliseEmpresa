@@ -145,7 +145,7 @@ export function StageFunnel({ funil }: { funil: ReturnType<typeof modeloFunil> }
 export function TrailHeatmap({ mapa }: { mapa: ReturnType<typeof modeloMapaFaixas> }) {
   const celula = { borderRadius: 10, padding: '13px 0' };
   return (
-    <section className="card" aria-labelledby="heat" style={{ flex: '1 1 340px' }}>
+    <section className="card" aria-labelledby="heat" style={{ flex: '1 1 min(340px, 100%)', minWidth: 0, maxWidth: '100%', boxSizing: 'border-box' }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
         <h2 id="heat" className="h2">
           Trilha por faixa de índice
@@ -155,10 +155,11 @@ export function TrailHeatmap({ mapa }: { mapa: ReturnType<typeof modeloMapaFaixa
       {mapa.linhas.length === 0 ? (
         <Vazio texto="Nenhuma trilha publicada ainda." />
       ) : (
+        <div style={{ overflowX: 'auto', maxWidth: '100%' }}>
         <div
           role="table"
           aria-labelledby="heat"
-          style={{ display: 'grid', gridTemplateColumns: '96px repeat(4,1fr) 34px', gap: 6, alignItems: 'center', fontSize: 12, fontWeight: 600, color: '#4a625d', textAlign: 'center' }}
+          style={{ display: 'grid', gridTemplateColumns: '96px repeat(4,1fr) 34px', gap: 6, alignItems: 'center', fontSize: 12, fontWeight: 600, color: '#4a625d', textAlign: 'center', minWidth: 260 }}
         >
           <span />
           {FAIXAS_INDICE.map((f) => (
@@ -198,6 +199,7 @@ export function TrailHeatmap({ mapa }: { mapa: ReturnType<typeof modeloMapaFaixa
             </b>
           </div>
         </div>
+        </div>
       )}
       <Leitura texto={mapa.leitura} />
     </section>
@@ -208,7 +210,7 @@ export function TrailHeatmap({ mapa }: { mapa: ReturnType<typeof modeloMapaFaixa
 
 export function RecentActivity({ atividades }: { atividades: ReturnType<typeof modeloAtividades> }) {
   return (
-    <section className="card" aria-labelledby="atividade" style={{ flex: '1.3 1 420px' }}>
+    <section className="card" aria-labelledby="atividade" style={{ flex: '1.3 1 min(420px, 100%)', minWidth: 0, maxWidth: '100%', boxSizing: 'border-box' }}>
       <div className="hd" style={{ alignItems: 'center' }}>
         <h2 id="atividade" className="h2">
           Atividade recente

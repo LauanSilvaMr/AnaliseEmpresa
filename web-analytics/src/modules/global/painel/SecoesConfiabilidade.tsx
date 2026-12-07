@@ -26,7 +26,7 @@ export function S08Apis({ c }: { c: ContextoPainel }) {
   const totalHttp = somar(http, (h) => h.valor);
   return (
     <Secao id="s08" numero="08" area="reliability" titulo="Saúde de APIs e endpoints" descricao="Percentis de latência, respostas HTTP e matriz de serviços." natureza={{ texto: 'Medido' }} paineis={4}
-      stats={[{ rotulo: 'Req / min', valor: num(snap.kpis.requests_per_minute), nota: 'todos os serviços' }, { rotulo: 'Serviços online', valor: `${servicos.filter((s) => s.status === 'operacional').length} / ${servicos.length}`, nota: 'última verificação' }, { rotulo: 'Respostas 5xx', valor: num(http[3].valor), nota: totalHttp ? pct(parte(http[3].valor, totalHttp), 1) + ' das respostas' : 'sem requisições' }]}>
+      stats={[{ rotulo: 'Req / min', valor: num(snap?.kpis?.requests_per_minute), nota: 'todos os serviços' }, { rotulo: 'Serviços online', valor: `${servicos.filter((s) => s.status === 'operacional').length} / ${servicos.length}`, nota: 'última verificação' }, { rotulo: 'Respostas 5xx', valor: num(http[3].valor), nota: totalHttp ? pct(parte(http[3].valor, totalHttp), 1) + ' das respostas' : 'sem requisições' }]}>
       <div className="row">
         <Cartao titulo="Latência p95 por serviço" sub="ms" col={6} tipo="chart">
           <GraficoColunas rotulos={comP95.map((s) => s.name)} valores={comP95.map((s) => Math.round(s.p95_ms ?? 0))} cores={CORES} unidade=" ms" aria="Latência p95 por serviço" />
@@ -82,7 +82,7 @@ export function S09Infra({ c }: { c: ContextoPainel }) {
         <Kpi rotulo="CPU Node.js" valor={inf?.host_cpu_percent == null ? '—' : pct(inf.host_cpu_percent)} nota={inf?.host_cpu_percent == null ? 'Sem medição' : 'Processo'} cor="#14574b" />
         <Kpi rotulo="Memória" valor={`${num(inf?.host_memory_rss_mb)} MB`} nota="RSS do processo" cor="#2f9b83" />
         <Kpi rotulo="PostgreSQL" valor={estadoTexto(inf?.postgres_status ?? '—')} nota={inf?.postgres_slow_queries != null ? `${inf.postgres_slow_queries} consultas lentas` : 'Consultas lentas sem medição'} cor="#387fbe" />
-        <Kpi rotulo="Fila / DLQ" valor={`${num(inf?.bullmq_pending)} / ${num(inf?.bullmq_dlq ?? snap.counts.dlq_events)}`} nota={`Redis: ${estadoTexto(inf?.redis_status ?? '—')}`} cor="#8170ba" />
+        <Kpi rotulo="Fila / DLQ" valor={`${num(inf?.bullmq_pending)} / ${num(inf?.bullmq_dlq ?? snap?.counts?.dlq_events)}`} nota={`Redis: ${estadoTexto(inf?.redis_status ?? '—')}`} cor="#8170ba" />
       </div>
       <div className="row">
         <Cartao titulo="Consumo de CPU por serviço" sub="%" col={5}>
@@ -113,10 +113,10 @@ export function S09Infra({ c }: { c: ContextoPainel }) {
       </div>
       {so && (
         <div className="session-summary">
-          <Estat rotulo="Rejeição na ingestão" valor={pct(so.rejection_rate_percent, 1)} nota={`${num(snap.counts.rejected_events)} eventos rejeitados`} cor="#c64e50" />
+          <Estat rotulo="Rejeição na ingestão" valor={pct(so.rejection_rate_percent, 1)} nota={`${num(snap?.counts?.rejected_events)} eventos rejeitados`} cor="#c64e50" />
           <Estat rotulo="Buffer de eventos" valor={`${num(so.buffer_events_count)} / ${num(so.buffer_capacity)}`} nota="Ocupação atual" cor="#387fbe" />
           <Estat rotulo="Agregação média" valor={so.avg_aggregation_ms == null ? '—' : `${num(Math.round(so.avg_aggregation_ms))} ms`} nota="Por snapshot" cor="#2f9b83" />
-          <Estat rotulo="Atraso de ingestão" valor={`${num(snap.counts.ingestion_lag_ms)} ms`} nota="Último evento recebido" cor="#8170ba" />
+          <Estat rotulo="Atraso de ingestão" valor={`${num(snap?.counts?.ingestion_lag_ms)} ms`} nota="Último evento recebido" cor="#8170ba" />
         </div>
       )}
     </Secao>
@@ -172,8 +172,8 @@ export function S11Logs({ c }: { c: ContextoPainel }) {
   const [nota, setNota] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const q = busca.trim().toLowerCase();
-  const eventos = (snap.recent_events ?? []).filter((e) => !q || [e.event_name, e.trace_id, e.page_id, e.service].join(' ').toLowerCase().includes(q));
-  const auditoria = (snap.audit_logs ?? []).filter((a) => !q || [a.action, a.trace_id, a.resource, a.sanitized_detail, a.actor_email].join(' ').toLowerCase().includes(q));
+  const eventos = (snap?.recent_events ?? []).filter((e) => !q || [e.event_name, e.trace_id, e.page_id, e.service].join(' ').toLowerCase().includes(q));
+  const auditoria = (snap?.audit_logs ?? []).filter((a) => !q || [a.action, a.trace_id, a.resource, a.sanitized_detail, a.actor_email].join(' ').toLowerCase().includes(q));
   const enviar = () => {
     const t = nota.trim();
     if (!t) return;
@@ -183,7 +183,7 @@ export function S11Logs({ c }: { c: ContextoPainel }) {
   };
   return (
     <Secao id="s11" numero="11" area="reliability" titulo="Logs globais e auditoria" descricao="Eventos sanitizados, auditoria e canal operacional em tempo real." natureza={{ texto: 'Medido' }} paineis={1} meia
-      stats={[{ rotulo: 'Eventos recentes', valor: num(snap.recent_events?.length), nota: `${num(snap.counts.real_events)} reais no período` }, { rotulo: 'Registros de auditoria', valor: num(snap.audit_logs?.length), nota: 'mais recentes' }, { rotulo: 'Mensagens ao vivo', valor: num(c.feedWs.length), nota: 'WebSocket' }]}>
+      stats={[{ rotulo: 'Eventos recentes', valor: num(snap?.recent_events?.length), nota: `${num(snap?.counts?.real_events)} reais no período` }, { rotulo: 'Registros de auditoria', valor: num(snap?.audit_logs?.length), nota: 'mais recentes' }, { rotulo: 'Mensagens ao vivo', valor: num(c.feedWs.length), nota: 'WebSocket' }]}>
       <div className="row">
         <Cartao titulo="Timeline de eventos" col={12} tipo="table">
           <div className="formrow">

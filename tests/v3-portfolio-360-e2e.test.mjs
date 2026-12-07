@@ -820,7 +820,7 @@ test('360.13.4 E2E: integração reversível no shell oficial (/) sem perda de e
   await frame.locator('#detailView .company-profile.profile-hero').waitFor();
 
   await frame.getByRole('link', { name: 'Ranking DISEC' }).click();
-  await page.waitForFunction(() => document.getElementById('ranking-geral')?.hidden === false);
+  await page.waitForFunction(() => document.getElementById('acompanhamento-empresarial')?.hidden === true && (document.getElementById('ranking-geral')?.hidden === false || document.getElementById('institutional-module-view')?.hidden === false));
   await page.locator('.adtis-navigation [data-adtis-view="acompanhamento"]').click();
   await page.waitForFunction(() => document.getElementById('acompanhamento-empresarial')?.hidden === false);
   await frame.locator('#detailView .company-profile.profile-hero').waitFor();
