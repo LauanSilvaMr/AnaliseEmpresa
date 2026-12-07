@@ -262,35 +262,37 @@ test('listagem de contas segue nextCursor sem perder registros',async()=>{
 
 const identityNow=Date.parse('2026-11-23T12:00:00Z');
 const parent={id:'parent',role:'SUPERADMIN',context:'INTERNAL',startupId:null,expiresAt:'2027-11-23T12:00:00Z',actions:['startup.read','evaluation.read','enterprise.profile.read','superadmin.manage']};
-const identityInput={fullName:'Pessoa Teste',login:'pessoa@example.invalid',role:'ANALISTA',actions:['startup.read'],startupId:'',expiresAt:'2027-01-01T12:00:00Z',invitationHours:24,teamId:'',reason:'Atendimento institucional'};
-test('convite real usa somente permissões explícitas e exige aprovação administrativa',()=>{
+const identityInput={fullName:'Pessoa Teste',login:'pessoa@example.invalid',role:'SUPERADMIN',startupId:'',expiresAt:'2027-01-01T12:00:00Z',invitationHours:24,teamId:'',reason:'Atendimento institucional'};
+test('adicionar pessoa cria somente Superadmin, com as permissões de quem convida e aprovação administrativa',()=>{
  const {api}=bridge();
  assert.equal(typeof api.identityPayload,'function');
  const body=api.identityPayload(identityInput,{assignments:[parent]},identityNow,'invite');
+ assert.equal(body.role,'SUPERADMIN');
  assert.equal(body.parentId,'parent');
  assert.equal(body.activationPolicy,'ADMIN_APPROVAL');
  assert.equal(body.context,'INTERNAL');
  assert.equal(body.startupId,null);
- assert.deepEqual(JSON.parse(JSON.stringify(body.actions)),['startup.read']);
+ assert.deepEqual(JSON.parse(JSON.stringify(body.actions)),parent.actions);
  assert.equal(body.invitationExpiresAt,'2026-11-24T12:00:00.000Z');
  assert.equal(body.login,'pessoa@example.invalid');
+ assert.equal(body.supervisorGrantId,undefined);
 });
-test('convites e concessões rejeitam ações inventadas, acesso elevado e escopos incompatíveis',()=>{
+test('os perfis antigos não podem mais ser concedidos nem convidados',()=>{
  const {api}=bridge();
- assert.equal(typeof api.identityPayload,'function');
- for(const changes of [{actions:['dashboard.read']},{actions:['superadmin.manage']},{actions:['enterprise.profile.read']},{actions:['evaluation.approve']},{expiresAt:'2028-01-01T00:00:00Z'},{role:'GESTOR_STARTUP',actions:['enterprise.profile.read']}]) {
-  assert.throws(()=>api.identityPayload({...identityInput,...changes},{assignments:[parent]},identityNow,'invite'));
+ for(const role of ['ANALISTA','ADMIN_DELEGADO','GESTOR_STARTUP','COLABORADOR']){
+  assert.throws(()=>api.identityPayload({...identityInput,role},{assignments:[parent]},identityNow,'invite'),/Superadmin/);
+  assert.throws(()=>api.identityPayload({...identityInput,role,userId:'user-1'},{assignments:[parent]},identityNow,'grant'),/Superadmin/);
  }
+ assert.throws(()=>api.identityPayload({...identityInput,expiresAt:'2028-01-01T00:00:00Z'},{assignments:[parent]},identityNow,'invite'));
  assert.throws(()=>api.identityPayload(identityInput,{assignments:[]},identityNow,'invite'));
+ assert.throws(()=>api.identityPayload(identityInput,{assignments:[{...parent,role:'ADMIN_DELEGADO'}]},identityNow,'invite'));
 });
-test('concessão empresarial exige empresa vinculada e ação do contexto correto',()=>{
+test('conceder acesso a uma conta existente também é só Superadmin',()=>{
  const {api}=bridge();
- assert.equal(typeof api.identityPayload,'function');
- const body=api.identityPayload({...identityInput,userId:'user-1',role:'GESTOR_STARTUP',startupId:'11111111-1111-4111-8111-111111111111',actions:['enterprise.profile.read']},{assignments:[parent]},identityNow,'grant');
+ const body=api.identityPayload({...identityInput,userId:'user-1'},{assignments:[parent]},identityNow,'grant');
  assert.equal(body.userId,'user-1');
- assert.equal(body.context,'ENTERPRISE');
- assert.equal(body.startupId,'11111111-1111-4111-8111-111111111111');
- assert.deepEqual(JSON.parse(JSON.stringify(body.actions)),['enterprise.profile.read']);
+ assert.equal(body.role,'SUPERADMIN');
+ assert.equal(body.context,'INTERNAL');
 });
 test('equipes utilizam operações de criação, atualização e vínculo sem exclusão física',()=>{
  const {api}=bridge();

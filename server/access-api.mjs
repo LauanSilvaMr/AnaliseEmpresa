@@ -12,6 +12,7 @@ import {
   activationPhraseVerifier,
 } from "./delivery-secrets.mjs";
 import { insist } from "./domain.mjs";
+import { GRANTABLE_ROLES } from "../shared/permissions.mjs";
 import { normalizeRegistrationEmail } from "../shared/institutional-identity.mjs";
 const permissionCatalog = JSON.parse(
   readFileSync(new URL("../shared/permissions.json", import.meta.url), "utf8"),
@@ -82,29 +83,15 @@ export async function issueInvitation(actor, b, requestId) {
       ? b.fullName.trim()
       : normalizedLogin;
 
-  const allowedInviteRoles = new Set([
-    "ADMIN_DELEGADO",
-    "ANALISTA",
-    "GESTOR_STARTUP",
-    "COLABORADOR",
-  ]);
-  const role = typeof b.role === "string" ? b.role.trim() : "";
+  // Único perfil do sistema: Superadmin (GRANTABLE_ROLES). Os demais perfis só existem no histórico.
+  const role = typeof b.role === "string" && b.role.trim() ? b.role.trim() : "SUPERADMIN";
   insist(
-    role !== "SUPERADMIN",
-    403,
-    "USE_EXPLICIT_SUPERADMIN_GRANT_AFTER_ACCEPTANCE",
-    "Concessão de Super Administrador exige fluxo específico após ativação.",
-  );
-  insist(
-    allowedInviteRoles.has(role),
+    GRANTABLE_ROLES.includes(role),
     422,
     "INVALID_ROLE",
-    "Selecione um perfil válido para o convite.",
+    "Somente o perfil Superadmin pode ser concedido.",
   );
-  const expectedContext =
-    role === "GESTOR_STARTUP" || role === "COLABORADOR"
-      ? "ENTERPRISE"
-      : "INTERNAL";
+  const expectedContext = "INTERNAL";
   const context =
     typeof b.context === "string" && b.context.trim()
       ? b.context.trim()
@@ -115,35 +102,19 @@ export async function issueInvitation(actor, b, requestId) {
     "INVALID_CONTEXT",
     "O contexto selecionado não corresponde ao perfil informado.",
   );
-  const actions = Array.isArray(b.actions)
-    ? [...new Set(b.actions.map((a) => String(a || "").trim()).filter(Boolean))]
-    : [];
-  insist(
-    actions.length > 0 && actions.length <= 80,
-    422,
-    "INVALID_CAPABILITY",
-    "Informe ao menos uma capacidade válida para o convite.",
-  );
+  // As capacidades do Superadmin convidado são as do Superadmin que convida (definidas na transação).
+  let actions = [];
   const uuidPattern = /^[a-f0-9-]{36}$/i;
   const startupId =
     typeof b.startupId === "string" && b.startupId.trim()
       ? b.startupId.trim().toLowerCase()
       : null;
-  if (context === "ENTERPRISE") {
-    insist(
-      Boolean(startupId && uuidPattern.test(startupId)),
-      422,
-      "STARTUP_REQUIRED",
-      "Selecione a empresa associada para convites do Portal Empresa.",
-    );
-  } else if (startupId !== null) {
-    insist(
-      uuidPattern.test(startupId),
-      422,
-      "INVALID_STARTUP_ID",
-      "Identificador de empresa inválido.",
-    );
-  }
+  insist(
+    startupId === null,
+    422,
+    "INVALID_STARTUP_ID",
+    "O Superadmin tem escopo global; não informe empresa.",
+  );
   const explicitParentId =
     b.parentId !== undefined && b.parentId !== null && String(b.parentId).trim() !== ""
       ? String(b.parentId).trim().toLowerCase()
@@ -161,10 +132,10 @@ export async function issueInvitation(actor, b, requestId) {
       ? b.supervisorGrantId.trim().toLowerCase()
       : null;
   insist(
-    supervisorGrantId === null || (uuidPattern.test(supervisorGrantId) && context === "INTERNAL"),
+    supervisorGrantId === null,
     422,
     "INVALID_SUPERVISOR",
-    "Selecione um admin delegado válido como supervisor.",
+    "Não há supervisor: o sistema tem somente o perfil Superadmin.",
   );
 
   const deliveryKey = key();
@@ -230,19 +201,6 @@ export async function issueInvitation(actor, b, requestId) {
         );
       }
 
-      for (const act of actions) {
-        const meta = permissionCatalogMap.get(act);
-        insist(
-          meta &&
-            meta.delegable === true &&
-            meta.context === context &&
-            !(meta.scope === "GLOBAL" && startupId !== null),
-          403,
-          "INVALID_CAPABILITY",
-          `Capacidade não delegável ou incompatível com o contexto/escopo: ${act}.`,
-        );
-      }
-
       const snapRes = await c.query("SELECT identity.snapshot() data");
       const isSuperadmin =
         Array.isArray(snapRes.rows[0]?.data?.capabilities) &&
@@ -276,24 +234,14 @@ export async function issueInvitation(actor, b, requestId) {
           return expScore(b.expiresAt) - expScore(a.expiresAt);
         });
 
-      const eligibleParents = grants.filter((g) => {
-        if (g.role === "COLABORADOR") return false;
-        if (g.role === "GESTOR_STARTUP" && role !== "COLABORADOR") return false;
-        if (g.context !== context && g.role !== "SUPERADMIN") return false;
-        if (g.startupId && (!startupId || String(g.startupId).toLowerCase() !== startupId)) {
-          return false;
-        }
-        const grantedActions = Array.isArray(g.actions) ? g.actions : [];
-        return actions.every((act) => grantedActions.includes(act));
-      });
-
-      // Supervisor: admin delegado indicado pelo Superadmin. Fica no modelo do convite; no reenvio o pai
-      // gravado é a concessão do próprio supervisor, que volta a ser tratada como supervisor.
-      const supervisor = supervisorGrantId;
-      const parentLookup = supervisor && explicitParentId === supervisor ? null : explicitParentId;
-      const resolvedParent = parentLookup
-        ? eligibleParents.find((g) => String(g.id).toLowerCase() === parentLookup)
+      // A concessão parental é sempre o Superadmin global de quem convida; o convidado recebe as mesmas capacidades.
+      const eligibleParents = grants.filter(
+        (g) => g.role === "SUPERADMIN" && g.context === "INTERNAL" && !g.startupId,
+      );
+      const resolvedParent = explicitParentId
+        ? eligibleParents.find((g) => String(g.id).toLowerCase() === explicitParentId)
         : eligibleParents[0];
+      actions = Array.isArray(resolvedParent?.actions) ? [...resolvedParent.actions] : [];
 
       insist(
         resolvedParent?.id,
@@ -322,7 +270,6 @@ export async function issueInvitation(actor, b, requestId) {
           administrativeNotes: b.administrativeNotes || "",
           verificationResends: resendCount,
           requiresActivationPhrase: phraseRequired,
-          ...(supervisor ? { supervisorGrantId: supervisor } : {}),
         },
         resolvedParent.id,
         requestId,
@@ -351,14 +298,6 @@ export async function issueInvitation(actor, b, requestId) {
           "SELECT identity.attach_activation_phrase($1,$2,$3,$4)",
           [secret.digest, phraseVerifier, phraseExpiry.toISOString(), requestId]
         );
-      }
-      // Por último: a partir daqui o convite passa a ter o supervisor como emissor (db/093).
-      if (supervisor) {
-        await c.query("SELECT identity.assign_invitation_supervisor($1,$2,$3)", [
-          secret.digest,
-          supervisor,
-          requestId,
-        ]);
       }
     },
     { authorizationWrite: true },

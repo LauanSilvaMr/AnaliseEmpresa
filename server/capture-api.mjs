@@ -9,7 +9,6 @@ import {
 } from "./repository.mjs";
 import { startInstitutionalRegistration } from "./access-api.mjs";
 import { validateAnswers } from "../shared/questionnaire.mjs";
-import { roleActions } from "../shared/permissions.mjs";
 import { insist, DomainError } from "./domain.mjs";
 import { createStartup } from "./startup-service.mjs";
 export async function handlePublicCapture({
@@ -205,30 +204,13 @@ export async function handleCapture({
           "SELECT identity.require_permission('captacao.triage',$1)",
           [sid],
         );
-        if (b.grantManager === true) {
-          await c.query("SELECT identity.change_membership($1,$2,true,$3)", [
-            s.author_id,
-            sid,
-            requestId,
-          ]);
-          const parent = (
-            await c.query("SELECT identity.snapshot() s")
-          ).rows[0].s.assignments.find(
-            (g) =>
-              g.role === "SUPERADMIN" ||
-              (g.context === "INTERNAL" && g.actions.includes("role.grant")),
-          );
-          await c.query(
-            "SELECT identity.grant_role($1,'GESTOR_STARTUP',$2,'ENTERPRISE',$3,$4,'infinity',$5)",
-            [
-              s.author_id,
-              roleActions.GESTOR_STARTUP,
-              sid,
-              parent?.id,
-              requestId,
-            ],
-          );
-        }
+        // Não há mais acesso de empresa ao Portal: o único perfil concedível é o Superadmin.
+        insist(
+          b.grantManager !== true,
+          422,
+          "INVALID_ROLE",
+          "O acesso de gestor da empresa não existe mais; somente o perfil Superadmin pode ser concedido.",
+        );
         await c.query("SELECT captacao.finish_admission($1,$2,$3,$4)", [
           s.id,
           sid,

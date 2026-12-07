@@ -22,9 +22,9 @@ function label(message,type='info'){
  if(!root)return;
  let el=document.getElementById('adtis-live-status');
  if(!el){el=document.createElement('div');el.id='adtis-live-status';
- el.style.cssText='position:fixed;right:18px;bottom:18px;z-index:99997;max-width:calc(100% - 36px);box-sizing:border-box;overflow-wrap:anywhere;border:1px solid #cce2d7;border-radius:10px;padding:9px 13px;background:#fff;color:#14574b;font:700 12px system-ui;box-shadow:0 4px 16px #102f2920';
+ el.style.cssText='position:fixed;right:12px;bottom:8px;z-index:99997;max-width:min(420px,calc(100% - 24px));box-sizing:border-box;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid #cce2d7;border-radius:999px;padding:4px 10px;background:rgba(255,255,255,.94);backdrop-filter:blur(6px);color:#14574b;font:600 11px/1.3 "Plus Jakarta Sans",system-ui;box-shadow:0 2px 10px rgba(16,47,41,.10);pointer-events:none';
  document.body.append(el);}
- el.textContent=message;el.style.color=type==='error'?'#9a2e2e':'#14574b';
+ el.textContent=message;el.title=message;el.style.color=type==='error'?'#9a2e2e':'#14574b';
 }
 // Browser tabs select an opaque session slot; the server still enforces HttpOnly cookies.
 const accountTabKey='adtis-account-tab-v1';
@@ -424,7 +424,6 @@ function showRegistrationNextSteps(created,draft){
  region.className='card';
  region.innerHTML='<h2 class="h2">Empresa cadastrada</h2><p class="sub">'+esc(draft.nome)+'</p>'+
   '<div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px">'+
-  (can('invitation.create')?'<button class="adtis-wizard-btn soft" type="button" data-next="invite">Convidar representante</button>':'')+
   (can('document.request')&&can('document.read')?'<button class="adtis-wizard-btn soft" type="button" data-next="document">Solicitar documento</button>':'')+
   (can('role.grant')?'<button class="adtis-wizard-btn soft" type="button" data-next="assign">Atribuir analista</button>':'')+
   '<a class="adtis-wizard-btn" href="/#dash-geral?empresa='+encodeURIComponent(startupId)+'" style="text-decoration:none">Abrir no Dash Geral</a>'+
@@ -433,7 +432,6 @@ function showRegistrationNextSteps(created,draft){
  region.onclick=event=>{
   const action=event.target.closest('button[data-next]')?.dataset.next;
   if(action==='close'){region.hidden=true;region.replaceChildren();return;}
-  if(action==='invite'&&can('invitation.create'))identityForm(null,{startupId,name:draft.nome,contact:draft.contato,email:draft.email});
   if(action==='document'&&can('document.request')&&can('document.read'))openAnalysisRecordAction(analysis,'documentRequest');
   if(action==='assign'&&can('role.grant'))analysisAssign({realId:startupId,analysisId:analysis.id,revision:analysis.revision,n:draft.nome,assignedTo:session.actor?.id});
  };
@@ -486,6 +484,7 @@ function analysisProjection(s,i){
  const assignedTo=s.assignedTo||null;
  return {id:i,realId:s.id,analysisId:s.analysisId||null,analysisState,assignedTo,revision:s.revision,
   publicationStatus:s.publicationStatus||'NOT_PUBLISHED',currentEvaluationId:s.currentEvaluationId||null,
+  documentType:s.documentType||null,intakeOrigin:s.intakeOrigin||null,
   n:s.name,s:s.sector||'Não informado',k:progress,o:assignedTo?'u:'+assignedTo:'',ownerName:s.assignedName||(s.responsibleId===assignedTo?s.responsible:null)||assignedTo||'',evaluationLabel:s.evaluationLabel||'',nextAction:s.nextAction||'',
   desde:stageTiming(s).desde,dt:date(s.date)||date(s.created_at)||'',f:[progress>0?1:0,progress>1?1:0,progress>2?1:0],
   lib:analysisState==='EM_AUDITORIA'||analysisState==='EM_REVISAO'||analysisState==='CONCLUIDA',nota:score,
@@ -824,12 +823,14 @@ function applyRanking(companies,rows){
  if(typeof refreshRankingFilters==='function')refreshRankingFilters();
  if(typeof buildKpis==='function')buildKpis();
  if(typeof renderCharts==='function')renderCharts();
+ const allCountEl=document.getElementById('allCount');if(allCountEl)allCountEl.textContent=String(demoCompanies.length);
+ const pendingCountEl=document.getElementById('pendingCount');if(pendingCountEl)pendingCountEl.textContent=String(typeof allPending==='function'?allPending().length:demoCompanies.reduce((n,c)=>n+(c.pendingCount||0),0));
  if(typeof switchTab==='function')switchTab(state.tab);
 }
 
-const identityCatalog=[["startup.read","INTERNAL","STARTUP",false],["startup.create","INTERNAL","STARTUP",false],["evaluation.create","INTERNAL","STARTUP",false],["evaluation.read","INTERNAL","STARTUP",false],["evaluation.triage","INTERNAL","STARTUP",false],["evaluation.edit","INTERNAL","STARTUP",false],["evaluation.flag","INTERNAL","STARTUP",false],["evaluation.comment","INTERNAL","STARTUP",false],["evaluation.disec.edit","INTERNAL","STARTUP",false],["evaluation.submit_review","INTERNAL","STARTUP",false],["evaluation.review","INTERNAL","STARTUP",false],["evaluation.reopen","INTERNAL","STARTUP",false],["ranking.read","INTERNAL","STARTUP",false],["reports.read","INTERNAL","STARTUP",false],["retention.read","INTERNAL","STARTUP",false],["retention.archive","INTERNAL","STARTUP",false],["retention.delete","INTERNAL","STARTUP",false],["retention.restore","INTERNAL","STARTUP",false],["workflow.read","INTERNAL","STARTUP",false],["workflow.manage","INTERNAL","STARTUP",false],["document.read","INTERNAL","STARTUP",false],["document.request","INTERNAL","STARTUP",false],["document.review","INTERNAL","STARTUP",false],["startup.analysis.create","INTERNAL","GLOBAL",false],["registry.lookup","INTERNAL","STARTUP",false],["criteria.read","INTERNAL","STARTUP",false],["methodology.read","INTERNAL","STARTUP",false],["methodology.simulate","INTERNAL","GLOBAL",false],["evaluation.approve","INTERNAL","STARTUP",true],["retention.purge","INTERNAL","STARTUP",true],["criteria.manage","INTERNAL","GLOBAL",true],["methodology.manage","INTERNAL","GLOBAL",true],["audit.export","INTERNAL","GLOBAL",true],["audit.read","INTERNAL","GLOBAL",false],["environment.read","INTERNAL","GLOBAL",false],["account.read","INTERNAL","GLOBAL",false],["team.manage","INTERNAL","GLOBAL",false],["account.status","INTERNAL","STARTUP",true],["account.sessions.revoke","INTERNAL","STARTUP",true],["invitation.create","INTERNAL","STARTUP",true],["invitation.resend","INTERNAL","STARTUP",true],["invitation.revoke","INTERNAL","STARTUP",true],["role.grant","INTERNAL","STARTUP",true],["role.revoke","INTERNAL","STARTUP",true],["membership.manage","INTERNAL","STARTUP",true],["enterprise.profile.read","ENTERPRISE","STARTUP",false],["enterprise.profile.write","ENTERPRISE","STARTUP",false],["enterprise.document.read","ENTERPRISE","STARTUP",false],["enterprise.document.write","ENTERPRISE","STARTUP",false],["enterprise.workflow.read","ENTERPRISE","STARTUP",false],["enterprise.workflow.write","ENTERPRISE","STARTUP",false],["enterprise.results.read","ENTERPRISE","STARTUP",false],["enterprise.collaborator.manage","ENTERPRISE","STARTUP",true],["evaluation.publish","INTERNAL","STARTUP",true],["enterprise.evaluation.request","ENTERPRISE","STARTUP",false],["enterprise.meeting.schedule","ENTERPRISE","STARTUP",false],["startup.profile.write","INTERNAL","STARTUP",false],["enterprise.fields.read","ENTERPRISE","STARTUP",false],["enterprise.fields.write","ENTERPRISE","STARTUP",false],["account.recovery.request","INTERNAL","GLOBAL",true]];
-const identityRoles={ANALISTA:'Analista Geral',ADMIN_DELEGADO:'Administrador',GESTOR_STARTUP:'Usuário Empresa/Startup',COLABORADOR:'Usuário Empresa/Startup'};
-const enterpriseRelationships={GESTOR_STARTUP:'Representante',COLABORADOR:'Colaborador'};
+// Único perfil concedível (shared/permissions.mjs GRANTABLE_ROLES). Os nomes antigos servem só para exibir o histórico.
+const identityRoles={SUPERADMIN:'Superadmin'};
+const identityRoleNames={ANALISTA:'Analista Geral',ADMIN_DELEGADO:'Administrador',GESTOR_STARTUP:'Usuário Empresa/Startup',COLABORADOR:'Usuário Empresa/Startup'};
 const identityUuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const identityEnd=v=>v==='infinity'?Infinity:Date.parse(v);
 let identityCompanies=[],identityInvitations=[],identityInvitationAccess=false,peopleInitialized=false;
@@ -857,23 +858,14 @@ async function loadAccounts(){
  return {items};
 }
 function identityPayload(input,snapshot,now=Date.now(),mode='invite'){
- const role=input.role;
- if(!Object.hasOwn(identityRoles,role))throw Error('Selecione um perfil autorizado.');
- const context=['GESTOR_STARTUP','COLABORADOR'].includes(role)?'ENTERPRISE':'INTERNAL',startupId=input.startupId||null;
- if((context==='ENTERPRISE'&&!startupId)||(startupId&&!identityUuid.test(startupId)))throw Error('Selecione a empresa do escopo.');
- const actions=[...new Set(list(input.actions))];
- if(!actions.length)throw Error('Selecione pelo menos uma permissão.');
- for(const action of actions){
-  const p=identityCatalog.find(x=>x[0]===action);
-  if(!p||p[1]!==context||(p[2]==='GLOBAL'&&startupId))throw Error('Permissão incompatível com o contexto: '+action);
- }
+ // Só existe o perfil Superadmin: escopo global interno e as mesmas capacidades do Superadmin que concede.
+ const role='SUPERADMIN',context='INTERNAL',startupId=null;
+ if(input.role&&input.role!==role)throw Error('Somente o perfil Superadmin pode ser concedido.');
  const expiry=Date.parse(input.expiresAt);
  if(!Number.isFinite(expiry)||expiry<=now)throw Error('Informe uma validade futura para o acesso.');
- const parents=list(snapshot?.assignments).filter(a=>a.id&&a.role!=='COLABORADOR'&&
- (a.context===context||a.role==='SUPERADMIN')&&(!a.startupId||a.startupId===startupId)&&
- (a.role!=='GESTOR_STARTUP'||role==='COLABORADOR')&&identityEnd(a.expiresAt)>=expiry&&actions.every(x=>list(a.actions).includes(x)));
- if(!parents.length)throw Error('Nenhuma concessão vigente autoriza estas permissões e este prazo.');
- const parent=parents.find(a=>a.startupId===startupId)||parents[0];
+ const parent=list(snapshot?.assignments).find(a=>a.id&&a.role==='SUPERADMIN'&&a.context==='INTERNAL'&&!a.startupId&&!a.revokedAt&&identityEnd(a.expiresAt)>=expiry);
+ if(!parent)throw Error('Somente um Superadmin com acesso vigente até essa data pode conceder o perfil Superadmin.');
+ const actions=[...list(parent.actions)];
  const payload={role,actions,context,startupId,parentId:parent.id,expiresAt:new Date(expiry).toISOString()};
  if(mode==='grant'){
   if(!input.userId||input.userId==='lsnADMIN')throw Error('Selecione uma conta administrável.');
@@ -890,11 +882,6 @@ function identityPayload(input,snapshot,now=Date.now(),mode='invite'){
  const teamId=input.teamId||null;
  if(teamId&&!identityUuid.test(teamId))throw Error('Equipe inválida.');
  const result={...payload,login,fullName,teamId,activationPolicy:'ADMIN_APPROVAL',administrativeNotes:reason,additionalVerification:input.additionalVerification===true,invitationExpiresAt:new Date(inviteEnd).toISOString()};
- if(input.supervisorGrantId){
-  // Supervisor: admin delegado que passa a responder pela conta (só o Superadmin adiciona pessoas).
-  if(context!=='INTERNAL'||!identityUuid.test(input.supervisorGrantId))throw Error('Selecione um admin delegado válido como supervisor.');
-  result.supervisorGrantId=input.supervisorGrantId;
- }
  if(input.phrase||input.confirmation){
   if(String(input.phrase).trim().length<16||String(input.phrase).length>256||input.phrase!==input.confirmation)throw Error('Confira a palavra-chave e sua confirmação.');
   Object.assign(result,{requiresActivationPhrase:true,activationPhrase:input.phrase,activationPhraseConfirmation:input.confirmation,activationPhraseExpiresAt:result.invitationExpiresAt});
@@ -934,48 +921,31 @@ function identityDialog(title,html,onSubmit,caption='Confirmar no servidor',refr
  };
  dlg.showModal();return dlg;
 }
-function identityForm(person,company){
+function identityForm(person){
  const invite=!person;
  if(!session)return;
  if(person?.id==='lsnADMIN'){toast('A conta original do Superadmin é protegida.');return;}
- const draft=company?{nome:company.contact,email:company.email}:invite&&typeof data==='function'?data():{};
- const roleMap={analista:'ANALISTA',admin:'ADMIN_DELEGADO',gestor:'GESTOR_STARTUP',colaborador:'COLABORADOR'};
- const role=company?'GESTOR_STARTUP':roleMap[draft.perfil]||'ANALISTA';
+ const draft=invite&&typeof data==='function'?data():{};
  const team=typeof TEAMS!=='undefined'?TEAMS.find(t=>t.name===draft.equipe&&t.active):null;
- // Admins delegados ativos que podem supervisionar a pessoa adicionada (db/093).
- const supervisors=invite&&!company?list(typeof USERS!=='undefined'?USERS:[]).filter(u=>u.status==='Ativo').flatMap(u=>list(u.assignments)
-  .filter(a=>a.role==='ADMIN_DELEGADO'&&a.context==='INTERNAL'&&!a.revokedAt&&identityUuid.test(String(a.id||''))&&list(a.actions).includes('invitation.create'))
-  .map(a=>[a.id,u.name+(u.email?' · '+u.email:'')])):[];
- const info='<p style="color:#4a625d;margin:0">Selecione as permissões oficiais. As escolhas demonstrativas anteriores não serão convertidas automaticamente. '+(invite?'A conta exige aprovação administrativa após a verificação. MFA por aplicativo e inatividade não são configurados por este formulário.':'Esta operação acrescenta uma atribuição; não revoga as anteriores.')+'</p>';
+ // O sistema tem um único perfil: Superadmin (acesso total, escopo global interno).
+ const info='<p style="color:#4a625d;margin:0">O único perfil do sistema é o <strong>Superadmin</strong>: acesso total à equipe interna, com as mesmas permissões de quem concede. '+(invite?'A conta exige aprovação administrativa após a verificação. MFA por aplicativo e inatividade não são configurados por este formulário.':'Esta operação acrescenta o perfil Superadmin; não revoga as concessões anteriores.')+'</p>';
  const html=info+(invite?identityField('Nome completo',identityInput('fullName',draft.nome||''))+identityField('E-mail',identityInput('login',draft.email||'','email')):'<p>Conta: <strong>'+esc(person.name)+'</strong></p>')+
- identityField('Perfil e vínculo',identitySelect('role',Object.entries(identityRoles).filter(([v])=>!company||Object.hasOwn(enterpriseRelationships,v)).map(([v,l])=>identityOption(v,enterpriseRelationships[v]?l+' · '+enterpriseRelationships[v]:l,v===role)).join('')))+
- (company?'<p>Empresa: <strong>'+esc(company.name)+'</strong></p>'+identityInput('startupId',company.startupId,'hidden'):identityField('Empresa do escopo',identitySelect('startupId',identityOption('','ADTIS — contexto interno global')+identityCompanies.map(c=>identityOption(c.id,c.name)).join(''))))+
+ identityField('Perfil',identitySelect('role',identityOption('SUPERADMIN','Superadmin',true)))+
  identityField('Validade do acesso',identityInput('expiresAt',draft.fim||'','date'))+
- '<fieldset style="border:1px solid #e1eae6;padding:12px;border-radius:9px"><legend>Permissões oficiais delegáveis</legend><div data-identity-rights style="max-height:210px;overflow:auto;display:grid;gap:6px"></div></fieldset>'+
  (invite?identityField('Equipe',identitySelect('teamId',identityOption('','Sem equipe')+list(typeof TEAMS!=='undefined'?TEAMS:[]).filter(t=>t.active).map(t=>identityOption(t.id,t.name,t.id===team?.id)).join('')))+
- (company?'':identityField('Supervisor (admin delegado)',identitySelect('supervisorGrantId',identityOption('','Somente o Superadmin')+supervisors.map(([id,l])=>identityOption(id,l)).join(''))))+
- identityField(company?'Validade do convite':'Validade do link de ativação',identitySelect('invitationHours',[[24,'24 horas'],[48,'48 horas'],[72,'3 dias'],[168,'7 dias'],[336,'14 dias']].map(([h,l])=>identityOption(h,l,h===24)).join('')))+
+ identityField('Validade do link de ativação',identitySelect('invitationHours',[[24,'24 horas'],[48,'48 horas'],[72,'3 dias'],[168,'7 dias'],[336,'14 dias']].map(([h,l])=>identityOption(h,l,h===24)).join('')))+
  identityField('Justificativa administrativa',identityInput('reason',draft.motivo||''))+
  '<details><summary>Palavra-chave adicional (opcional)</summary>'+identityField('Palavra-chave',identityInput('phrase','','password',false))+identityField('Confirmação',identityInput('confirmation','','password',false))+'</details>':'')+identityPassword();
- const dlg=identityDialog(company?'Convidar representante da empresa':invite?'Adicionar pessoa':'Conceder permissões reais',html,async values=>{
-  const args=Object.fromEntries(values.entries());args.actions=values.getAll('actions');
+ identityDialog(invite?'Adicionar pessoa':'Conceder perfil Superadmin',html,async values=>{
+  const args=Object.fromEntries(values.entries());
   args.expiresAt=args.expiresAt?args.expiresAt+'T23:59:59-03:00':'';
   args.userId=person?.id;
   const body=identityPayload(args,session,Date.now(),invite?'invite':'grant');
   await identityReauth(args.password);
   const result=await request(invite?'/api/identity/invitations':'/api/identity/grants',{method:'POST',body});
   if(invite&&result.queued!==true)throw Error('O servidor não confirmou o enfileiramento.');
-  const message=invite?(company?'Convite registrado na fila. A entrega depende do serviço de e-mail.':'Pessoa adicionada. O link de ativação foi enfileirado; a entrega depende do serviço de e-mail.'):'Concessão registrada no servidor.';
-  if(company)label(message);else toast(message);
- },invite?(company?'Enviar convite':'Adicionar pessoa'):'Conceder acesso');
- const form=dlg.querySelector('form'),rights=form.querySelector('[data-identity-rights]');
- function draw(){
-  const context=['GESTOR_STARTUP','COLABORADOR'].includes(form.elements.role.value)?'ENTERPRISE':'INTERNAL',sid=form.elements.startupId.value||null;
-  const eligible=identityCatalog.filter(p=>p[1]===context&&(!sid||p[2]!=='GLOBAL')&&list(session.assignments).some(a=>
-    (a.context===context||a.role==='SUPERADMIN')&&(!a.startupId||a.startupId===sid)&&a.role!=='COLABORADOR'&&list(a.actions).includes(p[0])));
-  rights.innerHTML=eligible.map(p=>'<label style="display:flex;align-items:center;gap:7px"><input type="checkbox" name="actions" value="'+esc(p[0])+'"> <span>'+esc(p[0])+(p[3]?' · sensível':'')+'</span></label>').join('')||'<span>Nenhuma permissão disponível neste contexto.</span>';
- }
- form.elements.role.onchange=draw;form.elements.startupId.onchange=draw;draw();
+  toast(invite?'Pessoa adicionada como Superadmin. O link de ativação foi enfileirado; a entrega depende do serviço de e-mail.':'Perfil Superadmin concedido no servidor.');
+ },invite?'Adicionar pessoa':'Conceder acesso');
 }
 function grantManager(person){
  if(!person?._real)return;
@@ -983,7 +953,7 @@ function grantManager(person){
  const rows=list(person.assignments);
  const html='<p>Conta: <strong>'+esc(person.name)+'</strong>. Atribuições registradas, inclusive históricas. O servidor determina a efetividade.</p>'+
  rows.map(a=>'<div style="border:1px solid #e1eae6;border-radius:8px;padding:9px"><strong>'+esc(a.role)+'</strong> · '+esc(a.context)+'<p style="margin:6px 0;overflow-wrap:anywhere">'+esc(list(a.actions).join(', '))+'</p><small>'+esc(a.revokedAt?'Revogada':identityEnd(a.expiresAt)<=Date.now()?'Expirada':'Registrada')+' · '+esc(a.expiresAt||'Sem prazo')+'</small></div>').join('')+
- identityField('Operação',identitySelect('operation',identityOption('grant','Adicionar nova concessão')+rows.filter(a=>!a.revokedAt&&a.role!=='SUPERADMIN').map(a=>identityOption(a.id,'Revogar '+a.role+' · '+a.id)).join('')))+identityPassword();
+ identityField('Operação',identitySelect('operation',identityOption('grant','Conceder perfil Superadmin')+rows.filter(a=>!a.revokedAt&&a.role!=='SUPERADMIN').map(a=>identityOption(a.id,'Revogar '+a.role+' · '+a.id)).join('')))+identityPassword();
  identityDialog('Gerenciar permissões reais',html,async values=>{
   const op=values.get('operation');
   if(op==='grant'){setTimeout(()=>identityForm(person),100);return false;}
@@ -1129,6 +1099,15 @@ function preparePeopleLive(s,role,{accounts,registrations,teams,audit}){
  const refreshHost=document.querySelector('#pageRequests .n-hero-panel .n-actions');
  if(refreshHost&&!document.getElementById('adtis-refresh-registrations')){const button=sessionButton('Atualizar solicitações',()=>start(true));button.id='adtis-refresh-registrations';button.className='btn';refreshHost.prepend(button);}
  if(typeof syncTeamChoices==='function')syncTeamChoices();
+ // Só existe o perfil Superadmin: os perfis sugeridos do protótipo (Analista, Administrador, Gestor, Colaborador) saem da tela.
+ for(const id of ['role','pgRole']){
+  const field=document.getElementById(id);
+  if(field){field.innerHTML='<option value="SUPERADMIN">Superadmin</option>';field.value='SUPERADMIN';field.disabled=true;}
+ }
+ const roleHint=document.querySelector('label[for=role]')?.parentElement?.querySelector('.hint');if(roleHint)roleHint.textContent='Toda pessoa adicionada entra como Superadmin.';
+ const presets=document.querySelector('#pageCreate .presets');if(presets){presets.hidden=true;presets.inert=true;}
+ const presetDesc=document.getElementById('presetDesc');if(presetDesc)presetDesc.textContent='Superadmin: único perfil disponível. As permissões são as mesmas de quem concede o acesso.';
+ const pgTemplate=document.getElementById('pgTemplate');if(pgTemplate){pgTemplate.hidden=true;pgTemplate.inert=true;}
  const b=document.getElementById('makeInvite');if(b)b.textContent='Adicionar pessoa';
  const note=document.querySelector('#pageCreate .summary .smallnote');if(note)note.textContent='Ao adicionar, você revisa as permissões oficiais e confirma com a sua senha. A pessoa recebe um link de ativação e cria a própria senha.';
  const hero=document.querySelector('#pagePeople .n-actions');
@@ -1142,7 +1121,7 @@ function preparePeopleLive(s,role,{accounts,registrations,teams,audit}){
 function applyPeople(accounts,registrations,teams,audit){
  if(typeof USERS==='undefined')return;
  USERS.splice(0,USERS.length,...list(accounts?.items).map(a=>({
-  id:a.id,name:a.name||'Sem nome',email:a.login||'',role:identityRoles[a.role]||(a.role==='SUPERADMIN'?'Super Administrador':a.role||'Usuário'),
+  id:a.id,name:a.name||'Sem nome',email:a.login||'',role:a.role==='SUPERADMIN'?'Super Administrador':identityRoleNames[a.role]||a.role||'Usuário',
   team:list(a.teams).map(t=>t.name).join(', ')||'Sem equipe',
   org:list(a.assignments).some(x=>x.context==='ENTERPRISE')?'Empresa vinculada':'ADTIS',status:a.activationPending?'Pendente':a.state==='ACTIVE'&&a.active===true?'Ativo':a.state==='SUSPENDED'?'Suspenso':a.state==='DISABLED'?'Revogado':'Pendente',
   expires:date(a.accessExpiresAt)||'Sem prazo',expiryAt:a.accessExpiresAt||null,rights:a.activationPending||a.state!=='ACTIVE'||a.active!==true?0:list(a.assignments).length,

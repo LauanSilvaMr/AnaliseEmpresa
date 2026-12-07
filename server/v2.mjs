@@ -21,6 +21,7 @@ import {
   version,
 } from "./repository.mjs";
 import { insist, DomainError } from "./domain.mjs";
+import { GRANTABLE_ROLES } from "../shared/permissions.mjs";
 import {
   validateAnswers,
 } from "../shared/questionnaire.mjs";
@@ -205,6 +206,12 @@ export async function handleV2({
           "reason",
           "endNow",
         ]);
+        insist(
+          GRANTABLE_ROLES.includes(b.role),
+          422,
+          "INVALID_ROLE",
+          "Somente o perfil Superadmin pode ser concedido.",
+        );
         const r = await c.query(
           "SELECT identity.grant_role($1,$2,$3,$4,$5,$6,$7,$8) id",
           [

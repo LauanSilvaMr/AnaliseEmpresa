@@ -10,6 +10,11 @@ export const roles = Object.freeze({
   GESTOR_STARTUP: "USUARIO",
   COLABORADOR: "USUARIO",
 });
+/**
+ * Perfis que ainda podem ser concedidos: somente o Superadmin. ADMIN_DELEGADO, ANALISTA, GESTOR_STARTUP e
+ * COLABORADOR continuam abaixo apenas para ler concessões históricas; nenhuma rota cria esses perfis.
+ */
+export const GRANTABLE_ROLES = Object.freeze(["SUPERADMIN"]);
 export const roleActions = Object.freeze({
   SUPERADMIN: Object.keys(permissions),
   ADMIN_DELEGADO: [],
