@@ -19,6 +19,28 @@ Para criar uma **instalação local nova**, `npm run db:up` prepara o PostgreSQL
 
 Com o catálogo completo aplicado (085 nesta revisão) e o provedor configurado — os recibos Resend foram introduzidos na 062 —, `npm run start:with-email` inicia a aplicação e o worker juntos em homologação local. Em **Administração Avançada → APIs e integrações**, consulte o status de entrega e gerencie BrasilAPI, ViaCEP e Data Stone. [Configuração de e-mail](docs/BACKEND-EMAIL.md)
 
+## Comandos do servidor e autoverificação
+
+Execute na raiz do projeto:
+
+| Ação | Comando |
+| --- | --- |
+| Ligar ou reiniciar os serviços locais | `npm run reload` |
+| Recompilar e reiniciar | `npm run reload:build` |
+| Desligar | `npm run reload:stop` |
+| Consultar serviços | `npm run reload:status` |
+| Diagnóstico rápido | `npm run server:check` |
+| Diagnóstico funcional local | `npm run server:check:full` |
+| Diagnóstico com integrações descartáveis | `npm run server:check:complete` |
+| Listar verificações sem executar | `npm run server:check -- --complete --list` |
+| Ajuda | `npm run server:check -- --help` |
+
+O diagnóstico apresenta `[OK]`, `[AVISO]`, `[FALHOU]` e `[NÃO VERIFICADO]`, continua após falhas e salva logs sanitizados e `report.json` em `.local/diagnostics/`, com acesso restrito ao usuário. Código de saída: **0** aprovado no escopo executado; **1** falhas; **2** avisos ou cobertura incompleta; **130** interrompido. Testes ignorados geram aviso, não aprovação integral.
+
+O modo rápido consulta os serviços, o banco, a configuração/contrato de e-mail e a integridade do frontend. O funcional acrescenta tipagem, suíte padrão, sessões persistentes, testes de navegador de empresas/ranking/acompanhamento, Python DISEC/Sistema Filho, Go e build. O completo acrescenta os scripts `*:isolated` cadastrados no `package.json`, sem repetir aliases, e o navegador do Sistema Filho. Confira o plano com `--list`. O completo pode demorar bastante e exige Docker, imagens PostgreSQL, Playwright/Chromium, Python 3 e Go conforme cada suíte.
+
+O script não aplica migrações, não reinicia serviços e não executa seed. O build atualiza artefatos locais. As integrações usam os bancos descartáveis dos runners existentes. Nenhum modo comprova recebimento de e-mail externo ou saúde de produção. A configuração ativa é verificada sem corrigir automaticamente problemas encontrados.
+
 ## Homologar manualmente
 
 Siga o roteiro da preparação do ambiente até a reavaliação e a conferência após reinício. Use uma cópia do registro por rodada para anotar resultados, evidências e correções. [Roteiro manual](docs/HOMOLOGACAO-MANUAL.md) · [Registro editável](docs/REGISTRO-HOMOLOGACAO-MANUAL.csv)
