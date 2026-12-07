@@ -75,6 +75,29 @@ test("persistent sessions: hash only, restart, expiration, revocation and author
     auth.identity({ headers: { cookie: "adtis_demo=forged" } }),
   );
 });
+test("original administrator login tolerates case and spaces without bypassing credentials or throttling", async () => {
+  const password = randomBytes(24).toString("hex");
+  const password_hash = await hashPassword(password);
+  const calls = [];
+  let blocked = false;
+  const query = async (sql, args) => {
+    if (sql.includes("auth_login_gate")) { calls.push(args[0]); return { rows: [{ allowed: !blocked }] }; }
+    if (sql.includes("auth_credential")) { calls.push(args[0]); return { rows: args[0] === "lsnADMIN" ? [{ id: "lsnADMIN", name: "Admin", role: "ADMIN", password_hash, mfa_required: true }] : [] }; }
+    if (sql.includes("auth_record_login_result")) { calls.push(args[0]); return { rows: [{ allowed: true }] }; }
+    if (sql.includes("auth_create_session")) return { rows: [{ created: true }] };
+    throw Error("Unexpected query");
+  };
+  const auth = createAuth(query, { unified: true });
+  const req = { headers: {} };
+  const result = await auth.login({ username: "  LSNADMIN ", password }, req);
+  assert.equal(result.actor.id, "lsnADMIN");
+  assert.equal(result.mfaRequired, true);
+  assert.deepEqual(calls, ["lsnADMIN", "lsnADMIN", "lsnADMIN"]);
+  await assert.rejects(auth.login({ username: "lsnadmin", password: "wrong" }, req), e => e.status === 401);
+  blocked = true;
+  await assert.rejects(auth.login({ username: "LsnAdmin", password }, req), e => e.status === 429);
+});
+
 test("Railway forces real auth and secure host cookie even with DEMO_MODE", () => {
   const saved = { ...process.env };
   try {
