@@ -1,7 +1,7 @@
 SET search_path=pg_catalog;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA adtis,identity,captacao,workflow FROM PUBLIC,app_api,app_auth,app_worker;
 DO $$ DECLARE entry record; BEGIN
- FOR entry IN SELECT p.oid::regprocedure signature FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='adtis' AND p.proname=ANY(ARRAY['actor_id','actor_role','can_edit','startup_in_vault','startup_vault_date','startup_storage_state','startup_identity_reserved','permanently_delete_startup','valid_criteria_items','valid_legal_document']) LOOP EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO app_api',entry.signature); END LOOP;
+ FOR entry IN SELECT p.oid::regprocedure signature FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='adtis' AND p.proname=ANY(ARRAY['actor_id','actor_role','can_edit','startup_in_vault','startup_vault_date','startup_storage_state','startup_identity_reserved','permanently_delete_startup','valid_criteria_items','valid_legal_document','analysis_flow_analysts']) LOOP EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO app_api',entry.signature); END LOOP;
 END $$;
 GRANT USAGE ON SCHEMA adtis TO app_auth;
 GRANT USAGE ON SCHEMA identity TO app_auth;

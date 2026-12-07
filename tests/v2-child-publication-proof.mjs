@@ -61,7 +61,7 @@ try {
  const opportunity='/filho/oportunidades/'+instance+'/'+person;
  let relation=(await req(opportunity,{cookie:admin.cookie,expected:200})).json;
  for(const change of [{state:'TRIAGE',ownerId:'lsnADMIN'},{state:'CONTACT',contactChannel:'EMAIL',interested:true},{state:'ANALYSIS'}]) relation=(await req(opportunity,{cookie:admin.cookie,method:'POST',body:{...change,revision:relation.revision,reason:'Encaminhamento sintético confirmado'},expected:200})).json;
- const body={instanceId:instance,personId:person,revision:relation.revision,reason:'Conversão sintética para avaliação humana',documentType:'CPF',document:'52998224725',name:'Empresa Filho publicada',sector:'Saúde',city:'Fortaleza',contactName:'Responsável sintético',email:'child-proof@example.invalid',stage:'Operação'};
+ const body={instanceId:instance,personId:person,revision:relation.revision,reason:'Conversão sintética para avaliação humana',documentType:'CNPJ',document:'11222333000181',name:'Empresa Filho publicada',sector:'Saúde',city:'Fortaleza',contactName:'Responsável sintético',email:'child-proof@example.invalid',stage:'Operação'};
  const key=randomUUID();
  company=(await req('/filho/convert-to-startup',{cookie:admin.cookie,method:'POST',body,key,expected:201})).json;
  assert.equal((await req('/filho/convert-to-startup',{cookie:admin.cookie,method:'POST',body,key,expected:201})).json.startupId,company.startupId);

@@ -1,0 +1,1008 @@
+/**
+ * Janela N2 · DISEC (reunião): Inicialização, Coleta, Perguntas e Dados.
+ * As Perguntas são os critérios do método DISEC vigente, agrupados pelos pilares; a nota oficial é a do
+ * método (calculateAssessment), salva na avaliação DISEC da análise. Coleta, convidados, horários e notas
+ * dos participantes ficam no registro do fluxo.
+ */
+import { useEffect, useRef, useState, type ReactElement } from 'react';
+import {
+  COLETA,
+  COLETA_MARCAS,
+  coletaCompleta,
+  descontoColeta,
+  duracaoMin,
+  formatarDuracao,
+  mediaParticipantes,
+  minutosDoDia,
+  notaN1,
+  notaParticipante,
+  participantesCompletos,
+  pontosItemColeta,
+  totalColeta,
+  type EstadoColeta,
+} from '../../../../../shared/analysis-flow.mjs';
+import { calculateAssessment, type MetodoDisec, type NotaCriterio, type PayloadDisec } from '../../../../../shared/disec-method.mjs';
+import { rascunhoDisec, salvarDisec, type AvaliacaoDisec } from '../api';
+import { CORES_ESCALA, CORTE, DIMENSOES, PASSOS_CALCULO, PASSOS_N2, ROTULOS_ESCALA, VERTICAIS } from '../config';
+import { composicao, criteriosDe, diaCurto, fm1, horaAgora, iniciais, isoDia, mediaDimensao, mediaGeral, n2Padrao, nomeAnalista, papelRotulo, perguntaCompleta, perguntasRespondidas, pontosDeAtencao } from '../lib';
+import { avisar, concluirN2, exigirAnalista, fecharModal, salvarN2, useCentral } from '../store';
+import type { LinhaFila, N2Registro, PassoN2 } from '../types';
+import { AnRow, Av, Barra, Grp, Insights, Modal, cor } from './Comum';
+
+interface Calculo {
+  estado: 'run' | 'done';
+  k: number;
+  nota: number | null;
+  rota: string;
+  em: string;
+}
+
+const mascaraHora = (v: string) => {
+  const dg = v.replace(/\D/g, '').slice(0, 4);
+  return dg.length > 2 ? `${dg.slice(0, 2)}:${dg.slice(2)}` : dg;
+};
+
+export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
+  const { pessoas, ocupado } = useCentral();
+  const f = l.fluxo;
+  const campos = f.data.dados?.campos ?? {};
+  const reu = f.data.reuniao ?? null;
+  const [n, setN] = useState<N2Registro>(() => ({ ...n2Padrao(), ...(f.data.n2 ?? {}) }));
+  const [vs, setVs] = useState<number>(Math.min(f.data.n2?.passo ?? 0, 3));
+  const [qd, setQd] = useState(0);
+  const [disec, setDisec] = useState<{ av: AvaliacaoDisec; metodo: MetodoDisec } | null>(null);
+  const [notas, setNotas] = useState<NotaCriterio[]>([]);
+  const [erro, setErro] = useState('');
+  const [calc, setCalc] = useState<Calculo | null>(null);
+  const [cfm, setCfm] = useState(false);
+  const [ciente, setCiente] = useState(false);
+  const [obsAbertas, setObsAbertas] = useState<Record<string, boolean>>({});
+  const [entradasNota, setEntradasNota] = useState<Record<string, string>>({});
+  const notasMudaram = useRef(false);
+  const corpo = useRef<HTMLDivElement>(null);
+  const timer = useRef(0);
+
+  useEffect(() => {
+    let vivo = true;
+    rascunhoDisec(l.id)
+      .then(({ avaliacao, metodo }) => {
+        if (!vivo) return;
+        setDisec({ av: avaliacao, metodo });
+        setNotas(metodo.criteria.map((c) => avaliacao.payload.scores.find((s) => s.id === c.id) ?? { id: c.id, value: null, justification: '', evidence: '' }));
+      })
+      .catch((e: Error) => vivo && setErro(e.message));
+    return () => {
+      vivo = false;
+      window.clearInterval(timer.current);
+    };
+    // Só na montagem: a janela é montada com key = id da análise.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const metodo = disec?.metodo ?? null;
+  const v1 = campos.vert1 || n.vertical || '';
+  const v2 = campos.vert2 || '';
+  const mudar = (p: Partial<N2Registro>) => {
+    setN((x) => ({ ...x, ...p }));
+    setCalc(null);
+  };
+  const mudarNota = (id: string, p: Partial<NotaCriterio>) => {
+    notasMudaram.current = true;
+    setNotas((ns) => ns.map((s) => (s.id === id ? { ...s, ...p } : s)));
+    setCalc(null);
+  };
+
+  const payload = (): PayloadDisec => {
+    const base = disec?.av.payload;
+    return {
+      scores: notas,
+      primaryVertical: v1,
+      secondaryVerticals: v2 && v2 !== v1 ? [v2] : [],
+      verticalReason: n.enquadramento.trim(),
+      interviewDate: reu?.data ?? isoDia(new Date()),
+      participants: n.convidados.map((id) => nomeAnalista(pessoas, id)).join(', '),
+      strengths: base?.strengths ?? '',
+      limitations: base?.limitations ?? '',
+      ...(base?.evidenceValidations ? { evidenceValidations: base.evidenceValidations } : {}),
+    };
+  };
+
+  /** Grava o registro da reunião e, se mudaram, as notas das perguntas (rascunho DISEC). */
+  const gravar = async (passo: PassoN2): Promise<boolean> => {
+    const r = await salvarN2(l, { ...n, passo }, true);
+    if (!r) return false;
+    if (disec && notasMudaram.current && !disec.av.completed_at) {
+      try {
+        const av = await salvarDisec(l.id, disec.av, payload(), false);
+        setDisec({ av, metodo: disec.metodo });
+        notasMudaram.current = false;
+      } catch (e) {
+        avisar((e as Error).message);
+        return false;
+      }
+    }
+    return true;
+  };
+
+  /* --------------------------------------------------------- regras */
+  const okInicio = n.convidados.length > 0 && !!n.inicio && n.time.trim().length >= 2 && !!v1 && n.enquadramento.trim().length > 0;
+  const okColeta = coletaCompleta(n.coleta);
+  const okPerguntas = !!metodo && metodo.criteria.every((c) => perguntaCompleta(notas.find((s) => s.id === c.id)));
+  const passoOk = [okInicio, okColeta, okPerguntas, okInicio && okColeta && okPerguntas];
+  const genOk = passoOk[3] && participantesCompletos(n);
+  const jok = n.justificativa.trim().length >= 20;
+  const finOk = genOk && f.analysts.length > 0 && jok;
+  const ultimo = vs === 3;
+
+  const continuar = async () => {
+    if (!passoOk[vs]) return;
+    const passo = Math.max(n.passo, vs + 1) as PassoN2;
+    if (!(await gravar(passo))) return;
+    setN((x) => ({ ...x, passo }));
+    setVs(vs + 1);
+    avisar(`${l.e.n}: N2 em ${PASSOS_N2[passo].toLowerCase()}`);
+    corpo.current?.scrollTo(0, 0);
+  };
+  const fechar = async () => {
+    await gravar(n.passo);
+    fecharModal();
+  };
+
+  const calcular = () => {
+    if (!metodo) return;
+    const r = calculateAssessment(payload(), metodo);
+    if (!r.complete) {
+      avisar(`Faltam dados na avaliação DISEC: ${[...r.requiredPending, ...r.missingContext].join(', ')}`);
+      return;
+    }
+    setCalc({ estado: 'run', k: 0, nota: null, rota: '', em: '' });
+    let k = 0;
+    window.clearInterval(timer.current);
+    timer.current = window.setInterval(() => {
+      k++;
+      if (k >= PASSOS_CALCULO.length) {
+        window.clearInterval(timer.current);
+        setCalc({ estado: 'done', k, nota: r.final, rota: r.status, em: horaAgora() });
+        avisar(`${l.e.n}: nota de maturidade final calculada · ${fm1(r.final)}`);
+        return;
+      }
+      setCalc((c) => (c ? { ...c, k } : c));
+    }, 420);
+  };
+
+  const abrirConfirmacao = () => {
+    if (exigirAnalista(l)) return;
+    if (!finOk) return;
+    if (!calc || calc.estado !== 'done') calcularSilencioso();
+    setCiente(false);
+    setCfm(true);
+  };
+  const calcularSilencioso = () => {
+    if (!metodo) return;
+    const r = calculateAssessment(payload(), metodo);
+    if (r.complete) setCalc({ estado: 'done', k: PASSOS_CALCULO.length, nota: r.final, rota: r.status, em: horaAgora() });
+  };
+  const confirmar = async () => {
+    if (!ciente || !disec) return;
+    const final = { ...n, termino: n.termino || horaAgora(), passo: 3 as PassoN2 };
+    setN(final);
+    setCfm(false);
+    await concluirN2(l, final, disec.av, payload());
+  };
+
+  /* ---------------------------------------------------------- telas */
+  const nomeP = (id: string) => nomeAnalista(pessoas, id);
+  const vsum = (c: string, papel: string) => {
+    const v = VERTICAIS.find((x) => x.c === c);
+    if (!v)
+      return (
+        <div className="n2vs none">
+          <span className="n2vb">{papel}</span>
+          <b>Não definida</b>
+        </div>
+      );
+    return (
+      <div className="n2vs" style={cor(v.col)}>
+        <div className="n2vh">
+          <span className="n2vb">{papel}</span>
+          <b>
+            {v.c} · {v.n}
+          </b>
+          <span className="vt">{v.tag}</span>
+        </div>
+        <p className="n2vf">{v.full}</p>
+        <p>
+          <b>Por que esta vertical:</b> {l.e.n} atua em {l.e.s.toLowerCase()} e se enquadra como vertical {papel.toLowerCase()} em {v.n}. {v.mk}
+        </p>
+      </div>
+    );
+  };
+
+  const telaInicio = () => (
+    <>
+      <Grp
+        titulo="Convidados da reunião"
+        sub={
+          <>
+            <b>{n.convidados.length}</b> selecionado{n.convidados.length === 1 ? '' : 's'} pelo superadmin
+          </>
+        }
+      >
+        <div className="n2inv">
+          {pessoas.map((p) => {
+            const on = n.convidados.includes(p.id);
+            return (
+              <button
+                key={p.id}
+                type="button"
+                className={`n2uc ${on ? 'on' : ''}`}
+                onClick={() => {
+                  const conv = on ? n.convidados.filter((x) => x !== p.id) : [...n.convidados, p.id];
+                  const nts = { ...n.notas };
+                  if (on) delete nts[p.id];
+                  mudar({ convidados: conv, notas: nts });
+                }}
+              >
+                <Av nome={p.nome} />
+                <span className="n2un">
+                  <b>{p.nome}</b>
+                  <small>{papelRotulo(p)}</small>
+                </span>
+                <i>{on ? '✓' : '+'}</i>
+              </button>
+            );
+          })}
+        </div>
+        <div className="n2ia">
+          <button type="button" className="btn" onClick={() => mudar({ convidados: pessoas.map((p) => p.id) })}>
+            Selecionar todos
+          </button>
+          <button type="button" className="btn" disabled={!n.convidados.length} onClick={() => mudar({ convidados: [], notas: {} })}>
+            Limpar
+          </button>
+          <span className="n2hint">Só quem for selecionado participa da reunião e dá nota no final. Os convidados entram como analistas da startup.</span>
+        </div>
+      </Grp>
+      <Grp titulo="Verticais da empresa" sub="somente visualização · definidas em Dados">
+        {!campos.vert1 && (
+          <div className="fld2" style={{ marginBottom: 12 }}>
+            <div className="lb">
+              <label>Vertical primária</label>
+              <span className="bd rq">Preencher</span>
+            </div>
+            <select value={n.vertical ?? ''} onChange={(ev) => mudar({ vertical: ev.target.value })} aria-label="Vertical primária">
+              <option value="">Selecione</option>
+              {VERTICAIS.map((v) => (
+                <option key={v.c} value={v.c}>
+                  {v.c} · {v.n}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        <div className="n2vg">
+          {vsum(v1, 'Primária')}
+          {vsum(v2, 'Secundária')}
+        </div>
+        <div className="fld2" style={{ marginTop: 12 }}>
+          <div className="lb">
+            <label>Justificativa do enquadramento</label>
+            <span className={`bd ${n.enquadramento.trim() ? 'op' : 'rq'}`}>{n.enquadramento.trim() ? 'Preenchida' : 'Obrigatória'}</span>
+          </div>
+          <textarea rows={2} placeholder="Por que a startup se enquadra nestas verticais (exigido pela avaliação DISEC)" value={n.enquadramento} onChange={(ev) => mudar({ enquadramento: ev.target.value })} />
+        </div>
+      </Grp>
+      <Grp titulo="Inicialização da reunião" sub={reu ? `agendada para ${diaCurto(reu.data)} às ${reu.hora}` : ''}>
+        <div className="gg c2">
+          <div className="fld2">
+            <div className="lb">
+              <label>Time da reunião</label>
+              <span className="bd rq">Preencher</span>
+            </div>
+            <input placeholder="ex.: DISEC" value={n.time} onChange={(ev) => mudar({ time: ev.target.value })} />
+          </div>
+          <div className="fld2">
+            <div className="lb">
+              <label>Empresa</label>
+              <span className="bd op">Automático</span>
+            </div>
+            <input value={l.e.n} readOnly className="ro" />
+          </div>
+        </div>
+        <div className="lb" style={{ margin: '16px 0 8px' }}>
+          <label style={{ fontSize: 12, fontWeight: 800, letterSpacing: '.4px', textTransform: 'uppercase', color: '#2c4b44' }}>Participantes</label>
+        </div>
+        {n.convidados.length ? (
+          <div className="n2chips">
+            {n.convidados.map((c) => (
+              <span key={c} className="n2chip">
+                <Av nome={nomeP(c)} />
+                {nomeP(c)}
+              </span>
+            ))}
+          </div>
+        ) : (
+          <p className="n2hint" style={{ margin: 0 }}>
+            Selecione os convidados acima para listar os participantes.
+          </p>
+        )}
+        <div className="n2start">
+          {n.inicio ? (
+            <span className="tg okl">Reunião iniciada às {n.inicio}</span>
+          ) : (
+            <button className="btn dk" type="button" onClick={() => mudar({ inicio: horaAgora() })}>
+              Registrar início da reunião
+            </button>
+          )}
+        </div>
+      </Grp>
+    </>
+  );
+
+  const telaColeta = () => {
+    const pts = totalColeta(n.coleta);
+    const conta = (st: EstadoColeta) => COLETA.filter(([k]) => n.coleta[k]?.st === st).length;
+    const pe = COLETA.length - conta('ok') - conta('pa') - conta('no');
+    const mudarItem = (k: string, p: Partial<{ st: EstadoColeta; tags: string[]; obs: string }>) => mudar({ coleta: { ...n.coleta, [k]: { ...(n.coleta[k] ?? {}), ...p } } });
+    return (
+      <>
+        <div className="n2sum">
+          <div className="n2big">
+            <b>{fm1(pts)}</b>
+            <span>/ 100 pts</span>
+          </div>
+          <div className="n2sb">
+            <div className="n2sl">
+              <span>Pontuação da coleta</span>
+              <em>
+                {conta('ok')} coletados · {conta('pa')} parciais · {conta('no')} não apresentados · {pe} pendentes
+              </em>
+            </div>
+            <Barra a={pts} b={100} />
+          </div>
+        </div>
+        <div className="n2cg">
+          {COLETA.map(([k, rot, w]) => {
+            const c = n.coleta[k] ?? {};
+            const g = pontosItemColeta(n.coleta, k, w);
+            const aberta = obsAbertas[k] ?? (!!c.obs || !!(c.tags ?? []).length);
+            const tags = c.tags ?? [];
+            return (
+              <div key={k} className={`n2ci ${c.st ?? ''}`}>
+                <div className="n2ch2">
+                  <b>{rot}</b>
+                  <span className="n2pts">{w} pts</span>
+                </div>
+                <div className="n2seg">
+                  <button type="button" className={c.st === 'ok' ? 'on' : ''} onClick={() => mudarItem(k, { st: 'ok' })}>
+                    Coletado
+                  </button>
+                  <button type="button" className={c.st === 'pa' ? 'on pa' : ''} onClick={() => mudarItem(k, { st: 'pa' })}>
+                    Parcial
+                  </button>
+                  <button type="button" className={c.st === 'no' ? 'on no' : ''} onClick={() => mudarItem(k, { st: 'no' })}>
+                    Não apresentado
+                  </button>
+                </div>
+                <div className="n2cf">
+                  <span className={c.st ? 'got' : ''}>
+                    {c.st ? (
+                      <>
+                        + {fm1(g)} pts{descontoColeta(c) ? <em className="n2dn"> −{descontoColeta(c)}%</em> : null}
+                      </>
+                    ) : (
+                      'pendente'
+                    )}
+                  </span>
+                  <button type="button" className="n2lk" onClick={() => setObsAbertas({ ...obsAbertas, [k]: !aberta })}>
+                    {aberta ? '− ocultar observação' : `+ observação${c.obs ? ' (1)' : ''}${tags.length ? ` · ${tags.length} marc.` : ''}`}
+                  </button>
+                </div>
+                {aberta && (
+                  <>
+                    <div className="n2qk">
+                      {COLETA_MARCAS.map(([t, p]) => (
+                        <button key={t} type="button" className={tags.includes(t) ? 'on' : ''} onClick={() => mudarItem(k, { tags: tags.includes(t) ? tags.filter((x) => x !== t) : [...tags, t] })}>
+                          {t}
+                          {p ? <small> −{p}%</small> : null}
+                        </button>
+                      ))}
+                    </div>
+                    <input placeholder="observação" value={c.obs ?? ''} onChange={(ev) => mudarItem(k, { obs: ev.target.value })} />
+                  </>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <p className="n2hint" style={{ margin: '12px 0 0' }}>
+          Coletado vale todos os pontos do item, parcial vale metade e não apresentado vale 0. Cada marcação de qualidade (ex.: Raso −25%) reduz a pontuação do item.
+        </p>
+      </>
+    );
+  };
+
+  const telaPerguntas = () => {
+    if (!metodo) return <div className="empty">{erro || 'Carregando as perguntas da avaliação DISEC…'}</div>;
+    const tot = metodo.criteria.length;
+    const an = perguntasRespondidas(metodo, notas);
+    const [dk, dl] = DIMENSOES[qd];
+    const qs = criteriosDe(metodo, dk);
+    const da = qs.filter((c) => perguntaCompleta(notas.find((s) => s.id === c.id))).length;
+    const av = mediaDimensao(metodo, notas, dk);
+    const nx = DIMENSOES[qd + 1];
+    return (
+      <>
+        <div className="n2sum">
+          <div className="n2big">
+            <b>{an}</b>
+            <span>de {tot}</span>
+          </div>
+          <div className="n2sb">
+            <div className="n2sl">
+              <span>Perguntas respondidas</span>
+              <em>escala de 0 a 5 · escolha uma nota por pergunta e registre justificativa e evidência</em>
+            </div>
+            <Barra a={an} b={tot} />
+          </div>
+        </div>
+        <div className="n2dt">
+          {DIMENSOES.map(([k, rot], i) => {
+            const q2 = criteriosDe(metodo, k);
+            const a = q2.filter((c) => perguntaCompleta(notas.find((s) => s.id === c.id))).length;
+            const v = mediaDimensao(metodo, notas, k);
+            return (
+              <button key={k} type="button" className={`n2dtb ${i === qd ? 'on' : ''} ${a === q2.length ? 'full' : ''}`} onClick={() => setQd(i)}>
+                <span className="n2dtn">
+                  <b>{rot}</b>
+                  <small>peso {metodo.weights[k]}%</small>
+                </span>
+                <span className="n2dtc">
+                  {a === q2.length ? '✓ ' : ''}
+                  {a}/{q2.length}
+                </span>
+                <Barra a={a} b={q2.length} />
+                <em>{v == null ? 'média —' : `média ${fm1(v)} / 5`}</em>
+              </button>
+            );
+          })}
+        </div>
+        <div className="n2q3">
+          {qs.map((c, i) => {
+            const s = notas.find((x) => x.id === c.id);
+            const v = s?.value ?? null;
+            return (
+              <div key={c.id} className={`n2qc ${perguntaCompleta(s) ? 'ok' : ''}`}>
+                <div className="n2qh">
+                  <span className="n2qn">{i + 1}</span>
+                  <p title={c.guidance}>{c.name}</p>
+                  <span className="n2ql" style={v != null ? cor(CORES_ESCALA[v]) : undefined}>
+                    {v != null ? `${v} · ${ROTULOS_ESCALA[v]}` : 'sem nota'}
+                  </span>
+                </div>
+                <div className="n2sg">
+                  {[0, 1, 2, 3, 4, 5].map((x) => (
+                    <button key={x} type="button" className={v === x ? 'on' : ''} style={cor(CORES_ESCALA[x])} title={metodo.scale.find((e) => e.value === x)?.label} onClick={() => mudarNota(c.id, { value: x })}>
+                      <b>{x}</b>
+                      <small>{ROTULOS_ESCALA[x]}</small>
+                    </button>
+                  ))}
+                </div>
+                <div className="gg c2" style={{ marginTop: 10 }}>
+                  <input aria-label={`Justificativa · ${c.name}`} placeholder="Justificativa da nota (obrigatória)" value={s?.justification ?? ''} onChange={(ev) => mudarNota(c.id, { justification: ev.target.value })} />
+                  <input aria-label={`Evidência · ${c.name}`} placeholder="Evidência apresentada (obrigatória)" value={s?.evidence ?? ''} onChange={(ev) => mudarNota(c.id, { evidence: ev.target.value })} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <div className="n2nd">
+          <span>
+            {dl}: <b>{da}</b> de {qs.length} respondidas{av != null ? ` · média ${fm1(av)} / 5` : ''}
+          </span>
+          {nx ? (
+            <button
+              type="button"
+              className={`btn ${da === qs.length ? 'dk n2go' : ''}`}
+              onClick={() => {
+                setQd(qd + 1);
+                corpo.current?.scrollTo(0, 0);
+              }}
+            >
+              Próxima dimensão: {nx[1]} →
+            </button>
+          ) : (
+            <span className="n2hint">Última dimensão</span>
+          )}
+        </div>
+      </>
+    );
+  };
+
+  const telaDados = () => {
+    const run = calc?.estado === 'run';
+    const has = calc?.estado === 'done' && calc.nota != null;
+    const nota = has ? (calc?.nota ?? null) : null;
+    const ok = nota != null && nota >= CORTE;
+    const a = mediaParticipantes(n);
+    const vals = n.convidados.map((c) => notaParticipante(n, c)).filter((v): v is number => v != null);
+    const mx = vals.length ? Math.max(...vals) : null;
+    const mn = vals.length ? Math.min(...vals) : null;
+    const amp = mx != null && mn != null ? mx - mn : null;
+    const cp = composicao(campos, n, metodo, notas);
+    const media = mediaGeral(cp);
+    const dur = duracaoMin(n.inicio, n.termino);
+    const atr = duracaoMin(reu?.hora, n.inicio);
+    const qa = metodo ? metodo.criteria.map((c) => ({ c, v: notas.find((s) => s.id === c.id)?.value ?? null })).filter((q): q is { c: (typeof q)['c']; v: number } => q.v != null) : [];
+    const fracas = qa.filter((q) => q.v <= 2).sort((x, y) => x.v - y.v);
+    const fortes = qa.filter((q) => q.v >= 4);
+    const cn = { ok: 0, pa: 0, no: 0 };
+    const tg: Record<string, number> = {};
+    for (const [k] of COLETA) {
+      const c = n.coleta[k] ?? {};
+      if (c.st) cn[c.st]++;
+      for (const t of c.tags ?? []) tg[t] = (tg[t] ?? 0) + 1;
+    }
+    const colMax = COLETA.reduce((x, [, , w]) => x + w, 0);
+    const perdaTag = Math.round(COLETA.reduce((x, [k, , w]) => x + (n.coleta[k]?.st === 'ok' ? w : n.coleta[k]?.st === 'pa' ? w / 2 : 0) - pontosItemColeta(n.coleta, k, w), 0) * 10) / 10;
+    const perdaSt = Math.round((colMax - totalColeta(n.coleta) - perdaTag) * 10) / 10;
+    const ins = pontosDeAtencao({ nota, comp: cp, n2: n, nomes: nomeP, agendada: reu?.hora ?? null, fracas: 0, modoN2: true });
+    const jl = n.justificativa.trim().length;
+    const setHora = (campo: 'inicio' | 'termino', v: string) => {
+      const m = mascaraHora(v);
+      mudar({ [campo]: minutosDoDia(m) != null ? m : m.length < 5 ? m : '' } as Partial<N2Registro>);
+    };
+    return (
+      <>
+        <div className="n2mt">
+          <div>
+            <small>Time da reunião</small>
+            <b>{n.time || '—'}</b>
+          </div>
+          <div>
+            <small>Empresa</small>
+            <b>{l.e.n}</b>
+          </div>
+          <div>
+            <small>Coleta</small>
+            <b>
+              {fm1(totalColeta(n.coleta))} <i>/ 100 pts</i>
+            </b>
+          </div>
+          <div>
+            <small>Nota da N1</small>
+            <b>
+              {notaN1(campos)} <i>/ 100</i>
+            </b>
+          </div>
+        </div>
+        <Grp titulo="Horários da reunião" sub="edite à mão se precisar corrigir" className="n2tl">
+          <div className="n2tg">
+            <div className="n2tc">
+              <small>Agendada</small>
+              <b>{reu?.hora ?? '—'}</b>
+              <em>{reu ? diaCurto(reu.data) : ''}</em>
+            </div>
+            <div className="n2tc">
+              <small>Início real</small>
+              <input inputMode="numeric" maxLength={5} placeholder="hh:mm" value={n.inicio} onChange={(ev) => setHora('inicio', ev.target.value)} aria-label="Início real" />
+              <em className={atr != null && atr > 0 ? 'warn' : 'ok'}>{atr == null ? '—' : atr > 0 ? `atraso de ${atr} min` : atr < 0 ? `${Math.abs(atr)} min antes` : 'no horário'}</em>
+            </div>
+            <div className={`n2tc ${n.termino ? '' : 'need'}`}>
+              <small>Término</small>
+              <input inputMode="numeric" maxLength={5} placeholder="hh:mm" value={n.termino} onChange={(ev) => setHora('termino', ev.target.value)} aria-label="Término" />
+              <button type="button" className="n2now" onClick={() => mudar({ termino: horaAgora() })}>
+                {n.termino ? 'Atualizar para agora' : 'Registrar término agora'}
+              </button>
+            </div>
+            <div className="n2tc dur">
+              <small>Duração</small>
+              <b>{formatarDuracao(dur)}</b>
+              <em>{dur == null ? 'informe início e término' : dur < 0 ? 'término antes do início' : dur < 20 ? 'reunião curta' : dur > 150 ? 'reunião longa' : 'dentro do esperado'}</em>
+            </div>
+          </div>
+        </Grp>
+        <div className="n2d2">
+          <Grp titulo="Notas dos participantes" sub={a == null ? 'aguardando notas' : `média ${fm1(a)} / 10`}>
+            <div className="n2j">
+              {n.convidados.length ? (
+                n.convidados.map((c) => {
+                  const v = notaParticipante(n, c);
+                  const p = pessoas.find((x) => x.id === c);
+                  const txt = entradasNota[c] ?? (v == null ? '' : String(v).replace('.', ','));
+                  const num = txt === '' ? null : Number(txt.replace(',', '.'));
+                  const ruim = num != null && !(num >= 0 && num <= 10);
+                  return (
+                    <div key={c} className={`n2jr2 ${v != null ? 'ok' : ''}`}>
+                      <span className="av">{iniciais(nomeP(c))}</span>
+                      <div className="n2un">
+                        <b>{nomeP(c)}</b>
+                        <small>{p ? papelRotulo(p) : ''}</small>
+                        <i className="n2jb">
+                          <u style={{ width: `${v == null ? 0 : v * 10}%` }} />
+                        </i>
+                      </div>
+                      <input
+                        inputMode="decimal"
+                        maxLength={4}
+                        placeholder="0 a 10"
+                        className={ruim ? 'bad' : ''}
+                        value={txt}
+                        aria-label={`Nota de ${nomeP(c)}`}
+                        onChange={(ev) => {
+                          const t = ev.target.value.replace(/[^0-9,.]/g, '');
+                          setEntradasNota({ ...entradasNota, [c]: t });
+                          const x = t === '' ? null : Number(t.replace(',', '.'));
+                          const nts = { ...n.notas };
+                          if (x != null && !Number.isNaN(x) && x >= 0 && x <= 10) nts[c] = Math.round(x * 10) / 10;
+                          else delete nts[c];
+                          mudar({ notas: nts });
+                        }}
+                      />
+                      <em>/ 10</em>
+                    </div>
+                  );
+                })
+              ) : (
+                <p className="n2hint" style={{ margin: 0 }}>
+                  Nenhum convidado. Volte à Inicialização e selecione os participantes.
+                </p>
+              )}
+            </div>
+            {vals.length > 0 && (
+              <div className="n2st4">
+                <div>
+                  <small>Média</small>
+                  <b>{fm1(a)}</b>
+                </div>
+                <div>
+                  <small>Maior</small>
+                  <b>{fm1(mx)}</b>
+                </div>
+                <div>
+                  <small>Menor</small>
+                  <b>{fm1(mn)}</b>
+                </div>
+                <div>
+                  <small>Amplitude</small>
+                  <b className={amp != null && amp >= 3 ? 'warn' : ''}>{fm1(amp)}</b>
+                </div>
+              </div>
+            )}
+          </Grp>
+          <Grp titulo="Perguntas por dimensão" sub="média de 0 a 5">
+            {DIMENSOES.map(([k, rot]) => {
+              const v = metodo ? mediaDimensao(metodo, notas, k) : null;
+              return (
+                <div key={k} className="n2ar">
+                  <span>{rot}</span>
+                  <div className="n2ab">
+                    <i style={{ width: `${v == null ? 0 : v * 20}%`, background: v == null ? '#cfdcd7' : CORES_ESCALA[Math.min(5, Math.round(v))] }} />
+                  </div>
+                  <b>
+                    {v == null ? '—' : fm1(v)}
+                    <small> / 5</small>
+                  </b>
+                </div>
+              );
+            })}
+            <div className="n2fw">
+              <div className="g">
+                <b>{fortes.length}</b>
+                <small>fortes · 4 ou 5</small>
+              </div>
+              <div className="r">
+                <b>{fracas.length}</b>
+                <small>fracas · 2 ou menos</small>
+              </div>
+              <div className="n">
+                <b>
+                  {qa.length}/{metodo?.criteria.length ?? 0}
+                </b>
+                <small>respondidas</small>
+              </div>
+            </div>
+            {fracas.length > 0 && (
+              <div className="n2wk">
+                <small>Perguntas mais fracas</small>
+                {fracas.slice(0, 4).map((q) => (
+                  <div key={q.c.id}>
+                    <span>{q.c.name}</span>
+                    <b style={{ background: CORES_ESCALA[q.v] }}>{q.v}</b>
+                  </div>
+                ))}
+              </div>
+            )}
+            {fortes.length > 0 && (
+              <div className="n2wk">
+                <small>Perguntas mais fortes</small>
+                {fortes.slice(0, 3).map((q) => (
+                  <div key={q.c.id}>
+                    <span>{q.c.name}</span>
+                    <b style={{ background: CORES_ESCALA[q.v] }}>{q.v}</b>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Grp>
+        </div>
+        <div className="n2d2">
+          <Grp titulo="Coleta em números" sub={`${fm1(totalColeta(n.coleta))} de ${colMax} pts`}>
+            <div className="n2cc">
+              <div className="g">
+                <b>{cn.ok}</b>
+                <small>coletados</small>
+              </div>
+              <div className="y">
+                <b>{cn.pa}</b>
+                <small>parciais</small>
+              </div>
+              <div className="r">
+                <b>{cn.no}</b>
+                <small>não apresentados</small>
+              </div>
+            </div>
+            <div className="n2ls">
+              <span>Perda por parcial / não apresentado</span>
+              <b>−{fm1(perdaSt)} pts</b>
+            </div>
+            <div className="n2ls">
+              <span>Perda por qualidade (marcações)</span>
+              <b>−{fm1(perdaTag)} pts</b>
+            </div>
+            <div className="n2wk">
+              <small>Itens da coleta</small>
+              {COLETA.map(([k, rot, w]) => {
+                const st = n.coleta[k]?.st;
+                const c = st === 'ok' ? '#14574b' : st === 'pa' ? '#b7791f' : st === 'no' ? '#b42318' : '#7a8f88';
+                return (
+                  <div key={k}>
+                    <span>{rot}</span>
+                    <b style={{ background: c }}>{st ? `${fm1(pontosItemColeta(n.coleta, k, w))}/${w}` : '—'}</b>
+                  </div>
+                );
+              })}
+            </div>
+            {Object.keys(tg).length > 0 && (
+              <p className="n2mini">
+                {Object.entries(tg)
+                  .map(([t, c]) => `${t} ×${c}`)
+                  .join(' · ')}
+              </p>
+            )}
+          </Grp>
+          <Grp titulo="Pontos de atenção" sub="geradas pelo sistema">
+            <Insights itens={ins} />
+          </Grp>
+        </div>
+        <section className={`n2calc ${has ? (ok ? 'up' : 'lo') : ''}`}>
+          <div className="n2ch3">
+            <div className="n2at">
+              <b>{run ? 'Calculando…' : has ? `Nota calculada às ${calc?.em ?? ''}` : 'Cálculo da nota de maturidade'}</b>
+              <span>{run ? 'O sistema está consolidando os dados.' : has ? 'Refaça o cálculo se alterar alguma nota ou etapa.' : genOk ? 'Tudo pronto. Calcule agora ou conclua direto.' : 'Preencha as etapas e as notas dos participantes.'}</span>
+            </div>
+            <button type="button" className={has ? 'n2rc' : 'btn dk n2cb'} disabled={run || !genOk || !metodo} onClick={calcular}>
+              {run ? 'Calculando…' : has ? '↻ Recalcular nota' : 'Calcular nota'}
+            </button>
+          </div>
+          {(run || has) && (
+            <details className="n2lg" open={run}>
+              <summary>Passos do cálculo</summary>
+              <ol className="n2log">
+                {PASSOS_CALCULO.map((t, i) => (
+                  <li key={t} className={run && i === calc?.k ? 'cur' : 'ok'} hidden={run && i > (calc?.k ?? 0)}>
+                    <b>{run && i === calc?.k ? '…' : '✓'}</b>
+                    {t}
+                  </li>
+                ))}
+              </ol>
+            </details>
+          )}
+          {has && nota != null ? (
+            <div className="n2cw">
+              <div className="n2cf2">
+                <small>Nota de maturidade final · DISEC</small>
+                <div className="n2rn">
+                  <b>{fm1(nota)}</b>
+                  <span>/ 100</span>
+                </div>
+                <span className="n2rv">{ok ? `Acima do corte de ${CORTE}` : `Abaixo do corte de ${CORTE}`} · trilha {calc?.rota}</span>
+                <div className="n2bar">
+                  <i style={{ width: `${nota}%` }} />
+                  <u style={{ left: `${CORTE}%` }} />
+                </div>
+                <em className="n2bl">
+                  <span>0</span>
+                  <span style={{ left: `${CORTE}%` }}>corte {CORTE}</span>
+                  <span>100</span>
+                </em>
+              </div>
+              <div className="n2cg5">
+                {cp.map((c) => (
+                  <div key={c.titulo} className="n2c5">
+                    <small>{c.titulo}</small>
+                    <b>{c.valor ?? '—'}</b>
+                    <em>
+                      peso {c.peso}% · vale {fm1(((c.valor ?? 0) * c.peso) / 100)} de {c.peso}
+                    </em>
+                    <div className="n2cb2">
+                      <i style={{ width: `${c.valor ?? 0}%` }} />
+                    </div>
+                  </div>
+                ))}
+                <div className="n2c5 mg">
+                  <small>Média geral de maturidade</small>
+                  <b>{media ?? '—'}</b>
+                  <em>N1 + coleta + perguntas + participantes</em>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="n2ph">
+              <b>{run ? 'Calculando…' : 'Aguardando cálculo'}</b>
+              <span>A nota final, a média geral e a composição aparecem aqui, de ponta a ponta, depois de calcular.</span>
+            </div>
+          )}
+        </section>
+        <Grp
+          titulo="Justificativa final da nota"
+          sub={
+            <span className="bd rq" style={{ background: jl >= 20 ? '#14574b' : '#b7791f' }}>
+              {jl >= 20 ? 'Preenchida' : 'Obrigatória'}
+            </span>
+          }
+          className={`n2jf ${jl >= 20 ? 'okj' : ''}`}
+        >
+          <p className="n2hint" style={{ margin: '0 0 10px' }}>
+            Explique o motivo da nota: o que foi encontrado na reunião, os pontos fortes e as fragilidades que levaram a esse resultado.
+          </p>
+          <textarea
+            rows={7}
+            className="rvta n2fj"
+            placeholder="ex.: A startup apresentou produto em operação e boa tração comercial, mas a documentação regulatória está incompleta e a equipe ainda é enxuta…"
+            value={n.justificativa}
+            onChange={(ev) => setN({ ...n, justificativa: ev.target.value })}
+          />
+          <div className="n2jc2">
+            <span>{jl}/20 caracteres mínimos</span>
+          </div>
+        </Grp>
+      </>
+    );
+  };
+
+  const telas = [telaInicio, telaColeta, telaPerguntas, telaDados];
+  const durCfm = duracaoMin(n.inicio, n.termino || horaAgora());
+
+  return (
+    <>
+      <Modal aoFechar={() => void fechar()} className="mc dm n2m" rotulo={`N2 · ${l.e.n}`}>
+        <div className="mh">
+          <small>N2 · DISEC · REUNIÃO</small>
+          <h3>Avaliação DISEC · {l.e.n}</h3>
+          <p>
+            {l.e.s}
+            {reu ? ` · reunião ${diaCurto(reu.data)} às ${reu.hora}` : ''}
+          </p>
+          <AnRow l={l} />
+          <div className="n2st">
+            {PASSOS_N2.map((s, i) => {
+              const dn = i < n.passo && passoOk[i];
+              return (
+                <button key={s} type="button" className={`n2sp ${i === vs ? 'on' : ''} ${dn ? 'fin' : ''}`} disabled={i > n.passo} onClick={() => setVs(i)}>
+                  <b>{dn ? '✓' : i + 1}</b>
+                  <span>{s}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <div className="mb" ref={corpo}>
+          {erro && vs !== 2 && <div className="dnote"><span className="tg" style={cor('#b42318')}>Avaliação DISEC</span><p>{erro}</p></div>}
+          {telas[vs]()}
+        </div>
+        <div className="mf">
+          <span className="dsum">
+            Etapa {vs + 1} de {PASSOS_N2.length} · {PASSOS_N2[vs]}
+            {ultimo
+              ? !f.analysts.length
+                ? ' · falta analista'
+                : !genOk
+                  ? !passoOk[3]
+                    ? ' · complete as etapas anteriores'
+                    : ' · falta nota de participante'
+                  : !jok
+                    ? ' · falta a justificativa final'
+                    : ''
+              : !passoOk[vs]
+                ? ' · complete para continuar'
+                : ''}
+          </span>
+          <span style={{ flex: 1 }} />
+          <button type="button" className="btn" onClick={() => void fechar()}>
+            Fechar
+          </button>
+          {vs > 0 && (
+            <button type="button" className="btn" onClick={() => setVs(vs - 1)}>
+              ← Voltar
+            </button>
+          )}
+          {ultimo ? (
+            <button type="button" className="btn dk" disabled={!finOk || ocupado || !disec} onClick={abrirConfirmacao}>
+              Concluir N2 → Revisão
+            </button>
+          ) : (
+            <button type="button" className="btn dk" disabled={!passoOk[vs] || ocupado} onClick={() => void continuar()}>
+              Continuar →
+            </button>
+          )}
+        </div>
+      </Modal>
+      {cfm && (
+        <Modal aoFechar={() => setCfm(false)} className="mc cfm" camada={70} rotulo="Concluir a N2">
+          <div className="mh">
+            <small>CONFIRMAÇÃO</small>
+            <h3>Concluir a N2 e enviar para a Revisão?</h3>
+            <p>{l.e.n} · confira o resumo antes de confirmar</p>
+          </div>
+          <div className="mb">
+            <div className="cfg">
+              <div>
+                <small>Nota final</small>
+                <b className={(calc?.nota ?? 0) >= CORTE ? 'g' : 'r'}>{fm1(calc?.nota ?? null)}</b>
+                <em>
+                  {(calc?.nota ?? 0) >= CORTE ? 'acima' : 'abaixo'} do corte de {CORTE}
+                </em>
+              </div>
+              <div>
+                <small>Média dos participantes</small>
+                <b>{fm1(mediaParticipantes(n))}</b>
+                <em>
+                  {n.convidados.length} participante{n.convidados.length === 1 ? '' : 's'}
+                </em>
+              </div>
+              <div>
+                <small>Duração</small>
+                <b>{formatarDuracao(durCfm)}</b>
+                <em>
+                  {n.inicio || '—'} → {n.termino || 'agora'}
+                </em>
+              </div>
+              <div>
+                <small>Coleta</small>
+                <b>{fm1(totalColeta(n.coleta))}</b>
+                <em>de 100 pts</em>
+              </div>
+            </div>
+            <div className="cfj">
+              <small>Justificativa final</small>
+              <p>{n.justificativa}</p>
+            </div>
+            <div className="cfa">
+              <small>Analistas</small>
+              {f.analysts.map((x) => (
+                <span key={x} className="n2chip">
+                  <Av nome={nomeP(x)} />
+                  {nomeP(x)}
+                </span>
+              ))}
+            </div>
+            <label className="cfk">
+              <input type="checkbox" checked={ciente} onChange={(ev) => setCiente(ev.target.checked)} />
+              <span>Li e conferi todos os dados da N2 (coleta, perguntas, notas dos participantes e justificativa). Quero enviar para a Revisão.</span>
+            </label>
+          </div>
+          <div className="mf">
+            <span style={{ flex: 1 }} />
+            <button type="button" className="btn" onClick={() => setCfm(false)}>
+              Voltar e revisar
+            </button>
+            <button type="button" className="btn dk" disabled={!ciente || ocupado} onClick={() => void confirmar()}>
+              Confirmar e enviar para Revisão
+            </button>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}

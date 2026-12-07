@@ -22,3 +22,65 @@ pode indicar o admin delegado que supervisiona a pessoa adicionada), `db/runtime
 `scripts/migration-catalog.mjs`, `server/app.mjs` (código INVALID_SUPERVISOR), `frontend/src/integrations/live.js` (botão e seção visíveis só ao
 Superadmin) e `server/access-api.mjs` (cadastro de pessoa interna exige `superadmin.manage`; convites do
 Portal Empresa seguem como antes). Cópias anteriores: `docs/testes-isolados/manual-1796645146482/gestao-pessoas-antes/`.
+
+## 2026-12-07 · Central de Análises: nova tela em 8 etapas (Fase 1)
+
+Autorização: pedido do responsável para converter `ADTIS-V4-Central-de-Analises.html` em React+TS com dados
+reais, substituindo a Central antiga, com liberação explícita para alterar os arquivos protegidos da Central
+("Sim, pode alterar"). Fórmula da nota: Opção B (o método DISEC continua oficial; nenhum peso ou corte mudou).
+
+Arquivos com hash atualizado:
+
+- `frontend/pages/analises.html` (uma folha de estilo nova no lugar das cinco antigas)
+- `frontend/src/features/analyses/CentralAnalises.tsx`, `store.ts`, `types.ts`, `host.ts`, `panorama.ts`
+- `frontend/src/features/analyses/components/Fila.tsx` e `Indicadores.tsx`
+- `frontend/src/panels/analises/analises-app.js` (gerado por `npm run build`)
+
+Arquivos removidos do manifesto, porque saíram do sistema (o layout antigo; continuam no histórico do git):
+`config.ts`, `regras.ts`, `index.ts`, `PanoramaAnalitico.tsx`, `components/Dialogo.tsx`, `DistribuicaoSetor.tsx`,
+`Flutuantes.tsx`, `FunilEtapas.tsx`, `Icones.tsx`, `Partes.tsx`, `RitmoSemanal.tsx` e
+`frontend/src/panels/analises/styles/css-00.css` a `css-04.css`.
+
+Arquivos novos incluídos no manifesto, para a Central continuar protegida: `frontend/src/features/analyses/fluxo.ts`,
+`components/Agenda.tsx`, `components/Panorama.tsx` e `frontend/src/panels/analises/styles/central.css`.
+O manifesto passa de 140 para 128 arquivos.
+
+Fora do manifesto, no mesmo pedido: `frontend/src/integrations/live.js` (a projeção da fila passa a levar
+`documentType` e `intakeOrigin`, que o servidor já devolvia), `tests/central-analises.test.mjs` e
+`tests/analysis-panorama.test.mjs` (reescritos para o fluxo de 8 etapas).
+
+## 2026-12-07 · Central de Análises: fluxo completo em 8 etapas com servidor (Fase 2)
+
+Autorização: mesmo pedido da Fase 1 (troca da Central antiga pela nova, convertida do protótipo para
+React+TS, com dados reais e "Sim, pode alterar" para os arquivos protegidos da Central). Nota: Opção B
+mantida; os pesos 25/15/40/20 e o corte 60 do protótipo são só valores de exibição (`config.ts`); a nota
+oficial e a regra de aprovação continuam as do método DISEC atual (`shared/disec-method.mjs`, não alterado).
+
+Arquivos com hash atualizado:
+
+- `frontend/src/features/analyses/CentralAnalises.tsx`, `store.ts`, `types.ts`
+- `frontend/src/features/analyses/components/Agenda.tsx`, `Fila.tsx`, `Indicadores.tsx`, `Panorama.tsx`
+- `frontend/src/panels/analises/styles/central.css` (CSS completo do protótipo)
+- `frontend/src/panels/analises/analises-app.js` (gerado por `npm run build`)
+
+Arquivo removido do manifesto, porque saiu do sistema: `frontend/src/features/analyses/fluxo.ts`
+(substituído por `lib.ts` e `config.ts`).
+
+Arquivos novos incluídos no manifesto, para a Central continuar protegida: `frontend/src/features/analyses/`
+`lib.ts`, `config.ts`, `api.ts`, `components/Comum.tsx`, `ModalDados.tsx`, `ModalAgendar.tsx`, `ModalN2.tsx`,
+`ModalRevisao.tsx`, `ModalRegistro.tsx`, `ModalConfirmacao.tsx` e `Painel.tsx`. O manifesto passa de 128
+para 138 arquivos.
+
+Fora do manifesto, no mesmo pedido: `db/095_analysis_flow.sql` (aditiva: tabela `adtis.analysis_flow` com
+RLS e a função `adtis.analysis_flow_analysts()`), `db/runtime-grants.sql`, `scripts/migration-catalog.mjs`,
+`server/analysis-flow-api.mjs` (novo), `server/v2.mjs`, `server/authorization.mjs`,
+`shared/analysis-flow.mjs` e tipos `.d.mts` (novos), `scripts/test-v2-disposable.mjs`
+(modo `--analysis-flow-only`), `package.json` e os testes `tests/analysis-flow.test.mjs`,
+`tests/analysis-flow-isolated.mjs`, `tests/central-analises.test.mjs`, `tests/analysis-panorama.test.mjs`
+e `tests/v2-analysis-panorama-browser.mjs`.
+
+Divergências encontradas e NÃO registradas aqui (anteriores a esta fase, modificadas entre 19:13 e 19:31 de
+2026-12-07, fora da Central): `frontend/src/features/methodology/dashboard-app.js`,
+`frontend/src/features/overview/components/BottomSections.tsx`, `EcosystemAnalysis.tsx`,
+`frontend/src/panels/gestao-pessoas/scripts/script-02.js`, `script-03.js`,
+`frontend/src/panels/ranking-geral/styles/css-00.css` e `frontend/src/shell/overview-app.js`.

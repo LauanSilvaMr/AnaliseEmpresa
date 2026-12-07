@@ -93,5 +93,6 @@ export const migrationNames = [
   "092_persistent_login_sessions",
   "093_superadmin_supervised_invitation",
   "094_form_company_optional_document",
+  "095_analysis_flow",
 ];
 export const latestMigration = migrationNames.length;

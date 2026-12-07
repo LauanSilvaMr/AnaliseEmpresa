@@ -1,0 +1,373 @@
+/**
+ * Fluxo da Central de Análises em 8 etapas (db/095_analysis_flow.sql).
+ *
+ *  GET  /api/analysis-flow                  registros do fluxo visíveis + pessoas que podem ser analistas;
+ *  POST /api/analysis-flow/{analysisId}     { action, revision, ... } — uma ação por etapa.
+ *
+ * Este registro acompanha o fluxo; ele não substitui as regras oficiais. A triagem (N1), a avaliação
+ * DISEC (perguntas e nota oficial), as transições da análise, a aprovação e a publicação continuam nas
+ * rotas existentes. Cada passagem de etapa aqui confere que a operação oficial correspondente já
+ * aconteceu: N1 exige a triagem aprovada; concluir a N2 e validar exigem a avaliação DISEC concluída;
+ * confirmar exige a avaliação aprovada (por outra pessoa) e publicada. Os estados EM_REVISAO/CONCLUIDA
+ * da análise pertencem à nota por critérios legada e não são usados por este fluxo.
+ */
+import { transaction, mutation, shape, text, event } from "./repository.mjs";
+import { insist } from "./domain.mjs";
+import {
+  CHAVES_CAMPOS,
+  COLETA,
+  COLETA_ESTADOS,
+  COLETA_MARCAS,
+  BLOCOS_REVISAO,
+  BLOCOS_VALIDACAO,
+  blocosCompletos,
+  coletaCompleta,
+  liberacaoN2,
+  minutosDoDia,
+  participantesCompletos,
+  progressoDados,
+  etapaInicial,
+  FLOW_ACTIONS,
+  VERTICAIS,
+} from "../shared/analysis-flow.mjs";
+
+const LIST = "/api/analysis-flow";
+const ITEM = /^\/api\/analysis-flow\/([a-f0-9-]{36})$/;
+
+
+const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
+const DIA = /^\d{4}-\d{2}-\d{2}$/;
+const str = (v, max) => typeof v === "string" && v.length <= max;
+
+function hojeFortaleza(agora = Date.now()) {
+  return new Date(agora - 3 * 3600_000).toISOString().slice(0, 10);
+}
+
+/** Converte a linha do banco no formato da API. */
+export function flowItem(row) {
+  return {
+    analysisId: row.analysis_id,
+    startupId: row.startup_id,
+    stage: row.stage,
+    analysts: row.analysts,
+    data: row.data,
+    stageLog: row.stage_log,
+    revision: Number(row.revision),
+    updatedAt: row.updated_at,
+  };
+}
+
+// ---------- validação dos blocos de dados enviados pela tela ----------
+
+function lerCampos(campos) {
+  insist(campos && typeof campos === "object" && !Array.isArray(campos), 422, "INVALID_FIELDS", "Campos de dados inválidos.");
+  const out = {};
+  for (const [k, v] of Object.entries(campos)) {
+    insist(CHAVES_CAMPOS.includes(k) && str(v, 2000), 422, "INVALID_FIELDS", "Campo de dados desconhecido ou longo demais.");
+    out[k] = v.trim();
+  }
+  return out;
+}
+function lerChaves(lista, nome) {
+  insist(Array.isArray(lista) && lista.length <= CHAVES_CAMPOS.length && lista.every((k) => CHAVES_CAMPOS.includes(k)), 422, "INVALID_FIELDS", `${nome} inválidos.`);
+  return [...new Set(lista)];
+}
+function lerColeta(coleta) {
+  insist(coleta && typeof coleta === "object" && !Array.isArray(coleta), 422, "INVALID_N2", "Coleta inválida.");
+  const out = {};
+  for (const [k, item] of Object.entries(coleta)) {
+    insist(COLETA.some(([c]) => c === k), 422, "INVALID_N2", "Item de coleta desconhecido.");
+    shape(item, ["st", "tags", "obs"]);
+    insist(item.st === undefined || COLETA_ESTADOS.includes(item.st), 422, "INVALID_N2", "Estado da coleta inválido.");
+    insist(item.tags === undefined || (Array.isArray(item.tags) && item.tags.every((t) => COLETA_MARCAS.some(([m]) => m === t))), 422, "INVALID_N2", "Marcação de coleta inválida.");
+    insist(item.obs === undefined || str(item.obs, 1000), 422, "INVALID_N2", "Observação da coleta longa demais.");
+    out[k] = { ...(item.st ? { st: item.st } : {}), tags: [...new Set(item.tags || [])], obs: item.obs || "" };
+  }
+  return out;
+}
+function lerN2(n2, pessoas) {
+  shape(n2, ["passo", "convidados", "time", "inicio", "termino", "coleta", "notas", "justificativa", "enquadramento", "vertical"]);
+  insist(n2.vertical === undefined || n2.vertical === "" || VERTICAIS.includes(n2.vertical), 422, "INVALID_N2", "Vertical inválida.");
+  insist(Number.isInteger(n2.passo) && n2.passo >= 0 && n2.passo <= 3, 422, "INVALID_N2", "Passo da N2 inválido.");
+  insist(Array.isArray(n2.convidados) && n2.convidados.length <= 20 && n2.convidados.every((id) => pessoas.has(id)), 422, "INVALID_N2", "Convidado desconhecido.");
+  insist(str(n2.time, 80) && str(n2.justificativa, 4000) && str(n2.enquadramento, 2000), 422, "INVALID_N2", "Texto da N2 inválido.");
+  for (const h of [n2.inicio, n2.termino]) insist(h === "" || HORA.test(h), 422, "INVALID_N2", "Horário inválido (use hh:mm).");
+  insist(n2.notas && typeof n2.notas === "object" && !Array.isArray(n2.notas), 422, "INVALID_N2", "Notas dos participantes inválidas.");
+  const notas = {};
+  for (const [id, v] of Object.entries(n2.notas)) {
+    insist(n2.convidados.includes(id) && typeof v === "number" && v >= 0 && v <= 10, 422, "INVALID_N2", "Nota de participante deve ficar entre 0 e 10.");
+    notas[id] = Math.round(v * 10) / 10;
+  }
+  return {
+    passo: n2.passo,
+    convidados: [...new Set(n2.convidados)],
+    time: n2.time.trim(),
+    inicio: n2.inicio,
+    termino: n2.termino,
+    coleta: lerColeta(n2.coleta),
+    notas,
+    justificativa: n2.justificativa,
+    enquadramento: n2.enquadramento,
+    vertical: n2.vertical || "",
+  };
+}
+function lerBlocos(blocos, n) {
+  insist(blocos && typeof blocos === "object" && !Array.isArray(blocos), 422, "INVALID_BLOCKS", "Blocos inválidos.");
+  const out = {};
+  for (const [k, b] of Object.entries(blocos)) {
+    const i = Number(k);
+    insist(Number.isInteger(i) && i >= 0 && i < n, 422, "INVALID_BLOCKS", "Bloco desconhecido.");
+    shape(b, ["st", "obs"]);
+    insist((b.st === undefined || ["ok", "aj"].includes(b.st)) && (b.obs === undefined || str(b.obs, 1000)), 422, "INVALID_BLOCKS", "Marcação de bloco inválida.");
+    out[i] = { ...(b.st ? { st: b.st } : {}), obs: b.obs || "" };
+  }
+  return out;
+}
+
+// ---------- leitura ----------
+
+async function analysts(c) {
+  return (await c.query("SELECT id,name,role FROM adtis.analysis_flow_analysts()")).rows;
+}
+
+async function loadState(c, analysisId) {
+  const a = (
+    await c.query(
+      `SELECT a.id,a.startup_id,a.state,a.assigned_to,s.archived_at,
+        EXISTS(SELECT 1 FROM workflow.result_release r JOIN adtis.disec_evaluation e ON e.id=r.evaluation_id WHERE e.analysis_id=a.id) AS published
+       FROM adtis.analysis a JOIN adtis.startup s ON s.id=a.startup_id WHERE a.id=$1`,
+      [analysisId],
+    )
+  ).rows[0];
+  insist(a, 404, "NOT_FOUND", "Análise não encontrada.");
+  insist(!a.archived_at, 409, "STARTUP_ARCHIVED", "Esta startup foi arquivada.");
+  await c.query("SELECT pg_advisory_xact_lock(hashtext($1))", ["analysis-flow:" + analysisId]);
+  const row = (await c.query("SELECT * FROM adtis.analysis_flow WHERE analysis_id=$1", [analysisId])).rows[0];
+  return { a, row };
+}
+
+async function latestEvaluation(c, analysisId) {
+  return (
+    await c.query(
+      `SELECT e.id,e.result,e.completed_at,ap.approved_at,
+        EXISTS(SELECT 1 FROM workflow.result_release r WHERE r.evaluation_id=e.id) AS published
+       FROM adtis.disec_evaluation e LEFT JOIN adtis.disec_approval ap ON ap.evaluation_id=e.id
+       WHERE e.analysis_id=$1 ORDER BY e.created_at DESC,e.id DESC LIMIT 1`,
+      [analysisId],
+    )
+  ).rows[0];
+}
+
+// ---------- regras de cada ação ----------
+
+/**
+ * Aplica uma ação ao estado do fluxo. Função pura sobre (estado atual, análise, corpo, contexto);
+ * devolve o novo estado. Lança DomainError (insist) quando a regra não é atendida.
+ */
+export function applyFlowAction(current, ctx, body) {
+  const f = {
+    stage: current.stage,
+    analysts: [...current.analysts],
+    data: JSON.parse(JSON.stringify(current.data || {})),
+    stageLog: { ...(current.stageLog || {}) },
+  };
+  const agora = new Date(ctx.now ?? Date.now());
+  const pessoas = new Map(ctx.people.map((p) => [p.id, p]));
+  const exigeEtapa = (...s) => insist(s.includes(f.stage), 409, "INVALID_STAGE", "A startup não está nesta etapa do fluxo.");
+  const exigeAnalista = () => insist(f.analysts.length > 0, 422, "ANALYST_REQUIRED", "Atribua ao menos um analista para avançar de fase.");
+  const avancar = (para) => {
+    f.stageLog[f.stage] = agora.toISOString();
+    f.stage = para;
+  };
+  const revisores = f.data.revisao?.analistas || [];
+  const ehAdmin = (id) => pessoas.get(id)?.role === "ADMIN";
+
+  switch (body.action) {
+    case "analistas": {
+      shape(body, ["action", "revision", "analysts"]);
+      insist(f.stage < 8, 409, "INVALID_STAGE", "A publicação é final: não há analistas a definir.");
+      insist(Array.isArray(body.analysts) && body.analysts.length <= 20 && body.analysts.every((id) => pessoas.has(id)), 422, "INVALID_ANALYSTS", "Selecione analistas da lista.");
+      const lista = [...new Set(body.analysts)];
+      if (f.stage === 6) insist(!lista.some((id) => revisores.includes(id)), 422, "REVIEWER_CANNOT_VALIDATE", "Quem fez a revisão não pode validar.");
+      if (f.stage === 7) insist(lista.every(ehAdmin), 422, "ADMIN_REQUIRED", "A confirmação é feita somente por admin ou superadmin.");
+      f.analysts = lista;
+      break;
+    }
+    case "dados": {
+      shape(body, ["action", "revision", "campos", "recebidos", "conferidos", "concluir"]);
+      exigeEtapa(1);
+      const campos = lerCampos(body.campos);
+      const recebidos = lerChaves(body.recebidos, "Campos recebidos");
+      const conferidos = lerChaves(body.conferidos, "Campos conferidos");
+      f.data.dados = { campos, recebidos, conferidos };
+      if (body.concluir === true) {
+        exigeAnalista();
+        insist(progressoDados(campos, recebidos, conferidos, agora).concluivel, 422, "DATA_INCOMPLETE", "Confira os campos recebidos e corrija os inválidos antes de concluir.");
+        avancar(2);
+      }
+      break;
+    }
+    case "n1": {
+      shape(body, ["action", "revision"]);
+      exigeEtapa(2);
+      exigeAnalista();
+      insist(!["EM_TRIAGEM", "REPROVADA_TRIAGEM"].includes(ctx.analysis.state), 409, "TRIAGE_REQUIRED", "Aprove a triagem (N1) antes de seguir para a Agenda.");
+      avancar(3);
+      delete f.data.reuniao;
+      break;
+    }
+    case "agenda": {
+      shape(body, ["action", "revision", "data", "hora"]);
+      exigeEtapa(3);
+      exigeAnalista();
+      insist(DIA.test(body.data) && HORA.test(body.hora), 422, "INVALID_SCHEDULE", "Informe dia e horário válidos.");
+      const dia = new Date(body.data + "T12:00:00Z");
+      insist(!Number.isNaN(dia.getTime()) && dia.toISOString().slice(0, 10) === body.data, 422, "INVALID_SCHEDULE", "Dia inválido.");
+      insist(![0, 6].includes(dia.getUTCDay()), 422, "INVALID_SCHEDULE", "Não há reuniões no fim de semana.");
+      insist(body.data >= hojeFortaleza(agora.getTime()), 422, "INVALID_SCHEDULE", "Escolha um dia a partir de hoje.");
+      insist(new Date(`${body.data}T${body.hora}:00-03:00`).getTime() > agora.getTime(), 422, "INVALID_SCHEDULE", "Esse horário já passou.");
+      f.data.reuniao = { data: body.data, hora: body.hora };
+      break;
+    }
+    case "iniciar-n2": {
+      shape(body, ["action", "revision"]);
+      exigeEtapa(3);
+      exigeAnalista();
+      const lib = liberacaoN2(f.data.reuniao);
+      insist(lib != null, 409, "SCHEDULE_REQUIRED", "Agende a reunião antes de iniciar a N2.");
+      insist(agora.getTime() >= lib, 409, "N2_LOCKED", "A N2 (DISEC) só é liberada 1 hora antes da reunião.");
+      avancar(4);
+      break;
+    }
+    case "n2": {
+      shape(body, ["action", "revision", "n2", "concluir"]);
+      exigeEtapa(4);
+      const n2 = lerN2(body.n2, pessoas);
+      f.data.n2 = { ...(f.data.n2 || {}), ...n2 };
+      // Convidados da reunião entram como analistas da startup.
+      for (const id of n2.convidados) if (!f.analysts.includes(id)) f.analysts.push(id);
+      if (body.concluir === true) {
+        exigeAnalista();
+        insist(n2.convidados.length > 0 && minutosDoDia(n2.inicio) != null && n2.time.length >= 2, 422, "N2_INCOMPLETE", "Selecione os convidados, informe o time e registre o início da reunião.");
+        insist(coletaCompleta(n2.coleta), 422, "N2_INCOMPLETE", "Marque todos os itens da coleta.");
+        insist(participantesCompletos(n2), 422, "N2_INCOMPLETE", "Falta a nota de algum participante.");
+        insist(n2.justificativa.trim().length >= 20, 422, "N2_INCOMPLETE", "A justificativa final precisa de pelo menos 20 caracteres.");
+        insist(minutosDoDia(n2.termino) != null, 422, "N2_INCOMPLETE", "Registre o término da reunião.");
+        insist(ctx.evaluation?.completed_at, 409, "DISEC_REQUIRED", "Conclua a avaliação DISEC antes de concluir a N2.");
+        f.data.n2.nota = ctx.evaluation.result?.final ?? null;
+        f.data.n2.rota = ctx.evaluation.result?.status ?? null;
+        f.data.n2.avaliacao = ctx.evaluation.id;
+        avancar(5);
+      }
+      break;
+    }
+    case "revisao": {
+      shape(body, ["action", "revision", "passo", "blocos", "parecer", "concluir"]);
+      exigeEtapa(5);
+      insist(Number.isInteger(body.passo) && body.passo >= 0 && body.passo <= BLOCOS_REVISAO, 422, "INVALID_BLOCKS", "Passo da revisão inválido.");
+      insist(str(body.parecer, 4000), 422, "INVALID_BLOCKS", "Parecer longo demais.");
+      f.data.revisao = { ...(f.data.revisao || {}), passo: body.passo, blocos: lerBlocos(body.blocos, BLOCOS_REVISAO), parecer: body.parecer };
+      if (body.concluir === true) {
+        exigeAnalista();
+        insist(blocosCompletos(f.data.revisao.blocos, BLOCOS_REVISAO), 422, "REVIEW_INCOMPLETE", "Marque os 7 blocos (ajuste exige comentário).");
+        f.data.revisao.analistas = [...f.analysts];
+        f.data.revisao.concluidaEm = agora.toISOString();
+        f.analysts = [];
+        avancar(6);
+      }
+      break;
+    }
+    case "validacao": {
+      shape(body, ["action", "revision", "passo", "blocos", "parecer", "ciente", "concluir"]);
+      exigeEtapa(6);
+      insist(Number.isInteger(body.passo) && body.passo >= 0 && body.passo <= BLOCOS_VALIDACAO, 422, "INVALID_BLOCKS", "Passo da validação inválido.");
+      insist(str(body.parecer, 4000) && typeof body.ciente === "boolean", 422, "INVALID_BLOCKS", "Parecer ou confirmação inválidos.");
+      f.data.validacao = { ...(f.data.validacao || {}), passo: body.passo, blocos: lerBlocos(body.blocos, BLOCOS_VALIDACAO), parecer: body.parecer, ciente: body.ciente };
+      if (body.concluir === true) {
+        exigeAnalista();
+        insist(!f.analysts.some((id) => revisores.includes(id)) && !revisores.includes(ctx.actorId), 422, "REVIEWER_CANNOT_VALIDATE", "A validação precisa ser feita por outro analista, diferente de quem revisou.");
+        insist(blocosCompletos(f.data.validacao.blocos, BLOCOS_VALIDACAO), 422, "VALIDATION_INCOMPLETE", "Marque os 9 blocos (ajuste exige comentário).");
+        insist(body.parecer.trim().length >= 10 && body.ciente === true, 422, "VALIDATION_INCOMPLETE", "Registre o parecer do validador (mín. 10 caracteres) e confirme a validação.");
+        insist(ctx.evaluation?.completed_at && (!f.data.n2?.avaliacao || ctx.evaluation.id === f.data.n2.avaliacao), 409, "DISEC_REQUIRED", "A avaliação DISEC concluída na N2 não é mais a vigente. Refaça a N2.");
+        f.data.validacao.analistas = [...f.analysts];
+        f.data.validacao.concluidaEm = agora.toISOString();
+        f.analysts = [];
+        avancar(7);
+      }
+      break;
+    }
+    case "confirmar": {
+      shape(body, ["action", "revision", "ciente"]);
+      exigeEtapa(7);
+      exigeAnalista();
+      insist(f.analysts.every(ehAdmin), 422, "ADMIN_REQUIRED", "A confirmação é feita somente por admin ou superadmin.");
+      insist(body.ciente === true, 422, "AWARENESS_REQUIRED", "Confirme que revisou o painel antes de aprovar.");
+      insist(ctx.evaluation?.approved_at && ctx.evaluation.published, 409, "PUBLICATION_REQUIRED", "Aprove e publique a avaliação DISEC antes de concluir a confirmação.");
+      f.data.confirmacao = { ok: true, por: [...f.analysts], em: agora.toISOString(), autor: ctx.actorId };
+      avancar(8);
+      break;
+    }
+    case "nao-publicar": {
+      shape(body, ["action", "revision", "motivo"]);
+      exigeEtapa(7);
+      exigeAnalista();
+      insist(f.analysts.every(ehAdmin), 422, "ADMIN_REQUIRED", "A confirmação é feita somente por admin ou superadmin.");
+      const motivo = text(body.motivo, "Motivo", 2000, 10).trim();
+      const decisao = { ok: false, motivo, por: [...f.analysts], em: agora.toISOString(), autor: ctx.actorId };
+      f.data.confirmacao = decisao;
+      f.data.recusas = [...(f.data.recusas || []), decisao];
+      delete f.data.validacao;
+      f.analysts = [];
+      avancar(6);
+      break;
+    }
+    default:
+      insist(false, 422, "INVALID_ACTION", "Ação do fluxo desconhecida.");
+  }
+  return f;
+}
+
+export async function handleAnalysisFlow({ path, req, res, actor, reply, bodyOf, requestId }) {
+  if (!actor.v2) return false;
+  if (path === LIST && req.method === "GET") {
+    reply(
+      res,
+      200,
+      await transaction(actor, async (c) => ({
+        items: (await c.query("SELECT * FROM adtis.analysis_flow ORDER BY updated_at DESC")).rows.map(flowItem),
+        analysts: await analysts(c),
+        actorId: actor.id,
+      })),
+    );
+    return true;
+  }
+  const m = path.match(ITEM);
+  if (!m) return false;
+  insist(req.method === "POST", 405, "METHOD_NOT_ALLOWED", "Método não permitido.");
+  const body = await bodyOf(req);
+  const result = await mutation(actor, `POST ${path}`, req.headers["idempotency-key"], body, requestId, async (c) => {
+    insist(body && typeof body === "object" && Object.hasOwn(FLOW_ACTIONS, body.action), 422, "INVALID_ACTION", "Ação do fluxo desconhecida.");
+    const { a, row } = await loadState(c, m[1]);
+    insist(body.revision === (row ? Number(row.revision) : null), 409, "STALE_REVISION", "O fluxo desta startup mudou. Atualize a página para continuar.");
+    const people = await analysts(c);
+    const current = row
+      ? { stage: row.stage, analysts: row.analysts, data: row.data, stageLog: row.stage_log }
+      : { stage: etapaInicial(a.state, a.published), analysts: a.assigned_to && people.some((p) => p.id === a.assigned_to) ? [a.assigned_to] : [], data: {}, stageLog: {} };
+    const next = applyFlowAction(current, { analysis: a, evaluation: await latestEvaluation(c, a.id), people, actorId: actor.id }, body);
+    const saved = (
+      await c.query(
+        `INSERT INTO adtis.analysis_flow(analysis_id,startup_id,stage,analysts,data,stage_log,updated_by)
+         VALUES($1,$2,$3,$4,$5,$6,identity.actor())
+         ON CONFLICT(analysis_id) DO UPDATE SET stage=EXCLUDED.stage,analysts=EXCLUDED.analysts,data=EXCLUDED.data,
+           stage_log=EXCLUDED.stage_log,revision=adtis.analysis_flow.revision+1,updated_by=identity.actor(),updated_at=now()
+         RETURNING *`,
+        [a.id, a.startup_id, next.stage, next.analysts, next.data, next.stageLog],
+      )
+    ).rows[0];
+    await event(c, actor, "ANALYSIS_FLOW_" + body.action.toUpperCase().replace("-", "_"), a.id, requestId,
+      { stage: current.stage }, { stage: next.stage, analysts: next.analysts.length });
+    return { status: 200, data: flowItem(saved) };
+  });
+  reply(res, result.status, result.data, result.replayed ? { "Idempotency-Replayed": "true" } : {});
+  return true;
+}

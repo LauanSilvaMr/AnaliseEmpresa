@@ -9,13 +9,14 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 // Compila a Central de Análises React/TypeScript num único módulo (um só estado compartilhado).
+// As chamadas ao servidor aqui são interceptadas: isto não equivale à homologação do backend.
 const work=resolve(import.meta.dirname,'../work');
 await mkdir(work,{recursive:true});
 const dir=await mkdtemp(resolve(work,'central-'));
 test.after(()=>rm(dir,{recursive:true,force:true}));
 const outfile=resolve(dir,'central.mjs');
 await build({
- stdin:{contents:"export * from './store';export * as regras from './regras';export {CentralAnalises} from './CentralAnalises';",resolveDir:resolve(import.meta.dirname,'../frontend/src/features/analyses'),loader:'ts'},
+ stdin:{contents:"export * from './store';export * as lib from './lib';export * as config from './config';export {CentralAnalises} from './CentralAnalises';",resolveDir:resolve(import.meta.dirname,'../frontend/src/features/analyses'),loader:'ts'},
  outfile,bundle:true,format:'esm',platform:'browser',jsx:'automatic',external:['react','react-dom','react/jsx-runtime'],logLevel:'silent'});
 
 // Janela mínima: o contrato só precisa de listeners e postMessage.
@@ -24,171 +25,172 @@ const store={};
 globalThis.window={ADTIS_LIVE:false,addEventListener:(t,f)=>{(ouvintes[t]??=[]).push(f);},removeEventListener(){},postMessage:m=>enviados.push(m)};
 window.parent=window;
 globalThis.localStorage={getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=v;}};
+globalThis.document={querySelector:()=>null};
+globalThis.CSS={escape:s=>s};
 const C=await import(pathToFileURL(outfile).href);
-const {regras:R}=C;
-const hoje=new Date('2026-12-04T12:00:00');
-const empresa=(id,extra={})=>({id,n:`Empresa ${id}`,s:'Saúde',k:0,o:'',dt:'2026-12-01',f:[0,0,0],lib:0,nota:null,dados:{},...extra});
-const sa={id:'sa',n:'Super',papel:'sa',i:'S'};
-const ctx=(extra={})=>({sessao:sa,matriz:{admin:{direcionar:1},analista:{preencher_triagem:1,avancar:1},leitor:{}},live:false,hoje,...extra});
+const {lib:L,config:K}=C;
+const agora=new Date('2026-12-04T12:00:00Z');
+const horas=n=>new Date(agora.getTime()-n*3600e3).toISOString();
+const real=(id,estado,extra={})=>({id,realId:'s'+id,analysisId:'a'+id,analysisState:estado,publicationStatus:'NOT_PUBLISHED',documentType:'CNPJ',n:`Empresa ${id}`,s:'Saúde',o:'',dt:'',desde:null,nota:null,dados:{},_real:true,...extra});
+const pessoas=[{id:'adm',nome:'Admin',papel:'ADMIN'},{id:'a1',nome:'Ana',papel:'ANALISTA'}];
+const reg=(id,stage,extra={})=>({analysisId:'a'+id,startupId:'s'+id,stage,analysts:[],data:{},stageLog:{},revision:1,...extra});
+const linha=(e,r=null)=>L.linha(e,new Map(r?[[r.analysisId,r]]:[]),pessoas,agora);
 const render=()=>renderToStaticMarkup(React.createElement(C.CentralAnalises));
 const mensagem=data=>ouvintes.message.forEach(f=>f({source:window,data}));
+const espera=()=>new Promise(r=>setTimeout(r,0));
 
 test('a página começa sem nenhum dado fictício e espera o sistema',()=>{
- C.reiniciarParaTeste();
+ C.instalarContrato();
+ assert.equal(typeof window.Analises.atualizarEmpresasReais,'function');
+ assert.deepEqual(window.Analises.empresas,[]);
  const html=render();
- assert.match(html,/Carregando a fila autorizada/);
  assert.match(html,/Verificando sessão/);
- for(const ficticio of ['Casa Sertão','Ana Lima','Marcos Reis','FabriX','Superadmin sintético','1.000','+3 na semana','+4 pts'])
-  assert.ok(!html.includes(ficticio),ficticio);
- // Sem sessão confirmada não há ações de gestão nem panorama.
- assert.doesNotMatch(html,/Gerenciar acessos/);
- assert.match(html,/<section id="an" aria-label="Painel analítico" hidden="">/);
+ assert.match(html,/Carregando a fila do servidor/);
+ assert.doesNotMatch(html,/Carlos Lima|Ana Beatriz|Aquarela|Terra Viva|Lumen/);
 });
 
-test('prévia sem servidor: fila vazia, Superadmin local e cadastro pela Nova startup',()=>{
- C.reiniciarParaTeste();C.instalarContrato();
- window.ADTIS_BRIDGE_STATUS='preview';ouvintes['adtis:admin-access'].forEach(f=>f());
- let html=render();
- assert.match(html,/Nenhuma startup na fila ainda/);assert.match(html,/Superadmin · nível 1/);
- assert.equal(window.Analises.empresas.length,0);
- enviados.length=0;
- mensagem({tipo:'adtis:registrar-startup',id:'c1',startup:{nome:'Nova Saúde',setor:'Saúde',email:'x@y.co',analista:'AL'}});
- assert.deepEqual(enviados.at(-1),{tipo:'adtis:resultado-cadastro',id:'c1',ok:true,erro:'',saved:true});
- const [e]=window.Analises.empresas;
- assert.equal(e.n,'Nova Saúde');assert.equal(e.o,'','analista fictício não é aceito');assert.equal(e.nota,null);assert.equal(e.k,0);
- mensagem({tipo:'adtis:registrar-startup',id:'c2',startup:{nome:'nova saúde',setor:'Saúde'}});
- assert.equal(enviados.at(-1).erro,'Esta startup já está cadastrada na fila.');
- assert.equal(JSON.parse(store.adtis2_startups_cadastradas_v1).length,1);
- html=render();
- assert.match(html,/Nova Saúde/);assert.match(html,/data-a="view" data-id="0"/);assert.match(html,/Sem analista/);
- mensagem({tipo:'adtis:ranking-consultar'});
- assert.equal(enviados.at(-1).items[0].n,'Nova Saúde');
+test('as 8 etapas; sem registro do fluxo a etapa parte do estado oficial da análise',()=>{
+ assert.deepEqual(K.ETAPAS.map(s=>s.nome),['Dados','N1','Agenda','N2 · DISEC','Revisão','Validação','Confirmação','Publicação']);
+ const e=(x)=>linha(x).etapa;
+ assert.equal(e(real(1,'EM_TRIAGEM')),1);
+ assert.equal(e(real(1,'REPROVADA_TRIAGEM')),2);
+ assert.equal(e(real(1,'EM_AUDITORIA')),4);
+ assert.equal(e(real(1,'EM_REVISAO')),5);
+ assert.equal(e(real(1,'CONCLUIDA')),7);
+ assert.equal(e(real(1,'PUBLICADA',{publicationStatus:'PUBLISHED'})),8);
+ assert.equal(e(real(1,'EM_AUDITORIA',{publicationStatus:'PUBLISHED'})),8,'publicação do DISEC atual prevalece');
+ assert.equal(linha(real(1,'EM_TRIAGEM'),reg(1,3)).etapa,3,'o registro do fluxo prevalece');
+ assert.deepEqual(linha(real(1,'EM_AUDITORIA',{assignedTo:'a1'})).fluxo.analysts,['a1'],'o avaliador oficial entra como analista');
+ assert.deepEqual(linha(real(1,'EM_AUDITORIA',{assignedTo:'desconhecido'})).fluxo.analysts,[]);
 });
 
-test('cadastros antigos guardados não trazem analistas nem notas inventadas',()=>{
- const lista=C.carregarCadastros({getItem:()=>JSON.stringify([{n:'A',s:'Saúde',k:9,o:'AL',dt:'x',nota:0},{n:'',s:'X'},{n:'B',s:'Edu',k:3,nota:88}])});
- assert.deepEqual(lista.map(e=>[e.n,e.k,e.o,e.nota]),[['A',3,'',null],['B',3,'',88]]);
+test('ação da etapa (sem "Abrir análise"), situação, atenção e analista obrigatório',()=>{
+ const acao=l=>L.acaoDaLinha(l,agora);
+ assert.deepEqual(acao(linha({...real(9,'EM_TRIAGEM'),analysisId:null})),{tipo:'nenhuma'});
+ assert.equal(acao(linha(real(1,'EM_TRIAGEM'))).tipo,'dados');
+ assert.equal(acao(linha(real(1,'EM_TRIAGEM'),reg(1,2))).rotulo,'Concluir N1 →');
+ assert.equal(acao(linha(real(1,'EM_AUDITORIA'),reg(1,3))).tipo,'agendar');
+ // Reunião 05/12 às 10:00 (Fortaleza) libera às 09:00 = 12:00Z; agora é 04/12.
+ const marcada=linha(real(1,'EM_AUDITORIA'),reg(1,3,{data:{reuniao:{data:'2026-12-05',hora:'10:00'}}}));
+ assert.equal(acao(marcada).tipo,'aguardar');
+ assert.match(L.situacao(marcada,agora)[2],/N2 libera .* \(1 h antes\)/);
+ const liberada=linha(real(1,'EM_AUDITORIA'),reg(1,3,{data:{reuniao:{data:'2026-12-04',hora:'09:30'}}}));
+ assert.equal(acao(liberada).tipo,'iniciar-n2');
+ assert.equal(acao(linha(real(1,'EM_AUDITORIA'))).rotulo,'Concluir N2 →');
+ assert.equal(acao(linha(real(1,'EM_REVISAO'))).rotulo,'Iniciar revisão →');
+ assert.equal(acao(linha(real(1,'EM_REVISAO'),reg(1,5,{data:{revisao:{passo:3,blocos:{}}}}))).rotulo,'Continuar revisão →');
+ assert.equal(acao(linha(real(1,'CONCLUIDA'),reg(1,6))).tipo,'validacao');
+ assert.equal(acao(linha(real(1,'CONCLUIDA'))).tipo,'confirmacao');
+ assert.equal(acao(linha(real(1,'PUBLICADA',{publicationStatus:'PUBLISHED'}))).tipo,'nenhuma');
+ const parada=linha(real(2,'EM_AUDITORIA',{desde:horas(241)}));
+ assert.equal(parada.atencao,true);assert.equal(parada.semAnalista,true);
+ const noPrazo=linha(real(3,'EM_AUDITORIA',{desde:horas(239)}),reg(3,4,{analysts:['a1']}));
+ assert.equal(noPrazo.atencao,false);assert.equal(noPrazo.semAnalista,false);
+ assert.equal(linha(real(4,'EM_REVISAO')).horas,null,'sem data registrada não vira atraso inventado');
+ const publicada=linha(real(5,'PUBLICADA',{publicationStatus:'PUBLISHED',nota:0,desde:horas(999)}));
+ assert.equal(publicada.atencao,false);assert.equal(publicada.semAnalista,false);
+ assert.match(L.situacao(publicada,agora)[2],/Nota DISEC 0/);
+ assert.equal(L.duracao(19.999),'19 h 59 min');assert.equal(L.duracao(47.99),'1 d 23 h');
 });
 
-test('sessão real: live.js substitui a fila, define a sessão e as ações abrem a análise oficial',()=>{
- C.reiniciarParaTeste();C.instalarContrato();
+test('filtros, ordenação por prioridade, paginação e indicadores',()=>{
+ const todas=[
+  linha(real(1,'EM_TRIAGEM',{desde:horas(10)}),reg(1,1,{analysts:['a1']})),
+  linha(real(2,'EM_AUDITORIA',{desde:horas(300),s:'Educação'})),
+  linha(real(3,'PUBLICADA',{publicationStatus:'PUBLISHED',nota:80})),
+  linha(real(4,'PUBLICADA',{publicationStatus:'PUBLISHED',nota:40,n:'Ação Ágil'})),
+ ];
+ const f=(x={})=>L.filtrar(todas,{...L.FILTROS_PADRAO,...x}).map(l=>l.e.id);
+ assert.deepEqual(f().slice().sort(),[1,2,3,4],'todas presentes');
+ assert.equal(f()[0],2,'atenção primeiro');
+ assert.deepEqual(f({etapa:8}).sort(),[3,4]);
+ assert.deepEqual(f({ordem:'nome'}),[4,1,2,3]);
+ assert.deepEqual(f({busca:'acao agil'}),[4],'busca sem acentos');
+ assert.deepEqual(f({setor:'Educação'}),[2]);
+ assert.deepEqual(f({responsavel:'__sem'}).sort(),[2,3,4]);
+ assert.deepEqual(f({responsavel:'a1'}),[1]);
+ assert.deepEqual(f({atalhos:['atencao']}),[2]);
+ assert.deepEqual(f({atalhos:['semAnalista']}),[2]);
+ const p=L.paginar([1,2,3,4,5,6,7],5,9);assert.equal(p.pagina,2);assert.deepEqual(p.itens,[6,7]);
+ const r=L.resumir(todas);
+ assert.equal(r.total,4);assert.equal(r.porEtapa[8],2);assert.equal(r.porEtapa[1],1);assert.equal(r.porEtapa[4],1);
+ assert.equal(r.media,60);assert.deepEqual(r.faixas,{alta:1,media:0,baixa:1});
+ assert.equal(r.atencao.length,1);assert.equal(r.semAnalista.length,1);
+});
+
+test('sessão real: o fluxo vem do servidor; sem analista nada avança; confirmação só por admin',async()=>{
+ const pedidos=[];
+ const respostas={
+  '/api/analysis-flow':{items:[{analysisId:'a0',startupId:'s0',stage:4,analysts:['a1'],data:{},stageLog:{},revision:3,updatedAt:''},{analysisId:'a2',startupId:'s2',stage:7,analysts:['a1'],data:{},stageLog:{},revision:9,updatedAt:''}],
+   analysts:[{id:'adm',name:'Admin',role:'ADMIN'},{id:'a1',name:'Ana',role:'ANALISTA'}],actorId:'a1'},
+ };
+ window.adtisApiReal={async request(path,o){pedidos.push([path,o?.body]);if(path in respostas)return respostas[path];if(path==='/api/analysis-flow/a0')return {...respostas['/api/analysis-flow'].items[0],analysts:o.body.analysts,revision:4};throw Object.assign(new Error('inesperado '+path),{code:'X'});},getSession:()=>({capabilities:[]}),refresh:async()=>{}};
  window.ADTIS_LIVE=true;
- window.Analises.definirSessao({id:'u1',nome:'Admin Real',papel:'admin',permissoes:['ver_analitico','direcionar']});
- window.Analises.atualizarEmpresasReais([empresa(0,{realId:'r0',_real:true,k:1,o:'u:x',f:[1,0,0],lib:true,evaluationLabel:'DISEC atual em preenchimento',nextAction:'Preencher auditoria'})],{'u:x':['Analista X','#14574b']});
+ window.Analises.atualizarEmpresasReais([real(0,'EM_AUDITORIA'),real(1,'EM_AUDITORIA'),real(2,'CONCLUIDA')],{'a1':['Ana']});
+ window.Analises.definirSessao({id:'a1',nome:'Ana',papel:'sa'});
+ await espera();
+ let s=C.obterEstado();
+ assert.equal(s.carregado,true);assert.equal(s.previa,false);
+ assert.equal(s.registros.get('a0').revision,3);
+ assert.deepEqual(s.pessoas.map(p=>p.papel),['ADMIN','ANALISTA']);
+ const ls=s.empresas.map(e=>L.linha(e,s.registros,s.pessoas,agora));
+ // Sem analista (a1 não tem registro nem avaliador oficial): toast e nenhuma janela.
+ await C.acionarLinha(ls[1],agora);
+ assert.equal(C.obterEstado().modal,null);
+ assert.equal(C.obterEstado().toast.texto,'Atribua ao menos um analista para avançar de fase');
+ // Com analista: a janela da etapa abre.
+ await C.acionarLinha(ls[0],agora);
+ assert.deepEqual(C.obterEstado().modal,{tipo:'n2',id:'a0'});
+ C.fecharModal();
+ // Confirmação com analista que não é admin: recusada.
+ await C.acionarLinha(ls[2],agora);
+ assert.equal(C.obterEstado().modal,null);
+ assert.match(C.obterEstado().toast.texto,/somente por admin/);
+ // Definir analistas grava no servidor com a revisão atual.
+ await C.definirAnalistas(ls[0],['a1','adm']);
+ assert.deepEqual(pedidos.at(-1),['/api/analysis-flow/a0',{action:'analistas',revision:3,analysts:['a1','adm']}]);
+ assert.equal(C.obterEstado().registros.get('a0').revision,4);
+ // Erro do servidor vira aviso.
+ await C.definirAnalistas(ls[1],['a1']);
+ assert.match(C.obterEstado().toast.texto,/inesperado/);
  const html=render();
- assert.match(html,/Admin · nível 2/);assert.match(html,/Abrir análise/);assert.match(html,/DISEC atual em preenchimento/);assert.match(html,/Analista X/);
- assert.doesNotMatch(html,/Gerenciar acessos/,'gestão de acessos não vem das permissões reais');
- assert.equal(window.Analises.pode('direcionar'),true);assert.equal(window.Analises.pode('gerenciar_acessos'),false);
- const abertas=[];window.adtisOpenAnalysisReal=e=>abertas.push(e.realId);window.adtisAssignAnalysisReal=e=>abertas.push('assign:'+e.realId);
- const e=window.Analises.empresas[0];
- C.avancar(e);C.atribuir(e,'');
- assert.deepEqual(abertas,['r0','assign:r0']);
- assert.deepEqual(C.salvarEtapa(e,1,{},true),['Use a avaliação oficial do servidor.']);
- // Cadastro na sessão real é feito pela API; a fila ignora o canal da prévia.
- enviados.length=0;mensagem({tipo:'adtis:registrar-startup',id:'c3',startup:{nome:'X',setor:'Y'}});
- assert.equal(enviados.length,0);assert.equal(window.Analises.empresas.length,1);
- window.ADTIS_LIVE=false;
+ assert.match(html,/data-acao="n2"/);
+ assert.match(html,/Superadmin/);
+ assert.doesNotMatch(html,/Abrir análise/);
+ window.ADTIS_LIVE=false;delete window.adtisApiReal;
 });
 
-test('regras do fluxo: situação, ação, bloqueios e filtros',()=>{
- const c=ctx();
- assert.equal(R.situacao(empresa(0)),'dir');
- assert.equal(R.situacao(empresa(0,{o:'a'})),'pend');
- assert.equal(R.situacao(empresa(0,{o:'a',f:[1,0,0]})),'ok');
- assert.equal(R.situacao(empresa(0,{k:2,o:'a'})),'lock');
- assert.equal(R.situacao(empresa(0,{k:2,o:'a',lib:1})),'lib');
- assert.equal(R.situacao(empresa(0,{k:3})),'pub');
- assert.deepEqual(R.acao(empresa(0,{o:'a'}),c),{rotulo:'Preencher triagem',tipo:'fill'});
- assert.deepEqual(R.acao(empresa(0,{o:'a',f:[1,0,0]}),c),{rotulo:'Próxima etapa',tipo:'adv'});
- assert.equal(R.acao(empresa(0),c).tipo,'view');
- const leitor=ctx({sessao:{id:'l',n:'L',papel:'leitor',i:'L'}});
- assert.equal(R.acao(empresa(0,{o:'a'}),leitor).rotulo,'Sem permissão');
- const analista=ctx({sessao:{id:'b',n:'B',papel:'analista',i:'B'}});
- assert.equal(R.acao(empresa(0,{o:'a'}),analista).rotulo,'De outro analista');
- assert.equal(R.bloqueio(empresa(0,{o:'a',k:2}),'fill',c).m,'DISEC aguardando liberação');
- assert.equal(R.bloqueio(empresa(0,{o:'a'}),'adv',c).m,'Conclua o preenchimento da etapa antes de avançar');
- assert.equal(R.parada(empresa(0,{dt:'2026-11-01'}),hoje),true);assert.equal(R.parada(empresa(0,{dt:''}),hoje),false);
- assert.equal(R.relativo(empresa(0,{dt:''}),hoje),'data não informada');
- const lista=[empresa(0,{n:'Árvore',dt:'2026-11-01'}),empresa(1,{n:'Beta',s:'Fintech',o:'x'}),empresa(2,{n:'Cedro',k:2,o:'x'})];
- assert.deepEqual(R.filtrar(lista,{...R.FILTROS_PADRAO,busca:'arvore'},hoje).map(e=>e.id),[0]);
- assert.deepEqual(R.filtrar(lista,{...R.FILTROS_PADRAO,bloqueadas:true},hoje).map(e=>e.id),[0,2]);
- assert.deepEqual(R.filtrar(lista,{...R.FILTROS_PADRAO,responsavel:''},hoje).map(e=>e.id),[0]);
- assert.equal(R.filtrar(lista,R.FILTROS_PADRAO,hoje)[0].id,0,'parada vem primeiro');
- const r=R.resumo(lista,hoje);
- assert.deepEqual([r.total,r.atencao,r.liberacao,r.semAnalista,r.avaliadas,r.media],[3,1,1,1,0,null]);
- assert.deepEqual(R.validar(1,{ev:'Parcial'}),['Preencha: Parecer da auditoria']);
- assert.equal(R.notaDisec({d1:'80',d2:'60',d3:'70',d4:'90',d5:'50'}),70);
+test('prévia sem servidor: fila vazia, cadastro pela Nova startup e nada avança de etapa',async()=>{
+ C.reiniciarParaTeste();
+ store[C.CHAVE_CADASTROS]=JSON.stringify([{n:'Antiga',s:'Saúde',k:3,o:'u:x',nota:90,dt:'2026-11-01'}]);
+ C.iniciarPrevia();
+ let s=C.obterEstado();
+ assert.equal(s.previa,true);assert.equal(s.empresas.length,1);
+ assert.equal(s.empresas[0].o,'');assert.equal(s.empresas[0].nota,null,'cadastro antigo não traz analista nem nota');
+ mensagem({tipo:'adtis:registrar-startup',id:7,startup:{nome:'Nova Prévia',setor:'Tecnologia',cnpj:'12'}});
+ assert.equal(enviados.at(-1).ok,false);assert.match(enviados.at(-1).erro,/CNPJ/);
+ mensagem({tipo:'adtis:registrar-startup',id:8,startup:{nome:'Nova Prévia',setor:'Tecnologia'}});
+ assert.equal(enviados.at(-1).ok,true);assert.equal(enviados.at(-1).saved,true);
+ s=C.obterEstado();assert.equal(s.empresas.length,2);
+ assert.deepEqual(JSON.parse(store[C.CHAVE_CADASTROS]).map(x=>x.n),['Antiga','Nova Prévia']);
+ const l=L.linha(s.empresas[1],s.registros,s.pessoas,agora);
+ assert.deepEqual(L.acaoDaLinha(l,agora),{tipo:'nenhuma'},'sem análise registrada não há ação');
+ await C.definirAnalistas({...l,fluxo:{...l.fluxo,analysisId:'x'}},[]);
+ assert.match(C.obterEstado().toast.texto,/prévia local/);
+ mensagem({tipo:'adtis:ranking-consultar'});
+ assert.deepEqual(enviados.at(-1).items.map(i=>i.n),['Antiga','Nova Prévia']);
+ assert.match(render(),/Prévia local/);
 });
 
-test('contador da etapa: tempo real desde a entrada, prazo por etapa e atraso',()=>{
- const agora=new Date('2026-12-04T15:30:00Z');
- const e=(k,desde,extra={})=>empresa(0,{k,desde,dt:'2026-12-04',...extra});
- assert.equal(R.tempoNaEtapa(e(0,'2026-12-04T15:00:00Z'),agora),30*6e4);
- assert.equal(R.tempoNaEtapa(e(0,null),agora),null);
- assert.equal(R.fmtDuracao(30*6e4),'30 min');assert.equal(R.fmtDuracao(5e3),'menos de 1 min');
- assert.equal(R.fmtDuracao((3*24+4)*36e5+5*6e4),'3 d 4 h');assert.equal(R.fmtDuracao(2*864e5),'2 d');assert.equal(R.fmtDuracao(36e5+6e4),'1 h 1 min');
- // 12 dias em Auditoria: 2 dias além do prazo de 10, mesmo atualizada hoje.
- const atrasada=e(1,'2026-11-22T15:30:00Z');
- assert.equal(R.atraso(atrasada,agora),2*864e5);assert.equal(R.parada(atrasada,agora),true);
- const noPrazo=e(1,'2026-12-01T15:30:00Z',{dt:'2026-10-01'});
- assert.equal(R.parada(noPrazo,agora),false,'com data de entrada vale o prazo da etapa, não a última atualização');
- assert.equal(R.atraso(e(3,'2026-10-01T00:00:00Z'),agora),null,'publicada não atrasa');
- // Sem data de entrada continua a regra antiga (dias sem atualização).
- assert.equal(R.parada(empresa(0,{dt:'2026-11-01'}),agora),true);
- // A mais atrasada vem primeiro.
- const lista=[{...noPrazo,id:1},{...atrasada,id:2},{...e(0,'2026-11-10T15:30:00Z'),id:3}];
- assert.deepEqual(R.filtrar(lista,R.FILTROS_PADRAO,agora).map(x=>x.id),[3,2,1]);
- // A linha mostra o contador e o atraso.
- C.reiniciarParaTeste({previa:true,carregado:true,usuarios:[sa],sessaoId:'sa',analistas:{},empresas:[{...atrasada,desde:new Date(Date.now()-12*864e5).toISOString()}]});
- const html=render();
- assert.match(html,/Tempo na etapa/);assert.match(html,/Em Auditoria há <time[^>]*><b[^>]*>12 d/);assert.match(html,/Atrasada 2 d/);
-});
-
-test('prévia: preencher, avançar e publicar seguem as regras e não pulam etapas',()=>{
- C.reiniciarParaTeste({previa:true,carregado:true,usuarios:[sa],sessaoId:'sa',analistas:{a:['Analista','#000']},empresas:[empresa(0)]});
- let e=window.Analises.empresas[0];
- assert.deepEqual(C.salvarEtapa(e,0,{},true),['Direcione um analista antes de preencher']);
- C.atribuir(e,'a');e=window.Analises.empresas[0];assert.equal(e.o,'a');
- assert.equal(C.salvarEtapa(e,0,{docs:true},true).length,2);
- assert.deepEqual(C.salvarEtapa(e,0,{docs:true,setor:true,elig:true},true),[]);
- C.avancar(window.Analises.empresas[0]);assert.equal(window.Analises.empresas[0].k,1);
- assert.ok(Date.now()-Date.parse(window.Analises.empresas[0].desde)<5000,'avançar marca a entrada na nova etapa');
- C.avancar(window.Analises.empresas[0]);assert.equal(window.Analises.empresas[0].k,1,'não avança sem concluir a auditoria');
-});
-
-test('a página da Central monta só o React e o script antigo saiu',()=>{
+test('a página da Central monta só o React com a folha nova; o layout antigo saiu',()=>{
  const page=readFileSync(new URL('../frontend/pages/analises.html',import.meta.url),'utf8');
- assert.doesNotMatch(page,/central-analises\.js|id="rows"|Casa Sertão/);
- assert.equal(existsSync(new URL('../frontend/src/panels/analises/scripts/central-analises.js',import.meta.url)),false);
-});
-
-test('preenchimento completo: rascunhos, obrigatórios e liberação da triagem até a publicação',()=>{
- window.ADTIS_LIVE=false;
- C.reiniciarParaTeste({previa:true,carregado:true,usuarios:[sa],sessaoId:'sa',analistas:{a:['Analista','#000']},empresas:[empresa(0)]});
- const atual=()=>window.Analises.empresas[0];
- const salvar=(etapa,dados,concluir=true)=>C.salvarEtapa(atual(),etapa,dados,concluir);
- C.atribuir(atual(),'a');
- assert.ok(salvar(3,{ok:true}).length,'publicação bloqueada antes da avaliação');
- assert.deepEqual(salvar(0,{obs:'Triagem em elaboração'},false),[]);
- assert.equal(atual().dados[0].obs,'Triagem em elaboração');assert.equal(atual().f[0],0);
- assert.ok(salvar(0,{docs:true}).length,'triagem incompleta não conclui');
- assert.deepEqual(salvar(0,{docs:true,setor:true,elig:true,obs:'Documentos e elegibilidade conferidos'}),[]);
- assert.equal(atual().f[0],1);C.avancar(atual());assert.equal(atual().k,1);
- assert.deepEqual(salvar(1,{parecer:'Auditoria em elaboração'},false),[]);
- assert.equal(atual().f[1],0);C.avancar(atual());assert.equal(atual().k,1);
- assert.ok(salvar(1,{ev:'Completa'}).length,'parecer obrigatório');
- assert.deepEqual(salvar(1,{ev:'Completa',campo:true,parecer:'Evidências e documentação conferidas'}),[]);
- C.avancar(atual());assert.equal(atual().k,2);
- const avaliacao={d1:'60',d2:'70',d3:'80',d4:'90',d5:'100',just:'Avaliação fundamentada nas evidências verificadas'};
- assert.deepEqual(salvar(2,avaliacao),['DISEC aguardando liberação']);
- C.liberarDisec(atual().id);assert.equal(atual().lib,1);
- assert.deepEqual(salvar(2,{d1:'60'},false),[]);assert.equal(atual().f[2],0);assert.equal(atual().nota,null);
- assert.ok(salvar(2,{...avaliacao,just:''}).length,'justificativa obrigatória');
- assert.deepEqual(salvar(2,avaliacao),[]);assert.equal(atual().f[2],1);assert.equal(atual().nota,80);
- assert.ok(salvar(3,{ok:false}).length,'confirmação da aprovação obrigatória');
- assert.equal(atual().k,2);
- assert.deepEqual(salvar(3,{ok:true}),[]);assert.equal(atual().k,3);
- assert.equal(atual().dados[0].docs,true);assert.equal(atual().dados[1].ev,'Completa');
- assert.equal(atual().dados[2].just,avaliacao.just);assert.equal(atual().dados[3].ok,true);
- assert.equal(R.situacao(atual()),'pub');
+ assert.match(page,/<div id="adtis-central-root"><\/div>/);
+ assert.deepEqual([...page.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m=>m[1]),['/src/panels/analises/styles/central.css']);
+ for(const antigo of ['regras.ts','fluxo.ts','PanoramaAnalitico.tsx','components/Dialogo.tsx','components/FunilEtapas.tsx','components/RitmoSemanal.tsx','components/Flutuantes.tsx','components/Partes.tsx'])
+  assert.equal(existsSync(new URL('../frontend/src/features/analyses/'+antigo,import.meta.url)),false,antigo);
+ assert.equal(existsSync(new URL('../frontend/src/panels/analises/styles/css-00.css',import.meta.url)),false);
+ // Sem innerHTML nem listeners globais na Central nova.
+ const fontes=['CentralAnalises.tsx','store.ts','lib.ts','api.ts','components/Comum.tsx','components/Fila.tsx','components/ModalN2.tsx','components/ModalRevisao.tsx','components/ModalConfirmacao.tsx','components/ModalDados.tsx','components/ModalAgendar.tsx','components/ModalRegistro.tsx','components/Painel.tsx','components/Agenda.tsx']
+  .map(f=>readFileSync(new URL('../frontend/src/features/analyses/'+f,import.meta.url),'utf8')).join('\n');
+ assert.doesNotMatch(fontes,/innerHTML|dangerouslySetInnerHTML|document\.addEventListener|:\s*any\b|as any\b/);
 });

@@ -1,4 +1,5 @@
 import { insist } from "./domain.mjs";
+import { FLOW_ACTIONS } from "../shared/analysis-flow.mjs";
 // Closed route inventory; permissions are exact keys from shared/permissions.json.
 export function routeContract(route, body = {}) {
   const [method, path] = route.split(" ");
@@ -62,6 +63,10 @@ export function routeContract(route, body = {}) {
   if (/^\/api\/identity\/accounts\/[^/]+\/recovery$/.test(path)) return { action: "account.recovery.request" };
   if (method==='POST' && /^\/api\/identity\/accounts\/[^/]+\/mfa-reset$/.test(path)) return {action:'account.recovery.request'};
   if (method === "GET" && /^\/api\/identity\/accounts\/[^/]+\/sessions$/.test(path)) return { action: "account.read" };
+  // Fluxo da Central de Análises (db/095): leitura exige avaliação; cada ação exige a permissão da etapa.
+  if(method==='GET'&&path==='/api/analysis-flow')return {action:'evaluation.read',any:true};
+  if(method==='POST'&&(m=path.match(/^\/api\/analysis-flow\/([a-f0-9-]{36})$/)))
+    return {action:Object.hasOwn(FLOW_ACTIONS,body?.action)?FLOW_ACTIONS[body.action]:'role.grant',analysisId:m[1]};
   // Protocolos do Dash Geral: entrar na triagem exige quem tria; acompanhamento, quem gere o acompanhamento.
   if((m=path.match(/^\/api\/startups\/([a-f0-9-]{36})\/stage-entries$/))&&['GET','POST'].includes(method))
     return {action:method==='GET'?'startup.read':body?.stage==='ACOMPANHAMENTO'?'workflow.manage':'evaluation.triage',startupId:m[1]};

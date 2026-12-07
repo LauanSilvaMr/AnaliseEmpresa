@@ -1,152 +1,227 @@
-/** Etapa operacional: 0 Triagem, 1 Auditoria, 2 DISEC, 3 Publicada (mesma regra de stageOf em live.js). */
-export type EtapaIndice = 0 | 1 | 2 | 3;
-
-/* ------------------------------------------------------------------ Fila */
-
 /**
- * Uma empresa na fila. Os nomes curtos (n, s, k, o, dt, f, lib, nota) são o contrato que
- * live.js (analysisProjection) já entrega via window.Analises.atualizarEmpresasReais.
+ * Tipos da Central de Análises (fluxo em 8 etapas).
+ * A fila é a projeção que live.js (analysisProjection) entrega por window.Analises.atualizarEmpresasReais;
+ * o registro de cada etapa vem de GET /api/analysis-flow (db/095_analysis_flow.sql).
  */
+import type { Bloco, ChaveCampo, Campos, Coleta, Reuniao } from '../../../../shared/analysis-flow.mjs';
+
+/** 1 Dados · 2 N1 · 3 Agenda · 4 N2 (DISEC) · 5 Revisão · 6 Validação · 7 Confirmação · 8 Publicação. */
+export type EtapaId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+
+export interface EtapaFluxo {
+  id: EtapaId;
+  nome: string;
+  cor: string;
+  descricao: string;
+}
+
+export type OrigemId = 'form' | 'manual' | 'import';
+
+/** Uma empresa na fila, como live.js a entrega. Nomes curtos (n, s, o, dt) mantidos do contrato anterior. */
 export interface Empresa {
   id: number;
   /** Nome. */
   n: string;
   /** Setor. */
   s: string;
-  /** Etapa atual. */
-  k: EtapaIndice;
-  /** Chave do analista direcionado ('' = sem analista). */
+  /** Chave do responsável oficial ('' = sem responsável). */
   o: string;
-  /** Última atualização (YYYY-MM-DD; pode vir vazia do servidor). */
+  /** Última atualização (YYYY-MM-DD; pode vir vazia). */
   dt: string;
-  /** Entrada na etapa atual (ISO, histórico real do servidor); null/ausente quando desconhecida. */
+  /** Entrada no estado atual da análise (ISO, histórico real do servidor); null quando desconhecida. */
   desde?: string | null;
-  /** Preenchimento concluído de Triagem, Auditoria e DISEC. */
-  f: [number | boolean, number | boolean, number | boolean];
-  /** DISEC liberado para preenchimento. */
-  lib: number | boolean;
-  /** Nota DISEC consolidada; null sem publicação. */
+  /** Nota DISEC da publicação válida; null sem publicação. */
   nota: number | null;
-  /** Rascunhos por etapa (prévia) ou dados do cadastro. */
   dados: Record<string, unknown>;
-  /** Registro vindo do servidor (live.js). */
-  _real?: boolean;
-  /** Cadastro feito pelo botão Nova startup na prévia (guardado neste navegador). */
-  _adtisAdded?: boolean;
   realId?: string;
   analysisId?: string | null;
+  /** Estado da análise no servidor: EM_TRIAGEM, EM_AUDITORIA, EM_REVISAO, CONCLUIDA, PUBLICADA… */
+  analysisState?: string | null;
+  /** PUBLISHED, APPROVED_NOT_PUBLISHED ou NOT_PUBLISHED. */
+  publicationStatus?: string;
   assignedTo?: string | null;
   ownerName?: string;
+  revision?: number;
   evaluationLabel?: string;
   nextAction?: string;
+  documentType?: string | null;
+  /** Origem do cadastro (formulário, manual, importação…), quando registrada. */
+  intakeOrigin?: string | null;
+  k?: number;
+  _real?: boolean;
+  _adtisAdded?: boolean;
   [extra: string]: unknown;
 }
 
-/** Analistas por chave: [nome, cor]. */
+/** Responsáveis por chave: [nome, cor] (contrato de live.js). */
 export type Analistas = Record<string, [string, string]>;
 
-export type PapelId = 'sa' | 'admin' | 'analista' | 'leitor';
+/** Pessoa interna que pode ser analista de uma etapa (adtis.analysis_flow_analysts). */
+export interface Analista {
+  id: string;
+  nome: string;
+  papel: 'ADMIN' | 'ANALISTA';
+}
+
+/* ---------------------------------------------------- Registro do fluxo */
+
+export interface DadosEtapa {
+  campos: Campos;
+  recebidos: ChaveCampo[];
+  conferidos: ChaveCampo[];
+}
+
+export type PassoN2 = 0 | 1 | 2 | 3;
+
+export interface N2Registro {
+  passo: PassoN2;
+  convidados: string[];
+  time: string;
+  inicio: string;
+  termino: string;
+  coleta: Coleta;
+  notas: Partial<Record<string, number>>;
+  justificativa: string;
+  /** Justificativa do enquadramento nas verticais (exigida pela avaliação DISEC). */
+  enquadramento: string;
+  /** Vertical principal quando a etapa Dados não a registrou (análises anteriores ao fluxo). */
+  vertical?: string;
+  /** Preenchidos pelo servidor ao concluir a N2: nota oficial e trilha DISEC. */
+  nota?: number | null;
+  rota?: string | null;
+  avaliacao?: string;
+}
+
+export type Blocos = Partial<Record<number, Bloco>>;
+
+export interface RevisaoRegistro {
+  passo: number;
+  blocos: Blocos;
+  parecer: string;
+  analistas?: string[];
+  concluidaEm?: string;
+}
+
+export interface ValidacaoRegistro extends RevisaoRegistro {
+  ciente: boolean;
+}
+
+export interface Decisao {
+  ok: boolean;
+  motivo?: string;
+  por: string[];
+  em: string;
+  autor: string;
+}
+
+export interface DadosFluxo {
+  dados?: DadosEtapa;
+  reuniao?: Reuniao;
+  n2?: N2Registro;
+  revisao?: RevisaoRegistro;
+  validacao?: ValidacaoRegistro;
+  confirmacao?: Decisao;
+  recusas?: Decisao[];
+}
+
+export interface RegistroFluxo {
+  analysisId: string;
+  startupId: string;
+  stage: EtapaId;
+  analysts: string[];
+  data: DadosFluxo;
+  /** Data/hora (ISO) em que cada etapa foi concluída: { "1": "...", ... }. */
+  stageLog: Partial<Record<string, string>>;
+  /** null: ainda não há registro no servidor (a etapa vem do estado oficial). */
+  revision: number | null;
+  updatedAt?: string;
+}
+
+/** Ação do botão de cada linha da fila, por etapa. */
+export type AcaoLinha =
+  | { tipo: 'dados'; rotulo: 'Dados' }
+  | { tipo: 'n1'; rotulo: 'Concluir N1 →' }
+  | { tipo: 'agendar'; rotulo: 'Agendar reunião →' }
+  | { tipo: 'aguardar'; rotulo: string; liberaEm: number }
+  | { tipo: 'iniciar-n2'; rotulo: 'Iniciar N2 →' }
+  | { tipo: 'n2'; rotulo: string }
+  | { tipo: 'revisao'; rotulo: string }
+  | { tipo: 'validacao'; rotulo: string }
+  | { tipo: 'confirmacao'; rotulo: 'Confirmar →' }
+  | { tipo: 'nenhuma' };
+
+/** Janela aberta na Central: uma por vez, controlada pelo estado. */
+export type ModalAberto =
+  | { tipo: 'dados'; id: string }
+  | { tipo: 'agendar'; id: string }
+  | { tipo: 'n2'; id: string }
+  | { tipo: 'registro'; id: string }
+  | { tipo: 'revisao'; id: string }
+  | { tipo: 'validacao'; id: string }
+  | { tipo: 'confirmacao'; id: string };
 
 export interface Usuario {
   id: string;
-  n: string;
-  papel: PapelId;
-  /** Iniciais. */
-  i: string;
-  /** Permissões explícitas devolvidas pelo servidor. */
-  permissoes?: string[];
+  nome: string;
+  /** 'sa' Superadmin; 'leitor' para quem só consulta (ou enquanto a sessão é verificada). */
+  papel: 'sa' | 'leitor';
 }
 
-/** Matriz papel × funcionalidade (o Superadmin tem tudo e não aparece aqui). */
-export type Matriz = Record<Exclude<PapelId, 'sa'>, Record<string, 0 | 1>>;
-
-/** Código da situação da etapa. */
-export type Situacao = 'pub' | 'lock' | 'dir' | 'ok' | 'lib' | 'pend';
-
-export type AcaoTipo = 'view' | 'fill' | 'adv' | 'pubf';
-
-export interface Acao {
-  rotulo: string;
-  tipo: AcaoTipo | null;
-  /** Motivo quando a ação aparece bloqueada (sem permissão / outro analista). */
-  bloqueio?: string;
-}
+export type Ordem = 'atencao' | 'tempo' | 'etapa' | 'nome';
+export type Atalho = 'atencao' | 'semAnalista';
 
 export interface Filtros {
-  etapa: number;
+  /** 0 = todas. */
+  etapa: 0 | EtapaId;
   busca: string;
-  atencao: boolean;
-  liberacao: boolean;
-  semAnalista: boolean;
-  bloqueadas: boolean;
+  atalhos: Atalho[];
   setor: string;
-  situacao: '' | Situacao;
-  /** '__' = todos; '' = sem responsável. */
+  /** '' = todos; '__sem' = sem analista; senão o id do analista. */
   responsavel: string;
-  ordem: 'prio' | 'rec' | 'mat' | 'nome';
-  tamanho: number;
+  ordem: Ordem;
+  porPagina: 5 | 10 | 20;
   pagina: number;
+}
+
+/** Linha pronta para a tabela: a empresa com o registro do fluxo e os indicadores calculados. */
+export interface LinhaFila {
+  e: Empresa;
+  /** Chave estável (id da análise). */
+  id: string;
+  fluxo: RegistroFluxo;
+  etapa: EtapaId;
+  /** Horas na etapa atual; null quando não há registro da entrada. */
+  horas: number | null;
+  atencao: boolean;
+  semAnalista: boolean;
 }
 
 /* -------------------------------------------------------------- Panorama */
 
-/** Uma empresa autorizada, como live.js a entrega em window.ADTIS_PANORAMA_DADOS. */
+/** Uma empresa autorizada, como live.js a entrega em window.ADTIS_PANORAMA_DADOS (datas do ritmo). */
 export interface EmpresaPanorama {
   id: string;
   setor: string;
-  etapa: EtapaIndice;
-  /** ISO de criação do cadastro. */
+  etapa: number;
   criadaEm: string | null;
-  /** ISO da última publicação DISEC válida; null sem publicação. */
   publicadaEm: string | null;
-  /** Nota DISEC consolidada da última publicação válida. */
   nota: number | null;
-}
-
-export interface EtapaResumo {
-  id: 'triagem' | 'auditoria' | 'disec' | 'publicada';
-  nome: string;
-  cor: string;
-  total: number;
-}
-
-export interface SetorResumo {
-  nome: string;
-  total: number;
-  cor: string;
-}
-
-export interface SemanaResumo {
-  rotulo: string;
-  /** Segunda-feira da semana (YYYY-MM-DD). */
-  inicio: string;
-  entradas: number;
-  publicadas: number;
-}
-
-export interface Panorama {
-  total: number;
-  /** Empresas com publicação DISEC válida (o mesmo número de "Publicadas" na Visão Geral). */
-  publicadas: number;
-  notaMedia: number | null;
-  etapas: EtapaResumo[];
-  setores: SetorResumo[];
-  semanas: SemanaResumo[];
 }
 
 /* ------------------------------------------------ Contrato com o sistema */
 
 export interface AnalisesApi {
   readonly empresas: Empresa[];
-  readonly etapas: unknown;
-  readonly matriz: Matriz;
-  regras: unknown;
-  pode(p: string): boolean;
-  liberarDisec(id: number): void;
-  direcionar(id: number, analista: string): void;
-  definirSessao(o: { id: string; nome?: string; papel: PapelId; permissoes?: string[] }): void;
+  definirSessao(o: { id: string; nome?: string; papel: string; permissoes?: string[] }): void;
   atualizar(): void;
-  atualizarEmpresasReais(items: Empresa[], owners?: Analistas): void;
+  atualizarEmpresasReais(items: Empresa[], owners?: Record<string, [string, string?]>): void;
+}
+
+/** Cliente HTTP do sistema (live.js): mesma sessão, conta selecionada e chave de idempotência. */
+export interface ApiReal {
+  request<T>(path: string, options?: { method?: string; body?: unknown }): Promise<T>;
+  getSession(): { actor?: { id: string; name?: string }; capabilities?: Array<{ action: string }> } | null;
+  refresh(): unknown;
 }
 
 declare global {
@@ -155,9 +230,6 @@ declare global {
     ADTIS_LIVE?: boolean;
     ADTIS_BRIDGE_STATUS?: string;
     ADTIS_PANORAMA_DADOS?: EmpresaPanorama[];
-    adtisOpenAnalysisReal?: (e: Empresa) => unknown;
-    adtisAssignAnalysisReal?: (e: Empresa) => unknown;
-    adtisCanAssignAnalysis?: (e: Empresa) => boolean;
-    adtisApiReal?: { getSession(): { capabilities?: Array<{ action: string }> } | null };
+    adtisApiReal?: ApiReal;
   }
 }

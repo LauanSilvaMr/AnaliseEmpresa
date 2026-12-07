@@ -56,7 +56,7 @@ try {
   for(const width of [390,768,1366,1920]){
     await page.setViewportSize({width,height:900});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`page overflow at ${width}`);
-    for(const id of ['analysis-total','analysis-published','analysis-rate','analysis-weekly','analysis-sectors','analysis-stages','analysis-average']){
+    for(const id of ['analysis-total','analysis-published','analysis-rate','analysis-rhythm','analysis-sectors','analysis-stages','analysis-average']){
       assert.ok(await page.getByTestId(id).isVisible(),`${id} visible at ${width}`);
     }
     for(const company of companies) await page.getByText(company.name,{exact:true}).first().waitFor();
@@ -71,20 +71,44 @@ try {
     await observer.goto(ctx.origin+'/pages/analises.html');
     await observer.waitForFunction(()=>window.ADTIS_BRIDGE_STATUS==='ready');
     const selected=companies[0];
-    const rowId=await page.evaluate(id=>Object.values(window.Analises.empresas).find(row=>row.realId===id).id,selected.id);
-    await page.locator('[data-a="view"][data-id="'+rowId+'"]').first().click();
-    const central=page.getByRole('dialog',{name:'Central de Análises · '+selected.name});
-    await central.locator('select[name=operation]').selectOption('comment');
-    await central.locator('button[type=submit]').click();
-    const editor=page.getByRole('dialog',{name:'Registrar comentário',exact:true});
-    await editor.locator('textarea[name=body]').fill('Rascunho local preservado durante atualização de outra sessão');
+    // Tela nova: não há "Abrir análise"; o botão da linha executa a ação da etapa.
+    assert.equal(await page.getByText('Abrir análise').count(),0);
+    const row=page.getByRole('row').filter({hasText:selected.name}).first();
+    const pop=page.getByRole('dialog',{name:'Analistas · '+selected.name});
+    // Sem analista: remove quem estiver atribuído pelo popover.
+    await row.locator('[data-anp]').first().click();
+    await pop.waitFor();
+    for(const on of await pop.locator('.anpi.on').all()){await on.click();await page.waitForFunction(()=>!document.querySelector('.anpi[disabled]'));}
+    await pop.getByRole('button',{name:'Concluir',exact:true}).click();
+    await row.locator('.rsb.none').waitFor();
+    // Analista obrigatório: o botão da etapa avisa e abre o popover, sem abrir a janela.
+    await row.locator('[data-acao="dados"]').click();
+    await page.locator('#toast').filter({hasText:'Atribua ao menos um analista para avançar de fase'}).waitFor();
+    await pop.waitFor();
+    assert.equal(await page.getByRole('dialog',{name:'Dados · '+selected.name}).count(),0);
+    await page.screenshot({path:artifactPath('analysis-flow-analyst-required.png'),fullPage:false});
+    await pop.locator('.anpi').filter({hasText:'Superadmin sintético'}).click();
+    await pop.locator('.anpi.on').filter({hasText:'Superadmin sintético'}).waitFor();
+    await pop.getByRole('button',{name:'Concluir',exact:true}).click();
+    await row.locator('.rsb:not(.none)').waitFor();
+    // Com analista: abre a janela Dados (controlada por estado).
+    await row.locator('[data-acao="dados"]').click();
+    const editor=page.getByRole('dialog',{name:'Dados · '+selected.name});
+    await editor.waitFor();
+    await editor.getByLabel('Responsável',{exact:true}).fill('Rascunho local preservado durante atualização de outra sessão');
+    await page.screenshot({path:artifactPath('analysis-flow-dados.png'),fullPage:false});
     const current=(await ctx.request('/analyses/'+selected.analysisId,{cookie:admin.cookie,expected:200})).json;
     await ctx.request('/auth/reauthenticate',{cookie:admin.cookie,method:'POST',body:{password:'Synthetic-only-password-12345'},expected:200});
     await ctx.request('/identity/analyses/'+selected.analysisId+'/assign',{cookie:admin.cookie,method:'POST',body:{userId:'lsnADMIN',revision:current.revision,reason:'Atualização sintética de responsável entre sessões'},expected:200});
     await observer.waitForFunction(id=>Object.values(window.Analises.empresas).find(row=>row.realId===id)?.assignedTo==='lsnADMIN',selected.id);
-    assert.equal(await editor.locator('textarea[name=body]').inputValue(),'Rascunho local preservado durante atualização de outra sessão');
+    await page.waitForFunction(id=>Object.values(window.Analises.empresas).find(row=>row.realId===id)?.assignedTo==='lsnADMIN',selected.id);
+    assert.equal(await editor.getByLabel('Responsável',{exact:true}).inputValue(),'Rascunho local preservado durante atualização de outra sessão');
     assert.ok(await editor.isVisible(),'live refresh must retain the open editor');
-    await editor.getByRole('button',{name:'Cancelar',exact:true}).click();
+    await page.keyboard.press('Escape');
+    await editor.waitFor({state:'detached'});
+    // O analista definido no fluxo ficou gravado no servidor.
+    const fluxo=(await ctx.request('/analysis-flow',{cookie:admin.cookie,expected:200})).json.items.find(i=>i.analysisId===selected.analysisId);
+    assert.deepEqual(fluxo.analysts,['lsnADMIN']);
     results.push({id:'TWO_SESSIONS_LIVE_UPDATE_PRESERVES_EDITOR',result:'PASS'});
   } finally {await observerContext.close();}
 

@@ -74,6 +74,8 @@ try {
     ? [["tests/v2-bootstrap.mjs", id], ["tests/analysis-independent-approval-isolated.mjs", id]]
     : process.argv.includes("--child-publication-proof-only")
     ? [["tests/v2-bootstrap.mjs", id], ["tests/v2-child-publication-proof.mjs", id]]
+    : process.argv.includes("--analysis-flow-only")
+    ? [["tests/v2-bootstrap.mjs", id], ["tests/analysis-flow-isolated.mjs", id]]
     : process.argv.includes("--analysis-assignment-only")
     ? [["tests/v2-bootstrap.mjs", id], ["tests/analysis-assignment-isolated.mjs", id]]
     : process.argv.includes("--analysis-panorama-only")

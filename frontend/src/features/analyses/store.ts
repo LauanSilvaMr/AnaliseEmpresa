@@ -3,51 +3,74 @@
  *
  * Fontes de dados (nenhuma fictícia):
  *  - sessão real: live.js chama window.Analises.atualizarEmpresasReais(items, owners) e definirSessao(...);
+ *    o registro de cada etapa do fluxo vem de GET /api/analysis-flow (db/095_analysis_flow.sql);
  *  - prévia sem servidor (ADTIS_BRIDGE_STATUS='preview'): a fila começa vazia e só recebe startups
- *    cadastradas pelo botão "Nova startup" da Visão Geral (postMessage 'adtis:registrar-startup'),
- *    guardadas neste navegador.
- * Antes de o sistema responder, a sessão é de leitura e a fila mostra "carregando".
+ *    cadastradas pelo botão "Nova startup" da Visão Geral, guardadas neste navegador. Na prévia nada
+ *    avança de etapa: as ações dependem do servidor.
+ * A janela aberta (ModalAberto) e o popover de analistas também ficam aqui: um de cada por vez.
  */
 import { useSyncExternalStore } from 'react';
-import { ETAPAS_FLUXO, MATRIZ_PADRAO } from './config';
-import { bloqueio, hojeIso, notaDisec, pode, validar } from './regras';
-import type { Analistas, AnalisesApi, Empresa, EtapaIndice, Matriz, PapelId, Usuario } from './types';
+import type { ChaveCampo, Campos } from '../../../../shared/analysis-flow.mjs';
+import type { PayloadDisec } from '../../../../shared/disec-method.mjs';
+import * as servidor from './api';
+import { acaoDaLinha, ehAdmin, etapa, textoLiberacao } from './lib';
+import type { Analista, Analistas, AnalisesApi, Empresa, LinhaFila, ModalAberto, N2Registro, RegistroFluxo, RevisaoRegistro, Usuario, ValidacaoRegistro } from './types';
 
 export const CHAVE_CADASTROS = 'adtis2_startups_cadastradas_v1';
 
-const SESSAO_PENDENTE: Usuario = { id: 'pendente', n: 'Sessão em verificação', papel: 'leitor', i: '·' };
-const SESSAO_PREVIA: Usuario = { id: 'previa', n: 'Prévia local', papel: 'sa', i: 'P' };
+const SESSAO_PENDENTE: Usuario = { id: 'pendente', nome: 'Sessão em verificação', papel: 'leitor' };
+const SESSAO_PREVIA: Usuario = { id: 'previa', nome: 'Prévia local', papel: 'sa' };
+
+export interface Popover {
+  /** Linha (id da análise) cujos analistas estão sendo editados. */
+  id: string;
+  /** Posição do botão que abriu o popover. */
+  ancora: { left: number; top: number; bottom: number };
+}
 
 export interface EstadoCentral {
   empresas: Empresa[];
   analistas: Analistas;
-  usuarios: Usuario[];
-  sessaoId: string;
-  matriz: Matriz;
+  usuario: Usuario;
   /** A fila já foi recebida do servidor ou a prévia foi confirmada. */
   carregado: boolean;
   previa: boolean;
   toast: { texto: string; id: number } | null;
   /** Incrementado quando um cadastro novo pede para limpar os filtros da fila. */
   reinicioFiltros: number;
+  /** Registros do fluxo por id da análise. */
+  registros: ReadonlyMap<string, RegistroFluxo>;
+  /** Pessoas que podem ser analistas (nome e papel). */
+  pessoas: Analista[];
+  /** Conta da sessão atual. */
+  ator: string;
+  modal: ModalAberto | null;
+  popover: Popover | null;
+  /** Uma operação está em andamento no servidor. */
+  ocupado: boolean;
 }
 
-let estado: EstadoCentral = {
+const inicial = (): EstadoCentral => ({
   empresas: [],
   analistas: {},
-  usuarios: [SESSAO_PENDENTE],
-  sessaoId: SESSAO_PENDENTE.id,
-  matriz: structuredClone(MATRIZ_PADRAO),
+  usuario: SESSAO_PENDENTE,
   carregado: false,
   previa: false,
   toast: null,
   reinicioFiltros: 0,
-};
+  registros: new Map(),
+  pessoas: [],
+  ator: '',
+  modal: null,
+  popover: null,
+  ocupado: false,
+});
+
+let estado: EstadoCentral = inicial();
 const ouvintes = new Set<() => void>();
 
 function definir(parcial: Partial<EstadoCentral>): void {
   estado = { ...estado, ...parcial };
-  if (estado.previa) salvarCadastros();
   ouvintes.forEach((f) => f());
 }
 
@@ -61,98 +84,249 @@ export function useCentral(): EstadoCentral {
 }
 
 export const live = () => window.ADTIS_LIVE === true;
-export const sessao = (s: EstadoCentral = estado) => s.usuarios.find((u) => u.id === s.sessaoId) ?? SESSAO_PENDENTE;
-export const contexto = (s: EstadoCentral = estado, hoje = new Date()) => ({ sessao: sessao(s), matriz: s.matriz, live: live(), hoje });
-export const podeAgora = (p: string, s: EstadoCentral = estado) => pode(contexto(s), p);
 
 let idToast = 0;
 export function avisar(texto: string): void {
   definir({ toast: { texto, id: ++idToast } });
 }
 
-function trocarEmpresa(id: number, mudar: (e: Empresa) => Empresa): void {
-  definir({ empresas: estado.empresas.map((e) => (e.id === id ? mudar(e) : e)) });
+/* ------------------------------------------------- Janelas e popover */
+
+export const abrirModal = (m: ModalAberto) => definir({ modal: m, popover: null });
+export const fecharModal = () => definir({ modal: null });
+export const fecharPopover = () => definir({ popover: null });
+
+/** Abre o popover de analistas junto ao botão (o mesmo botão fecha). */
+export function alternarPopover(id: string, botao: Element): void {
+  if (estado.popover?.id === id) return fecharPopover();
+  const r = botao.getBoundingClientRect();
+  definir({ popover: { id, ancora: { left: r.left, top: r.top, bottom: r.bottom } } });
 }
 
-/* --------------------------------------------------------------- Ações */
-
-export function atribuir(e: Empresa, chave: string, sistema = false): void {
-  if (live() && e._real) {
-    window.adtisAssignAnalysisReal?.(e);
-    return;
+/** Sem analista não se avança de fase: avisa e abre o popover da linha (ou da janela aberta). */
+export function exigirAnalista(l: LinhaFila): boolean {
+  if (l.fluxo.analysts.length) return false;
+  avisar('Atribua ao menos um analista para avançar de fase');
+  const alvo = document.querySelector(`.mdl [data-anp="${CSS.escape(l.id)}"]`) ?? document.querySelector(`[data-anp="${CSS.escape(l.id)}"]`);
+  if (alvo) {
+    const r = alvo.getBoundingClientRect();
+    definir({ popover: { id: l.id, ancora: { left: r.left, top: r.top, bottom: r.bottom } } });
   }
-  if (!sistema && !podeAgora('direcionar')) return avisar('Sem permissão para direcionar analista');
-  trocarEmpresa(e.id, (x) => ({ ...x, o: chave, dt: hojeIso(new Date()) }));
-  avisar(chave ? `${e.n} direcionada para ${estado.analistas[chave]?.[0] ?? chave} · preenchimento liberado` : 'Direcionamento removido · preenchimento bloqueado');
+  return true;
 }
 
-export function liberarDisec(id: number, sistema = false): void {
-  if (live()) return avisar('A liberação depende do estado registrado pelo servidor.');
-  if (!sistema && !podeAgora('liberar_disec')) return avisar('Sem permissão para liberar o DISEC');
-  const e = estado.empresas.find((x) => x.id === id);
-  if (e && e.k === 2) {
-    trocarEmpresa(id, (x) => ({ ...x, lib: 1 }));
-    avisar(`DISEC liberado para ${e.n}`);
+/* ------------------------------------------------------- Servidor */
+
+function aplicar(r: RegistroFluxo): void {
+  const m = new Map(estado.registros);
+  m.set(r.analysisId, r);
+  definir({ registros: m });
+}
+
+/** Executa uma operação no servidor; erro vira aviso. Devolve null quando falha. */
+async function executar<T>(trabalho: () => Promise<T>): Promise<T | null> {
+  if (estado.ocupado) return null;
+  definir({ ocupado: true });
+  try {
+    return await trabalho();
+  } catch (e) {
+    avisar(e instanceof Error ? e.message : 'Falha ao falar com o servidor.');
+    return null;
+  } finally {
+    definir({ ocupado: false });
   }
 }
 
-export function avancar(e: Empresa): void {
-  if (live() && e._real) {
-    window.adtisOpenAnalysisReal?.(e);
-    return;
+/** Recarrega os registros do fluxo e a lista de analistas. */
+export async function recarregarFluxos(): Promise<void> {
+  if (!live() || !window.adtisApiReal) return;
+  try {
+    const r = await servidor.carregarFluxos();
+    definir({ registros: new Map(r.registros.map((x) => [x.analysisId, x])), pessoas: r.analistas, ator: r.ator });
+  } catch (e) {
+    avisar(e instanceof Error ? e.message : 'Não foi possível carregar o fluxo das análises.');
   }
-  const b = bloqueio(e, 'adv', contexto());
-  if (b) return avisar(b.m);
-  const k = (e.k + 1) as EtapaIndice;
-  trocarEmpresa(e.id, (x) => ({ ...x, k, dt: hojeIso(new Date()), desde: new Date().toISOString() }));
-  avisar(`${e.n} avançou para ${ETAPAS_FLUXO[k].n}${k === 2 && !e.lib ? ' · aguardando liberação' : ''}`);
+}
+
+/** Depois de uma operação oficial, a fila de live.js também é recarregada (estado e publicação). */
+function atualizarSistema(): void {
+  void window.adtisApiReal?.refresh();
+}
+
+const nomeDe = (l: LinhaFila) => l.e.n;
+
+/** Botão da linha: a ação da etapa (sem "Abrir análise"). */
+export async function acionarLinha(l: LinhaFila, agora: Date): Promise<void> {
+  const a = acaoDaLinha(l, agora);
+  if (a.tipo === 'nenhuma') return;
+  if (exigirAnalista(l)) return;
+  switch (a.tipo) {
+    case 'dados':
+      return abrirModal({ tipo: 'dados', id: l.id });
+    case 'n1':
+      return void concluirN1(l);
+    case 'agendar':
+      return abrirModal({ tipo: 'agendar', id: l.id });
+    case 'aguardar':
+      return avisar(`A N2 (DISEC) só é liberada 1 hora antes da reunião (${textoLiberacao(l.fluxo)})`);
+    case 'iniciar-n2':
+      return void iniciarN2(l);
+    case 'n2':
+      return abrirModal({ tipo: 'n2', id: l.id });
+    case 'revisao':
+      return abrirModal({ tipo: 'revisao', id: l.id });
+    case 'validacao':
+      return abrirModal({ tipo: 'validacao', id: l.id });
+    case 'confirmacao':
+      if (!l.fluxo.analysts.some((id) => ehAdmin(estado.pessoas, id))) {
+        avisar('A confirmação é feita somente por admin ou superadmin');
+        const alvo = document.querySelector(`[data-anp="${CSS.escape(l.id)}"]`);
+        if (alvo) alternarPopover(l.id, alvo);
+        return;
+      }
+      return abrirModal({ tipo: 'confirmacao', id: l.id });
+  }
+}
+
+export async function definirAnalistas(l: LinhaFila, ids: string[]): Promise<void> {
+  const r = await executar(() => servidor.enviarAcao(l.fluxo, 'analistas', { analysts: ids }));
+  if (r) aplicar(r);
+}
+
+export async function salvarDados(l: LinhaFila, campos: Campos, recebidos: ChaveCampo[], conferidos: ChaveCampo[], concluir: boolean): Promise<boolean> {
+  if (concluir && exigirAnalista(l)) return false;
+  const r = await executar(() => servidor.enviarAcao(l.fluxo, 'dados', { campos, recebidos, conferidos, concluir }));
+  if (!r) return false;
+  aplicar(r);
+  fecharModal();
+  avisar(concluir ? `${nomeDe(l)}: dados concluídos · segue para a N1` : `${nomeDe(l)}: rascunho salvo`);
+  return true;
+}
+
+/** N1: aprova a triagem oficial com os dados conferidos e passa para a Agenda. */
+export async function concluirN1(l: LinhaFila): Promise<void> {
+  const c = l.fluxo.data.dados?.campos ?? {};
+  const r = await executar(async () => {
+    await servidor.aprovarTriagem(l.id, {
+      cnpj: c.cnpj ?? '',
+      situacao: c.situacao ?? '',
+      razao: c.razao ?? '',
+      cnae: c.segmento ?? '',
+      justificativa: (c.just ?? '').length >= 10 ? (c.just ?? '') : 'N1 concluída na Central de Análises com os dados conferidos.',
+    });
+    return servidor.enviarAcao(l.fluxo, 'n1');
+  });
+  if (!r) return;
+  aplicar(r);
+  atualizarSistema();
+  avisar(`${nomeDe(l)} avançou para ${etapa(3).nome}`);
+}
+
+export async function agendar(l: LinhaFila, data: string, hora: string): Promise<boolean> {
+  const r = await executar(() => servidor.enviarAcao(l.fluxo, 'agenda', { data, hora }));
+  if (!r) return false;
+  aplicar(r);
+  fecharModal();
+  avisar(`${nomeDe(l)}: reunião confirmada em ${data.split('-').reverse().slice(0, 2).join('/')} às ${hora} · N2 libera 1 h antes (${textoLiberacao(r)})`);
+  return true;
+}
+
+/** Libera a N2 (1 h antes da reunião), cria o rascunho DISEC e abre a avaliação. */
+export async function iniciarN2(l: LinhaFila): Promise<void> {
+  const r = await executar(async () => {
+    const novo = await servidor.enviarAcao(l.fluxo, 'iniciar-n2');
+    await servidor.rascunhoDisec(l.id);
+    return novo;
+  });
+  if (!r) return;
+  aplicar(r);
+  avisar(`${nomeDe(l)}: N2 (DISEC) iniciada · preencha a avaliação`);
+  abrirModal({ tipo: 'n2', id: l.id });
+}
+
+const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
+/** Corpo da N2 para o servidor: sem os campos que só o servidor preenche e sem horário incompleto. */
+function corpoN2(n2: N2Registro) {
+  const corpo = { ...n2 };
+  delete corpo.nota;
+  delete corpo.rota;
+  delete corpo.avaliacao;
+  return { ...corpo, inicio: HORA.test(corpo.inicio) ? corpo.inicio : '', termino: HORA.test(corpo.termino) ? corpo.termino : '' };
+}
+
+export async function salvarN2(l: LinhaFila, n2: N2Registro, silencioso = false): Promise<RegistroFluxo | null> {
+  const corpo = corpoN2(n2);
+  const r = silencioso ? await servidor.enviarAcao(l.fluxo, 'n2', { n2: corpo, concluir: false }).catch((e: Error) => (avisar(e.message), null)) : await executar(() => servidor.enviarAcao(l.fluxo, 'n2', { n2: corpo, concluir: false }));
+  if (r) aplicar(r);
+  return r;
 }
 
 /**
- * Salva o formulário de uma etapa (só na prévia). Devolve a lista de erros; vazia = salvo.
- * `etapa` 3 = publicação.
+ * Conclui a N2: grava o registro, conclui a avaliação DISEC oficial (se ainda não concluída) e passa o
+ * fluxo para a Revisão. Os estados EM_REVISAO/CONCLUIDA da análise pertencem à nota por critérios legada
+ * e não fazem parte do processo DISEC (triagem → avaliação → aprovação → publicação).
  */
-export function salvarEtapa(e: Empresa, etapa: number, dados: Record<string, unknown>, concluir: boolean): string[] {
-  if (live()) {
-    avisar('Use a avaliação oficial do servidor.');
-    return ['Use a avaliação oficial do servidor.'];
-  }
-  const b = bloqueio(e, etapa === 3 ? 'pubf' : 'fill', contexto());
-  if (b) return [b.m];
-  const rascunhos = { ...e.dados, [etapa]: dados };
-  if (!concluir) {
-    trocarEmpresa(e.id, (x) => ({ ...x, dados: rascunhos }));
-    avisar('Rascunho salvo');
-    return [];
-  }
-  const erros = validar(etapa, dados);
-  if (erros.length) return erros;
-  trocarEmpresa(e.id, (x) => {
-    const base = { ...x, dados: rascunhos, dt: hojeIso(new Date()) };
-    if (etapa === 3) return { ...base, k: 3 };
-    const f = [...x.f] as Empresa['f'];
-    f[etapa] = 1;
-    return { ...base, f, nota: etapa === 2 ? notaDisec(dados) : x.nota };
+export async function concluirN2(l: LinhaFila, n2: N2Registro, av: servidor.AvaliacaoDisec, payload: PayloadDisec): Promise<boolean> {
+  const corpo = corpoN2(n2);
+  const r = await executar(async () => {
+    const salvo = await servidor.enviarAcao(l.fluxo, 'n2', { n2: corpo, concluir: false });
+    if (!av.completed_at) await servidor.salvarDisec(l.id, av, payload, true);
+    return servidor.enviarAcao(salvo, 'n2', { n2: corpo, concluir: true });
   });
-  avisar(etapa === 3 ? `${e.n} publicada` : `${ETAPAS_FLUXO[etapa].n} concluída em ${e.n}`);
-  return [];
+  if (!r) return false;
+  aplicar(r);
+  atualizarSistema();
+  avisar(`${nomeDe(l)}: N2 concluída · nota ${r.data.n2?.nota == null ? '—' : String(Math.round(r.data.n2.nota * 10) / 10).replace('.', ',')} · enviada para Revisão`);
+  abrirModal({ tipo: 'registro', id: l.id });
+  return true;
 }
 
-export function abrirAnaliseReal(e: Empresa): boolean {
-  if (live() && e._real) {
-    window.adtisOpenAnalysisReal?.(e);
-    return true;
+export async function salvarRevisao(l: LinhaFila, rv: RevisaoRegistro, concluir: boolean): Promise<boolean> {
+  if (concluir && exigirAnalista(l)) return false;
+  const r = await executar(() => servidor.enviarAcao(l.fluxo, 'revisao', { passo: rv.passo, blocos: rv.blocos, parecer: rv.parecer, concluir }));
+  if (!r) return false;
+  aplicar(r);
+  if (concluir) {
+    fecharModal();
+    avisar(`${nomeDe(l)}: revisão concluída · segue para Validação (outro analista)`);
   }
-  return false;
+  return true;
 }
 
-export function definirPermissao(papelId: Exclude<PapelId, 'sa'>, permissao: string, ativo: boolean): void {
-  definir({ matriz: { ...estado.matriz, [papelId]: { ...estado.matriz[papelId], [permissao]: ativo ? 1 : 0 } } });
+export async function salvarValidacao(l: LinhaFila, vl: ValidacaoRegistro, concluir: boolean): Promise<boolean> {
+  if (concluir && exigirAnalista(l)) return false;
+  const corpo = { passo: vl.passo, blocos: vl.blocos, parecer: vl.parecer, ciente: vl.ciente };
+  const r = await executar(() => servidor.enviarAcao(l.fluxo, 'validacao', { ...corpo, concluir }));
+  if (!r) return false;
+  aplicar(r);
+  if (concluir) {
+    atualizarSistema();
+    fecharModal();
+    avisar(`${nomeDe(l)}: validação concluída · segue para Confirmação (admin ou superadmin)`);
+  }
+  return true;
 }
 
-export function definirPapelUsuario(id: string, papelId: PapelId): void {
-  definir({ usuarios: estado.usuarios.map((u) => (u.id === id ? { ...u, papel: papelId } : u)) });
-  avisarPermissaoCadastro();
+export async function confirmarPublicacao(l: LinhaFila, senha: string): Promise<boolean> {
+  const r = await executar(async () => {
+    await servidor.aprovarEPublicar(l.id, senha, 'Confirmação na Central de Análises: painel revisado, nota DISEC aprovada para publicação.');
+    return servidor.enviarAcao(l.fluxo, 'confirmar', { ciente: true });
+  });
+  if (!r) return false;
+  aplicar(r);
+  atualizarSistema();
+  fecharModal();
+  avisar(`${nomeDe(l)}: nota confirmada e publicada`);
+  return true;
+}
+
+export async function naoPublicar(l: LinhaFila, motivo: string): Promise<boolean> {
+  const r = await executar(() => servidor.enviarAcao(l.fluxo, 'nao-publicar', { motivo }));
+  if (!r) return false;
+  aplicar(r);
+  fecharModal();
+  avisar(`${nomeDe(l)}: publicação não aprovada · volta para a Validação`);
+  return true;
 }
 
 /* ---------------------------------------------- Cadastros desta prévia */
@@ -165,7 +339,7 @@ export function carregarCadastros(armazenamento: Pick<Storage, 'getItem'> | null
   try {
     const lista: unknown = JSON.parse(armazenamento?.getItem(CHAVE_CADASTROS) || '[]');
     if (!Array.isArray(lista)) return [];
-    const hoje = hojeIso(new Date());
+    const hoje = new Date().toISOString().slice(0, 10);
     return lista
       .slice(0, 200)
       .filter((a) => a && typeof a.n === 'string' && a.n.trim() && typeof a.s === 'string' && a.s.trim())
@@ -173,14 +347,11 @@ export function carregarCadastros(armazenamento: Pick<Storage, 'getItem'> | null
         id: i,
         n: a.n.trim().slice(0, 100),
         s: a.s.trim().slice(0, 60),
-        k: Math.max(0, Math.min(3, Number(a.k) || 0)) as EtapaIndice,
-        // Analistas não são guardados na prévia: um direcionamento antigo não é reaproveitado.
+        // Analistas, etapas e notas não são guardados na prévia: nada é reaproveitado de versões antigas.
         o: '',
         dt: /^\d{4}-\d{2}-\d{2}$/.test(a.dt || '') ? a.dt : hoje,
         desde: typeof a.desde === 'string' && Number.isFinite(Date.parse(a.desde)) ? a.desde : null,
-        f: Array.isArray(a.f) ? ([0, 1, 2].map((j) => (a.f[j] ? 1 : 0)) as Empresa['f']) : [0, 0, 0],
-        lib: a.lib ? 1 : 0,
-        nota: typeof a.nota === 'number' && Number.isFinite(a.nota) && a.nota > 0 ? Math.min(100, a.nota) : null,
+        nota: null,
         dados: a.dados && typeof a.dados === 'object' ? a.dados : {},
         _adtisAdded: true,
       }));
@@ -191,9 +362,7 @@ export function carregarCadastros(armazenamento: Pick<Storage, 'getItem'> | null
 
 function salvarCadastros(): boolean {
   try {
-    const lista = estado.empresas
-      .filter((e) => e._adtisAdded)
-      .map(({ n, s, k, dt, desde, f, lib, nota, dados }) => ({ n, s, k, o: '', dt, desde, f, lib, nota, dados }));
+    const lista = estado.empresas.filter((e) => e._adtisAdded).map(({ n, s, dt, desde, dados }) => ({ n, s, dt, desde, dados }));
     globalThis.localStorage?.setItem(CHAVE_CADASTROS, JSON.stringify(lista));
     return true;
   } catch {
@@ -201,17 +370,16 @@ function salvarCadastros(): boolean {
   }
 }
 
-/** Entra na prévia local (sem servidor): sessão de Superadmin local e fila só com cadastros deste navegador. */
+/** Entra na prévia local (sem servidor): sessão local e fila só com cadastros deste navegador. */
 export function iniciarPrevia(): void {
   if (live() || estado.previa) return;
-  definir({ previa: true, carregado: true, empresas: carregarCadastros(), usuarios: [SESSAO_PREVIA], sessaoId: SESSAO_PREVIA.id });
+  definir({ previa: true, carregado: true, empresas: carregarCadastros(), usuario: SESSAO_PREVIA });
   avisarPermissaoCadastro();
 }
 
 export function cadastroPermitido(): boolean {
   if (live()) return !!window.adtisApiReal?.getSession()?.capabilities?.some((c) => c.action === 'startup.analysis.create');
-  const p = sessao().papel;
-  return estado.previa && (p === 'sa' || p === 'admin');
+  return estado.previa;
 }
 
 function avisarPermissaoCadastro(): void {
@@ -229,7 +397,7 @@ export function registrarStartup(entrada: Record<string, unknown>): { ok: boolea
   if (estado.empresas.some((e) => e.n.trim().toLocaleLowerCase('pt-BR') === nome.toLocaleLowerCase('pt-BR')))
     return { ok: false, erro: 'Esta startup já está cadastrada na fila.' };
   if (cnpj && cnpj.length !== 14) return { ok: false, erro: 'Informe um CNPJ com 14 dígitos ou deixe em branco.' };
-  if (cnpj && estado.empresas.some((e) => String((e.dados as Record<string, unknown>)?.cnpj ?? '').replace(/\D/g, '') === cnpj))
+  if (cnpj && estado.empresas.some((e) => String(e.dados?.cnpj ?? '').replace(/\D/g, '') === cnpj))
     return { ok: false, erro: 'Este CNPJ já pertence a uma empresa cadastrada.' };
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, erro: 'Informe um e-mail válido.' };
   const limites: Record<string, number> = {
@@ -241,17 +409,13 @@ export function registrarStartup(entrada: Record<string, unknown>): { ok: boolea
   for (const [campo, max] of Object.entries(limites)) dados[campo] = texto(entrada[campo], max);
   const logo = entrada.logo;
   dados.logo = typeof logo === 'string' && /^data:image\/png;base64,[A-Za-z0-9+/=]{1,160000}$/.test(logo) ? logo : '';
-  const analista = texto(entrada.analista, 40);
   const nova: Empresa = {
     id: estado.empresas.reduce((m, e) => Math.max(m, e.id + 1), 0),
     n: nome,
     s: setor,
-    k: 0,
-    o: Object.hasOwn(estado.analistas, analista) ? analista : '',
-    dt: hojeIso(new Date()),
+    o: '',
+    dt: new Date().toISOString().slice(0, 10),
     desde: new Date().toISOString(),
-    f: [0, 0, 0],
-    lib: 0,
     nota: null,
     dados,
     _adtisAdded: true,
@@ -260,13 +424,12 @@ export function registrarStartup(entrada: Record<string, unknown>): { ok: boolea
   return { ok: true, salvo: salvarCadastros() };
 }
 
-/** Cores das bolinhas de analista, na ordem do layout aprovado. */
-export const CORES_ANALISTA = ['var(--cor-primario)', 'var(--cor-alerta-texto)', 'var(--cor-escuro-2)', 'var(--cor-escuro-3)', 'var(--cor-primario-2)', 'var(--cor-trilha-converter)'];
-
-/** Dá a cada analista real uma cor estável (ordem alfabética do nome), como no layout. */
-export function colorirAnalistas(owners: Analistas): Analistas {
-  const chaves = Object.keys(owners).sort((a, b) => String(owners[a]?.[0] ?? '').localeCompare(String(owners[b]?.[0] ?? ''), 'pt-BR') || a.localeCompare(b));
-  return Object.fromEntries(chaves.map((k, i) => [k, [String(owners[k]?.[0] || 'Analista'), CORES_ANALISTA[i % CORES_ANALISTA.length]]]));
+/** Responsáveis reais em ordem alfabética, todos com a cor primária (como no layout). */
+export function ordenarAnalistas(owners: Record<string, [string, string?]>): Analistas {
+  const chaves = Object.keys(owners).sort(
+    (a, b) => String(owners[a]?.[0] ?? '').localeCompare(String(owners[b]?.[0] ?? ''), 'pt-BR') || a.localeCompare(b),
+  );
+  return Object.fromEntries(chaves.map((k) => [k, [String(owners[k]?.[0] || 'Analista'), '#14574b']]));
 }
 
 /* ------------------------------------------- Contrato com live.js e o shell */
@@ -275,28 +438,9 @@ const api: AnalisesApi = {
   get empresas() {
     return estado.empresas;
   },
-  get etapas() {
-    return ETAPAS_FLUXO;
-  },
-  get matriz() {
-    return estado.matriz;
-  },
-  regras: { bloqueio: (e: Empresa, a: 'fill' | 'adv' | 'pubf' | 'view') => bloqueio(e, a, contexto()), validar, nota: notaDisec },
-  pode: (p) => podeAgora(p),
-  liberarDisec: (id) => liberarDisec(id, true),
-  direcionar: (id, chave) => {
-    const e = estado.empresas.find((x) => x.id === id);
-    if (e) atribuir(e, chave, true);
-  },
   definirSessao: (o) => {
-    const existente = estado.usuarios.find((u) => u.id === o.id);
-    const nome = o.nome || o.id;
-    const u: Usuario = {
-      ...(existente ?? { id: o.id, n: nome, i: nome.slice(0, 2).toUpperCase() }),
-      papel: o.papel,
-      ...(o.permissoes ? { permissoes: o.permissoes } : {}),
-    };
-    definir({ usuarios: [...estado.usuarios.filter((x) => x.id !== o.id && x.id !== SESSAO_PENDENTE.id), u], sessaoId: u.id });
+    // Só existe o perfil Superadmin; live.js informa 'sa' para ele e outro papel para quem só consulta.
+    definir({ usuario: { id: o.id, nome: o.nome || o.id, papel: o.papel === 'sa' ? 'sa' : 'leitor' } });
     avisarPermissaoCadastro();
   },
   atualizar: () => definir({}),
@@ -304,10 +448,11 @@ const api: AnalisesApi = {
     if (!Array.isArray(items)) return;
     definir({
       empresas: [...items],
-      analistas: owners && typeof owners === 'object' ? colorirAnalistas(owners) : estado.analistas,
+      analistas: owners && typeof owners === 'object' ? ordenarAnalistas(owners) : estado.analistas,
       carregado: true,
       previa: false,
     });
+    void recarregarFluxos();
   },
 };
 
@@ -331,7 +476,7 @@ export function instalarContrato(): void {
       const items = estado.empresas
         .filter((e) => e._adtisAdded)
         .slice(0, 200)
-        .map((e) => ({ ref: String(e.id), n: e.n, s: e.s, dt: e.dt, dados: { cidade: String((e.dados as Record<string, unknown>)?.cidade ?? '') } }));
+        .map((e) => ({ ref: String(e.id), n: e.n, s: e.s, dt: e.dt, dados: { cidade: String(e.dados?.cidade ?? '') } }));
       window.parent.postMessage({ tipo: 'adtis:ranking-startups', items }, '*');
       return;
     }
@@ -344,17 +489,6 @@ export function instalarContrato(): void {
 
 /** Só para testes: volta ao estado inicial. */
 export function reiniciarParaTeste(parcial: Partial<EstadoCentral> = {}): void {
-  estado = {
-    empresas: [],
-    analistas: {},
-    usuarios: [SESSAO_PENDENTE],
-    sessaoId: SESSAO_PENDENTE.id,
-    matriz: structuredClone(MATRIZ_PADRAO),
-    carregado: false,
-    previa: false,
-    toast: null,
-    reinicioFiltros: 0,
-    ...parcial,
-  };
+  estado = { ...inicial(), ...parcial };
   ouvintes.forEach((f) => f());
 }
