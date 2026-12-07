@@ -46,7 +46,7 @@ async function openPeople(page) {
 }
 try {
   browser = await chromium.launch({ headless: true });
-  const creator = await principal("ADMIN_DELEGADO", ["invitation.create"]);
+  const creator = await principal("ADMIN_DELEGADO", ["invitation.create", "team.manage"]);
   const analyst = await principal("ANALISTA", ["startup.read"]);
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   const page = await context.newPage();
@@ -106,10 +106,11 @@ try {
     if (new URL(request.url()).pathname === "/api/identity/accounts") accountRequests.push(request);
   });
   await openPeople(page);
-  await people(page).getByRole("heading", { name: "Novo convite", exact: true }).waitFor();
-  assert.equal(await people(page).getByLabel(/^Nome completo/).inputValue(), "");
-  assert.equal(await people(page).getByLabel(/^E-mail de convite/).inputValue(), "");
-  assert.equal(await people(page).getByRole("tab", { name: /Pessoas e convites/ }).isVisible(), false);
+  // Só o Superadmin adiciona pessoas: para o admin delegado a seção "Adicionar pessoa" fica oculta.
+  await people(page).getByRole("tab", { name: /Equipes/ }).waitFor();
+  assert.equal(await people(page).locator("#tabNew").isVisible(), false);
+  assert.equal(await people(page).locator("#gpNew").isVisible(), false);
+  assert.equal(await people(page).getByRole("tab", { name: /^Pessoas/ }).isVisible(), false);
   assert.equal(await page.getByRole("link", { name: "Visão Geral", exact: true }).isVisible(), false);
   assert.equal((await people(page).locator(".gp-chip").textContent()).trim(), "Administrador");
   assert.equal(await people(page).getByText("Superadmin · nível 1", { exact: true }).isVisible(), false);

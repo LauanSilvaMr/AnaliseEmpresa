@@ -74,7 +74,7 @@
    let lockHint=document.getElementById('adtisPermissionLock');
    if(!lockHint){lockHint=document.createElement('div');lockHint.id='adtisPermissionLock';lockHint.className='adtis-permission-lock';$('pgIdentity').insertAdjacentElement('afterend',lockHint)}
    lockHint.hidden=!pendingLock;
-   lockHint.textContent=pendingLock?'Sem acesso: a conta não recebeu permissões. A aprovação do cadastro e a liberação administrativa devem ocorrer em Pessoas e convites.':'';
+   lockHint.textContent=pendingLock?'Sem acesso: a conta não recebeu permissões. A aprovação do cadastro e a liberação administrativa devem ocorrer em Pessoas.':'';
  }
  function switchPerson(id){if(isDirty() && !confirm('Existem alterações não aplicadas. Descartar rascunho e abrir outra pessoa?')){const old=chosen();if(old)$('pgUser').value=String(old.id);return}manageLoad(USERS.find(x=>x.id===id))}
  function doSave(){const u=chosen();if(!u||!isDirty())return;if(u.status!=='Ativo'||!u.accountApproved||!u.accessReleased||!u.activationVerified){toast('Conta sem acesso: complete aprovação, liberação e ativação antes de editar.');return}
@@ -85,7 +85,7 @@
    const newHigh=[...draft].some(id=>!original.has(id)&&['danger','critical'].includes(byId.get(id).type));
    if(newHigh && !confirm('Esta edição CONCEDE permissões sensíveis de aprovação ou administração. Aplicar somente na demonstração?'))return;
    const added=[...draft].filter(x=>!original.has(x)),removed=[...original].filter(x=>!draft.has(x));const oldRole=u.role;
-   if(added.length){toast('Novas permissões devem ser aplicadas pelo fluxo de solicitações aprovadas em Pessoas e convites.');return}
+   if(added.length){toast('Novas permissões devem ser aplicadas pelo fluxo de solicitações aprovadas em Pessoas.');return}
    u.sessionVersion=(u.sessionVersion||0)+1;
    u.permissions=[...draft];u.rights=u.permissions.length;
    u.permissionGrants=(u.permissionGrants||[]).filter(g=>u.permissions.includes(g.id));

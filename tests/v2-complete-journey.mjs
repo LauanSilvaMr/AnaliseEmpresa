@@ -99,6 +99,7 @@ async function invite(
   actions,
   startupId = null,
   parentId = rootGrant,
+  supervisorGrantId = undefined,
 ) {
   await req("/identity/invitations", {
     cookie: issuer.cookie,
@@ -110,6 +111,7 @@ async function invite(
       startupId,
       parentId,
       context: startupId ? "ENTERPRISE" : "INTERNAL",
+      ...(supervisorGrantId ? { supervisorGrantId } : {}),
     },
     expected: 202,
   });
@@ -588,12 +590,28 @@ try {
         })
       ).json.items.some((g) => g.id === group.id),
     );
+    // Pessoas da equipe interna só são adicionadas pelo Superadmin: o admin delegado recebe 403.
+    const blocked = await req("/identity/invitations", {
+      cookie: admin.cookie,
+      method: "POST",
+      body: {
+        login: "blocked." + randomUUID().replaceAll("-", "") + "@adtis.org.br",
+        role: "ANALISTA",
+        actions: roleActions.ANALISTA,
+        parentId: parent,
+        context: "INTERNAL",
+      },
+      expected: 403,
+    });
+    assert.equal(blocked.json.code, "SUPERADMIN_REQUIRED");
+    // O Superadmin adiciona o analista e indica o admin delegado como supervisor (db/093).
     analyst = await invite(
-      admin,
+      rootSession,
       "analyst." + randomUUID().replaceAll("-", "") + "@adtis.org.br",
       "ANALISTA",
       roleActions.ANALISTA,
       null,
+      rootGrant,
       parent,
     );
     const page = await req("/identity/accounts", {
@@ -1835,6 +1853,7 @@ try {
         const page = await context.newPage(),
           errors = [],
           httpErrors = [];
+        let gestao = null;
         page.on("response", async (r) => {
           if (r.url().includes("/api/") && r.status() >= 400)
             httpErrors.push({
@@ -1854,8 +1873,9 @@ try {
           );
           await page.waitForFunction(()=>window.ADTIS_BRIDGE_STATUS==='ready');
           if(p.name==='superadmin'){
-            await page.getByRole('heading',{name:'Classificação por faixa de nota geral'}).waitFor();
-            await page.getByRole('table',{name:'Classificação por faixa de nota geral'}).waitFor();
+            // Visão Geral atual: o resultado publicado aparece na tabela de destaques do ranking.
+            await page.getByRole('heading',{name:'Destaques do ranking'}).waitFor();
+            await page.getByRole('table',{name:'Destaques do ranking'}).getByRole('row').filter({hasText:'Empresa da jornada sintética'}).waitFor();
             await page.screenshot({path:artifactPath('visao-geral-publicada-desktop.png'),fullPage:true,animations:'disabled'});
             for(const [path,artifact] of [
               ['/pages/analises.html','central-de-analises'],
@@ -1866,8 +1886,9 @@ try {
               try {
                 await panelPage.goto(ctx.origin+path);
                 if(artifact==='administracao-avancada'){
-                  await panelPage.waitForFunction(()=>document.body.dataset.adminState==='ready');
-                  await panelPage.getByText(/Versão ativa \d+\. Cada ativação cria uma nova versão/).waitFor();
+                  // Página aposentada (cd5eb5a): links e favoritos antigos convergem para a Metodologia DISEC no shell.
+                  await panelPage.waitForURL(url=>url.pathname==='/'&&url.hash==='#metodologia-disec');
+                  await panelPage.waitForFunction(()=>window.ADTIS_BRIDGE_STATUS==='ready');
                 } else {
                   await panelPage.waitForFunction(()=>window.ADTIS_BRIDGE_STATUS==='ready');
                 }
@@ -1875,18 +1896,29 @@ try {
               } finally {await panelPage.close();}
             }
           }
-          await page.getByRole('link',{name:'Acompanhamento Empresarial 360°',exact:true}).click();
-          const frame=page.frameLocator('#adtis-acompanhamento-frame');
-          try {
-            await frame.locator('[data-open-company="CAD-'+company.startupId+'"]').first().waitFor({state:'visible'});
-          } catch(error) {
-            await page.screenshot({path:artifactPath(p.name+'-portfolio-failure.png'),fullPage:true});
-            throw Error(p.name+' portfolio failed: '+error.message+'; HTTP '+JSON.stringify(httpErrors.map(({url,status})=>({url,status})))+'; panel '+(await frame.locator('body').innerText()).slice(0,3000),{cause:error});
-          }
-          await frame.locator('[data-open-company="CAD-'+company.startupId+'"]').first().click();
-          await frame.getByRole('button',{name:'Voltar à carteira de empresas',exact:true}).waitFor();
-          await frame.getByRole('heading',{name:'Resumo do acompanhamento',exact:true}).waitFor();
-          if(p.name==='superadmin')await page.screenshot({path:artifactPath('acompanhamento-360-publicado-desktop.png'),fullPage:true,animations:'disabled'});
+          // Acompanhamento 360° virou módulo independente; a gestão completa (página protegida, inalterada)
+          // continua em /pages/acompanhamento-360.html, aberta pelo link "Gestão completa" do módulo.
+          // Perfis aprovados (frontend/src/access/profiles.js; tests/access-profiles.test.mjs): só o superadmin tem
+          // o Acompanhamento; analista e administrador delegado não o recebem no menu.
+          const acompanhamentoMenu=page.getByRole('link',{name:'Acompanhamento Empresarial 360°',exact:true});
+          if(p.name==='superadmin'){
+            await acompanhamentoMenu.click();
+            await page.frameLocator('iframe[src*="module=acompanhamento"]').getByRole('heading',{name:'Acompanhamento de Empresas',level:1}).waitFor();
+            gestao=await context.newPage();
+            gestao.on("pageerror", (e) => errors.push(e.stack || e.message));
+            await gestao.goto(ctx.origin+'/pages/acompanhamento-360.html');
+            const frame=gestao;
+            try {
+              await frame.locator('[data-open-company="CAD-'+company.startupId+'"]').first().waitFor({state:'visible'});
+            } catch(error) {
+              await gestao.screenshot({path:artifactPath(p.name+'-portfolio-failure.png'),fullPage:true});
+              throw Error(p.name+' portfolio failed: '+error.message+'; HTTP '+JSON.stringify(httpErrors.map(({url,status})=>({url,status})))+'; panel '+(await frame.locator('body').innerText()).slice(0,3000),{cause:error});
+            }
+            await frame.locator('[data-open-company="CAD-'+company.startupId+'"]').first().click();
+            await frame.getByRole('button',{name:'Voltar à carteira de empresas',exact:true}).waitFor();
+            await frame.getByRole('heading',{name:'Resumo do acompanhamento',exact:true}).waitFor();
+            await gestao.screenshot({path:artifactPath('acompanhamento-360-publicado-desktop.png'),fullPage:true,animations:'disabled'});
+          } else assert.equal(await acompanhamentoMenu.count(),0,p.name+' não tem o Acompanhamento no menu');
         } else {
           await page.waitForURL('**/pages/portal-empresa.html');
           assert.equal(browserSession.activeContext.type,'ENTERPRISE',p.name+' context');
@@ -1907,7 +1939,7 @@ try {
           const people=page.frameLocator('#adtis-superadmin-frame');
           await people.locator('#makeInvite').waitFor({state:'visible'});
           await people.locator('#makeInvite').click();
-          const dlg=people.getByRole('dialog',{name:'Emitir convite real',exact:true});
+          const dlg=people.getByRole('dialog',{name:'Adicionar pessoa',exact:true});
           await dlg.waitFor();
           const email='browser.' + randomUUID().replaceAll("-", "") + '@adtis.org.br';
           await dlg.locator('[name=fullName]').fill('Usuário provisionado pelo navegador');
@@ -1918,12 +1950,14 @@ try {
           await dlg.locator('[name=actions][value="startup.read"]').check();
           await dlg.locator('[name=reason]').fill('Convite sintético para homologação');
           await dlg.locator('[name=password]').fill('Synthetic-only-password-12345');
-          await dlg.getByRole('button',{name:'Enviar convite',exact:true}).click();
+          await dlg.getByRole('button',{name:'Adicionar pessoa',exact:true}).click();
           await dlg.waitFor({state:'hidden'});
           assert.equal((await root.query("SELECT count(*)::int n FROM identity.access_token WHERE login=$1",[email])).rows[0].n,1);
         }
-        if (p.name === 'analista') {
-          const frame=page.frameLocator('#adtis-acompanhamento-frame');
+        // A criação de atividade pelo analista na gestão 360 saiu daqui: o perfil aprovado do analista não inclui o
+        // Acompanhamento. Tarefas continuam cobertas pela API em COLLABORATOR_INVITATION_TASK_PRIVATE_EVIDENCE_REVIEW_AND_REVOKED_SESSION.
+        if (p.name === 'analista' && gestao) {
+          const frame=gestao;
           await frame.locator('[data-tab="jornada"]').first().click();
           await frame.getByRole('button',{name:'Criar atividade',exact:true}).click();
           const dlg=frame.getByRole('dialog',{name:'Criar atividade',exact:true});
@@ -1960,11 +1994,12 @@ try {
     "PORTFOLIO_TRANSFER_PRESERVES_ASSESSMENTS_AND_REMOVES_OLD_ACCESS",
     async () => {
       const second = await invite(
-        admin,
+        rootSession,
         "portfolio." + randomUUID().replaceAll("-", "") + "@adtis.org.br",
         "ANALISTA",
         roleActions.ANALISTA,
         null,
+        rootGrant,
         admin.snapshot.assignments.find((a) => a.role === "ADMIN_DELEGADO").id,
       );
       const before = (

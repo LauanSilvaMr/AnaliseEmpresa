@@ -1272,7 +1272,7 @@ try {
           "SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('adtis','identity','workflow','captacao') AND has_function_privilege('app_auth',p.oid,'EXECUTE')",
         )
       ).rows;
-      assert.equal(allowed.length, 13);
+      assert.equal(allowed.length, 13, JSON.stringify(allowed.map((x) => x.proname).sort()));
       const workerAllowed = (
         await root.query(
           "SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('adtis','identity','workflow','captacao') AND has_function_privilege('app_worker',p.oid,'EXECUTE') ORDER BY p.proname",
@@ -1545,14 +1545,35 @@ try {
           context: "INTERNAL",
           parentId: issuer.grant,
         },
+        // Só o Superadmin adiciona pessoas à equipe interna: o admin delegado é recusado antes de emitir.
+        expected: 403,
+      });
+      assert.equal(
+        (
+          await root.query("SELECT count(*)::int n FROM identity.access_token WHERE login=$1", [login])
+        ).rows[0].n,
+        0,
+      );
+      // O Superadmin adiciona com o admin delegado como supervisor; o convite depende da autoridade dele.
+      await request("/identity/invitations", {
+        cookie: sa.cookie,
+        method: "POST",
+        body: {
+          login,
+          role: "ANALISTA",
+          actions: ["startup.read"],
+          context: "INTERNAL",
+          supervisorGrantId: issuer.grant,
+        },
         expected: 202,
       });
       const item = (
         await root.query(
-          "SELECT t.purpose,t.digest,d.ciphertext FROM identity.access_token t JOIN identity.delivery_secret d ON d.digest=t.digest WHERE t.login=$1 ORDER BY t.created_at DESC LIMIT 1",
+          "SELECT t.purpose,t.digest,d.ciphertext,t.issued_by,t.parent_id FROM identity.access_token t JOIN identity.delivery_secret d ON d.digest=t.digest WHERE t.login=$1 ORDER BY t.created_at DESC LIMIT 1",
           [login],
         )
       ).rows[0];
+      assert.deepEqual([item.issued_by, item.parent_id], [issuer.id, issuer.grant]);
       const token = revealSecret(item, process.env.ADTIS_DELIVERY_KEY);
       await request("/identity/grants/" + issuer.grant + "/revoke", {
         cookie: sa.cookie,

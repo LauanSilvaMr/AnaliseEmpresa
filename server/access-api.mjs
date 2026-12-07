@@ -67,6 +67,7 @@ export async function issueInvitation(actor, b, requestId) {
     "activationPhrase",
     "activationPhraseConfirmation",
     "activationPhraseExpiresAt",
+    "supervisorGrantId",
   ]);
   const normalizedLogin =
     typeof b.login === "string" ? b.login.trim().toLowerCase() : "";
@@ -155,6 +156,16 @@ export async function issueInvitation(actor, b, requestId) {
       "Concessão parental informada é inválida ou excede sua autoridade.",
     );
   }
+  const supervisorGrantId =
+    typeof b.supervisorGrantId === "string" && b.supervisorGrantId.trim()
+      ? b.supervisorGrantId.trim().toLowerCase()
+      : null;
+  insist(
+    supervisorGrantId === null || (uuidPattern.test(supervisorGrantId) && context === "INTERNAL"),
+    422,
+    "INVALID_SUPERVISOR",
+    "Selecione um admin delegado válido como supervisor.",
+  );
 
   const deliveryKey = key();
   const secret = accessSecret("INVITE", deliveryKey);
@@ -233,6 +244,17 @@ export async function issueInvitation(actor, b, requestId) {
       }
 
       const snapRes = await c.query("SELECT identity.snapshot() data");
+      const isSuperadmin =
+        Array.isArray(snapRes.rows[0]?.data?.capabilities) &&
+        snapRes.rows[0].data.capabilities.some((cap) => cap?.action === "superadmin.manage");
+      // Pessoas da equipe interna só são adicionadas pelo Superadmin (Gestão de Pessoas).
+      // O Portal Empresa continua emitindo convites de representante e colaborador no próprio escopo.
+      insist(
+        context !== "INTERNAL" || isSuperadmin,
+        403,
+        "SUPERADMIN_REQUIRED",
+        "Somente o Superadmin pode adicionar pessoas à equipe interna.",
+      );
       const rawAssignments = Array.isArray(snapRes.rows[0]?.data?.assignments)
         ? snapRes.rows[0].data.assignments
         : [];
@@ -265,8 +287,12 @@ export async function issueInvitation(actor, b, requestId) {
         return actions.every((act) => grantedActions.includes(act));
       });
 
-      const resolvedParent = explicitParentId
-        ? eligibleParents.find((g) => String(g.id).toLowerCase() === explicitParentId)
+      // Supervisor: admin delegado indicado pelo Superadmin. Fica no modelo do convite; no reenvio o pai
+      // gravado é a concessão do próprio supervisor, que volta a ser tratada como supervisor.
+      const supervisor = supervisorGrantId;
+      const parentLookup = supervisor && explicitParentId === supervisor ? null : explicitParentId;
+      const resolvedParent = parentLookup
+        ? eligibleParents.find((g) => String(g.id).toLowerCase() === parentLookup)
         : eligibleParents[0];
 
       insist(
@@ -296,6 +322,7 @@ export async function issueInvitation(actor, b, requestId) {
           administrativeNotes: b.administrativeNotes || "",
           verificationResends: resendCount,
           requiresActivationPhrase: phraseRequired,
+          ...(supervisor ? { supervisorGrantId: supervisor } : {}),
         },
         resolvedParent.id,
         requestId,
@@ -324,6 +351,14 @@ export async function issueInvitation(actor, b, requestId) {
           "SELECT identity.attach_activation_phrase($1,$2,$3,$4)",
           [secret.digest, phraseVerifier, phraseExpiry.toISOString(), requestId]
         );
+      }
+      // Por último: a partir daqui o convite passa a ter o supervisor como emissor (db/093).
+      if (supervisor) {
+        await c.query("SELECT identity.assign_invitation_supervisor($1,$2,$3)", [
+          secret.digest,
+          supervisor,
+          requestId,
+        ]);
       }
     },
     { authorizationWrite: true },

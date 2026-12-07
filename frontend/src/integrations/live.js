@@ -882,14 +882,19 @@ function identityPayload(input,snapshot,now=Date.now(),mode='invite'){
  const login=String(input.login||'').trim().toLowerCase(),fullName=String(input.fullName||'').trim();
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(login)||login.length>100||!fullName||fullName.length>100)throw Error('Informe nome e e-mail válidos.');
  const hours=Number(input.invitationHours);
- if(![24,48,72,168,336].includes(hours))throw Error('Selecione a validade do convite.');
+ if(![24,48,72,168,336].includes(hours))throw Error('Selecione a validade do link de ativação.');
  const inviteEnd=now+hours*3600000;
- if(inviteEnd>expiry||inviteEnd>identityEnd(parent.expiresAt))throw Error('O convite deve expirar antes do fim do acesso.');
+ if(inviteEnd>expiry||inviteEnd>identityEnd(parent.expiresAt))throw Error('O link de ativação deve expirar antes do fim do acesso.');
  const reason=String(input.reason||'').trim();
  if(reason.length<8||reason.length>500)throw Error('Informe justificativa de 8 a 500 caracteres.');
  const teamId=input.teamId||null;
  if(teamId&&!identityUuid.test(teamId))throw Error('Equipe inválida.');
  const result={...payload,login,fullName,teamId,activationPolicy:'ADMIN_APPROVAL',administrativeNotes:reason,additionalVerification:input.additionalVerification===true,invitationExpiresAt:new Date(inviteEnd).toISOString()};
+ if(input.supervisorGrantId){
+  // Supervisor: admin delegado que passa a responder pela conta (só o Superadmin adiciona pessoas).
+  if(context!=='INTERNAL'||!identityUuid.test(input.supervisorGrantId))throw Error('Selecione um admin delegado válido como supervisor.');
+  result.supervisorGrantId=input.supervisorGrantId;
+ }
  if(input.phrase||input.confirmation){
   if(String(input.phrase).trim().length<16||String(input.phrase).length>256||input.phrase!==input.confirmation)throw Error('Confira a palavra-chave e sua confirmação.');
   Object.assign(result,{requiresActivationPhrase:true,activationPhrase:input.phrase,activationPhraseConfirmation:input.confirmation,activationPhraseExpiresAt:result.invitationExpiresAt});
@@ -937,6 +942,10 @@ function identityForm(person,company){
  const roleMap={analista:'ANALISTA',admin:'ADMIN_DELEGADO',gestor:'GESTOR_STARTUP',colaborador:'COLABORADOR'};
  const role=company?'GESTOR_STARTUP':roleMap[draft.perfil]||'ANALISTA';
  const team=typeof TEAMS!=='undefined'?TEAMS.find(t=>t.name===draft.equipe&&t.active):null;
+ // Admins delegados ativos que podem supervisionar a pessoa adicionada (db/093).
+ const supervisors=invite&&!company?list(typeof USERS!=='undefined'?USERS:[]).filter(u=>u.status==='Ativo').flatMap(u=>list(u.assignments)
+  .filter(a=>a.role==='ADMIN_DELEGADO'&&a.context==='INTERNAL'&&!a.revokedAt&&identityUuid.test(String(a.id||''))&&list(a.actions).includes('invitation.create'))
+  .map(a=>[a.id,u.name+(u.email?' · '+u.email:'')])):[];
  const info='<p style="color:#4a625d;margin:0">Selecione as permissões oficiais. As escolhas demonstrativas anteriores não serão convertidas automaticamente. '+(invite?'A conta exige aprovação administrativa após a verificação. MFA por aplicativo e inatividade não são configurados por este formulário.':'Esta operação acrescenta uma atribuição; não revoga as anteriores.')+'</p>';
  const html=info+(invite?identityField('Nome completo',identityInput('fullName',draft.nome||''))+identityField('E-mail',identityInput('login',draft.email||'','email')):'<p>Conta: <strong>'+esc(person.name)+'</strong></p>')+
  identityField('Perfil e vínculo',identitySelect('role',Object.entries(identityRoles).filter(([v])=>!company||Object.hasOwn(enterpriseRelationships,v)).map(([v,l])=>identityOption(v,enterpriseRelationships[v]?l+' · '+enterpriseRelationships[v]:l,v===role)).join('')))+
@@ -944,10 +953,11 @@ function identityForm(person,company){
  identityField('Validade do acesso',identityInput('expiresAt',draft.fim||'','date'))+
  '<fieldset style="border:1px solid #e1eae6;padding:12px;border-radius:9px"><legend>Permissões oficiais delegáveis</legend><div data-identity-rights style="max-height:210px;overflow:auto;display:grid;gap:6px"></div></fieldset>'+
  (invite?identityField('Equipe',identitySelect('teamId',identityOption('','Sem equipe')+list(typeof TEAMS!=='undefined'?TEAMS:[]).filter(t=>t.active).map(t=>identityOption(t.id,t.name,t.id===team?.id)).join('')))+
- identityField('Validade do convite',identitySelect('invitationHours',[[24,'24 horas'],[48,'48 horas'],[72,'3 dias'],[168,'7 dias'],[336,'14 dias']].map(([h,l])=>identityOption(h,l,h===24)).join('')))+
+ (company?'':identityField('Supervisor (admin delegado)',identitySelect('supervisorGrantId',identityOption('','Somente o Superadmin')+supervisors.map(([id,l])=>identityOption(id,l)).join(''))))+
+ identityField(company?'Validade do convite':'Validade do link de ativação',identitySelect('invitationHours',[[24,'24 horas'],[48,'48 horas'],[72,'3 dias'],[168,'7 dias'],[336,'14 dias']].map(([h,l])=>identityOption(h,l,h===24)).join('')))+
  identityField('Justificativa administrativa',identityInput('reason',draft.motivo||''))+
  '<details><summary>Palavra-chave adicional (opcional)</summary>'+identityField('Palavra-chave',identityInput('phrase','','password',false))+identityField('Confirmação',identityInput('confirmation','','password',false))+'</details>':'')+identityPassword();
- const dlg=identityDialog(company?'Convidar representante da empresa':invite?'Emitir convite real':'Conceder permissões reais',html,async values=>{
+ const dlg=identityDialog(company?'Convidar representante da empresa':invite?'Adicionar pessoa':'Conceder permissões reais',html,async values=>{
   const args=Object.fromEntries(values.entries());args.actions=values.getAll('actions');
   args.expiresAt=args.expiresAt?args.expiresAt+'T23:59:59-03:00':'';
   args.userId=person?.id;
@@ -955,9 +965,9 @@ function identityForm(person,company){
   await identityReauth(args.password);
   const result=await request(invite?'/api/identity/invitations':'/api/identity/grants',{method:'POST',body});
   if(invite&&result.queued!==true)throw Error('O servidor não confirmou o enfileiramento.');
-  const message=invite?'Convite registrado na fila. A entrega depende do serviço de e-mail.':'Concessão registrada no servidor.';
+  const message=invite?(company?'Convite registrado na fila. A entrega depende do serviço de e-mail.':'Pessoa adicionada. O link de ativação foi enfileirado; a entrega depende do serviço de e-mail.'):'Concessão registrada no servidor.';
   if(company)label(message);else toast(message);
- },invite?'Enviar convite':'Conceder acesso');
+ },invite?(company?'Enviar convite':'Adicionar pessoa'):'Conceder acesso');
  const form=dlg.querySelector('form'),rights=form.querySelector('[data-identity-rights]');
  function draw(){
   const context=['GESTOR_STARTUP','COLABORADOR'].includes(form.elements.role.value)?'ENTERPRISE':'INTERNAL',sid=form.elements.startupId.value||null;
@@ -1034,7 +1044,7 @@ function invitationActionRequest(invite,operation,input={},now=Date.now()){
  }
  return {path,body:{}};
 }
-const inviteOperationLabels={revoke:'Revogar convite',resend:'Reemitir convite','expiration':'Alterar validade',phrase:'Configurar ou substituir palavra-chave','phrase/revoke':'Revogar palavra-chave'};
+const inviteOperationLabels={revoke:'Revogar link de ativação',resend:'Reenviar link de ativação','expiration':'Alterar validade',phrase:'Configurar ou substituir palavra-chave','phrase/revoke':'Revogar palavra-chave'};
 function invitationMutation(invite,operation){
  const title=inviteOperationLabels[operation];
  if(!invitationOperations(invite).includes(operation))return;
@@ -1042,12 +1052,12 @@ function invitationMutation(invite,operation){
  let fields='';
  if(operation==='expiration'||phraseRequired)fields+=identityField('Nova validade (horário local)',identityInput('expiresAt','','datetime-local'));
  if(phraseRequired)fields+=identityField('Nova palavra-chave (16 a 256 caracteres)',identityInput('phrase','','password'))+identityField('Confirmar palavra-chave',identityInput('confirmation','','password'));
- const warning=operation==='resend'?'Um novo convite será enfileirado para o e-mail indicado. Enfileirado não significa entregue.':operation==='phrase/revoke'?'A ativação ficará bloqueada até a substituição da palavra-chave ou cancelamento do convite.':operation==='revoke'?'O link não poderá mais ser utilizado.':'A alteração será registrada no servidor.';
+ const warning=operation==='resend'?'Um novo link de ativação será enfileirado para o e-mail indicado. Enfileirado não significa entregue.':operation==='phrase/revoke'?'A ativação ficará bloqueada até a substituição da palavra-chave ou cancelamento do convite.':operation==='revoke'?'O link não poderá mais ser utilizado.':'A alteração será registrada no servidor.';
  identityDialog(title,'<p style="overflow-wrap:anywhere">Destinatário: <strong>'+esc(invite.login)+'</strong></p><p>'+esc(warning)+'</p>'+fields+identityPassword(),async values=>{
   const input=Object.fromEntries(values),spec=invitationActionRequest(invite,operation,input);
   await identityReauth(input.password);
   const response=await request(spec.path,{method:'POST',body:spec.body});
-  toast(operation==='resend'&&response?.queued?'Novo convite enfileirado.':'Alteração registrada no servidor.');
+  toast(operation==='resend'&&response?.queued?'Novo link de ativação enfileirado.':'Alteração registrada no servidor.');
  },title);
 }
 const emailDeliveryLabels = Object.freeze({
@@ -1057,13 +1067,13 @@ const emailDeliveryLabels = Object.freeze({
  FAILED:'Falha de envio', EXPIRED:'Expirado', REVOKED:'Revogado',
 });
 function inviteManager(){
- if(!identityInvitationAccess){toast('A lista de convites não está disponível para este perfil.');return;}
+ if(!identityInvitationAccess){toast('A lista de links de ativação não está disponível para este perfil.');return;}
  const items=identityInvitations;
  const content=items.map(i=>{
   const state=i.revoked_at?'Revogado':i.consumed_at?'Aceito':Date.parse(i.expires_at)<=Date.now()?'Expirado':(emailDeliveryLabels[i.deliveryState] || 'Aguardando processamento');
   return '<div style="padding:12px;border-bottom:1px solid #e1eae6;overflow-wrap:anywhere"><strong>'+esc(i.login)+'</strong><p style="margin:5px 0">'+esc(state)+' · '+esc(accountDateTime(i.expires_at))+'</p><p class="n-help">Verificação: '+esc(i.verifiedAt?'Confirmada':i.verificationExpiresAt?'Pendente':'Não registrada')+' · Palavra-chave: '+esc(i.phraseState||'Não informada')+'</p><div class="n-inline-actions" style="flex-wrap:wrap">'+invitationOperations(i).map(op=>'<button class="btn" type="button" data-identity-invite="'+esc(i.id)+'" data-invite-op="'+esc(op)+'">'+esc(inviteOperationLabels[op])+'</button>').join('')+'</div></div>';
  }).join('');
- modal('Convites registrados','<p class="n-sub">Consulte convites emitidos pelo servidor. A aceitação da API de e-mail não confirma a entrega na caixa do destinatário.</p>'+(content||'<p class="n-sub">Nenhum convite disponível.</p>'),null);
+ modal('Links de ativação','<p class="n-sub">Consulte os links de ativação das pessoas adicionadas. A aceitação da API de e-mail não confirma a entrega na caixa do destinatário.</p>'+(content||'<p class="n-sub">Nenhum link de ativação pendente.</p>'),null);
  document.getElementById('editBody').querySelectorAll('[data-identity-invite]').forEach(btn=>btn.onclick=()=>{
   const invite=items.find(i=>i.id===btn.dataset.identityInvite);if(!invite)return;closeModal();invitationMutation(invite,btn.dataset.inviteOp);
  });
@@ -1074,7 +1084,7 @@ function preparePeopleControls(doc,auditAvailable){
   ['downloadPeople','Exportação indisponível','A exportação de contas ainda não possui integração autorizada.'],
   ['downloadAudit','Exportação indisponível','A exportação de auditoria ainda não possui integração autorizada.'],
   ['requestNew','Simulação indisponível','Solicitações reais são iniciadas no fluxo de cadastro e acesso.'],
-  ['pgSave','Aplicação direta indisponível','Use Pessoas e convites para abrir as permissões reais da conta.']
+  ['pgSave','Aplicação direta indisponível','Use Pessoas para abrir as permissões reais da conta.']
  ]){
   const el=doc.getElementById(id);if(!el)continue;
   el.disabled=true;el.setAttribute('aria-disabled','true');el.title=reason;el.textContent=label;
@@ -1084,8 +1094,8 @@ function preparePeopleControls(doc,auditAvailable){
  copy('.footer span:last-child','Modo autenticado · Operações validadas pelo servidor');
  copy('#pageAudit .n-hero-panel p','Consulte os eventos de auditoria disponibilizados ao seu perfil.');
  copy('#pageAudit .n-directory-heading .n-sub',auditAvailable?'Eventos retornados pelo servidor, dentro do acesso autorizado.':'Histórico indisponível neste momento ou para este perfil; não significa ausência de eventos.');
- copy('#pageGrants .pg-savebox .pg-note','Para alterar permissões reais, abra a conta em Pessoas e convites e utilize o gerenciador de concessões. Esta prévia não grava alterações.');
- copy('#pageGrants .pg-caption','Prévia local. As permissões efetivas são gerenciadas na conta em Pessoas e convites.');
+ copy('#pageGrants .pg-savebox .pg-note','Para alterar permissões reais, abra a conta em Pessoas e utilize o gerenciador de concessões. Esta prévia não grava alterações.');
+ copy('#pageGrants .pg-caption','Prévia local. As permissões efetivas são gerenciadas na conta em Pessoas.');
 }
 
 function internalCapability(s,action){
@@ -1100,7 +1110,8 @@ function preparePeopleLive(s,role,{accounts,registrations,teams,audit}){
    if(field){field.value='';field.removeAttribute('value');}
   }
  }
- const invite=internalCapability(s,'invitation.create');
+ // Adicionar pessoas da equipe interna é exclusivo do Superadmin (o servidor também exige).
+ const invite=internalCapability(s,'invitation.create')&&internalCapability(s,'superadmin.manage');
  const grants=accounts&&internalCapability(s,'role.grant');
  const tabAccess={tabNew:invite,tabPeople:accounts,tabGrants:grants,tabRequests:registrations,tabTeams:teams,tabAudit:audit};
  for(const element of document.querySelectorAll('[role=tab],[data-go],[data-open-tab]')){
@@ -1118,11 +1129,11 @@ function preparePeopleLive(s,role,{accounts,registrations,teams,audit}){
  const refreshHost=document.querySelector('#pageRequests .n-hero-panel .n-actions');
  if(refreshHost&&!document.getElementById('adtis-refresh-registrations')){const button=sessionButton('Atualizar solicitações',()=>start(true));button.id='adtis-refresh-registrations';button.className='btn';refreshHost.prepend(button);}
  if(typeof syncTeamChoices==='function')syncTeamChoices();
- const b=document.getElementById('makeInvite');if(b)b.textContent='Criar convite real';
- const note=document.querySelector('#pageCreate .summary .smallnote');if(note)note.textContent='A emissão abre revisão com permissões oficiais, aprovação administrativa e confirmação de senha.';
+ const b=document.getElementById('makeInvite');if(b)b.textContent='Adicionar pessoa';
+ const note=document.querySelector('#pageCreate .summary .smallnote');if(note)note.textContent='Ao adicionar, você revisa as permissões oficiais e confirma com a sua senha. A pessoa recebe um link de ativação e cria a própria senha.';
  const hero=document.querySelector('#pagePeople .n-actions');
  if(hero&&!document.getElementById('adtis-invites-list')){
-  const button=document.createElement('button');button.id='adtis-invites-list';button.type='button';button.className='btn';button.textContent='Convites registrados';button.hidden=!identityInvitationAccess;button.inert=!identityInvitationAccess;button.onclick=inviteManager;hero.prepend(button);
+  const button=document.createElement('button');button.id='adtis-invites-list';button.type='button';button.className='btn';button.textContent='Links de ativação';button.hidden=!identityInvitationAccess;button.inert=!identityInvitationAccess;button.onclick=inviteManager;hero.prepend(button);
  }
  const desc=document.querySelector('#pagePeople .n-directory-heading .n-sub');if(desc)desc.textContent='Consulte contas reais, vínculos e situações retornadas pelo servidor.';
  const hint=document.querySelector('#pagePeople .n-callout');if(hint)hint.textContent='Segurança de acesso: alterações de estado e permissões são validadas pelo servidor.';

@@ -2504,6 +2504,7 @@ export function createApp({
         "STALE_REVISION",
         "TOKEN_USED",
         "INVITATION_AUTHORITY_REVOKED",
+        "INVALID_SUPERVISOR",
       ].includes(error.message)
         ? error.message
         : error instanceof DomainError

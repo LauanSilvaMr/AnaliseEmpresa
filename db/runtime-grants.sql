@@ -16,7 +16,7 @@ GRANT EXECUTE ON FUNCTION identity.actor(),identity.context(),identity.can(text,
 REVOKE ALL ON adtis.admin_credential,adtis.admin_session FROM app_api,app_auth;
 REVOKE ALL ON ALL TABLES IN SCHEMA identity FROM app_api,app_auth;
 
-GRANT EXECUTE ON FUNCTION identity.issue_access(text,text,text,text,text,jsonb,uuid,uuid),identity.attach_email_verification(text,text,text,text,text,integer,integer,uuid),identity.verify_email(text,text,text,uuid),identity.access_info(text),identity.accept_access(text,text,text,text,uuid),identity.attach_activation_phrase(text,text,timestamptz,uuid),identity.verify_activation_phrase(text,text,uuid),identity.set_invitation_expiration(text,timestamptz,uuid),identity.invitation_admin_context(uuid,text),identity.replace_activation_phrase(uuid,text,timestamptz,uuid),identity.revoke_activation_phrase(uuid,uuid) TO app_api;
+GRANT EXECUTE ON FUNCTION identity.issue_access(text,text,text,text,text,jsonb,uuid,uuid),identity.attach_email_verification(text,text,text,text,text,integer,integer,uuid),identity.verify_email(text,text,text,uuid),identity.access_info(text),identity.accept_access(text,text,text,text,uuid),identity.attach_activation_phrase(text,text,timestamptz,uuid),identity.verify_activation_phrase(text,text,uuid),identity.set_invitation_expiration(text,timestamptz,uuid),identity.invitation_admin_context(uuid,text),identity.replace_activation_phrase(uuid,text,timestamptz,uuid),identity.revoke_activation_phrase(uuid,uuid),identity.assign_invitation_supervisor(text,uuid,uuid) TO app_api;
 
 GRANT EXECUTE ON FUNCTION identity.can_startup(text,uuid) TO app_api;
 

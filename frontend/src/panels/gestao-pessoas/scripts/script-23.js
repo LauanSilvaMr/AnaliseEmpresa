@@ -49,7 +49,7 @@
      const email=el('email')?.value||'';
      if(sameEmail(email)){
        ev.preventDefault();ev.stopImmediatePropagation();
-       announce('Este e-mail já possui cadastro. Use Pessoas e convites para acompanhar a conta existente.');
+       announce('Este e-mail já possui cadastro. Use Pessoas para acompanhar a conta existente.');
        el('email')?.focus();return;
      }
      const name=norm(el('nome')?.value);

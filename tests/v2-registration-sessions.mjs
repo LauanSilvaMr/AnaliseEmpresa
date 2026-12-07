@@ -457,7 +457,7 @@ try {
   const limitedPeople = limitedPage.frameLocator("#adtis-superadmin-frame");
   await limitedPeople.getByRole("heading", { name: "Gestão de pessoas", exact: true }).waitFor();
   await limitedPeople.getByRole("tab", { name: /Solicitações/ }).waitFor();
-  await limitedPeople.getByRole("tab", { name: /Pessoas e convites/ }).click();
+  await limitedPeople.locator("#tabPeople").click();
   const otherAccount = limitedPeople.getByRole("row").filter({ hasText: email });
   await otherAccount.waitFor();
   await otherAccount.getByRole("button", { name: /Detalh|Visualiz|Consultar|Ver conta/ }).click();

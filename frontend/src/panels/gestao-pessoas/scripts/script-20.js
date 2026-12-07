@@ -47,7 +47,7 @@
     const el=document.createElement('article');el.className='adtis-approved-item';
     el.innerHTML=`<div class="adtis-approved-item-top"><strong class="adtis-approved-person">${safe(r.person)}</strong><span class="adtis-approved-tag">Pedido #${safe(r.id)} aprovado</span><span class="adtis-approved-request">${safe(r.ask)}</span></div>
       <div class="adtis-approved-meta"><div><span>Conta</span><strong>${safe(user?.status||'Não vinculada')}</strong></div><div><span>Equipe</span><strong>${safe(r.team||'Não informada')}</strong></div><div><span>Próxima etapa</span><strong>${safe(next)}</strong></div></div>
-      <div class="adtis-approved-actions">${user?`<button class="btn" data-adtis-action="person" data-adtis-request-id="${safe(r.id)}">Ver cadastro</button><button class="btn" data-account-action="${user.status==='Pendente'?(user.accountApproved?'release':'approve'):'grants'}" data-user-id="${user.id}">${user.status==='Pendente'?(user.accountApproved?'Liberar acesso':'Aprovar cadastro'):'Editar permissões'}</button>`:`<button class="btn" data-adtis-create-invite="1">Abrir novo convite</button>`}</div>`;
+      <div class="adtis-approved-actions">${user?`<button class="btn" data-adtis-action="person" data-adtis-request-id="${safe(r.id)}">Ver cadastro</button><button class="btn" data-account-action="${user.status==='Pendente'?(user.accountApproved?'release':'approve'):'grants'}" data-user-id="${user.id}">${user.status==='Pendente'?(user.accountApproved?'Liberar acesso':'Aprovar cadastro'):'Editar permissões'}</button>`:`<button class="btn" data-adtis-create-invite="1">Adicionar pessoa</button>`}</div>`;
     content.append(el);
   }
   approvedSection.append(content);
@@ -73,7 +73,7 @@
   const active=USERS.filter(u=>u.status==='Ativo').length;
   const invitations=USERS.filter(u=>u.status==='Pendente').length;
   const suspended=USERS.filter(u=>u.status==='Suspenso').length;
-  const cards=[['Pessoas cadastradas',USERS.length,'Registros no diretório'],['Contas ativas',active,'Acesso já ativado'],['Convites pendentes',invitations,'Aguardam ativação da conta'],['Contas suspensas',suspended,'Acesso interrompido']];
+  const cards=[['Pessoas cadastradas',USERS.length,'Registros no diretório'],['Contas ativas',active,'Acesso já ativado'],['Ativações pendentes',invitations,'Aguardam ativação da conta'],['Contas suspensas',suspended,'Acesso interrompido']];
   stats.innerHTML=cards.map(([name,n,desc])=>`<div class="n-stat"><span>${name}</span><strong>${n}</strong><small>${desc}</small></div>`).join('');
   const reviewCount=REQUESTS.filter(r=>r.status==='Pendente').length;
   intro.innerHTML=`<div><strong>Conta e solicitação são situações diferentes</strong><p>Conta pendente = acesso bloqueado, zero permissões. Após aprovação do cadastro, o Superadmin ainda precisa liberar os acessos explicitamente. Solicitações adicionais são independentes da situação da conta.</p></div><span class="adtis-flow-state">${reviewCount} ${reviewCount===1?'pedido aguardando análise':'pedidos aguardando análise'}</span>`;
