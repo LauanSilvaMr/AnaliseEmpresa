@@ -1,0 +1,73 @@
+/**
+ * Chamadas da página Empresas, isoladas da apresentação. Todas usam endpoints existentes:
+ *  - registrarProtocolo: POST /api/startups/{id}/stage-entries (o servidor confere a etapa, gera o
+ *    protocolo e grava justificativa e retrato numa transação; Idempotency-Key evita duplicar);
+ *  - confirmarDisec: lê a avaliação atual (GET /api/disec/analyses/{analysisId}) e aprova
+ *    (POST /api/disec/evaluations/{id}/approve) — o servidor exige outra pessoa e a revisão atual;
+ *  - lerAnalise / lerFormulario: cadastro completo, N1 (preTriage) e o diagnóstico de origem.
+ */
+import { useCallback } from 'react';
+import { lerJson } from '../../diagnosis/painel/formato';
+import type { ProtocoloEtapa } from '../jornada';
+
+type Api = (path: string, init?: RequestInit) => Promise<Response>;
+export type Resultado<T> = { ok: true; dados: T } | { ok: false; erro: string };
+
+type ErroApi = { detail?: string; message?: string } | null;
+type ItemAvaliacao = { id: string; revision: number; completed_at?: string | null; approved_at?: string | null };
+
+const falha = (d: ErroApi, r: Response, padrao: string) => d?.detail || d?.message || `${padrao} (${r.status}).`;
+const abortado = (e: unknown) => (e as { name?: string } | null)?.name === 'AbortError';
+
+export function useEmpresas(api: Api) {
+  const registrarProtocolo = useCallback(async (empresaId: string, etapa: 'TRIAGEM' | 'ACOMPANHAMENTO', justificativa: string, chave: string): Promise<Resultado<ProtocoloEtapa>> => {
+    try {
+      const r = await api(`/api/startups/${encodeURIComponent(empresaId)}/stage-entries`, {
+        method: 'POST', headers: { 'Idempotency-Key': chave, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ stage: etapa, reason: justificativa }),
+      });
+      const d = await lerJson(r);
+      if (!r.ok) return { ok: false, erro: falha(d, r, 'Não foi possível registrar') };
+      return { ok: true, dados: { stage: d.stage, protocol: d.protocol, reason: d.reason, createdAt: d.createdAt, createdByName: d.createdByName ?? null, snapshot: d.snapshot } };
+    } catch (e) {
+      if (abortado(e)) throw e;
+      return { ok: false, erro: 'Erro de rede. Tente de novo: o mesmo pedido não gera protocolo duplicado.' };
+    }
+  }, [api]);
+
+  const confirmarDisec = useCallback(async (analysisId: string, justificativa: string): Promise<Resultado<{ aprovadaEm: string | null }>> => {
+    try {
+      const h = await api(`/api/disec/analyses/${encodeURIComponent(analysisId)}`);
+      const hd = await lerJson<ErroApi & { items?: ItemAvaliacao[] }>(h);
+      if (!h.ok) return { ok: false, erro: falha(hd, h, 'Não foi possível ler a avaliação') };
+      const atual = (Array.isArray(hd?.items) ? hd.items : []).find((x) => x?.completed_at && !x?.approved_at);
+      if (!atual) return { ok: false, erro: 'Não há avaliação DISEC concluída aguardando confirmação.' };
+      const r = await api(`/api/disec/evaluations/${encodeURIComponent(atual.id)}/approve`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ revision: atual.revision, justification: justificativa }),
+      });
+      const d = await lerJson<ErroApi & { approved_at?: string; approvedAt?: string }>(r);
+      if (!r.ok) return { ok: false, erro: falha(d, r, 'Não foi possível confirmar') };
+      return { ok: true, dados: { aprovadaEm: d?.approved_at ?? d?.approvedAt ?? null } };
+    } catch (e) {
+      if (abortado(e)) throw e;
+      return { ok: false, erro: 'Erro de rede ao confirmar. Confira na Central antes de tentar de novo.' };
+    }
+  }, [api]);
+
+  const lerAnalise = useCallback(async (analysisId: string): Promise<any | null> => {
+    const r = await api(`/api/analyses/${encodeURIComponent(analysisId)}`);
+    return r.ok ? lerJson(r) : null;
+  }, [api]);
+
+  const lerFormulario = useCallback(async (analysisId: string): Promise<{ det: any; evid: any }> => {
+    const d = await api(`/api/disec/analyses/${encodeURIComponent(analysisId)}`);
+    const dj = d.ok ? await lerJson(d) : null;
+    const evid = Array.isArray(dj?.childEvidence) ? dj.childEvidence[0] : null;
+    if (!evid?.instanceId || !evid?.personId) return { det: null, evid: null };
+    const f = await api(`/api/filho/diagnosticos/${encodeURIComponent(evid.instanceId)}/${encodeURIComponent(evid.personId)}`);
+    return { det: f.ok ? await lerJson(f) : null, evid };
+  }, [api]);
+
+  return { registrarProtocolo, confirmarDisec, lerAnalise, lerFormulario };
+}

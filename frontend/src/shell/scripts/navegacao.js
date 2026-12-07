@@ -15,7 +15,7 @@ function telemetry(eventName,id,props={}){
  try{
   let sid=sessionStorage.getItem('adtis_v4_sid');if(!sid){sid='sess_'+crypto.randomUUID().slice(0,12);sessionStorage.setItem('adtis_v4_sid',sid);}
   fetch('/api/analytics/events',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},keepalive:true,body:JSON.stringify({event_id:'evt_'+crypto.randomUUID(),event_name:eventName,schema_version:'1.0',occurred_at:new Date().toISOString(),system:'adtis_principal',service:'adtis-shell-web',environment:'production',session_id:sid,page_id:'/'+String(id||'unknown').slice(0,100),trace_id:'tr_'+crypto.randomUUID().slice(0,10),origin:'real_telemetry',properties:props})}).catch(()=>{});
- }catch{}
+ }catch{/* Telemetria é opcional: falha de armazenamento ou rede não interrompe a navegação. */}
 }
 function mostrar(id,updateUrl=false){
  const d=getDashboard(id), selection=route();
@@ -43,12 +43,19 @@ function mostrar(id,updateUrl=false){
  }
  // These are the unchanged refresh contracts of the six protected views.
  if(id==='visao'&&window.ADTIS_LIVE&&window.ADTIS_BRIDGE_STATUS==='ready')window.adtisApiReal?.refresh();
- if(id==='analises')window.adtisAtualizarAnalises?.();
+ // #central-analise?empresa=<uuid>: a Central (página protegida, inalterada) abre a empresa pelo próprio
+ // contrato de rota (#empresa/<id>), lido ao carregar o iframe.
+ if(id==='analises'&&options.companyId){
+  const central=document.getElementById('adtis-analises-frame'),rota='#empresa/'+encodeURIComponent(options.companyId);
+  let janela=null;try{janela=central?.contentWindow?.location.pathname==='/pages/analises.html'?central.contentWindow:null}catch{janela=null}
+  // Com a Central já carregada, só trocar o hash não recarrega o documento: define o hash e recarrega.
+  if(janela){if(janela.location.hash!==rota){janela.location.hash=rota;janela.location.reload()}}
+  else if(central)central.setAttribute('src','/pages/analises.html'+rota);
+ }else if(id==='analises')window.adtisAtualizarAnalises?.();
  if(id==='pessoas')window.adtisAtualizarPessoas?.();
- if(id==='ranking')window.adtisAtualizarRanking?.();
+ // Ranking Geral virou módulo independente: a página antiga (oculta) não é mais atualizada ao abrir o painel.
  document.querySelectorAll('#adtis-menu [data-adtis-view]').forEach(link=>{
   const active=link.dataset.adtisView===id;link.classList.toggle('adtis-nav-active',active);if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
-  if(active){const group=link.closest('details');if(group)group.open=true;}
  });
  const hash=dashboardHash(id,options);
  if(updateUrl&&location.hash!==hash)history.pushState(null,'','/'+hash);
@@ -60,11 +67,6 @@ window.adtisMostrarPainel=mostrar;
 window.adtisRevalidateNavigation=views=>{authorizedViews=views||null;window.ADTIS_ALLOWED_VIEWS=authorizedViews;mostrar(route()?.id||null,false);};
 function start(){
  if(window.ADTIS_ALLOWED_VIEWS)authorizedViews=window.ADTIS_ALLOWED_VIEWS;
- let saved={};try{saved=JSON.parse(localStorage.getItem('adtis-sidebar-groups-v1')||'{}');}catch{}
- document.querySelectorAll('#adtis-menu details[data-nav-group]').forEach(group=>{
-  if(saved[group.dataset.navGroup]===false)group.open=false;
-  group.addEventListener('toggle',()=>{saved[group.dataset.navGroup]=group.open;try{localStorage.setItem('adtis-sidebar-groups-v1',JSON.stringify(saved));}catch{}});
- });
  mostrar(route()?.id||null,false);
 }
 document.addEventListener('click',event=>{
@@ -87,7 +89,7 @@ function palette(){
   for(const item of results?.diagnostics||[])if(authorizedViews?.includes('diagnostico'))add(item.organizacao||'Diagnóstico empresarial',()=>mostrar('diagnostico',true));
  };
  const query=()=>{clearTimeout(timer);controller?.abort();draw();if(!window.ADTIS_LIVE||!search.value.trim())return;
-  timer=setTimeout(async()=>{controller=new AbortController();const term=search.value;try{const response=await fetch('/api/search?q='+encodeURIComponent(term),{credentials:'same-origin',headers:sessionHeaders(),signal:controller.signal});if(response.ok){const data=await response.json();if(search.value===term&&dialog.open)draw(data);}}catch{}},150);
+  timer=setTimeout(async()=>{controller=new AbortController();const term=search.value;try{const response=await fetch('/api/search?q='+encodeURIComponent(term),{credentials:'same-origin',headers:sessionHeaders(),signal:controller.signal});if(response.ok){const data=await response.json();if(search.value===term&&dialog.open)draw(data);}}catch{/* Busca cancelada (nova digitação) ou indisponível: mantém o resultado anterior. */}},150);
  };
  search.addEventListener('input',query);
  search.addEventListener('keydown',event=>{const buttons=[...list.querySelectorAll('button')];if(event.key==='ArrowDown'){event.preventDefault();buttons[0]?.focus();}});
@@ -100,7 +102,7 @@ function shortcuts(){
  const text=document.createElement('p');text.textContent='Ctrl+K ou ⌘K: buscar módulos e registros. g + 1 a 9: abrir os primeiros nove módulos autorizados. ?: consultar atalhos. Esc: fechar a janela.';
  const close=document.createElement('button');close.textContent='Fechar';close.onclick=()=>dialog.close();dialog.append(text,close);document.body.append(dialog);dialog.showModal();
 }
-function sessionHeaders(){let slot;try{slot=sessionStorage.getItem('adtis-account-tab-v1');}catch{}return /^(legacy|[a-f0-9]{32})$/.test(slot||'')?{'X-ADTIS-Account':slot}:{};}
+function sessionHeaders(){let slot;try{slot=sessionStorage.getItem('adtis-account-tab-v1');}catch{/* Armazenamento bloqueado: segue sem seletor de conta (sessão padrão). */}return /^(legacy|[a-f0-9]{32})$/.test(slot||'')?{'X-ADTIS-Account':slot}:{};}
 let alertsController;
 async function refreshAlertBell(){
  if(!window.ADTIS_LIVE||!authorizedViews?.includes('analytics'))return;
@@ -109,7 +111,7 @@ async function refreshAlertBell(){
  try{const response=await fetch('/api/analytics/child-alerts?status=NOVO',{credentials:'same-origin',headers:sessionHeaders(),signal:alertsController.signal});if(!response.ok)return;const data=await response.json();if(!Array.isArray(data.items))return;
   let badge=button.querySelector('.adtis-alert-badge');if(!badge){badge=document.createElement('span');badge.className='adtis-alert-badge';button.append(badge);}
   badge.textContent=data.items.length>99?'99+':String(data.items.length);badge.hidden=!data.items.length;button.title=data.items.length+' alerta(s) novo(s) no Diagnóstico Empresarial';
- }catch{}
+ }catch{/* Alertas são complementares: falha ou cancelamento mantém o sino como está. */}
 }
 window.addEventListener('adtis:domain-invalidated',refreshAlertBell);
 window.addEventListener('adtis:session-ready',refreshAlertBell);

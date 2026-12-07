@@ -486,6 +486,13 @@ export function LeadDetalhe({ c, alvo, fechar }: { c: ContextoDiag; alvo: { inst
                   {tile('Encaminhamento', tit, `${av.aprovados} de 3 filtros aprovados`, corSituacao(av.sit))}
                   {tile('Sistema', convertida ? 'Já está no sistema' : pronta ? 'Pronta para ir ao sistema' : 'Ainda fora do sistema', convertida ? (opp?.companyName || 'empresa vinculada') : 'Central de Análise', convertida ? '#5B21B6' : pronta ? '#059669' : '#64748B')}
                 </div>
+                {convertida && opp?.companyId && (
+                  <div className="note b span3 row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <span>Empresa vinculada a este diagnóstico{opp.companyName ? `: ${opp.companyName}` : ''}.</span>
+                    <a className="btn sm" href={`/#dash-geral?empresa=${encodeURIComponent(opp.companyId)}`} target="_top">Perfil da empresa ↗</a>
+                    <a className="btn sm ghost" href={`/#central-analise?empresa=${encodeURIComponent(opp.companyId)}`} target="_top">Análise na Central ↗</a>
+                  </div>
+                )}
                 {bloco(1, 'Perfil da organização', perfilOrg(perfil, s1, av, [['Termo de uso aceito', detalhe.consentimento ? 'Sim' : 'Não']]))}
                 {bloco(2, 'Resultado do diagnóstico', <Resultado det={detalhe} etapa={etapa} comRespostas />)}
                 {bloco(3, av.sit === 'ELEG' ? 'Por que é encaminhável' : 'Por que não é ainda encaminhável', <PorQue av={av} concluido={perfil.concluido} />)}

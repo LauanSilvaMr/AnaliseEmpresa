@@ -53,9 +53,22 @@ test('empresa: duas origens, fluxo por protocolos, pendências e próxima passag
   assert.equal(e.proximaPassagem(base).rotulo, 'Ir para a triagem');
   assert.equal(e.statusEmpresa({ ...base, stageEntries: [tri] }), 'EM_TRIAGEM');
   assert.equal(e.proximaPassagem({ ...base, stageEntries: [tri] }), null, 'em triagem, sem nota, não há passagem');
-  // Triagem concluída = nota, maturidade e trilha aprovadas → "Enviar para acompanhamento".
-  const concl = { ...base, currentAnalysisState: 'PUBLICADA', stageEntries: [tri], disecApproved: aprovada };
-  assert.equal(e.statusEmpresa(concl), 'TRIAGEM_CONCLUIDA');
+  // Jornada em 7 etapas: triagem concluída → avaliação DISEC → confirmação → publicação → acompanhamento.
+  const naDisec = { ...base, currentAnalysisState: 'EM_AUDITORIA', stageEntries: [tri] };
+  assert.equal(e.statusEmpresa(naDisec), 'EM_AVALIACAO');
+  assert.equal(e.proximaPassagem(naDisec), null, 'em avaliação DISEC não há passagem pelo Dash Geral');
+  const avaliada = { ...naDisec, currentEvaluationCompletedAt: '2026-12-06T11:00:00Z' };
+  assert.equal(e.statusEmpresa(avaliada), 'AVALIADA');
+  const confirmada = { ...avaliada, currentAnalysisState: 'CONCLUIDA', currentEvaluationApprovedAt: '2026-12-06T12:00:00Z', disecApproved: aprovada };
+  assert.equal(e.statusEmpresa(confirmada), 'CONFIRMADA');
+  assert.equal(e.proximaPassagem(confirmada), null, 'sem publicação não vai para acompanhamento');
+  // Publicada: só então "Enviar para acompanhamento".
+  const concl = { ...confirmada, currentAnalysisState: 'PUBLICADA', currentPublishedAt: '2026-12-06T13:00:00Z' };
+  assert.equal(e.statusEmpresa(concl), 'PUBLICADA');
+  assert.equal(e.STATUS[e.statusEmpresa(concl)].passo, 6);
+  assert.deepEqual(e.datasEtapas(concl).slice(1), ['2026-12-06T10:00:00Z', null, '2026-12-06T11:00:00Z', '2026-12-06T12:00:00Z', '2026-12-06T13:00:00Z', null]);
+  assert.equal(e.datasEtapas({ ...concl, stageHistory: [{ state: 'EM_TRIAGEM', at: '2026-12-06T10:00:00Z' }, { state: 'EM_AUDITORIA', at: '2026-12-06T10:30:00Z' }] })[2], '2026-12-06T10:30:00Z');
+  assert.equal(e.diasNaEtapa(concl, 'PUBLICADA', Date.parse('2026-12-09T13:00:00Z')), 3);
   assert.deepEqual(e.resultadoTriagem(concl), { nota: 71.3, maturidade: 64, trilha: 'Converter', aprovadaEm: '2026-12-06T12:00:00Z' });
   assert.equal(e.proximaPassagem(concl).rotulo, 'Enviar para acompanhamento');
   assert.equal(e.proximaPassagem(concl).permissao, 'workflow.manage');
@@ -63,6 +76,7 @@ test('empresa: duas origens, fluxo por protocolos, pendências e próxima passag
   assert.equal(e.proximaPassagem({ ...concl, stageEntries: [tri, aco] }), null);
   // Avançou na Central antes dos protocolos: regulariza a triagem antes do acompanhamento.
   const antiga = { ...base, currentAnalysisState: 'PUBLICADA', disecApproved: aprovada };
+  assert.equal(e.statusEmpresa(antiga), 'PUBLICADA');
   assert.equal(e.proximaPassagem(antiga).etapa, 'TRIAGEM');
   assert.equal(e.proximaPassagem(antiga).rotulo, 'Registrar protocolo de triagem');
   assert.equal(e.statusEmpresa({ ...base, currentAnalysisState: 'REPROVADA_TRIAGEM' }), 'REPROVADA');
@@ -96,9 +110,11 @@ test('protocolo de etapa: número, regras de passagem e contrato de autorizaçã
   assert.equal(code(() => stageDecision('TRIAGEM', { ...zerada, entries: [{ stage: 'TRIAGEM' }] })), 'STAGE_ALREADY_ENTERED');
   assert.equal(code(() => stageDecision('ACOMPANHAMENTO', zerada)), 'TRIAGE_REQUIRED');
   const triada = { ...zerada, analysisState: 'PUBLICADA', entries: [{ stage: 'TRIAGEM' }] };
-  assert.equal(code(() => stageDecision('ACOMPANHAMENTO', triada)), 'TRIAGE_NOT_COMPLETE');
-  const snap = stageDecision('ACOMPANHAMENTO', { ...triada, approvedEvaluationId: 'ev', approvedAt: 't', approvedResult: { complete: true, final: 70.5, notes: { maturity: 60 }, status: 'Nutrir' } });
-  assert.deepEqual(snap, { analysisState: 'PUBLICADA', evaluationId: 'ev', score: 70.5, maturity: 60, route: 'Nutrir', approvedAt: 't' });
+  assert.equal(code(() => stageDecision('ACOMPANHAMENTO', triada)), 'PUBLICATION_REQUIRED');
+  const confirmada = { ...triada, approvedEvaluationId: 'ev', approvedAt: 't', approvedResult: { complete: true, final: 70.5, notes: { maturity: 60 }, status: 'Nutrir' } };
+  assert.equal(code(() => stageDecision('ACOMPANHAMENTO', confirmada)), 'PUBLICATION_REQUIRED', 'confirmada, mas não publicada');
+  const snap = stageDecision('ACOMPANHAMENTO', { ...confirmada, publishedAt: 'p' });
+  assert.deepEqual(snap, { analysisState: 'PUBLICADA', evaluationId: 'ev', score: 70.5, maturity: 60, route: 'Nutrir', approvedAt: 't', publishedAt: 'p' });
   const id = '00000000-0000-4000-8000-000000000001';
   assert.deepEqual(routeContract(`GET /api/startups/${id}/stage-entries`), { action: 'startup.read', startupId: id });
   assert.deepEqual(routeContract(`POST /api/startups/${id}/stage-entries`, { stage: 'TRIAGEM' }), { action: 'evaluation.triage', startupId: id });

@@ -61,12 +61,13 @@ export function stageDecision(stage, company) {
     "TRIAGE_REQUIRED",
     "Envie a empresa para a triagem antes do acompanhamento.",
   );
+  // Só depois da publicação: a empresa já está na área, a equipe vê tudo e decide se acompanha.
   const result = company.approvedResult;
   insist(
-    result && result.complete === true,
+    result && result.complete === true && company.publishedAt,
     409,
-    "TRIAGE_NOT_COMPLETE",
-    "A triagem ainda não terminou: falta a nota DISEC aprovada (nota, maturidade e trilha).",
+    "PUBLICATION_REQUIRED",
+    "A avaliação DISEC precisa estar confirmada e publicada antes do acompanhamento.",
   );
   return {
     analysisState: company.analysisState,
@@ -75,6 +76,7 @@ export function stageDecision(stage, company) {
     maturity: Number.isFinite(Number(result.notes?.maturity)) ? Number(result.notes.maturity) : null,
     route: result.status || null,
     approvedAt: company.approvedAt || null,
+    publishedAt: company.publishedAt,
   };
 }
 
@@ -86,13 +88,15 @@ async function companyState(c, startupId) {
        (SELECT a.state FROM adtis.analysis a WHERE a.startup_id=s.id AND a.state NOT IN ('SUBSTITUIDA','REPROVADA_TRIAGEM')
          ORDER BY a.updated_at DESC, a.id DESC LIMIT 1) AS analysis_state,
        li.document_type, li.profile,
-       approved.id AS approved_id, approved.result AS approved_result, approved.approved_at,
+       approved.id AS approved_id, approved.result AS approved_result, approved.approved_at, approved.published_at,
        coalesce((SELECT jsonb_agg(jsonb_build_object('stage', e.stage)) FROM adtis.startup_stage_entry e
          WHERE e.startup_id=s.id), '[]') AS entries
      FROM adtis.startup s
      LEFT JOIN adtis.startup_legal_identity li ON li.startup_id=s.id
      LEFT JOIN LATERAL (
-       SELECT e.id, e.result, ap.approved_at FROM adtis.disec_evaluation e
+       SELECT e.id, e.result, ap.approved_at,
+         (SELECT max(r.published_at) FROM workflow.result_release r WHERE r.evaluation_id=e.id) AS published_at
+       FROM adtis.disec_evaluation e
        JOIN adtis.disec_approval ap ON ap.evaluation_id=e.id
        WHERE e.startup_id=s.id AND e.completed_at IS NOT NULL AND e.result->>'complete'='true'
        ORDER BY ap.approved_at DESC, e.created_at DESC, e.id DESC LIMIT 1
@@ -112,6 +116,7 @@ async function companyState(c, startupId) {
     approvedEvaluationId: x.approved_id,
     approvedResult: x.approved_result,
     approvedAt: x.approved_at,
+    publishedAt: x.published_at || null,
     entries: x.entries,
   };
 }

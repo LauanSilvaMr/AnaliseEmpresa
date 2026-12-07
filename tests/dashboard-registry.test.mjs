@@ -3,11 +3,14 @@ import assert from 'node:assert/strict';
 import {DASHBOARDS,GROUPS,getDashboard,resolveDashboardRoute,canAccessDashboard,moduleFrameUrl,dashboardHash} from '../frontend/src/shell/dashboard-registry.js';
 const session=actions=>({actor:{id:'operator'},activeContext:{type:'INTERNAL'},capabilities:actions.map(action=>({action,context:'INTERNAL',scope:{type:'GLOBAL'}}))});
 const REMOVED=['sla_benchmark','people_governance','audit','health','institution','approvals','reports','mailboxes','client_portals','email_center','bulk_import','integrations','scheduler','webhooks','inspect'];
-test('o catálogo tem exatamente os 9 destinos e preserva seis hashes aprovados',()=>{
+test('o catálogo tem exatamente os 9 destinos e preserva os hashes aprovados',()=>{
  assert.equal(DASHBOARDS.length,9);assert.equal(new Set(DASHBOARDS.map(d=>d.id)).size,9);assert.equal(GROUPS.length,2);
  for(const id of REMOVED)assert.equal(getDashboard(id),null,id);
- // Os seis painéis protegidos mantêm os hashes aprovados; a ordem segue o menu (Gestão de Pessoas foi para Monitoramento e inteligência).
- assert.deepEqual(DASHBOARDS.filter(d=>d.protected).map(d=>d.hash),['#visao-geral','#central-analise','#ranking-geral','#acompanhamento-empresarial','#metodologia-disec','#gestao-de-pessoas']);
+ // Os painéis protegidos mantêm os hashes aprovados; a ordem segue o menu (Gestão de Pessoas foi para Monitoramento e inteligência).
+ assert.deepEqual(DASHBOARDS.filter(d=>d.protected).map(d=>d.hash),['#visao-geral','#central-analise','#metodologia-disec','#gestao-de-pessoas']);
+ // Ranking Geral virou módulo independente, mas mantém o hash aprovado (links antigos continuam abrindo o ranking).
+ assert.equal(getDashboard('ranking').protected,false);assert.equal(getDashboard('ranking').hash,'#ranking-geral');
+ assert.equal(moduleFrameUrl('ranking'),'/web-analytics/index.html?module=ranking');
  assert.deepEqual(DASHBOARDS.map(d=>d.id),['visao','analises','empresas','ranking','acompanhamento','metodologia','analytics','diagnostico','pessoas']);
  assert.deepEqual(DASHBOARDS.filter(d=>d.global).map(d=>d.id),['empresas','analytics']);
  assert.equal(getDashboard('empresas').group,'principal');assert.equal(getDashboard('pessoas').group,'intelligence');
@@ -44,6 +47,13 @@ test('permissões independentes não ampliam privilégio ou contexto',()=>{
  assert.equal(resolveDashboardRoute('#dash-geral?empresa=x').companyId,null);
  assert.equal(moduleFrameUrl('empresas',{companyId:id.toLowerCase()}),'/web-analytics/index.html?module=empresas&empresa='+id.toLowerCase());
  assert.equal(dashboardHash('empresas',{companyId:id.toLowerCase()}),'#dash-geral?empresa='+id.toLowerCase());
+ // Links contextuais: a mesma empresa abre na Central de Análises e no Acompanhamento; outros painéis ignoram.
+ assert.deepEqual(resolveDashboardRoute('#central-analise?empresa='+id),{id:'analises',companyId:id.toLowerCase()});
+ assert.deepEqual(resolveDashboardRoute('#acompanhamento-empresarial?empresa='+id),{id:'acompanhamento',companyId:id.toLowerCase()});
+ assert.equal(moduleFrameUrl('acompanhamento',{companyId:id.toLowerCase()}),'/web-analytics/index.html?module=acompanhamento&empresa='+id.toLowerCase());
+ assert.equal(dashboardHash('analises',{companyId:id.toLowerCase()}),'#central-analise?empresa='+id.toLowerCase());
+ assert.equal(resolveDashboardRoute('#ranking-geral?empresa='+id).companyId,null);
+ assert.equal(resolveDashboardRoute('#central-analise?empresa=x').companyId,null);
  for(const id of REMOVED)assert.equal(canAccessDashboard(session(['superadmin.manage','audit.read','account.read','reports.read','environment.read','startup.analysis.create']),id),false,id);
  assert.equal(canAccessDashboard({...session(['superadmin.manage']),activeContext:{type:'ENTERPRISE'}},'analytics'),false);
  assert.equal(canAccessDashboard(null,'audit'),false);

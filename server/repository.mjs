@@ -542,6 +542,9 @@ export async function startups(c, state = "ACTIVE") {
     currentAnalysisState: row.analysis_state || null,
     stageHistory: Array.isArray(row.stage_history) ? row.stage_history : [],
     currentPublishedAt: row.latest_disec_published_at || null,
+    // Etapas DISEC da análise atual (Dash Geral): avaliação concluída e confirmação (aprovação).
+    currentEvaluationCompletedAt: row.latest_disec_completed_at || null,
+    currentEvaluationApprovedAt: row.latest_disec_approved_at || null,
     independentReviewPending: row.analysis_state === "EM_REVISAO",
     evaluationStatus: row.analysis_id
       ? row.analysis_state

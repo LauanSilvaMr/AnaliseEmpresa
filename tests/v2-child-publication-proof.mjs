@@ -119,7 +119,13 @@ try {
  assert.ok(evaluation.evidenceSources.some(item=>item.type==='INTERVIEW'&&item.data.id===interview.id));
  const frozen=(await ctx.root.query('SELECT evidence_context FROM adtis.disec_evaluation WHERE id=$1',[evaluation.id])).rows[0].evidence_context;
  assert.ok(frozen);
- const restricted=await actor('ANALISTA',['evaluation.read'],null);
+ // Regra aprovada (db/024 e matriz de permissões): o ANALISTA só lê empresas da própria carteira,
+ // atribuídas ou em revisão. Fora dela, nem a leitura da avaliação é liberada.
+ const outsideAnalyst=await actor('ANALISTA',['evaluation.read'],null);
+ await req(path,{cookie:outsideAnalyst.cookie,expected:403});
+ // Perfil interno global de leitura (empresa, avaliação e metodologia), sem captacao.read: vê a avaliação,
+ // mas não as respostas originais de captação (server/disec.mjs, source_access).
+ const restricted=await actor('ADMIN_DELEGADO',['evaluation.read','startup.read','methodology.read'],null);
  const redacted=(await req(path,{cookie:restricted.cookie,expected:200})).json;
  assert.deepEqual(redacted.childEvidence,[]);assert.deepEqual(redacted.captureSubmissions,[]);
  assert.equal(redacted.items[0].evidence_context,null);assert.deepEqual(redacted.items[0].evidenceSources,[]);assert.equal(redacted.items[0].evidenceAccess,false);

@@ -55,6 +55,13 @@ export interface Empresa {
   registeredByName?: string | null;
   /** Resultado DISEC aprovado (nota, maturidade e trilha) — a triagem completa. */
   disecApproved?: { evaluationId?: string; result?: any; approvedAt?: string | null } | null;
+  /** Datas reais da análise atual: entrada em cada estado e etapas DISEC. */
+  stageHistory?: Array<{ state: string; at: string }> | null;
+  /** Avaliação DISEC mais recente da análise atual (pode ainda não estar concluída). */
+  currentEvaluationId?: string | null;
+  currentEvaluationCompletedAt?: string | null;
+  currentEvaluationApprovedAt?: string | null;
+  currentPublishedAt?: string | null;
   /** Protocolos de passagem de etapa emitidos no Dash Geral (db/091_startup_stage_protocol.sql). */
   stageEntries?: ProtocoloEtapa[] | null;
 }

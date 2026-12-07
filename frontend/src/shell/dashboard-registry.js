@@ -1,19 +1,23 @@
 import {profileAllowsDashboard} from '../access/profiles.js';
 /** Single presentation registry. Backend/RLS remain authoritative for every operation. */
 export const GROUPS=Object.freeze([
- {id:'principal',title:'Operações principais'},
- {id:'intelligence',title:'Monitoramento e inteligência'}
+ {id:'principal',title:'Gestão e análises'},
+ {id:'intelligence',title:'Gestão'}
 ]);
 const GLOBAL_DASHBOARDS=new Set(['analytics','empresas']);
 const entries=[
  ['visao','Visão Geral','visao-geral','principal','overview',['reports.read']],
- ['analises','Central de Análise','central-analise','principal','analyses',['evaluation.read']],
+ ['analises','Central de Análises','central-analise','principal','analyses',['evaluation.read']],
  // Dash Geral: todas as empresas, liberações, fase de cadastro e encaminhamentos em um só painel (escopo GLOBAL).
- ['empresas','Dash Geral de Empresas','dash-geral','principal',null,['startup.read','captacao.read','account.read']],
- ['ranking','Ranking Geral','ranking-geral','principal','ranking',['ranking.read']],
- ['acompanhamento','Acompanhamento 360°','acompanhamento-empresarial','principal','acompanhamento',['startup.read']],
+ ['empresas','Painel de Empresas','dash-geral','principal',null,['startup.read','captacao.read','account.read']],
+ // Ranking Geral: módulo React independente (web-analytics/src/modules/ranking). A página antiga
+ // (frontend/pages/ranking-geral.html, protegida) continua intacta, mas sai da navegação.
+ ['ranking','Ranking Geral','ranking-geral','principal',null,['ranking.read']],
+ // Acompanhamento: módulo React independente (web-analytics/src/modules/acompanhamento). A página antiga
+ // (frontend/pages/acompanhamento-360.html, protegida) continua intacta como "gestão completa", fora da navegação.
+ ['acompanhamento','Acompanhamento 360°','acompanhamento-empresarial','principal',null,['startup.read']],
  ['metodologia','Metodologia DISEC','metodologia-disec','principal','metodologia',['methodology.read','methodology.manage','criteria.manage']],
- ['analytics','Web Analytics Global','web-analytics','intelligence',null,['analytics.access','superadmin.manage']],
+ ['analytics','Análise de Acessos','web-analytics','intelligence',null,['analytics.access','superadmin.manage']],
  ['diagnostico','Diagnóstico Empresarial','diagnostico-empresarial','intelligence',null,['captacao.read']],
  ['pessoas','Gestão de Pessoas','gestao-de-pessoas','intelligence','people',['account.read','invitation.create','team.manage','role.grant','account.sessions.revoke']],
 ];
@@ -36,6 +40,8 @@ const legacyAreas={methods:'metodologia',filho:'diagnostico',child:'diagnostico'
 const retiredAreas=new Set(['audit','health','integrations','caixas','mailboxes','institution','reports','client_portals','email_center','scheduler','webhooks','bulk_import','approvals','inspect','sla_benchmark']);
 const legacyTabs={global_analytics:'analytics',child_diagnostics:'diagnostico'};
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+/** Painéis que abrem uma empresa específica por ?empresa=<uuid> (links contextuais entre módulos). */
+export const COMPANY_LINKS=new Set(['empresas','analises','acompanhamento']);
 /** Resolve known routes only. No alternate-module fallback on permission denial. */
 export function resolveDashboardRoute(input=''){
  let value=String(input);
@@ -58,19 +64,19 @@ export function resolveDashboardRoute(input=''){
  if(companyId&&(route.startsWith('#administracao')||route==='/pages/administracao-avancada.html'))return null;
  const mailboxRequests=params.getAll('mailboxRequest');
  const mailboxRequestId=id==='mailboxes'&&mailboxRequests.length===1&&uuid.test(mailboxRequests[0])?mailboxRequests[0].toLowerCase():null;
- // ?empresa= abre o perfil da empresa no Dash Geral.
- return {id,companyId:id==='empresas'?companyId:null,...(mailboxRequestId?{mailboxRequestId}:{})};
+ // ?empresa= abre a mesma empresa no Painel de Empresas (perfil), na Central de Análises e no Acompanhamento.
+ return {id,companyId:COMPANY_LINKS.has(id)?companyId:null,...(mailboxRequestId?{mailboxRequestId}:{})};
 }
 export function moduleFrameUrl(id,{companyId,mailboxRequestId}={}){
  const d=getDashboard(id);if(!d||d.protected)throw Error('Dashboard independente inválido.');
- const params=new URLSearchParams({module:id});if(id==='empresas'&&companyId&&uuid.test(companyId))params.set('empresa',companyId);
+ const params=new URLSearchParams({module:id});if(COMPANY_LINKS.has(id)&&companyId&&uuid.test(companyId))params.set('empresa',companyId);
  if(id==='mailboxes'&&mailboxRequestId&&uuid.test(mailboxRequestId))params.set('mailboxRequest',mailboxRequestId);
  return '/web-analytics/index.html?'+params;
 }
 export function dashboardHash(id,options={}){
  const d=getDashboard(id);if(!d)return null;
  const params=new URLSearchParams();
- if(id==='empresas'&&options.companyId&&uuid.test(options.companyId))params.set('empresa',options.companyId);
+ if(COMPANY_LINKS.has(id)&&options.companyId&&uuid.test(options.companyId))params.set('empresa',options.companyId);
  if(id==='mailboxes'&&options.mailboxRequestId&&uuid.test(options.mailboxRequestId))params.set('mailboxRequest',options.mailboxRequestId);
  return d.hash+(params.size?'?'+params:'');
 }

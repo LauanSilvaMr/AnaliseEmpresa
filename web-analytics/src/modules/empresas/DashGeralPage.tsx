@@ -1,6 +1,6 @@
 /**
  * Dash Geral de Empresas: um só painel para todas as empresas e tudo o que passa por elas —
- * fase de cadastro, liberações, encaminhamentos do Diagnóstico e a jornada na Central de Análise.
+ * liberações, encaminhamentos do Diagnóstico e a jornada em 7 etapas (cadastro → acompanhamento).
  * Usa o mesmo sistema visual do Diagnóstico Empresarial (.dg5). Somente dados reais: cada fonte é
  * consultada apenas se a sessão tiver a permissão correspondente, e o servidor/PostgreSQL decidem.
  */
@@ -12,26 +12,29 @@ import { COR_OPORTUNIDADE, OPORTUNIDADE, ORDEM_OPORTUNIDADE, iniciais, lerJson, 
 import '../diagnosis/painel/diagnostico.css';
 import './dash-geral.css';
 import {
-  AGUARDA_LIBERACAO, decidivel, CADASTRO, COR_ANALISE, COR_CADASTRO, ORDEM_ANALISE, ORDEM_CADASTRO,
-  contar, csvEmpresas, dataCurta, etapaEmpresa, montarJornada, pendencias, rotuloEtapa,
+  AGUARDA_LIBERACAO, decidivel, CADASTRO, COR_ANALISE, COR_CADASTRO,
+  csvEmpresas, dataCurta, etapaEmpresa, pendencias, rotuloEtapa,
   type Cadastro, type Empresa,
 } from './jornada';
 import { LiberacaoModal } from './LiberacaoModal';
-import { EmpresasCards, montarLinhas, type LinhaEmpresa } from './EmpresasCards';
-import { PerfilEmpresa } from './PerfilEmpresa';
-import { ProtocoloModal } from './ProtocoloModal';
-import type { Passagem } from './empresa';
+import { montarLinhas, type AcaoEtapa, type LinhaEmpresa } from './v4/modelo';
+import { EmpresasPage } from './v4/EmpresasPage';
+import { EmpresaDetalhe } from './v4/EmpresaDetalhe';
+import { ModalLiberacao, ModalPreencherTriagem } from './v4/modais';
+import { useEmpresas } from './v4/useEmpresas';
+import { STATUS } from './empresa';
+import { GraficoColunas, porDia, ultimosDias } from './GraficoColunas';
+import { DistribuicaoJornada, EntradasNoTempo, TempoPorEtapa } from './JornadaGraficos';
 
-type Aba = 'visao' | 'liberacoes' | 'cadastro' | 'encaminhadas' | 'empresas';
+type Aba = 'visao' | 'liberacoes' | 'encaminhadas' | 'empresas';
 interface Encaminhada { instancia: string; id: string; organizacao: string | null; setor: string | null; atualizado_em: string; empresaId?: string | null; empresaNome?: string | null }
 interface Fonte<T> { dados: T | null; erro: string | null }
 
 const DESCRICAO: Record<Aba, string> = {
-  visao: 'A jornada única: do pedido de cadastro e do formulário até a nota publicada.',
-  liberacoes: 'Pedidos de cadastro com e-mail confirmado que aguardam a decisão da equipe.',
-  cadastro: 'Cada pedido de cadastro e a fase em que está.',
-  encaminhadas: 'Empresas que o Diagnóstico Empresarial encaminhou à Central de Análise.',
-  empresas: 'Todas as empresas em um só lugar: de onde vieram (sistema interno ou formulário), em que etapa estão e o que falta. Cada passagem é justificada e gera protocolo.',
+  visao: 'Quando cada empresa entrou em cada etapa e quanto tempo leva.',
+  liberacoes: 'Pedidos de cadastro que aguardam a decisão da equipe.',
+  encaminhadas: 'Empresas encaminhadas pelo Diagnóstico Empresarial.',
+  empresas: 'Todas as empresas, a etapa de cada uma e o que falta.',
 };
 const SEM_ACESSO = 'Sua sessão não tem permissão para esta fonte.';
 const vazio = <T,>(): Fonte<T> => ({ dados: null, erro: null });
@@ -56,7 +59,8 @@ export default function DashGeralPage({ session, reportCompanyId }: { session: a
   const [oportunidades, setOportunidades] = useState<Fonte<Record<string, number>>>(vazio);
   const [encaminhadas, setEncaminhadas] = useState<Fonte<Encaminhada[]>>(vazio);
   const [analisando, setAnalisando] = useState<Cadastro | null>(null);
-  const [passando, setPassando] = useState<{ id: string; passagem: Passagem } | null>(null);
+  const [agindo, setAgindo] = useState<{ id: string; acao: AcaoEtapa } | null>(null);
+  const ops = useEmpresas(api);
   const [toasts, setToasts] = useState<Array<{ id: number; texto: string; erro?: boolean }>>([]);
 
   const avisar = useCallback((texto: string, erro = false) => {
@@ -111,16 +115,15 @@ export default function DashGeralPage({ session, reportCompanyId }: { session: a
 
   const lista = empresas.dados ?? [];
   const linhas = useMemo(() => montarLinhas(lista, podeAnalise), [lista, podeAnalise]);
-  const podePassar = useCallback((p: Passagem) => can(p.permissao), [can]);
+  const pode = useCallback((permissao: string) => can(permissao), [can]);
   const autor = String(session?.actor?.name || session?.actor?.displayName || session?.actor?.login || 'usuário da sessão');
   const linhaDe = (id: string | null): LinhaEmpresa | null => (id ? linhas.find((x) => x.e.id === id) ?? null : null);
   const linhaAberta = linhaDe(aberta);
-  const linhaPassando = passando ? linhaDe(passando.id) : null;
+  const linhaAgindo = agindo ? linhaDe(agindo.id) : null;
   const regs = cadastros.dados ?? [];
   const pendentes = useMemo(() => regs.filter((c) => AGUARDA_LIBERACAO.has(c.state)), [regs]);
   const nDecidir = pendentes.filter(decidivel).length;
-  const jornada = useMemo(() => montarJornada(cadastros.dados, oportunidades.dados, empresas.dados), [cadastros.dados, oportunidades.dados, empresas.dados]);
-  const porEtapa = useMemo(() => contar(empresas.dados, (e) => etapaEmpresa(e)) ?? {}, [empresas.dados]);
+  const porStatus = useMemo(() => linhas.reduce((m, l) => { m[l.status] = (m[l.status] || 0) + 1; return m; }, {} as Record<string, number>), [linhas]);
   const pend = useMemo(() => lista.reduce((s, e) => { const p = pendencias(e); return { docs: s.docs + p.docs, revisoes: s.revisoes + p.revisoes, tarefas: s.tarefas + p.tarefas }; }, { docs: 0, revisoes: 0, tarefas: 0 }), [lista]);
   const nConv = oportunidades.dados ? Number(oportunidades.dados.CONVERTED) || 0 : null;
 
@@ -135,7 +138,6 @@ export default function DashGeralPage({ session, reportCompanyId }: { session: a
     { id: 'empresas', rotulo: 'Empresas', badge: podeEmpresas ? [lista.length] : undefined },
     { id: 'visao', rotulo: 'Jornada' },
     { id: 'liberacoes', rotulo: 'Liberações', badge: podeCadastros ? [pendentes.length, nDecidir ? 'warn' : undefined] : undefined },
-    { id: 'cadastro', rotulo: 'Fase de cadastro', badge: podeCadastros ? [regs.length] : undefined },
     { id: 'encaminhadas', rotulo: 'Encaminhadas', badge: nConv == null ? undefined : [nConv] },
   ];
 
@@ -143,8 +145,8 @@ export default function DashGeralPage({ session, reportCompanyId }: { session: a
     <main className="dg5" data-dashboard="empresas">
       {linhaAberta ? (
         <div className="wrap">
-          <PerfilEmpresa key={linhaAberta.e.id} api={api} linha={linhaAberta} podeAnalise={podeAnalise} podeCaptacao={podeCaptacao}
-            podePassar={podePassar} passar={(p) => setPassando({ id: linhaAberta.e.id, passagem: p })} fechar={() => setAberta(null)} />
+          <EmpresaDetalhe key={linhaAberta.e.id} l={linhaAberta} ops={ops} podeAnalise={podeAnalise} podeCaptacao={podeCaptacao}
+            pode={pode} agir={(a) => setAgindo({ id: linhaAberta.e.id, acao: a })} fechar={() => setAberta(null)} />
         </div>
       ) : aberta && empresas.dados ? (
         <div className="wrap"><div className="notice err" role="alert">Empresa não encontrada ou sem permissão. <button type="button" className="btn sm" onClick={() => setAberta(null)}>Voltar ao Dash Geral</button></div></div>
@@ -185,69 +187,66 @@ export default function DashGeralPage({ session, reportCompanyId }: { session: a
           {aba === 'visao' && (
             <>
               <div className="cks cks6">
-                <Kpi rotulo="Empresas no sistema" valor={podeEmpresas ? lista.length : null} sub="cadastradas na Central de Análise" cor="#0E3A34" />
-                <Kpi rotulo="Aguardando liberação" valor={podeCadastros ? pendentes.length : null} sub={podeCadastros ? `${nDecidir} para decidir · ${pendentes.length - nDecidir} com complemento` : ''} cor="#D97706" />
-                <Kpi rotulo="Encaminhadas" valor={nConv} sub={`pelo Diagnóstico · ${periodo === '24h' ? '24 h' : periodo === '7d' ? '7 dias' : '30 dias'}`} cor="#0284C7" />
-                <Kpi rotulo="Em análise ou revisão" valor={podeEmpresas ? (porEtapa.EM_AUDITORIA || 0) + (porEtapa.EM_REVISAO || 0) : null} sub="análise DISEC em andamento" cor="#7C3AED" />
-                <Kpi rotulo="Notas publicadas" valor={podeEmpresas ? porEtapa.PUBLICADA || 0 : null} sub="resultado DISEC publicado" cor="#059669" />
+                <Kpi rotulo="Empresas no sistema" valor={podeEmpresas ? lista.length : null} sub={`${porStatus.CADASTRADA || 0} aguardando decisão`} cor="#0E3A34" />
+                <Kpi rotulo="Em triagem" valor={podeEmpresas ? porStatus.EM_TRIAGEM || 0 : null} sub="com protocolo de triagem" cor={STATUS.EM_TRIAGEM.cor} />
+                <Kpi rotulo="Na DISEC" valor={podeEmpresas ? (porStatus.EM_AVALIACAO || 0) + (porStatus.AVALIADA || 0) + (porStatus.CONFIRMADA || 0) : null} sub={`${porStatus.AVALIADA || 0} aguardando confirmação · ${porStatus.CONFIRMADA || 0} publicação`} cor={STATUS.EM_AVALIACAO.cor} />
+                <Kpi rotulo="Publicadas" valor={podeEmpresas ? porStatus.PUBLICADA || 0 : null} sub="decidir acompanhamento" cor={STATUS.PUBLICADA.cor} />
+                <Kpi rotulo="Em acompanhamento" valor={podeEmpresas ? porStatus.ACOMPANHAMENTO || 0 : null} sub="com protocolo de acompanhamento" cor={STATUS.ACOMPANHAMENTO.cor} />
                 <Kpi rotulo="Pendências abertas" valor={podeEmpresas ? pend.docs + pend.revisoes + pend.tarefas : null} sub={podeEmpresas ? `${pend.docs} doc. · ${pend.revisoes} rev. · ${pend.tarefas} tarefas` : 'documentos, revisões e tarefas'} cor="#E5484D" />
+              </div>
+
+              <div className="card">
+                <div><h2>Entradas em cada etapa ao longo do tempo</h2><p className="sub">Quantas empresas já tinham chegado a cada etapa em cada dia (acumulado). Passe o mouse para ver o dia. Clique na legenda para esconder uma linha.</p></div>
+                {podeEmpresas ? <EntradasNoTempo linhas={linhas} /> : <SemAcesso />}
               </div>
 
               <div className="split2">
                 <div className="card">
-                  <div className="between"><div><h2>Jornada única das empresas</h2><p className="sub">Tudo passa por aqui: cadastro, liberação, captação no Diagnóstico, encaminhamento e as etapas da Central de Análise.</p></div></div>
-                  <Jornada etapas={jornada} />
+                  <div><h2>Quanto tempo leva cada etapa</h2><p className="sub">Dias desde o cadastro até a empresa chegar a cada etapa: a média e a empresa mais lenta.</p></div>
+                  {podeEmpresas ? <TempoPorEtapa linhas={linhas} /> : <SemAcesso />}
                 </div>
                 <div className="card">
                   <div><h2>O que precisa de você</h2><p className="sub">Itens que dependem de uma decisão ou ação da equipe.</p></div>
                   <div className="dx-todo">
+                    <Afazer cor={STATUS.CADASTRADA.cor} titulo="Empresas aguardando a decisão de triagem" valor={podeEmpresas ? porStatus.CADASTRADA || 0 : null} acao="Ver empresas" onClick={() => setAba('empresas')} />
+                    <Afazer cor={STATUS.AVALIADA.cor} titulo="Avaliações DISEC aguardando confirmação" valor={podeEmpresas ? porStatus.AVALIADA || 0 : null} acao="Ver empresas" onClick={() => setAba('empresas')} />
+                    <Afazer cor={STATUS.CONFIRMADA.cor} titulo="Resultados aguardando publicação" valor={podeEmpresas ? porStatus.CONFIRMADA || 0 : null} acao="Ver empresas" onClick={() => setAba('empresas')} />
+                    <Afazer cor={STATUS.PUBLICADA.cor} titulo="Publicadas: decidir acompanhamento" valor={podeEmpresas ? porStatus.PUBLICADA || 0 : null} acao="Ver empresas" onClick={() => setAba('empresas')} />
                     <Afazer cor="#D97706" titulo="Cadastros para liberar" valor={podeCadastros ? nDecidir : null} acao="Abrir liberações" onClick={() => setAba('liberacoes')} />
-                    <Afazer cor="#14574B" titulo="Análises aguardando publicação" valor={podeEmpresas ? porEtapa.CONCLUIDA || 0 : null} acao="Ver empresas" onClick={() => setAba('empresas')} />
-                    <Afazer cor="#D97706" titulo="Análises em revisão" valor={podeEmpresas ? porEtapa.EM_REVISAO || 0 : null} acao="Ver empresas" onClick={() => setAba('empresas')} />
-                    <Afazer cor="#E5484D" titulo="Documentos pendentes" valor={podeEmpresas ? pend.docs : null} acao="Ver empresas" onClick={() => setAba('empresas')} />
-                    <Afazer cor="#0284C7" titulo="Oportunidades em análise no Diagnóstico" valor={oportunidades.dados ? Number(oportunidades.dados.ANALYSIS) || 0 : null} acao="Abrir Diagnóstico" href="/#diagnostico-empresarial" />
                   </div>
                 </div>
               </div>
 
               <div className="card">
-                <div><h2>Empresas por etapa da Central de Análise</h2><p className="sub">Distribuição atual de todas as empresas cadastradas.</p></div>
-                {podeEmpresas ? <Distribuicao total={lista.length} contagem={porEtapa} /> : <SemAcesso />}
+                <div><h2>Onde as empresas estão agora</h2><p className="sub">Quantidade de empresas em cada uma das 7 etapas da jornada.</p></div>
+                {podeEmpresas ? <DistribuicaoJornada linhas={linhas} /> : <SemAcesso />}
               </div>
               <Erros fontes={[['Empresas', empresas], ['Cadastros', cadastros], ['Diagnóstico', oportunidades]]} />
             </>
           )}
 
           {aba === 'liberacoes' && (podeCadastros
-            ? <Liberacoes pendentes={pendentes} erro={cadastros.erro} podeLiberar={podeLiberar} abrir={setAnalisando} />
-            : <div className="card"><SemAcesso /></div>)}
-
-          {aba === 'cadastro' && (podeCadastros
-            ? <FaseCadastro regs={regs} erro={cadastros.erro} podeLiberar={podeLiberar} abrir={setAnalisando} />
+            ? <Liberacoes regs={regs} pendentes={pendentes} erro={cadastros.erro} podeLiberar={podeLiberar} abrir={setAnalisando} />
             : <div className="card"><SemAcesso /></div>)}
 
           {aba === 'encaminhadas' && (podeCaptacao
-            ? <Encaminhadas itens={encaminhadas.dados ?? []} erro={encaminhadas.erro ?? oportunidades.erro} rollup={oportunidades.dados} empresas={empresas.dados} />
+            ? <Encaminhadas periodo={periodo} itens={encaminhadas.dados ?? []} erro={encaminhadas.erro ?? oportunidades.erro} rollup={oportunidades.dados} empresas={empresas.dados} />
             : <div className="card"><SemAcesso /></div>)}
 
           {aba === 'empresas' && (podeEmpresas
-            ? <EmpresasCards linhas={linhas} erro={empresas.erro} abrir={(e) => setAberta(e.id)} passar={(l, p) => setPassando({ id: l.e.id, passagem: p })} podePassar={podePassar} />
+            ? <EmpresasPage linhas={linhas} erro={empresas.erro} abrir={(l) => setAberta(l.e.id)} agir={(l, a) => setAgindo({ id: l.e.id, acao: a })} pode={pode} />
             : <div className="card"><SemAcesso /></div>)}
         </section>
       </div>
       )}
 
-      {passando && linhaPassando && (
-        <ProtocoloModal
-          key={`${passando.id}:${passando.passagem.etapa}`}
-          api={api}
-          linha={linhaPassando}
-          passagem={passando.passagem}
-          autor={autor}
-          leCadastro={podeAnalise}
-          fechar={() => setPassando(null)}
-          concluido={(p) => { setPassando(null); avisar(`Protocolo ${p.protocol} registrado: ${linhaPassando.e.name}.`); void carregar(); }}
-        />
+      {agindo && linhaAgindo && (
+        <div className="ev4">
+          {agindo.acao.tipo === 'triagem'
+            ? <ModalPreencherTriagem key={agindo.id} l={linhaAgindo} ops={ops} fechar={() => setAgindo(null)} />
+            : <ModalLiberacao key={`${agindo.id}:${agindo.acao.tipo}`} l={linhaAgindo} acao={agindo.acao} ops={ops} autor={autor}
+                fechar={() => setAgindo(null)} concluido={(texto) => { setAgindo(null); avisar(texto); void carregar(); }} />}
+        </div>
       )}
       {analisando && (
         <LiberacaoModal
@@ -286,29 +285,6 @@ function Erros({ fontes }: { fontes: Array<[string, Fonte<unknown>]> }) {
   return <div className="notice err" role="alert">{com.map(([n, f]) => <div key={n}><b>{n}:</b> {f.erro}</div>)}</div>;
 }
 
-function Jornada({ etapas }: { etapas: ReturnType<typeof montarJornada> }) {
-  const max = Math.max(1, ...etapas.map((e) => e.valor ?? 0));
-  let fonte = '';
-  return (
-    <ol className="dx-jor">
-      {etapas.map((e, i) => {
-        const cab = e.fonte !== fonte ? (fonte = e.fonte) : null;
-        return (
-          <li key={e.id}>
-            {cab && <div className="dx-jor-src">{cab}</div>}
-            <div className="dx-jor-row" title={e.ajuda}>
-              <span className="fnx-n" style={{ ['--c' as any]: e.cor }}>{i + 1}</span>
-              <div className="dx-jor-l"><b>{e.rotulo}</b><small>{e.ajuda}</small></div>
-              <div className="dx-jor-lane"><div className="dx-jor-bar" style={{ width: e.valor == null ? 0 : `${Math.max(e.valor ? 4 : 0, (e.valor / max) * 100)}%`, background: e.cor }} /></div>
-              <strong className="dx-jor-v">{e.valor == null ? <span className="mut" title={SEM_ACESSO}>—</span> : e.valor.toLocaleString('pt-BR')}</strong>
-            </div>
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
 function Afazer({ cor, titulo, valor, acao, onClick, href }: { cor: string; titulo: string; valor: number | null; acao: string; onClick?: () => void; href?: string }) {
   return (
     <div className="dx-todo-i" style={{ ['--k' as any]: cor }}>
@@ -316,19 +292,6 @@ function Afazer({ cor, titulo, valor, acao, onClick, href }: { cor: string; titu
       <span>{titulo}{valor == null && <small className="mut"> · sem acesso</small>}</span>
       {href ? <a className="btn sm" href={href} target="_top">{acao}</a> : <button type="button" className="btn sm" disabled={valor == null} onClick={onClick}>{acao}</button>}
     </div>
-  );
-}
-
-function Distribuicao({ total, contagem }: { total: number; contagem: Record<string, number> }) {
-  if (!total) return <div className="empty"><b>Nenhuma empresa cadastrada</b><span>As empresas aparecem aqui quando são criadas na Central de Análise ou encaminhadas pelo Diagnóstico.</span></div>;
-  const presentes = [...ORDEM_ANALISE, ...Object.keys(contagem).filter((k) => !ORDEM_ANALISE.includes(k))].filter((k) => contagem[k]);
-  return (
-    <>
-      <div className="stack" role="img" aria-label={presentes.map((k) => `${rotuloEtapa(k)}: ${contagem[k]}`).join(', ')}>
-        {presentes.map((k) => <span key={k} style={{ flex: contagem[k], background: COR_ANALISE[k] ?? '#60756F' }} title={`${rotuloEtapa(k)}: ${contagem[k]}`}>{contagem[k]}</span>)}
-      </div>
-      <div className="row">{presentes.map((k) => <span key={k} className="chip"><span className="sw" style={{ background: COR_ANALISE[k] ?? '#60756F' }} />{rotuloEtapa(k)} · <b>{contagem[k]}</b></span>)}</div>
-    </>
   );
 }
 
@@ -355,9 +318,20 @@ function CartaoCadastro({ c, podeLiberar, abrir }: { c: Cadastro; podeLiberar: b
   );
 }
 
-function Liberacoes({ pendentes, erro, podeLiberar, abrir }: { pendentes: Cadastro[]; erro: string | null; podeLiberar: boolean; abrir: (c: Cadastro) => void }) {
+function Liberacoes({ regs, pendentes, erro, podeLiberar, abrir }: { regs: Cadastro[]; pendentes: Cadastro[]; erro: string | null; podeLiberar: boolean; abrir: (c: Cadastro) => void }) {
   const ordem = [...pendentes].sort((a, b) => Date.parse(a.requested_at || '') - Date.parse(b.requested_at || ''));
+  const dias = ultimosDias(30);
+  const pedidos = porDia(regs, (c) => c.requested_at, dias);
+  const liberados = regs.filter((c) => c.state === 'APPROVED').length;
   return (
+    <>
+    <div className="card">
+      <div className="between">
+        <div><h2>Pedidos de cadastro por dia</h2><p className="sub">Últimos 30 dias · {pedidos.reduce((a, b) => a + b, 0)} pedido(s) · {pendentes.length} aguardando liberação · {liberados} liberado(s) no total.</p></div>
+      </div>
+      <GraficoColunas rotulos={dias.map((d) => d.rotulo)} valores={pedidos} cor="#0369A1" rotulo="Pedidos de cadastro" aria="Pedidos de cadastro por dia, últimos 30 dias"
+        dica={(i) => { const nomes = regs.filter((c) => c.requested_at && porDia([c], (x) => x.requested_at, [dias[i]])[0]).map((c) => c.declaredProfile?.organization || c.full_name || c.login); return nomes.length ? nomes.slice(0, 4).join(', ') + (nomes.length > 4 ? '…' : '') : null; }} />
+    </div>
     <div className="card">
       <div className="between">
         <div><h2>Fila de liberações</h2><p className="sub">Do pedido mais antigo para o mais novo. Liberar, recusar ou pedir complemento exige justificativa e confirmação de senha. Pedidos com complemento aberto aguardam a resposta do solicitante.</p></div>
@@ -368,39 +342,21 @@ function Liberacoes({ pendentes, erro, podeLiberar, abrir }: { pendentes: Cadast
         ? <div className="dx-list">{ordem.map((c) => <CartaoCadastro key={c.id} c={c} podeLiberar={podeLiberar} abrir={abrir} />)}</div>
         : !erro && <div className="empty"><b>Nenhum cadastro aguardando liberação</b><span>Quando alguém confirmar o e-mail de um pedido, ele aparece aqui.</span></div>}
     </div>
-  );
-}
-
-function FaseCadastro({ regs, erro, podeLiberar, abrir }: { regs: Cadastro[]; erro: string | null; podeLiberar: boolean; abrir: (c: Cadastro) => void }) {
-  const [filtro, setFiltro] = useState('');
-  const cont = contar(regs, (c) => c.state) ?? {};
-  const vis = filtro ? regs.filter((c) => c.state === filtro) : regs;
-  return (
-    <>
-      <div className="cks cks5">
-        {ORDEM_CADASTRO.map((k) => <Kpi key={k} rotulo={CADASTRO[k]} valor={cont[k] || 0} sub={k === 'EMAIL_PENDING' ? 'código enviado, sem confirmação' : k === 'PENDING_REVIEW' ? 'e-mail confirmado' : k === 'COMPLEMENT_REQUIRED' ? 'aguardando o solicitante' : k === 'APPROVED' ? 'acesso concedido' : 'pedido encerrado'} cor={COR_CADASTRO[k]} />)}
-      </div>
-      <div className="card">
-        <div className="between">
-          <div><h2>Pedidos de cadastro</h2><p className="sub">Os 100 pedidos mais recentes, em todas as fases.</p></div>
-          <div className="row" role="group" aria-label="Filtrar por fase">
-            <button type="button" className="chipb" aria-pressed={!filtro} onClick={() => setFiltro('')}>Todos <b>{regs.length}</b></button>
-            {ORDEM_CADASTRO.filter((k) => cont[k]).map((k) => <button key={k} type="button" className="chipb" aria-pressed={filtro === k} onClick={() => setFiltro(k)}>{CADASTRO[k]} <b>{cont[k]}</b></button>)}
-          </div>
-        </div>
-        {erro && <div className="notice err" role="alert">{erro}</div>}
-        {vis.length
-          ? <div className="dx-list">{vis.map((c) => <CartaoCadastro key={c.id} c={c} podeLiberar={podeLiberar} abrir={abrir} />)}</div>
-          : !erro && <div className="empty"><b>Nenhum pedido de cadastro</b><span>Os pedidos chegam pelo link de publicação da chamada.</span></div>}
-      </div>
     </>
   );
 }
 
-function Encaminhadas({ itens, erro, rollup, empresas }: { itens: Encaminhada[]; erro: string | null; rollup: Record<string, number> | null; empresas: Empresa[] | null }) {
+function Encaminhadas({ periodo, itens, erro, rollup, empresas }: { periodo: Periodo; itens: Encaminhada[]; erro: string | null; rollup: Record<string, number> | null; empresas: Empresa[] | null }) {
   const porId = new Map((empresas ?? []).map((e) => [e.id, e]));
+  const dias = ultimosDias(periodo === '30d' ? 30 : periodo === '7d' ? 7 : 7);
+  const enc = porDia(itens, (it) => it.atualizado_em, dias);
   return (
     <>
+      <div className="card">
+        <div><h2>Encaminhamentos por dia</h2><p className="sub">Diagnósticos convertidos em empresa no sistema · {periodo === '30d' ? 'últimos 30 dias' : 'últimos 7 dias'} · {itens.length} no período escolhido.</p></div>
+        <GraficoColunas rotulos={dias.map((d) => d.rotulo)} valores={enc} cor="#2F9B83" rotulo="Encaminhadas" aria="Empresas encaminhadas pelo Diagnóstico por dia"
+          dica={(i) => { const n = itens.filter((it) => porDia([it], (x) => x.atualizado_em, [dias[i]])[0]).map((it) => it.organizacao || 'Sem nome'); return n.length ? n.slice(0, 4).join(', ') + (n.length > 4 ? '…' : '') : null; }} />
+      </div>
       <div className="card">
         <div><h2>Funil de captação do Diagnóstico</h2><p className="sub">Oportunidades criadas pelo formulário público no período escolhido.</p></div>
         {rollup ? (

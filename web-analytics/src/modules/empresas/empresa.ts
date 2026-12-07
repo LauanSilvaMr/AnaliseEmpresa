@@ -51,36 +51,72 @@ export function progressoN1(n1: N1): string {
   return `${n1.completion}% · ${n1.pendingCount} pendência(s)`;
 }
 
-/** Etapas do fluxo do Dash Geral. A empresa chega "zerada" (CADASTRADA) e só anda por decisão justificada. */
-export type Status = 'CADASTRADA' | 'EM_TRIAGEM' | 'TRIAGEM_CONCLUIDA' | 'ACOMPANHAMENTO' | 'REPROVADA';
-export const STATUS: Record<Status, { rotulo: string; cor: string; ordem: number; ajuda: string }> = {
-  CADASTRADA: { rotulo: 'Cadastrada · aguardando decisão', cor: '#60756F', ordem: 0, ajuda: 'Chegou ao sistema e ainda não foi enviada para a triagem.' },
-  EM_TRIAGEM: { rotulo: 'Em triagem', cor: '#0284C7', ordem: 1, ajuda: 'Enviada para a triagem com protocolo; conferências e avaliação em andamento.' },
-  TRIAGEM_CONCLUIDA: { rotulo: 'Triagem concluída', cor: '#059669', ordem: 2, ajuda: 'Tem nota, maturidade e trilha aprovadas; pode seguir para acompanhamento.' },
-  ACOMPANHAMENTO: { rotulo: 'Em acompanhamento', cor: '#7C3AED', ordem: 3, ajuda: 'Enviada para acompanhamento com protocolo.' },
-  REPROVADA: { rotulo: 'Reprovada na triagem', cor: '#E5484D', ordem: 4, ajuda: 'A triagem da Central de Análise reprovou a empresa.' },
+/**
+ * Etapas do fluxo do Dash Geral, na ordem: cadastro → triagem → triagem concluída → avaliação DISEC →
+ * confirmação DISEC → publicação → acompanhamento. A empresa chega "zerada" (CADASTRADA); entrar na
+ * triagem e no acompanhamento são decisões justificadas com protocolo. As etapas do meio vêm da Central
+ * de Análise (estado da análise, avaliação DISEC concluída, aprovada e publicada).
+ */
+export type Status = 'CADASTRADA' | 'EM_TRIAGEM' | 'EM_AVALIACAO' | 'AVALIADA' | 'CONFIRMADA' | 'PUBLICADA' | 'ACOMPANHAMENTO' | 'REPROVADA';
+export const STATUS: Record<Status, { rotulo: string; curto: string; cor: string; ordem: number; passo: number; ajuda: string }> = {
+  CADASTRADA: { rotulo: 'Cadastrada · aguardando decisão', curto: 'Cadastrada', cor: '#60756F', ordem: 0, passo: 0, ajuda: 'Chegou ao sistema e ainda não foi enviada para a triagem.' },
+  EM_TRIAGEM: { rotulo: 'Em triagem', curto: 'Em triagem', cor: '#0284C7', ordem: 1, passo: 1, ajuda: 'Enviada para a triagem com protocolo; conferências em andamento.' },
+  EM_AVALIACAO: { rotulo: 'Triagem concluída · em avaliação DISEC', curto: 'Avaliação DISEC', cor: '#7C3AED', ordem: 2, passo: 3, ajuda: 'Passou pela triagem; a avaliação DISEC está em andamento.' },
+  AVALIADA: { rotulo: 'DISEC avaliada · aguardando confirmação', curto: 'Aguardando confirmação', cor: '#B45309', ordem: 3, passo: 4, ajuda: 'Avaliação DISEC concluída; falta a confirmação (aprovação independente).' },
+  CONFIRMADA: { rotulo: 'DISEC confirmada · aguardando publicação', curto: 'Aguardando publicação', cor: '#14574B', ordem: 4, passo: 5, ajuda: 'Resultado confirmado; falta publicar.' },
+  PUBLICADA: { rotulo: 'Publicada · decidir acompanhamento', curto: 'Publicada', cor: '#059669', ordem: 5, passo: 6, ajuda: 'Resultado publicado. A equipe decide se a empresa segue para acompanhamento.' },
+  ACOMPANHAMENTO: { rotulo: 'Em acompanhamento', curto: 'Acompanhamento', cor: '#DB2777', ordem: 6, passo: 7, ajuda: 'Enviada para acompanhamento com protocolo.' },
+  REPROVADA: { rotulo: 'Reprovada na triagem', curto: 'Reprovada', cor: '#E5484D', ordem: 7, passo: 1, ajuda: 'A triagem da Central de Análise reprovou a empresa.' },
 };
+/** As sete etapas da jornada, na ordem em que aparecem na barra de progresso e no perfil. */
+export const ETAPAS_FLUXO = ['Cadastrada', 'Triagem', 'Triagem concluída', 'Avaliação DISEC', 'Confirmação DISEC', 'Publicação', 'Acompanhamento'] as const;
 
 export const protocoloDe = (e: Empresa, etapa: 'TRIAGEM' | 'ACOMPANHAMENTO'): ProtocoloEtapa | null =>
   (e.stageEntries || []).find((p) => p.stage === etapa) ?? null;
-/** Triagem completa = resultado DISEC aprovado (nota, maturidade e trilha). */
-export const triagemConcluida = (e: Empresa) => !!e.disecApproved;
 
-export function statusEmpresa(e: Empresa): Status {
-  if (protocoloDe(e, 'ACOMPANHAMENTO')) return 'ACOMPANHAMENTO';
-  if (etapaEmpresa(e) === 'REPROVADA_TRIAGEM') return 'REPROVADA';
-  if (triagemConcluida(e)) return 'TRIAGEM_CONCLUIDA';
-  if (protocoloDe(e, 'TRIAGEM')) return 'EM_TRIAGEM';
-  // Empresas que avançaram na Central de Análise antes dos protocolos do Dash Geral.
-  return ['SEM_ANALISE', 'EM_TRIAGEM'].includes(etapaEmpresa(e)) ? 'CADASTRADA' : 'EM_TRIAGEM';
+/** Datas reais de cada etapa (null quando ainda não aconteceu ou não há registro). */
+export function datasEtapas(e: Empresa): Array<string | null> {
+  const saiuTriagem = (e.stageHistory || []).find((h) => h.state && !['EM_TRIAGEM', 'REPROVADA_TRIAGEM', 'SUBSTITUIDA'].includes(h.state))?.at ?? null;
+  const pub = e.currentPublishedAt || (e.currentAnalysisState === 'PUBLICADA' ? e.disecPublished?.publishedAt ?? null : null);
+  return [
+    e.registeredAt || e.createdAt || null,
+    protocoloDe(e, 'TRIAGEM')?.createdAt ?? null,
+    saiuTriagem,
+    e.currentEvaluationCompletedAt ?? null,
+    e.currentEvaluationApprovedAt ?? null,
+    pub,
+    protocoloDe(e, 'ACOMPANHAMENTO')?.createdAt ?? null,
+  ];
 }
 
-/** Nota, maturidade e trilha da triagem concluída (resultado DISEC aprovado). */
+export function statusEmpresa(e: Empresa): Status {
+  const etapa = etapaEmpresa(e);
+  if (protocoloDe(e, 'ACOMPANHAMENTO')) return 'ACOMPANHAMENTO';
+  if (etapa === 'REPROVADA_TRIAGEM') return 'REPROVADA';
+  if (e.currentPublishedAt || etapa === 'PUBLICADA') return 'PUBLICADA';
+  if (e.currentEvaluationApprovedAt || etapa === 'CONCLUIDA') return 'CONFIRMADA';
+  if (e.currentEvaluationCompletedAt) return 'AVALIADA';
+  if (!['SEM_ANALISE', 'EM_TRIAGEM'].includes(etapa)) return 'EM_AVALIACAO';
+  return protocoloDe(e, 'TRIAGEM') ? 'EM_TRIAGEM' : 'CADASTRADA';
+}
+/** Triagem concluída = a análise saiu da triagem (✓ no card). */
+export const triagemConcluida = (s: Status) => ['EM_AVALIACAO', 'AVALIADA', 'CONFIRMADA', 'PUBLICADA', 'ACOMPANHAMENTO'].includes(s);
+
+/** Nota, maturidade e trilha (resultado DISEC confirmado). */
 export function resultadoTriagem(e: Empresa): { nota: number | null; maturidade: number | null; trilha: string | null; aprovadaEm: string | null } | null {
   const r = e.disecApproved?.result;
   if (!r) return null;
   const num = (v: unknown) => (v != null && Number.isFinite(Number(v)) ? Math.round(Number(v) * 10) / 10 : null);
   return { nota: num(r.final), maturidade: num(r.notes?.maturity), trilha: r.status || null, aprovadaEm: e.disecApproved?.approvedAt ?? null };
+}
+
+/** Dias desde que a empresa entrou na etapa atual. */
+export function diasNaEtapa(e: Empresa, status = statusEmpresa(e), agora = Date.now()): number | null {
+  const datas = datasEtapas(e);
+  const idx = Math.min(STATUS[status].passo, 6);
+  const d = datas.slice(0, idx + 1).reverse().find(Boolean);
+  const t = d ? Date.parse(d) : NaN;
+  return Number.isFinite(t) ? Math.max(0, Math.floor((agora - t) / 86400000)) : null;
 }
 
 export type Passagem = { etapa: 'TRIAGEM' | 'ACOMPANHAMENTO'; rotulo: string; ajuda: string; permissao: string };
@@ -92,7 +128,7 @@ export function proximaPassagem(e: Empresa, status = statusEmpresa(e)): Passagem
       ? { etapa: 'TRIAGEM', rotulo: 'Ir para a triagem', ajuda: 'Gera o protocolo de entrada na triagem.', permissao: 'evaluation.triage' }
       : { etapa: 'TRIAGEM', rotulo: 'Registrar protocolo de triagem', ajuda: 'A empresa avançou antes dos protocolos: registre a entrada na triagem para seguir.', permissao: 'evaluation.triage' };
   }
-  if (status === 'TRIAGEM_CONCLUIDA') return { etapa: 'ACOMPANHAMENTO', rotulo: 'Enviar para acompanhamento', ajuda: 'Gera o protocolo de entrada no acompanhamento.', permissao: 'workflow.manage' };
+  if (status === 'PUBLICADA') return { etapa: 'ACOMPANHAMENTO', rotulo: 'Enviar para acompanhamento', ajuda: 'Resultado publicado: gera o protocolo de entrada no acompanhamento.', permissao: 'workflow.manage' };
   return null;
 }
 
