@@ -72,6 +72,7 @@ if (shell) {
     if (!response.ok || !data) {
       const error = Error(data?.message || data?.detail || 'Não foi possível concluir a solicitação.');
       error.code = data?.code;
+      error.status = response.status;
       throw error;
     }
     return data;
@@ -179,8 +180,14 @@ if (shell) {
       location.replace('/');
     } catch (error) {
       $('l-pass').value = '';
-      notice('t-login', error.message || 'Não foi possível entrar.', true);
-      if($('adtis-login-guidance')) $('adtis-login-guidance').hidden=false;
+      const throttled = error.code === 'LOGIN_THROTTLED' || error.status === 429;
+      const message = error.code === 'LOGIN_THROTTLED'
+        ? 'Acesso temporariamente bloqueado. Aguarde 15 minutos antes de tentar novamente.'
+        : throttled ? 'Muitas tentativas. Aguarde antes de tentar novamente.'
+        : error.status === 401 ? 'Identificação ou senha inválida. Confira seus dados e, se necessário, recupere o acesso.'
+        : error.message || 'Não foi possível entrar.';
+      notice('t-login', message, true);
+      if($('adtis-login-guidance')) $('adtis-login-guidance').hidden=throttled;
     } finally {
       working = false; setBusy(forms.login, false);
     }

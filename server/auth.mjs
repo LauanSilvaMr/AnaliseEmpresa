@@ -80,10 +80,14 @@ export function createAuth(
         "INVALID_LOGIN",
         "Informe usuário e senha.",
       );
+      // Canonicalize the protected legacy username only; all other identities
+      // retain their existing lookup rules. Use the same value for throttling.
+      const trimmed = body.username.trim();
+      const username = /^[lL][sS][nN][aA][dD][mM][iI][nN]$/.test(trimmed) ? "lsnADMIN" : trimmed;
       if (unified) {
         const gate = await query(
           "SELECT adtis.auth_login_gate($1) AS allowed",
-          [body.username],
+          [username],
         );
         insist(
           gate.rows[0]?.allowed,
@@ -93,7 +97,7 @@ export function createAuth(
         );
       }
       const { rows } = await query("SELECT * FROM adtis.auth_credential($1)", [
-        body.username,
+        username,
       ]);
       dummyHash ||= hashPassword(randomBytes(32).toString("hex"));
       const user = rows.length === 1 ? rows[0] : undefined;
@@ -102,7 +106,7 @@ export function createAuth(
         user?.password_hash || (await dummyHash),
       );
       if (unified) {
-        const recorded=await query("SELECT adtis.auth_record_login_result($1,$2) AS allowed",[body.username,!!(valid&&user)]);
+        const recorded=await query("SELECT adtis.auth_record_login_result($1,$2) AS allowed",[username,!!(valid&&user)]);
         insist(recorded.rows[0]?.allowed!==false,429,"LOGIN_THROTTLED","Aguarde para tentar novamente.");
       }
       insist(
