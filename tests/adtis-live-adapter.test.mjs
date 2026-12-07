@@ -7,7 +7,7 @@ const source = await readFile(new URL('../frontend/src/integrations/live.js', im
 const marker = /\nstart\(\);\s*\}\)\(\);\s*$/;
 assert.match(source, marker, 'test harness must not execute the HTTP bootstrap');
 const testSource = source.replace(marker, `
-window.__adtisBridgeTest = { request, registrationDetails, peopleLiveAction, activateForMutationTest:()=>{live=true;session={actor:{id:'synthetic'},activeContext:{type:'INTERNAL'}};}, companyFromHash: typeof companyFromHash === 'function' ? companyFromHash : null, optional, applyRanking, applyPortfolio, projectCompanyProfile, blockSyntheticWrites, verticalOf: typeof verticalOf === 'function' ? verticalOf : null, sourcesFor: typeof sourcesFor === 'function' ? sourcesFor : null, emptyReal, projectRegistrations: typeof projectRegistrations === 'function' ? projectRegistrations : null, identityPayload: typeof identityPayload === 'function' ? identityPayload : null, teamChange: typeof teamChange === 'function' ? teamChange : null, loadAccounts: typeof loadAccounts === 'function' ? loadAccounts : null, disecPayload: typeof disecPayload === 'function' ? disecPayload : null, analysisProjection: typeof analysisProjection === 'function' ? analysisProjection : null, stageOf: typeof stageOf === 'function' ? stageOf : null, panoramaEntries: typeof panoramaEntries === 'function' ? panoramaEntries : null, stageTiming: typeof stageTiming === 'function' ? stageTiming : null, analysisOperations: typeof analysisOperations === 'function' ? analysisOperations : null, projectWorkflow: typeof projectWorkflow === 'function' ? projectWorkflow : null, workflowChange: typeof workflowChange === 'function' ? workflowChange : null, projectPublishedHistory: typeof projectPublishedHistory === 'function' ? projectPublishedHistory : null, applyPeople, accountActionRequest, registrationDecision, invitationActionRequest, invitationOperations, searchCompanies, revisionOperations, analysisRecordActions, startupStage, disecHistorySummary, makeOverview, overviewRanking, workQueue, filterWorkQueue, institutionalAccess, institutionalRecords, filterInstitutionalRecords, diagnosticSubmissionRows, filterDiagnosticSubmissions, intelligenceAccess, intelligenceRows, intelligenceFilter, intelligenceSummary, intelligenceRecommendation, startupPayload, preparePeopleControls, intelligenceRelationships, analysisCan, captureTransitions, captureAdmissionActions, captureAdmissionRequest, captureSurveyFields, workTaskModel, workTaskCreate, internalNotesModel, internalNoteRequest, agendaCalendar, agendaCreate, agendaUpdate, documentCreate:typeof documentCreate==='function'?documentCreate:null, documentOperations:typeof documentOperations==='function'?documentOperations:null, documentDecision:typeof documentDecision==='function'?documentDecision:null, documentEvidenceHistory:typeof documentEvidenceHistory==='function'?documentEvidenceHistory:null, documentValidityDate:typeof documentValidityDate==='function'?documentValidityDate:null, canRenew:typeof canRenew==='function'?canRenew:null, documentRenew:typeof documentRenew==='function'?documentRenew:null };
+window.__adtisBridgeTest = { request, registrationDetails, peopleLiveAction, activateForMutationTest:(id='synthetic',actions=['account.read','superadmin.manage'])=>{live=true;session={actor:{id},activeContext:{type:'INTERNAL'},capabilities:actions.map(action=>({action,context:'INTERNAL'}))};}, companyFromHash: typeof companyFromHash === 'function' ? companyFromHash : null, optional, applyRanking, applyPortfolio, projectCompanyProfile, blockSyntheticWrites, verticalOf: typeof verticalOf === 'function' ? verticalOf : null, sourcesFor: typeof sourcesFor === 'function' ? sourcesFor : null, emptyReal, projectRegistrations: typeof projectRegistrations === 'function' ? projectRegistrations : null, identityPayload: typeof identityPayload === 'function' ? identityPayload : null, teamChange: typeof teamChange === 'function' ? teamChange : null, loadAccounts: typeof loadAccounts === 'function' ? loadAccounts : null, disecPayload: typeof disecPayload === 'function' ? disecPayload : null, analysisProjection: typeof analysisProjection === 'function' ? analysisProjection : null, stageOf: typeof stageOf === 'function' ? stageOf : null, panoramaEntries: typeof panoramaEntries === 'function' ? panoramaEntries : null, stageTiming: typeof stageTiming === 'function' ? stageTiming : null, analysisOperations: typeof analysisOperations === 'function' ? analysisOperations : null, projectWorkflow: typeof projectWorkflow === 'function' ? projectWorkflow : null, workflowChange: typeof workflowChange === 'function' ? workflowChange : null, projectPublishedHistory: typeof projectPublishedHistory === 'function' ? projectPublishedHistory : null, applyPeople, accountActionRequest, registrationDecision, invitationActionRequest, invitationOperations, searchCompanies, revisionOperations, analysisRecordActions, startupStage, disecHistorySummary, makeOverview, overviewRanking, workQueue, filterWorkQueue, institutionalAccess, institutionalRecords, filterInstitutionalRecords, diagnosticSubmissionRows, filterDiagnosticSubmissions, intelligenceAccess, intelligenceRows, intelligenceFilter, intelligenceSummary, intelligenceRecommendation, startupPayload, preparePeopleControls, intelligenceRelationships, analysisCan, captureTransitions, captureAdmissionActions, captureAdmissionRequest, captureSurveyFields, workTaskModel, workTaskCreate, internalNotesModel, internalNoteRequest, agendaCalendar, agendaCreate, agendaUpdate, documentCreate:typeof documentCreate==='function'?documentCreate:null, documentOperations:typeof documentOperations==='function'?documentOperations:null, documentDecision:typeof documentDecision==='function'?documentDecision:null, documentEvidenceHistory:typeof documentEvidenceHistory==='function'?documentEvidenceHistory:null, documentValidityDate:typeof documentValidityDate==='function'?documentValidityDate:null, canRenew:typeof canRenew==='function'?canRenew:null, documentRenew:typeof documentRenew==='function'?documentRenew:null };
 })();`);
 
 function bridge({ status = 200, pathname = '/', onEvent } = {}) {
@@ -1000,6 +1000,31 @@ test('voltar à mesma aba não revalida uma consulta cancelada por navegação',
  b.api.blockSyntheticWrites();
  const operation=b.api.peopleLiveAction(b.button('one'));
  b.page.hidden=true;listener({target:new b.state.Element()});b.page.hidden=false;
+ b.pending.shift()(b.response('one'));await operation;
+ assert.equal(b.opened.length,0);
+});
+
+
+test('atualizar a mesma sessão autorizada não descarta os detalhes solicitados',async()=>{
+ const b=pendingRegistrationDetails();
+ const operation=b.api.peopleLiveAction(b.button('one'));
+ b.api.activateForMutationTest();
+ b.pending.shift()(b.response('one'));await operation;
+ assert.equal(b.opened.length,1);
+});
+
+test('trocar de identidade impede a abertura de detalhes pendentes',async()=>{
+ const b=pendingRegistrationDetails();
+ const operation=b.api.peopleLiveAction(b.button('one'));
+ b.api.activateForMutationTest('other');
+ b.pending.shift()(b.response('one'));await operation;
+ assert.equal(b.opened.length,0);
+});
+
+test('perder a permissão administrativa impede a abertura de detalhes pendentes',async()=>{
+ const b=pendingRegistrationDetails();
+ const operation=b.api.peopleLiveAction(b.button('one'));
+ b.api.activateForMutationTest('synthetic',[]);
  b.pending.shift()(b.response('one'));await operation;
  assert.equal(b.opened.length,0);
 });

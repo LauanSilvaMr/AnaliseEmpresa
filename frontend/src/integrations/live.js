@@ -1699,7 +1699,9 @@ async function peopleLiveAction(target){
  const id=requestButton.dataset.request||requestButton.dataset.registrationDetails;
  if(!REQUESTS.some(item=>String(item.id)===String(id)&&item._real))return;
  const generation=++registrationOpening,snapshot=session,slot=selectedAccountSlot(),requestsPage=document.getElementById('pageRequests');
- const active=()=>generation===registrationOpening&&!leaving&&live&&session===snapshot&&session?.activeContext?.type==='INTERNAL'&&selectedAccountSlot()===slot&&requestsPage?.isConnected&&!requestsPage.hidden&&REQUESTS.some(item=>String(item.id)===String(id)&&item._real);
+ // Uma atualização da mesma identidade pode trocar o objeto de sessão durante a consulta.
+ const authorized=()=>session?.actor?.id===snapshot?.actor?.id&&['account.read','superadmin.manage'].every(action=>list(session?.capabilities).some(c=>c.context==='INTERNAL'&&c.action===action));
+ const active=()=>generation===registrationOpening&&!leaving&&live&&authorized()&&session?.activeContext?.type==='INTERNAL'&&selectedAccountSlot()===slot&&requestsPage?.isConnected&&!requestsPage.hidden&&REQUESTS.some(item=>String(item.id)===String(id)&&item._real);
  if(!active())return;
  let row;
  try{
