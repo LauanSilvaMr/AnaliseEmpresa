@@ -36,6 +36,11 @@ for (const f of [...await files("frontend/tools")]) {
 }
 
 await writeFile(
+  "frontend/src/child/contact-rules.js",
+  "// Generated from shared/contact-rules.mjs by npm run build.\n" +
+    await readFile("shared/contact-rules.mjs", "utf8"),
+);
+await writeFile(
   "frontend/src/access/identity-policy.js",
   "// Generated from shared/institutional-identity.mjs by npm run build.\n" +
     await readFile("shared/institutional-identity.mjs", "utf8"),

@@ -92,5 +92,6 @@ export const migrationNames = [
   "091_startup_stage_protocol",
   "092_persistent_login_sessions",
   "093_superadmin_supervised_invitation",
+  "094_form_company_optional_document",
 ];
 export const latestMigration = migrationNames.length;

@@ -5,6 +5,7 @@
  * conversão em startup na Central de Análise (exige a oportunidade em "Em análise").
  */
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { cnpjValido, mascaraCnpj, soDigitos } from './cnpj';
 import { reauthenticate } from '../../admin/shared';
 import type { ContextoDiag } from './contexto';
 import { BarraH } from './Graficos';
@@ -235,7 +236,9 @@ export function EncaminharModal({ c, alvo, fechar }: { c: ContextoDiag; alvo: { 
   const [just, setJust] = useState('');
   const [senha, setSenha] = useState('');
   const [estado, setEstado] = useState('ANALYSIS');
-  const [conv, setConv] = useState({ docType: 'CNPJ' as 'CNPJ' | 'CPF', doc: '', email: '', city: '', stage: 'Operação' });
+  // Empresas do formulário não usam CPF; o CNPJ é opcional e pode ser informado depois, na triagem.
+  const [conv, setConv] = useState({ doc: '', email: '', city: '', stage: 'Operação' });
+  const cnpjOk = !conv.doc.trim() || cnpjValido(conv.doc);
   const painel = useEsc(fechar, ocupado);
   const { perfil, av, s1, etapa, res, linha } = avaliarDetalhe(c, alvo, detalhe, opp);
   const p = linha?.p;
@@ -249,7 +252,7 @@ export function EncaminharModal({ c, alvo, fechar }: { c: ContextoDiag; alvo: { 
   const motivoEnvio = just.trim() || `Encaminhamento autorizado do diagnóstico ${perfil.org}.`;
   const pacote = {
     instanceId: alvo.instancia, personId: alvo.id, revision: opp?.revision ?? null, reason: motivoEnvio, name: perfil.org,
-    sector: perfil.setor || '', city: conv.city.trim(), documentType: conv.docType, document: conv.doc.trim() ? '(informado na conferência)' : '',
+    sector: perfil.setor || '', city: conv.city.trim(), documentType: conv.doc.trim() ? 'CNPJ' : '', document: conv.doc.trim() ? '(informado na conferência)' : '',
     contactName: perfil.resp || '', email: conv.email.trim(), stage: conv.stage,
     captacao: { regras_versao: REGRAS_VERSAO, elegibilidade: ELEG_TXT[av.sit][0], filtros: ORDEM_FILTROS.map((k) => ({ filtro: k, nome: av.F[k].nome, situacao: av.F[k].st, justificativa: av.F[k].just })), pendencias: av.motivos, excecao },
     pontuacao_servidor: p ? { lead_score: p.lead_score, trilha: p.projected_track, vertical: p.suggested_vertical, fatores: p.score_breakdown ?? null } : null,
@@ -279,14 +282,15 @@ export function EncaminharModal({ c, alvo, fechar }: { c: ContextoDiag; alvo: { 
 
   const encaminhar = async () => {
     if (!canConvert || !opp) return;
-    if (!conv.doc.trim() || !conv.email.trim() || !conv.city.trim()) { setAviso({ t: 'Informe documento, e-mail e cidade.', erro: true }); return; }
+    if (!conv.email.trim() || !conv.city.trim()) { setAviso({ t: 'Informe e-mail e cidade.', erro: true }); return; }
+    if (!cnpjOk) { setAviso({ t: 'CNPJ inválido. Confira os números ou deixe em branco para informar depois.', erro: true }); return; }
     if (excecao && just.trim().length < minJust) { setAviso({ t: `A exceção exige justificativa de pelo menos ${minJust} caracteres.`, erro: true }); return; }
     if (!ok) { setAviso({ t: 'Confirme a revisão antes de encaminhar.', erro: true }); return; }
     setOcupado(true); setAviso(null);
     try {
       const r = await c.api('/api/filho/convert-to-startup', {
         method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() },
-        body: JSON.stringify({ instanceId: alvo.instancia, personId: alvo.id, revision: opp.revision, reason: (excecao ? '[Exceção aos filtros] ' : '') + motivoEnvio, name: perfil.org, sector: perfil.setor || 'Tecnologia', city: conv.city.trim(), documentType: conv.docType, document: conv.doc.trim(), contactName: perfil.resp || perfil.org, email: conv.email.trim(), stage: conv.stage }),
+        body: JSON.stringify({ instanceId: alvo.instancia, personId: alvo.id, revision: opp.revision, reason: (excecao ? '[Exceção aos filtros] ' : '') + motivoEnvio, name: perfil.org, sector: perfil.setor || 'Tecnologia', city: conv.city.trim(), documentType: conv.doc.trim() ? 'CNPJ' : '', document: soDigitos(conv.doc), contactName: perfil.resp || perfil.org, email: conv.email.trim(), stage: conv.stage }),
       });
       const d = await lerJson(r);
       if (!r.ok) { setAviso({ t: d?.detail || d?.message || 'Não foi possível encaminhar.', erro: true }); return; }
@@ -321,7 +325,7 @@ export function EncaminharModal({ c, alvo, fechar }: { c: ContextoDiag; alvo: { 
   let acao: ReactNode = null;
   if (detalhe && opp && !convertida && opp.state !== 'DISCARDED') {
     if (naAnalise) {
-      const pronto = canConvert && ok && conv.doc.trim() && conv.city.trim() && conv.email.trim() && (!excecao || just.trim().length >= minJust);
+      const pronto = canConvert && ok && cnpjOk && conv.city.trim() && conv.email.trim() && (!excecao || just.trim().length >= minJust);
       acao = (
         <section className={`confirm${excecao ? ' exc' : ''} span3`} aria-labelledby="cfTitle">
           <div className="cf-head"><span className="cf-ic">{excecao ? '!' : '✓'}</span><div>
@@ -331,8 +335,7 @@ export function EncaminharModal({ c, alvo, fechar }: { c: ContextoDiag; alvo: { 
           <div className="cf-body">
             {!canConvert && <p className="sub" style={{ margin: 0 }}>Sua sessão não tem permissão para criar a empresa na Central de Análise.</p>}
             <div className="g2">
-              <label className="f">Tipo de documento<select className="in" value={conv.docType} disabled={ocupado} onChange={(e) => setConv({ ...conv, docType: e.target.value as 'CNPJ' | 'CPF' })}><option value="CNPJ">CNPJ</option><option value="CPF">CPF</option></select></label>
-              <label className="f">Documento<input className="in" value={conv.doc} disabled={ocupado} onChange={(e) => setConv({ ...conv, doc: e.target.value })} placeholder={conv.docType === 'CNPJ' ? '00.000.000/0001-00' : '000.000.000-00'} /></label>
+              <label className="f">CNPJ (opcional)<input className="in" value={conv.doc} disabled={ocupado} aria-invalid={!cnpjOk} onChange={(e) => setConv({ ...conv, doc: mascaraCnpj(e.target.value) })} placeholder="00.000.000/0000-00" /><small className="sub" style={!cnpjOk ? { color: '#A34444' } : undefined}>{!cnpjOk ? 'CNPJ inválido.' : 'CPF não é aceito. Sem CNPJ, a empresa entra com a pendência de cadastro legal.'}</small></label>
               <label className="f">E-mail da empresa<input className="in" type="email" value={conv.email} disabled={ocupado} onChange={(e) => setConv({ ...conv, email: e.target.value })} /></label>
               <label className="f">Cidade<input className="in" value={conv.city} disabled={ocupado} onChange={(e) => setConv({ ...conv, city: e.target.value })} /></label>
               <label className="f">Estágio da empresa<select className="in" value={conv.stage} disabled={ocupado} onChange={(e) => setConv({ ...conv, stage: e.target.value })}>{['Ideação', 'Validação', 'Operação', 'Tração', 'Escala'].map((s) => <option key={s}>{s}</option>)}</select></label>

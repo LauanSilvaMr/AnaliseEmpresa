@@ -1784,7 +1784,7 @@ html body:not(.results):not(.mob):not(.z1):not(.z2) .nav{
   html body:not(.results):not(.mob) .nav {margin-top:12px!important;}
 }
 
-</style>
+.fhint{display:block;min-height:1.1em;margin-top:6px;font-size:.78rem;line-height:1.35;opacity:.8}.fhint.bad{color:var(--err);opacity:1}.fhint.good{color:#8fe0b0;opacity:1}.fhint button{display:inline;width:auto;font:inherit;font-weight:700;color:inherit;text-decoration:underline;background:none;border:0;padding:0;margin:0;cursor:pointer;box-shadow:none}</style>
 
 <style id="adtis-relatorio-largura-total-rolagem">
 /* Correção isolada da quinta etapa: página inteira, sem altura fixa ou cortes.
@@ -3521,13 +3521,13 @@ html body.results.results.results #res .rf .disc::before{content:"i";flex:none;d
 <section class="step show" data-step="0">
 <div class="grid">
 <div class="span2"><label for="emp">Nome da organização ou projeto</label><input id="emp" placeholder="Ex.: nome da organização, projeto ou empresa" autocomplete="organization"></div>
-<div><label for="tel">Telefone ou WhatsApp</label><input id="tel" type="tel" inputmode="tel" placeholder="(00) 00000-0000" autocomplete="tel" required aria-required="true"></div>
+<div><label for="tel">Telefone ou WhatsApp</label><input id="tel" type="tel" inputmode="tel" placeholder="(00) 00000-0000" autocomplete="tel" required aria-required="true" aria-describedby="telHint"><small class="fhint" id="telHint" aria-live="polite">Com DDD. A formatação é automática.</small></div>
 <div><label for="tipo">Tipo de organização</label><select id="tipo"><option value="">Selecione o tipo</option><option>Empresa privada</option><option>Startup</option><option>ONG ou OSC</option><option>Instituição de ensino</option><option>Instituição religiosa</option><option>Cooperativa</option><option>Associação ou coletivo</option><option>Fundação ou instituto</option><option>Órgão ou serviço público</option><option>Outro</option></select></div><div><label for="resp">Responsável</label><input id="resp" placeholder="Seu nome completo" autocomplete="name"></div>
-<div><label for="email">E-mail</label><input id="email" type="email" placeholder="seuemail@exemplo.com" autocomplete="email" required aria-required="true"></div>
+<div><label for="email">E-mail</label><input id="email" type="email" inputmode="email" placeholder="seuemail@exemplo.com" autocomplete="email" autocapitalize="off" spellcheck="false" required aria-required="true" aria-describedby="emailHint"><small class="fhint" id="emailHint" aria-live="polite">Gmail, Outlook, Hotmail, Yahoo, iCloud ou o e-mail da organização.</small></div>
 <div><label for="setor">Setor</label><select id="setor"><option value="">Selecione o setor</option><option>Tecnologia</option><option>Saúde</option><option>Educação</option><option>Indústria</option><option>Comércio</option><option>Serviços</option><option>Agronegócio</option><option>Assistência social</option><option>Cultura e arte</option><option>Esporte e lazer</option><option>Meio ambiente</option><option>Habitação</option><option>Segurança alimentar</option><option>Finanças e crédito</option><option>Turismo</option><option>Governo e administração pública</option><option>Outro</option></select></div>
 <div><label for="porte">Porte</label><select id="porte"><option value="">Selecione o porte</option><option>Micro (inclui MEI)</option><option>Pequena</option><option>Média</option><option>Grande</option><option>Coletivo ou iniciativa informal</option></select></div>
 <div><label for="tempo">Tempo de operação</label><select id="tempo"><option value="">Selecione o tempo</option><option>Ainda não iniciou</option><option>Menos de 1 ano</option><option>1 a 3 anos</option><option>3 a 10 anos</option><option>Mais de 10 anos</option></select></div>
-<div class="full consent-card"><p class="ct">Termo de uso dos dados</p><label class="consent-l"><input type="checkbox" id="aceite"><span>Concordo que as respostas sejam usadas de forma anônima e agregada em pesquisas sobre maturidade de organizações, conforme a Lei Geral de Proteção de Dados (LGPD) Também concordo que meu tempo de tela e minha navegação neste formulário (etapas visitadas, tempo em cada uma e cliques nos botões, sem registrar o que eu digito) sejam registrados para melhorar o diagnóstico e o atendimento. Posso desmarcar esta opção a qualquer momento para parar o registro.</span></label></div>
+<div class="full consent-card"><p class="ct">Termo de uso dos dados</p><label class="consent-l"><input type="checkbox" id="aceite"><span>Concordo que as respostas sejam usadas de forma anônima e agregada em pesquisas sobre maturidade de organizações, conforme a Lei Geral de Proteção de Dados (LGPD). Também concordo que meu tempo de tela e minha navegação neste formulário (etapas visitadas, tempo em cada uma e cliques nos botões, sem registrar o que eu digito) sejam registrados para melhorar o diagnóstico e o atendimento. Posso desmarcar esta opção a qualquer momento para parar o registro.</span></label></div>
 <div class="full consent-card"><p class="ct">Declaração de veracidade</p><p style="margin:0 0 10px;font-size:.84rem;line-height:1.5">As respostas são autodeclaradas e o resultado é calculado exatamente com base no que for informado. Dados falsos, inventados, incompletos ou preenchidos de má-fé tornam o diagnóstico incorreto e podem levar a conclusões e ações inadequadas. A responsabilidade pela veracidade das informações é de quem preenche.</p><label class="consent-l"><input type="checkbox" id="veraz"><span>Declaro que as informações fornecidas são verdadeiras, completas e refletem a situação real da organização, e assumo a responsabilidade por elas.</span></label></div>
 </div>
 </section>
@@ -3681,9 +3681,20 @@ function validate(){
  if(step===0){
   if(!$("emp").value.trim())return fail($("emp"),"Informe o nome da organização ou projeto.");
   if(!$("resp").value.trim())return fail($("resp"),"Informe o responsável pelo diagnóstico.");
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test($("email").value.trim()))return fail($("email"),"Informe um e-mail válido. O e-mail é obrigatório.");
-  const telDig=$("tel").value.replace(/\D/g,"");
-  if(telDig.length<10||telDig.length>15)return fail($("tel"),"Informe o telefone ou WhatsApp com DDD. O telefone é obrigatório.");
+  if(CT()){
+   const em=$("email");em.value=CT().normalizeEmail(em.value);
+   const r=CT().checkEmail(em.value);
+   if(!r.ok){emailHint(r);return fail(em,r.message)}
+   if(emailDns.email!==r.email||emailDns.status==="checking"){verifyEmail(true);return fail(em,"Conferindo se o domínio do e-mail existe…")}
+   if(emailDns.status==="no-mail")return fail(em,emailDns.message);
+   const tel=CT().checkPhoneBR($("tel").value);
+   if(!tel.ok){telHint(tel);return fail($("tel"),tel.message)}
+   $("tel").value=tel.formatted;
+  }else{
+   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test($("email").value.trim()))return fail($("email"),"Informe um e-mail válido. O e-mail é obrigatório.");
+   const telDig=$("tel").value.replace(/\D/g,"");
+   if(telDig.length<10||telDig.length>15)return fail($("tel"),"Informe o telefone ou WhatsApp com DDD. O telefone é obrigatório.");
+  }
   if(!$("tipo").value)return fail($("tipo"),"Selecione o tipo de organização.");
   if(!$("aceite").checked)return fail($("aceite"),"Aceite os termos de uso dos dados para continuar.");
   if(!$("veraz").checked)return fail($("veraz"),"Confirme a declaração de veracidade das informações para continuar.");
@@ -3695,6 +3706,49 @@ function validate(){
  }
  return true;
 }
+
+// Contato: formatação automática enquanto digita e verificação de telefone e e-mail reais.
+// As regras vêm de /src/child/contact-rules.js (cópia de shared/contact-rules.mjs, a mesma do servidor);
+// o servidor confere se o domínio do e-mail existe e recebe mensagens (MX).
+const CT=()=>window.ADTIS_CONTATO;
+const emailDns={email:"",status:"",message:"",seq:0};
+function setHint(id,text,kind,action){
+ const h=$(id);if(!h)return;h.className="fhint"+(kind?" "+kind:"");h.textContent=text;
+ if(action){const b=document.createElement("button");b.type="button";b.textContent=action.label;b.onmousedown=e=>e.preventDefault();b.onclick=action.run;h.append(" ",b)}
+}
+function useSuggestion(v){const em=$("email");em.value=v;em.classList.remove("invalid");$("err").textContent="";verifyEmail(false)}
+function emailHint(r){
+ if(r.ok&&!r.suggestion)return setHint("emailHint","","");
+ if(r.suggestion)return setHint("emailHint",r.ok?"Confira o domínio.":r.message,r.ok?"":"bad",{label:"Usar "+r.suggestion,run:()=>useSuggestion(r.suggestion)});
+ setHint("emailHint",r.message,"bad");
+}
+function telHint(r){setHint("telHint",r.ok?"Número válido.":r.message,r.ok?"good":"bad")}
+async function verifyEmail(advance){
+ if(!CT())return;
+ const em=$("email"),local=CT().checkEmail(em.value);
+ if(!local.ok){emailDns.email="";return}// o erro de formato aparece ao clicar em Próximo, sem mexer no layout durante o clique
+ if(emailDns.email===local.email&&emailDns.status&&emailDns.status!=="checking"){if(advance&&emailDns.status!=="no-mail"&&step===0)$("next").click();return}
+ const seq=++emailDns.seq;Object.assign(emailDns,{email:local.email,status:"checking",message:""});
+ setHint("emailHint","Conferindo o e-mail…","");
+ let v;
+ try{const res=await fetch("/api/public/email-check?email="+encodeURIComponent(local.email),{credentials:"same-origin"});v=res.ok?await res.json():{ok:true,status:"unknown"}}
+ catch{v={ok:true,status:"unknown"}}
+ if(seq!==emailDns.seq)return;
+ Object.assign(emailDns,{status:v.ok?v.status:(v.status==="no-mail"?"no-mail":"invalid"),message:v.message||""});
+ if(!v.ok){emailDns.status="no-mail";setHint("emailHint",v.message||"Informe um e-mail válido.","bad",v.suggestion?{label:"Usar "+v.suggestion,run:()=>useSuggestion(v.suggestion)}:null);em.classList.add("invalid");if(advance){$("err").textContent=v.message||"Informe um e-mail válido."}return}
+ if(local.suggestion)emailHint(local);else setHint("emailHint",v.status==="ok"?"E-mail verificado.":"","good");
+ if(advance&&step===0){$("err").textContent="";em.classList.remove("invalid");$("next").click()}
+}
+// Mantém o cursor no mesmo ponto depois de reformatar (conta os caracteres relevantes antes dele).
+function reformat(el,fmt,keep){
+ const pos=el.selectionStart??el.value.length,before=el.value.slice(0,pos).split("").filter(keep).length;
+ const out=fmt(el.value);if(out===el.value)return;el.value=out;
+ let i=0,n=0;while(i<out.length&&n<before){if(keep(out[i]))n++;i++}
+ try{el.setSelectionRange(i,i)}catch{}
+}
+$("tel").addEventListener("input",()=>{if(!CT())return;reformat($("tel"),CT().formatPhoneBR,c=>/\d/.test(c));$("tel").classList.remove("invalid");const d=$("tel").value.replace(/\D/g,"");setHint("telHint",d.length>=10?(CT().checkPhoneBR(d).ok?"Número válido.":CT().checkPhoneBR(d).message):"Com DDD. A formatação é automática.",d.length>=10?(CT().checkPhoneBR(d).ok?"good":"bad"):"")});
+$("email").addEventListener("input",()=>{if(!CT())return;reformat($("email"),CT().normalizeEmail,c=>!/\s/.test(c));$("email").classList.remove("invalid");if(CT().normalizeEmail($("email").value)!==emailDns.email)setHint("emailHint","","")});
+$("email").addEventListener("blur",()=>{if($("email").value.trim())verifyEmail(false)});
 
 function calc(){
  let tot=0;const dimS=[0,0,0,0,0],todo=[];
@@ -3828,6 +3882,7 @@ if("IntersectionObserver" in window){const vis=new Set(),sc=$("stickyCta"),io=ne
 show();
 </script>
 <div id="stickyCta" class="sticky-cta"><span id="stickyTxt"></span><button type="button" id="stickyBtn">Quero saber mais</button></div>
+<script type="module">import {checkEmail,checkPhoneBR,formatPhoneBR,normalizeEmail} from "/src/child/contact-rules.js";window.ADTIS_CONTATO={checkEmail,checkPhoneBR,formatPhoneBR,normalizeEmail};</script>
 <script src="/src/child/adtis-sync.js"></script>
 </body>
 </html>

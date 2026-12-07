@@ -228,6 +228,7 @@ export async function startups(c, state = "ACTIVE") {
       a.updated_at AS analysis_updated_at,
       li.profile AS onboarding_private,
       li.document_type AS identity_type,
+      li.startup_id AS identity_startup_id,
       li.document_value AS identity_document,
       li.created_at AS identity_created_at,
       identity_creator.name AS identity_created_by_name,
@@ -594,7 +595,7 @@ export async function startups(c, state = "ACTIVE") {
       row.result?.dimensions?.map((d) => d.index) ?? row.payload.dimensions,
     flags: row.analysis_id ? row.analysis_flags : row.payload.flags,
     triageSummary:
-      row.identity_type && row.analysis_state === "EM_TRIAGEM"
+      row.identity_startup_id && row.analysis_state === "EM_TRIAGEM"
         ? (() => {
             const t = evaluateTriage(
               row.identity_type,
@@ -614,10 +615,11 @@ export async function startups(c, state = "ACTIVE") {
     // formatado; CPF de pessoa física continua mascarado. O restante do cadastro fica no perfil autorizado.
     documentType: row.identity_type || null,
     document: row.identity_type ? displayDocument(row.identity_type, row.identity_document) : null,
-    intakeOrigin: row.identity_type ? (row.onboarding_private?.intakeOrigin || null) : null,
-    contactName: row.identity_type ? (row.onboarding_private?.contactName || null) : null,
-    contactEmail: row.identity_type ? (row.onboarding_private?.email || null) : null,
-    contactPhone: row.identity_type ? (row.onboarding_private?.phone || null) : null,
+    // Origem e contatos vêm do registro de identidade, que existe mesmo sem documento (formulário, db/094).
+    intakeOrigin: row.identity_startup_id ? (row.onboarding_private?.intakeOrigin || null) : null,
+    contactName: row.identity_startup_id ? (row.onboarding_private?.contactName || null) : null,
+    contactEmail: row.identity_startup_id ? (row.onboarding_private?.email || null) : null,
+    contactPhone: row.identity_startup_id ? (row.onboarding_private?.phone || null) : null,
     registeredAt: row.identity_created_at || null,
     registeredByName: row.identity_created_by_name || null,
     stageEntries: row.stage_entries || [],

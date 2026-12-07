@@ -30,6 +30,7 @@ import { useModuleFetch } from '../modules/shared/useModuleFetch';
 import { childPeriodQuery } from '../modules/diagnosis/child-period.mjs';
 import { ChildAnalyticsReport } from '../modules/diagnosis/ChildAnalyticsReport';
 import { reauthenticate } from '../modules/admin/shared';
+import { cnpjValido, mascaraCnpj, soDigitos } from '../modules/diagnosis/painel/cnpj';
 import { formatTimestamp } from '../utils/formatters';
 import { EChartPanel } from './EChartPanel';
 import type { TimezoneOption } from '../../../shared/analyticsTypes';
@@ -144,7 +145,6 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
 
   // Conversão Diagnóstico -> Startup na Triagem
   const [convertCity, setConvertCity] = useState('');
-  const [convertDocType, setConvertDocType] = useState<'CNPJ' | 'CPF'>('CNPJ');
   const [convertDoc, setConvertDoc] = useState('');
   const [convertEmail, setConvertEmail] = useState('');
   const [convertStage, setConvertStage] = useState('Operação');
@@ -624,8 +624,12 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
     const orgName = String(diagDetail?.identificacao?.organizacao || s1.organizacao || '').trim();
     const contactName = String(diagDetail?.identificacao?.nome || s1.responsavel || '').trim();
     const sector = String(s1.setor || 'Tecnologia').trim();
-    if (!orgName || !contactName || !convertEmail.trim() || !convertCity.trim() || !convertDoc.trim()) {
-      setConvertNotice('Preencha e-mail, cidade e CNPJ/CPF válido para enviar à triagem.');
+    if (convertDoc.trim() && !cnpjValido(convertDoc)) {
+      setConvertNotice('CNPJ inválido. Confira os números ou deixe em branco para informar depois.');
+      return;
+    }
+    if (!orgName || !contactName || !convertEmail.trim() || !convertCity.trim()) {
+      setConvertNotice('Preencha e-mail e cidade para enviar à triagem. O CNPJ é opcional; CPF não é aceito.');
       return;
     }
     setConverting(true);
@@ -633,7 +637,7 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
     try {
       const res = await analyticsFetch('/api/filho/convert-to-startup', {
         method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() },
-        body: JSON.stringify({instanceId:selectedDiag.instance,personId:selectedDiag.person,revision:opportunityData?.revision,reason:`Conversão autorizada do diagnóstico ${orgName}.`,name:orgName,sector,city:convertCity.trim(),documentType:convertDocType,document:convertDoc.trim(),contactName,email:convertEmail.trim(),stage:convertStage}),
+        body: JSON.stringify({instanceId:selectedDiag.instance,personId:selectedDiag.person,revision:opportunityData?.revision,reason:`Conversão autorizada do diagnóstico ${orgName}.`,name:orgName,sector,city:convertCity.trim(),documentType:convertDoc.trim()?'CNPJ':'',document:soDigitos(convertDoc),contactName,email:convertEmail.trim(),stage:convertStage}),
       });
       const data=await res.json().catch(()=>({}));
       if(!res.ok){setConvertNotice(data.detail || data.message || 'Não foi possível converter.');return;}
@@ -1421,21 +1425,14 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
                       <span>Converter Diagnóstico em Startup na Triagem</span>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
-                      <select
-                        value={convertDocType}
-                        onChange={(e) => setConvertDocType(e.target.value as 'CNPJ' | 'CPF')}
-                        aria-label="Tipo de documento"
-                        className="px-2 py-1.5 border border-[#E1EAE6] rounded bg-white"
-                      >
-                        <option value="CNPJ">CNPJ</option>
-                        <option value="CPF">CPF</option>
-                      </select>
                       <input
                         type="text"
                         value={convertDoc}
-                        onChange={(e) => setConvertDoc(e.target.value)}
-                        placeholder={convertDocType === 'CNPJ' ? '00.000.000/0001-00' : '000.000.000-00'}
-                        className="px-2 py-1.5 border border-[#E1EAE6] rounded bg-white"
+                        onChange={(e) => setConvertDoc(mascaraCnpj(e.target.value))}
+                        aria-label="CNPJ (opcional)"
+                        aria-invalid={Boolean(convertDoc.trim()) && !cnpjValido(convertDoc)}
+                        placeholder="CNPJ (opcional) 00.000.000/0000-00"
+                        className="col-span-2 px-2 py-1.5 border border-[#E1EAE6] rounded bg-white"
                       />
                     </div>
                     <div className="grid grid-cols-2 gap-2">

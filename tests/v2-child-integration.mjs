@@ -222,7 +222,7 @@ try {
     cookie: admin.cookie, method: "POST", body, expected: 200, ...options,
   });
   const reason = "Validação sintética do encaminhamento";
-  const conversionBody={instanceId:instance,personId:person,revision:1,reason,documentType:"CPF",document:"52998224725",name:"Conversão sintética",sector:"Teste",city:"Município sintético",contactName:"Responsável sintético",email:"conversion@example.invalid",stage:"Operação"};
+  const conversionBody={instanceId:instance,personId:person,revision:1,reason,documentType:"",document:"",name:"Conversão sintética",sector:"Teste",city:"Município sintético",contactName:"Responsável sintético",email:"conversion@example.invalid",stage:"Operação"};
   await ctx.request("/filho/convert-to-startup",{cookie:admin.cookie,method:"POST",body:{...conversionBody,personId:randomUUID()},expected:404});
   await ctx.request("/filho/convert-to-startup",{cookie:admin.cookie,method:"POST",body:conversionBody,expected:409});
   await change({ revision: earlier.revision, reason, state: "CONVERTED" }, { expected: 409 });
@@ -235,9 +235,27 @@ try {
   relation = (await change({ revision: relation.revision, reason, state: "ANALYSIS" })).json;
   const conversionKey=randomUUID();
   const payload={...conversionBody,revision:relation.revision};
+  // Empresa do formulário: CPF é recusado; sem documento a conversão é aceita (CNPJ opcional, db/094).
+  const withCpf=(await ctx.request("/filho/convert-to-startup",{cookie:admin.cookie,method:"POST",body:{...payload,documentType:"CPF",document:"52998224725"},expected:422})).json;
+  assert.equal(withCpf.code,"FORM_DOCUMENT_CNPJ_ONLY");
   const created=(await ctx.request("/filho/convert-to-startup",{cookie:admin.cookie,method:"POST",body:payload,key:conversionKey,expected:201})).json;
   assert.ok(created.startupId);
   company=created.startupId;
+  // Toda empresa encaminhada pelo formulário entra na lista do Dash Geral (GET /api/startups) com a origem
+  // "Sistema Filho", que o painel mostra como "Sistema formulário"; contato e documento vêm do encaminhamento.
+  const listed=(await ctx.request("/startups",{cookie:admin.cookie,expected:200})).json.items.find((x)=>x.id===company);
+  assert.ok(listed,"a empresa convertida aparece na lista de empresas");
+  assert.deepEqual([listed.intakeOrigin,listed.documentType,listed.contactEmail,listed.currentAnalysisState,listed.analysisId],["Sistema Filho",null,"conversion@example.invalid","EM_TRIAGEM",created.analysisId]);
+  // Sem CNPJ não há cadastro legal: a auditoria continua bloqueada até o CNPJ ser informado na triagem.
+  const semCnpj=(await ctx.request("/analyses/"+created.analysisId,{cookie:admin.cookie,expected:200})).json;
+  assert.equal(semCnpj.legalIdentity?.registered,false);
+  await assert.rejects(ctx.root.query("UPDATE adtis.startup_legal_identity SET document_type='CNPJ' WHERE startup_id=$1",[company]),{code:"23514"},"tipo sem número é recusado pelo banco");
+  const cpfDepois=(await ctx.request("/startups/"+company+"/identity",{cookie:admin.cookie,method:"POST",body:{documentType:"CPF",document:"52998224725"},expected:422})).json;
+  assert.equal(cpfDepois.code,"FORM_DOCUMENT_CNPJ_ONLY");
+  await ctx.request("/startups/"+company+"/identity",{cookie:admin.cookie,method:"POST",body:{documentType:"CNPJ",document:"11222333000181"},expected:201});
+  const comCnpj=(await ctx.request("/startups",{cookie:admin.cookie,expected:200})).json.items.find((x)=>x.id===company);
+  assert.deepEqual([comCnpj.intakeOrigin,comCnpj.documentType],["Sistema Filho","CNPJ"],"o CNPJ completa o cadastro sem perder a origem");
+  await ctx.request("/startups/"+company+"/identity",{cookie:admin.cookie,method:"POST",body:{documentType:"CNPJ",document:"11444777000161"},expected:409});
   const replay=(await ctx.request("/filho/convert-to-startup",{cookie:admin.cookie,method:"POST",body:payload,key:conversionKey,expected:201})).json;
   assert.equal(replay.startupId,company);
   relation=(await ctx.request(opportunity,{cookie:admin.cookie,expected:200})).json;

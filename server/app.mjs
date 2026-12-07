@@ -36,6 +36,8 @@ import { handleDisec } from "./disec.mjs";
 import { validateEvidence } from "../shared/triage-evidence.mjs";
 import { normalizeSector } from "../shared/sectors.mjs";
 import { normalizePhone } from "../shared/input-masks.mjs";
+import { checkEmail, checkPhoneBR } from "../shared/contact-rules.mjs";
+import { createEmailDomainChecker } from "./email-domain-check.mjs";
 import {
   cleanProfile,
   preTriage,
@@ -190,6 +192,7 @@ export function createApp({
   frontendDirectory,
   services,
   clock,
+  emailDomainResolver,
 } = {}) {
   if (clock && process.env.NODE_ENV !== "test") throw Error("Clock injection requires NODE_ENV=test");
   const now = clock || (() => Date.now());
@@ -203,6 +206,17 @@ export function createApp({
   };
   const limits = createRequestLimiter({clock:now});
   const identityLimits = createRequestLimiter({clock:now, maxRequests:20});
+  const emailDomainLimits = createRequestLimiter({clock:now, maxRequests:30});
+  const checkEmailDomain = createEmailDomainChecker({clock:now, ...(emailDomainResolver ? {resolveMx:emailDomainResolver} : {})});
+  // Formato, domínio temporário e existência do domínio (MX). DNS indisponível não bloqueia.
+  const emailVerdict = async (value) => {
+    const local = checkEmail(value);
+    if (!local.ok) return { status: local.suggestion ? "typo" : "invalid", ...local };
+    const dnsStatus = await checkEmailDomain(local.domain);
+    return dnsStatus === "no-mail"
+      ? { ...local, ok: false, status: "no-mail", message: `O domínio ${local.domain} não existe ou não recebe e-mails. Confira o endereço.` }
+      : { ...local, status: dnsStatus };
+  };
   const loginLimits = createRequestLimiter({clock:now, maxRequests:10});
   const operations = createOperationalMonitor({ clock: now });
   const goEngine = createGoEngineClient();
@@ -397,6 +411,11 @@ export function createApp({
         await analytics.handlePublicEventIngestion(req, res);
         return;
       }
+      if (path === "/api/public/email-check" && req.method === "GET") {
+        insist(emailDomainLimits.allow(req.socket.remoteAddress), 429, "RATE_LIMIT", "Muitas verificações de e-mail. Aguarde um minuto.");
+        const verdict = await emailVerdict(String(new URL(req.url, "http://local").searchParams.get("email") || "").slice(0, 300));
+        return reply(res, 200, { ok: verdict.ok, status: verdict.status, email: verdict.email, ...(verdict.suggestion ? { suggestion: verdict.suggestion } : {}), ...(verdict.message ? { message: verdict.message } : {}) });
+      }
       if (path === "/api/public/institution" && req.method === "GET") {
         return reply(res, 200, {
           name: process.env.ADTIS_INSTITUTION_NAME || "ADTIS · Avaliação de Maturidade Organizacional",
@@ -576,8 +595,11 @@ export function createApp({
         insist(Number.isInteger(stage) && stage >= 1 && stage <= 5, 422, "INVALID_CHILD_PAYLOAD", "Etapa inválida.");
         // E-mail e telefone são obrigatórios no formulário público: sem eles a empresa não pode ser contatada nem encaminhada.
         const rawPhone = body?.etapas?.[1]?.dados?.telefone;
-        insist(typeof rawEmail === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(rawEmail.trim()), 422, "INVALID_CHILD_PAYLOAD", "Informe um e-mail válido.");
-        insist(typeof rawPhone === "string" && /^[0-9+() .-]+$/.test(rawPhone) && rawPhone.replace(/\D/g, "").length >= 10 && rawPhone.replace(/\D/g, "").length <= 15, 422, "INVALID_CHILD_PAYLOAD", "Informe um telefone ou WhatsApp com DDD.");
+        insist(typeof rawEmail === "string", 422, "INVALID_CHILD_PAYLOAD", "Informe um e-mail válido.");
+        const emailCheck = await emailVerdict(rawEmail);
+        insist(emailCheck.ok, 422, "INVALID_CHILD_EMAIL", emailCheck.message || "Informe um e-mail válido.");
+        const phoneCheck = typeof rawPhone === "string" && /^[0-9+() .-]+$/.test(rawPhone) ? checkPhoneBR(rawPhone) : { ok: false };
+        insist(phoneCheck.ok, 422, "INVALID_CHILD_PHONE", phoneCheck.message || "Informe um telefone ou WhatsApp com DDD.");
         const activeQuestions = await analytics.childQuestions.listQuestions({ includeInactive: false });
         const isDefaultForm =
           body.form_versao === "2026.11.1" &&
@@ -1053,7 +1075,7 @@ export function createApp({
             // Telefone do formulário só entra quando já é um número brasileiro válido; a justificativa do encaminhamento
             // fica registrada como observação de entrada, visível no perfil do Dash Geral.
             profile:{contactName:body.contactName || identity.nome || source.responsavel,email:body.email || identity.email || source.email,...(normalizePhone(identity.telefone || source.telefone)?{phone:identity.telefone || source.telefone}:{}),stage:body.stage || source.estagio,summaryMode:"OMITTED",intakeOrigin:"Sistema Filho",intakeNotes:("Encaminhada pelo Diagnóstico Empresarial: "+reason).slice(0,800)},
-          },requestId);
+          },requestId,{formOrigin:true});
           const patch={revision:body.revision,reason,state:"CONVERTED",companyId:created.data.id};
           const hash=createHash("sha256").update(JSON.stringify(patch)).digest("hex");
           const linked=(await c.query("SELECT captacao.update_child_opportunity($1,$2,$3,$4,$5,$6) data",[body.instanceId,body.personId,patch,requestId,req.headers["idempotency-key"],hash])).rows[0].data;
@@ -1983,10 +2005,23 @@ export function createApp({
                 "O documento só pode ser completado em uma startup ativa em triagem.",
               );
               editable(a, actor);
+              // Empresa do formulário sem documento (db/094): o registro já existe e só recebe o CNPJ.
+              const pending = (
+                await c.query(
+                  "SELECT profile FROM startup_legal_identity WHERE startup_id=$1 AND document_type IS NULL",
+                  [id],
+                )
+              ).rows[0];
+              insist(
+                !pending || identity.type === "CNPJ",
+                422,
+                "FORM_DOCUMENT_CNPJ_ONLY",
+                "Empresas do formulário não aceitam CPF. Informe um CNPJ válido.",
+              );
               insist(
                 !(
                   await c.query(
-                    "SELECT 1 FROM startup_legal_identity li JOIN startup s ON s.id=li.startup_id WHERE li.startup_id=$1 OR (li.document_type=$2 AND li.document_value=$3 AND startup_identity_reserved(s))",
+                    "SELECT 1 FROM startup_legal_identity li JOIN startup s ON s.id=li.startup_id WHERE (li.startup_id=$1 AND li.document_type IS NOT NULL) OR (li.document_type=$2 AND li.document_value=$3 AND startup_identity_reserved(s))",
                     [id, identity.type, identity.document],
                   )
                 ).rowCount,
@@ -1994,7 +2029,12 @@ export function createApp({
                 "DOCUMENT_ALREADY_REGISTERED",
                 "A startup ou o documento já possui cadastro de identidade.",
               );
-              await c.query(
+              if (pending) {
+                await c.query(
+                  "UPDATE startup_legal_identity SET document_type=$2,document_value=$3,profile=$4 WHERE startup_id=$1 AND document_type IS NULL",
+                  [id, identity.type, identity.document, { ...pending.profile, preTriage: preTriage(identity.type, pending.profile, pending.profile?.registry) }],
+                );
+              } else await c.query(
                 "INSERT INTO startup_legal_identity(startup_id,document_type,document_value) VALUES($1,$2,$3)",
                 [id, identity.type, identity.document],
               );
