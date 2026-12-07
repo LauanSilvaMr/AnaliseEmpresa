@@ -265,7 +265,7 @@ export async function issueInvitation(actor, b, requestId) {
           teamId: b.teamId || null,
           startsAt: b.startsAt || null,
           expiresAt: b.expiresAt || null,
-          activationPolicy: b.activationPolicy || "SELF_SERVICE",
+          activationPolicy: "ADMIN_APPROVAL",
           additionalVerification: b.additionalVerification === true,
           administrativeNotes: b.administrativeNotes || "",
           verificationResends: resendCount,
