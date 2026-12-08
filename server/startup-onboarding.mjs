@@ -275,6 +275,14 @@ export async function lookupCompany(document, actorId, fetcher = fetch) {
       : "",
     neighborhood: short(data.bairro, 100),
     street: short(data.logradouro, 160),
+    // Campos públicos da empresa exibidos no cadastro (somente leitura). Contatos e sócios continuam fora.
+    streetType: short(data.descricao_tipo_de_logradouro, 40),
+    streetNumber: short(data.numero, 20),
+    complement: short(data.complemento, 120),
+    companySize: short(data.porte, 60),
+    legalNature: short(data.natureza_juridica, 120),
+    statusDate: /^\d{4}-\d{2}-\d{2}$/.test(String(data.data_situacao_cadastral ?? "")) ? String(data.data_situacao_cadastral) : "",
+    statusReason: short(data.descricao_motivo_situacao_cadastral, 120),
     address: short(
       [
         data.descricao_tipo_de_logradouro,
