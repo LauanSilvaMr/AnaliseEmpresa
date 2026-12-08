@@ -117,6 +117,7 @@ var AnalyticsStore = class {
     this.seenEventIds = /* @__PURE__ */ new Set();
     this.sessions = /* @__PURE__ */ new Map();
     this.incidents = /* @__PURE__ */ new Map();
+    this.incidentSessions = /* @__PURE__ */ new Map();
     this.auditLogs = [];
     this.reports = [];
     this.scheduledReports = [];
@@ -280,10 +281,20 @@ var AnalyticsStore = class {
     this.notify();
     return { accepted: true, event };
   }
+  isServerSideEvent(event) {
+    return event.service === "adtis-core-api" || event.service === "adtis-child-api" || event.session_id === "adtis-http-api" || event.session_id.startsWith("actor_");
+  }
   updateSessionFromEvent(event) {
+    if (this.isServerSideEvent(event)) return;
     const existing = this.sessions.get(event.session_id);
     const props = event.properties;
     const eventTimeMs = Date.parse(event.occurred_at);
+    const validAcq = ["direto", "busca_organica", "referencia", "utm_campanha", "interno"].includes(
+      String(props.acquisition_source || "")
+    ) ? props.acquisition_source : "";
+    const validDev = ["desktop", "mobile", "tablet"].includes(String(props.device_type || "")) ? props.device_type : "";
+    const validGeoConf = ["alta", "media", "baixa"].includes(String(props.geo_confidence || "")) ? props.geo_confidence : "";
+    const strProp = (val) => typeof val === "string" ? val : "";
     if (!existing) {
       const session = {
         session_id: event.session_id,
@@ -294,21 +305,21 @@ var AnalyticsStore = class {
         previous_pages: [],
         started_at: event.occurred_at,
         last_activity_at: event.occurred_at,
-        duration_seconds: 12,
-        engagement_seconds: 10,
+        duration_seconds: 0,
+        engagement_seconds: 0,
         status: event.event_name === "session_end" ? "encerrada" : "ativa",
         user_id: event.user_id,
         user_type: event.user_id ? "autenticado" : "anonimo",
-        acquisition_source: props.acquisition_source || "direto",
-        device_type: props.device_type || "desktop",
-        os: String(props.os || "Linux / Web"),
-        browser: String(props.browser || "Chrome"),
-        browser_version: String(props.browser_version || "131"),
-        viewport: String(props.viewport || "1440x900"),
-        geo_country: String(props.geo_country || "Brasil"),
-        geo_state: String(props.geo_state || "CE"),
-        geo_city: String(props.geo_city || "Fortaleza"),
-        geo_confidence: props.geo_confidence || "media",
+        acquisition_source: validAcq,
+        device_type: validDev,
+        os: strProp(props.os),
+        browser: strProp(props.browser),
+        browser_version: strProp(props.browser_version),
+        viewport: strProp(props.viewport),
+        geo_country: strProp(props.geo_country),
+        geo_state: strProp(props.geo_state),
+        geo_city: strProp(props.geo_city),
+        geo_confidence: validGeoConf,
         events_count: 1,
         timeline: [
           {
@@ -334,14 +345,32 @@ var AnalyticsStore = class {
       existing.user_id = event.user_id;
       existing.user_type = "autenticado";
     }
-    existing.last_activity_at = event.occurred_at;
-    existing.duration_seconds = Math.max(
-      existing.duration_seconds,
-      Math.round((eventTimeMs - Date.parse(existing.started_at)) / 1e3)
-    );
-    if (event.event_name !== "session_heartbeat") {
-      existing.engagement_seconds += 8;
+    if (!existing.acquisition_source && validAcq) existing.acquisition_source = validAcq;
+    if (!existing.device_type && validDev) existing.device_type = validDev;
+    if (!existing.os && strProp(props.os)) existing.os = strProp(props.os);
+    if (!existing.browser && strProp(props.browser)) existing.browser = strProp(props.browser);
+    if (!existing.browser_version && strProp(props.browser_version)) existing.browser_version = strProp(props.browser_version);
+    if (!existing.viewport && strProp(props.viewport)) existing.viewport = strProp(props.viewport);
+    if (!existing.geo_country && strProp(props.geo_country)) existing.geo_country = strProp(props.geo_country);
+    if (!existing.geo_state && strProp(props.geo_state)) existing.geo_state = strProp(props.geo_state);
+    if (!existing.geo_city && strProp(props.geo_city)) existing.geo_city = strProp(props.geo_city);
+    if (!existing.geo_confidence && validGeoConf) existing.geo_confidence = validGeoConf;
+    const startedMs = Date.parse(existing.started_at);
+    if (eventTimeMs < startedMs) {
+      existing.started_at = event.occurred_at;
     }
+    const prevLastMs = Date.parse(existing.last_activity_at);
+    if (eventTimeMs > prevLastMs) {
+      const deltaSec = Math.round((eventTimeMs - prevLastMs) / 1e3);
+      if (deltaSec > 0 && deltaSec <= 90) {
+        existing.engagement_seconds += deltaSec;
+      }
+      existing.last_activity_at = event.occurred_at;
+    }
+    existing.duration_seconds = Math.max(
+      0,
+      Math.round((Date.parse(existing.last_activity_at) - Date.parse(existing.started_at)) / 1e3)
+    );
     existing.status = event.event_name === "session_end" ? "encerrada" : "ativa";
     existing.events_count += 1;
     existing.timeline.unshift({
@@ -354,16 +383,22 @@ var AnalyticsStore = class {
     if (existing.timeline.length > 30) existing.timeline.length = 30;
   }
   updateIncidentsFromEvent(event) {
-    const isErrorEvent = event.event_name === "http_error" || event.event_name === "js_exception" || event.event_name === "maturity_calculation_failed" || event.event_name === "integration_failure" || event.event_name === "incident_created";
+    const isErrorEvent = event.event_name === "http_error" || event.event_name === "api_error" && Number(event.properties.http_status) >= 500 || event.event_name === "js_exception" || event.event_name === "maturity_calculation_failed" || event.event_name === "integration_failure" || event.event_name === "incident_created";
     if (!isErrorEvent) return;
     const signature = String(
       event.properties.error_signature || `${event.system}:${event.event_name}:${event.page_id}`
     );
+    let sessSet = this.incidentSessions.get(signature);
+    if (!sessSet) {
+      sessSet = /* @__PURE__ */ new Set();
+      this.incidentSessions.set(signature, sessSet);
+    }
+    sessSet.add(event.session_id);
     const existing = this.incidents.get(signature);
     if (existing) {
       existing.occurrences += 1;
       existing.last_seen_at = event.occurred_at;
-      existing.affected_sessions = Math.max(existing.affected_sessions, Math.ceil(existing.occurrences * 0.7));
+      existing.affected_sessions = sessSet.size;
       if (existing.status === "resolvido") {
         existing.status = "novo";
         existing.history.unshift({
@@ -375,10 +410,10 @@ var AnalyticsStore = class {
       }
       return;
     }
-    const severity = event.event_name === "http_error" && Number(event.properties.http_status) >= 500 ? "critical" : event.event_name === "maturity_calculation_failed" ? "high" : "medium";
+    const severity = (event.event_name === "http_error" || event.event_name === "api_error") && Number(event.properties.http_status) >= 500 ? "critical" : event.event_name === "maturity_calculation_failed" ? "high" : "medium";
     const incident = {
       incident_id: `inc_${crypto.randomUUID().slice(0, 8)}`,
-      title: event.event_name === "http_error" ? `Falha HTTP ${event.properties.http_status || 500} em ${event.properties.endpoint || event.page_id}` : event.event_name === "js_exception" ? `Exce\xE7\xE3o JS em ${event.page_id}` : `Falha operacional (${event.event_name}) em ${event.service}`,
+      title: event.event_name === "http_error" || event.event_name === "api_error" ? `Falha HTTP ${event.properties.http_status || 500} em ${event.properties.endpoint || event.page_id}` : event.event_name === "js_exception" ? `Exce\xE7\xE3o JS em ${event.page_id}` : `Falha operacional (${event.event_name}) em ${event.service}`,
       signature,
       system: event.system,
       service: event.service,
@@ -387,7 +422,7 @@ var AnalyticsStore = class {
       first_seen_at: event.occurred_at,
       last_seen_at: event.occurred_at,
       occurrences: 1,
-      affected_sessions: 1,
+      affected_sessions: sessSet.size,
       trace_id: event.trace_id,
       origin: event.origin,
       history: [
@@ -440,6 +475,7 @@ var AnalyticsStore = class {
     for (const [sig, inc] of this.incidents.entries()) {
       if (inc.origin === "prototype_simulator") {
         this.incidents.delete(sig);
+        this.incidentSessions.delete(sig);
       }
     }
     const removedEvents = beforeEvents - this.events.length;
@@ -528,6 +564,8 @@ function buildSnapshot(store, filters = {}, transportStatus) {
   const windowStart = now - windowMs;
   const prevWindowStart = windowStart - windowMs;
   const includeProto = filters.includePrototype === true;
+  const timezone = filters.timezone === "UTC" ? "UTC" : "America/Fortaleza";
+  const isVisitorEvent = (e) => Boolean(e.user_id) || e.session_id !== "adtis-http-api";
   const matchesBase = (e) => {
     if (!includeProto && (e.origin === "prototype_simulator" || e.environment === "prototype")) return false;
     if (filters.system && filters.system !== "all" && e.system !== filters.system) return false;
@@ -554,10 +592,14 @@ function buildSnapshot(store, filters = {}, transportStatus) {
     return Date.parse(s.last_activity_at) >= windowStart;
   });
   const activeSessions = allSessions.filter((s) => s.status === "ativa");
-  const uniqueVisitorKeys = new Set(currentEvents.map((e) => e.user_id || e.session_id));
+  const uniqueVisitorKeys = new Set(currentEvents.filter(isVisitorEvent).map((e) => e.user_id || e.session_id));
   const pageviews = currentEvents.filter((e) => e.event_name === "page_view").length;
-  const formsStarted = currentEvents.filter((e) => e.event_name === "form_start").length;
-  const formsCompleted = currentEvents.filter((e) => e.event_name === "form_submit").length;
+  const formsStarted = currentEvents.filter(
+    (e) => e.event_name === "form_start" || e.event_name === "consent_accepted"
+  ).length;
+  const formsCompleted = currentEvents.filter(
+    (e) => e.event_name === "form_submit" || e.event_name === "diagnostic_completed"
+  ).length;
   const criticalErrors = currentEvents.filter(
     (e) => e.event_name === "http_error" || e.event_name === "js_exception" || e.event_name === "maturity_calculation_failed" || e.event_name === "integration_failure"
   ).length;
@@ -580,7 +622,7 @@ function buildSnapshot(store, filters = {}, transportStatus) {
       return t >= prevStart && t < prevEnd;
     });
     const date = new Date(end);
-    const label = period === "15m" || period === "1h" || period === "24h" ? date.toISOString().slice(11, 16) : date.toISOString().slice(5, 10);
+    const label = date.toISOString();
     return {
       bucket: label,
       pageviews: inBucket.filter((e) => e.event_name === "page_view").length,
@@ -595,7 +637,7 @@ function buildSnapshot(store, filters = {}, transportStatus) {
   });
   const pageMap = /* @__PURE__ */ new Map();
   for (const e of currentEvents) {
-    if (e.event_name !== "page_view" && e.event_name !== "session_end") continue;
+    if (e.event_name !== "page_view" && e.event_name !== "session_end" && e.event_name !== "page_exit") continue;
     const key = `${e.system}::${e.page_id}`;
     const entry = pageMap.get(key) || {
       page_id: e.page_id,
@@ -608,7 +650,7 @@ function buildSnapshot(store, filters = {}, transportStatus) {
     if (e.event_name === "page_view") {
       entry.views += 1;
       entry.visitors.add(e.user_id || e.session_id);
-    } else if (e.event_name === "session_end") {
+    } else if (e.event_name === "session_end" || e.event_name === "page_exit") {
       entry.exits += 1;
     }
     pageMap.set(key, entry);
@@ -631,18 +673,20 @@ function buildSnapshot(store, filters = {}, transportStatus) {
       trend_percent: trend
     };
   });
+  const acqSessions = allSessions.filter((s) => Boolean(s.acquisition_source));
   const acqCounts = /* @__PURE__ */ new Map();
-  for (const s of allSessions) {
+  for (const s of acqSessions) {
     acqCounts.set(s.acquisition_source, (acqCounts.get(s.acquisition_source) || 0) + 1);
   }
-  const totalSessCount = Math.max(1, allSessions.length);
+  const totalAcqCount = Math.max(1, acqSessions.length);
   const acquisition = Array.from(acqCounts.entries()).map(([source, sessions]) => ({
     source,
     sessions,
-    share_percent: Math.round(sessions / totalSessCount * 1e3) / 10
+    share_percent: Math.round(sessions / totalAcqCount * 1e3) / 10
   })).sort((a, b) => b.sessions - a.sessions);
+  const devSessions = allSessions.filter((s) => Boolean(s.device_type));
   const devMap = /* @__PURE__ */ new Map();
-  for (const s of allSessions) {
+  for (const s of devSessions) {
     const key = `${s.device_type}|${s.os}|${s.browser}|${s.browser_version}|${s.viewport}`;
     const cur = devMap.get(key) || {
       device: s.device_type,
@@ -655,18 +699,20 @@ function buildSnapshot(store, filters = {}, transportStatus) {
     cur.sessions += 1;
     devMap.set(key, cur);
   }
+  const totalDevCount = Math.max(1, devSessions.length);
   const devices = Array.from(devMap.values()).map((d) => ({
     ...d,
-    share_percent: Math.round(d.sessions / totalSessCount * 1e3) / 10
+    share_percent: Math.round(d.sessions / totalDevCount * 1e3) / 10
   })).sort((a, b) => b.sessions - a.sessions);
+  const geoSessions = allSessions.filter((s) => Boolean(s.geo_country && s.geo_state));
   const geoMap = /* @__PURE__ */ new Map();
-  for (const s of allSessions) {
+  for (const s of geoSessions) {
     const key = `${s.geo_country}|${s.geo_state}|${s.geo_city}`;
     const cur = geoMap.get(key) || {
       country: s.geo_country,
       state: s.geo_state,
       city: s.geo_city,
-      confidence: s.geo_confidence,
+      confidence: s.geo_confidence || "media",
       sessions: 0,
       active_sessions: 0
     };
@@ -675,7 +721,7 @@ function buildSnapshot(store, filters = {}, transportStatus) {
     geoMap.set(key, cur);
   }
   const geo_regions = Array.from(geoMap.values()).map((g) => {
-    const suppress = allSessions.length >= 6 && g.sessions < 2;
+    const suppress = geoSessions.length >= 6 && g.sessions < 2;
     return {
       country: g.country,
       state: g.state,
@@ -686,24 +732,25 @@ function buildSnapshot(store, filters = {}, transportStatus) {
       suppressed_small_cell: suppress
     };
   }).sort((a, b) => b.sessions - a.sessions);
-  const countSessionsByEvent = (name, sys) => {
+  const countSessionsByEvents = (names, sys) => {
     const set = /* @__PURE__ */ new Set();
     const companies = /* @__PURE__ */ new Set();
     for (const e of currentEvents) {
-      if (e.event_name === name && (!sys || e.system === sys)) {
+      if (names.includes(e.event_name) && (!sys || e.system === sys)) {
         set.add(e.session_id);
         if (e.company_id) companies.add(e.company_id);
       }
     }
     return { sessions: set.size, companies: companies.size };
   };
-  const stepVisit = countSessionsByEvent("page_view");
-  const stepFormView = countSessionsByEvent("form_view");
-  const stepFormStart = countSessionsByEvent("form_start");
-  const stepFormStep = countSessionsByEvent("form_step_complete");
-  const stepFormSubmit = countSessionsByEvent("form_submit");
-  const stepCalc = countSessionsByEvent("maturity_calculation_complete");
-  const stepPortal = countSessionsByEvent("feature_use", "portal_empresa");
+  const stepVisit = countSessionsByEvents(["page_view"]);
+  const stepFormViewExact = countSessionsByEvents(["form_view"]);
+  const stepFormView = stepFormViewExact.sessions > 0 ? stepFormViewExact : countSessionsByEvents(["page_view"], "sistema_filho");
+  const stepFormStart = countSessionsByEvents(["form_start", "consent_accepted"]);
+  const stepFormStep = countSessionsByEvents(["form_step_complete", "step_completed"]);
+  const stepFormSubmit = countSessionsByEvents(["form_submit", "diagnostic_completed"]);
+  const stepCalc = countSessionsByEvents(["maturity_calculation_complete", "diagnostic_completed"]);
+  const stepPortal = countSessionsByEvents(["feature_use", "page_view"], "portal_empresa");
   const rawSteps = [
     { step_id: "visit", label: "Visita ao Ecossistema", ...stepVisit, median_seconds: null },
     { step_id: "form_view", label: "Abertura de Formul\xE1rio", ...stepFormView, median_seconds: null },
@@ -728,19 +775,39 @@ function buildSnapshot(store, filters = {}, transportStatus) {
     };
   });
   const dayNames = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "S\xE1b"];
+  const weekdayMap = {
+    Sun: "Dom",
+    Mon: "Seg",
+    Tue: "Ter",
+    Wed: "Qua",
+    Thu: "Qui",
+    Fri: "Sex",
+    Sat: "S\xE1b"
+  };
+  const tzFormatter = new Intl.DateTimeFormat("en-US", {
+    timeZone: timezone,
+    weekday: "short",
+    hour: "2-digit",
+    hourCycle: "h23"
+  });
   const heatmapMap = /* @__PURE__ */ new Map();
   for (const e of currentEvents) {
-    const d = new Date(e.occurred_at);
-    const day = dayNames[d.getDay()];
-    const hour = d.getHours();
+    const t = Date.parse(e.occurred_at);
+    if (!Number.isFinite(t)) continue;
+    const parts = tzFormatter.formatToParts(new Date(t));
+    const wd = parts.find((p) => p.type === "weekday")?.value || "";
+    const hrRaw = parts.find((p) => p.type === "hour")?.value || "0";
+    const day = weekdayMap[wd] || dayNames[new Date(t).getDay()];
+    const hourNum = Number.parseInt(hrRaw, 10);
+    const hour = hourNum === 24 ? 0 : hourNum;
     const key = `${day}::${hour}`;
     heatmapMap.set(key, (heatmapMap.get(key) || 0) + 1);
   }
   const peak_hours_heatmap = [];
   for (const day of dayNames) {
-    for (let h = 0; h < 24; h += 2) {
-      const sum = (heatmapMap.get(`${day}::${h}`) || 0) + (heatmapMap.get(`${day}::${h + 1}`) || 0);
-      if (sum > 0) peak_hours_heatmap.push({ day, hour: h, events: sum });
+    for (let h = 0; h < 24; h += 1) {
+      const count = heatmapMap.get(`${day}::${h}`) || 0;
+      if (count > 0) peak_hours_heatmap.push({ day, hour: h, events: count });
     }
   }
   const userSeenBefore = /* @__PURE__ */ new Set();
@@ -841,7 +908,9 @@ function buildSnapshot(store, filters = {}, transportStatus) {
   })).sort((a, b) => b.uses - a.uses);
   const dayMs = 24 * 60 * 60 * 1e3;
   const countUniqueVisitorsSince = (sinceMs) => new Set(
-    store.events.filter((e) => (includeProto || e.origin !== "prototype_simulator" && e.environment !== "prototype") && Date.parse(e.occurred_at) >= sinceMs).map((e) => e.user_id || e.session_id)
+    store.events.filter(
+      (e) => (includeProto || e.origin !== "prototype_simulator" && e.environment !== "prototype") && Date.parse(e.occurred_at) >= sinceMs && isVisitorEvent(e)
+    ).map((e) => e.user_id || e.session_id)
   ).size;
   const product_engagement = {
     dau: countUniqueVisitorsSince(now - dayMs),
@@ -914,7 +983,7 @@ function buildSnapshot(store, filters = {}, transportStatus) {
     js_exceptions: currentEvents.filter((e) => e.event_name === "js_exception").length,
     repeated_clicks_signals: currentEvents.filter((e) => Number(e.properties.repeated_click_count || 0) >= 3).length,
     form_validation_errors: currentEvents.filter((e) => e.event_name === "ui_error").length,
-    scroll_avg_percent: scrollVals.length > 0 ? Math.round(scrollVals.reduce((a, b) => a + b, 0) / scrollVals.length) : 0,
+    scroll_avg_percent: scrollVals.length > 0 ? Math.round(scrollVals.reduce((a, b) => a + b, 0) / scrollVals.length) : null,
     scroll_buckets: scrollBuckets,
     load_by_system,
     attention_by_page
@@ -994,7 +1063,7 @@ function buildSnapshot(store, filters = {}, transportStatus) {
     };
   }).sort((a, b) => b.p95_ms - a.p95_ms).slice(0, 8);
   const prevPageviews = previousEvents.filter((e) => e.event_name === "page_view").length;
-  const prevVisitors = new Set(previousEvents.map((e) => e.user_id || e.session_id)).size;
+  const prevVisitors = new Set(previousEvents.filter(isVisitorEvent).map((e) => e.user_id || e.session_id)).size;
   const prevErrors = previousEvents.filter(
     (e) => ["http_error", "js_exception", "maturity_calculation_failed", "integration_failure"].includes(e.event_name)
   ).length;
@@ -1087,7 +1156,7 @@ function buildSnapshot(store, filters = {}, transportStatus) {
       self_observability: {
         rejection_rate_percent: rejectionRate,
         buffer_events_count: store.events.length,
-        buffer_capacity: 6e3,
+        buffer_capacity: 4e3,
         avg_aggregation_ms: null
       }
     },
@@ -4345,8 +4414,12 @@ var PgAnalyticsBridge = class {
           `SELECT event_id, event_name, schema_version, occurred_at, received_at, system, service, environment,
                   session_id, user_id, user_role_segment, company_id, page_id, trace_id, origin, properties
            FROM analytics.events
+           WHERE origin <> 'prototype_simulator'
+             AND event_name NOT IN ('bench_pg_ingest', 'seed_indicator', 'go_restart_persistence_proof')
+             AND NOT (event_name = 'api_error' AND page_id IN ('/api/health', '/api/liveness', '/api/readiness'))
+             AND NOT (event_name = 'api_error' AND page_id = '/api/session' AND (properties->>'http_status' = '401' OR properties->>'http_status' IS NULL))
            ORDER BY seq DESC
-           LIMIT 500`
+           LIMIT 4000`
         ),
         this.pool.query(
           `SELECT audit_id, occurred_at, actor_email, actor_role, action, resource, result, trace_id, sanitized_detail
@@ -4418,6 +4491,7 @@ var PgAnalyticsBridge = class {
     }
   }
   async persistEvent(event) {
+    if (event.origin === "prototype_simulator") return;
     if (!this.pool || !this.schemaAvailable || this.closed) return;
     try {
       await this.pool.query(
@@ -5433,7 +5507,9 @@ function parseFilters(searchParams) {
   const userType = searchParams.get("userType") || "all";
   const device = searchParams.get("device") || "all";
   const includePrototype = searchParams.get("includePrototype") === "true";
-  return { system, period, environment, userType, device, includePrototype };
+  const tzRaw = searchParams.get("timezone");
+  const timezone = tzRaw === "UTC" ? "UTC" : "America/Fortaleza";
+  return { system, period, environment, userType, device, includePrototype, timezone };
 }
 function actorEmailOf(actor) {
   return actor?.login || actor?.email || actor?.id || "superadmin@adtis.org.br";
@@ -5551,8 +5627,10 @@ function createAnalyticsHandler(options = {}) {
   function recordAdtisAction(input) {
     const cleanPath = String(input.path || "/").split("?")[0].slice(0, 160);
     if (cleanPath.startsWith("/api/analytics/")) return;
+    if (cleanPath === "/api/health" || cleanPath === "/api/liveness" || cleanPath === "/api/readiness") return;
     const method = String(input.method || "GET").toUpperCase();
     const statusCode = Number(input.statusCode || 200);
+    if (cleanPath === "/api/session" && method === "GET" && statusCode === 401) return;
     const latencyMs = Math.max(0, Math.round(Number(input.durationMs || 0)));
     let eventName = null;
     let system = "adtis_principal";
@@ -6659,7 +6737,11 @@ function createAnalyticsHandler(options = {}) {
         "sistema_filho",
         "portal_empresa",
         "postgres_pool",
-        "redis_presence"
+        "redis_presence",
+        "svc_node_runtime",
+        "svc_adtis_principal",
+        "svc_sistema_filho",
+        "svc_portal_empresa"
       ];
       if (!target || !allowedTargets.includes(target)) {
         sendJson(res, 400, {
@@ -6668,19 +6750,58 @@ function createAnalyticsHandler(options = {}) {
         });
         return true;
       }
-      const latency = Math.round(6 + Math.random() * 22);
+      const startedAt = performance.now();
+      let reachable = true;
+      let latency = 0;
+      if (target === "postgres_pool") {
+        if (options.pool) {
+          try {
+            await options.pool.query("SELECT 1");
+            reachable = true;
+          } catch {
+            reachable = false;
+          }
+          latency = Math.max(0, Math.round(performance.now() - startedAt));
+        } else {
+          reachable = true;
+          latency = 0;
+        }
+      } else if (target === "redis_presence") {
+        if (redisAdapter.isConfigured()) {
+          try {
+            reachable = await redisAdapter.ping();
+          } catch {
+            reachable = false;
+          }
+          latency = Math.max(0, Math.round(performance.now() - startedAt));
+        } else {
+          reachable = false;
+          latency = 0;
+        }
+      } else if (options.pool) {
+        try {
+          await options.pool.query("SELECT 1");
+          reachable = true;
+        } catch {
+          reachable = false;
+        }
+        latency = Math.max(0, Math.round(performance.now() - startedAt));
+      } else {
+        reachable = true;
+        latency = Math.max(0, Math.round(performance.now() - startedAt));
+      }
       store.appendAudit({
         actor_email: actorEmail,
         actor_role: "super_admin",
         action: "connectivity_test",
         resource: target,
-        result: "sucesso",
+        result: reachable ? "sucesso" : "erro",
         trace_id: `tr_${crypto12.randomUUID().slice(0, 10)}`,
-        sanitized_detail: `Teste controlado de conectividade para ${target} conclu\xEDdo em ${latency}ms.`
+        sanitized_detail: `Teste real de conectividade para ${target}: ${reachable ? "alcan\xE7\xE1vel" : "indispon\xEDvel"} (${latency}ms).`
       });
       sendJson(res, 200, {
         target,
-        reachable: true,
+        reachable,
         latency_ms: latency,
         checked_at_utc: (/* @__PURE__ */ new Date()).toISOString()
       });

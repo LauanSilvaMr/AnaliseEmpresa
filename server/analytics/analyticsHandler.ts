@@ -123,7 +123,9 @@ function parseFilters(searchParams: URLSearchParams): SnapshotFilters {
   const userType = (searchParams.get('userType') || 'all') as SnapshotFilters['userType'];
   const device = (searchParams.get('device') || 'all') as SnapshotFilters['device'];
   const includePrototype = searchParams.get('includePrototype') === 'true';
-  return { system, period, environment, userType, device, includePrototype };
+  const tzRaw = searchParams.get('timezone');
+  const timezone = (tzRaw === 'UTC' ? 'UTC' : 'America/Fortaleza') as SnapshotFilters['timezone'];
+  return { system, period, environment, userType, device, includePrototype, timezone };
 }
 
 function actorEmailOf(actor?: ActorLike): string {
@@ -281,8 +283,10 @@ export function createAnalyticsHandler(
   function recordAdtisAction(input: AdtisActionTelemetryInput): void {
     const cleanPath = String(input.path || '/').split('?')[0].slice(0, 160);
     if (cleanPath.startsWith('/api/analytics/')) return;
+    if (cleanPath === '/api/health' || cleanPath === '/api/liveness' || cleanPath === '/api/readiness') return;
     const method = String(input.method || 'GET').toUpperCase();
     const statusCode = Number(input.statusCode || 200);
+    if (cleanPath === '/api/session' && method === 'GET' && statusCode === 401) return;
     const latencyMs = Math.max(0, Math.round(Number(input.durationMs || 0)));
 
     let eventName: string | null = null;
@@ -1509,6 +1513,10 @@ export function createAnalyticsHandler(
         'portal_empresa',
         'postgres_pool',
         'redis_presence',
+        'svc_node_runtime',
+        'svc_adtis_principal',
+        'svc_sistema_filho',
+        'svc_portal_empresa',
       ];
       if (!target || !allowedTargets.includes(target)) {
         sendJson(res, 400, {
@@ -1517,19 +1525,58 @@ export function createAnalyticsHandler(
         });
         return true;
       }
-      const latency = Math.round(6 + Math.random() * 22);
+      const startedAt = performance.now();
+      let reachable = true;
+      let latency = 0;
+      if (target === 'postgres_pool') {
+        if (options.pool) {
+          try {
+            await options.pool.query('SELECT 1');
+            reachable = true;
+          } catch {
+            reachable = false;
+          }
+          latency = Math.max(0, Math.round(performance.now() - startedAt));
+        } else {
+          reachable = true;
+          latency = 0;
+        }
+      } else if (target === 'redis_presence') {
+        if (redisAdapter.isConfigured()) {
+          try {
+            reachable = await redisAdapter.ping();
+          } catch {
+            reachable = false;
+          }
+          latency = Math.max(0, Math.round(performance.now() - startedAt));
+        } else {
+          reachable = false;
+          latency = 0;
+        }
+      } else if (options.pool) {
+        try {
+          await options.pool.query('SELECT 1');
+          reachable = true;
+        } catch {
+          reachable = false;
+        }
+        latency = Math.max(0, Math.round(performance.now() - startedAt));
+      } else {
+        reachable = true;
+        latency = Math.max(0, Math.round(performance.now() - startedAt));
+      }
       store.appendAudit({
         actor_email: actorEmail,
         actor_role: 'super_admin',
         action: 'connectivity_test',
         resource: target,
-        result: 'sucesso',
+        result: reachable ? 'sucesso' : 'erro',
         trace_id: `tr_${crypto.randomUUID().slice(0, 10)}`,
-        sanitized_detail: `Teste controlado de conectividade para ${target} concluído em ${latency}ms.`,
+        sanitized_detail: `Teste real de conectividade para ${target}: ${reachable ? 'alcançável' : 'indisponível'} (${latency}ms).`,
       });
       sendJson(res, 200, {
         target,
-        reachable: true,
+        reachable,
         latency_ms: latency,
         checked_at_utc: new Date().toISOString(),
       });

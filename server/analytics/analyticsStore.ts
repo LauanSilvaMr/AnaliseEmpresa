@@ -158,6 +158,7 @@ export class AnalyticsStore {
   public seenEventIds = new Set<string>();
   public sessions = new Map<string, ActiveSessionRecord>();
   public incidents = new Map<string, IncidentRecord>();
+  private incidentSessions = new Map<string, Set<string>>();
   public auditLogs: AuditLogRecord[] = [];
   public reports: ReportExportRecord[] = [];
   public scheduledReports: ScheduledReportRecord[] = [];
@@ -346,10 +347,34 @@ export class AnalyticsStore {
     return { accepted: true, event };
   }
 
+  private isServerSideEvent(event: AnalyticsEventEnvelope): boolean {
+    return (
+      event.service === 'adtis-core-api' ||
+      event.service === 'adtis-child-api' ||
+      event.session_id === 'adtis-http-api' ||
+      event.session_id.startsWith('actor_')
+    );
+  }
+
   private updateSessionFromEvent(event: AnalyticsEventEnvelope): void {
+    if (this.isServerSideEvent(event)) return;
+
     const existing = this.sessions.get(event.session_id);
     const props = event.properties;
     const eventTimeMs = Date.parse(event.occurred_at);
+
+    const validAcq = ['direto', 'busca_organica', 'referencia', 'utm_campanha', 'interno'].includes(
+      String(props.acquisition_source || ''),
+    )
+      ? (props.acquisition_source as ActiveSessionRecord['acquisition_source'])
+      : '';
+    const validDev = ['desktop', 'mobile', 'tablet'].includes(String(props.device_type || ''))
+      ? (props.device_type as ActiveSessionRecord['device_type'])
+      : '';
+    const validGeoConf = ['alta', 'media', 'baixa'].includes(String(props.geo_confidence || ''))
+      ? (props.geo_confidence as ActiveSessionRecord['geo_confidence'])
+      : '';
+    const strProp = (val: unknown) => (typeof val === 'string' ? val : '');
 
     if (!existing) {
       const session: ActiveSessionRecord = {
@@ -361,21 +386,21 @@ export class AnalyticsStore {
         previous_pages: [],
         started_at: event.occurred_at,
         last_activity_at: event.occurred_at,
-        duration_seconds: 12,
-        engagement_seconds: 10,
+        duration_seconds: 0,
+        engagement_seconds: 0,
         status: event.event_name === 'session_end' ? 'encerrada' : 'ativa',
         user_id: event.user_id,
         user_type: event.user_id ? 'autenticado' : 'anonimo',
-        acquisition_source: (props.acquisition_source as ActiveSessionRecord['acquisition_source']) || 'direto',
-        device_type: (props.device_type as ActiveSessionRecord['device_type']) || 'desktop',
-        os: String(props.os || 'Linux / Web'),
-        browser: String(props.browser || 'Chrome'),
-        browser_version: String(props.browser_version || '131'),
-        viewport: String(props.viewport || '1440x900'),
-        geo_country: String(props.geo_country || 'Brasil'),
-        geo_state: String(props.geo_state || 'CE'),
-        geo_city: String(props.geo_city || 'Fortaleza'),
-        geo_confidence: (props.geo_confidence as ActiveSessionRecord['geo_confidence']) || 'media',
+        acquisition_source: validAcq,
+        device_type: validDev,
+        os: strProp(props.os),
+        browser: strProp(props.browser),
+        browser_version: strProp(props.browser_version),
+        viewport: strProp(props.viewport),
+        geo_country: strProp(props.geo_country),
+        geo_state: strProp(props.geo_state),
+        geo_city: strProp(props.geo_city),
+        geo_confidence: validGeoConf,
         events_count: 1,
         timeline: [
           {
@@ -403,15 +428,33 @@ export class AnalyticsStore {
       existing.user_id = event.user_id;
       existing.user_type = 'autenticado';
     }
+    if (!existing.acquisition_source && validAcq) existing.acquisition_source = validAcq;
+    if (!existing.device_type && validDev) existing.device_type = validDev;
+    if (!existing.os && strProp(props.os)) existing.os = strProp(props.os);
+    if (!existing.browser && strProp(props.browser)) existing.browser = strProp(props.browser);
+    if (!existing.browser_version && strProp(props.browser_version)) existing.browser_version = strProp(props.browser_version);
+    if (!existing.viewport && strProp(props.viewport)) existing.viewport = strProp(props.viewport);
+    if (!existing.geo_country && strProp(props.geo_country)) existing.geo_country = strProp(props.geo_country);
+    if (!existing.geo_state && strProp(props.geo_state)) existing.geo_state = strProp(props.geo_state);
+    if (!existing.geo_city && strProp(props.geo_city)) existing.geo_city = strProp(props.geo_city);
+    if (!existing.geo_confidence && validGeoConf) existing.geo_confidence = validGeoConf;
 
-    existing.last_activity_at = event.occurred_at;
-    existing.duration_seconds = Math.max(
-      existing.duration_seconds,
-      Math.round((eventTimeMs - Date.parse(existing.started_at)) / 1000),
-    );
-    if (event.event_name !== 'session_heartbeat') {
-      existing.engagement_seconds += 8;
+    const startedMs = Date.parse(existing.started_at);
+    if (eventTimeMs < startedMs) {
+      existing.started_at = event.occurred_at;
     }
+    const prevLastMs = Date.parse(existing.last_activity_at);
+    if (eventTimeMs > prevLastMs) {
+      const deltaSec = Math.round((eventTimeMs - prevLastMs) / 1000);
+      if (deltaSec > 0 && deltaSec <= 90) {
+        existing.engagement_seconds += deltaSec;
+      }
+      existing.last_activity_at = event.occurred_at;
+    }
+    existing.duration_seconds = Math.max(
+      0,
+      Math.round((Date.parse(existing.last_activity_at) - Date.parse(existing.started_at)) / 1000),
+    );
     existing.status = event.event_name === 'session_end' ? 'encerrada' : 'ativa';
     existing.events_count += 1;
     existing.timeline.unshift({
@@ -427,6 +470,7 @@ export class AnalyticsStore {
   private updateIncidentsFromEvent(event: AnalyticsEventEnvelope): void {
     const isErrorEvent =
       event.event_name === 'http_error' ||
+      (event.event_name === 'api_error' && Number(event.properties.http_status) >= 500) ||
       event.event_name === 'js_exception' ||
       event.event_name === 'maturity_calculation_failed' ||
       event.event_name === 'integration_failure' ||
@@ -439,11 +483,18 @@ export class AnalyticsStore {
         `${event.system}:${event.event_name}:${event.page_id}`,
     );
 
+    let sessSet = this.incidentSessions.get(signature);
+    if (!sessSet) {
+      sessSet = new Set<string>();
+      this.incidentSessions.set(signature, sessSet);
+    }
+    sessSet.add(event.session_id);
+
     const existing = this.incidents.get(signature);
     if (existing) {
       existing.occurrences += 1;
       existing.last_seen_at = event.occurred_at;
-      existing.affected_sessions = Math.max(existing.affected_sessions, Math.ceil(existing.occurrences * 0.7));
+      existing.affected_sessions = sessSet.size;
       if (existing.status === 'resolvido') {
         existing.status = 'novo';
         existing.history.unshift({
@@ -457,7 +508,8 @@ export class AnalyticsStore {
     }
 
     const severity: IncidentRecord['severity'] =
-      event.event_name === 'http_error' && Number(event.properties.http_status) >= 500
+      (event.event_name === 'http_error' || event.event_name === 'api_error') &&
+      Number(event.properties.http_status) >= 500
         ? 'critical'
         : event.event_name === 'maturity_calculation_failed'
           ? 'high'
@@ -466,7 +518,7 @@ export class AnalyticsStore {
     const incident: IncidentRecord = {
       incident_id: `inc_${crypto.randomUUID().slice(0, 8)}`,
       title:
-        event.event_name === 'http_error'
+        event.event_name === 'http_error' || event.event_name === 'api_error'
           ? `Falha HTTP ${event.properties.http_status || 500} em ${event.properties.endpoint || event.page_id}`
           : event.event_name === 'js_exception'
             ? `Exceção JS em ${event.page_id}`
@@ -479,7 +531,7 @@ export class AnalyticsStore {
       first_seen_at: event.occurred_at,
       last_seen_at: event.occurred_at,
       occurrences: 1,
-      affected_sessions: 1,
+      affected_sessions: sessSet.size,
       trace_id: event.trace_id,
       origin: event.origin,
       history: [
@@ -542,6 +594,7 @@ export class AnalyticsStore {
     for (const [sig, inc] of this.incidents.entries()) {
       if (inc.origin === 'prototype_simulator') {
         this.incidents.delete(sig);
+        this.incidentSessions.delete(sig);
       }
     }
 

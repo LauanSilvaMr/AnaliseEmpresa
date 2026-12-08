@@ -252,3 +252,161 @@ test("analyticsHandler ingere eventos, gera protótipo, salva visões, valida op
   assert.equal(clearRes.statusCode, 200);
   assert.equal(analytics.store.events.length, 1);
 });
+
+test("analytics usa horário real por hora no fuso escolhido, ISO timeseries e não fabrica geo/dispositivo/duração", async () => {
+  const analytics = createAnalyticsHandler();
+  const actor = { id: "sa-real", login: "superadmin@adtis.org.br", role: "ADMIN", mfaAuthenticated: true };
+  const targetAt = new Date(Date.now() - 2 * 60 * 60 * 1000);
+  const partsFortaleza = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Fortaleza",
+    weekday: "short",
+    hour: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(targetAt);
+  const partsUtc = new Intl.DateTimeFormat("en-US", {
+    timeZone: "UTC",
+    weekday: "short",
+    hour: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(targetAt);
+  const wdMap = { Sun: "Dom", Mon: "Seg", Tue: "Ter", Wed: "Qua", Thu: "Qui", Fri: "Sex", Sat: "Sáb" };
+  const hrOf = (parts) => {
+    const h = Number.parseInt(parts.find((p) => p.type === "hour")?.value || "0", 10);
+    return h === 24 ? 0 : h;
+  };
+  const expDayBrt = wdMap[partsFortaleza.find((p) => p.type === "weekday")?.value || ""];
+  const expHrBrt = hrOf(partsFortaleza);
+  const expDayUtc = wdMap[partsUtc.find((p) => p.type === "weekday")?.value || ""];
+  const expHrUtc = hrOf(partsUtc);
+
+  await analytics.handlePublicEventIngestion(
+    makeReq({
+      method: "POST",
+      url: "/api/analytics/events",
+      body: {
+        event_id: "evt_real_only_1",
+        event_name: "page_view",
+        schema_version: "1.0",
+        occurred_at: targetAt.toISOString(),
+        system: "adtis_principal",
+        service: "adtis-shell-web",
+        environment: "production",
+        session_id: "sess_real_minimal",
+        page_id: "/visao",
+        trace_id: "tr_real_1",
+        origin: "real_telemetry",
+        properties: {},
+      },
+    }),
+    makeRes(),
+  );
+
+  // Server-side healthcheck & 401 session probe must be ignored, while server action does not create fake browser session
+  analytics.recordAdtisAction({ method: "GET", path: "/api/health", statusCode: 429, durationMs: 4, requestId: "req_h" });
+  analytics.recordAdtisAction({ method: "GET", path: "/api/session", statusCode: 401, durationMs: 3, requestId: "req_s" });
+  analytics.recordAdtisAction({
+    method: "POST",
+    path: "/api/disec/avaliacoes",
+    statusCode: 502,
+    durationMs: 25,
+    actorId: "usr-real",
+    requestId: "req_502_1",
+  });
+  analytics.recordAdtisAction({
+    method: "POST",
+    path: "/api/disec/avaliacoes",
+    statusCode: 502,
+    durationMs: 30,
+    actorId: "usr-real",
+    requestId: "req_502_2",
+  });
+
+  const brtRes = makeRes();
+  await analytics.handleProtectedAnalytics({
+    path: "/api/analytics/overview",
+    req: makeReq({ method: "GET", url: "/api/analytics/overview?system=all&period=24h&timezone=America/Fortaleza" }),
+    res: brtRes,
+    actor,
+  });
+  assert.equal(brtRes.statusCode, 200);
+  const brt = brtRes.json();
+
+  assert.equal(brt.counts.real_events, 3);
+  assert.deepEqual(brt.geo_regions, []);
+  assert.deepEqual(brt.devices, []);
+  assert.equal(brt.sessions.length, 1);
+  assert.equal(brt.sessions[0].session_id, "sess_real_minimal");
+  assert.equal(brt.sessions[0].duration_seconds, 0);
+  assert.equal(brt.sessions[0].engagement_seconds, 0);
+  assert.equal(brt.ux_vitals.scroll_avg_percent, null);
+  assert.ok(brt.timeseries.every((b) => Number.isFinite(Date.parse(b.bucket))), "timeseries buckets must be valid ISO timestamps");
+  const inc502 = brt.incidents.find((i) => i.signature.includes("/api/disec/avaliacoes"));
+  assert.ok(inc502);
+  assert.equal(inc502.occurrences, 2);
+  assert.equal(inc502.affected_sessions, 1, "two errors in one actor session affect 1 distinct session");
+
+  const pvOnlyRes = makeRes();
+  await analytics.handleProtectedAnalytics({
+    path: "/api/analytics/overview",
+    req: makeReq({ method: "GET", url: "/api/analytics/overview?system=adtis_principal&period=24h&environment=production&timezone=America/Fortaleza" }),
+    res: pvOnlyRes,
+    actor,
+  });
+  const pvBrt = pvOnlyRes.json();
+  assert.deepEqual(pvBrt.traffic_breakdown.peak_hours_heatmap, [{ day: expDayBrt, hour: expHrBrt, events: 1 }]);
+
+  const pvUtcRes = makeRes();
+  await analytics.handleProtectedAnalytics({
+    path: "/api/analytics/overview",
+    req: makeReq({ method: "GET", url: "/api/analytics/overview?system=adtis_principal&period=24h&environment=production&timezone=UTC" }),
+    res: pvUtcRes,
+    actor,
+  });
+  const pvUtc = pvUtcRes.json();
+  assert.deepEqual(pvUtc.traffic_breakdown.peak_hours_heatmap, [{ day: expDayUtc, hour: expHrUtc, events: 1 }]);
+
+  // Also test exact fixed timestamp UTC -> America/Fortaleza (UTC-3): 2026-12-07T20:30:00Z = Seg 17:30 BRT / Seg 20:30 UTC
+  const fixedRes = createAnalyticsHandler();
+  await fixedRes.handlePublicEventIngestion(
+    makeReq({
+      method: "POST",
+      url: "/api/analytics/events",
+      body: {
+        event_id: "evt_fixed_2030",
+        event_name: "page_view",
+        schema_version: "1.0",
+        occurred_at: "2026-12-07T20:30:00.000Z",
+        system: "adtis_principal",
+        service: "adtis-shell-web",
+        environment: "production",
+        session_id: "sess_fixed",
+        page_id: "/visao",
+        origin: "real_telemetry",
+        properties: {},
+      },
+    }),
+    makeRes(),
+  );
+  // Query 30d window so 2026-12-07 is included regardless of test clock
+  if (Date.now() - Date.parse("2026-12-07T20:30:00.000Z") < 29 * 24 * 3600 * 1000) {
+    const fBrt = makeRes();
+    await fixedRes.handleProtectedAnalytics({
+      path: "/api/analytics/overview",
+      req: makeReq({ method: "GET", url: "/api/analytics/overview?period=30d&timezone=America/Fortaleza" }),
+      res: fBrt,
+      actor,
+    });
+    assert.deepEqual(fBrt.json().traffic_breakdown.peak_hours_heatmap, [{ day: "Seg", hour: 17, events: 1 }]);
+
+    const fUtc = makeRes();
+    await fixedRes.handleProtectedAnalytics({
+      path: "/api/analytics/overview",
+      req: makeReq({ method: "GET", url: "/api/analytics/overview?period=30d&timezone=UTC" }),
+      res: fUtc,
+      actor,
+    });
+    assert.deepEqual(fUtc.json().traffic_breakdown.peak_hours_heatmap, [{ day: "Seg", hour: 20, events: 1 }]);
+  }
+  await fixedRes.close();
+  await analytics.close();
+});

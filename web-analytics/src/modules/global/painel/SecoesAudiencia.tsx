@@ -71,7 +71,7 @@ export function S02Trafego({ c }: { c: ContextoPainel }) {
           <GraficoLinhas rotulos={rotulos} series={[{ n: 'Eventos', c: '#14574b', v: ts.map((p) => p.events) }, { n: 'Pageviews', c: '#2f9b83', v: ts.map((p) => p.pageviews) }, { n: 'Erros', c: '#c64e50', v: ts.map((p) => p.errors) }]} altura={200} aria="Série temporal de eventos, pageviews e erros" />
           <Legenda itens={[['#14574b', 'Eventos'], ['#2f9b83', 'Pageviews'], ['#c64e50', 'Erros']]} />
         </Cartao>
-        <Cartao titulo="Mapa de calor: horários de pico" col={4}>
+        <Cartao titulo="Mapa de calor: horários de pico" sub={c.tz === 'UTC' ? 'UTC · hora a hora' : 'Fortaleza (UTC−3) · hora a hora'} col={4}>
           <MapaCalor celulas={tb?.peak_hours_heatmap ?? []} />
         </Cartao>
       </div>
@@ -183,8 +183,8 @@ export function S03Sessoes({ c }: { c: ContextoPainel }) {
             vazio={todas.length ? 'Nenhuma sessão corresponde aos filtros.' : 'Nenhuma sessão registrada neste período.'}
             colunas={[
               { titulo: 'Sessão / sistema', valor: (s) => <><button type="button" className="session-button" aria-pressed={s.session_id === atual?.session_id} onClick={() => setSel(s.session_id)}>{s.session_id.slice(0, 12)}…</button><small>{curtoSistema(s.system)}{s.origin === 'prototype_simulator' ? ' · protótipo' : ''}</small></> },
-              { titulo: 'Rota / dispositivo', valor: (s) => <><strong>{s.current_page}</strong><small>{DISPOSITIVO[s.device_type] ?? s.device_type}</small></> },
-              { titulo: 'Local aproximado', valor: (s) => <>{s.geo_city || '—'}<small>{s.geo_state} · confiança {s.geo_confidence}</small></> },
+              { titulo: 'Rota / dispositivo', valor: (s) => <><strong>{s.current_page}</strong><small>{s.device_type ? (DISPOSITIVO[s.device_type] ?? s.device_type) : '—'}</small></> },
+              { titulo: 'Local aproximado', valor: (s) => (s.geo_city || s.geo_state ? <>{s.geo_city || '—'}<small>{s.geo_state || '—'}{s.geo_confidence ? ` · confiança ${s.geo_confidence}` : ''}</small></> : <span className="muted">Não informada</span>) },
               { titulo: 'Entrada', valor: (s) => dataHora(s.started_at, tz) },
               { titulo: 'Última atividade', valor: (s) => dataHora(s.last_activity_at, tz) },
               { titulo: 'Duração', num: true, valor: (s) => <strong>{duracao(s.duration_seconds)}</strong> },
@@ -196,13 +196,13 @@ export function S03Sessoes({ c }: { c: ContextoPainel }) {
         <Cartao titulo="Detalhes da sessão" col={4} acoes={<span className="muted">Timeline</span>}>
           {atual ? (
             <>
-              <div className="detail-top"><div><strong>{atual.session_id.slice(0, 16)}…</strong><div className="muted">{nomeSistema(atual.system)} · {DISPOSITIVO[atual.device_type] ?? atual.device_type} · {atual.browser}</div></div>{marca(atual)}</div>
+              <div className="detail-top"><div><strong>{atual.session_id.slice(0, 16)}…</strong><div className="muted">{nomeSistema(atual.system)} · {atual.device_type ? (DISPOSITIVO[atual.device_type] ?? atual.device_type) : '—'} · {atual.browser || '—'}</div></div>{marca(atual)}</div>
               <div className="detail-grid">
                 <div><small>Entrada</small><b>{dataHora(atual.started_at, tz)}</b></div>
                 <div><small>Última atividade</small><b>{dataHora(atual.last_activity_at, tz)}</b></div>
                 <div><small>Tempo de atividade</small><b>{duracao(atual.duration_seconds)}</b></div>
                 <div><small>Engajamento</small><b>{duracao(atual.engagement_seconds)}</b></div>
-                <div><small>Origem</small><b>{atual.acquisition_source}</b></div>
+                <div><small>Origem</small><b>{atual.acquisition_source || '—'}</b></div>
                 <div><small>Eventos</small><b>{num(atual.events_count)}</b></div>
               </div>
               <div className="session-timeline">

@@ -19,13 +19,16 @@ class AdtisAnalyticsSDK {
 
   private cleanup: Array<() => void> = [];
 
-  public init(userId?: string): void {
+  public init(userId?: string, initialPage?: string): void {
     this.userId = userId;
+    if (initialPage) this.currentPage = initialPage;
     if (this.initialized) return;
     this.initialized = true;
     this.requests = new AbortController();
-    this.track('session_start', this.currentPage, { acquisition_source: 'direto' });
-    this.track('page_view', this.currentPage, {});
+    this.track('session_start', this.currentPage, { acquisition_source: this.detectAcquisitionSource() });
+    if (!initialPage) {
+      this.track('page_view', this.currentPage, {});
+    }
     this.heartbeatTimer = window.setInterval(() => this.track('session_heartbeat', this.currentPage, {}), 25000);
 
     // Only observed browser measurements enter real telemetry. Unsupported vitals
@@ -93,6 +96,7 @@ class AdtisAnalyticsSDK {
         device_type: this.detectDeviceType(),
         os: this.detectOS(),
         browser: this.detectBrowser(),
+        ...(this.detectBrowserVersion() ? { browser_version: this.detectBrowserVersion() } : {}),
         viewport: `${window.innerWidth}x${window.innerHeight}`,
         ...properties,
       },
@@ -135,6 +139,32 @@ class AdtisAnalyticsSDK {
     if (ua.includes('Chrome')) return 'Chrome';
     if (ua.includes('Safari')) return 'Safari';
     return 'Navegador';
+  }
+
+  private detectBrowserVersion(): string {
+    const ua = navigator.userAgent;
+    const match =
+      ua.match(/Firefox\/([\d.]+)/) ||
+      ua.match(/Edg\/([\d.]+)/) ||
+      ua.match(/Chrome\/([\d.]+)/) ||
+      ua.match(/Version\/([\d.]+).*Safari/);
+    return match ? match[1] : '';
+  }
+
+  private detectAcquisitionSource(): 'direto' | 'busca_organica' | 'referencia' | 'utm_campanha' | 'interno' {
+    try {
+      const qs = new URLSearchParams(window.location.search);
+      if (qs.get('utm_source') || qs.get('utm_campaign')) return 'utm_campanha';
+      if (document.referrer) {
+        const ref = new URL(document.referrer);
+        if (ref.origin === window.location.origin) return 'interno';
+        if (/google\.|bing\.|duckduckgo\.|yahoo\./i.test(ref.hostname)) return 'busca_organica';
+        return 'referencia';
+      }
+    } catch {
+      // Fallback direto
+    }
+    return 'direto';
   }
 }
 

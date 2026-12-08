@@ -178,7 +178,7 @@ export function S14Relatorios({ c }: { c: ContextoPainel }) {
   const gerar = async () => {
     setOcupado(true);
     try {
-      const r = await respostaAcao(await api('/api/analytics/reports', { method: 'POST', body: JSON.stringify({ scope: escopo, format: formato, filters: { includePrototype: snap.has_prototype_data } }) }));
+      const r = await respostaAcao(await api('/api/analytics/reports', { method: 'POST', body: JSON.stringify({ scope: escopo, format: formato, filters: { includePrototype: false } }) }));
       setMsg(r.ok ? `Relatório "${nomeEscopo(escopo)}" (${formato}) gerado e auditado.` : r.erro);
       if (r.ok) { c.atualizar(); if (formato === 'PDF') window.print(); }
     } finally { setOcupado(false); }
@@ -195,7 +195,7 @@ export function S14Relatorios({ c }: { c: ContextoPainel }) {
   };
   return (
     <Secao id="s14" numero="14" area="governance" titulo="Relatórios e agendamentos" descricao="Exportação auditada no servidor e programação automática." natureza={{ texto: 'Auditado' }} paineis={2}
-      stats={[{ rotulo: 'Relatórios gerados', valor: num(snap.reports?.length), nota: 'histórico recente' }, { rotulo: 'Agendamentos', valor: num(snap.scheduled_reports?.length), nota: `${(snap.scheduled_reports ?? []).filter((s) => s.active).length} ativos` }, { rotulo: 'Origem', valor: snap.has_prototype_data ? 'Mista' : 'Real', nota: snap.has_prototype_data ? 'inclui protótipo' : 'somente telemetria real' }]}>
+      stats={[{ rotulo: 'Relatórios gerados', valor: num(snap.reports?.length), nota: 'histórico recente' }, { rotulo: 'Agendamentos', valor: num(snap.scheduled_reports?.length), nota: `${(snap.scheduled_reports ?? []).filter((s) => s.active).length} ativos` }, { rotulo: 'Origem', valor: 'Real', nota: 'somente telemetria real' }]}>
       <Retorno msg={msg} />
       <div className="row">
         <Cartao titulo="Gerar relatório" col={6} tipo="table">

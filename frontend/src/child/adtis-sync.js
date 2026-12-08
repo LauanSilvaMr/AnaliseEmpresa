@@ -93,6 +93,45 @@
     chipTimer = setTimeout(() => chip.classList.remove('on'), 3500);
   }
 
+  function clientMeta() {
+    try {
+      const ua = navigator.userAgent || '';
+      const os = ua.includes('Win') ? 'Windows' : ua.includes('Mac') ? 'macOS' : ua.includes('Linux') ? 'Linux' : ua.includes('Android') ? 'Android' : (ua.includes('iPhone') || ua.includes('iPad')) ? 'iOS' : '';
+      let browser = '';
+      let bv = '';
+      let m;
+      if ((m = ua.match(/Firefox\/([\d.]+)/))) { browser = 'Firefox'; bv = m[1]; }
+      else if ((m = ua.match(/Edg\/([\d.]+)/))) { browser = 'Edge'; bv = m[1]; }
+      else if ((m = ua.match(/Chrome\/([\d.]+)/))) { browser = 'Chrome'; bv = m[1]; }
+      else if ((m = ua.match(/Version\/([\d.]+).*Safari/))) { browser = 'Safari'; bv = m[1]; }
+      else if (ua.includes('Safari')) { browser = 'Safari'; }
+      const w = window.innerWidth || 0;
+      const h = window.innerHeight || 0;
+      const device_type = w > 0 ? (w < 640 ? 'mobile' : w < 1024 ? 'tablet' : 'desktop') : '';
+      const viewport = w > 0 && h > 0 ? `${w}x${h}` : '';
+      let acquisition_source = 'direto';
+      if (utmProps.utm_source || utmProps.utm_campaign) acquisition_source = 'utm_campanha';
+      else if (document.referrer) {
+        try {
+          const ref = new URL(document.referrer);
+          if (ref.origin === window.location.origin) acquisition_source = 'interno';
+          else if (/google\.|bing\.|duckduckgo\.|yahoo\./i.test(ref.hostname)) acquisition_source = 'busca_organica';
+          else acquisition_source = 'referencia';
+        } catch { acquisition_source = 'referencia'; }
+      }
+      return {
+        ...(device_type ? { device_type } : {}),
+        ...(os ? { os } : {}),
+        ...(browser ? { browser } : {}),
+        ...(bv ? { browser_version: bv } : {}),
+        ...(viewport ? { viewport } : {}),
+        acquisition_source,
+      };
+    } catch {
+      return {};
+    }
+  }
+
   function sendAnalytics(eventName, etapa, props = {}) {
     try {
       fetch('/api/analytics/events', {
@@ -112,7 +151,7 @@
           page_id: '/diagnostico',
           trace_id: 'tr_' + uuid().slice(0, 10),
           origin: 'real_telemetry',
-          properties: { stage: etapa, ...utmProps, ...props },
+          properties: { stage: etapa, ...clientMeta(), ...utmProps, ...props },
         }),
       }).catch(() => {});
     } catch {
@@ -310,6 +349,12 @@
           organization: perfil().organizacao,
           sector: perfil().setor,
         });
+        if (completedStage === 5) {
+          sendAnalytics('form_submit', 5, { form_id: 'diagnostico_maturidade', step_number: 5 });
+          sendAnalytics('maturity_calculation_complete', 5, { form_id: 'diagnostico_maturidade', step_number: 5 });
+        } else {
+          sendAnalytics('form_step_complete', completedStage, { form_id: 'diagnostico_maturidade', step_number: completedStage });
+        }
       } else {
         // 422 traz o motivo (ex.: e-mail ou telefone obrigatório); mostra ao respondente em vez de um aviso genérico.
         const erro = res.status === 422 ? await res.json().catch(() => null) : null;
@@ -322,6 +367,7 @@
   }
 
   // Hooks no fluxo original sem modificar o visual do formulário
+  let renderedQuestionsKey = '';
   function applyConditionalQuestions() {
     if (!fullCatalogQuestions.length || typeof window.adtisRenderQuestions !== 'function') return;
     const p = perfil();
@@ -334,7 +380,10 @@
       const sectorOk = !sectors.length || (selSector && sectors.includes(selSector));
       return typeOk && sectorOk;
     });
-    if (filtered.length > 0) {
+    // Redesenhar apaga as respostas marcadas: só redesenha quando o conjunto de perguntas muda.
+    const key = filtered.map((q) => q.id ?? q.prompt).join('|');
+    if (filtered.length > 0 && key !== renderedQuestionsKey) {
+      renderedQuestionsKey = key;
       window.adtisRenderQuestions(filtered);
     }
   }
@@ -375,6 +424,7 @@
         }
         saveLocalDraft();
         sendAnalytics('consent_accepted', 1);
+        sendAnalytics('form_start', 1, { form_id: 'diagnostico_maturidade', step_number: 1 });
       } else {
         storage.remove(DRAFT_KEY);
         storage.remove(CONSENT_KEY);
@@ -401,6 +451,10 @@
       }
     }, 45000);
   }
+  window.addEventListener('pagehide', () => {
+    const curStage = window.step === 4 && window.cong ? 5 : Math.min(Number(window.step || 0), 3) + 1;
+    sendAnalytics('page_exit', curStage);
+  });
 
   async function loadDynamicQuestions() {
     try {
@@ -418,6 +472,7 @@
         const data = await qRes.json();
         if (Array.isArray(data?.items) && data.items.length > 0 && typeof window.adtisRenderQuestions === 'function') {
           fullCatalogQuestions = data.items;
+          renderedQuestionsKey = data.items.map((q) => q.id ?? q.prompt).join('|');
           window.adtisRenderQuestions(data.items);
         }
       }
@@ -426,6 +481,7 @@
     } finally {
       restoreLocalDraft();
       sendAnalytics('page_view', 1);
+      sendAnalytics('form_view', 1, { form_id: 'diagnostico_maturidade' });
     }
   }
 

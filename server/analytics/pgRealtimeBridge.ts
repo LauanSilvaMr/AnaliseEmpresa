@@ -120,8 +120,12 @@ export class PgAnalyticsBridge {
           `SELECT event_id, event_name, schema_version, occurred_at, received_at, system, service, environment,
                   session_id, user_id, user_role_segment, company_id, page_id, trace_id, origin, properties
            FROM analytics.events
+           WHERE origin <> 'prototype_simulator'
+             AND event_name NOT IN ('bench_pg_ingest', 'seed_indicator', 'go_restart_persistence_proof')
+             AND NOT (event_name = 'api_error' AND page_id IN ('/api/health', '/api/liveness', '/api/readiness'))
+             AND NOT (event_name = 'api_error' AND page_id = '/api/session' AND (properties->>'http_status' = '401' OR properties->>'http_status' IS NULL))
            ORDER BY seq DESC
-           LIMIT 500`,
+           LIMIT 4000`,
         ),
         this.pool.query(
           `SELECT audit_id, occurred_at, actor_email, actor_role, action, resource, result, trace_id, sanitized_detail
@@ -231,6 +235,7 @@ export class PgAnalyticsBridge {
   }
 
   public async persistEvent(event: AnalyticsEventEnvelope): Promise<void> {
+    if (event.origin === 'prototype_simulator') return;
     if (!this.pool || !this.schemaAvailable || this.closed) return;
     try {
       await this.pool.query(

@@ -51,8 +51,8 @@ export interface ActiveSessionRecord {
   status: 'ativa' | 'ociosa' | 'encerrada';
   user_id?: string;
   user_type: 'autenticado' | 'anonimo';
-  acquisition_source: 'direto' | 'busca_organica' | 'referencia' | 'utm_campanha' | 'interno';
-  device_type: 'desktop' | 'mobile' | 'tablet';
+  acquisition_source: 'direto' | 'busca_organica' | 'referencia' | 'utm_campanha' | 'interno' | '';
+  device_type: 'desktop' | 'mobile' | 'tablet' | '';
   os: string;
   browser: string;
   browser_version: string;
@@ -60,7 +60,7 @@ export interface ActiveSessionRecord {
   geo_country: string;
   geo_state: string;
   geo_city: string;
-  geo_confidence: 'alta' | 'media' | 'baixa';
+  geo_confidence: 'alta' | 'media' | 'baixa' | '';
   events_count: number;
   timeline: Array<{
     event_id: string;
@@ -335,7 +335,7 @@ export interface OverviewSnapshot {
     js_exceptions: number;
     repeated_clicks_signals: number;
     form_validation_errors: number;
-    scroll_avg_percent: number;
+    scroll_avg_percent: number | null;
     scroll_buckets: Array<{ range: string; events: number }>;
     load_by_system: Array<{ system: SystemId; avg_lcp_ms: number; avg_inp_ms: number }>;
     attention_by_page: Array<{

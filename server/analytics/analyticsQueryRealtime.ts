@@ -4,6 +4,7 @@ import type {
   PeriodOption,
   ServiceHealthRecord,
   SystemId,
+  TimezoneOption,
 } from '../../shared/analyticsTypes.ts';
 import { getPeriodWindowMs, type AnalyticsStore } from './analyticsStore.ts';
 import type { RealtimeTransportStatus } from './pgRealtimeBridge.ts';
@@ -15,6 +16,7 @@ export interface SnapshotFilters {
   userType?: 'all' | 'autenticado' | 'anonimo';
   device?: 'all' | 'desktop' | 'mobile' | 'tablet';
   includePrototype?: boolean;
+  timezone?: TimezoneOption;
 }
 
 function percentile(sorted: number[], p: number): number {
@@ -36,6 +38,8 @@ export function buildSnapshot(
   const windowStart = now - windowMs;
   const prevWindowStart = windowStart - windowMs;
   const includeProto = filters.includePrototype === true;
+  const timezone: TimezoneOption = filters.timezone === 'UTC' ? 'UTC' : 'America/Fortaleza';
+  const isVisitorEvent = (e: AnalyticsEventEnvelope) => Boolean(e.user_id) || e.session_id !== 'adtis-http-api';
 
   const matchesBase = (e: AnalyticsEventEnvelope) => {
     if (!includeProto && (e.origin === 'prototype_simulator' || e.environment === 'prototype')) return false;
@@ -67,10 +71,14 @@ export function buildSnapshot(
   });
 
   const activeSessions = allSessions.filter((s) => s.status === 'ativa');
-  const uniqueVisitorKeys = new Set(currentEvents.map((e) => e.user_id || e.session_id));
+  const uniqueVisitorKeys = new Set(currentEvents.filter(isVisitorEvent).map((e) => e.user_id || e.session_id));
   const pageviews = currentEvents.filter((e) => e.event_name === 'page_view').length;
-  const formsStarted = currentEvents.filter((e) => e.event_name === 'form_start').length;
-  const formsCompleted = currentEvents.filter((e) => e.event_name === 'form_submit').length;
+  const formsStarted = currentEvents.filter(
+    (e) => e.event_name === 'form_start' || e.event_name === 'consent_accepted',
+  ).length;
+  const formsCompleted = currentEvents.filter(
+    (e) => e.event_name === 'form_submit' || e.event_name === 'diagnostic_completed',
+  ).length;
   const criticalErrors = currentEvents.filter(
     (e) =>
       e.event_name === 'http_error' ||
@@ -105,10 +113,7 @@ export function buildSnapshot(
     });
 
     const date = new Date(end);
-    const label =
-      period === '15m' || period === '1h' || period === '24h'
-        ? date.toISOString().slice(11, 16)
-        : date.toISOString().slice(5, 10);
+    const label = date.toISOString();
 
     return {
       bucket: label,
@@ -129,7 +134,7 @@ export function buildSnapshot(
     { page_id: string; system: SystemId; views: number; visitors: Set<string>; exits: number; prevViews: number }
   >();
   for (const e of currentEvents) {
-    if (e.event_name !== 'page_view' && e.event_name !== 'session_end') continue;
+    if (e.event_name !== 'page_view' && e.event_name !== 'session_end' && e.event_name !== 'page_exit') continue;
     const key = `${e.system}::${e.page_id}`;
     const entry = pageMap.get(key) || {
       page_id: e.page_id,
@@ -142,7 +147,7 @@ export function buildSnapshot(
     if (e.event_name === 'page_view') {
       entry.views += 1;
       entry.visitors.add(e.user_id || e.session_id);
-    } else if (e.event_name === 'session_end') {
+    } else if (e.event_name === 'session_end' || e.event_name === 'page_exit') {
       entry.exits += 1;
     }
     pageMap.set(key, entry);
@@ -170,26 +175,28 @@ export function buildSnapshot(
       };
     });
 
-  // Acquisition
+  // Acquisition (only sessions with measured acquisition_source)
+  const acqSessions = allSessions.filter((s) => Boolean(s.acquisition_source));
   const acqCounts = new Map<string, number>();
-  for (const s of allSessions) {
+  for (const s of acqSessions) {
     acqCounts.set(s.acquisition_source, (acqCounts.get(s.acquisition_source) || 0) + 1);
   }
-  const totalSessCount = Math.max(1, allSessions.length);
+  const totalAcqCount = Math.max(1, acqSessions.length);
   const acquisition = Array.from(acqCounts.entries())
     .map(([source, sessions]) => ({
       source,
       sessions,
-      share_percent: Math.round((sessions / totalSessCount) * 1000) / 10,
+      share_percent: Math.round((sessions / totalAcqCount) * 1000) / 10,
     }))
     .sort((a, b) => b.sessions - a.sessions);
 
-  // Devices
+  // Devices (only sessions with measured device_type)
+  const devSessions = allSessions.filter((s) => Boolean(s.device_type));
   const devMap = new Map<
     string,
     { device: string; os: string; browser: string; browser_version: string; viewport: string; sessions: number }
   >();
-  for (const s of allSessions) {
+  for (const s of devSessions) {
     const key = `${s.device_type}|${s.os}|${s.browser}|${s.browser_version}|${s.viewport}`;
     const cur = devMap.get(key) || {
       device: s.device_type,
@@ -202,14 +209,16 @@ export function buildSnapshot(
     cur.sessions += 1;
     devMap.set(key, cur);
   }
+  const totalDevCount = Math.max(1, devSessions.length);
   const devices = Array.from(devMap.values())
     .map((d) => ({
       ...d,
-      share_percent: Math.round((d.sessions / totalSessCount) * 1000) / 10,
+      share_percent: Math.round((d.sessions / totalDevCount) * 1000) / 10,
     }))
     .sort((a, b) => b.sessions - a.sessions);
 
-  // Geo with small-cell privacy suppression when cell < 2 (only applied when >= 6 sessions total)
+  // Geo with small-cell privacy suppression when cell < 2 (only applied when >= 6 measured geo sessions)
+  const geoSessions = allSessions.filter((s) => Boolean(s.geo_country && s.geo_state));
   const geoMap = new Map<
     string,
     {
@@ -221,13 +230,13 @@ export function buildSnapshot(
       active_sessions: number;
     }
   >();
-  for (const s of allSessions) {
+  for (const s of geoSessions) {
     const key = `${s.geo_country}|${s.geo_state}|${s.geo_city}`;
     const cur = geoMap.get(key) || {
       country: s.geo_country,
       state: s.geo_state,
       city: s.geo_city,
-      confidence: s.geo_confidence,
+      confidence: (s.geo_confidence || 'media') as 'alta' | 'media' | 'baixa',
       sessions: 0,
       active_sessions: 0,
     };
@@ -237,7 +246,7 @@ export function buildSnapshot(
   }
   const geo_regions = Array.from(geoMap.values())
     .map((g) => {
-      const suppress = allSessions.length >= 6 && g.sessions < 2;
+      const suppress = geoSessions.length >= 6 && g.sessions < 2;
       return {
         country: g.country,
         state: g.state,
@@ -251,11 +260,11 @@ export function buildSnapshot(
     .sort((a, b) => b.sessions - a.sessions);
 
   // Funnel Steps (ADTIS Jornada Completa)
-  const countSessionsByEvent = (name: string, sys?: SystemId) => {
+  const countSessionsByEvents = (names: string[], sys?: SystemId) => {
     const set = new Set<string>();
     const companies = new Set<string>();
     for (const e of currentEvents) {
-      if (e.event_name === name && (!sys || e.system === sys)) {
+      if (names.includes(e.event_name) && (!sys || e.system === sys)) {
         set.add(e.session_id);
         if (e.company_id) companies.add(e.company_id);
       }
@@ -263,13 +272,14 @@ export function buildSnapshot(
     return { sessions: set.size, companies: companies.size };
   };
 
-  const stepVisit = countSessionsByEvent('page_view');
-  const stepFormView = countSessionsByEvent('form_view');
-  const stepFormStart = countSessionsByEvent('form_start');
-  const stepFormStep = countSessionsByEvent('form_step_complete');
-  const stepFormSubmit = countSessionsByEvent('form_submit');
-  const stepCalc = countSessionsByEvent('maturity_calculation_complete');
-  const stepPortal = countSessionsByEvent('feature_use', 'portal_empresa');
+  const stepVisit = countSessionsByEvents(['page_view']);
+  const stepFormViewExact = countSessionsByEvents(['form_view']);
+  const stepFormView = stepFormViewExact.sessions > 0 ? stepFormViewExact : countSessionsByEvents(['page_view'], 'sistema_filho');
+  const stepFormStart = countSessionsByEvents(['form_start', 'consent_accepted']);
+  const stepFormStep = countSessionsByEvents(['form_step_complete', 'step_completed']);
+  const stepFormSubmit = countSessionsByEvents(['form_submit', 'diagnostic_completed']);
+  const stepCalc = countSessionsByEvents(['maturity_calculation_complete', 'diagnostic_completed']);
+  const stepPortal = countSessionsByEvents(['feature_use', 'page_view'], 'portal_empresa');
 
   const rawSteps = [
     { step_id: 'visit', label: 'Visita ao Ecossistema', ...stepVisit, median_seconds: null },
@@ -296,21 +306,41 @@ export function buildSnapshot(
     };
   });
 
-  // Traffic Breakdown (new vs returning, auth vs anon, peak hours heatmap, entry & exit pages)
+  // Traffic Breakdown (new vs returning, auth vs anon, peak hours heatmap 1h in configured timezone, entry & exit pages)
   const dayNames = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  const weekdayMap: Record<string, string> = {
+    Sun: 'Dom',
+    Mon: 'Seg',
+    Tue: 'Ter',
+    Wed: 'Qua',
+    Thu: 'Qui',
+    Fri: 'Sex',
+    Sat: 'Sáb',
+  };
+  const tzFormatter = new Intl.DateTimeFormat('en-US', {
+    timeZone: timezone,
+    weekday: 'short',
+    hour: '2-digit',
+    hourCycle: 'h23',
+  });
   const heatmapMap = new Map<string, number>();
   for (const e of currentEvents) {
-    const d = new Date(e.occurred_at);
-    const day = dayNames[d.getDay()];
-    const hour = d.getHours();
+    const t = Date.parse(e.occurred_at);
+    if (!Number.isFinite(t)) continue;
+    const parts = tzFormatter.formatToParts(new Date(t));
+    const wd = parts.find((p) => p.type === 'weekday')?.value || '';
+    const hrRaw = parts.find((p) => p.type === 'hour')?.value || '0';
+    const day = weekdayMap[wd] || dayNames[new Date(t).getDay()];
+    const hourNum = Number.parseInt(hrRaw, 10);
+    const hour = hourNum === 24 ? 0 : hourNum;
     const key = `${day}::${hour}`;
     heatmapMap.set(key, (heatmapMap.get(key) || 0) + 1);
   }
   const peak_hours_heatmap: Array<{ day: string; hour: number; events: number }> = [];
   for (const day of dayNames) {
-    for (let h = 0; h < 24; h += 2) {
-      const sum = (heatmapMap.get(`${day}::${h}`) || 0) + (heatmapMap.get(`${day}::${h + 1}`) || 0);
-      if (sum > 0) peak_hours_heatmap.push({ day, hour: h, events: sum });
+    for (let h = 0; h < 24; h += 1) {
+      const count = heatmapMap.get(`${day}::${h}`) || 0;
+      if (count > 0) peak_hours_heatmap.push({ day, hour: h, events: count });
     }
   }
 
@@ -438,7 +468,12 @@ export function buildSnapshot(
   const countUniqueVisitorsSince = (sinceMs: number) =>
     new Set(
       store.events
-        .filter((e) => (includeProto || e.origin !== 'prototype_simulator' && e.environment !== 'prototype') && Date.parse(e.occurred_at) >= sinceMs)
+        .filter(
+          (e) =>
+            (includeProto || (e.origin !== 'prototype_simulator' && e.environment !== 'prototype')) &&
+            Date.parse(e.occurred_at) >= sinceMs &&
+            isVisitorEvent(e),
+        )
         .map((e) => e.user_id || e.session_id),
     ).size;
 
@@ -535,7 +570,7 @@ export function buildSnapshot(
     js_exceptions: currentEvents.filter((e) => e.event_name === 'js_exception').length,
     repeated_clicks_signals: currentEvents.filter((e) => Number(e.properties.repeated_click_count || 0) >= 3).length,
     form_validation_errors: currentEvents.filter((e) => e.event_name === 'ui_error').length,
-    scroll_avg_percent: scrollVals.length > 0 ? Math.round(scrollVals.reduce((a, b) => a + b, 0) / scrollVals.length) : 0,
+    scroll_avg_percent: scrollVals.length > 0 ? Math.round(scrollVals.reduce((a, b) => a + b, 0) / scrollVals.length) : null,
     scroll_buckets: scrollBuckets,
     load_by_system,
     attention_by_page,
@@ -623,7 +658,7 @@ export function buildSnapshot(
     .slice(0, 8);
 
   const prevPageviews = previousEvents.filter((e) => e.event_name === 'page_view').length;
-  const prevVisitors = new Set(previousEvents.map((e) => e.user_id || e.session_id)).size;
+  const prevVisitors = new Set(previousEvents.filter(isVisitorEvent).map((e) => e.user_id || e.session_id)).size;
   const prevErrors = previousEvents.filter((e) =>
     ['http_error', 'js_exception', 'maturity_calculation_failed', 'integration_failure'].includes(e.event_name),
   ).length;
@@ -727,7 +762,7 @@ export function buildSnapshot(
       self_observability: {
         rejection_rate_percent: rejectionRate,
         buffer_events_count: store.events.length,
-        buffer_capacity: 6000,
+        buffer_capacity: 4000,
         avg_aggregation_ms: null,
       },
     },

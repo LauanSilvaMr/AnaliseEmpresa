@@ -201,7 +201,7 @@ export function S11Logs({ c }: { c: ContextoPainel }) {
                 { titulo: 'Sistema', valor: (e) => curtoSistema(e.system) },
                 { titulo: 'Evento', valor: (e) => <span title={`trace ${e.trace_id}`}>{e.event_name}</span> },
                 { titulo: 'Rota', valor: (e) => e.page_id },
-                { titulo: 'Status', num: true, valor: (e) => String(e.properties?.status_code ?? e.properties?.status ?? '—') },
+                { titulo: 'Status', num: true, valor: (e) => String(e.properties?.http_status ?? e.properties?.status_code ?? e.properties?.status ?? '—') },
               ]}
             />
           )}

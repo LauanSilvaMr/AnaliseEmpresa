@@ -33,12 +33,11 @@ export default function GlobalAnalyticsPage({ session }: { session: any }) {
   // Global Filters
   const [systemFilter, setSystemFilter] = useState<SystemId | 'all'>('all');
   const [periodFilter, setPeriodFilter] = useState<PeriodOption>('24h');
-  const [environmentFilter, setEnvironmentFilter] = useState<'all' | 'production' | 'staging' | 'prototype'>('all');
+  const [environmentFilter, setEnvironmentFilter] = useState<'all' | 'production' | 'staging'>('all');
   const [userTypeFilter, setUserTypeFilter] = useState<'all' | 'autenticado' | 'anonimo'>('all');
   const [deviceFilter, setDeviceFilter] = useState<'all' | 'desktop' | 'mobile' | 'tablet'>('all');
   const [timezone, setTimezone] = useState<TimezoneOption>('America/Fortaleza');
   const [comparePrevious, setComparePrevious] = useState(false);
-  const [includePrototype, setIncludePrototype] = useState(false);
 
   // Realtime SSE + WebSocket state
   const [snapshot, setSnapshot] = useState<OverviewSnapshot | null>(null);
@@ -49,7 +48,6 @@ export default function GlobalAnalyticsPage({ session }: { session: any }) {
   const wsClientRef = useRef<RealtimeWsClientHandle | null>(null);
   const [lastUpdateAt, setLastUpdateAt] = useState<string | null>(null);
   const [isStale, setIsStale] = useState(false);
-  const [protoAutoStream, setProtoAutoStream] = useState(false);
 
   // Customization & Metadata
   const [widgets, setWidgets] = useState<DashboardWidgetConfig[]>(() => {
@@ -76,7 +74,7 @@ export default function GlobalAnalyticsPage({ session }: { session: any }) {
 
 
   useEffect(() => {
-    adtisAnalytics.init(session?.login || session?.actor?.id);
+    adtisAnalytics.init(session?.login || session?.actor?.id, '/web-analytics');
     adtisAnalytics.trackPage('/web-analytics', 'global_analytics');
     return () => adtisAnalytics.dispose();
   }, [session]);
@@ -115,7 +113,7 @@ export default function GlobalAnalyticsPage({ session }: { session: any }) {
     snapshotRequest.current = controller;
     const params = new URLSearchParams({
       system: systemFilter, period: periodFilter, environment: environmentFilter,
-      userType: userTypeFilter, device: deviceFilter, includePrototype: String(includePrototype),
+      userType: userTypeFilter, device: deviceFilter, includePrototype: 'false', timezone,
     });
     try {
       const res = await analyticsFetch(`/api/analytics/overview?${params}`, { signal: controller.signal });
@@ -134,7 +132,7 @@ export default function GlobalAnalyticsPage({ session }: { session: any }) {
     } catch (error: any) {
       if (!controller.signal.aborted && error.name !== 'AbortError') setRuntimeError(error.message);
     }
-  }, [analyticsFetch, systemFilter, periodFilter, environmentFilter, userTypeFilter, deviceFilter, includePrototype]);
+  }, [analyticsFetch, systemFilter, periodFilter, environmentFilter, userTypeFilter, deviceFilter, timezone]);
 
   // Manage Real SSE Connection
   useEffect(() => {
@@ -155,7 +153,8 @@ export default function GlobalAnalyticsPage({ session }: { session: any }) {
       environment: environmentFilter,
       userType: userTypeFilter,
       device: deviceFilter,
-      includePrototype: String(includePrototype),
+      includePrototype: 'false',
+      timezone,
       cursor: String(lastCursorRef.current),
     });
 
@@ -191,7 +190,7 @@ export default function GlobalAnalyticsPage({ session }: { session: any }) {
       es.close();
       eventSourceRef.current = null;
     };
-  }, [session, isPaused, systemFilter, periodFilter, environmentFilter, userTypeFilter, deviceFilter, includePrototype, fetchSnapshotOnce]);
+  }, [session, isPaused, systemFilter, periodFilter, environmentFilter, userTypeFilter, deviceFilter, timezone, fetchSnapshotOnce]);
 
   // Manage Real Bidirectional WebSocket Connection
   useEffect(() => {
@@ -234,29 +233,7 @@ export default function GlobalAnalyticsPage({ session }: { session: any }) {
     return () => window.clearInterval(timer);
   }, [session, isPaused, lastUpdateAt]);
 
-  // Continuous Prototype Traffic Pulse (when explicitly toggled by Super Admin)
-  useEffect(() => {
-    if (!protoAutoStream) return;
-    const timer = window.setInterval(() => {
-      analyticsFetch('/api/analytics/prototype/pulse', { method: 'POST' }).then(response => {
-        if (!response.ok) { setProtoAutoStream(false); setRuntimeError('Não foi possível gerar o pulso demonstrativo.'); }
-      }).catch(error => { if (error.name !== 'AbortError') setRuntimeError('Falha de rede no pulso demonstrativo.'); });
-    }, 3000);
-    return () => window.clearInterval(timer);
-  }, [session, protoAutoStream]);
-
-  const handleSeedPrototype = async () => {
-    try {
-      const response = await analyticsFetch('/api/analytics/prototype/seed', { method: 'POST' });
-      if (!response.ok) throw new Error('Não foi possível gerar os dados demonstrativos.');
-      setIncludePrototype(true);
-      await fetchSnapshotOnce();
-    } catch (error: any) { if (error.name !== 'AbortError') setRuntimeError(error.message); }
-  };
-
   const handleClearPrototype = async () => {
-    
-    setProtoAutoStream(false);
     try {
       const response = await analyticsFetch('/api/analytics/prototype', { method: 'DELETE' });
       if (!response.ok) throw new Error('Não foi possível limpar os dados demonstrativos.');
@@ -326,13 +303,6 @@ export default function GlobalAnalyticsPage({ session }: { session: any }) {
     aoPausar={() => setIsPaused(!isPaused)}
     erro={runtimeError}
     widgets={widgets}
-    prototipo={{
-      incluir: includePrototype,
-      aoIncluir: setIncludePrototype,
-      stream: protoAutoStream,
-      aoStream: () => setProtoAutoStream(!protoAutoStream),
-      aoGerar: () => { void handleSeedPrototype(); },
-      aoLimpar: () => { void handleClearPrototype(); },
-    }}
+    aoLimparPrototipo={() => { void handleClearPrototype(); }}
   />;
 }

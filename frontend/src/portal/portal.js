@@ -69,7 +69,35 @@ export function fieldGrantRequest({session,member,profile,fields,write,parentId,
 }
 if(typeof document!=='undefined'){
  const $=id=>document.getElementById(id),content=$('content'),status=$('status');
- let session=null,portal=null,profile=null,sessionSlot=null,tab='overview',busy=false,poll=null,epoch=0,authorityEpoch=0,documentTrail=[null],documentQuery='',documentState='all',notificationTrail=[null],leaving=false;
+ let session=null,portal=null,profile=null,sessionSlot=null,tab='overview',busy=false,poll=null,epoch=0,authorityEpoch=0,documentTrail=[null],documentQuery='',documentState='all',notificationTrail=[null],leaving=false,portalTelemetryStarted=false,portalHb=null;
+ const portalSid=(()=>{try{let s=sessionStorage.getItem('adtis_portal_sid_v1');if(!s){s='psess_'+crypto.randomUUID().slice(0,12);sessionStorage.setItem('adtis_portal_sid_v1',s);}return s;}catch{return 'psess_'+crypto.randomUUID().slice(0,12);}})();
+ function portalClientMeta(){
+  try{
+   const ua=navigator.userAgent||'';
+   const os=ua.includes('Win')?'Windows':ua.includes('Mac')?'macOS':ua.includes('Linux')?'Linux':ua.includes('Android')?'Android':(ua.includes('iPhone')||ua.includes('iPad'))?'iOS':'';
+   let browser='',bv='',m;
+   if((m=ua.match(/Firefox\/([\d.]+)/))){browser='Firefox';bv=m[1];}
+   else if((m=ua.match(/Edg\/([\d.]+)/))){browser='Edge';bv=m[1];}
+   else if((m=ua.match(/Chrome\/([\d.]+)/))){browser='Chrome';bv=m[1];}
+   else if((m=ua.match(/Version\/([\d.]+).*Safari/))){browser='Safari';bv=m[1];}
+   else if(ua.includes('Safari')){browser='Safari';}
+   const w=window.innerWidth||0,h=window.innerHeight||0;
+   const device_type=w>0?(w<640?'mobile':w<1024?'tablet':'desktop'):'';
+   const viewport=w>0&&h>0?`${w}x${h}`:'';
+   let acquisition_source='direto';
+   const qs=new URLSearchParams(location.search);
+   if(qs.get('utm_source')||qs.get('utm_campaign'))acquisition_source='utm_campanha';
+   else if(document.referrer){
+    try{const ref=new URL(document.referrer);acquisition_source=ref.origin===location.origin?'interno':/google\.|bing\.|duckduckgo\.|yahoo\./i.test(ref.hostname)?'busca_organica':'referencia';}catch{acquisition_source='referencia';}
+   }
+   return {...(device_type?{device_type}:{}),...(os?{os}:{}),...(browser?{browser}:{}),...(bv?{browser_version:bv}:{}),...(viewport?{viewport}:{}),acquisition_source};
+  }catch{return {};}
+ }
+ function sendPortalTelemetry(eventName,pageId,props={}){
+  try{
+   fetch('/api/analytics/events',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},keepalive:true,body:JSON.stringify({event_id:'evt_'+crypto.randomUUID(),event_name:eventName,schema_version:'1.0',occurred_at:new Date().toISOString(),system:'portal_empresa',service:'adtis-portal-web',environment:'production',session_id:portalSid,...(session?.actor?.id?{user_id:String(session.actor.id)}:{}),...(id()?{company_id:String(id())}:{}),page_id:pageId,trace_id:'tr_'+crypto.randomUUID().slice(0,10),origin:'real_telemetry',properties:{...portalClientMeta(),...props}})}).catch(()=>{});
+  }catch{}
+ }
  const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=String(text??'');if(cls)n.className=cls;return n;};
  function setBusy(value){busy=value;for(const control of document.querySelectorAll('nav button,#reload,#logout,#contexts button'))control.disabled=value;}
  const notice=(text,error=false)=>{status.textContent=text||'';status.dataset.error=String(error);};
@@ -274,7 +302,15 @@ if(typeof document!=='undefined'){
   document.querySelector('[data-tab=members]').hidden=!can('enterprise.collaborator.manage');if(tab==='members'&&!can('enterprise.collaborator.manage'))tab='overview';
   if(portal.company?.id!==id()){portal=null;throw Error('Contexto empresarial inconsistente.');}
   $('company').textContent=portal.company.name||'Minha empresa';
-  await render();if(!leaving&&session===current&&slot===accountSlot())document.body.dataset.portalState='ready';
+  await render();if(!leaving&&session===current&&slot===accountSlot()){
+   document.body.dataset.portalState='ready';
+   if(!portalTelemetryStarted){
+    portalTelemetryStarted=true;
+    sendPortalTelemetry('session_start','/portal/'+tab);
+    sendPortalTelemetry('page_view','/portal/'+tab,{feature:'portal_'+tab});
+    portalHb=window.setInterval(()=>{if(document.visibilityState==='visible'&&portal&&!leaving)sendPortalTelemetry('session_heartbeat','/portal/'+tab);},45000);
+   }
+  }
   }catch(error){if(!leaving&&generation===epoch&&slot===accountSlot())throw error;}
  }
  function showSessionError(error){if(leaving)return;document.body.dataset.portalState='error';notice(error.message,true);}
@@ -293,13 +329,13 @@ if(typeof document!=='undefined'){
  function sessionEvent(event){
   revalidate(event.type==='adtis:session-restored').then(()=>{if(typeof event.detail?.resolve==='function')event.detail.resolve();},error=>{showSessionError(error);if(typeof event.detail?.reject==='function')event.detail.reject(error);});
  }
- for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>{if(!portal||busy)return;if(tab!==b.dataset.tab)notificationTrail=[null];tab=b.dataset.tab;notice('');render();};
+ for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>{if(!portal||busy)return;if(tab!==b.dataset.tab){notificationTrail=[null];tab=b.dataset.tab;sendPortalTelemetry('feature_use','/portal/'+tab,{feature:'portal_'+tab});sendPortalTelemetry('page_view','/portal/'+tab);}else{tab=b.dataset.tab;}notice('');render();};
  $('reload').onclick=async()=>{if(busy)return;setBusy(true);try{await load();notice('Dados atualizados.');}catch(e){document.body.dataset.portalState='error';notice(e.message,true);if(e.status===401)location.replace('/');}finally{setBusy(false);}};
  $('logout').onclick=async()=>{if(busy)return;setBusy(true);try{await api('/api/auth/logout',{});location.replace('/');}catch(e){notice(e.message,true);}finally{setBusy(false);}};
  window.addEventListener('adtis:session-restored',sessionEvent);
  window.addEventListener('adtis:authorization-changed',sessionEvent);
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')revalidate().catch(showSessionError);});
- window.addEventListener('pagehide',()=>{clearPrivate();document.body.dataset.portalState='loading';});
+ window.addEventListener('pagehide',()=>{if(portalHb!==null){window.clearInterval(portalHb);portalHb=null;}if(portalTelemetryStarted)sendPortalTelemetry('page_exit','/portal/'+tab);clearPrivate();document.body.dataset.portalState='loading';});
  window.addEventListener('pageshow',event=>{if(event.persisted){leaving=false;load().catch(showSessionError);}});
  load().catch(showSessionError);
 }

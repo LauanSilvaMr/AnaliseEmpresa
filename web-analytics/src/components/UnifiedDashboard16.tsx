@@ -646,7 +646,7 @@ export function UnifiedDashboard16({
 
   const lcpScore = snapshot.ux_vitals.lcp_ms !== null ? Math.max(0, Math.min(100, Math.round(100 - (snapshot.ux_vitals.lcp_ms / 4000) * 100))) : 0;
   const inpScore = snapshot.ux_vitals.inp_ms !== null ? Math.max(0, Math.min(100, Math.round(100 - (snapshot.ux_vitals.inp_ms / 400) * 100))) : 0;
-  const scrollScore = Math.max(0, Math.min(100, Math.round(snapshot.ux_vitals.scroll_avg_percent)));
+  const scrollScore = snapshot.ux_vitals.scroll_avg_percent !== null ? Math.max(0, Math.min(100, Math.round(snapshot.ux_vitals.scroll_avg_percent))) : 0;
   const vitalsGaugeOption: EChartsOption = {
     tooltip: { trigger: 'item' },
     series: [

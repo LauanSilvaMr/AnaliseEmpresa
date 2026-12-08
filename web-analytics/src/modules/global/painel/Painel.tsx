@@ -13,7 +13,7 @@ import { S05Produto, S06Jornadas, S07Experiencia } from './SecoesProduto';
 import { S08Apis, S09Infra, S10Incidentes, S11Logs } from './SecoesConfiabilidade';
 import { S12Seguranca, S13Operacoes, S14Relatorios, S15Personalizacao, S16Inteligencia, SAArquitetura } from './SecoesGovernanca';
 
-export type FiltroAmbiente = 'all' | 'production' | 'staging' | 'prototype';
+export type FiltroAmbiente = 'all' | 'production' | 'staging';
 export type FiltroUsuario = 'all' | 'autenticado' | 'anonimo';
 export type FiltroDispositivo = 'all' | 'desktop' | 'mobile' | 'tablet';
 
@@ -40,14 +40,7 @@ export interface PainelProps {
   aoPausar: () => void;
   erro: string;
   widgets: DashboardWidgetConfig[];
-  prototipo: {
-    incluir: boolean;
-    aoIncluir: (v: boolean) => void;
-    stream: boolean;
-    aoStream: () => void;
-    aoGerar: () => void;
-    aoLimpar: () => void;
-  };
+  aoLimparPrototipo?: () => void;
 }
 
 interface DefSecao {
@@ -100,7 +93,7 @@ function variacao(p: number | null | undefined, sufixo: string) {
 }
 
 export function Painel(props: PainelProps) {
-  const { ctx, filtros, aoFiltrar, sse, ws, ultimaAtualizacao, obsoleto, pausado, aoPausar, erro, widgets, prototipo } = props;
+  const { ctx, filtros, aoFiltrar, sse, ws, ultimaAtualizacao, obsoleto, pausado, aoPausar, erro, widgets, aoLimparPrototipo } = props;
   const snap = ctx?.snap ?? null;
   const [area, setArea] = useState<Area | 'all'>('all');
   const [busca, setBusca] = useState('');
@@ -162,8 +155,6 @@ export function Painel(props: PainelProps) {
   return (
     <main data-dashboard="analytics" className="wa5">
       <header className="toolbar">
-        <div className="brand">ADTIS<span style={{ fontSize: 12, letterSpacing: 0 }}> V4</span></div>
-        <b>Web Analytics</b>
         <span className={`live${tomSse}`} role="status"><i aria-hidden="true" />{rotuloSse}</span>
         <div className="end" />
         <div className="wa-clock">
@@ -192,7 +183,6 @@ export function Painel(props: PainelProps) {
           <option value="all">Todos ambientes</option>
           <option value="production">Produção</option>
           <option value="staging">Homologação</option>
-          <option value="prototype">Protótipo</option>
         </select>
         <select aria-label="Filtrar tipo de usuário" value={filtros.usuario} onChange={(e) => aoFiltrar('usuario', e.target.value as FiltroUsuario)}>
           <option value="all">Todos usuários</option>
@@ -218,8 +208,7 @@ export function Painel(props: PainelProps) {
 
       <div className="shell">
         {erro && <p role="alert" className="alerta-topo">{erro}</p>}
-        {prototipo.incluir && <div role="status" className="aviso-topo">Modo demonstrativo: os dados de protótipo incluídos não representam a operação real.</div>}
-        {!prototipo.incluir && snap?.counts?.real_events === 0 && <div role="status" className="aviso-topo neutro">Nenhum dado real capturado neste ambiente. Métricas sem observação aparecem como indisponíveis.</div>}
+        {snap?.counts?.real_events === 0 && <div role="status" className="aviso-topo neutro">Nenhum dado real capturado neste ambiente. Métricas sem observação aparecem como indisponíveis.</div>}
 
         <section className="hero">
           <div>
@@ -229,7 +218,7 @@ export function Painel(props: PainelProps) {
             <div className="chips">
               <span>{snap ? `${snap.system_summary?.length ?? 0} sistemas com dados` : '4 sistemas monitorados'}</span>
               <span>16 seções</span>
-              <span>{snap ? (snap.has_prototype_data && prototipo.incluir ? 'Inclui protótipo' : 'Dados reais') : 'Aguardando snapshot'}</span>
+              <span>{snap ? 'Dados reais' : 'Aguardando snapshot'}</span>
             </div>
           </div>
           <div className="stats">
@@ -240,15 +229,12 @@ export function Painel(props: PainelProps) {
         </section>
 
         <div className="controls">
-          <span className="origem">Origem dos dados: reais <b>{num(snap?.counts?.real_events ?? 0)}</b> · protótipo <b>{num(snap?.counts?.prototype_events ?? 0)}</b></span>
-          <div className="end">
-            <label><input type="checkbox" checked={prototipo.incluir} onChange={(e) => prototipo.aoIncluir(e.target.checked)} />Exibir dados de protótipo</label>
-            <button type="button" onClick={prototipo.aoGerar}>Gerar carga protótipo</button>
-            <button type="button" className={prototipo.stream ? 'active' : undefined} aria-pressed={prototipo.stream} onClick={prototipo.aoStream}>
-              {prototipo.stream ? 'Stream protótipo: ativo' : 'Stream protótipo: desligado'}
-            </button>
-            {snap?.has_prototype_data && <button type="button" className="perigo" onClick={prototipo.aoLimpar}>Limpar protótipo</button>}
-          </div>
+          <span className="origem">Telemetria real · <b>{num(snap?.counts?.real_events ?? 0)}</b> eventos capturados no servidor</span>
+          {snap?.has_prototype_data && aoLimparPrototipo && (
+            <div className="end">
+              <button type="button" className="perigo" onClick={aoLimparPrototipo}>Limpar protótipo</button>
+            </div>
+          )}
         </div>
         <nav className="area-nav" aria-label="Áreas do painel">
           <div className="area-tabs">

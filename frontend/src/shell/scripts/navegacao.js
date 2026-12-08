@@ -14,11 +14,49 @@ function routeNotice(message){
  clearModule();panel.hidden=false;
  const notice=document.getElementById('adtis-route-status');if(notice){notice.textContent=message;notice.hidden=false;}
 }
+function clientMeta(){
+ try{
+  const ua=typeof navigator!=='undefined'?navigator.userAgent||'':'';
+  const os=ua.includes('Win')?'Windows':ua.includes('Mac')?'macOS':ua.includes('Linux')?'Linux':ua.includes('Android')?'Android':(ua.includes('iPhone')||ua.includes('iPad'))?'iOS':'';
+  let browser='',bv='';
+  let m;
+  if((m=ua.match(/Firefox\/([\d.]+)/))){browser='Firefox';bv=m[1];}
+  else if((m=ua.match(/Edg\/([\d.]+)/))){browser='Edge';bv=m[1];}
+  else if((m=ua.match(/Chrome\/([\d.]+)/))){browser='Chrome';bv=m[1];}
+  else if((m=ua.match(/Version\/([\d.]+).*Safari/))){browser='Safari';bv=m[1];}
+  else if(ua.includes('Safari')){browser='Safari';}
+  const w=typeof window!=='undefined'&&window.innerWidth?window.innerWidth:0;
+  const h=typeof window!=='undefined'&&window.innerHeight?window.innerHeight:0;
+  const device_type=w>0?(w<640?'mobile':w<1024?'tablet':'desktop'):'';
+  const viewport=w>0&&h>0?`${w}x${h}`:'';
+  let acquisition_source='direto';
+  const qs=new URLSearchParams(typeof location!=='undefined'?location.search:'');
+  if(qs.get('utm_source')||qs.get('utm_campaign'))acquisition_source='utm_campanha';
+  else if(typeof document!=='undefined'&&document.referrer){
+   try{
+    const ref=new URL(document.referrer);
+    if(typeof location!=='undefined'&&ref.origin===location.origin)acquisition_source='interno';
+    else if(/google\.|bing\.|duckduckgo\.|yahoo\./i.test(ref.hostname))acquisition_source='busca_organica';
+    else acquisition_source='referencia';
+   }catch{acquisition_source='referencia';}
+  }
+  return {...(device_type?{device_type}:{}),...(os?{os}:{}),...(browser?{browser}:{}),...(bv?{browser_version:bv}:{}),...(viewport?{viewport}:{}),acquisition_source};
+ }catch{return {};}
+}
 function telemetry(eventName,id,props={}){
  if(!window.ADTIS_LIVE)return;
  try{
-  let sid=sessionStorage.getItem('adtis_v4_sid');if(!sid){sid='sess_'+crypto.randomUUID().slice(0,12);sessionStorage.setItem('adtis_v4_sid',sid);}
-  fetch('/api/analytics/events',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},keepalive:true,body:JSON.stringify({event_id:'evt_'+crypto.randomUUID(),event_name:eventName,schema_version:'1.0',occurred_at:new Date().toISOString(),system:'adtis_principal',service:'adtis-shell-web',environment:'production',session_id:sid,page_id:'/'+String(id||'unknown').slice(0,100),trace_id:'tr_'+crypto.randomUUID().slice(0,10),origin:'real_telemetry',properties:props})}).catch(()=>{});
+  const send=(name,pageId,extra={})=>{
+   const actorId=window.adtisApiReal?.getSession?.()?.actor?.id;
+   fetch('/api/analytics/events',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},keepalive:true,body:JSON.stringify({event_id:'evt_'+crypto.randomUUID(),event_name:name,schema_version:'1.0',occurred_at:new Date().toISOString(),system:'adtis_principal',service:'adtis-shell-web',environment:'production',session_id:sid,...(actorId?{user_id:String(actorId)}:{}),page_id:pageId,trace_id:'tr_'+crypto.randomUUID().slice(0,10),origin:'real_telemetry',properties:{...clientMeta(),...extra}})}).catch(()=>{});
+  };
+  let sid=sessionStorage.getItem('adtis_v4_sid');
+  const pageId='/'+String(id||'unknown').slice(0,100);
+  if(!sid){
+   sid='sess_'+crypto.randomUUID().slice(0,12);sessionStorage.setItem('adtis_v4_sid',sid);
+   if(eventName!=='session_start')send('session_start',pageId);
+  }
+  send(eventName,pageId,props);
  }catch{/* Telemetria é opcional: falha de armazenamento ou rede não interrompe a navegação. */}
 }
 function mostrar(id,updateUrl=false){
@@ -140,6 +178,6 @@ document.addEventListener('keydown',event=>{
  if(awaitingGo&&/^[1-9]$/.test(event.key)){awaitingGo=false;const d=DASHBOARDS[Number(event.key)-1];if(d){event.preventDefault();mostrar(d.id,true);}}
 });
 let heartbeat=setInterval(()=>{if(document.visibilityState==='visible')telemetry('session_heartbeat',currentView);},45000);
-window.addEventListener('pagehide',()=>{clearInterval(heartbeat);alertsController?.abort();clearModule();});
+window.addEventListener('pagehide',()=>{clearInterval(heartbeat);alertsController?.abort();telemetry('page_exit',currentView);clearModule();});
 window.addEventListener('error',()=>telemetry('js_exception',currentView,{error_code:'WINDOW_ERROR'}));
 window.addEventListener('unhandledrejection',()=>telemetry('js_exception',currentView,{error_code:'UNHANDLED_REJECTION'}));
