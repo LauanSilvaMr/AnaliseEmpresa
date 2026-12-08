@@ -3601,6 +3601,8 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",
 let step=0,R=null,cong=false;
 // adtis-sync.js lê a etapa atual por window.step/window.cong; `let` não cria essas propriedades, então elas são expostas só para leitura.
 Object.defineProperties(window,{step:{get:()=>step,configurable:true},cong:{get:()=>cong,configurable:true}});
+// Retomada do rascunho salvo neste navegador: volta para a etapa em que o respondente parou (1 a 4, sem resultado).
+window.adtisIrParaEtapa=n=>{if(!Number.isInteger(n)||n<0||n>3)return;step=n;cong=false;show()};
 
 const PARTS=["Organização e gestão","Solução e operação","Público e finanças"];
 let PG=[[0,5],[5,11],[11,16]];

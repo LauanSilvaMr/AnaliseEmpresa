@@ -251,6 +251,10 @@
       const verazEl = document.getElementById('veraz');
       if (aceiteEl) aceiteEl.checked = Boolean(p.aceite_termo);
       if (verazEl) verazEl.checked = Boolean(p.declaracao_veracidade);
+      // As perguntas dependem do tipo e do setor: desenha o mesmo conjunto que o respondente via antes de
+      // remarcar as respostas, para que cada índice volte para a pergunta certa.
+      const etapa = Number(draft.step);
+      if (!draft.cong && etapa >= 1) applyConditionalQuestions();
       for (const r of draft.respostas || []) {
         for (const v of r.valores || []) {
           const opt = document.querySelector(`input[name=q${r.indice}][value="${v}"]`);
@@ -259,6 +263,11 @@
       }
       if (draft.stageTimes && typeof draft.stageTimes === 'object') {
         stageTimes = draft.stageTimes;
+      }
+      // Volta para a etapa em que o respondente parou (diagnóstico ainda não concluído).
+      if (!draft.cong && etapa >= 1 && etapa <= 3 && typeof window.adtisIrParaEtapa === 'function') {
+        window.adtisIrParaEtapa(etapa);
+        aviso('Respostas recuperadas: continue de onde parou.');
       }
       restoring = false;
     } catch {
@@ -409,6 +418,8 @@
     window.show = function () {
       showOrig.apply(this, arguments);
       if (restoring) return;
+      // Avançar ou voltar não dispara "input": grava a etapa atual no rascunho a cada troca.
+      saveLocalDraft();
       if (window.step === 4 && window.cong) {
         void persistStage(5);
       }
