@@ -46,6 +46,8 @@ export interface EstadoCentral {
   ator: string;
   modal: ModalAberto | null;
   popover: Popover | null;
+  /** Escolha de analistas aguardando a confirmação da senha (o banco exige autenticação recente). */
+  senhaAnalistas: { id: string; ids: string[] } | null;
   /** Uma operação está em andamento no servidor. */
   ocupado: boolean;
 }
@@ -63,6 +65,7 @@ const inicial = (): EstadoCentral => ({
   ator: '',
   modal: null,
   popover: null,
+  senhaAnalistas: null,
   ocupado: false,
 });
 
@@ -94,7 +97,7 @@ export function avisar(texto: string): void {
 
 export const abrirModal = (m: ModalAberto) => definir({ modal: m, popover: null });
 export const fecharModal = () => definir({ modal: null });
-export const fecharPopover = () => definir({ popover: null });
+export const fecharPopover = () => definir({ popover: null, senhaAnalistas: null });
 
 /** Superadmin e Analista operam a Central; o leitor só consulta. */
 export const podeOperar = (u = estado.usuario): boolean => u.papel === 'sa' || u.papel === 'analista';
@@ -206,9 +209,34 @@ export async function acionarLinha(l: LinhaFila, agora: Date): Promise<void> {
   }
 }
 
+/**
+ * Escolher analistas dá acesso à startup, e o banco exige autenticação recente (últimos 5 minutos) para isso.
+ * Quando ele pede, o popover mostra o campo de senha; confirmada, a mesma escolha é repetida.
+ */
 export async function definirAnalistas(l: LinhaFila, ids: string[]): Promise<void> {
-  const r = await executar(() => servidor.enviarAcao(l.fluxo, 'analistas', { analysts: ids }));
-  if (r) aplicar(r);
+  if (estado.ocupado) return;
+  definir({ ocupado: true });
+  try {
+    aplicar(await servidor.enviarAcao(l.fluxo, 'analistas', { analysts: ids }));
+    definir({ senhaAnalistas: null });
+  } catch (e) {
+    if (e instanceof servidor.ErroApi && e.code === 'REAUTH_REQUIRED') {
+      definir({ senhaAnalistas: { id: l.id, ids } });
+      avisar('Confirme sua senha para escolher os analistas.');
+    } else avisar(e instanceof Error ? e.message : 'Falha ao falar com o servidor.');
+  } finally {
+    definir({ ocupado: false });
+  }
+}
+
+export async function confirmarSenhaAnalistas(l: LinhaFila, senha: string): Promise<void> {
+  const pendente = estado.senhaAnalistas;
+  if (!pendente || pendente.id !== l.id || !senha) return;
+  const ok = await executar(async () => {
+    await servidor.reautenticar(senha);
+    return true;
+  });
+  if (ok) await definirAnalistas(l, pendente.ids);
 }
 
 export async function salvarDados(l: LinhaFila, campos: Campos, recebidos: ChaveCampo[], conferidos: ChaveCampo[], concluir: boolean): Promise<boolean> {

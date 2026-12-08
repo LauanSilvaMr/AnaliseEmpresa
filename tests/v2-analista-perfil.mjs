@@ -126,7 +126,18 @@ try {
   assert.notEqual((await ctx.root.query('SELECT assigned_to FROM adtis.analysis WHERE id=$1', [f2.analysisId])).rows[0].assigned_to, id);
   const antesDaEscolha = await ctx.request('/analysis-flow/' + f2.analysisId, { cookie: an.cookie, method: 'POST', body: { action: 'dados', revision: f2.revision, campos: {}, recebidos: [], conferidos: [] } });
   assert.equal(antesDaEscolha.response.status, 403, 'antes de ser escolhido, o Analista não mexe');
-  const escolha = await ctx.request('/analysis-flow/' + f2.analysisId, { cookie: admin.cookie, method: 'POST', expected: 200, body: { action: 'analistas', revision: f2.revision, analysts: ['lsnADMIN', id] } });
+  // Como em produção: o Superadmin já salvou os dados antes de escolher os analistas (o fluxo já existe).
+  const rascunho = await ctx.request('/analysis-flow/' + f2.analysisId, { cookie: admin.cookie, method: 'POST', expected: 200, body: { action: 'dados', revision: f2.revision, campos: {}, recebidos: [], conferidos: [] } });
+  // Como em produção: o login do Superadmin tem mais de 5 minutos. Escolher analistas dá acesso à startup, e o
+  // banco pede a senha de novo (REAUTH_REQUIRED); a Central mostra o campo de senha e repete a escolha.
+  await ctx.root.query("UPDATE identity.session_security ss SET recent_auth_at=now()-interval '10 minutes' FROM adtis.admin_session s WHERE s.token_hash=ss.token_hash AND s.user_id='lsnADMIN'");
+  const semSenha = await ctx.request('/analysis-flow/' + f2.analysisId, { cookie: admin.cookie, method: 'POST', body: { action: 'analistas', revision: rascunho.json.revision, analysts: ['lsnADMIN', id] } });
+  assert.equal(semSenha.json.code, 'REAUTH_REQUIRED', 'login antigo: o banco pede a senha; ' + JSON.stringify(semSenha.json));
+  await ctx.request('/auth/reauthenticate', { cookie: admin.cookie, method: 'POST', body: { password: senha }, expected: 200 });
+  console.log('PASS ESCOLHER_ANALISTAS_PEDE_SENHA_RECENTE');
+  const escolhaResp = await ctx.request('/analysis-flow/' + f2.analysisId, { cookie: admin.cookie, method: 'POST', body: { action: 'analistas', revision: rascunho.json.revision, analysts: ['lsnADMIN', id] } });
+  assert.equal(escolhaResp.response.status, 200, 'escolher analistas: ' + JSON.stringify(escolhaResp.json));
+  const escolha = escolhaResp;
   assert.equal((await ctx.root.query('SELECT assigned_to FROM adtis.analysis WHERE id=$1', [f2.analysisId])).rows[0].assigned_to, id, 'o Analista escolhido vira o responsável');
   const depoisDaEscolha = await ctx.request('/analysis-flow/' + f2.analysisId, { cookie: an.cookie, method: 'POST', expected: 200, body: { action: 'dados', revision: escolha.json.revision, campos: {}, recebidos: [], conferidos: [] } });
   await ctx.request('/analysis-flow/' + f2.analysisId, { cookie: admin.cookie, method: 'POST', expected: 200, body: { action: 'dados', revision: depoisDaEscolha.json.revision, campos: {}, recebidos: [], conferidos: [] } });

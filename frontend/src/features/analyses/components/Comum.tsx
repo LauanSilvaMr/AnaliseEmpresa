@@ -1,7 +1,7 @@
 /** Peças compartilhadas das janelas da Central: modal, analistas, popover, grupos e linha do tempo. */
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
 import { ehAdmin, iniciais, linhaDoTempo, nomeAnalista, papelRotulo, type TipoAlerta } from '../lib';
-import { alternarPopover, definirAnalistas, fecharPopover, podeAtribuir, useCentral, type Popover } from '../store';
+import { alternarPopover, confirmarSenhaAnalistas, definirAnalistas, fecharPopover, podeAtribuir, useCentral, type Popover } from '../store';
 import type { Analista, LinhaFila, RegistroFluxo } from '../types';
 
 /** Variável CSS --c (cor do tema de cada etapa). */
@@ -205,8 +205,10 @@ export function AnRow({ l }: { l: LinhaFila }): ReactElement {
 
 /** Popover de analistas: adiciona e remove; travas na Validação (revisor) e na Confirmação (só admin). */
 export function PopoverAnalistas({ pop, l }: { pop: Popover; l: LinhaFila }): ReactElement {
-  const { pessoas, ocupado } = useCentral();
+  const { pessoas, ocupado, senhaAnalistas } = useCentral();
   const ref = useRef<HTMLDivElement>(null);
+  const [senha, setSenha] = useState('');
+  const pedeSenha = senhaAnalistas?.id === l.id;
   const [pos, setPos] = useState<{ left: number; top: number }>({ left: pop.ancora.left, top: pop.ancora.bottom + 6 });
   useLayoutEffect(() => {
     const el = ref.current;
@@ -217,7 +219,7 @@ export function PopoverAnalistas({ pop, l }: { pop: Popover; l: LinhaFila }): Re
     let top = pop.ancora.bottom + 6;
     if (top + h > window.innerHeight - 8) top = Math.max(8, pop.ancora.top - h - 6);
     setPos({ left, top });
-  }, [pop]);
+  }, [pop, pedeSenha]);
   const f = l.fluxo;
   const revisores = f.data.revisao?.analistas ?? [];
   const trava = (p: Analista) => (f.stage === 6 && revisores.includes(p.id) ? 'Fez a revisão · não pode validar' : f.stage === 7 && !ehAdmin(pessoas, p.id) ? 'Só admin e superadmin' : '');
@@ -265,6 +267,24 @@ export function PopoverAnalistas({ pop, l }: { pop: Popover; l: LinhaFila }): Re
           );
         })}
       </div>
+      {pedeSenha && (
+        <form
+          className="anpf"
+          style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}
+          onSubmit={(ev) => {
+            ev.preventDefault();
+            void confirmarSenhaAnalistas(l, senha).then(() => setSenha(''));
+          }}
+        >
+          <label htmlFor="anpsenha">
+            <small>Para dar acesso à startup, confirme sua senha</small>
+          </label>
+          <input id="anpsenha" type="password" autoComplete="current-password" autoFocus value={senha} onChange={(ev) => setSenha(ev.target.value)} />
+          <button type="submit" className="btn dk" disabled={ocupado || senha.length === 0}>
+            Confirmar senha
+          </button>
+        </form>
+      )}
       <div className="anpf">
         <button type="button" className="btn dk" onClick={fecharPopover}>
           Concluir

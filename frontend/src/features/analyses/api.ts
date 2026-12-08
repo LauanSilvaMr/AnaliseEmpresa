@@ -56,6 +56,11 @@ export async function carregarFluxos(): Promise<{ registros: RegistroFluxo[]; an
   };
 }
 
+/** Confirma a senha da sessão atual (autenticação recente exigida pelo banco para dar acesso). */
+export async function reautenticar(senha: string): Promise<void> {
+  await pedir('/api/auth/reauthenticate', { password: senha });
+}
+
 export async function enviarAcao(f: RegistroFluxo, action: AcaoFluxo, corpo: Record<string, unknown> = {}): Promise<RegistroFluxo> {
   return converter(await pedir<FluxoServidor>(`/api/analysis-flow/${encodeURIComponent(f.analysisId)}`, { action, revision: f.revision, ...corpo }));
 }
