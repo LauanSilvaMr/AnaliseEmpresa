@@ -81,6 +81,7 @@
  // Usa a renderização já existente, corrigindo a ordem sem perder filtros e aparência.
  const origAudit=window.renderAudit;
  window.renderAudit=function(){
+   if(!el('auditList')||typeof origAudit!=='function')return;
    const f=el('auditFilter')?.value||'all',q=norm(el('auditSearch')?.value);
    const copy=[...AUDIT];AUDIT.sort((a,b)=>parseAuditAt(b)-parseAuditAt(a));
    origAudit();AUDIT.splice(0,AUDIT.length,...copy);
@@ -110,17 +111,16 @@
    if(changed)persist();
  }
  const pagePeople=el('pagePeople');
- const section=pagePeople?.querySelector('.adtis-approved-people');
+ const directory=pagePeople?.querySelector('.people-directory');
  let queue=null;
- if(section){
+ if(directory){
    queue=document.createElement('section');queue.className='panel adtis-v15-queue';queue.id='adtisPendencias';
    queue.setAttribute('aria-label','Central de pendências administrativas');
-   section.insertAdjacentElement('beforebegin',queue);
+   directory.insertAdjacentElement('beforebegin',queue);
  }
  function pendingTasks(){
    const tasks=[];
    if(window.ADTIS_LIVE){
-     for(const r of REQUESTS)if(r._real&&r.status==='Pendente')tasks.push({name:r.person,desc:'Cadastro aguardando decisão administrativa',type:'solicitacao',id:r.id,action:'requests',priority:1});
      for(const u of USERS)if(u._real&&u.status==='Ativo'&&u.expiryAt){
        const days=daysUntil(u.expiryAt);
        if(days!==null&&Number.isFinite(days)&&days<=30)tasks.push({name:u.name,desc:days<=0?'Validade encerrada':'Validade em '+days+' dia(s)',type:'validade',id:u.id,action:'details',priority:days<=0?0:5});
@@ -128,22 +128,10 @@
      return tasks.sort((a,b)=>a.priority-b.priority);
    }
    for(const u of USERS){
-     if(u.status==='Pendente'){
-       const step=!u.accountApproved?'Aprovar cadastro':!u.accessReleased?'Liberar permissões':'Concluir ativação';
-       const action=!u.accountApproved?'approve':!u.accessReleased?'release':'activate';
-       tasks.push({name:u.name,desc:step+' · sem acesso à plataforma',type:'conta',id:u.id,action,priority:!u.accountApproved?2:3});
-     }
      if(active(u)){
        const valid=u.expiryAt?daysUntil(u.expiryAt):null;
        if(valid!==null&&valid<=30)tasks.push({name:u.name,desc:valid<=0?'Conta com validade vencida':'Validade em '+valid+' dia(s)',type:'validade',id:u.id,action:'details',priority:valid<=0?0:5});
-       for(const g of u.permissionGrants||[]){const days=daysUntil(g.expiresAt);if(days!==null&&days<=30){tasks.push({name:u.name,desc:(byId.get(g.id)?.name||g.id)+' · '+(days<=0?'vencida':'vence em '+days+' dias'),type:'validade',id:u.id,action:'details',priority:days<=0?0:5})}}
-       const roleDays=daysUntil(u.roleChangeExpiresAt);if(roleDays!==null&&roleDays<=30)tasks.push({name:u.name,desc:'Perfil temporário '+(roleDays<=0?'vencido':'vence em '+roleDays+' dias'),type:'validade',id:u.id,action:'details',priority:roleDays<=0?0:5});
      }
-   }
-   for(const r of REQUESTS){
-     const u=reqUser(r);
-     if(r.status==='Pendente')tasks.push({name:r.person,desc:'Pedido #'+r.id+' aguardando análise',type:'solicitacao',id:r.id,action:'requests',priority:1});
-     if(r.status==='Aprovada'&&!r.appliedAt)tasks.push({name:r.person,desc:'Pedido #'+r.id+' aprovado, ainda não aplicado',type:'solicitacao',id:u?.id||r.id,action:u?.status==='Ativo'?'apply':u?.status==='Pendente'?'release':'requests',priority:2});
    }
    return tasks.sort((a,b)=>a.priority-b.priority);
  }
@@ -151,7 +139,7 @@
    if(!queue)return;
    reconcileExpiry();
    const tasks=pendingTasks(),urgents=tasks.filter(t=>t.priority<=2).length;
-   queue.innerHTML=`<div class="adtis-v15-head"><div><div class="section-overline">ACOMPANHAMENTO OPERACIONAL</div><h3>Pendências administrativas</h3><p>O que precisa de análise, liberação, ativação ou revisão de prazo.</p></div><span class="adtis-v15-counter">${tasks.length} pendência(s)</span></div><div class="adtis-v15-tasks">${tasks.length?tasks.slice(0,8).map(task=>`<div class="adtis-v15-task"><div class="adtis-v15-task-info"><strong>${safe(task.name)}</strong><small>${safe(task.desc)}</small></div><button class="btn" type="button" data-v15-action="${task.action}" data-v15-id="${safe(task.id)}">${task.action==='requests'?'Ver pedido':task.action==='details'?'Ver detalhes':task.action==='apply'?'Aplicar pedido':task.action==='approve'?'Aprovar cadastro':task.action==='release'?'Liberar':'Ativar'}</button></div>`).join(''):'<p class="n-sub">Sem pendências administrativas no momento.</p>'}</div>${tasks.length>8?`<p class="n-help">Exibindo 8 de ${tasks.length} pendências. Utilize os filtros do diretório e de Solicitações para consultar as demais.</p>`:''}`;
+   queue.innerHTML=`<div class="adtis-v15-head"><div><div class="section-overline">ACOMPANHAMENTO OPERACIONAL</div><h3>Pendências administrativas</h3><p>Contas com validade próxima do vencimento ou encerrada.</p></div><span class="adtis-v15-counter">${tasks.length} pendência(s)</span></div><div class="adtis-v15-tasks">${tasks.length?tasks.slice(0,8).map(task=>`<div class="adtis-v15-task"><div class="adtis-v15-task-info"><strong>${safe(task.name)}</strong><small>${safe(task.desc)}</small></div><button class="btn" type="button" data-v15-action="${task.action}" data-v15-id="${safe(task.id)}">Ver detalhes</button></div>`).join(''):'<p class="n-sub">Sem pendências administrativas no momento.</p>'}</div>${tasks.length>8?`<p class="n-help">Exibindo 8 de ${tasks.length} pendências. Utilize os filtros do diretório para consultar as demais.</p>`:''}`;
    if(el('tabPeople'))el('tabPeople').title=urgents?urgents+' pendências importantes na Gestão de Pessoas':'Gestão de Pessoas';
  }
  // Painel individual de acompanhamento, sem criar nova aba.
@@ -180,21 +168,11 @@
    if(window.ADTIS_LIVE)return;
    const u=byUserId(id);if(!u)return;
    const body=el('editBody');if(!body)return;
-   const effectiveRights=window.adtisEffectiveRights(id);
-   const requests=requestsOf(u);
-   const expiring=(u.permissionGrants||[]).filter(g=>{const days=daysUntil(g.expiresAt);return days!==null&&days<=30});
    const details=document.createElement('section');details.className='adtis-v15-detail';
    details.innerHTML=`<div class="adtis-v15-overview"><strong>${safe(u.name)}</strong><span>${safe(accountStage(u))}</span><small>${safe(u.email)} · ${safe(u.team)}</small></div>
-     <div class="adtis-v15-indicators">
-       <div><span>Permissões efetivas</span><strong>${effectiveRights.length}</strong></div>
-       <div><span>Pedidos pendentes</span><strong>${requests.filter(r=>r.status==='Pendente').length}</strong></div>
-       <div><span>Pedidos aprovados</span><strong>${requests.filter(r=>r.status==='Aprovada').length}</strong></div>
-     </div>
-     <div class="adtis-v15-detail-grid"><div><strong>Convite</strong><small>${safe(u.inviteStatus||'Não registrado')}</small></div><div><strong>Validade do acesso</strong><small>${u.expiryAt?fmt(u.expiryAt):safe(u.expires||'Não definida')}</small></div><div><strong>Escopo</strong><small>${safe(u.scope||'Ainda não autorizado')}</small></div><div><strong>Empresas efetivamente vinculadas</strong><small>${(window.adtisEffectiveCompanies?.(id)||[]).map(safe).join(', ')||'Nenhuma'}</small></div></div>
-     <div class="adtis-v15-subsection"><h4>Permissões atuais (${effectiveRights.length})</h4><p>${effectiveRights.length?effectiveRights.map(pid=>safe(byId.get(pid)?.name||pid)).join(' · '):'Nenhuma permissão efetiva para esta conta.'}</p>${expiring.length?`<p class="adtis-v15-warning">${expiring.length} permissão(ões) vencida(s) ou próximas do vencimento.</p>`:''}</div>
-     <div class="adtis-v15-subsection"><h4>Solicitações vinculadas (${requests.length})</h4>${requests.length?requests.map(r=>`<p><strong>#${safe(r.id)} · ${safe(r.appliedAt?'Concluída':r.status)}</strong> — ${safe(r.ask)}${r.appliedAt?' · Aplicada em '+safe(new Date(r.appliedAt).toLocaleString('pt-BR')):' · Ainda não aplicada'}</p>`).join(''):'<p>Nenhum pedido vinculado.</p>'}</div>
+     <div class="adtis-v15-detail-grid"><div><strong>Validade do acesso</strong><small>${u.expiryAt?fmt(u.expiryAt):safe(u.expires||'Não definida')}</small></div><div><strong>Vínculo</strong><small>${safe(u.org||'Não informado')}</small></div></div>
      <div class="adtis-v15-subsection"><h4>Linha do tempo administrativa</h4>${timeline(u).length?timeline(u).map(e=>`<div class="adtis-v15-event"><time>${new Date(e.at).toLocaleString('pt-BR')}</time><div><strong>${safe(e.title)}</strong><small>${safe(e.detail)}</small></div></div>`).join(''):'<p>Nenhum evento registrado para esta pessoa.</p>'}</div>
-     <div class="adtis-v15-detail-actions"><button class="btn" type="button" data-v15-action="invite" data-v15-id="${u.id}">Gerenciar convite</button><button class="btn" type="button" data-v15-action="validity" data-v15-id="${u.id}">Revisar validade</button>${active(u)?`<button class="btn" type="button" data-v15-action="role" data-v15-id="${u.id}">Solicitar alteração de perfil</button>`:''}</div>`;
+     <div class="adtis-v15-detail-actions"><button class="btn" type="button" data-v15-action="validity" data-v15-id="${u.id}">Revisar validade</button></div>`;
    body.append(details);
  };
  function inviteManagement(id){
@@ -275,16 +253,9 @@
    const btn=event.target.closest('[data-v15-action]');if(!btn)return;
    const action=btn.dataset.v15Action,id=btn.dataset.v15Id;
    event.preventDefault();
-   if(window.ADTIS_LIVE){if(action==='details')detailsUser(id);else if(action==='requests')setTab('tabRequests');return;}
-   if(action==='approve')window.adtisV13?.approveAccount?.(id);
-   else if(action==='release')window.adtisV13?.releaseAccount?.(id);
-   else if(action==='activate')window.adtisV13?.activateAccount?.(id);
-   else if(action==='apply')window.adtisV13?.applyActive?.(id);
-   else if(action==='details')detailsUser(Number(id));
-   else if(action==='requests'){setTab('tabRequests')}
-   else if(action==='invite')inviteManagement(id);
+   if(window.ADTIS_LIVE){if(action==='details')detailsUser(id);return;}
+   if(action==='details')detailsUser(Number(id));
    else if(action==='validity')validityManagement(id);
-   else if(action==='role')roleRequest(id);
  });
  // Prepara status dos convites criados antes desta revisão e exibe pendências desde o carregamento.
  renderQueue();

@@ -1090,19 +1090,13 @@ function preparePeopleControls(doc,auditAvailable){
 function internalCapability(s,action){
  return !s.capabilities||list(s.capabilities).some(c=>c.context==='INTERNAL'&&c.action===action);
 }
-function preparePeopleLive(s,role,{accounts,registrations,teams,audit}){
+function preparePeopleLive(s,role,{accounts,teams,audit}){
  preparePeopleControls(document,audit);
  if(!peopleInitialized){
   peopleInitialized=true;
-  for(const id of ['nome','email']){
-   const field=document.getElementById(id);
-   if(field){field.value='';field.removeAttribute('value');}
-  }
  }
- // Adicionar pessoas da equipe interna é exclusivo do Superadmin (o servidor também exige).
- const invite=internalCapability(s,'invitation.create')&&internalCapability(s,'superadmin.manage');
  const grants=accounts&&internalCapability(s,'role.grant');
- const tabAccess={tabNew:invite,tabPeople:accounts,tabGrants:grants,tabRequests:registrations,tabTeams:teams,tabAudit:audit};
+ const tabAccess={tabPeople:accounts,tabGrants:grants,tabTeams:teams,tabAudit:audit};
  for(const element of document.querySelectorAll('[role=tab],[data-go],[data-open-tab]')){
   const id=element.dataset.go||element.dataset.openTab||element.id;
   if(Object.hasOwn(tabAccess,id)){element.hidden=!tabAccess[id];element.inert=!tabAccess[id];}
@@ -1111,28 +1105,14 @@ function preparePeopleLive(s,role,{accounts,registrations,teams,audit}){
  const first=Object.keys(tabAccess).find(id=>tabAccess[id]);
  if(!first)throw Object.assign(Error('Seu perfil não possui acesso a uma seção de Gestão de Pessoas.'),{status:403});
  if(!tabAccess[current]&&typeof setTab==='function')setTab(first);
- for(const [selector,visible] of [['#gpNew',invite],['#gpManage',accounts],['#adtis-invites-list',identityInvitationAccess]]){
-  const element=document.querySelector(selector);if(element){element.hidden=!visible;element.inert=!visible;}
- }
+ const manageBtn=document.querySelector('#gpManage');
+ if(manageBtn){manageBtn.hidden=!grants;manageBtn.inert=!grants;}
  const chip=document.querySelector('.gp-chip');if(chip)chip.textContent=role;
- const refreshHost=document.querySelector('#pageRequests .n-hero-panel .n-actions');
- if(refreshHost&&!document.getElementById('adtis-refresh-registrations')){const button=sessionButton('Atualizar solicitações',()=>start(true));button.id='adtis-refresh-registrations';button.className='btn';refreshHost.prepend(button);}
  if(typeof syncTeamChoices==='function')syncTeamChoices();
- // Só existe o perfil Superadmin: os perfis sugeridos do protótipo (Analista, Administrador, Gestor, Colaborador) saem da tela.
- for(const id of ['role','pgRole']){
-  const field=document.getElementById(id);
-  if(field){field.innerHTML='<option value="SUPERADMIN">Superadmin</option>';field.value='SUPERADMIN';field.disabled=true;}
- }
- const roleHint=document.querySelector('label[for=role]')?.parentElement?.querySelector('.hint');if(roleHint)roleHint.textContent='Toda pessoa adicionada entra como Superadmin.';
- const presets=document.querySelector('#pageCreate .presets');if(presets){presets.hidden=true;presets.inert=true;}
- const presetDesc=document.getElementById('presetDesc');if(presetDesc)presetDesc.textContent='Superadmin: único perfil disponível. As permissões são as mesmas de quem concede o acesso.';
+ // Só existe o perfil Superadmin: os perfis sugeridos do protótipo saem da tela.
+ const pgRole=document.getElementById('pgRole');
+ if(pgRole){pgRole.innerHTML='<option value="SUPERADMIN">Superadmin</option>';pgRole.value='SUPERADMIN';pgRole.disabled=true;}
  const pgTemplate=document.getElementById('pgTemplate');if(pgTemplate){pgTemplate.hidden=true;pgTemplate.inert=true;}
- const b=document.getElementById('makeInvite');if(b)b.textContent='Adicionar pessoa';
- const note=document.querySelector('#pageCreate .summary .smallnote');if(note)note.textContent='Ao adicionar, você revisa as permissões oficiais e confirma com a sua senha. A pessoa recebe um link de ativação e cria a própria senha.';
- const hero=document.querySelector('#pagePeople .n-actions');
- if(hero&&!document.getElementById('adtis-invites-list')){
-  const button=document.createElement('button');button.id='adtis-invites-list';button.type='button';button.className='btn';button.textContent='Links de ativação';button.hidden=!identityInvitationAccess;button.inert=!identityInvitationAccess;button.onclick=inviteManager;hero.prepend(button);
- }
  const desc=document.querySelector('#pagePeople .n-directory-heading .n-sub');if(desc)desc.textContent='Consulte contas reais, vínculos e situações retornadas pelo servidor.';
  const hint=document.querySelector('#pagePeople .n-callout');if(hint)hint.textContent='Segurança de acesso: alterações de estado e permissões são validadas pelo servidor.';
 }
@@ -2914,16 +2894,14 @@ async function start(reload){
   if(section==='people')try{sessionStorage.removeItem('adtis-2-superadmin-v13-demo-session');}catch{}
   // Fatal failures do not fall back to fictional records.
   const reads=sourcesFor(section);
-  const [st,met,rank,acct,reg,teams,audit,invites]=await Promise.all([
+  const [st,met,rank,acct,teams,audit]=await Promise.all([
    // Central de Análises: só empresas liberadas para a triagem no Dash Empresas (filtro feito no servidor).
    canOpenPage(s,'startups')?request(section==='analyses'?'/api/startups?escopo=central':'/api/startups'):null,
    reads.metrics&&canOpenPage(s,'overview')?request('/api/metrics?months=12'):null,
    reads.ranking&&canOpenPage(s,'ranking')?request('/api/v2/ranking'):null,
    reads.people&&internalCapability(s,'account.read')?loadAccounts():null,
-   reads.people&&internalCapability(s,'account.read')&&internalCapability(s,'superadmin.manage')?optional('/api/identity/registrations'):null,
    reads.people&&internalCapability(s,'team.manage')?optional('/api/identity/teams'):null,
-   reads.people&&internalCapability(s,'audit.read')?optional('/api/audit-events'):null,
-   reads.people&&internalCapability(s,'invitation.create')?optional('/api/identity/invitations'):null
+   reads.people&&internalCapability(s,'audit.read')?optional('/api/audit-events'):null
   ]);
   if(root&&window.adtisShellReady&&!await window.adtisShellReady){
    throw Error('Não foi possível carregar o painel. Atualize a página para tentar novamente.');
@@ -2952,9 +2930,9 @@ async function start(reload){
    applyRanking(companies,rank.items);
   }
   else if(section==='people'){
-   identityCompanies=companies;identityInvitationAccess=Boolean(invites);identityInvitations=list(invites?.items);
-   applyPeople(acct,reg,teams,audit);
-   preparePeopleLive(s,accountRoleLabel(s),{accounts:!!acct,registrations:!!reg,teams:!!teams,audit:!!audit});
+   identityCompanies=companies;identityInvitationAccess=false;identityInvitations=[];
+   applyPeople(acct,null,teams,audit);
+   preparePeopleLive(s,accountRoleLabel(s),{accounts:!!acct,registrations:false,teams:!!teams,audit:!!audit});
   }
   else if(section==='portfolio'){
    applyPortfolio(companies);

@@ -15,15 +15,15 @@
    u.permissions=u.permissions.filter(id=>byId.has(id));
    u.rights=u.permissions.length;
  }
- function chosen(){return USERS.find(u=>u.id===currentId)}
+ function chosen(){return USERS.find(u=>String(u.id)===String(currentId))}
  function key(arr){return [...arr].sort().join('|')}
  function counts(){const a={read:0,write:0,critical:0,danger:0};for(const id of draft){const p=byId.get(id);if(p)a[p.type]++}return a}
  function isDirty(){return key(draft)!==key(original)||$('pgRole').value!==originalRole}
  function manageLoad(u){if(!u)return;ensureUserRights(u);currentId=u.id;original=new Set(u.permissions);draft=new Set(u.permissions);originalRole=u.role;$('pgRole').value=[...$('pgRole').options].some(o=>o.value===u.role)?u.role:'Personalizado';$('pgReason').value='';$('pgConfirm').checked=false;$('pgSearch').value='';$('pgOnly').checked=false;manageRender()}
  function refreshChoices(){
    const chosenId=currentId;
-   $('pgUser').innerHTML=USERS.map(u=>`<option value="${u.id}">${safe(u.name)} — ${safe(u.role)}</option>`).join('');
-   if(USERS.some(u=>u.id===chosenId)) $('pgUser').value=String(chosenId);
+   $('pgUser').innerHTML=USERS.map(u=>`<option value="${safe(u.id)}">${safe(u.name)} — ${safe(u.role)}</option>`).join('');
+   if(USERS.some(u=>String(u.id)===String(chosenId))) $('pgUser').value=String(chosenId);
    else if(USERS.length)manageLoad(USERS[0]);
  }
  function manageRender(){
@@ -76,7 +76,7 @@
    lockHint.hidden=!pendingLock;
    lockHint.textContent=pendingLock?'Sem acesso: a conta não recebeu permissões. A aprovação do cadastro e a liberação administrativa devem ocorrer em Pessoas.':'';
  }
- function switchPerson(id){if(isDirty() && !confirm('Existem alterações não aplicadas. Descartar rascunho e abrir outra pessoa?')){const old=chosen();if(old)$('pgUser').value=String(old.id);return}manageLoad(USERS.find(x=>x.id===id))}
+ function switchPerson(id){if(isDirty() && !confirm('Existem alterações não aplicadas. Descartar rascunho e abrir outra pessoa?')){const old=chosen();if(old)$('pgUser').value=String(old.id);return}manageLoad(USERS.find(x=>String(x.id)===String(id)))}
  function doSave(){const u=chosen();if(!u||!isDirty())return;if(u.status!=='Ativo'||!u.accountApproved||!u.accessReleased||!u.activationVerified){toast('Conta sem acesso: complete aprovação, liberação e ativação antes de editar.');return}
    if(u.role.toLowerCase().includes('superadmin')){toast('Conta Superadmin protegida: alteração não disponível nesta demonstração.');return}
    const reason=$('pgReason').value.trim();if(reason.length<10){toast('Informe uma justificativa de pelo menos 10 caracteres.');$('pgReason').focus();return}
@@ -92,10 +92,10 @@
    u.role=$('pgRole').value;
    logAction('conta',`Permissões atualizadas: ${u.name}`,`${oldRole} → ${u.role}; +${added.length} concessão(ões), -${removed.length} retirada(s). Motivo: ${reason}`);
    original=new Set(draft);originalRole=u.role;$('pgReason').value='';$('pgConfirm').checked=false;
-   refreshChoices();$('pgUser').value=String(u.id);manageRender();renderPeople();refreshSecurityUsers?.();
+   refreshChoices();$('pgUser').value=String(u.id);manageRender();renderPeople();window.refreshSecurityUsers?.();
    toast('Permissões atualizadas no perfil fictício de '+u.name+'.');
  }
- $('pgUser').addEventListener('change',e=>switchPerson(Number(e.target.value)));
+ $('pgUser').addEventListener('change',e=>switchPerson(e.target.value));
  $('pgRole').addEventListener('change',manageRender);
  $('pgSearch').addEventListener('input',()=>{if($('pgSearch').value.trim())pgCollapsed.clear();manageRender()});
  $('pgOnly').addEventListener('change',()=>{if($('pgOnly').checked)pgCollapsed.clear();manageRender()});
@@ -141,9 +141,9 @@
  $('pgReset').onclick=()=>{const u=chosen();if(u)manageLoad(u);toast('Rascunho descartado. O perfil continua como estava.')};
  $('pgSave').onclick=doSave;
  window.renderGrantManager=function(){refreshChoices();if(currentId!==null && chosen() && !isDirty())manageLoad(chosen());else manageRender()};
- window.selectGrantsUser=function(id){const u=USERS.find(u=>u.id===id);if(u){manageLoad(u);$('pgUser').value=String(id)}};
+ window.selectGrantsUser=function(id){const u=USERS.find(u=>String(u.id)===String(id));if(u){manageLoad(u);$('pgUser').value=String(id)}};
  USERS.forEach(ensureUserRights);
  // Atualiza aba de perfil quando novo convite é criado no protótipo.
- $('makeInvite').addEventListener('click',()=>queueMicrotask(()=>{refreshChoices();$('pgPeopleCount').textContent=USERS.length}));
+ $('makeInvite')?.addEventListener('click',()=>queueMicrotask(()=>{refreshChoices();$('pgPeopleCount').textContent=USERS.length}));
  refreshChoices();if(USERS.length)manageLoad(USERS[0]);
 })();
