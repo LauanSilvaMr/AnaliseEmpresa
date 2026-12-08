@@ -76,7 +76,23 @@ function logoutControl(){
  });
  return logout;
 }
+let accessLoadingStepTimer=null,accessLoadingSlowTimer=null;
+function clearAccessLoadingTimers(){
+ if(accessLoadingStepTimer){clearInterval(accessLoadingStepTimer);accessLoadingStepTimer=null;}
+ if(accessLoadingSlowTimer){clearTimeout(accessLoadingSlowTimer);accessLoadingSlowTimer=null;}
+}
+function ensureAccessLoadingStyle(){
+ if(!document?.head||typeof document.head.append!=='function'||document.getElementById('adtis-access-loading-style'))return;
+ const style=document.createElement('style');
+ style.id='adtis-access-loading-style';
+ style.textContent=`.al{position:fixed;inset:0;z-index:2147483640;display:grid;place-items:center;padding:24px;overflow:hidden;background:radial-gradient(1200px 600px at 15% -10%,#d9ece5 0,transparent 60%),radial-gradient(900px 500px at 100% 110%,#cfe5dc 0,transparent 55%),#f1f5f3;font-family:'Plus Jakarta Sans',Inter,system-ui,sans-serif;color:#0e3a34}.al::before{content:"";position:absolute;inset:0;background-image:linear-gradient(#14574b0d 1px,transparent 1px),linear-gradient(90deg,#14574b0d 1px,transparent 1px);background-size:44px 44px;mask-image:radial-gradient(circle at 50% 50%,#000 0,transparent 70%);-webkit-mask-image:radial-gradient(circle at 50% 50%,#000 0,transparent 70%)}.al-card{position:relative;width:min(460px,100%);background:#fff;border-radius:22px;padding:36px 36px 28px;box-shadow:0 30px 80px -30px #0e3a3459,0 2px 0 #fff inset;border:1px solid #e1ebe7;animation:al-in .5s cubic-bezier(.2,.8,.2,1) both}.al-kick{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#14574b}.al-kick i{width:8px;height:8px;border-radius:50%;background:#1f9d6b;box-shadow:0 0 0 0 #1f9d6b80;animation:al-ping 1.8s infinite}.al-hero{display:flex;align-items:center;gap:20px;margin:22px 0 6px}.al-orb{position:relative;flex:none;width:76px;height:76px}.al-orb svg{position:absolute;inset:0;width:100%;height:100%}.al-orb .tr{stroke:#e3ece8}.al-orb .sp{stroke:url(#al-g);stroke-linecap:round;transform-origin:50% 50%;animation:al-spin 1.4s linear infinite}.al-orb .in{position:absolute;inset:12px;border-radius:50%;background:linear-gradient(145deg,#14574b,#0e3a34);display:grid;place-items:center;color:#fff;font-weight:800;font-size:15px;letter-spacing:.02em;box-shadow:0 8px 20px -8px #0e3a34}.al h1{margin:0;font-size:25px;line-height:1.15;font-weight:800;letter-spacing:-.01em}.al-sub{margin:6px 0 0;font-size:14.5px;color:#5b6f68;min-height:21px;transition:opacity .25s}.al-bar{height:6px;border-radius:99px;background:#e3ece8;overflow:hidden;margin:24px 0 18px}.al-bar i{display:block;height:100%;width:40%;border-radius:99px;background:linear-gradient(90deg,#14574b,#1f9d6b);animation:al-slide 1.5s ease-in-out infinite}.al-steps{list-style:none;margin:0;padding:0;display:grid;gap:9px}.al-steps li{display:flex;align-items:center;gap:10px;font-size:13.5px;font-weight:600;color:#8aa098;transition:color .3s}.al-steps li b{flex:none;width:20px;height:20px;border-radius:50%;border:2px solid #cfdcd6;display:grid;place-items:center;font-size:11px;color:#fff;transition:all .3s}.al-steps li.on{color:#0e3a34}.al-steps li.on b{border-color:#14574b;border-top-color:transparent;animation:al-spin .9s linear infinite}.al-steps li.ok{color:#14574b}.al-steps li.ok b{background:#14574b;border-color:#14574b}.al-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:22px;padding-top:16px;border-top:1px dashed #d6e3dd;font-size:12.5px;color:#7a8f87}.al-foot svg{width:14px;height:14px;vertical-align:-2px;margin-right:6px}.al-slow{margin-top:14px;background:#fff8e8;border:1px solid #f0d9a4;border-radius:12px;padding:10px 14px;font-size:13px;font-weight:600;color:#7a4a00;display:flex;align-items:center;justify-content:space-between;gap:12px;animation:al-in .3s both}.al-slow button{font:inherit;font-weight:800;border:1px solid #14574b;background:#fff;color:#14574b;border-radius:9px;padding:6px 12px;cursor:pointer}.al-slow button:hover{background:#14574b;color:#fff}.al-orb .ck{position:absolute;inset:0;display:grid;place-items:center;opacity:0;transform:scale(.6);transition:all .35s .15s}@keyframes al-spin{to{transform:rotate(360deg)}}@keyframes al-slide{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}@keyframes al-in{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}@keyframes al-ping{70%{box-shadow:0 0 0 9px #1f9d6b00}100%{box-shadow:0 0 0 0 #1f9d6b00}}@media(prefers-reduced-motion:reduce){.al *,.al-card{animation-duration:.01ms!important;animation-iteration-count:1!important}}`;
+ document.head.append(style);
+}
+function accessLoadingSectionLabel(){
+ return ({overview:'Preparando a Visão Geral',analyses:'Preparando a Central de Análises',ranking:'Preparando o Ranking Geral',people:'Preparando a Gestão de Pessoas',portfolio:'Preparando o Acompanhamento 360°'})[section]||'Preparando o painel';
+}
 function clearVeil(){
+ clearAccessLoadingTimers();
  document.getElementById('adtis-live-veil')?.remove();
  for(const [element,ariaHidden] of gatedElements){
   element.inert=false;
@@ -106,11 +122,41 @@ window.addEventListener?.('adtis:shell-mounted',()=>{
  if(gate)gateBackground(gate);
 });
 function veil(title,detail,signIn=false){
+ clearAccessLoadingTimers();
  let el=document.getElementById('adtis-live-veil');
  if(!el){el=document.createElement('section');el.id='adtis-live-veil';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-labelledby','adtis-access-heading');
- el.style.cssText='position:fixed;inset:0;background:#f1f5f3;z-index:2147483640;display:flex;align-items:center;justify-content:center;padding:20px;font:15px "Plus Jakarta Sans",system-ui;color:#0d2925';
  document.body.append(el);}
  gateBackground(el);
+ if(!signIn&&title==='Verificando acesso'){
+  ensureAccessLoadingStyle();
+  el.className='al';el.removeAttribute?.('style');el.setAttribute('role','status');el.setAttribute('aria-live','polite');el.setAttribute('aria-busy','true');
+  const steps=['Verificando sua sessão','Confirmando permissões de acesso','Carregando dados do painel',accessLoadingSectionLabel()];
+  let stepIdx=0;
+  const renderSteps=(cur)=>steps.map((s,k)=>'<li class="'+(k<cur?'ok':k===cur?'on':'')+'"><b>'+(k<cur?'✓':'')+'</b>'+esc(s)+'</li>').join('');
+  el.innerHTML='<div class="al-card"><div class="al-kick"><i></i>Acesso protegido</div><div class="al-hero"><div class="al-orb" aria-hidden="true"><svg viewBox="0 0 76 76" fill="none" stroke-width="6"><defs><linearGradient id="al-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14574b"/><stop offset="1" stop-color="#3fc08d"/></linearGradient></defs><circle class="tr" cx="38" cy="38" r="34"/><circle class="sp" cx="38" cy="38" r="34" stroke-dasharray="70 144"/></svg><div class="in"><span>AD</span></div></div><div><h1 id="adtis-access-heading">'+esc(title)+'</h1><p class="al-sub" id="adtis-al-sub">'+esc(steps[0])+'…</p></div></div><div class="al-bar" aria-hidden="true"><i></i></div><ul class="al-steps" id="adtis-al-steps">'+renderSteps(0)+'</ul><div id="adtis-al-slow"></div><div class="al-foot"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Conexão segura</span><span>Isso leva poucos segundos</span></div></div>';
+  accessLoadingStepTimer=setInterval(()=>{
+   if(!document.getElementById('adtis-live-veil')){clearAccessLoadingTimers();return;}
+   if(stepIdx<steps.length-1){
+    stepIdx++;
+    const sub=el.querySelector?.('#adtis-al-sub'),listEl=el.querySelector?.('#adtis-al-steps');
+    if(sub)sub.textContent=steps[stepIdx]+'…';
+    if(listEl)listEl.innerHTML=renderSteps(stepIdx);
+   }
+  },1000);
+  if(typeof setTimeout==='function'){
+   accessLoadingSlowTimer=setTimeout(()=>{
+    const slowHost=el.querySelector?.('#adtis-al-slow');
+    if(slowHost&&document.getElementById('adtis-live-veil')){
+     slowHost.innerHTML='<div class="al-slow"><span>Está demorando mais que o normal.</span><button type="button" id="adtis-al-retry">Tentar novamente</button></div>';
+     const btn=slowHost.querySelector?.('#adtis-al-retry');
+     if(btn)btn.onclick=()=>location.reload();
+    }
+   },8000);
+  }
+  return el;
+ }
+ el.className='';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.removeAttribute?.('aria-busy');
+ el.style.cssText='position:fixed;inset:0;background:#f1f5f3;z-index:2147483640;display:flex;align-items:center;justify-content:center;padding:20px;font:15px "Plus Jakarta Sans",system-ui;color:#0d2925';
  el.innerHTML='<div style="background:white;border:1px solid #dce9e1;box-shadow:0 14px 35px #0e3a3421;border-radius:18px;max-width:460px;width:100%;padding:30px"><strong style="font-size:13px;color:#14574b">ADTIS 2.0 · Acesso protegido</strong><h2 id="adtis-access-heading" style="font-size:25px;margin:12px 0">'+esc(title)+'</h2><p style="line-height:1.6;color:#4a625d">'+esc(detail)+'</p>'+(
  signIn?'<form id="adtis-live-login" style="display:grid;gap:12px;margin-top:20px"><label>E-mail ou identificação de acesso<span style="display:flex;align-items:center;border:1px solid #c6ddd3;border-radius:9px;min-width:0"><input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" aria-label="E-mail ou identificação de acesso" required style="display:block;min-width:0;flex:1;width:0;box-sizing:border-box;padding:12px;border:0;border-radius:9px"><span id="adtis-login-domain" hidden aria-hidden="true" style="padding-right:12px;white-space:nowrap;color:#14574b">@adtis.org.br</span></span></label><label style="display:flex;gap:8px;align-items:center"><input name="legacy" type="checkbox">Usar identificação de uma conta anterior</label><label>Senha<input type="password" name="password" autocomplete="current-password" required style="display:block;width:100%;box-sizing:border-box;padding:12px;border:1px solid #c6ddd3;border-radius:9px"></label><button style="background:#14574b;color:white;padding:13px;border:0;border-radius:9px;cursor:pointer">Entrar no sistema</button><p role="alert" id="adtis-login-error" style="color:#9a2e2e;margin:0"></p><p role="status" id="adtis-login-guidance" hidden style="color:#4a625d;margin:0"></p></form><nav style="display:flex;flex-wrap:wrap;gap:16px;margin-top:16px"><a style="color:#14574b" href="/pages/acesso.html?mode=recovery">Esqueci minha senha</a><a style="color:#14574b" href="/pages/acesso.html?mode=status">Acompanhar solicitação</a><a style="color:#14574b" href="/pages/caixa-institucional.html">Solicitar caixa institucional</a></nav>':'')+'</div>';
  if(signIn){

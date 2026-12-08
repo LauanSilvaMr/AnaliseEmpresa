@@ -1,4 +1,5 @@
 import { Component, Suspense, lazy, useEffect, useState, type ComponentType, type ReactNode } from 'react';
+import AccessLoading from './components/AccessLoading';
 import { useDashboardSession, type DashboardSession } from './modules/shared/useDashboardSession';
 import { canAccessDashboard, getDashboard, resolveDashboardRoute } from '../../frontend/src/shell/dashboard-registry.js';
 
@@ -54,17 +55,25 @@ export default function App() {
     window.addEventListener('popstate', onPopState);
     return () => { window.removeEventListener('message', onMessage); window.removeEventListener('popstate', onPopState); };
   }, [revalidate]);
-  if (status === 'loading') return <p role="status" className="p-6">Validando sessão ADTIS…</p>;
+  const dashboard = getDashboard(moduleId);
+  const loadingTitle = dashboard ? `Preparando ${dashboard.title}` : 'Preparando o painel';
+  const loadingSteps = [
+    'Verificando sua sessão',
+    'Confirmando permissões de acesso',
+    'Carregando dados do painel',
+    loadingTitle,
+  ];
+  const doneSubtitle = dashboard ? `Abrindo ${dashboard.title}…` : 'Abrindo painel…';
+  if (status === 'loading') return <AccessLoading title="Verificando acesso" steps={loadingSteps} doneSubtitle={doneSubtitle} ready={false} onRetry={revalidate} />;
   if (status === 'error') return <p role="alert" className="p-6">Não foi possível validar a sessão. Atualize a página para tentar novamente.</p>;
   if (status === 'unauthenticated') return <div className="p-6"><p>Autenticação necessária.</p><a href="/pages/acesso.html?mode=login" target="_top">Entrar no ADTIS</a></div>;
   if (!session) return <p role="alert">Autenticação necessária.</p>;
-  const dashboard = getDashboard(moduleId);
   const Page = PAGES[moduleId];
   if (!dashboard || !Page) return <p role="alert" className="p-6">Módulo não encontrado.</p>;
   if (!canAccessDashboard(session, moduleId)) return <p role="alert" className="p-6">Acesso negado. Sua sessão não possui permissão para {dashboard.title}.</p>;
   return <div className="min-h-screen bg-[#f1f5f3] text-[#0d2925]" data-module-host={moduleId}>
     {!['analytics', 'empresas', 'ranking', 'acompanhamento', 'diagnostico'].includes(moduleId) && <header className="border-b border-[#e1eae6] bg-white px-5 py-4"><h1 className="text-xl font-bold">{dashboard.title}</h1></header>}
-    <ModuleBoundary key={moduleId}><Suspense fallback={<p role="status" className="p-6">Carregando {dashboard.title}…</p>}>
+    <ModuleBoundary key={moduleId}><Suspense fallback={<AccessLoading title="Verificando acesso" steps={loadingSteps} doneSubtitle={doneSubtitle} ready={false} />}>
       <Page key={`${moduleId}:${generation}:${session.actor?.id}:${route.companyId || ''}:${route.mailboxRequestId || ''}`} session={session} reportCompanyId={route.companyId} mailboxRequestId={route.mailboxRequestId} onClearReportCompany={() => {
         const url = new URL(window.location.href);
         url.searchParams.delete('empresa');

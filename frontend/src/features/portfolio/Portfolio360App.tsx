@@ -9,6 +9,7 @@ import {
   fetchCurrentSession,
 } from '../../services/sessionService';
 import type { AuthSession } from '../../types/session';
+import AccessLoading from '../../components/feedback/AccessLoading';
 import { CompanyHeader360 } from './components/CompanyHeader360';
 import {
   CompanyContextTab,
@@ -660,16 +661,18 @@ export function Portfolio360App() {
   // --- Non-authorized screens (401 / 403 / Preview 404 / 500) ---
   if (authStatus === 'loading') {
     return (
-      <div className="app">
-        <div className="workspace">
-          <main className="main">
-            <div className="adtis-p360-auth-gate">
-              <h2>Carregando Acompanhamento Empresarial 360°…</h2>
-              <p className="sub">Validando sessão autenticada e escopo de empresas autorizadas.</p>
-            </div>
-          </main>
-        </div>
-      </div>
+      <AccessLoading
+        title="Verificando acesso"
+        steps={[
+          'Verificando sua sessão',
+          'Confirmando permissões de acesso',
+          'Carregando carteira autorizada',
+          'Preparando o Acompanhamento 360°',
+        ]}
+        doneSubtitle="Abrindo o Acompanhamento 360°…"
+        ready={false}
+        onRetry={() => void loadPortfolio()}
+      />
     );
   }
 
