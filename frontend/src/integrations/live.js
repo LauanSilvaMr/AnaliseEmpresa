@@ -458,8 +458,7 @@ function applyOverview(companies,metrics,ranked){
  window.DISEC_DADOS=source;
  const update=()=>{if(window.DISEC?.setDados){window.DISEC.setDados(source);return true;}return false;};
  if(!update()){let times=0;const timer=setInterval(()=>{if(update()||++times>70)clearInterval(timer)},100);}
- // The original wizard calls the live API directly instead of synthetic iframe registration.
- window.adtisCriarStartupReal=async v=>request('/api/startups',{method:'POST',body:startupPayload(v)});
+ // O modal "Adicionar startup" (src/features/startup-registration) cria pela API e chama os próximos passos ao concluir.
  window.adtisConcluirCadastroReal=showRegistrationNextSteps;
 }
 function showRegistrationNextSteps(created,draft){
@@ -486,43 +485,6 @@ function showRegistrationNextSteps(created,draft){
  const views=window.ADTIS_ALLOWED_VIEWS;
  if(!Array.isArray(views)||views.includes('empresas'))location.hash='#dash-geral?empresa='+encodeURIComponent(startupId);
 }
-function startupPayload(v){
-
-  if(v.analista||v.logo||v.logoEscolha==='now')throw Error('A atribuição de outro analista e o envio da logo não estão disponíveis nesta etapa do cadastro real.');
-  const stage=startupStage(v.estagio);if(!stage)throw Error('Selecione um estágio válido.');
-  const cnpj=String(v.cnpj||'').replace(/\D/g,'');
-  const cpf=String(v.cpf||'').replace(/\D/g,'');
-  if(cnpj&&cnpj.length!==14)throw Error('Informe um CNPJ com 14 dígitos.');
-  if(!cnpj&&cpf.length!==11)throw Error('Informe o CNPJ da empresa ou o CPF do responsável legal.');
-  if(!v.nome?.trim() || !v.setor?.trim() || !v.cidade?.trim())throw Error('Nome, setor e cidade são obrigatórios.');
-  if(!v.contato?.trim()||!v.email?.trim()||!v.estagio?.trim())throw Error('Informe responsável, e-mail e estágio.');
-  const summary=String(v.resumo||'').trim();
-  if(summary.length>0 && summary.length<30)throw Error('Descreva a solução com pelo menos 30 caracteres ou deixe a descrição em branco.');
-  const payload={
-   name:v.nome.trim(),sector:v.setor.trim(),city:v.cidade.trim(),documentType:cnpj?'CNPJ':'CPF',document:cnpj||cpf,
-   profile:{
-    contactName:v.contato.trim(),email:v.email.trim(),phone:v.telefone||'',
-    website:v.site||'',summary:summary,stage,
-    legalName:v.legalName||'',state:v.state||'',postalCode:v.postalCode||'',address:v.address||'',
-    ...(typeof v.technology==='string'&&v.technology.trim()?{technology:v.technology.trim()}:{}),
-    ...(/^V[1-6]$/.test(v.vertical||'')?{verticals:v.vertical}:{}),
-    ...Object.fromEntries(Object.entries({"fundacao":"foundationYear","modelo":"businessModel","publico":"market","problema":"problemStatement","cargo":"contactRole","canal":"preferredChannel","decisor":"contactDecisionAuthority","periodoContato":"contactWindow","piloto":"pilotStatus","prazo":"followupTiming","necessidade":"primaryNeed","prioridade":"intakePriority","origem":"intakeOrigin","objetivo":"intakeGoal","observacoes":"intakeNotes"}).filter(([key])=>v[key]!==undefined).map(([key,field])=>[field,String(v[key]??'').trim()])),
-    ...(summary?{summaryMode:'DESCRIBED'}:{summaryMode:'OMITTED'})
-   }
-  };
-  if(v.evidence?.length){
-   if(v.evidence.some(row=>row.title.length<3||row.reference.length<3))throw Error('Informe o título e a origem da referência documental.');
-   payload.evidence=v.evidence;
-  }
-  if(cnpj&&v.lookupToken)payload.lookupToken=v.lookupToken;
-  return payload;
-}
-
-function startupStage(value){
- const mapping={'Ideia / concepção':'Ideação','MVP':'Validação','Piloto':'Validação','Operação inicial':'Operação','Escala / tração':'Tração'};
- return mapping[value]||(['Ideação','Validação','Operação','Tração','Escala'].includes(value)?value:null);
-}
-
 function analysisProjection(s,i){
  const analysisState=s.currentAnalysisState||s.evaluationStatus||null;
  const progress=stageOf(s);

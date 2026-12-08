@@ -24,13 +24,12 @@ interface FieldProps {
 
 export function Field({ k, label, required, auto, autoTag, wide, bad, hint, error, counter, extraClass, hidden, children, group }: FieldProps) {
   const cls = ['f', wide ? 'w' : '', bad ? 'bad' : '', auto ? 'auto' : '', extraClass ?? ''].filter(Boolean).join(' ');
+  // Mesma composição do protótipo: o rótulo é flex com space-between (texto, *, etiqueta, contador).
   const labelInner = (
     <>
-      <span>
-        {label}
-        {required && <em aria-hidden="true">*</em>}
-        {autoTag && <span className="au">{autoTag}</span>}
-      </span>
+      {label}
+      {required && <em aria-hidden="true">*</em>}
+      {autoTag && <span className="au">{autoTag}</span>}
       {counter && <small aria-live="polite">{counter}</small>}
     </>
   );

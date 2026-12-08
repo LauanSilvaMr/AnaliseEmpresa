@@ -5,7 +5,7 @@
  */
 .asm{--g:#14574b;--gd:#0e3a34;--g2:#1f9d6b;--ln:#dfe9e5;--bg:#f2f6f4;--mu:#64786f;--tx:#0e2b26;--rd:#b42318;--am:#b7791f}
 .asm, .asm *{box-sizing:border-box}
-.asm{font-family:'Plus Jakarta Sans',Inter,system-ui,-apple-system,sans-serif;color:var(--tx);font-size:15px;line-height:1.45;text-align:left}
+.asm{font-family:'Plus Jakarta Sans',Inter,system-ui,-apple-system,sans-serif;color:var(--tx);font-size:16px;line-height:normal;text-align:left}
 /* <dialog> ocupa a janela; o fundo translúcido substitui o fundo verde da página do protótipo */
 dialog.asm{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;overflow:hidden}
 dialog.asm::backdrop{background:rgba(14,58,52,.42);backdrop-filter:blur(3px)}
@@ -15,7 +15,7 @@ dialog.asm:not([open]){display:none}
 .asm .bk{position:fixed;inset:0;display:grid;place-items:center;padding:20px;background:transparent}
 .asm .md{width:min(1180px,100%);height:min(900px,100%);background:#fff;border-radius:22px;box-shadow:0 40px 100px -30px #0e3a3480;display:flex;flex-direction:column;overflow:hidden}
 /* header */
-.asm .hd{background:linear-gradient(135deg,#0e3a34,#14574b 70%,#1a6b5b);color:#fff;padding:20px 28px 0;position:relative}
+.asm .hd{background:linear-gradient(135deg,#0e3a34,#14574b 70%,#1a6b5b);color:#fff;padding:20px 28px 0;position:relative;display:block}
 .asm .hd small{font-size:11.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:#a8d8c8}
 .asm .hd h2{margin:4px 0 2px;font-size:26px;letter-spacing:-.01em}
 .asm .hd p{margin:0;font-size:14px;color:#cfe6dd}
@@ -243,6 +243,7 @@ dialog.asm:not([open]){display:none}
 .asm .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .asm button:focus-visible,.asm .chip:focus-visible,.asm .cfk input:focus-visible{outline:2px solid var(--g2);outline-offset:2px}
 .asm .in.ld{border-color:#9fd3bd}
+.asm .banner .tg{white-space:nowrap}
 .asm .banner a{color:inherit;cursor:pointer;text-decoration:underline;font-weight:800}
 .asm .sit .m small{display:block;font-size:11.5px;color:#8aa098;margin-top:2px}
 .asm .sg.er{color:var(--rd);font-weight:700}
@@ -260,3 +261,16 @@ dialog.asm:not([open]){display:none}
 #adtis-registration-completion .adtis-wizard-btn{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:7px;height:41px;cursor:pointer;font-size:12px;font-weight:800;text-decoration:none}
 #adtis-registration-completion .adtis-wizard-btn:hover{background:#eef7f2}
 #adtis-registration-completion .adtis-wizard-btn.ghost{border-color:transparent;color:#6b817a;background:transparent}
+/* Telas estreitas: evita estouro horizontal (o protótipo usa 1fr sem minmax) */
+@media(max-width:980px){.asm .gr,.asm .g3,.asm .opt{grid-template-columns:minmax(0,1fr)}.asm .f{min-width:0}}
+@media(max-width:600px){
+ .asm .bk{padding:0}.asm .md{border-radius:0;height:100%}
+ .asm .hd{padding:14px 16px 0}.asm .hd h2{font-size:22px;padding-right:110px}.asm .hd small{display:block;padding-right:110px}
+ .asm .hx{right:14px;top:12px}
+ .asm .sp{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+ .asm .sp button{padding:8px 10px}
+ .asm .fm{padding:16px}
+ .asm .ch{flex-wrap:wrap}
+ .asm .ft{padding:10px 16px}
+ .asm .in .ib{padding:7px 9px}
+}

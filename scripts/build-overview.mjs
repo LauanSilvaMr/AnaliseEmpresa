@@ -2,6 +2,7 @@
  * Empacota as telas React/TypeScript do shell ADTIS:
  *  - Visão Geral (src/features/overview)  → src/shell/overview-app.js        (index.html)
  *  - Central de Análises (src/features/analyses) → src/panels/analises/analises-app.js (pages/analises.html)
+ *  - Adicionar startup (src/features/startup-registration) → src/shell/cadastro-startup-app.js (index.html)
  * React e ReactDOM vêm dos UMD de /vendor já carregados pela página (window.React / window.ReactDOM),
  * sem uma segunda cópia no pacote.
  */
@@ -37,6 +38,7 @@ const pacotes = [
   { nome: "Metodologia DISEC", entrada: "frontend/src/features/methodology/main.tsx", saida: "frontend/src/features/methodology/dashboard-app.js", origem: "src/features/methodology" },
   { nome: "Visão Geral", entrada: "frontend/src/features/overview/main.tsx", saida: "frontend/src/shell/overview-app.js", origem: "src/features/overview" },
   { nome: "Central de Análises", entrada: "frontend/src/features/analyses/main.tsx", saida: "frontend/src/panels/analises/analises-app.js", origem: "src/features/analyses" },
+  { nome: "Adicionar startup", entrada: "frontend/src/features/startup-registration/main.tsx", saida: "frontend/src/shell/cadastro-startup-app.js", origem: "src/features/startup-registration" },
 ];
 
 export async function buildOverview({ minify = true } = {}) {

@@ -42,7 +42,7 @@ export function ContactStep({ ctx }: { ctx: StepCtx }) {
       </div>
       <div className="cd"><div className="ch"><h4>Canais e preferências</h4><span>Facilita a primeira abordagem</span></div>
         <div className="gr">
-          <Field k="site" wide label="Site ou LinkedIn da empresa" bad={isBad('site')} error="Endereço inválido. Comece com https://">{field('site', { icon: '↗', placeholder: 'https://suaempresa.com.br', maxLength: 250, autoComplete: 'url' })}</Field>
+          <Field k="site" wide label="Site ou LinkedIn da empresa" bad={isBad('site')} error="Endereço inválido. Ex.: suaempresa.com.br ou linkedin.com/company/suaempresa">{field('site', { icon: '↗', placeholder: 'https://suaempresa.com.br', maxLength: 250, autoComplete: 'url' })}</Field>
           <Field k="canal" group label="Como prefere ser contatado?"><Chips name="canal" options={CANAIS} value={form.canal} onChange={(v) => update({ canal: v })} /></Field>
           <Field k="hora" group label="Melhor horário para conversar?"><Chips name="hora" options={HORAS} value={form.hora} onChange={(v) => update({ hora: v })} /></Field>
         </div>

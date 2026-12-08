@@ -10,6 +10,7 @@
 import type { CreateStartupPayload, FormState, RegistrySnapshot, TextField } from '../types';
 import { brToIso, digits } from './masks';
 import { situacaoLabel } from './registry';
+import { normalizeSite } from './validation';
 
 const EMPTY_TEXT: Record<TextField, string> = {
   cnpj: '', nome: '', setor: '', razao: '', abertura: '', porte: '', natureza: '',
@@ -69,7 +70,7 @@ export function buildPayload(f: FormState, lookup: Lookup | null, ciente: boolea
       contactName: t.rnome.trim(),
       email: t.email.trim(),
       phone: t.tel.trim(),
-      website: t.site.trim(),
+      website: normalizeSite(t.site),
       summary: composeSummary(t),
       summaryMode: 'DESCRIBED',
       stage: STAGE[f.estagio],
@@ -103,7 +104,7 @@ export function previewEntry(f: FormState): Record<string, string> {
   const t = f.text;
   return {
     nome: t.nome.trim(), setor: t.setor, cnpj: digits(t.cnpj), cidade: [t.cidade.trim(), t.uf.trim()].filter(Boolean).join(' / '),
-    contato: t.rnome.trim(), email: t.email.trim(), telefone: t.tel.trim(), estagio: f.estagio, site: t.site.trim(), cargo: t.cargo.trim(),
+    contato: t.rnome.trim(), email: t.email.trim(), telefone: t.tel.trim(), estagio: f.estagio, site: normalizeSite(t.site), cargo: t.cargo.trim(),
     prioridade: f.prio, observacoes: t.obs.trim(), resumo: t.faz.trim(), fundacao: t.ano.trim(), publico: composeMarket(f).slice(0, 100),
     problema: t.ajuda.trim(), canal: f.canal, decisor: f.decide, periodoContato: f.hora, origem: 'Captação direta',
   };

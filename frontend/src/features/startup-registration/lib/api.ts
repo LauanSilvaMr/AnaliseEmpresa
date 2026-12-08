@@ -71,3 +71,25 @@ export function refreshAfterCreate(): void {
 export function concludeRegistration(created: CreatedStartup, nome: string): void {
   host().adtisConcluirCadastroReal?.(created, { nome });
 }
+
+/**
+ * Prévia sem servidor: a Central de Análises (iframe) inclui a startup localmente, como no cadastro
+ * anterior ('adtis:registrar-startup' → 'adtis:resultado-cadastro').
+ */
+export function registerPreview(startup: Record<string, string>): Promise<void> {
+  const frame = document.getElementById('adtis-analises-frame') as HTMLIFrameElement | null;
+  const target = frame?.contentWindow;
+  if (!target) return Promise.reject(Error('A Central de Análises ainda não está pronta para concluir o cadastro.'));
+  const id = 'asm-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  return new Promise((resolve, reject) => {
+    const done = (fn: () => void) => { clearTimeout(timer); window.removeEventListener('message', listen); fn(); };
+    const listen = (e: MessageEvent) => {
+      const m = e.data as { tipo?: string; id?: string; ok?: boolean; erro?: string } | null;
+      if (e.source !== target || !m || m.tipo !== 'adtis:resultado-cadastro' || String(m.id) !== id) return;
+      done(() => (m.ok ? resolve() : reject(Error(m.erro || 'Não foi possível cadastrar a startup.'))));
+    };
+    const timer = setTimeout(() => done(() => reject(Error('Não foi possível confirmar o cadastro. Tente novamente.'))), 6500);
+    window.addEventListener('message', listen);
+    target.postMessage({ tipo: 'adtis:registrar-startup', id, startup }, '*');
+  });
+}

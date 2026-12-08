@@ -31,7 +31,7 @@ export function cpfOk(value: string): boolean {
 
 export const emailOk = (e: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
 export const siteOk = (v: string): boolean => {
-  if (!/^https?:\/\/[^\s.]+\.[^\s]+$/.test(v)) return false;
+  if (!/^https?:\/\/[^\s.]+\.[^\s]+$/i.test(v)) return false;
   try {
     const u = new URL(v);
     return !u.username && !u.password;
@@ -39,6 +39,13 @@ export const siteOk = (v: string): boolean => {
     return false;
   }
 };
+
+/** Aceita o endereço sem protocolo ("suaempresa.com.br", "linkedin.com/company/x") e completa com https://. */
+export function normalizeSite(value: string): string {
+  const v = value.trim();
+  if (!v) return '';
+  return /^https?:\/\//i.test(v) ? v : 'https://' + v.replace(/^\/+/, '');
+}
 
 export const UFS = ['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'];
 
@@ -75,7 +82,7 @@ export function fieldOk(k: CheckField, f: FormState): boolean {
     case 'rnome': return t.rnome.trim().length >= 3;
     case 'email': return emailOk(t.email.trim());
     case 'tel': return digits(t.tel).length >= 10;
-    case 'site': return !t.site.trim() || siteOk(t.site.trim());
+    case 'site': return !t.site.trim() || siteOk(normalizeSite(t.site));
     case 'cpf': return !needCpf(f) || cpfOk(t.cpf);
   }
 }
@@ -95,6 +102,24 @@ export const REQUIRED: ReadonlyArray<readonly [CheckField, string, number]> = [
   ['email', 'E-mail de contato', 1],
   ['tel', 'Telefone / WhatsApp', 1],
 ];
+
+/** Nome de cada campo conferido, usado no aviso de bloqueio. */
+export const FIELD_LABEL: Record<CheckField, string> = {
+  cnpj: 'CNPJ', nome: 'Nome da startup', setor: 'Setor de atuação', abertura: 'Data de abertura', cep: 'CEP',
+  cidade: 'Cidade', uf: 'UF', estagio: 'Momento do produto', ano: 'Ano de início', vende: 'Para quem vende',
+  grupo: 'Grupo da solução', faz: 'O que a empresa faz', ajuda: 'Como ajuda o cliente', rnome: 'Nome do responsável',
+  email: 'E-mail de contato', tel: 'Telefone / WhatsApp', cpf: 'CPF do responsável', site: 'Site ou LinkedIn',
+};
+
+/** Aviso de bloqueio que diz o que falta: "Revise: A, B e C" (até 3 nomes). */
+export function blockedMessage(fields: readonly CheckField[]): string {
+  const names = fields.map((k) => FIELD_LABEL[k]);
+  if (!names.length) return 'Complete os campos obrigatórios para continuar';
+  const shown = names.slice(0, 3);
+  const rest = names.length - shown.length;
+  const list = rest > 0 ? shown.join(', ') + ' e mais ' + rest : shown.length > 1 ? shown.slice(0, -1).join(', ') + ' e ' + shown[shown.length - 1] : shown[0];
+  return 'Revise: ' + list;
+}
 
 /** Campos conferidos ao sair de cada etapa, na ordem em que aparecem na tela. */
 export function stepFields(step: number, f: FormState): CheckField[] {
