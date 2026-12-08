@@ -109,7 +109,7 @@ export function Fila({ todas, filtros, mudar, pessoas, carregado, agora, ocupado
     <section className="panel" aria-label="Fila de análises">
       <h2>Fila de análises</h2>
       <p className="sub">
-        Fila operacional · {total} startups · {ETAPAS.map((s) => s.nome).join(' → ')}
+        Fila operacional · {total} {total === 1 ? 'startup' : 'startups'} · {ETAPAS.map((s) => s.nome).join(' → ')}
       </p>
 
       <div className="tabs" role="tablist" aria-label="Etapas">
@@ -283,7 +283,7 @@ export function Fila({ todas, filtros, mudar, pessoas, carregado, agora, ocupado
 
       <div className="pg">
         <span>
-          Mostrando {lista.length ? pagina.inicio + 1 : 0}–{Math.min(lista.length, pagina.inicio + filtros.porPagina)} de {lista.length} startups · página {pagina.pagina} de {pagina.paginas}
+          Mostrando {lista.length ? pagina.inicio + 1 : 0}–{Math.min(lista.length, pagina.inicio + filtros.porPagina)} de {lista.length} {lista.length === 1 ? 'startup' : 'startups'} · página {pagina.pagina} de {pagina.paginas}
         </span>
         <div>
           Por página

@@ -30,6 +30,7 @@ export function Modal({ aoFechar, className, children, camada, rotulo }: { aoFec
   return (
     <div
       className="mdl"
+      id={camada ? 'cfm' : 'mdl'}
       ref={ref}
       tabIndex={-1}
       role="dialog"

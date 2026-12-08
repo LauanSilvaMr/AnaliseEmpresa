@@ -48,7 +48,7 @@ export function Indicadores({ r }: { r: Resumo }): ReactElement {
         <small>Startups no fluxo</small>
         <div className="v">
           <b data-testid="central-total">{total}</b>
-          <span>startups</span>
+          <span>{total === 1 ? 'startup' : 'startups'}</span>
         </div>
         <p>Distribuídas em {ETAPAS.length} etapas</p>
         <div className="ft">
@@ -172,7 +172,7 @@ export function Indicadores({ r }: { r: Resumo }): ReactElement {
               {r.notas.length}
               <span> avaliadas</span>
             </div>
-            <p>de {total} startups no fluxo</p>
+            <p>de {total} {total === 1 ? 'startup' : 'startups'} no fluxo</p>
           </div>
         </div>
         <div className="mb3">

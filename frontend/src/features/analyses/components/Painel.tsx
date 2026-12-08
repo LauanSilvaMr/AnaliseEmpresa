@@ -177,7 +177,7 @@ export function Painel({ l, leitura }: { l: LinhaFila; leitura: LeituraDisec }):
             DIMENSOES.map(([k, rot]) => {
               const av = mediaDimensao(metodo, notas, k);
               return (
-                <div key={k} className="vdh">
+                <div key={k} className="vdh" style={{ gridTemplateColumns: `130px repeat(${Math.max(...DIMENSOES.map(([d]) => criteriosDe(metodo, d).length))}, minmax(0, 1fr)) 64px` }}>
                   <span>
                     {rot}
                     <small>peso {metodo.weights[k]}%</small>
@@ -190,7 +190,7 @@ export function Painel({ l, leitura }: { l: LinhaFila; leitura: LeituraDisec }):
                       </i>
                     );
                   })}
-                  <b>
+                  <b style={{ gridColumn: -2 }}>
                     {av == null ? '—' : fm1(av)}
                     <small>/5</small>
                   </b>

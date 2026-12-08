@@ -98,10 +98,10 @@ function Verticais({ v1, v2, mudar }: { v1: string; v2: string; mudar: (v1: stri
             <p>{v.mk}</p>
             <span className="vt">{v.tag}</span>
             <div className="vact">
-              <button type="button" onClick={() => primaria(v.c)}>
+              <button type="button" data-vp={v.c} onClick={() => primaria(v.c)}>
                 Primária
               </button>
-              <button type="button" disabled={v.c === v1} onClick={() => secundaria(v.c)}>
+              <button type="button" data-vs={v.c} disabled={v.c === v1} onClick={() => secundaria(v.c)}>
                 Secundária
               </button>
             </div>

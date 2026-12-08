@@ -84,3 +84,15 @@ Divergências encontradas e NÃO registradas aqui (anteriores a esta fase, modif
 `frontend/src/features/overview/components/BottomSections.tsx`, `EcosystemAnalysis.tsx`,
 `frontend/src/panels/gestao-pessoas/scripts/script-02.js`, `script-03.js`,
 `frontend/src/panels/ranking-geral/styles/css-00.css` e `frontend/src/shell/overview-app.js`.
+
+## 2026-12-07 · Central de Análises: ajustes visuais para igualar o protótipo
+
+Pedido: usar todo o visual de `ADTIS-V4-Central-de-Analises (56).html`. Comparação por capturas, tela a tela.
+
+- `components/Comum.tsx`: a janela recebe `id="mdl"` (e `id="cfm"` na sobreposta), para valerem as regras
+  `#mdl .n2m…` do protótipo (N2, Revisão, Validação e Confirmação com 1280 px e 96 % da altura).
+- `components/ModalDados.tsx`: botões Primária/Secundária das verticais voltam a usar `data-vp`/`data-vs`, como
+  no protótipo; as classes `vp`/`vs` colidiam com o gráfico do funil e o subtítulo do card.
+- `components/Painel.tsx`: o mapa de notas usa tantas colunas quantos critérios DISEC por pilar (5, 5, 3).
+- `styles/central.css`: removida a regra `.vcard.pri .vact .vp,…` acrescentada antes.
+- `analises-app.js`: regerado por `npm run build`.

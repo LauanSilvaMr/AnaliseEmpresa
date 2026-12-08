@@ -415,3 +415,18 @@ body.cmp .tb{aspect-ratio:auto}
 .vp,.vl{gap:4px;padding:0 2px}.vl{margin-left:32px}.vn span{font-size:10.5px}.vn b{font-size:13px}.vn small{font-size:10.5px}.vbar b{font-size:14px;top:-20px}
 .tx .big{font-size:44px}
 }
+
+/* Equivalência React: o protótipo estilizava os campos pelos atributos data-k / data-n2 / data-f / data-j
+   que o JS antigo colocava. Na versão React os mesmos estilos valem para qualquer campo de .fld e .fld2
+   (:where mantém a especificidade baixa, para .bad, .ro e :focus continuarem valendo). */
+.fld :where(input:not([type=checkbox],[type=radio],[type=hidden]),select,textarea),
+.fld2 :where(input:not([type=checkbox],[type=radio],[type=hidden]),select,textarea){border:1px solid var(--ln);border-radius:10px;padding:10px 12px;font-size:15px;background:#fff;width:100%;font-family:inherit;color:inherit}
+.fld2 :where(input:not([type=checkbox],[type=radio],[type=hidden]),select){height:44px}
+.fld :where(textarea),.fld2 :where(textarea){resize:vertical}
+.fld :where(input,select,textarea):focus,.fld2 :where(input,select,textarea):focus{outline:2px solid #14574b55;border-color:#14574b}
+.fld .bad,.fld2 .bad{border-color:#b42318;background:#fff6f5}
+.n2ci :where(input:not([type=checkbox],[type=radio],[type=hidden])){border:1px solid var(--ln);border-radius:9px;padding:8px 10px;font-size:14px;font-family:inherit;width:100%}
+/* Base para os demais campos das janelas (senha da confirmação, justificativa e evidência por critério):
+   especificidade zero, qualquer regra do protótipo prevalece. */
+:where(.mdl) :where(input:not([type=checkbox],[type=radio],[type=hidden]),select,textarea){border:1px solid var(--ln);border-radius:10px;padding:10px 12px;font-size:15px;background:#fff;width:100%;font-family:inherit;color:inherit;box-sizing:border-box}
+:where(.mdl) :where(input,select,textarea):focus{outline:2px solid #14574b55;border-color:#14574b}
