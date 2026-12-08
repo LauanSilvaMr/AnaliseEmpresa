@@ -61,7 +61,6 @@ import { validateEvidence } from "../shared/triage-evidence.mjs";
 import { normalizeSector } from "../shared/sectors.mjs";
 import { normalizePhone } from "../shared/input-masks.mjs";
 import { checkEmail, checkPhoneBR } from "../shared/contact-rules.mjs";
-import { createEmailDomainChecker } from "./email-domain-check.mjs";
 import {
   cleanProfile,
   preTriage,
@@ -216,7 +215,6 @@ export function createApp({
   frontendDirectory,
   services,
   clock,
-  emailDomainResolver,
 } = {}) {
   if (clock && process.env.NODE_ENV !== "test") throw Error("Clock injection requires NODE_ENV=test");
   const now = clock || (() => Date.now());
@@ -230,17 +228,6 @@ export function createApp({
   };
   const limits = createRequestLimiter({clock:now});
   const identityLimits = createRequestLimiter({clock:now, maxRequests:20});
-  const emailDomainLimits = createRequestLimiter({clock:now, maxRequests:30});
-  const checkEmailDomain = createEmailDomainChecker({clock:now, ...(emailDomainResolver ? {resolveMx:emailDomainResolver} : {})});
-  // Formato, domínio temporário e existência do domínio (MX). DNS indisponível não bloqueia.
-  const emailVerdict = async (value) => {
-    const local = checkEmail(value);
-    if (!local.ok) return { status: local.suggestion ? "typo" : "invalid", ...local };
-    const dnsStatus = await checkEmailDomain(local.domain);
-    return dnsStatus === "no-mail"
-      ? { ...local, ok: false, status: "no-mail", message: `O domínio ${local.domain} não existe ou não recebe e-mails. Confira o endereço.` }
-      : { ...local, status: dnsStatus };
-  };
   const loginLimits = createRequestLimiter({clock:now, maxRequests:10});
   const operations = createOperationalMonitor({ clock: now });
   const goEngine = createGoEngineClient();
@@ -435,11 +422,6 @@ export function createApp({
         await analytics.handlePublicEventIngestion(req, res);
         return;
       }
-      if (path === "/api/public/email-check" && req.method === "GET") {
-        insist(emailDomainLimits.allow(req.socket.remoteAddress), 429, "RATE_LIMIT", "Muitas verificações de e-mail. Aguarde um minuto.");
-        const verdict = await emailVerdict(String(new URL(req.url, "http://local").searchParams.get("email") || "").slice(0, 300));
-        return reply(res, 200, { ok: verdict.ok, status: verdict.status, email: verdict.email, ...(verdict.suggestion ? { suggestion: verdict.suggestion } : {}), ...(verdict.message ? { message: verdict.message } : {}) });
-      }
       if (path === "/api/public/institution" && req.method === "GET") {
         return reply(res, 200, {
           name: process.env.ADTIS_INSTITUTION_NAME || "ADTIS · Avaliação de Maturidade Organizacional",
@@ -620,7 +602,8 @@ export function createApp({
         // E-mail e telefone são obrigatórios no formulário público: sem eles a empresa não pode ser contatada nem encaminhada.
         const rawPhone = body?.etapas?.[1]?.dados?.telefone;
         insist(typeof rawEmail === "string", 422, "INVALID_CHILD_PAYLOAD", "Informe um e-mail válido.");
-        const emailCheck = await emailVerdict(rawEmail);
+        // Só o formato (e domínio temporário) é conferido: sem consulta de DNS nem código de verificação.
+        const emailCheck = checkEmail(rawEmail);
         insist(emailCheck.ok, 422, "INVALID_CHILD_EMAIL", emailCheck.message || "Informe um e-mail válido.");
         const phoneCheck = typeof rawPhone === "string" && /^[0-9+() .-]+$/.test(rawPhone) ? checkPhoneBR(rawPhone) : { ok: false };
         insist(phoneCheck.ok, 422, "INVALID_CHILD_PHONE", phoneCheck.message || "Informe um telefone ou WhatsApp com DDD.");

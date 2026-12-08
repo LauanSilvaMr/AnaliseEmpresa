@@ -3689,8 +3689,6 @@ function validate(){
    const em=$("email");em.value=CT().normalizeEmail(em.value);
    const r=CT().checkEmail(em.value);
    if(!r.ok){emailHint(r);return fail(em,r.message)}
-   if(emailDns.email!==r.email||emailDns.status==="checking"){verifyEmail(true);return fail(em,"Conferindo se o domínio do e-mail existe…")}
-   if(emailDns.status==="no-mail")return fail(em,emailDns.message);
    const tel=CT().checkPhoneBR($("tel").value);
    if(!tel.ok){telHint(tel);return fail($("tel"),tel.message)}
    $("tel").value=tel.formatted;
@@ -3711,38 +3709,21 @@ function validate(){
  return true;
 }
 
-// Contato: formatação automática enquanto digita e verificação de telefone e e-mail reais.
-// As regras vêm de /src/child/contact-rules.js (cópia de shared/contact-rules.mjs, a mesma do servidor);
-// o servidor confere se o domínio do e-mail existe e recebe mensagens (MX).
+// Contato: formatação automática enquanto digita e validação local do formato de telefone e e-mail.
+// As regras vêm de /src/child/contact-rules.js (cópia de shared/contact-rules.mjs, a mesma do servidor).
+// Não há consulta de DNS nem código de verificação: o e-mail só precisa ter formato válido.
 const CT=()=>window.ADTIS_CONTATO;
-const emailDns={email:"",status:"",message:"",seq:0};
 function setHint(id,text,kind,action){
  const h=$(id);if(!h)return;h.className="fhint"+(kind?" "+kind:"");h.textContent=text;
  if(action){const b=document.createElement("button");b.type="button";b.textContent=action.label;b.onmousedown=e=>e.preventDefault();b.onclick=action.run;h.append(" ",b)}
 }
-function useSuggestion(v){const em=$("email");em.value=v;em.classList.remove("invalid");$("err").textContent="";verifyEmail(false)}
+function useSuggestion(v){const em=$("email");em.value=v;em.classList.remove("invalid");$("err").textContent="";if(CT())emailHint(CT().checkEmail(v))}
 function emailHint(r){
  if(r.ok&&!r.suggestion)return setHint("emailHint","","");
  if(r.suggestion)return setHint("emailHint",r.ok?"Confira o domínio.":r.message,r.ok?"":"bad",{label:"Usar "+r.suggestion,run:()=>useSuggestion(r.suggestion)});
  setHint("emailHint",r.message,"bad");
 }
 function telHint(r){setHint("telHint",r.ok?"Número válido.":r.message,r.ok?"good":"bad")}
-async function verifyEmail(advance){
- if(!CT())return;
- const em=$("email"),local=CT().checkEmail(em.value);
- if(!local.ok){emailDns.email="";return}// o erro de formato aparece ao clicar em Próximo, sem mexer no layout durante o clique
- if(emailDns.email===local.email&&emailDns.status&&emailDns.status!=="checking"){if(advance&&emailDns.status!=="no-mail"&&step===0)$("next").click();return}
- const seq=++emailDns.seq;Object.assign(emailDns,{email:local.email,status:"checking",message:""});
- setHint("emailHint","Conferindo o e-mail…","");
- let v;
- try{const res=await fetch("/api/public/email-check?email="+encodeURIComponent(local.email),{credentials:"same-origin"});v=res.ok?await res.json():{ok:true,status:"unknown"}}
- catch{v={ok:true,status:"unknown"}}
- if(seq!==emailDns.seq)return;
- Object.assign(emailDns,{status:v.ok?v.status:(v.status==="no-mail"?"no-mail":"invalid"),message:v.message||""});
- if(!v.ok){emailDns.status="no-mail";setHint("emailHint",v.message||"Informe um e-mail válido.","bad",v.suggestion?{label:"Usar "+v.suggestion,run:()=>useSuggestion(v.suggestion)}:null);em.classList.add("invalid");if(advance){$("err").textContent=v.message||"Informe um e-mail válido."}return}
- if(local.suggestion)emailHint(local);else setHint("emailHint",v.status==="ok"?"E-mail verificado.":"","good");
- if(advance&&step===0){$("err").textContent="";em.classList.remove("invalid");$("next").click()}
-}
 // Mantém o cursor no mesmo ponto depois de reformatar (conta os caracteres relevantes antes dele).
 function reformat(el,fmt,keep){
  const pos=el.selectionStart??el.value.length,before=el.value.slice(0,pos).split("").filter(keep).length;
@@ -3751,8 +3732,8 @@ function reformat(el,fmt,keep){
  try{el.setSelectionRange(i,i)}catch{}
 }
 $("tel").addEventListener("input",()=>{if(!CT())return;reformat($("tel"),CT().formatPhoneBR,c=>/\d/.test(c));$("tel").classList.remove("invalid");const d=$("tel").value.replace(/\D/g,"");setHint("telHint",d.length>=10?(CT().checkPhoneBR(d).ok?"Número válido.":CT().checkPhoneBR(d).message):"Com DDD. A formatação é automática.",d.length>=10?(CT().checkPhoneBR(d).ok?"good":"bad"):"")});
-$("email").addEventListener("input",()=>{if(!CT())return;reformat($("email"),CT().normalizeEmail,c=>!/\s/.test(c));$("email").classList.remove("invalid");if(CT().normalizeEmail($("email").value)!==emailDns.email)setHint("emailHint","","")});
-$("email").addEventListener("blur",()=>{if($("email").value.trim())verifyEmail(false)});
+$("email").addEventListener("input",()=>{if(!CT())return;reformat($("email"),CT().normalizeEmail,c=>!/\s/.test(c));$("email").classList.remove("invalid");setHint("emailHint","","")});
+$("email").addEventListener("blur",()=>{if(CT()&&$("email").value.trim())emailHint(CT().checkEmail($("email").value))});
 
 function calc(){
  let tot=0;const dimS=[0,0,0,0,0],todo=[];

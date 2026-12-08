@@ -2,8 +2,8 @@
 /**
  * GUIA DE LEITURA — shared/contact-rules.mjs
  * Função: Formatação automática e validação de telefone brasileiro e e-mail do formulário público.
- * Efeitos: Somente cálculo local (sem rede). A existência do domínio do e-mail (MX) é conferida no
- *   servidor por server/email-domain-check.mjs.
+ * Efeitos: Somente cálculo local (sem rede). O e-mail só precisa ter formato válido: não há consulta
+ *   de DNS nem código de verificação.
  * Manutenção: O formulário usa a cópia gerada em frontend/src/child/contact-rules.js (npm run build);
  *   alterar aqui e regenerar. Listas de DDD, provedores e domínios temporários são revisáveis.
  * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.

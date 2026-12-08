@@ -11,7 +11,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { checkEmail, checkPhoneBR, formatPhoneBR, normalizeEmail } from "../shared/contact-rules.mjs";
-import { createEmailDomainChecker } from "../server/email-domain-check.mjs";
 
 test("telefone é formatado enquanto a pessoa digita", () => {
   assert.equal(formatPhoneBR("1"), "(1");
@@ -62,26 +61,6 @@ test("e-mail inválido, temporário ou com erro de digitação é recusado", () 
   assert.equal(serra.ok, true);
 });
 
-test("servidor confere MX, recusa domínio sem e-mail e não bloqueia quando o DNS falha", async () => {
-  const calls = [];
-  const resolveMx = async (domain) => {
-    calls.push(domain);
-    if (domain === "gmail.com") return [{ exchange: "gmail-smtp-in.l.google.com", priority: 5 }];
-    if (domain === "nullmx.com.br") return [{ exchange: ".", priority: 0 }];
-    if (domain === "lento.com.br") return new Promise(() => {});
-    if (domain === "falha.com.br") throw Object.assign(Error("servfail"), { code: "ESERVFAIL" });
-    throw Object.assign(Error("nx"), { code: "ENOTFOUND" });
-  };
-  const check = createEmailDomainChecker({ resolveMx, timeoutMs: 20 });
-  assert.equal(await check("gmail.com"), "ok");
-  assert.equal(await check("gmail.com"), "ok");
-  assert.equal(calls.filter((d) => d === "gmail.com").length, 1, "resultado em cache");
-  assert.equal(await check("naoexiste-xyz.com.br"), "no-mail");
-  assert.equal(await check("nullmx.com.br"), "no-mail");
-  assert.equal(await check("lento.com.br"), "unknown");
-  assert.equal(await check("falha.com.br"), "unknown");
-});
-
 test("formulário usa a cópia gerada das regras e valida telefone e e-mail", async () => {
   const [shared, copy, page, app] = await Promise.all([
     readFile(new URL("../shared/contact-rules.mjs", import.meta.url), "utf8"),
@@ -91,7 +70,7 @@ test("formulário usa a cópia gerada das regras e valida telefone e e-mail", as
   ]);
   assert.equal(copy, "// Generated from shared/contact-rules.mjs by npm run build.\n" + shared, "rode npm run build");
   assert.ok(page.includes('from "/src/child/contact-rules.js"'));
-  assert.ok(page.includes("/api/public/email-check"));
+  assert.ok(!page.includes("/api/public/email-check") && !app.includes("/api/public/email-check"), "sem consulta de DNS do e-mail");
   assert.ok(page.includes('id="telHint"') && page.includes('id="emailHint"'));
   assert.ok(app.includes('"INVALID_CHILD_EMAIL"') && app.includes('"INVALID_CHILD_PHONE"'));
 });
