@@ -1,21 +1,66 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {ACCESS_PROFILES} from '../frontend/src/access/profiles.js';
 import {canAccessDashboard,DASHBOARDS} from '../frontend/src/shell/dashboard-registry.js';
 import {canOpenPage} from '../frontend/src/access/session-ui.js';
 import {routeContract} from '../server/authorization.mjs';
-const session=(role,actions)=>({assignments:[{role,context:'INTERNAL'}],activeContext:{type:'INTERNAL'},capabilities:actions.map(action=>({action,context:'INTERNAL',scope:{type:'GLOBAL'}}))});
-const base=['reports.read','evaluation.read','ranking.read','methodology.read','startup.read','document.read'];
-test('analyst menu exposes exactly the four requested modules',()=>{
- const s=session('ANALISTA',base);
- assert.deepEqual(DASHBOARDS.filter(d=>canAccessDashboard(s,d.id)).map(d=>d.id),['visao','analises','ranking','metodologia']);
- assert.equal(canOpenPage(s,'acompanhamento'),false);
+
+const session=(role,actions)=>({
+ assignments:[{role,context:'INTERNAL'}],
+ activeContext:{type:'INTERNAL'},
+ capabilities:actions.map(action=>({action,context:'INTERNAL',scope:{type:'GLOBAL'}}))
 });
-test('admin adds forms and analytics without acquiring superadmin powers',()=>{
- const s=session('ADMIN_DELEGADO',[...base,'captacao.read','questionnaire.read','questionnaire.manage','analytics.access']);
- assert.deepEqual(DASHBOARDS.filter(d=>canAccessDashboard(s,d.id)).map(d=>d.id),['visao','analises','empresas','ranking','metodologia','analytics','diagnostico']);
- assert.equal(canOpenPage(s,'analytics'),true);
- assert.equal(canAccessDashboard(s,'people_governance'),false);
+
+const expectedViewerDashboards=[
+ 'visao','analises','empresas','ranking','acompanhamento','metodologia','diagnostico'
+];
+
+test('non-superadmin roles expose strictly the seven read-only visualization modules and block analytics and people',()=>{
+ for(const role of ['ANALISTA','ADMIN_DELEGADO']){
+  const actions=ACCESS_PROFILES[role].actions;
+  const s=session(role,actions);
+  assert.deepEqual(
+   DASHBOARDS.filter(d=>canAccessDashboard(s,d.id)).map(d=>d.id),
+   expectedViewerDashboards
+  );
+  assert.equal(canAccessDashboard(s,'analytics'),false);
+  assert.equal(canAccessDashboard(s,'pessoas'),false);
+  assert.equal(canOpenPage(s,'analytics'),false);
+  assert.equal(canOpenPage(s,'people'),false);
+  assert.equal(canOpenPage(s,'documents'),true);
+ }
 });
+
+test('non-superadmin never gains access to web analytics or people governance even with extra synthetic capabilities',()=>{
+ for(const role of ['ANALISTA','ADMIN_DELEGADO']){
+  const s=session(role,[...ACCESS_PROFILES[role].actions,'analytics.access','account.read','superadmin.manage']);
+  assert.equal(canAccessDashboard(s,'analytics'),false);
+  assert.equal(canAccessDashboard(s,'pessoas'),false);
+ }
+});
+
+test('non-superadmin default profiles exclude write, governance and system analytics permissions',()=>{
+ const forbidden=/^(analytics\.|account\.|invitation\.|team\.|role\.|audit\.|superadmin\.|retention\.)|\.(create|edit|manage|triage|review|approve|publish|request|assign|decide|simulate|reopen|flag|comment|submit_review|lookup)$/;
+ for(const role of ['ANALISTA','ADMIN_DELEGADO']){
+  const invalid=ACCESS_PROFILES[role].actions.filter(a=>forbidden.test(a));
+  assert.deepEqual(invalid,[]);
+  assert.ok(ACCESS_PROFILES[role].actions.includes('document.read'));
+  assert.ok(ACCESS_PROFILES[role].actions.includes('captacao.read'));
+  assert.ok(ACCESS_PROFILES[role].actions.includes('questionnaire.read'));
+ }
+});
+
+test('superadmin keeps full access to all dashboards including analytics and people',()=>{
+ const superSession=session('SUPERADMIN',[
+  'reports.read','evaluation.read','startup.read','ranking.read','methodology.read',
+  'analytics.access','superadmin.manage','captacao.read','account.read'
+ ]);
+ assert.deepEqual(
+  DASHBOARDS.filter(d=>canAccessDashboard(superSession,d.id)).map(d=>d.id),
+  ['visao','analises','empresas','ranking','acompanhamento','metodologia','analytics','diagnostico','pessoas']
+ );
+});
+
 test('global analytics uses a dedicated permission and keeps governance protected',()=>{
  assert.equal(routeContract('GET /api/analytics/overview').action,'analytics.access');
  assert.equal(routeContract('POST /api/analytics/views').action,'analytics.access');

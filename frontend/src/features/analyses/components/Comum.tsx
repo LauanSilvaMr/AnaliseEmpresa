@@ -105,9 +105,13 @@ export function Insights({ itens }: { itens: ReadonlyArray<readonly [TipoAlerta,
 
 /** Botão "Responsável" da linha da fila. */
 export function AnBtn({ l }: { l: LinhaFila }): ReactElement {
-  const { pessoas } = useCentral();
+  const { pessoas, usuario } = useCentral();
   const a = l.fluxo.analysts;
-  if (!a.length)
+  const leitura = usuario.papel !== 'sa';
+  if (!a.length) {
+    if (leitura) {
+      return <span className="rsn-vazio">Sem analista</span>;
+    }
     return (
       <button type="button" className="rsb none" data-anp={l.id} onClick={(ev) => alternarPopover(l.id, ev.currentTarget)}>
         <span className="av">!</span>
@@ -118,7 +122,26 @@ export function AnBtn({ l }: { l: LinhaFila }): ReactElement {
         <i>▾</i>
       </button>
     );
+  }
   const nomes = a.map((id) => nomeAnalista(pessoas, id));
+  if (leitura) {
+    return (
+      <span className="rsb">
+        <span className="avs">
+          {nomes.slice(0, 3).map((n, i) => (
+            <span key={a[i]} className="av" title={n}>
+              {iniciais(n)}
+            </span>
+          ))}
+          {a.length > 3 && <span className="av more">+{a.length - 3}</span>}
+        </span>
+        <span className="rsn">
+          <b>{nomes[0]}</b>
+          <small>{a.length > 1 ? `+ ${a.length - 1} analista${a.length > 2 ? 's' : ''}` : 'Responsável'}</small>
+        </span>
+      </span>
+    );
+  }
   return (
     <button type="button" className="rsb" data-anp={l.id} onClick={(ev) => alternarPopover(l.id, ev.currentTarget)}>
       <span className="avs">
@@ -140,8 +163,15 @@ export function AnBtn({ l }: { l: LinhaFila }): ReactElement {
 
 /** Link curto de analistas (agenda). */
 export function AnLnk({ l }: { l: LinhaFila }): ReactElement {
-  const { pessoas } = useCentral();
+  const { pessoas, usuario } = useCentral();
   const a = l.fluxo.analysts;
+  if (usuario.papel !== 'sa') {
+    return (
+      <span className={`anl ${a.length ? '' : 'none'}`}>
+        {a.length ? nomeAnalista(pessoas, a[0]) + (a.length > 1 ? ` +${a.length - 1}` : '') : 'sem analista'}
+      </span>
+    );
+  }
   return (
     <button type="button" className={`anl ${a.length ? '' : 'none'}`} data-anp={l.id} onClick={(ev) => alternarPopover(l.id, ev.currentTarget)}>
       {a.length ? nomeAnalista(pessoas, a[0]) + (a.length > 1 ? ` +${a.length - 1}` : '') : 'sem analista · atribuir'} ▾

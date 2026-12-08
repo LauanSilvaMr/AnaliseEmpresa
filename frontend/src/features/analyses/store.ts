@@ -96,8 +96,11 @@ export const abrirModal = (m: ModalAberto) => definir({ modal: m, popover: null 
 export const fecharModal = () => definir({ modal: null });
 export const fecharPopover = () => definir({ popover: null });
 
+export const podeOperar = (u = estado.usuario): boolean => u.papel === 'sa';
+
 /** Abre o popover de analistas junto ao botão (o mesmo botão fecha). */
 export function alternarPopover(id: string, botao: Element): void {
+  if (!podeOperar()) return;
   if (estado.popover?.id === id) return fecharPopover();
   const r = botao.getBoundingClientRect();
   definir({ popover: { id, ancora: { left: r.left, top: r.top, bottom: r.bottom } } });
@@ -157,6 +160,10 @@ const nomeDe = (l: LinhaFila) => l.e.n;
 
 /** Botão da linha: a ação da etapa (sem "Abrir análise"). */
 export async function acionarLinha(l: LinhaFila, agora: Date): Promise<void> {
+  if (!podeOperar()) {
+    if (l.fluxo.data.n2) abrirModal({ tipo: 'registro', id: l.id });
+    return;
+  }
   const a = acaoDaLinha(l, agora);
   if (a.tipo === 'nenhuma') return;
   if (exigirAnalista(l)) return;

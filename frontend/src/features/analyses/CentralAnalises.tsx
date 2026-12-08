@@ -159,10 +159,10 @@ export function CentralAnalises(): ReactElement {
 
       <Indicadores r={r} />
 
-      <Fila todas={todas} filtros={filtros} mudar={mudar} pessoas={s.pessoas} carregado={s.carregado} agora={agora} ocupado={s.ocupado} />
+      <Fila todas={todas} filtros={filtros} mudar={mudar} pessoas={s.pessoas} carregado={s.carregado} agora={agora} ocupado={s.ocupado} somenteLeitura={s.usuario.papel !== 'sa'} />
 
       <section id="an" className="pilha" aria-label="Agenda e panorama analítico" hidden={!mostrarPanorama}>
-        <Agenda todas={todas} agora={agora} ocupado={s.ocupado} />
+        <Agenda todas={todas} agora={agora} ocupado={s.ocupado} somenteLeitura={s.usuario.papel !== 'sa'} />
         {/* live.js oculta este contêiner quando a carga real falha; o React não controla o atributo hidden dele. */}
         <div id="adtis-analysis-panorama" className="pilha">
           <Panorama todas={todas} r={r} datas={datas} agora={agora} />

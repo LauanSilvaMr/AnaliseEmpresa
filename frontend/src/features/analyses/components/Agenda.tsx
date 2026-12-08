@@ -20,7 +20,7 @@ function Pontos({ l }: { l: LinhaFila }): ReactElement {
   );
 }
 
-export function Agenda({ todas, agora, ocupado }: { todas: LinhaFila[]; agora: Date; ocupado: boolean }): ReactElement {
+export function Agenda({ todas, agora, ocupado, somenteLeitura = false }: { todas: LinhaFila[]; agora: Date; ocupado: boolean; somenteLeitura?: boolean }): ReactElement {
   const [dia, setDia] = useState(0);
   const diaDe = (o: number) => {
     const t = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + o);
@@ -65,7 +65,15 @@ export function Agenda({ todas, agora, ocupado }: { todas: LinhaFila[]; agora: D
           {ab && <Pontos l={l} />}
         </div>
         <div className="ac">
-          {ab ? (
+          {somenteLeitura ? (
+            l.fluxo.data.n2 ? (
+              <button type="button" className="btn" onClick={() => abrirModal({ tipo: 'registro', id: l.id })}>
+                Ver registro
+              </button>
+            ) : (
+              <span className="rsn-vazio">Visualização</span>
+            )
+          ) : ab ? (
             <button type="button" className="btn dk" disabled={ocupado} onClick={() => void acionarLinha(l, agora)}>
               Continuar N2 →
             </button>
@@ -135,7 +143,7 @@ export function Agenda({ todas, agora, ocupado }: { todas: LinhaFila[]; agora: D
           <div className="lbl" style={{ margin: '4px 0 10px' }}>
             {dia === 0 ? 'Hoje' : diaLongo(diaDe(dia).iso)} · {plural(lista.length)}
           </div>
-          {lista.length ? lista.map(linha) : <div className="empty">Sem reuniões neste dia. Use "Agendar reunião" ao lado para marcar.</div>}
+          {lista.length ? lista.map(linha) : <div className="empty">{somenteLeitura ? 'Sem reuniões neste dia.' : 'Sem reuniões neste dia. Use "Agendar reunião" ao lado para marcar.'}</div>}
         </div>
         <aside className="aside">
           <h4>Aguardando agendamento ({sem.length})</h4>
@@ -146,9 +154,11 @@ export function Agenda({ todas, agora, ocupado }: { todas: LinhaFila[]; agora: D
                   <b>{l.e.n}</b>
                   <small>{l.e.s} · N1 concluída</small>
                 </div>
-                <button type="button" className="btn dk" disabled={ocupado} onClick={() => void acionarLinha(l, agora)}>
-                  Agendar reunião →
-                </button>
+                {!somenteLeitura && (
+                  <button type="button" className="btn dk" disabled={ocupado} onClick={() => void acionarLinha(l, agora)}>
+                    Agendar reunião →
+                  </button>
+                )}
               </div>
             ))
           ) : (

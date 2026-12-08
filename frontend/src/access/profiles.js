@@ -1,17 +1,20 @@
 /** Operational profiles. API and PostgreSQL still authorize each operation. */
-const analystActions=Object.freeze([
- 'startup.read','evaluation.read','evaluation.create','evaluation.triage','evaluation.edit',
- 'evaluation.flag','evaluation.comment','evaluation.disec.edit','evaluation.submit_review',
- 'evaluation.review','ranking.read','reports.read','workflow.read','document.read',
- 'methodology.read','methodology.simulate','criteria.read'
+const viewerDashboards=Object.freeze([
+ 'visao','analises','empresas','ranking','acompanhamento','metodologia','diagnostico'
+]);
+const viewerActions=Object.freeze([
+ 'startup.read','document.read','workflow.read','evaluation.read','ranking.read',
+ 'reports.read','methodology.read','criteria.read','captacao.read','questionnaire.read'
 ]);
 export const ACCESS_PROFILES=Object.freeze({
- ANALISTA:Object.freeze({title:'Analista',dashboards:Object.freeze(['visao','analises','ranking','metodologia']),actions:analystActions}),
- ADMIN_DELEGADO:Object.freeze({title:'Administrador',dashboards:Object.freeze(['visao','analises','ranking','metodologia','diagnostico','analytics','empresas']),actions:Object.freeze([...analystActions,'captacao.read','captacao.triage','questionnaire.read','questionnaire.manage','analytics.access'])})
+ ANALISTA:Object.freeze({title:'Analista',dashboards:viewerDashboards,actions:viewerActions}),
+ ADMIN_DELEGADO:Object.freeze({title:'Administrador',dashboards:viewerDashboards,actions:viewerActions})
 });
 export function profileAllowsDashboard(session,id){
  const roles=(session?.assignments||[]).filter(a=>!a.revokedAt&&a.context==='INTERNAL').map(a=>a.role);
  if(roles.includes('SUPERADMIN'))return true;
+ if(!roles.length)return true;
+ if(id==='analytics'||id==='pessoas')return false;
  const profiles=roles.map(role=>ACCESS_PROFILES[role]).filter(Boolean);
  return !profiles.length||profiles.some(profile=>profile.dashboards.includes(id));
 }

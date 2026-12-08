@@ -2,7 +2,7 @@
 import type { ReactElement } from 'react';
 import { ETAPAS, PRAZO_DIAS } from '../config';
 import { COR, acaoDaLinha, diaCurto, duracao, etapa, filtrar, iniciais, isoDia, liberaEm, n2Liberada, paginar, pad, pct, situacao } from '../lib';
-import { acionarLinha } from '../store';
+import { abrirModal, acionarLinha } from '../store';
 import type { Analista, Atalho, Filtros, LinhaFila } from '../types';
 import { AnBtn } from './Comum';
 
@@ -14,6 +14,7 @@ interface Props {
   carregado: boolean;
   agora: Date;
   ocupado: boolean;
+  somenteLeitura?: boolean;
 }
 
 function Progresso({ l }: { l: LinhaFila }): ReactElement {
@@ -86,7 +87,7 @@ function Tempo({ l }: { l: LinhaFila }): ReactElement {
   );
 }
 
-export function Fila({ todas, filtros, mudar, pessoas, carregado, agora, ocupado }: Props): ReactElement {
+export function Fila({ todas, filtros, mudar, pessoas, carregado, agora, ocupado, somenteLeitura = false }: Props): ReactElement {
   const total = todas.length;
   const lista = filtrar(todas, filtros);
   const pagina = paginar(lista, filtros.porPagina, filtros.pagina);
@@ -248,7 +249,15 @@ export function Fila({ todas, filtros, mudar, pessoas, carregado, agora, ocupado
                 </div>
                 <div role="cell">{l.etapa === 3 && l.fluxo.data.reuniao ? <Falta l={l} agora={agora} /> : <Tempo l={l} />}</div>
                 <div className="ac" role="cell">
-                  {acao.tipo === 'aguardar' ? (
+                  {somenteLeitura ? (
+                    l.fluxo.data.n2 ? (
+                      <button type="button" className="btn" onClick={() => abrirModal({ tipo: 'registro', id: l.id })}>
+                        Ver registro
+                      </button>
+                    ) : (
+                      <span className="rsn-vazio">Visualização</span>
+                    )
+                  ) : acao.tipo === 'aguardar' ? (
                     <button type="button" className="btn dk" disabled title="A N2 (DISEC) é liberada 1 hora antes da reunião">
                       {acao.rotulo}
                     </button>
