@@ -121,7 +121,7 @@ export function VisaoAnalitica({ c }: { c: ContextoDiag }) {
 
           <section className="card" aria-label="Evolução">
             <div className="between">
-              <div><h2>Evolução {porDia ? 'diária' : 'por hora'}</h2><p className="sub">Sessões com presença registrada no formulário. Passe o mouse para ver os valores.</p></div>
+              <div><h2>Evolução {porDia ? 'diária' : 'por hora'}</h2><p className="sub">Sessões com presença registrada no formulário. Passe o mouse, toque no gráfico ou use as setas do teclado para consultar os valores.</p></div>
               <span className="chip g">DADOS DO SERVIDOR</span>
             </div>
             {picos.length ? (

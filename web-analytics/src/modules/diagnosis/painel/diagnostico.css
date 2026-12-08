@@ -116,7 +116,8 @@
 .dg5 .lc{display:grid;grid-template-columns:32px minmax(0,1fr);gap:8px}
 .dg5 .lc-y{position:relative;font-size:11px;color:var(--muted)}
 .dg5 .lc-y span{position:absolute;right:0;transform:translateY(-50%)}
-.dg5 .lc-plot{position:relative}
+.dg5 .lc-plot{position:relative;min-width:0}
+.dg5 .lc-plot:focus-visible{outline:2px solid var(--g700);outline-offset:5px;border-radius:4px}
 .dg5 .lc-grid{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none}
 .dg5 .lc-grid span{border-top:1px solid var(--line2)}
 .dg5 .lc-grid span:last-child{border-color:var(--line)}
@@ -124,7 +125,8 @@
 .dg5 .lc-dot{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(13,41,37,.15);pointer-events:none}
 .dg5 .lc-tip{position:absolute;top:8px;min-width:160px;background:var(--g900);color:#fff;border-radius:10px;padding:10px 12px;font-size:12px;box-shadow:0 6px 18px rgba(13,41,37,.18);pointer-events:none;z-index:2}
 .dg5 .lc-tip .tr{display:flex;justify-content:space-between;gap:12px;padding:2px 0}
-.dg5 .lc-x{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+.dg5 .lc-x{position:relative;min-height:1.5em;font-size:12px;color:var(--muted)}
+.dg5 .lc-x span{position:absolute;white-space:nowrap}
 .dg5 .legend{display:flex;flex-wrap:wrap;gap:8px}
 .dg5 .lg{display:inline-flex;align-items:center;gap:8px;height:32px;border-radius:8px;padding:0 12px;font-size:13px;font-weight:600;cursor:pointer;background:#fff;border:1px solid var(--c)}
 .dg5 .lg[aria-pressed="false"]{background:var(--bg);border-color:var(--line);color:var(--muted);opacity:.75}
@@ -339,7 +341,7 @@
 .dg5 .tbl td{padding-top:12px;padding-bottom:12px}
 .dg5 .lc{grid-template-columns:44px minmax(0,1fr)}
 .dg5 .lc-y,.dg5 .lc-x{font-size:14px}
-.dg5 .lc-tip{font-size:14px;min-width:190px}
+.dg5 .lc-tip{font-size:14px;width:min(210px,100%);min-width:0;box-sizing:border-box;overflow-wrap:anywhere}
 .dg5 .lg{height:38px;font-size:15px}
 .dg5 .lc-plot svg polyline{stroke-width:4}
 .dg5 .note{font-size:15px}
