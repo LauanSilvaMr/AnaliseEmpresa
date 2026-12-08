@@ -96,3 +96,12 @@ Pedido: usar todo o visual de `ADTIS-V4-Central-de-Analises (56).html`. Compara�
 - `components/Painel.tsx`: o mapa de notas usa tantas colunas quantos critérios DISEC por pilar (5, 5, 3).
 - `styles/central.css`: removida a regra `.vcard.pri .vact .vp,…` acrescentada antes.
 - `analises-app.js`: regerado por `npm run build`.
+
+## 2026-12-07 · Revisão do manifesto após ajustes de interface
+
+- `components/Fila.tsx` e `components/Indicadores.tsx`: singular e plural de startup conforme a contagem.
+- `Portfolio360App.tsx`: componente de carregamento enquanto a sessão e a carteira são consultadas.
+- `analises-app.js`: bundle gerado a partir dos componentes atualizados.
+
+Hashes conferidos com os arquivos versionados. Tipagem dos dois frontends, build integrado e suíte
+unitária verificados antes do envio; as novas informações públicas de CNPJ têm nove testes específicos.
