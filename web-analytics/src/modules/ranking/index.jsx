@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { hasInternalCapability } from '../../../../shared/hub-access.mjs';
 import { lerJson } from '../diagnosis/painel/formato';
 import { useModuleFetch } from '../shared/useModuleFetch';
+import { useDomainRealtime } from '../shared/useDomainRealtime';
 import CompareTab from './components/CompareTab';
 import DetailsDrawer from './components/DetailsDrawer';
 import Pagination from './components/Pagination';
@@ -72,6 +73,9 @@ export default function RankingGeral({ session }) {
     setAtualizadoEm(new Date());
   }, []);
   useEffect(() => { buscarRanking(api, leStartups).then(aplicar); }, [api, leStartups, aplicar]);
+  useDomainRealtime(['ranking', 'analyses', 'overview', 'portfolio', 'methodology'], () => {
+    buscarRanking(api, leStartups).then(aplicar);
+  });
   const atualizar = () => { setCarregando(true); buscarRanking(api, leStartups).then(aplicar); };
 
   const empresas = useMemo(() => (itens ? montarEmpresas(itens, startups, variacoes) : []), [itens, startups, variacoes]);

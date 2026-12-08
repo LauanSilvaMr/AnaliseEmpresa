@@ -280,6 +280,14 @@ export function createAnalyticsHandler(
     store.recordRealHttpRequest(elapsedMs, statusCode);
   }
 
+  function emitDomainInvalidation(eventName: 'child_opportunity_updated' | 'child_questions_updated'): void {
+    domainStream.publishInvalidation({
+      eventId: `dom_${crypto.randomUUID()}`,
+      eventName,
+      occurredAt: new Date().toISOString(),
+    });
+  }
+
   function recordAdtisAction(input: AdtisActionTelemetryInput): void {
     const cleanPath = String(input.path || '/').split('?')[0].slice(0, 160);
     if (cleanPath.startsWith('/api/analytics/')) return;
@@ -298,7 +306,7 @@ export function createAnalyticsHandler(
       eventName = 'api_error';
     } else if (method === 'POST' && statusCode >= 200 && statusCode < 300 && cleanPath.startsWith('/api/journey/')) {
       eventName = 'capture_journey_updated';
-    } else if (cleanPath.startsWith('/api/filho/oportunidades') || cleanPath === '/api/filho/convert-to-startup') {
+    } else if (cleanPath.startsWith('/api/filho/')) {
       eventName = 'child_opportunity_updated';
       system = 'sistema_filho';
     } else if (cleanPath.startsWith('/api/captacao/') || cleanPath.startsWith('/v1/')) {
@@ -314,12 +322,16 @@ export function createAnalyticsHandler(
       cleanPath.startsWith('/api/users')
     ) {
       eventName = 'people_access_updated';
+    } else if (cleanPath.startsWith('/api/disec/methods') || cleanPath.startsWith('/api/criteria')) {
+      eventName = 'methodology_updated';
     } else if (
       cleanPath.startsWith('/api/evaluations') ||
       cleanPath.startsWith('/api/disec') ||
       cleanPath.startsWith('/api/analyses')
     ) {
       eventName = 'disec_evaluation_updated';
+    } else if (cleanPath.startsWith('/api/workflow/')) {
+      eventName = 'workflow_updated';
     } else if (
       cleanPath.startsWith('/api/v2/portfolio') ||
       cleanPath.startsWith('/api/v2/companies') ||
@@ -578,6 +590,7 @@ export function createAnalyticsHandler(
             message: `[Sistema Filho] Novo alerta ${created.alert.alert_type} (${created.alert.instance_id})`,
             occurredAt: created.alert.created_at,
           });
+          emitDomainInvalidation('child_opportunity_updated');
         }
         sendJson(res, created.created ? 201 : 200, created);
       } catch (err: any) {
@@ -602,6 +615,7 @@ export function createAnalyticsHandler(
         trace_id: `tr_${crypto.randomUUID().slice(0, 10)}`,
         sanitized_detail: `Alerta ${alert.alert_type} marcado como lido.`,
       });
+      emitDomainInvalidation('child_opportunity_updated');
       sendJson(res, 200, { alert });
       return true;
     }
@@ -633,6 +647,7 @@ export function createAnalyticsHandler(
           message: `Alerta ${alert.alert_type} -> ${alert.status}`,
           occurredAt: alert.updated_at,
         });
+        emitDomainInvalidation('child_opportunity_updated');
         sendJson(res, 200, { alert });
       } catch (err: any) {
         sendJson(res, err?.status || 400, { error: err?.code || 'invalid_status', message: err?.message });
@@ -660,6 +675,7 @@ export function createAnalyticsHandler(
           trace_id: `tr_${crypto.randomUUID().slice(0, 10)}`,
           sanitized_detail: `Pergunta criada na etapa ${question.stage}: "${question.prompt.slice(0, 80)}".`,
         });
+        emitDomainInvalidation('child_questions_updated');
         sendJson(res, 201, { question });
       } catch (err: any) {
         sendJson(res, err?.status || 422, { error: err?.code || 'invalid_question', message: err?.message });
@@ -685,6 +701,7 @@ export function createAnalyticsHandler(
         trace_id: `tr_${crypto.randomUUID().slice(0, 10)}`,
         sanitized_detail: 'Perguntas padrão do Sistema Filho (16 itens) restauradas.',
       });
+      emitDomainInvalidation('child_questions_updated');
       sendJson(res, 200, { ok: true, items });
       return true;
     }
@@ -706,6 +723,7 @@ export function createAnalyticsHandler(
           trace_id: `tr_${crypto.randomUUID().slice(0, 10)}`,
           sanitized_detail: `Pergunta atualizada na etapa ${question.stage}.`,
         });
+        emitDomainInvalidation('child_questions_updated');
         sendJson(res, 200, { question });
       } catch (err: any) {
         sendJson(res, err?.status || 422, { error: err?.code || 'invalid_question', message: err?.message });
@@ -728,6 +746,7 @@ export function createAnalyticsHandler(
         trace_id: `tr_${crypto.randomUUID().slice(0, 10)}`,
         sanitized_detail: `Pergunta arquivada pelo Super Administrador.`,
       });
+      emitDomainInvalidation('child_questions_updated');
       sendJson(res, 200, { question });
       return true;
     }
@@ -1441,6 +1460,7 @@ export function createAnalyticsHandler(
         notes: 'Sessão parada na Etapa 3 (Pergunta 8 — Controles de operação).',
       });
 
+      emitDomainInvalidation('child_opportunity_updated');
       sendJson(res, 200, { ok: true, seeded: companies.length });
       return true;
     }

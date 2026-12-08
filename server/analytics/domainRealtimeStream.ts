@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
-export type DomainArea = 'overview' | 'analyses' | 'ranking' | 'people' | 'portfolio' | 'child';
+export type DomainArea = 'overview' | 'analyses' | 'ranking' | 'people' | 'portfolio' | 'child' | 'methodology';
 
 export interface DomainActorLike {
   id?: string;
@@ -27,7 +27,13 @@ export function domainsForEventName(eventName: string): DomainArea[] {
     case 'capture_journey_updated':
       return ['analyses', 'overview', 'portfolio'];
     case 'company_movement_recorded':
-      return ['overview', 'portfolio', 'ranking'];
+      return ['overview', 'portfolio', 'ranking', 'analyses'];
+    case 'workflow_updated':
+      return ['portfolio', 'overview'];
+    case 'methodology_updated':
+      return ['methodology', 'analyses', 'ranking', 'overview'];
+    case 'child_questions_updated':
+      return ['child'];
     case 'people_access_updated':
       return ['people', 'overview'];
     case 'company_registration_submitted':

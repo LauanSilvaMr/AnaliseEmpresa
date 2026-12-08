@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { hasInternalCapability } from '../../../../../shared/hub-access.mjs';
 import { useModuleFetch } from '../../shared/useModuleFetch';
+import { useDomainRealtime } from '../../shared/useDomainRealtime';
 import { childPeriodQuery } from '../child-period.mjs';
 import type { ContextoDiag } from './contexto';
 import { ElegibilidadeModal, EncaminharModal, LeadDetalhe } from './Elegibilidade';
@@ -184,6 +185,14 @@ export function DiagnosticoPainel({ session }: { session: any }) {
   useEffect(() => { void carregarWorkbench(); }, [carregarWorkbench]);
   useEffect(() => { void carregarEstados(); }, [carregarEstados]);
   useEffect(() => { void carregarPerguntas(); }, [carregarPerguntas]);
+
+  useDomainRealtime(['child', 'overview', 'analyses'], () => {
+    void carregar();
+    void carregarAlertas(canTriage);
+    void carregarWorkbench();
+    void carregarEstados();
+    void carregarPerguntas();
+  });
 
   useEffect(() => {
     const aoReceber = (ev: MessageEvent) => {

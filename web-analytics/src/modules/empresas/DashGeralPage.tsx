@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { hasInternalCapability } from '../../../../shared/hub-access.mjs';
 import { useModuleFetch } from '../shared/useModuleFetch';
+import { useDomainRealtime } from '../shared/useDomainRealtime';
 import { childPeriodQuery } from '../diagnosis/child-period.mjs';
 import { COR_OPORTUNIDADE, OPORTUNIDADE, ORDEM_OPORTUNIDADE, iniciais, lerJson, telefone, type Periodo } from '../diagnosis/painel/formato';
 import '../diagnosis/painel/diagnostico.css';
@@ -81,8 +82,8 @@ export default function DashGeralPage({ session, reportCompanyId }: { session: a
     }
   }, [api]);
 
-  const carregar = useCallback(async () => {
-    setCarregando(true);
+  const carregar = useCallback(async (silencioso = false) => {
+    if (!silencioso) setCarregando(true);
     try {
       const q = childPeriodQuery(periodo);
       const qConv = new URLSearchParams(q); qConv.set('oportunidade', 'CONVERTED'); qConv.set('limite', '100');
@@ -107,11 +108,12 @@ export default function DashGeralPage({ session, reportCompanyId }: { session: a
       setEmpresas(emp); setCadastros(cad); setOportunidades(roll); setEncaminhadas(conv);
       setAtualizadoEm(new Date());
     } catch (e: any) {
-      if (e?.name !== 'AbortError') avisar('Não foi possível atualizar o painel.', true);
-    } finally { setCarregando(false); }
+      if (e?.name !== 'AbortError' && !silencioso) avisar('Não foi possível atualizar o painel.', true);
+    } finally { if (!silencioso) setCarregando(false); }
   }, [api, ler, periodo, podeEmpresas, podeCadastros, podeCaptacao, avisar]);
 
   useEffect(() => { void carregar(); }, [carregar]);
+  useDomainRealtime(['overview', 'analyses', 'portfolio', 'people', 'child', 'ranking'], () => { void carregar(true); });
 
   const lista = empresas.dados ?? [];
   const linhas = useMemo(() => montarLinhas(lista, podeAnalise), [lista, podeAnalise]);

@@ -37,6 +37,14 @@ test("DomainRealtimeStream: mapeia domínios, deduplica eventId e não envia dad
   ]);
   assert.deepEqual(domainsForEventName("people_access_updated"), ["people", "overview"]);
   assert.deepEqual(domainsForEventName("child_opportunity_updated"), ["child", "overview", "analyses"]);
+  assert.deepEqual(domainsForEventName("workflow_updated"), ["portfolio", "overview"]);
+  assert.deepEqual(domainsForEventName("methodology_updated"), [
+    "methodology",
+    "analyses",
+    "ranking",
+    "overview",
+  ]);
+  assert.deepEqual(domainsForEventName("child_questions_updated"), ["child"]);
 
   const invAnalytics = createAnalyticsHandler();
   try {
@@ -90,6 +98,8 @@ test("Shell (sincronizar-paineis.js) conecta em /api/events/stream para domain_i
   assert.ok(src.includes("/api/events/stream"));
   assert.ok(src.includes("domain_invalidation"));
   assert.ok(src.includes("adtis:domain-invalidated"));
+  assert.ok(src.includes("adtis-module-frame"));
+  assert.ok(src.includes("'methodology'"));
 });
 
 test("Alteração confirmada de entrevista invalida os painéis da jornada", async () => {
@@ -108,6 +118,22 @@ test("Alteração confirmada de entrevista invalida os painéis da jornada", asy
       method: "POST", path: "/api/filho/convert-to-startup", requestId: "child-converted", statusCode: 201,
     });
     assert.match(cap.res.text, /"eventId":"act_child-converted","eventName":"child_opportunity_updated"/);
+    analytics.recordAdtisAction({
+      method: "POST",
+      path: "/api/workflow/startups/12345678-1234-4123-8123-123456789012/plans",
+      requestId: "wf-plan-created",
+      statusCode: 201,
+    });
+    assert.match(cap.res.text, /"eventId":"act_wf-plan-created","eventName":"workflow_updated"/);
+    assert.match(cap.res.text, /"domains":\["portfolio","overview"\]/);
+    analytics.recordAdtisAction({
+      method: "POST",
+      path: "/api/disec/methods",
+      requestId: "method-published",
+      statusCode: 200,
+    });
+    assert.match(cap.res.text, /"eventId":"act_method-published","eventName":"methodology_updated"/);
+    assert.match(cap.res.text, /"domains":\["methodology","analyses","ranking","overview"\]/);
   } finally {
     cap.req.emit("close");
     await analytics.close();

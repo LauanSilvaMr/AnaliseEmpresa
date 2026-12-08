@@ -33,7 +33,7 @@
     if(domainTimer===null)domainTimer=setTimeout(flushDomainInvalidation,250);
   }
   function recoverDomains(){
-    queueDomains(['overview','analyses','ranking','people','portfolio','child']);
+    queueDomains(['overview','analyses','ranking','people','portfolio','child','methodology']);
   }
   function flushDomainInvalidation(){
     domainTimer=null;
@@ -45,6 +45,10 @@
     if(has('analyses'))refresh(frameAnalises());
     if(has('people'))refresh(framePessoas());
     if(has('ranking'))refresh(frameRanking());
+    var modFrame=document.getElementById('adtis-module-frame');
+    if(modFrame&&modFrame.contentWindow){
+      try{modFrame.contentWindow.postMessage({type:'adtis:domain-invalidated',domains:batch},window.location.origin);}catch(_e){}
+    }
     try{
       window.dispatchEvent(new CustomEvent('adtis:domain-invalidated',{detail:{domains:batch}}));
     }catch(_err){}

@@ -35,6 +35,10 @@ export default function App() {
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== window.location.origin || event.source !== window.parent) return;
       const message = event.data;
+      if (message?.type === 'adtis:domain-invalidated' && Array.isArray(message.domains)) {
+        window.dispatchEvent(new CustomEvent('adtis:domain-invalidated', { detail: { domains: message.domains } }));
+        return;
+      }
       if (message?.type === 'adtis:session-changed') { revalidate(); return; }
       const id = message?.type === 'adtis:set-dashboard' ? message.module
         : message?.type === 'adtis:set-hub-tab' ? resolveDashboardRoute('/web-analytics/index.html?tab=' + encodeURIComponent(message.tab))?.id : null;

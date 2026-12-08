@@ -1,5 +1,6 @@
 /** Abas "Ao vivo" e "Web-Forms". */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useDomainRealtime } from '../../shared/useDomainRealtime';
 import type { ContextoDiag } from './contexto';
 import { GraficoLinhas, Kpi, Pilha, Vazio } from './Graficos';
 import { childPeriodQuery } from '../child-period.mjs';
@@ -66,6 +67,9 @@ export function AoVivo({ c }: { c: ContextoDiag }) {
     const t = window.setInterval(() => void carregar(), 10000);
     return () => window.clearInterval(t);
   }, [pausado, carregar]);
+  useDomainRealtime(['child'], () => {
+    if (!pausado) void carregar();
+  }, { enabled: !pausado });
   useEffect(() => { const t = window.setInterval(() => setAgora(Date.now()), 1000); return () => window.clearInterval(t); }, []);
 
   const n = sessoes.length;

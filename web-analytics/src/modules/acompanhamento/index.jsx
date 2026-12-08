@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { hasInternalCapability } from '../../../../shared/hub-access.mjs';
 import { lerJson } from '../diagnosis/painel/formato';
 import { useModuleFetch } from '../shared/useModuleFetch';
+import { useDomainRealtime } from '../shared/useDomainRealtime';
 import CartaoEmpresa from './components/CartaoEmpresa';
 import DetalheEmpresa from './components/DetalheEmpresa';
 import Indicadores from './components/Indicadores';
@@ -78,6 +79,9 @@ export default function Acompanhamento({ session, reportCompanyId = null, onClea
     setAtualizadoEm(new Date());
   }, []);
   useEffect(() => { buscar(api, permissoes).then(aplicar); }, [api, permissoes, aplicar]);
+  useDomainRealtime(['portfolio', 'analyses', 'overview', 'ranking'], () => {
+    buscar(api, permissoes).then(aplicar);
+  });
   const atualizar = () => { setCarregando(true); buscar(api, permissoes).then(aplicar); };
 
   const linhas = useMemo(() => {
