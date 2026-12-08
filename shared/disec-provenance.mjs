@@ -36,19 +36,19 @@ export function pendingAssessmentMessage(payload,method){
  const coverage=evidenceCoverage(payload,method);
  for(const criterion of method.criteria){
   const score=payload.scores.find(s=>s.id===criterion.id),fields=[];
-  if(score?.value==null)fields.push('pontuação');
-  if(!score?.justification?.trim())fields.push('justificativa');
-  if(!score?.evidence?.trim())fields.push('evidência');
+  if(score?.value==null)fields.push('nota de 1 a 5');
+  else if(score.value>(method.evidenceAboveScore??3)&&!score?.evidence?.trim())fields.push('evidência (nota acima de '+(method.evidenceAboveScore??3)+')');
   for(const question of criterion.questions||[])if(question.required&&!(score?.answers||[]).some(a=>a.id===question.id&&a.text?.trim()))fields.push('resposta a '+(question.text||question.label||question.id));
   if((payload.evidenceValidations||[]).some(v=>v.criterionId===criterion.id&&v.state==='CONTESTED'))fields.push('resolução da evidência contestada');
-  if(fields.length&&criterion.required)missing.push(`${criterion.name||criterion.id} (${criterion.id}): ${fields.join(', ')}`);
+  if(fields.length&&criterion.required)missing.push(`${criterion.code||criterion.id} ${criterion.name||criterion.id}: ${fields.join(', ')}`);
  }
  if(!payload.primaryVertical)missing.push('vertical principal');
  if(!payload.verticalReason?.trim())missing.push('justificativa de enquadramento nas verticais');
+ if(/^V[1-6]$/.test(payload.primaryVertical||'')&&!payload.verticalFit)missing.push('tipo de encaixe na vertical');
  if(!payload.interviewDate)missing.push('data da entrevista');
  if(!payload.participants?.trim())missing.push('participantes da entrevista');
  const pillarNames={maturity:'Maturidade',alignment:'Alinhamento ao DISEC',readiness:'Prontidão'};
- for(const pillar of coverage.emptyPillars||[])if(!method.criteria.some(c=>c.pillar===pillar&&c.required))missing.push(`pilar ${pillarNames[pillar]} sem critério utilizável: preencha pontuação, justificativa e evidência de ao menos um entre ${method.criteria.filter(c=>c.pillar===pillar).map(c=>c.name||c.id).join(', ')}`);
+ for(const pillar of coverage.emptyPillars||[])if(!method.criteria.some(c=>c.pillar===pillar&&c.required))missing.push(`pilar ${pillarNames[pillar]} sem critério utilizável: dê nota a ao menos um entre ${method.criteria.filter(c=>c.pillar===pillar).map(c=>c.name||c.id).join(', ')}`);
  if(!missing.length)missing.push('revise os requisitos obrigatórios da metodologia');
  return 'Pendências para concluir: '+missing.join('; ')+'.';
 }

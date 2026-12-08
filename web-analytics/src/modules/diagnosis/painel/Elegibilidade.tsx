@@ -420,7 +420,7 @@ export function EncaminharModal({ c, alvo, fechar }: { c: ContextoDiag; alvo: { 
                 {!opp && <div className="note a span3">Sem oportunidade registrada: ela é criada quando o diagnóstico é concluído.</div>}
                 <div className="lks span3">
                   {tile('Diagnóstico', res ? `${res.percentual}%` : '—', res ? 'resultado do formulário' : `etapa ${etapa} de 5`, '#14574B')}
-                  {tile('Pontuação do servidor', p ? p.lead_score : '—', p ? `trilha ${linha?.trilha ?? p.projected_track}` : 'disponível ao Super Administrador', linha?.trilha ? TR_C[linha.trilha] : '#94A3B8')}
+                  {tile('Pontuação do servidor', p ? p.lead_score : '—', p ? `trilha ${linha?.trilha ?? p.projected_track ?? 'após a triagem de mesa (N1)'}` : 'disponível ao Super Administrador', linha?.trilha ? TR_C[linha.trilha] : '#94A3B8')}
                   {tile('Destino', 'Central de Análise', 'vai com cadastro e diagnóstico', '#5B21B6')}
                 </div>
                 {bloco(1, 'Perfil da organização', perfilOrg(perfil, s1, av, [['Identificador da inscrição', `${alvo.instancia} · ${alvo.id.slice(0, 8)}`]]))}

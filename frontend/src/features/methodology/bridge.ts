@@ -9,7 +9,8 @@ export const pillarMap:Record<PanelPillar,Pillar>={mat:'maturity',ali:'alignment
 export function methodFromDraft(base:Method,draft:TechnicalDraft):Method{
  const config=structuredClone(base);
  for(const [panel,pillar] of Object.entries(pillarMap))config.weights[pillar]=draft.weights[panel as PanelPillar];
- if(config.weights.maturity!==40||config.weights.alignment!==40||config.weights.readiness!==20)throw Error('Para publicar no sistema, os pesos institucionais devem ser 40%, 40% e 20%. O cenário continua disponível no rascunho.');
+ // Meta 4: os pesos dos pilares são configuráveis; só precisam somar 100%.
+ if(Math.abs(config.weights.maturity+config.weights.alignment+config.weights.readiness-100)>=1e-8)throw Error('Os pesos de Maturidade, Alinhamento e Prontidão devem somar 100%.');
  if(!Number.isFinite(draft.cut)||draft.cut<0||draft.cut>100)throw Error('A nota de corte deve estar entre 0 e 100.');
  config.thresholds={maturity:draft.cut,alignment:draft.cut};
  const recognized=new Set(Object.values(criteriaMap));

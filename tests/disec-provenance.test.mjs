@@ -25,7 +25,7 @@ test('confirmed attachments must have passed the recorded malware validation',()
 import {calculateAssessment,defaultMethod} from '../shared/disec-method.mjs';
 test('contested required evidence remains pending instead of becoming official zero',()=>{
  const required=defaultMethod.criteria.find(c=>c.required);
- const payload={scores:defaultMethod.criteria.map(c=>({id:c.id,value:0,justification:'Verificado',evidence:'Ata de entrevista'})),primaryVertical:'V1',secondaryVerticals:[],verticalReason:'Enquadramento justificado',interviewDate:'2026-12-01',participants:'Equipe e decisor',evidenceValidations:[{criterionId:required.id,sourceRef:'interview:abc',state:'CONTESTED',notes:'Informação divergente'}]};
+ const payload={scores:defaultMethod.criteria.map(c=>({id:c.id,value:3,filledBy:'analyst',justification:'Verificado',evidence:'Ata de entrevista'})),primaryVertical:'V1',verticalFit:'direct',secondaryVerticals:[],verticalReason:'Enquadramento justificado',interviewDate:'2026-12-01',participants:'Equipe e decisor',evidenceValidations:[{criterionId:required.id,sourceRef:'interview:abc',state:'CONTESTED',notes:'Informação divergente'}]};
  const result=calculateAssessment(payload,defaultMethod);
  assert.equal(result.complete,false);assert.equal(result.final,null);assert.ok(result.requiredPending.includes(required.id));
  payload.evidenceValidations[0].state='COMPLEMENTED';
@@ -34,7 +34,7 @@ test('contested required evidence remains pending instead of becoming official z
 import {evidenceCoverage} from '../shared/disec-evidence-coverage.mjs';
 test('descriptive coverage names contested evidence as a gap',()=>{
  const criterion=defaultMethod.criteria[0];
- const payload={scores:defaultMethod.criteria.map(c=>({id:c.id,value:0,justification:'Verificado',evidence:'Ata'})),primaryVertical:'V1',verticalReason:'Enquadrado',interviewDate:'2026-12-01',participants:'Decisor',evidenceValidations:[{criterionId:criterion.id,state:'CONTESTED'}]};
+ const payload={scores:defaultMethod.criteria.map(c=>({id:c.id,value:3,filledBy:'analyst',justification:'Verificado',evidence:'Ata'})),primaryVertical:'V1',verticalFit:'direct',verticalReason:'Enquadrado',interviewDate:'2026-12-01',participants:'Decisor',evidenceValidations:[{criterionId:criterion.id,state:'CONTESTED'}]};
  assert.ok(evidenceCoverage(payload,defaultMethod).gaps.find(g=>g.id===criterion.id)?.missing.includes('contestedEvidence'));
 });
 import {publicEvaluationEvidence, pendingAssessmentMessage} from '../shared/disec-provenance.mjs';
@@ -49,5 +49,10 @@ test('restricted evaluator cannot receive frozen original capture answers',()=>{
 test('pending completion message names exact criterion fields and context',()=>{
  const method={criteria:[{id:'traction',name:'Tração comercial',required:true,questions:[{id:'clients',label:'Clientes ativos',required:true}]}]};
  const message=pendingAssessmentMessage({scores:[{id:'traction',value:null,justification:'',evidence:'',answers:[]}],primaryVertical:'',verticalReason:'',interviewDate:'',participants:''},method);
- for(const expected of ['Tração comercial','pontuação','justificativa','evidência','Clientes ativos','vertical principal','data da entrevista','participantes'])assert.ok(message.includes(expected),expected);
+ for(const expected of ['Tração comercial','nota de 1 a 5','Clientes ativos','vertical principal','data da entrevista','participantes'])assert.ok(message.includes(expected),expected);
+ // Meta 4: evidência só é exigida quando a nota passa do limite (3).
+ const above=pendingAssessmentMessage({scores:[{id:'traction',value:4,evidence:'',answers:[{id:'clients',text:'12'}]}],primaryVertical:'V2',verticalFit:'direct',verticalReason:'ok',interviewDate:'2026-12-01',participants:'Decisor'},method);
+ assert.ok(above.includes('evidência (nota acima de 3)'),above);
+ const atLimit=pendingAssessmentMessage({scores:[{id:'traction',value:3,evidence:'',answers:[{id:'clients',text:'12'}]}],primaryVertical:'V2',verticalFit:'direct',verticalReason:'ok',interviewDate:'2026-12-01',participants:'Decisor'},method);
+ assert.ok(!atLimit.includes('Tração comercial'),atLimit);
 });

@@ -46,6 +46,7 @@ test('a publicação preserva histórico e arquivamento, e mantém o cálculo co
   assert.equal(initialFromMethod(saved).questions.length,2);
   assert.equal(saved.technicalPanel.questions[1].a,true);
   assert.deepEqual(validateMethod(saved),saved);
-  assert.throws(()=>methodFromDraft(base,{...draft,weights:{mat:30,ali:50,pro:20}}),/40%, 40% e 20%/);
+  assert.deepEqual(methodFromDraft(base,{...draft,weights:{mat:30,ali:50,pro:20}}).weights,{maturity:30,alignment:50,readiness:20});
+  assert.throws(()=>methodFromDraft(base,{...draft,weights:{mat:30,ali:50,pro:30}}),/somar 100%/);
  }finally{await rm(dir,{recursive:true,force:true});}
 });

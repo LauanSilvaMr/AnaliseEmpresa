@@ -83,6 +83,8 @@ try {
  let detail=(await req(analysis,{cookie:admin.cookie,expected:200})).json;
  await req('/identity'+analysis+'/assign',{cookie:admin.cookie,method:'POST',body:{userId:analyst.id,reason:'Atribuição do avaliador sintético',revision:detail.revision},expected:200});
  detail=(await req(analysis,{cookie:analyst.cookie,expected:200})).json;
+ // Banco descartável: liberação sintética para a triagem (Dash Empresas), exigida antes de avançar a análise.
+ await ctx.root.query("INSERT INTO adtis.startup_stage_entry(startup_id,analysis_reference,stage,protocol,reason,created_by) VALUES($1,$2,'TRIAGEM','ADTIS-TRI-2026-900003','Liberação sintética para a prova de publicação.','lsnADMIN')",[company.startupId,company.analysisId]);
  await req(analysis+'/transition',{cookie:analyst.cookie,method:'POST',body:{revision:detail.revision,state:'EM_AUDITORIA',justification:'Triagem da empresa sintética confirmada',triage:{companyStatus:'ATIVA',legalName:'Empresa Filho publicada',cnae:'Desenvolvimento de software'}},expected:200});
  let methods=(await req('/disec/methods',{cookie:admin.cookie,expected:200})).json.items;
  if(!methods.length)methods=[(await req('/disec/methods',{cookie:admin.cookie,method:'POST',body:{config:defaultMethod,baseVersion:0,reason:'Método institucional da prova isolada'},expected:201})).json];
@@ -132,12 +134,12 @@ try {
  assert.ok(!JSON.stringify(redacted).includes(source.sourceRef),'evaluation read alone must not expose frozen original capture sources');
  await assert.rejects(ctx.root.query("UPDATE adtis.disec_evaluation SET evidence_context='{}'::jsonb WHERE id=$1",[evaluation.id]),'frozen source snapshot must reject direct mutation');
  await req(path,{cookie:analyst.cookie,method:'POST',body:{action:'complete',id:evaluation.id,revision:evaluation.revision,payload:evaluation.payload},expected:422});
- const payload={...evaluation.payload,scores:evaluation.payload.scores.map(criterion=>({...criterion,value:0,justification:'Critério avaliado com evidências da entrevista',evidence:'Resposta original do diagnóstico conferida pelo avaliador'})),primaryVertical:'V4',verticalReason:'Solução digital confirmada em entrevista',interviewDate:'2026-12-03',participants:'Analista e responsável sintéticos',evidenceValidations:[{criterionId:evaluation.payload.scores[0].id,sourceRef:source.sourceRef,state:'CONFIRMED',notes:'Resposta conferida na avaliação humana'}]};
- await req(path,{cookie:analyst.cookie,method:'POST',body:{action:'complete',id:evaluation.id,revision:evaluation.revision,payload:{...payload,scores:payload.scores.map(criterion=>({...criterion,evidence:''}))}},expected:422});
+ const payload={...evaluation.payload,scores:evaluation.payload.scores.map(criterion=>({...criterion,value:1,filledBy:'analyst',justification:'Critério avaliado com evidências da entrevista',evidence:'Resposta original do diagnóstico conferida pelo avaliador'})),primaryVertical:'V4',verticalFit:'direct',verticalReason:'Solução digital confirmada em entrevista',interviewDate:'2026-12-03',participants:'Analista e responsável sintéticos',evidenceValidations:[{criterionId:evaluation.payload.scores.find(sc=>evaluation.method?.criteria?.find(c=>c.id===sc.id)?.required??sc.id==='vertical').id,sourceRef:source.sourceRef,state:'CONFIRMED',notes:'Resposta conferida na avaliação humana'}]};
+ await req(path,{cookie:analyst.cookie,method:'POST',body:{action:'complete',id:evaluation.id,revision:evaluation.revision,payload:{...payload,scores:payload.scores.map(criterion=>({...criterion,value:4,evidence:''}))}},expected:422});
  await req(path,{cookie:analyst.cookie,method:'POST',body:{action:'complete',id:evaluation.id,revision:evaluation.revision,payload:{...payload,evidenceValidations:[{...payload.evidenceValidations[0],state:'CONTESTED',notes:'Resposta original contraditória ainda sem esclarecimento'}]}},expected:422});
  await req(path,{cookie:analyst.cookie,method:'POST',body:{action:'save',id:evaluation.id,revision:evaluation.revision,payload:{...payload,evidenceValidations:[{...payload.evidenceValidations[0],sourceRef:'child:foreign:invalid:1:0'}]}},expected:422});
  evaluation=(await req(path,{cookie:analyst.cookie,method:'POST',body:{action:'complete',id:evaluation.id,revision:evaluation.revision,payload},expected:200})).json.items[0];
- assert.equal(evaluation.result.final,0,'zero is a completed valid official score');
+ assert.equal(evaluation.result.final,0,'nota mínima (1) é um resultado oficial válido: 0 pontos');
  await req(path,{cookie:foreign.cookie,expected:403});
  await req('/disec/evaluations/'+evaluation.id+'/approve',{cookie:analyst.cookie,method:'POST',body:{revision:evaluation.revision,justification:'Tentativa de autoaprovação sintética'},expected:403});
  const approval='/disec/evaluations/'+evaluation.id+'/approve';

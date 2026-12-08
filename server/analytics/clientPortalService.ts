@@ -64,7 +64,7 @@ export const CLIENT_PORTAL_MODULE_CATALOG: Array<{
   {
     key: 'disec_score',
     label: 'Score, Pilares & Trilha DISEC',
-    description: 'Nota oficial publicada (0–5 / 0–100), Maturidade (40%), Alinhamento (40%), Prontidão (20%) e Trilha.',
+    description: 'Nota oficial publicada (0–100; critérios de 1 a 5, metodologia Meta 4), Maturidade (40%), Alinhamento (40%), Prontidão (20%) e Trilha.',
     privacyNote: 'Exibe apenas o resultado oficial publicado.',
   },
   {
@@ -136,7 +136,7 @@ const DEFAULT_PORTAL_SEED: ClientPortalRecord = {
   contact_whatsapp: '',
   modules: { ...DEFAULT_CLIENT_MODULES },
   custom_kpis: [
-    { label: 'Índice de Maturidade Meta', value: '4.0 / 5.0', target: 'Trilha Converter', status: 'meta' },
+    { label: 'Maturidade e Alinhamento DISEC (meta)', value: '≥ 60 / 100', target: 'Trilha Converter', status: 'meta' },
     { label: 'Documentação Regularizada', value: '100%', target: 'Compliance em dia', status: 'ok' },
     { label: 'Ciclo de Evolução', value: '30 / 60 / 90 dias', target: 'Acompanhamento contínuo', status: 'info' },
   ],

@@ -24,10 +24,12 @@ const payload = () => ({
   scores: defaultMethod.criteria.map((c) => ({
     id: c.id,
     value: 3,
+    filledBy: "analyst",
     justification: "Avaliação confirmada",
     evidence: "Documento, página 1",
   })),
   primaryVertical: "V4",
+  verticalFit: "direct",
   secondaryVerticals: ["V5"],
   verticalReason: "Solução digital para a Atenção Primária",
   interviewDate: "2026-11-05",
@@ -49,30 +51,32 @@ test("cinco exemplos, cortes completos e prontidão independente da trilha", () 
   assert.equal(classify(60, 59.999999), "Conectar");
   assert.equal(displayScore(59.99999, 2), "59,99");
 });
-test("pendência não vira zero; zero confirmado e mudanças da escala respeitam evidências", () => {
+test("pendência não vira zero; escala 1 a 5 e evidência só acima do limite", () => {
   const p = payload();
-  p.scores[0].value = null;
+  const required = defaultMethod.criteria.findIndex((c) => c.required);
+  p.scores[required].value = null;
   const r = calculateAssessment(p, fresh());
   assert.equal(r.complete, false);
-  assert.equal(r.notes.maturity, null);
   assert.equal(r.final, null);
   assert.equal(r.status, "Em avaliação");
-  p.scores[0].value = 0;
+  p.scores[required].value = 1;
   assert.equal(calculateAssessment(p, fresh()).complete, true);
-  p.scores[0].evidence = "";
-  assert.equal(calculateAssessment(p, fresh()).complete, false);
-  p.scores[0].value = 99;
-  assert.throws(() => calculateAssessment(p, fresh()));
+  p.scores[required].value = 0;
+  assert.throws(() => calculateAssessment(p, fresh()), /escala de 1 a 5/);
+  p.scores[required].value = 4;
+  p.scores[required].evidence = "";
+  assert.throws(() => calculateAssessment(p, fresh()), /evidência/);
+  p.scores[required].value = 3;
+  assert.equal(calculateAssessment(p, fresh()).complete, true);
+  p.scores[required].filledBy = null;
+  assert.throws(() => calculateAssessment(p, fresh()), /preencheu/);
 });
-test("admin regula pesos e médias; versões e entradas não são mutadas", () => {
+test("admin regula pesos e cortes; versões e entradas não são mutadas", () => {
   const p = payload();
   p.scores.find((s) => s.id === "technology").value = 5;
   const m = fresh();
-  const weighted = calculateAssessment(p, m).notes.maturity;
-  m.aggregation.maturity = "simple";
-  const simple = calculateAssessment(p, m).notes.maturity;
-  assert.notEqual(weighted, simple);
-  assert.equal(defaultMethod.aggregation.maturity, "weighted");
+  const before = calculateAssessment(p, m).notes.maturity;
+  assert.ok(before > 50);
   m.weights = { maturity: 60, alignment: 30, readiness: 10 };
   m.thresholds.maturity = 80;
   const r = calculatePillars(
@@ -81,29 +85,32 @@ test("admin regula pesos e médias; versões e entradas não são mutadas", () =
   );
   assert.equal(r.final, 78);
   assert.equal(r.status, "Desenvolver");
-  m.criteria[0].weight = 31;
-  assert.throws(() => validateMethod(m), /100%/);
+  assert.deepEqual(defaultMethod.weights, { maturity: 40, alignment: 40, readiness: 20 });
+  m.criteria[0].weight += 1;
+  assert.throws(() => validateMethod(m), /100/);
   const bad = fresh();
   bad.weights.maturity = 41;
-  assert.throws(() => validateMethod(bad), /100%/);
+  assert.throws(() => validateMethod(bad), /100/);
   bad.weights.maturity = 40;
-  bad.scale[1].value = 0;
-  assert.throws(() => validateMethod(bad), /Escala/);
+  bad.scale[0].value = 0;
+  assert.throws(() => validateMethod(bad), /[Ee]scala/);
 });
-test("opcional ausente é excluído explicitamente e entrevista e verticais são exigidas", () => {
+test("opcional em branco fica fora da conta e entrevista e verticais são exigidas", () => {
   const m = fresh(),
     p = payload();
-  m.criteria[0].required = false;
-  p.scores[0].value = null;
+  const optional = m.criteria.findIndex((c) => !c.required);
+  assert.ok(optional >= 0);
+  p.scores[optional].value = null;
   const r = calculateAssessment(p, m);
   assert.equal(r.complete, true);
-  assert.equal(r.notes.maturity, 60);
+  assert.equal(r.notes[m.criteria[optional].pillar], 50);
   p.interviewDate = "2026-02-30";
   assert.throws(() => calculateAssessment(p, m), /Data/);
   p.interviewDate = "";
   assert.equal(calculateAssessment(p, m).complete, false);
+  p.interviewDate = "2026-11-05";
   p.secondaryVerticals = ["V4"];
-  assert.throws(() => calculateAssessment(p, m), /Verticais/);
+  assert.throws(() => calculateAssessment(p, m), /[Vv]ertica/);
 });
 test("abordagem aplica três desempates dentro da trilha e aceita nova configuração", () => {
   const row = (id, readiness, final, date) => ({

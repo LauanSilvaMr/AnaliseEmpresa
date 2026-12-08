@@ -5,6 +5,7 @@ import {referenceStyles,integrationStyles} from './reference-styles';
 import {startTechnicalPanel} from './reference-engine.js';
 import {initialFromMethod,methodFromDraft} from './bridge';
 import {prepareMethod} from '../../admin/methodology-model.js';
+import {isMeta4} from '../../../../shared/disec-method.mjs';
 import type {Method,Session,TechnicalDraft,TechnicalHost} from './types';
 const View=memo(ReferenceView);
 const account=()=>sessionStorage.getItem('adtis-account-tab-v1')||'legacy';
@@ -16,18 +17,32 @@ async function api(path:string,body?:unknown):Promise<any>{
 }
 function Panel(){
  const element=useRef<HTMLDivElement>(null);
+ const currentVersionRef=useRef<number>(0);
  const [record,setRecord]=useState<{base:Method;version:number;session:Session}|null>(null);
  const [notice,setNotice]=useState('Carregando metodologia…');
  useEffect(()=>{
   let active=true;
-  Promise.all([api('/api/session'),api('/api/disec/methods')]).then(([session,data])=>{
-   if(!active)return;
-   const current=data.items?.[0];const base=current?.config||data.initial;
-   if(!base)throw Error('Nenhuma metodologia disponível.');
-   setRecord({base,version:current?.version??0,session});
-   setNotice(initialFromMethod(base)?'':`Rascunho do modelo enviado · versão oficial ${current?.version??'inicial'} preservada até a publicação.`);
-  }).catch(error=>{if(active)setNotice(error.message);});
-  return ()=>{active=false;};
+  const loadMethod=(onlyIfNewer=false)=>{
+   Promise.all([api('/api/session'),api('/api/disec/methods')]).then(([session,data])=>{
+    if(!active)return;
+    // Só a metodologia Meta 4 é base de edição; versão anterior (escala 0 a 5) cede lugar à configuração Meta 4.
+    const current=data.items?.[0];const base=current&&isMeta4(current.config)?current.config:data.initial;
+    if(!base)throw Error('Nenhuma metodologia disponível.');
+    const nextVersion=current?.version??0;
+    if(onlyIfNewer&&nextVersion===currentVersionRef.current)return;
+    currentVersionRef.current=nextVersion;
+    setRecord({base,version:nextVersion,session});
+    setNotice(initialFromMethod(base)?'':`Rascunho do modelo enviado · versão oficial ${current?.version??'inicial'} preservada até a publicação.`);
+   }).catch(error=>{if(active&&!onlyIfNewer)setNotice(error.message);});
+  };
+  loadMethod(false);
+  const onDomainInvalidated=(ev:Event)=>{
+   const detail=(ev as CustomEvent<{domains?:unknown;domain?:unknown}>).detail;
+   const domains=Array.isArray(detail?.domains)?detail.domains:(typeof detail?.domain==='string'?[detail.domain]:[]);
+   if(domains.includes('methodology'))loadMethod(true);
+  };
+  window.addEventListener('adtis:domain-invalidated',onDomainInvalidated);
+  return ()=>{active=false;window.removeEventListener('adtis:domain-invalidated',onDomainInvalidated);};
  },[]);
  useEffect(()=>{
   const root=element.current?.querySelector<HTMLElement>('.panel-surface');
@@ -46,7 +61,7 @@ function Panel(){
       await completeMfa((path:string,options:any={})=>api(path,options.body),{password});
      }
      const saved=await api('/api/disec/methods',{config,baseVersion:record.version,reason});
-     record.base=saved.config||config;record.version=saved.version;
+     record.base=saved.config||config;record.version=saved.version;currentVersionRef.current=saved.version;
      window.dispatchEvent(new CustomEvent('adtis:domain-invalidated',{detail:{domain:'methodology'}}));
      return saved.version;
     }finally{if(input)input.value='';}

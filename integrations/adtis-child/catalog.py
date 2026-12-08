@@ -1,14 +1,20 @@
 """Deterministic form validation. This scale is independent of DISEC."""
 import json
 import math
+import os
 import re
 from pathlib import Path
 
-FORM_VERSION = "2026.11.1"
+# Flag: ADTIS_CHILD_FORM_VERSION=2026.11.2 ativa o catálogo com a pergunta de vertical DISEC (tipo "vt").
+# A pergunta é declaratória: não pontua no formulário e não define o B1 (o analista confirma na N1).
+FORM_VERSIONS = ("2026.11.1", "2026.11.2")
+FORM_VERSION = os.environ.get("ADTIS_CHILD_FORM_VERSION", "2026.11.1")
+if FORM_VERSION not in FORM_VERSIONS:
+    raise RuntimeError("ADTIS_CHILD_FORM_VERSION inválida: use " + " ou ".join(FORM_VERSIONS) + ".")
 TERM_VERSION = "2026.11.1"
 CATALOG = json.loads(Path(__file__).with_name("catalogo-" + FORM_VERSION + ".json").read_text(encoding="utf-8"))
 QUESTIONS = CATALOG["perguntas"]
-DIMENSIONS = list(dict.fromkeys(question["dimensao"] for question in QUESTIONS))
+DIMENSIONS = list(dict.fromkeys(question["dimensao"] for question in QUESTIONS if question.get("pontua", True)))
 LEVELS = [(0, "Inicial"), (35, "Em desenvolvimento"), (60, "Estruturada"), (80, "Avançada")]
 
 
@@ -59,8 +65,9 @@ def normalize_answers(data, stage, partial=False):
         values = answer.get("valores")
         if type(index) is not int or index not in questions or index in answers or not isinstance(values, list):
             raise ValueError("Pergunta incompatível com a etapa.")
-        single = questions[index]["tipo"] == "sn"
-        allowed = ("0", "1") if single else ("0", "1", "2", "3")
+        kind = questions[index]["tipo"]
+        single = kind in ("sn", "vt")
+        allowed = tuple(code for code, _ in questions[index]["opcoes"]) if kind == "vt" else ("0", "1") if single else ("0", "1", "2", "3")
         if (len(values) > len(allowed) or any(value not in allowed for value in values)
                 or len(set(values)) != len(values) or (single and len(values) != 1)):
             raise ValueError("Resposta incompatível com a pergunta.")
@@ -75,6 +82,8 @@ def calculate(stages):
     for stage in ("2", "3", "4"):
         for item in stages[stage]["dados"]:
             q = QUESTIONS[item["indice"]]
+            if not q.get("pontua", True):
+                continue
             name = q["dimensao"]
             single = q["tipo"] == "sn"
             applied = int(item["valores"] == ["1"]) if single else len(item["valores"])

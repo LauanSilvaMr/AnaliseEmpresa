@@ -6,7 +6,7 @@ import { disposableTarget } from "./disposable-target.mjs";
 export async function testRuntime(
   id,
   services = {},
-  { realtime = false, legacyNavigation = false } = {},
+  { realtime = false, legacyNavigation = false, registryFetcher } = {},
 ) {
   const target = disposableTarget(id);
   target.inspect();
@@ -53,6 +53,8 @@ export async function testRuntime(
   const server = createApp({
     authQuery,
     services: testServices,
+    // Consulta da Receita simulada (opcional): nenhum teste depende do provedor externo.
+    ...(registryFetcher ? { registryFetcher } : {}),
     clock: realtime ? () => Date.now() + realtimeOffset : () => clock,
     frontendDirectory: existsSync(resolve("dist/index.html")) ? resolve("dist") : undefined,
   });

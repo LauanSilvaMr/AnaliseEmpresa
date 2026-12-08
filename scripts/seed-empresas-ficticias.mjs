@@ -98,6 +98,12 @@ export const ETAPAS_FICTICIAS = [
 const ORDEM = ["CADASTRADA", "EM_TRIAGEM", "EM_AVALIACAO", "DISEC_ANDAMENTO", "AVALIADA", "CONFIRMADA", "PUBLICADA", "ACOMPANHAMENTO"];
 export const ROTULO_ETAPA = { CADASTRADA: "Cadastrada", EM_TRIAGEM: "Em triagem", EM_AVALIACAO: "Em auditoria (DISEC não aberta)", DISEC_ANDAMENTO: "DISEC em andamento", AVALIADA: "Avaliada", CONFIRMADA: "Confirmada", PUBLICADA: "Publicada", ACOMPANHAMENTO: "Acompanhamento" };
 
+/** Filtros de entrada DISEC Meta 4 (saúde, CNPJ, decisor, integridade) conferidos para as empresas fictícias. */
+export const FILTROS_PASSA = Object.freeze({
+  health: { status: "pass", reason: "" }, cnpj: { status: "pass", reason: "" },
+  decisionMaker: { status: "pass", reason: "" }, integrity: { status: "pass", reason: "" },
+});
+
 export function exigir(r, ok, etapa) {
   if (!ok.includes(r.status)) throw Error(`${etapa}: HTTP ${r.status} ${r.json?.detail || r.json?.code || JSON.stringify(r.json)}`);
   return r;
@@ -115,7 +121,7 @@ export async function avancarEmpresa(api, aprovador, criada, empresa, alvo) {
   const protocolos = async () => (exigir(await api(`/startups/${criada.id}/stage-entries`), [200], `${nome}: protocolos`).json.items || []).map((p) => p.stage);
   if (!chega("EM_TRIAGEM")) return "CADASTRADA";
   if (!(await protocolos()).includes("TRIAGEM"))
-    exigir(await api(`/startups/${criada.id}/stage-entries`, { stage: "TRIAGEM", reason: "Cadastro conferido pela equipe; empresa encaminhada para a triagem." }), [201, 200], `${nome}: protocolo de triagem`);
+    exigir(await api(`/startups/${criada.id}/stage-entries`, { stage: "TRIAGEM", reason: "Cadastro conferido pela equipe; empresa encaminhada para a triagem.", filters: FILTROS_PASSA }), [201, 200], `${nome}: protocolo de triagem`);
   if (!chega("EM_AVALIACAO")) return "EM_TRIAGEM";
   const analise = exigir(await api(`/analyses/${criada.analysisId}`), [200], `${nome}: análise`).json;
   if (analise.state === "EM_TRIAGEM")
@@ -134,8 +140,8 @@ export async function avancarEmpresa(api, aprovador, criada, empresa, alvo) {
   }
   const payload = {
     ...av.payload,
-    scores: av.payload.scores.map((s, i) => ({ ...s, value: alvo.notas[i % alvo.notas.length], justification: "Critério avaliado com as evidências fictícias da entrevista.", evidence: "Documentação fictícia conferida pelo avaliador." })),
-    primaryVertical: "V4", secondaryVerticals: [], verticalReason: "Vertical definida a partir da entrevista fictícia.",
+    scores: av.payload.scores.map((s, i) => ({ ...s, value: alvo.notas[i % alvo.notas.length], filledBy: "analyst", justification: "Critério avaliado com as evidências fictícias da entrevista.", evidence: "Documentação fictícia conferida pelo avaliador." })),
+    primaryVertical: "V4", verticalFit: "direct", secondaryVerticals: [], verticalReason: "Vertical definida a partir da entrevista fictícia.",
     interviewDate: new Date().toISOString().slice(0, 10), participants: "Equipe de avaliação e " + empresa.profile.contactName,
   };
   if (!chega("AVALIADA")) {

@@ -1395,13 +1395,15 @@ try {
         ...evaluation.payload,
         scores: evaluation.payload.scores.map((s) => ({
           ...s,
-          value: 3,
+          value: 4,
+          filledBy: "analyst",
           justification:
             "Critério validado com as evidências sintéticas da entrevista.",
           evidence:
             "Documento sintético e levantamento registrados na jornada.",
         })),
         primaryVertical: "V4",
+        verticalFit: "direct",
         secondaryVerticals: [],
         verticalReason: "Solução de saúde com impacto na atenção primária.",
         interviewDate: "2026-11-12",
@@ -1467,18 +1469,20 @@ try {
         expected: 200,
       });
       assert.equal(portal.json.results[0].snapshot.evaluationId, evaluation.id);
-      assert.equal(portal.json.results[0].snapshot.score, 60);
+      // Meta 4: nota 4 em 1..5 → 75 em todos os pilares.
+      assert.equal(portal.json.results[0].snapshot.score, 75);
       const workbench = (await req("/analytics/evaluation/workbench", {
         cookie: rootSession.cookie,
         expected: 200,
       })).json;
       const publishedCompany = workbench.startups.find((row) => row.id === company.startupId);
-      assert.equal(publishedCompany.overall, 60, "o painel usa o resultado DISEC publicado");
+      assert.equal(publishedCompany.overall, 75, "o painel usa o resultado DISEC publicado");
       assert.equal(publishedCompany.track, portal.json.results[0].snapshot.route);
       assert.deepEqual(publishedCompany.pillars, portal.json.results[0].snapshot.pillars);
       const proposal = structuredClone(method.config || defaultMethod);
-      proposal.aggregation.maturity = proposal.aggregation.maturity === "weighted" ? "simple" : "weighted";
-      proposal.thresholds.maturity = 70;
+      // Mudança de cálculo (limite de evidência) + corte: força o recálculo pelos critérios.
+      proposal.evidenceAboveScore = proposal.evidenceAboveScore === 4 ? 3 : 4;
+      proposal.thresholds.maturity = 80;
       const simulation = {
         baseVersion: method.version, config: proposal, reason: "Comparação sintética de ponderação e corte",
       };
@@ -1490,8 +1494,8 @@ try {
       });
       const change = impact.mudancas.find(item => item.id === evaluation.id);
       assert.equal(impact.modo, "SIMULACAO_COM_RECALCULO");
-      assert.equal(change?.nota_atual, 60);
-      assert.equal(change?.nota_simulada, 60);
+      assert.equal(change?.nota_atual, 75);
+      assert.equal(change?.nota_simulada, 75);
       assert.notEqual(change.trilha_atual, change.trilha_simulada);
       assert.ok(impact.grupos.vertical.some(group => group.nome === "V4"));
       assert.match(impact.exportacao.csv, /Transição/);
@@ -2111,7 +2115,7 @@ try {
     const method=(await req(evaluationPath,{cookie:analyst.cookie,expected:200})).json.methods[0];
     const draft=(await req(evaluationPath,{cookie:analyst.cookie,method:"POST",body:{action:"create",methodVersion:method.version},expected:200})).json.items[0];
     const partial={...draft.payload,scores:draft.payload.scores.map((criterion,i)=>i===0?{
-      ...criterion,value:3,justification:"Primeiro critério documentado",evidence:"Evidência interna sintética",
+      ...criterion,value:3,filledBy:"analyst",justification:"Primeiro critério documentado",evidence:"Evidência interna sintética",
     }:criterion)};
     await req(evaluationPath,{
       cookie:analyst.cookie,method:"POST",body:{action:"save",id:draft.id,revision:draft.revision,payload:partial},expected:200,
@@ -2122,14 +2126,14 @@ try {
     assert.equal(saved.result.final,null);
     await portal("IN_EVALUATION");
     const complete={...saved.payload,
-      scores:saved.payload.scores.map(criterion=>({...criterion,value:3,justification:"Critério validado na jornada manual",evidence:"Evidência interna sintética"})),
-      primaryVertical:"V4",verticalReason:"Solução digital verificada na entrevista da empresa.",
+      scores:saved.payload.scores.map(criterion=>({...criterion,value:4,filledBy:"analyst",justification:"Critério validado na jornada manual",evidence:"Evidência interna sintética"})),
+      primaryVertical:"V4",verticalFit:"direct",verticalReason:"Solução digital verificada na entrevista da empresa.",
       interviewDate:"2026-11-12",participants:"Analista e representante sintéticos",
     };
     const reviewed=(await req(evaluationPath,{
       cookie:analyst.cookie,method:"POST",body:{action:"complete",id:saved.id,revision:saved.revision,payload:complete},expected:200,
     })).json.items[0];
-    assert.equal(reviewed.result.final,60);
+    assert.equal(reviewed.result.final,75);
     await portal("IN_REVIEW");
     const official="/disec/evaluations/"+reviewed.id;
     await req(official+"/approve",{
@@ -2137,7 +2141,7 @@ try {
     });
     await portal("AWAITING_PUBLICATION");
     await req(official+"/publish",{cookie:rootCookie,method:"POST",body:{},expected:201});
-    const released=await portal("PUBLISHED",60);
+    const released=await portal("PUBLISHED",75);
     assert.equal(released.results[0].snapshot.route,"Converter");
     const ranked=(await req("/v2/ranking",{cookie:rootCookie,expected:200})).json.items.find(r=>r.startupId===companyId);
     assert.equal(ranked?.evaluationId,reviewed.id);
@@ -2151,7 +2155,7 @@ try {
       cookie:rootCookie,method:"POST",expected:200,
       body:{state:"AUTHORIZED",revision:1,reason:"Reavaliação da empresa manual autorizada"},
     })).json;
-    await portal("IN_TRIAGE",60);
+    await portal("IN_TRIAGE",75);
     const newAnalysis="/analyses/"+replacement.analysisId;
     const newEvaluation="/disec"+newAnalysis;
     const newTriage=(await req(newAnalysis,{cookie:analyst.cookie,expected:200})).json;
@@ -2160,31 +2164,31 @@ try {
       body:{revision:newTriage.revision,state:"EM_AUDITORIA",justification:"Triagem da reavaliação manual confirmada",
         triage:{companyStatus:"ATIVA",legalName:"Empresa manual da homologação",cnae:"Desenvolvimento de software"}},
     });
-    await portal("IN_EVALUATION",60);
+    await portal("IN_EVALUATION",75);
     const newDraft=(await req(newEvaluation,{cookie:analyst.cookie,expected:200})).json.items
       .find(row=>row.id===replacement.replacementId);
     const updated=(await req(newEvaluation,{
       cookie:analyst.cookie,method:"POST",expected:200,
       body:{action:"complete",id:newDraft.id,revision:newDraft.revision,
-        payload:{...complete,scores:complete.scores.map(criterion=>({...criterion,value:4}))}},
+        payload:{...complete,scores:complete.scores.map(criterion=>({...criterion,value:5}))}},
     })).json.items.find(row=>row.id===newDraft.id);
-    assert.equal(updated.result.final,80);
+    assert.equal(updated.result.final,100);
     const updatedOfficial="/disec/evaluations/"+updated.id;
     await req(updatedOfficial+"/approve",{
       cookie:rootCookie,method:"POST",expected:201,
       body:{revision:updated.revision,justification:"Segunda avaliação da empresa manual revisada"},
     });
-    await portal("AWAITING_PUBLICATION",60);
+    await portal("AWAITING_PUBLICATION",75);
     await req("/workflow/revisions/"+revision.id+"/transition",{
       cookie:rootCookie,method:"POST",expected:200,
       body:{state:"COMPLETED",revision:2,reason:"Reavaliação concluída com histórico preservado"},
     });
     await req(updatedOfficial+"/publish",{cookie:rootCookie,method:"POST",body:{},expected:201});
-    const history=(await portal("PUBLISHED",80)).results;
+    const history=(await portal("PUBLISHED",100)).results;
     assert.deepEqual(history.map(record=>record.snapshot.evaluationId),[updated.id,reviewed.id]);
     const current=(await req("/v2/ranking",{cookie:rootCookie,expected:200})).json.items.find(r=>r.startupId===companyId);
     assert.equal(current?.evaluationId,updated.id);
-    assert.equal(current.scoreDelta,20);
+    assert.equal(current.scoreDelta,25);
     const rankRows=(await req(rankHistory,{cookie:rootCookie,expected:200})).json;
     assert.equal(rankRows.source,'CURRENT_AUTHORIZED_PORTFOLIO');
     assert.equal(rankRows.items[0].position,current.position);

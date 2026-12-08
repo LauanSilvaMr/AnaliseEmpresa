@@ -118,7 +118,8 @@ export interface LeadPontuado {
   lead_score: number;
   priority: string;
   suggested_vertical: string;
-  projected_track: string;
+  /** Sempre nulo antes da triagem de mesa (N1): o diagnóstico não define trilha. */
+  projected_track: string | null;
   recommended_next_step: string;
   cidade?: string;
   responsavel?: string;

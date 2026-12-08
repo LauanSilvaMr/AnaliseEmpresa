@@ -96,5 +96,6 @@ export const migrationNames = [
   "095_analysis_flow",
   "096_superadmin_invitation",
   "097_readonly_viewer_access",
+  "098_disec_meta4_weights",
 ];
 export const latestMigration = migrationNames.length;

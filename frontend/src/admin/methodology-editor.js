@@ -1,6 +1,7 @@
 import { reviewMethodImpact } from './methodology-impact.js';
 import { createPortfolioImpactPanel } from './portfolio-impact.js';
 import { diffMethod, pillars, prepareMethod, routes } from './methodology-model.js';
+import { criterionPoints, isMeta4, verticalChoices, verticalFits } from '../../../shared/disec-method.mjs';
 
 // Sugestões de investigação; só integram uma versão após revisão e ativação.
 const suggestedQuestions = {
@@ -149,14 +150,15 @@ function saveFile(proposal) {
 }
 
 export function renderMethodologyEditor({ root, initial, versions = [], editable, simulate, simulatePortfolio, activate, setBusy = () => {} }) {
+  // Só a metodologia Meta 4 serve de base: uma versão ativa anterior (escala 0 a 5) não é editável.
   const current = versions[0];
-  const base = current?.config ?? initial;
+  const base = current && isMeta4(current.config) ? current.config : initial;
   if (!base) {
     root.append(node('p', 'Nenhuma metodologia disponível.'));
     return;
   }
   const baseVersion = current?.version ?? 0;
-  const baseLabel = current ? 'Versão ativa ' + baseVersion : 'Configuração inicial';
+  const baseLabel = current && isMeta4(current.config) ? 'Versão ativa ' + baseVersion : current ? 'Metodologia Meta 4 (a versão ativa ' + baseVersion + ' usa a métrica anterior)' : 'Configuração inicial';
   const draft = structuredClone(base);
   let choice = 'draft';
   let review = null;
@@ -324,7 +326,20 @@ export function renderMethodologyEditor({ root, initial, versions = [], editable
         disabled: readonly, type: 'number', min: '0', max: '100', step: 'any',
       }), input => config.thresholds[key] = input.valueAsNumber)));
     }
-    heading.append(summary, node('p', 'Pesos institucionais · Maturidade 40% · Alinhamento 40% · Prontidão 20%.'));
+    const meta4 = isMeta4(config);
+    if (meta4) {
+      for (const key of Object.keys(pillars)) {
+        summary.append(label('Peso de ' + pillars[key] + ' na nota final (%)', bind(control(config.weights[key], {
+          disabled: readonly, type: 'number', min: '0', max: '100', step: 'any',
+        }), input => config.weights[key] = input.valueAsNumber)));
+      }
+      summary.append(label('Evidência obrigatória acima da nota', bind(control(config.evidenceAboveScore, {
+        disabled: readonly, type: 'number', min: String(config.scaleMin), max: String(config.scaleMax), step: '1',
+      }), input => config.evidenceAboveScore = input.valueAsNumber)));
+    }
+    heading.append(summary, node('p', meta4
+      ? 'Escala de ' + config.scaleMin + ' a ' + config.scaleMax + ' · normalizada = (nota − ' + config.scaleMin + ') / ' + (config.scaleMax - config.scaleMin) + ' · critério em branco fica fora da conta · trilha pelo quadrante (cortes acima) · a Prontidão só ordena. Os pesos dos pilares devem somar 100%.'
+      : 'Versão anterior à Meta 4 (escala 0 a 5): somente consulta. Ela não é usada em avaliações novas.'));
     editor.replaceChildren(heading);
     if (!readonly) heading.append(action('Adicionar sugestões de perguntas DISEC', () => {
       for (const criterion of draft.criteria) {
@@ -334,7 +349,7 @@ export function renderMethodologyEditor({ root, initial, versions = [], editable
       }
       markChanged(); draw(keepOpen);
     }));
-    heading.append(node('p','Perguntas orientam a entrevista. A nota é sempre atribuída manualmente, com justificativa e evidência. Sugestões exigem revisão institucional.'));
+    heading.append(node('p','Perguntas orientam a triagem de mesa (N1) e a entrevista (N2). A nota de 1 a 5 é atribuída pelo analista, com evidência quando passa do limite. Sugestões exigem revisão institucional.'));
     for (const [key, title] of Object.entries(pillars)) {
       const group = node('details', undefined, 'method-editor-section');
       group.open = keepOpen === key;
@@ -348,9 +363,6 @@ export function renderMethodologyEditor({ root, initial, versions = [], editable
       heading.append(total);
       updateTotal();
       group.append(heading);
-      const aggregation = choices([['weighted', 'Média ponderada'], ['simple', 'Média simples']], config.aggregation[key]);
-      aggregation.disabled = readonly;
-      group.append(label('Como calcular ' + title, bind(aggregation, input => config.aggregation[key] = input.value)));
       for (const criterion of criteria) {
         const row = node('div', undefined, 'item field-grid');
         const name = bind(control(criterion.name, { disabled: readonly, maxLength: 120 }), input => criterion.name = input.value);
@@ -360,9 +372,22 @@ export function renderMethodologyEditor({ root, initial, versions = [], editable
         });
         const guidance = bind(control(criterion.guidance, { disabled: readonly, tag: 'textarea', maxLength: 2000 }), input => criterion.guidance = input.value);
         const required = bind(control(criterion.required, { disabled: readonly, type: 'checkbox' }), input => criterion.required = input.checked);
-        row.append(label('Critério', name), label('Peso interno (%)', weight), label('Orientação para evidência', guidance), label('Obrigatório', required));
+        row.append(label('Critério' + (criterion.code ? ' ' + criterion.code : ''), name), label('Peso no pilar (%)' + (meta4 && Number.isFinite(criterion.weight) ? ' · ' + numberFormat.format(criterionPoints(config, criterion)) + ' pts' : ''), weight), label('Orientação para evidência', guidance), label('Obrigatório para concluir', required));
+        if (meta4) {
+          const code = bind(control(criterion.code, { disabled: readonly, maxLength: 8 }), input => criterion.code = input.value);
+          const question = bind(control(criterion.question, { disabled: readonly, tag: 'textarea', maxLength: 500 }), input => criterion.question = input.value);
+          const phase = choices([['desk', 'Triagem de mesa (N1)'], ['interview', 'Entrevista (N2)']], config.phases.desk.includes(criterion.id) ? 'desk' : 'interview');
+          phase.disabled = readonly || criterion.id === 'vertical';
+          bind(phase, input => {
+            config.phases.desk = config.phases.desk.filter(id => id !== criterion.id);
+            config.phases.interview = config.phases.interview.filter(id => id !== criterion.id);
+            config.phases[input.value].push(criterion.id);
+          });
+          row.append(label('Código', code), label('Pergunta guia', question), label('Etapa', phase));
+        }
         if (!readonly && criteria.length > 1) row.append(action('Remover critério', () => {
           draft.criteria = draft.criteria.filter(item => item.id !== criterion.id);
+          if (draft.phases) for (const p of ['desk', 'interview']) draft.phases[p] = draft.phases[p].filter(id => id !== criterion.id);
           markChanged();
           draw(key);
         }));
@@ -381,12 +406,22 @@ export function renderMethodologyEditor({ root, initial, versions = [], editable
       if (!readonly && config.criteria.length < 100) group.append(action('Adicionar critério', () => {
         let index = 1;
         while (config.criteria.some(criterion => criterion.id === key + '_' + index)) index++;
-        draft.criteria.push({ id: key + '_' + index, pillar: key, name: '', weight: 0.01, guidance: '', required: true });
+        draft.criteria.push({ id: key + '_' + index, code: key[0].toUpperCase() + 'X' + index, pillar: key, name: '', weight: 0.01, guidance: '', question: '', anchors: {}, required: false });
+        draft.phases?.interview.push(key + '_' + index);
         markChanged();
         draw(key);
         editor.querySelectorAll('details[open] input[aria-label="Critério"]')[criteria.length]?.focus();
       }));
       editor.append(group);
+    }
+    if (meta4) {
+      const ruler = section('Régua do B1 · vertical principal e encaixe sugerem a nota');
+      const table = comparisonTable(['Nota', 'Enquadramento', 'Verticais', 'Encaixe']);
+      const vname = id => verticalChoices.find(([v]) => v === id)?.[0] ?? id;
+      const fname = id => verticalFits.find(([v]) => v === id)?.[1] ?? id;
+      for (const rule of config.b1Ruler) table.add([String(rule.score), rule.label, rule.verticals.map(vname).join(', '), rule.fits.map(fname).join(', ')]);
+      ruler.append(table.container, node('p', 'Sem regra para o enquadramento (ex.: V1), o analista dá a nota do B1. A primeira regra que casa vale.'));
+      editor.append(ruler);
     }
     const tracks = section('Orientação das trilhas');
     const grid = node('div', undefined, 'field-grid');

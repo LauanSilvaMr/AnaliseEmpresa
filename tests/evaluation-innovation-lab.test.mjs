@@ -50,7 +50,7 @@ test("Contratos de autorização cobrem workbench DISEC, simulador e conversão 
   });
 });
 
-test("scoreChildLead pontua leads, infere vertical DISEC V1..V6 e projeta trilha", () => {
+test("scoreChildLead pontua leads, infere vertical DISEC V1..V6 e não projeta trilha antes da N1", () => {
   const alta = scoreChildLead({
     instance_id: "adtis-filho-web",
     person_id: "a1000000-0000-4000-8000-000000000001",
@@ -64,7 +64,8 @@ test("scoreChildLead pontua leads, infere vertical DISEC V1..V6 e projeta trilha
   assert.ok(alta.lead_score >= 90);
   assert.equal(alta.priority, "ALTA");
   assert.equal(alta.suggested_vertical, "V2");
-  assert.equal(alta.projected_track, "CONVERTER");
+  // Meta 4: a trilha só nasce na triagem de mesa (N1); o lead não recebe trilha projetada.
+  assert.equal(alta.projected_track, null);
 
   const media = scoreChildLead({
     organizacao: "Instituto Território Social",
@@ -76,23 +77,23 @@ test("scoreChildLead pontua leads, infere vertical DISEC V1..V6 e projeta trilha
   });
   assert.equal(media.priority, "MEDIA");
   assert.equal(media.suggested_vertical, "V5");
-  assert.equal(media.projected_track, "CONECTAR");
+  assert.equal(media.projected_track, null);
 });
 
-test("Simulador DISEC calcula pesos 40/40/20, gap para próxima trilha, parecer técnico e plano 30/60/90", async () => {
+test("Simulador DISEC Meta 4: escala 1–5 normalizada, trilha pelo quadrante, gap, parecer e plano 30/60/90", async () => {
   const sim = simulateDisecEvaluation({
     companyName: "NanoFarma IFA",
     vertical: "V1",
-    maturity: 4.0,
-    alignment: 3.5,
+    maturity: 3.0,
+    alignment: 4.0,
     readiness: 3.0,
   });
-  // 4.0*0.4 + 3.5*0.4 + 3.0*0.2 = 1.6 + 1.4 + 0.6 = 3.6
-  assert.equal(sim.weighted_score, 3.6);
-  assert.equal(sim.score_100, 72);
+  // (n−1)/4: M=50, A=75, P=50 → 0,4·50 + 0,4·75 + 0,2·50 = 60; M<60 e A≥60 → Desenvolver.
+  assert.equal(sim.weighted_score, 60);
+  assert.equal(sim.score_100, 60);
   assert.equal(sim.track, "DESENVOLVER");
   assert.equal(sim.next_track, "CONVERTER");
-  assert.equal(sim.gap_to_next_track, 0.4);
+  assert.equal(sim.gap_to_next_track, 10);
   assert.equal(sim.action_plan_30_60_90.length, 3);
   assert.match(sim.executive_opinion, /NanoFarma IFA/);
 

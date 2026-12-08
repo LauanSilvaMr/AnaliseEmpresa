@@ -495,10 +495,12 @@ export function DisecTrlPanel({
           <div>
             <small>Nota ponderada inicial</small>
             <strong>{formatScoreNumber(left.result?.final)}</strong>
+            <small>DISEC v{left.method_version}{left.method_version !== right.method_version ? ' · versão diferente da posterior' : ''}</small>
           </div>
           <div>
             <small>Nota ponderada posterior</small>
             <strong>{formatScoreNumber(right.result?.final)}</strong>
+            <small>DISEC v{right.method_version}</small>
           </div>
         </div>
 

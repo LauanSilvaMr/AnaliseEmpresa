@@ -88,7 +88,8 @@ class ImpactoDisecTest(unittest.TestCase):
         })
 
     def test_mixed_proposal_requires_an_explicit_partial_simulation(self):
-        self.proposal["config"]["criteria"][0]["required"] = False
+        first = self.proposal["config"]["criteria"][0]
+        first["required"] = not first["required"]
         self.write_proposal()
         self.write_rows([])
         refused = self.simulate()
@@ -150,22 +151,21 @@ class ImpactoDisecTest(unittest.TestCase):
     def test_service_keeps_node_scoring_at_exact_weighted_cutoff(self):
         config = self.proposal["config"]
         weights = [5, 0.2, 19.9, 5.8, 2.3, 66.8]
-        config["thresholds"]["maturity"] = 60
-        config["aggregation"]["maturity"] = "weighted"
+        # Meta 4: nota 3 em 1..5 normaliza para 0,5 → pilar exatamente 50 com pesos fracionários.
+        config["thresholds"]["maturity"] = 50
         config["criteria"] = [c for c in config["criteria"] if c["pillar"] != "maturity"] + [
-            {"id": "weighted-" + str(i), "pillar": "maturity", "required": True, "weight": w}
+            {"id": "weighted-" + str(i), "code": "M" + str(i), "pillar": "maturity", "required": True, "weight": w}
             for i, w in enumerate(weights)
         ]
         self.proposal["baseline"] = json.loads(json.dumps(config))
-        self.proposal["baseline"]["thresholds"] = {"maturity": 60, "alignment": 60}
-        self.proposal["baseline"]["aggregation"]["maturity"] = "simple"
+        self.proposal["baseline"]["thresholds"] = {"maturity": 50, "alignment": 60}
         config["thresholds"]["alignment"] = 65
         scale = config["scale"]
         high = scale[-1]["value"]
         result = self.simulate_service({
             "proposal": self.proposal,
             "rows": [{"id": "boundary", "version": 3, "status": "Converter",
-                      "notes": {"maturity": 60, "alignment": 100, "readiness": 100},
+                      "notes": {"maturity": 50, "alignment": 100, "readiness": 100},
                       "criteria": [{"id": c["id"], "value": 3 if c["pillar"] == "maturity" else high, "evidence": True}
                                    for c in config["criteria"]]}],
         })

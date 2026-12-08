@@ -1,3 +1,5 @@
+import { validateMethod } from '../../../shared/disec-method.mjs';
+
 export const pillars = {
   maturity: 'Maturidade',
   alignment: 'Alinhamento ao DISEC',
@@ -8,8 +10,10 @@ export const routes = ['Converter', 'Desenvolver', 'Conectar', 'Nutrir'];
 
 export function prepareMethod(config) {
   const method = structuredClone(config);
-  if (method.weights?.maturity !== 40 || method.weights?.alignment !== 40 || method.weights?.readiness !== 20) {
-    throw Error('Pesos institucionais devem ser 40%, 40% e 20%.');
+  // Pesos dos pilares são configuráveis (Meta 4): só precisam somar 100%.
+  const pillarTotal = Object.keys(pillars).reduce((sum, key) => sum + method.weights?.[key], 0);
+  if (!Object.keys(pillars).every(key => Number.isFinite(method.weights?.[key]) && method.weights[key] >= 0 && method.weights[key] <= 100) || Math.abs(pillarTotal - 100) >= 1e-8) {
+    throw Error('Os pesos de Maturidade, Alinhamento e Prontidão devem somar 100%.');
   }
   for (const pillar of ['maturity', 'alignment']) {
     const cutoff = method.thresholds?.[pillar];
@@ -40,7 +44,7 @@ export function prepareMethod(config) {
       throw Error('Os pesos internos de ' + label + ' devem somar 100%.');
     }
   }
-  return method;
+  return validateMethod(method);
 }
 
 export function diffMethod(base, proposal) {
@@ -54,9 +58,10 @@ export function diffMethod(base, proposal) {
     describe('Corte de ' + pillars[key], base.thresholds[key], proposal.thresholds[key]);
   }
   for (const key of Object.keys(pillars)) {
-    const aggregationLabel = mode => mode === 'simple' ? 'Média simples' : 'Média ponderada';
-    describe('Cálculo de ' + pillars[key], aggregationLabel(base.aggregation[key]), aggregationLabel(proposal.aggregation[key]));
+    describe('Peso de ' + pillars[key], (base.weights?.[key] ?? '—') + '%', (proposal.weights?.[key] ?? '—') + '%');
   }
+  describe('Evidência obrigatória acima da nota', base.evidenceAboveScore ?? '—', proposal.evidenceAboveScore ?? '—');
+  describe('Triagem de mesa (N1)', (base.phases?.desk || []).join(', '), (proposal.phases?.desk || []).join(', '));
   for (const route of routes) describe('Trilha ' + route, base.routes[route], proposal.routes[route]);
   const after = new Map(proposal.criteria.map(criterion => [criterion.id, criterion]));
   const beforeIds = new Set();
@@ -71,6 +76,8 @@ export function diffMethod(base, proposal) {
     describe('Peso de ' + current.name, before.weight + '%', current.weight + '%');
     describe('Obrigatoriedade de ' + current.name, required(before.required), required(current.required));
     describe('Orientação de ' + current.name, before.guidance, current.guidance);
+    describe('Pergunta guia de ' + current.name, before.question ?? '', current.question ?? '');
+    describe('Código de ' + current.name, before.code ?? '', current.code ?? '');
     const questions = c => (c.questions || []).map(q=>q.id+' · '+q.text+(q.required?' (obrigatória)':' (opcional)')).join('\n');
     describe('Perguntas de ' + current.name, questions(before), questions(current));
   }

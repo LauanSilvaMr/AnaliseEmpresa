@@ -9,12 +9,15 @@ import { avaliar, type Avaliacao, type Perfil } from './regrasElegibilidade';
 export type Trilha = 'Converter' | 'Desenvolver' | 'Conectar' | 'Nutrir';
 export const TRILHAS: Trilha[] = ['Converter', 'Desenvolver', 'Conectar', 'Nutrir'];
 export const TR_C: Record<Trilha, string> = { Converter: '#059669', Desenvolver: '#0284C7', Conectar: '#7C3AED', Nutrir: '#C2410C' };
-/** Regra real do servidor: trilha projetada pelo percentual do diagnóstico (trackFromScore sobre 0–5). */
+/**
+ * Metodologia DISEC — Meta 4: a trilha sai do quadrante (corte 60 em Maturidade e Alinhamento), definido
+ * na triagem de mesa (N1) da Central de Análises. O diagnóstico do Sistema Filho não dá trilha.
+ */
 export const TR_REGRA: Record<Trilha, string> = {
-  Converter: 'Diagnóstico a partir de 80%',
-  Desenvolver: 'Diagnóstico de 60% a 79%',
-  Conectar: 'Diagnóstico de 40% a 59%',
-  Nutrir: 'Diagnóstico abaixo de 40%',
+  Converter: 'Alinhamento ≥ 60 e Maturidade ≥ 60',
+  Desenvolver: 'Alinhamento ≥ 60 e Maturidade < 60',
+  Conectar: 'Alinhamento < 60 e Maturidade ≥ 60',
+  Nutrir: 'Os dois abaixo de 60',
 };
 export const TR_MSG: Record<Trilha, string> = { Converter: 'Abordar agora', Desenvolver: 'Apoiar a maturidade', Conectar: 'Aproximar das verticais', Nutrir: 'Manter relacionamento' };
 
@@ -52,7 +55,7 @@ export function montarLinhas(diags: DiagnosticoResumo[], pontuados: Map<string, 
       setor: d.setor || p?.setor, concluido, etapa: d.etapa, percentual: concluido ? p?.percentual ?? null : null,
       vertical: p?.suggested_vertical ?? null, convertida: estado === 'CONVERTED',
     };
-    return { d, p, estado, nome, concluido, perfil, trilha: p ? TRILHA_DE[p.projected_track] ?? null : null };
+    return { d, p, estado, nome, concluido, perfil, trilha: p?.projected_track ? TRILHA_DE[p.projected_track] ?? null : null };
   });
   const perfis = base.map((b) => b.perfil);
   return base.map((b) => {

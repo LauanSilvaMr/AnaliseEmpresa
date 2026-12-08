@@ -1,33 +1,57 @@
-// Tipos mínimos de shared/disec-method.mjs para a Central de Análises (TypeScript estrito).
+// Tipos de shared/disec-method.mjs (metodologia DISEC — Meta 4) para a Central de Análises.
 export type Pilar = 'maturity' | 'alignment' | 'readiness';
+export type Fase = 'desk' | 'interview';
+export type Origem = 'analyst' | 'startup';
+export type Encaixe = 'direct' | 'complementary' | 'adjacent';
 export interface CriterioDisec {
   id: string;
+  code: string;
   name: string;
   pillar: Pilar;
+  /** Participação no pilar (os critérios de cada pilar somam 100). */
   weight: number;
-  guidance?: string;
   required: boolean;
+  question: string;
+  anchors: Record<string, string>;
+  guidance?: string;
   questions?: Array<{ id: string; text?: string; label?: string; required?: boolean }>;
 }
+export interface RegraB1 {
+  verticals: string[];
+  fits: Encaixe[];
+  score: number;
+  label: string;
+}
 export interface MetodoDisec {
+  model: 'meta4';
+  name: string;
   criteria: CriterioDisec[];
+  scaleMin: number;
+  scaleMax: number;
   scale: Array<{ value: number; label: string }>;
   weights: Record<Pilar, number>;
   thresholds: { maturity: number; alignment: number };
-  aggregation?: Partial<Record<Pilar, 'simple' | 'weighted'>>;
+  evidenceAboveScore: number;
+  blankPolicy: 'exclude';
+  phases: Record<Fase, string[]>;
+  b1Ruler: RegraB1[];
   routes?: Record<string, string>;
 }
 export interface NotaCriterio {
   id: string;
   value: number | null;
+  filledBy: Origem | null;
   justification: string;
   evidence: string;
   answers?: Array<{ id: string; text: string }>;
 }
 export interface PayloadDisec {
   scores: NotaCriterio[];
+  phase?: Fase;
+  priority?: '' | 'A' | 'B' | 'C';
   primaryVertical: string;
   secondaryVerticals: string[];
+  verticalFit?: '' | Encaixe;
   verticalReason: string;
   interviewDate: string;
   participants: string;
@@ -35,16 +59,43 @@ export interface PayloadDisec {
   limitations: string;
   evidenceValidations?: unknown[];
 }
+export interface Preliminar {
+  preliminary: true;
+  notes: { maturity: number | null; alignment: number | null };
+  route: string | null;
+}
+export interface ResultadoPreliminar extends Preliminar {
+  complete: boolean;
+  pending: string[];
+  missingContext: string[];
+  b1Suggestion: { score: number; label: string } | null;
+}
 export interface ResultadoDisec {
   complete: boolean;
   pending: string[];
   missingContext: string[];
   notes: Record<Pilar, number | null>;
+  preliminary?: Preliminar;
   final: number | null;
   status: string;
   route: string | null;
   requiredPending: string[];
 }
 export const pillars: ReadonlyArray<readonly [Pilar, string]>;
+export const verticals: ReadonlyArray<readonly [string, string, string, string]>;
+export const verticalChoices: ReadonlyArray<readonly [string, string]>;
+export const verticalFits: ReadonlyArray<readonly [Encaixe, string]>;
+export const fillers: ReadonlyArray<readonly [Origem, string]>;
+export const priorities: ReadonlyArray<'A' | 'B' | 'C'>;
+export const defaultMethod: MetodoDisec;
+export function isMeta4(m: unknown): boolean;
+export function criterionPoints(m: MetodoDisec, c: CriterioDisec): number;
+export function phaseCriteria(m: MetodoDisec, phase: Fase): CriterioDisec[];
+export function pillarNotes(scores: readonly NotaCriterio[], m: MetodoDisec, onlyIds?: string[] | null): Record<Pilar, number | null>;
+export function b1FromVertical(primaryVertical: string, verticalFit: string, method?: MetodoDisec): { score: number; label: string } | null;
+export function classify(maturity: number, alignment: number, thresholds?: { maturity: number; alignment: number }): string;
+export function calculatePreliminary(input: PayloadDisec, method: MetodoDisec): ResultadoPreliminar;
 export function calculateAssessment(input: PayloadDisec, method: MetodoDisec): ResultadoDisec;
 export function displayScore(value: number | null | undefined, decimals?: number): string;
+/** Perguntas de apoio por critério: N1 (mesa) 24 e N2 (entrevista) 20. */
+export const QUESTION_BANK: Readonly<Record<string, ReadonlyArray<{ id: string; text: string; required: boolean }>>>;

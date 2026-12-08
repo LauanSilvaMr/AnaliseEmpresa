@@ -966,8 +966,8 @@ try {
   const initial=(await ctx.request(disec,{cookie,method:'POST',expected:200,body:{action:'create',methodVersion:method.version}})).json.items[0];
   const completed=(await ctx.request(disec,{cookie,method:'POST',expected:200,body:{
     action:'complete',id:initial.id,revision:initial.revision,payload:{...initial.payload,
-      scores:initial.payload.scores.map(criterion=>({...criterion,value:3,justification:'Critério sintético conferido',evidence:'Evidência de homologação isolada'})),
-      primaryVertical:'V4',verticalReason:'Classificação da solução sintética na entrevista',interviewDate:'2026-11-21',participants:'Equipe de homologação e representante',
+      scores:initial.payload.scores.map(criterion=>({...criterion,value:3,filledBy:'analyst',justification:'Critério sintético conferido',evidence:'Evidência de homologação isolada'})),
+      primaryVertical:'V4',verticalFit:'direct',verticalReason:'Classificação da solução sintética na entrevista',interviewDate:'2026-11-21',participants:'Equipe de homologação e representante',
     },
   }})).json.items[0];
   const correction=await selectOperation('revision:new','Solicitar devolução para correção');

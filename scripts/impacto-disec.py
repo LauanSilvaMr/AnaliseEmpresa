@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Compare os cortes DISEC em avaliações publicadas de uma mesma versão."""
+"""Compare os cortes DISEC em avaliações publicadas de uma mesma versão.
+
+Metodologia DISEC — Meta 4 (mesma regra de shared/disec-method.mjs): nota de 1 a 5 normalizada por
+(nota − mínimo) / (máximo − mínimo); pilar = soma(normalizada × peso) / soma dos pesos preenchidos × 100;
+critério em branco fora da conta; evidência só exigida acima do limite; trilha pelo quadrante.
+"""
 
 import argparse
 import csv
@@ -11,7 +16,7 @@ from pathlib import Path
 
 ROUTES = ("Converter", "Desenvolver", "Conectar", "Nutrir")
 PILLARS = ("maturity", "alignment", "readiness")
-WEIGHTS = dict(zip(PILLARS, (40, 40, 20)))
+META4 = "meta4"
 REQUIRED_COLUMNS = {"Avaliação", "Versão", "Estado", "Trilha", "Maturidade", "Alinhamento"}
 DETAIL_COLUMNS = ("Avaliacao", "Versao", "Maturidade", "Alinhamento", "Trilha anterior", "Trilha simulada")
 
@@ -32,11 +37,12 @@ def classify(maturity, alignment, thresholds):
 
 
 def score_config(method):
-    """Extract only settings that can affect previously consolidated pillar scores."""
-    if {pillar: method["weights"][pillar] for pillar in PILLARS} != WEIGHTS:
-        raise ValueError("A referência e a proposta devem usar os pesos institucionais 40/40/20.")
+    """Extract only settings that can affect previously consolidated pillar scores (Meta 4 only)."""
+    if method.get("model") != META4:
+        raise ValueError("Somente a metodologia DISEC Meta 4 é aceita (escala 1 a 5).")
     return {
-        "aggregation": [method["aggregation"][pillar] for pillar in PILLARS],
+        "weights": [method["weights"][pillar] for pillar in PILLARS],
+        "evidenceAboveScore": method["evidenceAboveScore"],
         "scale": [level["value"] for level in method["scale"]],
         "criteria": [
             (criterion["id"], criterion["pillar"], criterion["weight"], criterion["required"])
@@ -138,42 +144,42 @@ def ordered_sum(values):
 
 
 def portfolio_notes(criteria_rows, method):
-    scale = {level["value"] for level in method["scale"]}
+    scale = [level["value"] for level in method["scale"]]
+    low, high, limit = min(scale), max(scale), method["evidenceAboveScore"]
     if len({item["id"] for item in criteria_rows}) != len(criteria_rows):
         raise ValueError("Critérios repetidos.")
     available = {
         item["id"]: item["value"] for item in criteria_rows
         if isinstance(item.get("value"), (int, float)) and not isinstance(item["value"], bool)
-        and item["value"] in scale and item.get("evidence") is True
+        and item["value"] in scale and (item["value"] <= limit or item.get("evidence") is True)
     }
     notes = {}
     for pillar in PILLARS:
         criteria = [criterion for criterion in method["criteria"] if criterion["pillar"] == pillar]
         if any(c["required"] and c["id"] not in available for c in criteria):
-            raise ValueError("Critérios obrigatórios sem evidência comparável.")
+            raise ValueError("Critérios obrigatórios sem nota comparável.")
+        # Critério em branco fica fora do numerador e do denominador.
         criteria = [c for c in criteria if c["id"] in available]
         if not criteria:
-            raise ValueError("Pilar sem evidência comparável.")
-        simple = method["aggregation"][pillar] == "simple"
-        weights = [1 if simple else criterion["weight"] for criterion in criteria]
-        notes[pillar] = ordered_sum(available[criterion["id"]] * weight for criterion, weight in zip(criteria, weights)) * 100 / (max(scale) * ordered_sum(weights))
+            raise ValueError("Pilar sem critério preenchido.")
+        weights = [criterion["weight"] for criterion in criteria]
+        notes[pillar] = ordered_sum(
+            (available[criterion["id"]] - low) / (high - low) * weight for criterion, weight in zip(criteria, weights)
+        ) * 100 / ordered_sum(weights)
     return notes
 
 
-def total_score(notes):
-    return ordered_sum(notes[pillar] * WEIGHTS[pillar] / 100 for pillar in PILLARS)
+def total_score(notes, method):
+    return ordered_sum(notes[pillar] * method["weights"][pillar] / 100 for pillar in PILLARS)
 
 
 def criterion_sensitivity(method):
-    scale = [level["value"] for level in method["scale"]]
     limits = []
     for pillar in PILLARS:
         criteria = [criterion for criterion in method["criteria"] if criterion["pillar"] == pillar]
-        simple = method["aggregation"][pillar] == "simple"
-        weight_sum = len(criteria) if simple else sum(criterion["weight"] for criterion in criteria)
+        weight_sum = sum(criterion["weight"] for criterion in criteria)
         for criterion in criteria:
-            part = (1 if simple else criterion["weight"]) / weight_sum
-            amplitude = (max(scale) - min(scale)) / max(scale) * WEIGHTS[pillar] * part
+            amplitude = method["weights"][pillar] * criterion["weight"] / weight_sum
             limits.append({"id": criterion["id"], "pilar": pillar, "amplitude_pontos": round(amplitude, 6)})
     return sorted(limits, key=lambda item: (-item["amplitude_pontos"], item["id"]))
 
@@ -215,7 +221,7 @@ def service_report(data):
             before = classify(initial["maturity"], initial["alignment"], thresholds[0])
             if before != row.get("status"):
                 reason = "trilha_incompativel_com_referencia"
-            elif "officialScore" in row and row["officialScore"] != total_score(initial):
+            elif "officialScore" in row and row["officialScore"] != total_score(initial, baseline):
                 reason = "notas_historicas_nao_reproduzidas"
         if not reason and recalculate:
             if semantic_change:
@@ -240,7 +246,7 @@ def service_report(data):
             continue
         seen.add(identifier)
         after = classify(final["maturity"], final["alignment"], thresholds[1])
-        previous_score, scenario_score = total_score(initial), total_score(final)
+        previous_score, scenario_score = total_score(initial, baseline), total_score(final, candidate)
         difference = scenario_score - previous_score
         different_score = not math.isclose(difference, 0.0, rel_tol=0.0, abs_tol=1e-12)
         comparable += 1

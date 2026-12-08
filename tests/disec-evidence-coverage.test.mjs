@@ -12,7 +12,7 @@ const payload = {scores:[complete('tech'),complete('sus'),complete('intent')],pr
 test('zero confirmado conta como preenchido; opcional ausente não vira zero oficial',()=>{
  const r=evidenceCoverage(payload,method);
  assert.equal(r.coverage,75);assert.equal(r.requiredCoverage,100);assert.equal(r.status,'REQUIRED_COMPLETE');
- assert.equal(r.pillars.maturity.coverage,50);assert.deepEqual(r.gaps,[{id:'market',pillar:'maturity',required:false,missing:['score','justification','evidence']}]);
+ assert.equal(r.pillars.maturity.coverage,50);assert.deepEqual(r.gaps,[{id:'market',pillar:'maturity',required:false,missing:['score']}]);
  assert.equal(r.verification,'NOT_ASSESSED');
 });
 test('faltas são explicáveis sem retornar textos nem inferir validação documental',()=>{

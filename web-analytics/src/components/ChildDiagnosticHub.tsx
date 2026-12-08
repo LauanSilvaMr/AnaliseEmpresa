@@ -651,9 +651,14 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
     }
   };
 
-  const liveScore = Number((simMaturity * 0.4 + simAlignment * 0.4 + simReadiness * 0.2).toFixed(2));
+  // Metodologia DISEC Meta 4: média 1–5 por pilar normalizada por (n−1)/4; nota 0,4M+0,4A+0,2P;
+  // trilha pelo quadrante (corte 60 em Maturidade e Alinhamento). Prontidão só ordena.
+  const pilar100 = (v: number) => Math.max(0, Math.min(100, ((v - 1) / 4) * 100));
+  const liveScore = Number((pilar100(simMaturity) * 0.4 + pilar100(simAlignment) * 0.4 + pilar100(simReadiness) * 0.2).toFixed(2));
   const liveTrack =
-    liveScore >= 4.0 ? 'CONVERTER' : liveScore >= 3.0 ? 'DESENVOLVER' : liveScore >= 2.0 ? 'CONECTAR' : 'NUTRIR';
+    pilar100(simMaturity) >= 60
+      ? pilar100(simAlignment) >= 60 ? 'CONVERTER' : 'CONECTAR'
+      : pilar100(simAlignment) >= 60 ? 'DESENVOLVER' : 'NUTRIR';
   const publishedStartups = (workbenchData?.startups || []).filter((startup: any) => startup.overall != null);
   const compareStartup = publishedStartups.find((startup: any) => startup.id === compareStartupId);
   const baseline = workbenchData?.portfolio_baseline || null;
@@ -1626,7 +1631,7 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-sm font-bold text-[#0D2925]">Simulador DISEC "E Se?" & Comparador</h3>
                 <span className="px-2 py-0.5 rounded bg-[#14574B] text-white font-bold">
-                  {liveScore.toFixed(2)}/5 · {liveTrack}
+                  {liveScore.toFixed(1)}/100 · {liveTrack}
                 </span>
               </div>
 
@@ -1670,7 +1675,7 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
                   </div>
                   <input
                     type="range"
-                    min={0}
+                    min={1}
                     max={5}
                     step={0.1}
                     value={simMaturity}
@@ -1685,7 +1690,7 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
                   </div>
                   <input
                     type="range"
-                    min={0}
+                    min={1}
                     max={5}
                     step={0.1}
                     value={simAlignment}
@@ -1700,7 +1705,7 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
                   </div>
                   <input
                     type="range"
-                    min={0}
+                    min={1}
                     max={5}
                     step={0.1}
                     value={simReadiness}
@@ -1847,7 +1852,7 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
                           </span>
                         </td>
                         <td className="py-2 pr-2 font-mono">
-                          {lead.suggested_vertical} · {lead.projected_track}
+                          {lead.suggested_vertical} · {lead.projected_track ?? 'trilha após a N1'}
                         </td>
                         <td className="py-2 pr-2 text-[#4A6560]">{lead.recommended_next_step}</td>
                         <td className="py-2">

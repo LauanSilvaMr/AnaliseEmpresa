@@ -18,15 +18,15 @@ export function evidenceCoverage(payload,method) {
  const gaps=[];
  for(const c of criteria){
   const s=scores.get(c.id),g=groups[c.pillar],missing=[];
+  // Meta 4: critério em branco fica fora da conta; evidência só é exigida para nota acima do limite.
   if(!values.has(s?.value))missing.push('score');
-  if(!present(s?.justification))missing.push('justification');
-  if(!present(s?.evidence))missing.push('evidence');
+  else if(s.value>(method.evidenceAboveScore??3)&&!present(s?.evidence))missing.push('evidence');
   if(Array.isArray(payload.evidenceValidations)&&payload.evidenceValidations.some(v=>v.criterionId===c.id&&v.state==='CONTESTED'))missing.push('contestedEvidence');
   g.total++;if(c.required)g.required++;
   if(missing.length)gaps.push({id:c.id,pillar:c.pillar,required:c.required,missing});
   else{g.complete++;if(c.required)g.requiredComplete++;}
  }
- const context={vertical:/^V[1-6]$/.test(payload.primaryVertical??'')&&present(payload.verticalReason),interview:date(payload.interviewDate)&&present(payload.participants)};
+ const context={vertical:/^(V[1-6]|ADJ|OUT)$/.test(payload.primaryVertical??'')&&present(payload.verticalReason),interview:date(payload.interviewDate)&&present(payload.participants)};
  const required=criteria.filter(c=>c.required).length,requiredMissing=gaps.filter(g=>g.required).length;
  const emptyPillars=pillars.filter(p=>groups[p].complete===0);
  const status=requiredMissing||emptyPillars.length||!context.vertical||!context.interview?'REQUIRED_PENDING':gaps.length?'REQUIRED_COMPLETE':'COMPLETE';

@@ -19,6 +19,7 @@ import {
   calculateAssessment,
   calculatePillars,
   approachOrder,
+  isMeta4,
 } from "../shared/disec-method.mjs";
 
 import { insist, DomainError } from "./domain.mjs";
@@ -54,11 +55,15 @@ const empty = (m) => ({
   scores: m.criteria.map((c) => ({
     id: c.id,
     value: null,
+    filledBy: null,
     justification: "",
     evidence: "",
   })),
+  phase: "desk",
+  priority: "",
   primaryVertical: "",
   secondaryVerticals: [],
+  verticalFit: "",
   verticalReason: "",
   interviewDate: "",
   participants: "",
@@ -219,7 +224,8 @@ export async function handleDisec({
         // Mantém versões diferentes separadas.
         const groups = [];
 
-        for (const m of await methods(c)) {
+        // Só a metodologia Meta 4 entra na ordem de abordagem.
+        for (const m of (await methods(c)).filter((x) => isMeta4(x.config))) {
           groups.push({
             version: m.version,
             config: m.config,
@@ -327,7 +333,6 @@ export async function handleDisec({
         const config = checked(() =>
           validateMethod(body.config),
         );
-        if(actor.v2)insist(config.weights.maturity===40 && config.weights.alignment===40 && config.weights.readiness===20,422,'DISEC_WEIGHTS_REQUIRED','Os pesos institucionais devem permanecer em 40%, 40% e 20%.');
 
         const reason = text(
           body.reason,
@@ -620,10 +625,10 @@ export async function handleDisec({
         const current = (await methods(c))[0];
 
         insist(
-          current,
+          current && isMeta4(current.config),
           409,
           "METHOD_REQUIRED",
-          "O administrador precisa ativar a metodologia inicial.",
+          "O administrador precisa ativar a metodologia DISEC Meta 4.",
         );
 
         insist(
@@ -769,8 +774,11 @@ export async function handleDisec({
 
         shape(p, [
           "scores",
+          "phase",
+          "priority",
           "primaryVertical",
           "secondaryVerticals",
+          "verticalFit",
           "verticalReason",
           "interviewDate",
           "participants",
@@ -800,6 +808,7 @@ export async function handleDisec({
           shape(s, [
             "id",
             "value",
+            "filledBy",
             "justification",
             "evidence",
             ...(s && Object.hasOwn(s,'answers')?['answers']:[]),
@@ -862,6 +871,7 @@ export async function handleDisec({
                   ) ?? {
                     id: c.id,
                     value: null,
+                    filledBy: null,
                     justification: "",
                     evidence: "",
                   },

@@ -1829,7 +1829,7 @@ var ChildQuestionsService = class {
         throw err;
       }
     }
-    return [...this.memoryQuestions.values()].filter((q) => includeInactive || q.active).sort((a, b) => a.stage - b.stage || a.sort_order - b.sort_order || a.created_at.localeCompare(b.created_at));
+    return [...this.memoryQuestions.values()].filter((q2) => includeInactive || q2.active).sort((a, b) => a.stage - b.stage || a.sort_order - b.sort_order || a.created_at.localeCompare(b.created_at));
   }
   async createQuestion(input, actorEmail = "superadmin@adtis.org.br") {
     const clean = sanitizeQuestionInput(input, false);
@@ -3470,6 +3470,341 @@ var HourlySchedulerService = class {
   }
 };
 
+// shared/disec-method.mjs
+var METHOD_MODEL = "meta4";
+var verticals = [
+  [
+    "V1",
+    "IFA \u2014 Insumos Farmac\xEAuticos Ativos",
+    "Pesquisa, desenvolvimento e produ\xE7\xE3o de princ\xEDpios ativos.",
+    "Estrat\xE9gica \xB7 soberania"
+  ],
+  [
+    "V2",
+    "Reativos de Diagn\xF3stico",
+    "Kits, reagentes e insumos de diagn\xF3stico in vitro (IVD).",
+    "M\xE1xima \xB7 priorit\xE1ria"
+  ],
+  [
+    "V3",
+    "Insumos M\xE9dico-Hospitalares",
+    "Dispositivos, equipamentos e materiais para preven\xE7\xE3o, diagn\xF3stico e cuidado.",
+    "Alta \xB7 alta complexidade"
+  ],
+  [
+    "V4",
+    "Solu\xE7\xF5es Digitais",
+    "Telessa\xFAde, IA, plataformas, prontu\xE1rios e gest\xE3o em sa\xFAde.",
+    "M\xE9dia-alta"
+  ],
+  [
+    "V5",
+    "Inova\xE7\xE3o Social",
+    "Sa\xFAde do territ\xF3rio, Aten\xE7\xE3o Prim\xE1ria, acesso e comunidades.",
+    "M\xE9dia \xB7 social e territorial"
+  ],
+  [
+    "V6",
+    "Ci\xEAncia de Fronteira",
+    "Tecnologias emergentes e terapias avan\xE7adas, como CAR-T.",
+    "Fronteira \xB7 longo prazo"
+  ]
+];
+var verticalChoices = [
+  ...verticals.map(([id, name]) => [id, name]),
+  ["ADJ", "Sa\xFAde adjacente (gest\xE3o de cl\xEDnica, capacita\xE7\xE3o, esporte)"],
+  ["OUT", "Fora das verticais"]
+];
+var verticalFits = [
+  ["direct", "Direto"],
+  ["complementary", "Complementar"],
+  ["adjacent", "Adjacente"]
+];
+var q = (id, text) => ({ id, text, required: false });
+var QUESTION_BANK = {
+  // ---- N1 · triagem de mesa ----
+  vertical: [
+    q("b1-solucao", "Pela descri\xE7\xE3o p\xFAblica (site, deck, cadastro), o que a solu\xE7\xE3o faz e para quem?"),
+    q("b1-vertical", "Qual vertical (V1 a V6) melhor descreve a solu\xE7\xE3o e por qu\xEA? H\xE1 verticais secund\xE1rias?"),
+    q("b1-encaixe", "O encaixe na vertical \xE9 direto, complementar ou s\xF3 adjacente \xE0 sa\xFAde?")
+  ],
+  sus: [
+    q("b3-problema", "Qual problema do SUS a solu\xE7\xE3o enfrenta (acesso, fila, custo, qualidade)?"),
+    q("b3-nivel", "Em que n\xEDvel de aten\xE7\xE3o atua (prim\xE1ria, especializada, hospitalar, vigil\xE2ncia)?"),
+    q("b3-evidencia", "H\xE1 evid\xEAncia p\xFAblica de redu\xE7\xE3o de custo ou amplia\xE7\xE3o de acesso (estudo, caso, contrato p\xFAblico)?")
+  ],
+  territory: [
+    q("b5-sede", "Onde ficam a sede e a opera\xE7\xE3o (Fortaleza, Grande Fortaleza, interior do Cear\xE1, outro estado)?"),
+    q("b5-vinculo", "H\xE1 v\xEDnculo com institui\xE7\xE3o local (universidade, hospital, Fiocruz Cear\xE1, Sesa, incubadora)?"),
+    q("b5-zona", "H\xE1 atua\xE7\xE3o ou interesse declarado na Zona de Interesse do Distrito?")
+  ],
+  technology: [
+    q("a1-estagio", "Em que est\xE1gio est\xE1 a tecnologia: ideia, prot\xF3tipo, produto inicial ou produto em opera\xE7\xE3o?"),
+    q("a1-uso", "O produto j\xE1 foi usado por pessoas de fora da equipe? (formul\xE1rio: solu\xE7\xE3o e tecnologia)"),
+    q("a1-ferramentas", "H\xE1 documenta\xE7\xE3o t\xE9cnica, testes ou valida\xE7\xE3o em ambiente relevante (TRL)?")
+  ],
+  traction: [
+    q("a2-clientes", "H\xE1 clientes, usu\xE1rios ativos ou pilotos? Quantos?"),
+    q("a2-receita", "H\xE1 receita recorrente ou contrato institucional (p\xFAblico ou privado)?"),
+    q("a2-alcance", "A organiza\xE7\xE3o sabe quantas pessoas atende ou alcan\xE7a por m\xEAs? (formul\xE1rio: p\xFAblico)")
+  ],
+  team: [
+    q("a3-fundadores", "Quem s\xE3o os fundadores e quais as forma\xE7\xF5es e experi\xEAncias relevantes?"),
+    q("a3-competencias", "A equipe cobre as compet\xEAncias cr\xEDticas (t\xE9cnica, sa\xFAde, regulat\xF3rio, comercial)?"),
+    q("a3-redundancia", "Mais de uma pessoa sabe realizar as tarefas principais? Os processos est\xE3o escritos? (formul\xE1rio: processos)")
+  ],
+  regulatory: [
+    q("a4-anvisa", "A solu\xE7\xE3o exige registro ou notifica\xE7\xE3o na ANVISA? Em que situa\xE7\xE3o est\xE1?"),
+    q("a4-pi", "H\xE1 pedido ou registro de PI (INPI, patente, software, marca)?"),
+    q("a4-dados", "H\xE1 adequa\xE7\xE3o \xE0 LGPD e c\xF3pia de seguran\xE7a dos dados? (formul\xE1rio: processos e opera\xE7\xE3o)")
+  ],
+  capital: [
+    q("a5-fomento", "A empresa recebeu fomento ou subven\xE7\xE3o (ex.: Centelha, Finep, Funcap)?"),
+    q("a5-rodada", "Houve rodada de investimento ou aporte relevante? Valor aproximado?"),
+    q("a5-financas", "As entradas e sa\xEDdas s\xE3o registradas todo m\xEAs e h\xE1 reserva para 3 meses? (formul\xE1rio: finan\xE7as)")
+  ],
+  // ---- N2 · entrevista de diagnóstico ----
+  anchor: [
+    q("b2-ancora", "Com qual \xE2ncora a solu\xE7\xE3o conversa (Fiocruz, Sesa, laborat\xF3rios, hospitais)?"),
+    q("b2-aplicacao", "Como a solu\xE7\xE3o seria aplicada na \xE2ncora: uso direto, complemento ou fornecimento?"),
+    q("b2-contato", "J\xE1 houve contato, projeto ou parceria com a \xE2ncora ou institui\xE7\xF5es do Distrito?"),
+    q("b2-oportunidade", "Que oportunidade concreta de coopera\xE7\xE3o a startup enxerga nos pr\xF3ximos 12 meses?")
+  ],
+  persona: [
+    q("b4-usuario", "Quem usa a solu\xE7\xE3o no dia a dia (paciente, profissional, gestor)?"),
+    q("b4-comprador", "Quem decide e paga a compra (gestor p\xFAblico, hospital, operadora, paciente)?"),
+    q("b4-conhecimento", "A startup conhece o perfil das pessoas que atende (idade, regi\xE3o, necessidade)? (formul\xE1rio: p\xFAblico)"),
+    q("b4-necessidade", "Qual necessidade da persona priorit\xE1ria do Distrito a solu\xE7\xE3o resolve, com que evid\xEAncia?")
+  ],
+  intention: [
+    q("c1-interesse", "A startup quer entrar no Distrito? O que busca (piloto, parceria, sede, mercado)?"),
+    q("c1-prazo", "H\xE1 prazo ou plano para essa entrada?"),
+    q("c1-recursos", "Que recursos a startup se disp\xF5e a investir (equipe, tempo, capital)?"),
+    q("c1-risco", "O que impediria a entrada (prazo, custo, regulat\xF3rio, outra prioridade)?")
+  ],
+  availability: [
+    q("c2-agenda", "H\xE1 disponibilidade para reuni\xF5es e etapas do processo nas pr\xF3ximas semanas?"),
+    q("c2-datas", "A startup assume datas para as pr\xF3ximas etapas?"),
+    q("c2-restricoes", "H\xE1 restri\xE7\xF5es de prazo, viagem ou equipe que limitem a participa\xE7\xE3o?"),
+    q("c2-inicio", "Quando poderia iniciar um piloto ou projeto conjunto?")
+  ],
+  decision: [
+    q("c3-quem", "Quem tem autoridade para negociar e assinar pela startup?"),
+    q("c3-participou", "O decisor participou desta conversa?"),
+    q("c3-engajamento", "Como o decisor demonstrou engajamento (compromissos, perguntas, pr\xF3ximos passos)?"),
+    q("c3-aprovacoes", "H\xE1 aprova\xE7\xF5es adicionais necess\xE1rias (s\xF3cios, investidores, conselho)?")
+  ]
+};
+var criterion = (id, code, pillar, name, weight, required, question, anchors, guidance) => ({
+  id,
+  code,
+  pillar,
+  name,
+  weight,
+  required,
+  question,
+  anchors,
+  guidance,
+  questions: QUESTION_BANK[id] ?? []
+});
+var defaultMethod = {
+  model: METHOD_MODEL,
+  name: "DISEC \u2014 metodologia Meta 4",
+  scaleMin: 1,
+  scaleMax: 5,
+  scale: [
+    { value: 1, label: "Inexistente ou inicial" },
+    { value: 2, label: "Parcial, com limita\xE7\xF5es relevantes" },
+    { value: 3, label: "Estruturado, com evid\xEAncias iniciais" },
+    { value: 4, label: "Avan\xE7ado, com evid\xEAncias consistentes" },
+    { value: 5, label: "Consolidado e comprovado" }
+  ],
+  weights: { maturity: 40, alignment: 40, readiness: 20 },
+  thresholds: { maturity: 60, alignment: 60 },
+  evidenceAboveScore: 3,
+  blankPolicy: "exclude",
+  decimals: 2,
+  // A Prontidão ordena dentro da trilha; depois o Alinhamento; por fim a data de conclusão.
+  order: [
+    { field: "readiness", direction: "desc" },
+    { field: "alignment", direction: "desc" },
+    { field: "completedAt", direction: "asc" }
+  ],
+  routes: {
+    Converter: "Negocia\xE7\xE3o direta de MOU, LOI ou pr\xE9-contrato; candidata a piloto.",
+    Desenvolver: "Mentoria e pitch; pode subir para Converter.",
+    Conectar: "Parceira, fornecedora ou ponte, fora da carteira principal.",
+    Nutrir: "Contato leve no MVP, sem esfor\xE7o individual da equipe."
+  },
+  phases: {
+    desk: ["vertical", "sus", "territory", "technology", "traction", "team", "regulatory", "capital"],
+    interview: ["anchor", "persona", "intention", "availability", "decision"]
+  },
+  // Régua do B1: a primeira regra que casa com a vertical principal e o encaixe sugere a nota; o
+  // analista confirma ou ajusta. Sem regra (ex.: V1), o analista dá a nota sem sugestão.
+  b1Ruler: [
+    { verticals: ["OUT"], fits: ["direct", "complementary", "adjacent"], score: 1, label: "Fora das verticais" },
+    { verticals: ["ADJ"], fits: ["direct", "complementary", "adjacent"], score: 2, label: "Sa\xFAde adjacente" },
+    { verticals: ["V1", "V2", "V3", "V4", "V5", "V6"], fits: ["adjacent"], score: 2, label: "Encaixe s\xF3 adjacente" },
+    { verticals: ["V2", "V6"], fits: ["direct"], score: 5, label: "V2 ou V6 com encaixe direto" },
+    { verticals: ["V3"], fits: ["direct", "complementary"], score: 4, label: "V3 (dispositivo)" },
+    { verticals: ["V4"], fits: ["direct"], score: 4, label: "V4 com fun\xE7\xE3o cl\xEDnica" },
+    { verticals: ["V4"], fits: ["complementary"], score: 3, label: "V4 com encaixe claro" },
+    { verticals: ["V5"], fits: ["direct", "complementary"], score: 3, label: "V5 com encaixe claro" }
+  ],
+  criteria: [
+    criterion(
+      "technology",
+      "A1",
+      "maturity",
+      "Tecnologia e produto",
+      25,
+      false,
+      "Qual o est\xE1gio da tecnologia?",
+      { 1: "Ideia", 3: "Produto inicial ou prot\xF3tipo", 5: "Produto validado e em opera\xE7\xE3o" },
+      "Prot\xF3tipo funcional, testes t\xE9cnicos documentados, valida\xE7\xE3o em ambiente relevante, TRL e evid\xEAncias."
+    ),
+    criterion(
+      "traction",
+      "A2",
+      "maturity",
+      "Tra\xE7\xE3o e mercado",
+      25,
+      false,
+      "H\xE1 tra\xE7\xE3o (clientes, pilotos, receita)?",
+      { 1: "Nenhuma", 3: "Pilotos ou primeiros clientes", 5: "Clientes recorrentes ou contrato institucional" },
+      "Clientes ativos, receitas ou contratos comprovados, pilotos ou provas de conceito."
+    ),
+    criterion(
+      "team",
+      "A3",
+      "maturity",
+      "Equipe e execu\xE7\xE3o",
+      17.5,
+      false,
+      "A equipe cobre as compet\xEAncias cr\xEDticas?",
+      { 1: "Fundador isolado", 3: "Equipe parcial", 5: "Equipe completa e experiente" },
+      "Compet\xEAncias compat\xEDveis, profissionais dedicados e capacidade de execu\xE7\xE3o demonstrada."
+    ),
+    criterion(
+      "regulatory",
+      "A4",
+      "maturity",
+      "Regulat\xF3rio e PI",
+      20,
+      false,
+      "Qual a situa\xE7\xE3o regulat\xF3ria e de PI (ANVISA, INPI, patente)?",
+      { 1: "Sem regulariza\xE7\xE3o", 3: "Em processo", 5: "Registrada ou patenteada" },
+      "Exig\xEAncias aplic\xE1veis, estrat\xE9gia de regulariza\xE7\xE3o e evid\xEAncias de titularidade."
+    ),
+    criterion(
+      "capital",
+      "A5",
+      "maturity",
+      "Capital e sustentabilidade",
+      12.5,
+      false,
+      "Qual o capital captado ou fomento recebido?",
+      { 1: "Nenhum", 3: "Fomento inicial (ex.: Centelha)", 5: "Rodada ou capital relevante" },
+      "Recursos para sustentar a opera\xE7\xE3o, planejamento financeiro e capacidade de financiar um piloto."
+    ),
+    criterion(
+      "vertical",
+      "B1",
+      "alignment",
+      "Ader\xEAncia \xE0s verticais",
+      30,
+      true,
+      "Em qual vertical (V1 a V6) a solu\xE7\xE3o se encaixa e com que for\xE7a?",
+      { 1: "Fora das verticais", 3: "V4 ou V5 com encaixe claro", 5: "V2 ou V6 com encaixe direto" },
+      "Vertical principal e motivo, verticais secund\xE1rias e tipo de encaixe. A nota \xE9 sugerida pela r\xE9gua do B1."
+    ),
+    criterion(
+      "anchor",
+      "B2",
+      "alignment",
+      "Sinergia com a \xE2ncora",
+      25,
+      true,
+      "H\xE1 sinergia com a \xE2ncora (Fiocruz, Sesa, laborat\xF3rios)?",
+      { 1: "Nenhuma", 3: "Complementar", 5: "Aplica\xE7\xE3o direta na \xE2ncora" },
+      "Complementaridade com a institui\xE7\xE3o \xE2ncora, coopera\xE7\xE3o poss\xEDvel e oportunidades concretas."
+    ),
+    criterion(
+      "sus",
+      "B3",
+      "alignment",
+      "Impacto no SUS",
+      20,
+      true,
+      "A solu\xE7\xE3o reduz custo ou melhora acesso no SUS?",
+      { 1: "Sem rela\xE7\xE3o", 3: "Benef\xEDcio indireto", 5: "Impacto direto e mensur\xE1vel no SUS (ex.: aten\xE7\xE3o prim\xE1ria)" },
+      "Problema do SUS enfrentado, potencial de ampliar acesso ou reduzir custos e evid\xEAncias do impacto."
+    ),
+    criterion(
+      "persona",
+      "B4",
+      "alignment",
+      "Adequa\xE7\xE3o \xE0 persona",
+      12.5,
+      true,
+      "A startup conhece e atende a persona do Distrito?",
+      { 1: "N\xE3o conhece", 3: "Conhece em parte", 5: "Atende persona priorit\xE1ria com clareza" },
+      "Quem usa, quem decide a compra e se a necessidade da persona \xE9 atendida."
+    ),
+    criterion(
+      "territory",
+      "B5",
+      "alignment",
+      "Contribui\xE7\xE3o territorial",
+      12.5,
+      true,
+      "A startup tem presen\xE7a ou v\xEDnculo com o territ\xF3rio (Cear\xE1, Fortaleza, Zona de Interesse)?",
+      { 1: "Sem v\xEDnculo", 3: "V\xEDnculo parcial (ex.: Grande Fortaleza ou interior)", 5: "Sede e opera\xE7\xE3o no territ\xF3rio, com institui\xE7\xE3o local (ex.: universidade)" },
+      "Onde atua, interesse no territ\xF3rio do DISEC e contribui\xE7\xE3o local demonstr\xE1vel."
+    ),
+    criterion(
+      "intention",
+      "C1",
+      "readiness",
+      "Inten\xE7\xE3o declarada",
+      50,
+      true,
+      "Qual a inten\xE7\xE3o declarada de entrar no Distrito?",
+      { 1: "Sem interesse", 3: "Interesse gen\xE9rico", 5: "Inten\xE7\xE3o expl\xEDcita e prazo" },
+      "Interesse confirmado em entrevista, interesse em parceria ou piloto e oportunidade buscada."
+    ),
+    criterion(
+      "availability",
+      "C2",
+      "readiness",
+      "Disponibilidade de agenda",
+      25,
+      true,
+      "H\xE1 agenda e disponibilidade para o processo?",
+      { 1: "Sem disponibilidade", 3: "Disponibilidade limitada", 5: "Agenda aberta e compromisso de datas" },
+      "Disponibilidade para reuni\xF5es, restri\xE7\xF5es de prazo e quando pode iniciar."
+    ),
+    criterion(
+      "decision",
+      "C3",
+      "readiness",
+      "Envolvimento do decisor",
+      25,
+      true,
+      "O decisor participa da conversa?",
+      { 1: "Decisor ausente", 3: "Decisor indireto", 5: "Decisor presente e engajado" },
+      "Quem tem autoridade para negociar, se o decisor participou e se h\xE1 aprova\xE7\xF5es adicionais."
+    )
+  ]
+};
+var verticalIds = verticalChoices.map(([id]) => id);
+var fitIds = verticalFits.map(([id]) => id);
+function classify(maturity, alignment, thresholds = defaultMethod.thresholds) {
+  const mature = maturity >= thresholds.maturity, aligned = alignment >= thresholds.alignment;
+  return aligned ? mature ? "Converter" : "Desenvolver" : mature ? "Conectar" : "Nutrir";
+}
+
 // server/analytics/evaluationInnovationService.ts
 var DISEC_VERTICALS = [
   {
@@ -3522,11 +3857,8 @@ function inferDisecVertical(text) {
   if (/\b(car-t|genom|terapia avancada|nanotec|fronteira|biotecnologia|pesquisa|deep tech)/.test(normalized)) return "V6";
   return "V4";
 }
-function trackFromScore(score) {
-  if (score >= 4) return "CONVERTER";
-  if (score >= 3) return "DESENVOLVER";
-  if (score >= 2) return "CONECTAR";
-  return "NUTRIR";
+function trackFromPillars(maturity, alignment, thresholds = defaultMethod.thresholds) {
+  return classify(maturity, alignment, thresholds).toUpperCase();
 }
 function scoreChildLead(raw) {
   const stage = clamp(Number(raw.stage ?? 1), 1, 5);
@@ -3541,8 +3873,7 @@ function scoreChildLead(raw) {
   const leadScore = clamp(completude + maturidade + engajamento + contato, 0, 100);
   const priority = leadScore >= 75 ? "ALTA" : leadScore >= 45 ? "MEDIA" : "BAIXA";
   const suggestedVertical = inferDisecVertical(`${raw.setor || ""} ${raw.organizacao || ""}`);
-  const projectedOn5 = Number((percentual / 100 * 5).toFixed(2));
-  const projectedTrack = trackFromScore(projectedOn5);
+  const projectedTrack = null;
   let recommendedNextStep = "Acompanhar conclus\xE3o do diagn\xF3stico antes de iniciar triagem.";
   if (priority === "ALTA") {
     recommendedNextStep = "Converter em startup na Central de An\xE1lise, validar CNPJ/CPF e agendar banca DISEC.";
@@ -3574,49 +3905,53 @@ function scoreChildLead(raw) {
     recommended_next_step: recommendedNextStep
   };
 }
+var pillar100 = (note) => (note - defaultMethod.scaleMin) / (defaultMethod.scaleMax - defaultMethod.scaleMin) * 100;
 function simulateDisecEvaluation(input) {
-  const maturity = Number(clamp(Number(input.maturity ?? 3.5), 0, 5).toFixed(2));
-  const alignment = Number(clamp(Number(input.alignment ?? 3.5), 0, 5).toFixed(2));
-  const readiness = Number(clamp(Number(input.readiness ?? 3), 0, 5).toFixed(2));
+  const min = defaultMethod.scaleMin;
+  const max = defaultMethod.scaleMax;
+  const maturity = Number(clamp(Number(input.maturity ?? 3.5), min, max).toFixed(2));
+  const alignment = Number(clamp(Number(input.alignment ?? 3.5), min, max).toFixed(2));
+  const readiness = Number(clamp(Number(input.readiness ?? 3), min, max).toFixed(2));
   const verticalMeta = DISEC_VERTICALS.find((v) => v.code === String(input.vertical || "").toUpperCase()) || DISEC_VERTICALS[3];
-  const weights = { maturity: 0.4, alignment: 0.4, readiness: 0.2 };
-  const weightedScore = Number(
-    (maturity * weights.maturity + alignment * weights.alignment + readiness * weights.readiness).toFixed(2)
-  );
-  const score100 = Math.round(weightedScore / 5 * 100);
-  const track = trackFromScore(weightedScore);
-  const nextTrack = track === "NUTRIR" ? "CONECTAR" : track === "CONECTAR" ? "DESENVOLVER" : track === "DESENVOLVER" ? "CONVERTER" : null;
-  const nextThreshold = nextTrack === "CONECTAR" ? 2 : nextTrack === "DESENVOLVER" ? 3 : nextTrack === "CONVERTER" ? 4 : 5;
-  const gapToNext = nextTrack ? Number(Math.max(0, nextThreshold - weightedScore).toFixed(2)) : 0;
-  const potential = [
-    { key: "maturity", label: "Maturidade", gain: (5 - maturity) * weights.maturity },
-    { key: "alignment", label: "Alinhamento DISEC", gain: (5 - alignment) * weights.alignment },
-    { key: "readiness", label: "Prontid\xE3o", gain: (5 - readiness) * weights.readiness }
-  ].sort((a, b) => b.gain - a.gain);
-  const strongestLever = potential[0].key;
+  const weights = {
+    maturity: defaultMethod.weights.maturity / 100,
+    alignment: defaultMethod.weights.alignment / 100,
+    readiness: defaultMethod.weights.readiness / 100
+  };
+  const notes = { maturity: pillar100(maturity), alignment: pillar100(alignment), readiness: pillar100(readiness) };
+  const final = notes.maturity * weights.maturity + notes.alignment * weights.alignment + notes.readiness * weights.readiness;
+  const weightedScore = Number(final.toFixed(2));
+  const score100 = Math.round(final);
+  const cut = defaultMethod.thresholds;
+  const track = trackFromPillars(notes.maturity, notes.alignment, cut);
+  const nextTrack = track === "NUTRIR" ? "DESENVOLVER" : track === "CONECTAR" || track === "DESENVOLVER" ? "CONVERTER" : null;
+  const strongestLever = track === "DESENVOLVER" ? "maturity" : "alignment";
+  const gapToNext = nextTrack ? Number(Math.max(0, strongestLever === "maturity" ? cut.maturity - notes.maturity : cut.alignment - notes.alignment).toFixed(2)) : 0;
+  const leverLabel = strongestLever === "maturity" ? "Maturidade" : "Alinhamento DISEC";
   const companyName = String(input.companyName || "Organiza\xE7\xE3o Simulada").trim() || "Organiza\xE7\xE3o Simulada";
+  const fmt = (v) => v.toFixed(1).replace(".", ",");
   const strengths = [];
   const gaps = [];
-  if (maturity >= 3.8) strengths.push(`maturidade organizacional s\xF3lida (${maturity}/5)`);
-  else gaps.push(`maturidade em ${maturity}/5 (elevar governan\xE7a e processos internos)`);
-  if (alignment >= 3.8) strengths.push(`forte ader\xEAncia \xE0 vertical ${verticalMeta.code}`);
-  else gaps.push(`alinhamento DISEC em ${alignment}/5 (aproximar portf\xF3lio da vertical ${verticalMeta.code})`);
-  if (readiness >= 3.8) strengths.push(`alta prontid\xE3o operacional (${readiness}/5)`);
-  else gaps.push(`prontid\xE3o em ${readiness}/5 (consolidar documenta\xE7\xE3o e entregas de implanta\xE7\xE3o)`);
+  if (notes.maturity >= cut.maturity) strengths.push(`maturidade ${fmt(notes.maturity)}/100, acima do corte`);
+  else gaps.push(`maturidade ${fmt(notes.maturity)}/100, abaixo do corte de ${cut.maturity}`);
+  if (notes.alignment >= cut.alignment) strengths.push(`alinhamento ${fmt(notes.alignment)}/100 com a vertical ${verticalMeta.code}`);
+  else gaps.push(`alinhamento ${fmt(notes.alignment)}/100, abaixo do corte de ${cut.alignment} (aproximar da vertical ${verticalMeta.code})`);
+  if (notes.readiness >= cut.alignment) strengths.push(`prontid\xE3o ${fmt(notes.readiness)}/100 (ordena a abordagem)`);
+  else gaps.push(`prontid\xE3o ${fmt(notes.readiness)}/100 (ordena a abordagem; n\xE3o muda a trilha)`);
   const strengthText = strengths.length ? strengths.join("; ") : "potencial inicial em estrutura\xE7\xE3o";
   const gapText = gaps.length ? gaps.join("; ") : "sem lacunas cr\xEDticas nos tr\xEAs pilares avaliados";
   const executiveOpinion = [
     `Parecer T\xE9cnico Preliminar \u2014 ${companyName} (${verticalMeta.code}: ${verticalMeta.name}).`,
-    `Com \xEDndice ponderado DISEC de ${weightedScore.toFixed(2)}/5 (${score100}/100), a organiza\xE7\xE3o enquadra-se na trilha "${track}".`,
+    `Pela metodologia DISEC Meta 4, a nota final \xE9 ${weightedScore.toFixed(2).replace(".", ",")}/100 e a trilha \xE9 "${track}" (quadrante com corte ${cut.maturity} em Maturidade e Alinhamento).`,
     `Pontos fortes observados: ${strengthText}.`,
     `Pontos de aten\xE7\xE3o priorit\xE1rios: ${gapText}.`,
-    nextTrack ? `Para alcan\xE7ar a trilha "${nextTrack}", faltam ${gapToNext.toFixed(2)} ponto(s) no \xEDndice global \u2014 maior alavanca estrat\xE9gica em "${potential[0].label}".` : "Pontua\xE7\xE3o j\xE1 eleg\xEDvel para a trilha m\xE1xima CONVERTER e contrata\xE7\xE3o/integra\xE7\xE3o priorit\xE1ria."
+    nextTrack ? `Para alcan\xE7ar a trilha "${nextTrack}", faltam ${fmt(gapToNext)} ponto(s) em ${leverLabel}.` : "J\xE1 est\xE1 na trilha CONVERTER: negocia\xE7\xE3o direta de MOU, LOI ou pr\xE9-contrato."
   ].join(" ");
   const actionPlan = [
     {
       horizon: "30 dias",
-      focus: `Diagn\xF3stico de lacunas em ${potential[0].label}`,
-      deliverable: track === "CONVERTER" ? "Valida\xE7\xE3o documental completa no Portal Empresa e matriz de evid\xEAncias 100% anexada." : `Plano t\xE1tico de evolu\xE7\xE3o em ${potential[0].label} com meta m\xEDnima de +0,5 ponto na pr\xF3xima revis\xE3o.`
+      focus: `Diagn\xF3stico de lacunas em ${leverLabel}`,
+      deliverable: track === "CONVERTER" ? "Valida\xE7\xE3o documental completa e matriz de evid\xEAncias anexada (notas acima de 3 exigem evid\xEAncia)." : `Plano t\xE1tico para elevar ${leverLabel} at\xE9 o corte de ${strongestLever === "maturity" ? cut.maturity : cut.alignment}.`
     },
     {
       horizon: "60 dias",
@@ -3658,7 +3993,7 @@ var CLIENT_PORTAL_MODULE_CATALOG = [
   {
     key: "disec_score",
     label: "Score, Pilares & Trilha DISEC",
-    description: "Nota oficial publicada (0\u20135 / 0\u2013100), Maturidade (40%), Alinhamento (40%), Prontid\xE3o (20%) e Trilha.",
+    description: "Nota oficial publicada (0\u2013100; crit\xE9rios de 1 a 5, metodologia Meta 4), Maturidade (40%), Alinhamento (40%), Prontid\xE3o (20%) e Trilha.",
     privacyNote: "Exibe apenas o resultado oficial publicado."
   },
   {
@@ -3727,7 +4062,7 @@ var DEFAULT_PORTAL_SEED = {
   contact_whatsapp: "",
   modules: { ...DEFAULT_CLIENT_MODULES },
   custom_kpis: [
-    { label: "\xCDndice de Maturidade Meta", value: "4.0 / 5.0", target: "Trilha Converter", status: "meta" },
+    { label: "Maturidade e Alinhamento DISEC (meta)", value: "\u2265 60 / 100", target: "Trilha Converter", status: "meta" },
     { label: "Documenta\xE7\xE3o Regularizada", value: "100%", target: "Compliance em dia", status: "ok" },
     { label: "Ciclo de Evolu\xE7\xE3o", value: "30 / 60 / 90 dias", target: "Acompanhamento cont\xEDnuo", status: "info" }
   ],
@@ -4166,7 +4501,13 @@ function domainsForEventName(eventName) {
     case "capture_journey_updated":
       return ["analyses", "overview", "portfolio"];
     case "company_movement_recorded":
-      return ["overview", "portfolio", "ranking"];
+      return ["overview", "portfolio", "ranking", "analyses"];
+    case "workflow_updated":
+      return ["portfolio", "overview"];
+    case "methodology_updated":
+      return ["methodology", "analyses", "ranking", "overview"];
+    case "child_questions_updated":
+      return ["child"];
     case "people_access_updated":
       return ["people", "overview"];
     case "company_registration_submitted":
@@ -5624,6 +5965,13 @@ function createAnalyticsHandler(options = {}) {
   function recordRealHttpRequest(elapsedMs, statusCode) {
     store.recordRealHttpRequest(elapsedMs, statusCode);
   }
+  function emitDomainInvalidation(eventName) {
+    domainStream.publishInvalidation({
+      eventId: `dom_${crypto12.randomUUID()}`,
+      eventName,
+      occurredAt: (/* @__PURE__ */ new Date()).toISOString()
+    });
+  }
   function recordAdtisAction(input) {
     const cleanPath = String(input.path || "/").split("?")[0].slice(0, 160);
     if (cleanPath.startsWith("/api/analytics/")) return;
@@ -5640,7 +5988,7 @@ function createAnalyticsHandler(options = {}) {
       eventName = "api_error";
     } else if (method === "POST" && statusCode >= 200 && statusCode < 300 && cleanPath.startsWith("/api/journey/")) {
       eventName = "capture_journey_updated";
-    } else if (cleanPath.startsWith("/api/filho/oportunidades") || cleanPath === "/api/filho/convert-to-startup") {
+    } else if (cleanPath.startsWith("/api/filho/")) {
       eventName = "child_opportunity_updated";
       system = "sistema_filho";
     } else if (cleanPath.startsWith("/api/captacao/") || cleanPath.startsWith("/v1/")) {
@@ -5648,8 +5996,12 @@ function createAnalyticsHandler(options = {}) {
       system = "sistema_filho";
     } else if (cleanPath.startsWith("/api/identity/") || cleanPath.startsWith("/api/v2/people") || cleanPath.startsWith("/api/v2/invitations") || cleanPath.startsWith("/api/v2/accounts") || cleanPath.startsWith("/api/v2/sessions") || cleanPath.startsWith("/api/people") || cleanPath.startsWith("/api/users")) {
       eventName = "people_access_updated";
+    } else if (cleanPath.startsWith("/api/disec/methods") || cleanPath.startsWith("/api/criteria")) {
+      eventName = "methodology_updated";
     } else if (cleanPath.startsWith("/api/evaluations") || cleanPath.startsWith("/api/disec") || cleanPath.startsWith("/api/analyses")) {
       eventName = "disec_evaluation_updated";
+    } else if (cleanPath.startsWith("/api/workflow/")) {
+      eventName = "workflow_updated";
     } else if (cleanPath.startsWith("/api/v2/portfolio") || cleanPath.startsWith("/api/v2/companies") || cleanPath.startsWith("/api/companies") || cleanPath.startsWith("/api/startups") || cleanPath.startsWith("/api/portfolio")) {
       eventName = "company_movement_recorded";
     }
@@ -5879,6 +6231,7 @@ function createAnalyticsHandler(options = {}) {
             message: `[Sistema Filho] Novo alerta ${created.alert.alert_type} (${created.alert.instance_id})`,
             occurredAt: created.alert.created_at
           });
+          emitDomainInvalidation("child_opportunity_updated");
         }
         sendJson(res, created.created ? 201 : 200, created);
       } catch (err) {
@@ -5902,6 +6255,7 @@ function createAnalyticsHandler(options = {}) {
         trace_id: `tr_${crypto12.randomUUID().slice(0, 10)}`,
         sanitized_detail: `Alerta ${alert.alert_type} marcado como lido.`
       });
+      emitDomainInvalidation("child_opportunity_updated");
       sendJson(res, 200, { alert });
       return true;
     }
@@ -5932,6 +6286,7 @@ function createAnalyticsHandler(options = {}) {
           message: `Alerta ${alert.alert_type} -> ${alert.status}`,
           occurredAt: alert.updated_at
         });
+        emitDomainInvalidation("child_opportunity_updated");
         sendJson(res, 200, { alert });
       } catch (err) {
         sendJson(res, err?.status || 400, { error: err?.code || "invalid_status", message: err?.message });
@@ -5957,6 +6312,7 @@ function createAnalyticsHandler(options = {}) {
           trace_id: `tr_${crypto12.randomUUID().slice(0, 10)}`,
           sanitized_detail: `Pergunta criada na etapa ${question.stage}: "${question.prompt.slice(0, 80)}".`
         });
+        emitDomainInvalidation("child_questions_updated");
         sendJson(res, 201, { question });
       } catch (err) {
         sendJson(res, err?.status || 422, { error: err?.code || "invalid_question", message: err?.message });
@@ -5980,6 +6336,7 @@ function createAnalyticsHandler(options = {}) {
         trace_id: `tr_${crypto12.randomUUID().slice(0, 10)}`,
         sanitized_detail: "Perguntas padr\xE3o do Sistema Filho (16 itens) restauradas."
       });
+      emitDomainInvalidation("child_questions_updated");
       sendJson(res, 200, { ok: true, items });
       return true;
     }
@@ -6000,6 +6357,7 @@ function createAnalyticsHandler(options = {}) {
           trace_id: `tr_${crypto12.randomUUID().slice(0, 10)}`,
           sanitized_detail: `Pergunta atualizada na etapa ${question.stage}.`
         });
+        emitDomainInvalidation("child_questions_updated");
         sendJson(res, 200, { question });
       } catch (err) {
         sendJson(res, err?.status || 422, { error: err?.code || "invalid_question", message: err?.message });
@@ -6021,6 +6379,7 @@ function createAnalyticsHandler(options = {}) {
         trace_id: `tr_${crypto12.randomUUID().slice(0, 10)}`,
         sanitized_detail: `Pergunta arquivada pelo Super Administrador.`
       });
+      emitDomainInvalidation("child_questions_updated");
       sendJson(res, 200, { question });
       return true;
     }
@@ -6405,12 +6764,12 @@ function createAnalyticsHandler(options = {}) {
       const iso = (deltaMs) => new Date(nowMs + deltaMs).toISOString();
       const catalogPayload = {
         form_versao: "2026.11.1",
-        perguntas: DEFAULT_CHILD_QUESTIONS_SEED.map((q, i) => ({
+        perguntas: DEFAULT_CHILD_QUESTIONS_SEED.map((q2, i) => ({
           indice: i,
-          etapa: q.stage,
-          dimensao: CHILD_DIMENSIONS[q.dimension_index],
-          texto: q.prompt,
-          tipo: q.kind
+          etapa: q2.stage,
+          dimensao: CHILD_DIMENSIONS[q2.dimension_index],
+          texto: q2.prompt,
+          tipo: q2.kind
         }))
       };
       const callPacket = async (kind, resourceId, idem, payloadObj) => {
@@ -6514,9 +6873,9 @@ function createAnalyticsHandler(options = {}) {
         const practices = [0, 0, 0, 0, 0];
         const practiceTotals = [0, 0, 0, 0, 0];
         for (const { indice, valores } of allAns) {
-          const q = DEFAULT_CHILD_QUESTIONS_SEED[indice];
-          const dim = q.dimension_index;
-          const ck = q.kind === "ck";
+          const q2 = DEFAULT_CHILD_QUESTIONS_SEED[indice];
+          const dim = q2.dimension_index;
+          const ck = q2.kind === "ck";
           const comp = ck ? valores.length : Number(valores[0] === "1");
           points[dim] += ck ? comp : 4 * comp;
           possible[dim] += 4;
@@ -6673,6 +7032,7 @@ function createAnalyticsHandler(options = {}) {
         priority: "media",
         notes: "Sess\xE3o parada na Etapa 3 (Pergunta 8 \u2014 Controles de opera\xE7\xE3o)."
       });
+      emitDomainInvalidation("child_opportunity_updated");
       sendJson(res, 200, { ok: true, seeded: companies.length });
       return true;
     }

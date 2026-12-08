@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runPortfolioImpact } from '../server/disec-portfolio-impact.mjs';
 
-const baseline = {weights:{maturity:40,alignment:40,readiness:20},aggregation:{maturity:'weighted',alignment:'weighted',readiness:'weighted'},scale:[{value:0},{value:5}],criteria:['maturity','alignment','readiness'].map(p=>({id:p,pillar:p,weight:100,required:true})),thresholds:{maturity:60,alignment:60}};
+const baseline = {model:'meta4',weights:{maturity:40,alignment:40,readiness:20},evidenceAboveScore:3,scale:[{value:1},{value:2},{value:3},{value:4},{value:5}],criteria:['maturity','alignment','readiness'].map(p=>({id:p,pillar:p,weight:100,required:true})),thresholds:{maturity:60,alignment:60}};
 const candidate = {...baseline,thresholds:{maturity:70,alignment:65}};
 const rows = [
  {evaluationId:'a',methodVersion:3,resultStatus:'PUBLISHED',route:'Converter',pillars:{maturity:65,alignment:80,readiness:75}},
@@ -81,17 +81,19 @@ test('recalculates a weighted criterion from checked marks and excludes missing 
  assert.deepEqual(changed.registros_excluidos,{metodologia_sem_equivalencia:1});
 });
 
-test('calculation ignores unrelated keys and excludes a proposal outside the official numeric range', async () => {
+test('calculation ignores unrelated keys and Meta 4 normalization keeps fractional weights inside 0..100', async () => {
  const extended=structuredClone(baseline);
- extended.aggregation.ignored='another setting';
+ extended.ignored='another setting';
  const compatibility=await runPortfolioImpact({...input,config:extended,advanced:true,cutoffsOnly:true,rows:[]});
  assert.equal(compatibility.ha_mudancas_de_calculo_fora_da_simulacao,false);
  const config=structuredClone(baseline);
  config.criteria.splice(0,1,...[19.75,22.13,36.85,1.85,19.42].map((weight,i)=>({pillar:'maturity',required:true,id:'criterion-'+i,weight})));
  const reference=structuredClone(config);
- reference.aggregation.maturity='simple';
+ reference.evidenceAboveScore=4;
  const company={...rows[0],pillars:{maturity:100,alignment:100,readiness:100},score:100,
   criteria:config.criteria.map(({id})=>({id,value:5,evidence:true}))};
  const report=await runPortfolioImpact({baseVersion:3,baseline:reference,config,advanced:true,rows:[company]});
- assert.deepEqual(report.registros_excluidos,{pilar_proposto_fora_do_intervalo:1});
+ // (5−1)/4 × peso / Σpesos: numerador e denominador idênticos → exatamente 100, sem sair do intervalo.
+ assert.deepEqual(report.registros_excluidos,{});
+ assert.equal(report.avaliacoes_comparaveis,1);
 });

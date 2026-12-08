@@ -16,7 +16,7 @@ let active = 0;
 const count = n => Number.isSafeInteger(n) && n >= 0;
 const score = n => Number.isFinite(n) && n >= 0 && n <= 100 ? n : '';
 const csv = value => '"' + String(value ?? '').replaceAll('"','""') + '"';
-const signature = m => JSON.stringify([pillars.map(p=>m.aggregation[p]),m.scale.map(s=>s.value),m.criteria.map(c=>[c.id,c.pillar,c.weight,c.required])]);
+const signature = m => JSON.stringify([m.model,pillars.map(p=>m.weights?.[p]),m.evidenceAboveScore,m.scale.map(s=>s.value),m.criteria.map(c=>[c.id,c.pillar,c.weight,c.required])]);
 export const changesCalculation = (baseline, config) => signature(baseline) !== signature(config);
 
 export async function runPortfolioImpact({baseVersion,baseline,config,rows,cutoffsOnly=false,advanced=false,semanticChange=false}) {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { reviewMethodImpact } from '../frontend/src/admin/methodology-impact.js';
-const base={name:'DISEC',weights:{maturity:40,alignment:40,readiness:20},aggregation:{maturity:'weighted',alignment:'weighted',readiness:'weighted'},thresholds:{maturity:60,alignment:60},scale:[{value:0,label:'Inexistente'},{value:5,label:'Comprovado'}],criteria:['maturity','alignment','readiness'].map(p=>({id:p,pillar:p,name:p,guidance:'Evidência',weight:100,required:true})),routes:{Converter:'Contato',Desenvolver:'Mentoria',Conectar:'Parceria',Nutrir:'Nutrição'},decimals:2,order:[{field:'readiness',direction:'desc'},{field:'final',direction:'desc'},{field:'completedAt',direction:'asc'}]};
+const base={name:'DISEC',model:'meta4',weights:{maturity:40,alignment:40,readiness:20},evidenceAboveScore:3,thresholds:{maturity:60,alignment:60},scale:[{value:1,label:'Inexistente'},{value:5,label:'Comprovado'}],criteria:['maturity','alignment','readiness'].map(p=>({id:p,pillar:p,name:p,guidance:'Evidência',weight:100,required:true})),routes:{Converter:'Contato',Desenvolver:'Mentoria',Conectar:'Parceria',Nutrir:'Nutrição'},decimals:2,order:[{field:'readiness',direction:'desc'},{field:'final',direction:'desc'},{field:'completedAt',direction:'asc'}]};
 const change=fn=>{const p=structuredClone(base);fn(p);return reviewMethodImpact(base,p);};
 test('cutoff-only changes allow comparison using consolidated pillar scores',()=>{
  const r=change(p=>p.thresholds.maturity=70);

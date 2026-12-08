@@ -1,3 +1,5 @@
+import { classify, defaultMethod } from '../../shared/disec-method.mjs';
+
 export type LeadPriority = 'ALTA' | 'MEDIA' | 'BAIXA';
 export type DisecTrack = 'CONVERTER' | 'DESENVOLVER' | 'CONECTAR' | 'NUTRIR';
 
@@ -71,7 +73,8 @@ export interface ScoredChildLead {
   };
   priority: LeadPriority;
   suggested_vertical: DisecVerticalDef['code'];
-  projected_track: DisecTrack;
+  /** Sem trilha antes da triagem de mesa (N1): o lead não tem Maturidade e Alinhamento separados. */
+  projected_track: DisecTrack | null;
   recommended_next_step: string;
 }
 
@@ -122,11 +125,12 @@ export function inferDisecVertical(text: string): DisecVerticalDef['code'] {
   return 'V4';
 }
 
-export function trackFromScore(score: number): DisecTrack {
-  if (score >= 4.0) return 'CONVERTER';
-  if (score >= 3.0) return 'DESENVOLVER';
-  if (score >= 2.0) return 'CONECTAR';
-  return 'NUTRIR';
+/**
+ * Trilha DISEC — Meta 4: quadrante com corte em Maturidade e Alinhamento (0–100). Mesma regra do motor
+ * (shared/disec-method.mjs) e do simulador Python. A Prontidão não muda a trilha.
+ */
+export function trackFromPillars(maturity: number, alignment: number, thresholds = defaultMethod.thresholds): DisecTrack {
+  return classify(maturity, alignment, thresholds).toUpperCase() as DisecTrack;
 }
 
 export function scoreChildLead(raw: {
@@ -160,8 +164,8 @@ export function scoreChildLead(raw: {
   const priority: LeadPriority = leadScore >= 75 ? 'ALTA' : leadScore >= 45 ? 'MEDIA' : 'BAIXA';
   const suggestedVertical = inferDisecVertical(`${raw.setor || ''} ${raw.organizacao || ''}`);
 
-  const projectedOn5 = Number(((percentual / 100) * 5).toFixed(2));
-  const projectedTrack = trackFromScore(projectedOn5);
+  // A trilha só existe depois da triagem de mesa (N1): o diagnóstico dá um único percentual, não os pilares.
+  const projectedTrack: DisecTrack | null = null;
 
   let recommendedNextStep = 'Acompanhar conclusão do diagnóstico antes de iniciar triagem.';
   if (priority === 'ALTA') {
@@ -199,6 +203,14 @@ export function scoreChildLead(raw: {
   };
 }
 
+/** Pilar em 0–100 a partir da média das notas de 1 a 5: (nota − 1) / 4 × 100. */
+const pillar100 = (note: number) => ((note - defaultMethod.scaleMin) / (defaultMethod.scaleMax - defaultMethod.scaleMin)) * 100;
+
+/**
+ * Simulador DISEC — Meta 4. Recebe a média das notas (1 a 5) de cada pilar, normaliza para 0–100, soma
+ * pelos pesos dos pilares (40/40/20) e define a trilha pelo quadrante (corte 60 em Maturidade e
+ * Alinhamento). A Prontidão entra na nota, mas não muda a trilha.
+ */
 export function simulateDisecEvaluation(input: {
   maturity?: number;
   alignment?: number;
@@ -206,75 +218,71 @@ export function simulateDisecEvaluation(input: {
   vertical?: string;
   companyName?: string;
 }): DisecSimulationResult {
-  const maturity = Number(clamp(Number(input.maturity ?? 3.5), 0, 5).toFixed(2));
-  const alignment = Number(clamp(Number(input.alignment ?? 3.5), 0, 5).toFixed(2));
-  const readiness = Number(clamp(Number(input.readiness ?? 3.0), 0, 5).toFixed(2));
+  const min = defaultMethod.scaleMin;
+  const max = defaultMethod.scaleMax;
+  const maturity = Number(clamp(Number(input.maturity ?? 3.5), min, max).toFixed(2));
+  const alignment = Number(clamp(Number(input.alignment ?? 3.5), min, max).toFixed(2));
+  const readiness = Number(clamp(Number(input.readiness ?? 3.0), min, max).toFixed(2));
 
   const verticalMeta =
     DISEC_VERTICALS.find((v) => v.code === String(input.vertical || '').toUpperCase()) ||
     DISEC_VERTICALS[3];
 
-  const weights = { maturity: 0.4, alignment: 0.4, readiness: 0.2 };
-  const weightedScore = Number(
-    (maturity * weights.maturity + alignment * weights.alignment + readiness * weights.readiness).toFixed(2),
-  );
-  const score100 = Math.round((weightedScore / 5) * 100);
-  const track = trackFromScore(weightedScore);
+  const weights = {
+    maturity: defaultMethod.weights.maturity / 100,
+    alignment: defaultMethod.weights.alignment / 100,
+    readiness: defaultMethod.weights.readiness / 100,
+  };
+  const notes = { maturity: pillar100(maturity), alignment: pillar100(alignment), readiness: pillar100(readiness) };
+  const final = notes.maturity * weights.maturity + notes.alignment * weights.alignment + notes.readiness * weights.readiness;
+  const weightedScore = Number(final.toFixed(2));
+  const score100 = Math.round(final);
+  const cut = defaultMethod.thresholds;
+  const track = trackFromPillars(notes.maturity, notes.alignment, cut);
 
+  // Próxima trilha no quadrante: Nutrir sobe Alinhamento (Desenvolver); Conectar sobe Alinhamento e
+  // Desenvolver sobe Maturidade (ambos para Converter).
   const nextTrack: DisecTrack | null =
-    track === 'NUTRIR'
-      ? 'CONECTAR'
-      : track === 'CONECTAR'
-        ? 'DESENVOLVER'
-        : track === 'DESENVOLVER'
-          ? 'CONVERTER'
-          : null;
-  const nextThreshold =
-    nextTrack === 'CONECTAR' ? 2.0 : nextTrack === 'DESENVOLVER' ? 3.0 : nextTrack === 'CONVERTER' ? 4.0 : 5.0;
-  const gapToNext = nextTrack ? Number(Math.max(0, nextThreshold - weightedScore).toFixed(2)) : 0;
-
-  // Pilar com maior retorno potencial (peso * folga até 5.0)
-  const potential = [
-    { key: 'maturity' as const, label: 'Maturidade', gain: (5 - maturity) * weights.maturity },
-    { key: 'alignment' as const, label: 'Alinhamento DISEC', gain: (5 - alignment) * weights.alignment },
-    { key: 'readiness' as const, label: 'Prontidão', gain: (5 - readiness) * weights.readiness },
-  ].sort((a, b) => b.gain - a.gain);
-
-  const strongestLever = potential[0].key;
+    track === 'NUTRIR' ? 'DESENVOLVER' : track === 'CONECTAR' || track === 'DESENVOLVER' ? 'CONVERTER' : null;
+  const strongestLever: 'maturity' | 'alignment' | 'readiness' =
+    track === 'DESENVOLVER' ? 'maturity' : 'alignment';
+  const gapToNext = nextTrack
+    ? Number(Math.max(0, strongestLever === 'maturity' ? cut.maturity - notes.maturity : cut.alignment - notes.alignment).toFixed(2))
+    : 0;
+  const leverLabel = strongestLever === 'maturity' ? 'Maturidade' : 'Alinhamento DISEC';
   const companyName = String(input.companyName || 'Organização Simulada').trim() || 'Organização Simulada';
 
+  const fmt = (v: number) => v.toFixed(1).replace('.', ',');
   const strengths: string[] = [];
   const gaps: string[] = [];
-  if (maturity >= 3.8) strengths.push(`maturidade organizacional sólida (${maturity}/5)`);
-  else gaps.push(`maturidade em ${maturity}/5 (elevar governança e processos internos)`);
-
-  if (alignment >= 3.8) strengths.push(`forte aderência à vertical ${verticalMeta.code}`);
-  else gaps.push(`alinhamento DISEC em ${alignment}/5 (aproximar portfólio da vertical ${verticalMeta.code})`);
-
-  if (readiness >= 3.8) strengths.push(`alta prontidão operacional (${readiness}/5)`);
-  else gaps.push(`prontidão em ${readiness}/5 (consolidar documentação e entregas de implantação)`);
+  if (notes.maturity >= cut.maturity) strengths.push(`maturidade ${fmt(notes.maturity)}/100, acima do corte`);
+  else gaps.push(`maturidade ${fmt(notes.maturity)}/100, abaixo do corte de ${cut.maturity}`);
+  if (notes.alignment >= cut.alignment) strengths.push(`alinhamento ${fmt(notes.alignment)}/100 com a vertical ${verticalMeta.code}`);
+  else gaps.push(`alinhamento ${fmt(notes.alignment)}/100, abaixo do corte de ${cut.alignment} (aproximar da vertical ${verticalMeta.code})`);
+  if (notes.readiness >= cut.alignment) strengths.push(`prontidão ${fmt(notes.readiness)}/100 (ordena a abordagem)`);
+  else gaps.push(`prontidão ${fmt(notes.readiness)}/100 (ordena a abordagem; não muda a trilha)`);
 
   const strengthText = strengths.length ? strengths.join('; ') : 'potencial inicial em estruturação';
   const gapText = gaps.length ? gaps.join('; ') : 'sem lacunas críticas nos três pilares avaliados';
 
   const executiveOpinion = [
     `Parecer Técnico Preliminar — ${companyName} (${verticalMeta.code}: ${verticalMeta.name}).`,
-    `Com índice ponderado DISEC de ${weightedScore.toFixed(2)}/5 (${score100}/100), a organização enquadra-se na trilha "${track}".`,
+    `Pela metodologia DISEC Meta 4, a nota final é ${weightedScore.toFixed(2).replace('.', ',')}/100 e a trilha é "${track}" (quadrante com corte ${cut.maturity} em Maturidade e Alinhamento).`,
     `Pontos fortes observados: ${strengthText}.`,
     `Pontos de atenção prioritários: ${gapText}.`,
     nextTrack
-      ? `Para alcançar a trilha "${nextTrack}", faltam ${gapToNext.toFixed(2)} ponto(s) no índice global — maior alavanca estratégica em "${potential[0].label}".`
-      : 'Pontuação já elegível para a trilha máxima CONVERTER e contratação/integração prioritária.',
+      ? `Para alcançar a trilha "${nextTrack}", faltam ${fmt(gapToNext)} ponto(s) em ${leverLabel}.`
+      : 'Já está na trilha CONVERTER: negociação direta de MOU, LOI ou pré-contrato.',
   ].join(' ');
 
   const actionPlan: DisecSimulationResult['action_plan_30_60_90'] = [
     {
       horizon: '30 dias',
-      focus: `Diagnóstico de lacunas em ${potential[0].label}`,
+      focus: `Diagnóstico de lacunas em ${leverLabel}`,
       deliverable:
         track === 'CONVERTER'
-          ? 'Validação documental completa no Portal Empresa e matriz de evidências 100% anexada.'
-          : `Plano tático de evolução em ${potential[0].label} com meta mínima de +0,5 ponto na próxima revisão.`,
+          ? 'Validação documental completa e matriz de evidências anexada (notas acima de 3 exigem evidência).'
+          : `Plano tático para elevar ${leverLabel} até o corte de ${strongestLever === 'maturity' ? cut.maturity : cut.alignment}.`,
     },
     {
       horizon: '60 dias',

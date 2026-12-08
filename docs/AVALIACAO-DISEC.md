@@ -1,48 +1,74 @@
-# Avaliação DISEC configurável
+# Avaliação DISEC — metodologia Meta 4
 
-A avaliação usa a metodologia fornecida pelo usuário: maturidade 40%, alinhamento 40% e prontidão 20%; 13 critérios iniciais; escala de 0 a 5. Não há IA nesta implementação. As cores, cartões, navegação e componentes de formulário existentes são reutilizados.
+A avaliação usa somente a metodologia **DISEC — metodologia Meta 4** (`model: "meta4"`). Configurações anteriores (escala de 0 a 5, média simples/ponderada por pilar, pesos travados em 40/40/20) não são mais aceitas pelo motor (`shared/disec-method.mjs`), pelo editor nem pelo banco (migração `098_disec_meta4_weights`). Versões antigas continuam gravadas e imutáveis, mas não servem de base para avaliações novas. Não há IA nesta implementação.
+
+## Processo
+
+Filtros de entrada → Dados → N1 (triagem de mesa) → Agenda → N2 (entrevista) → Revisão → Validação → Confirmação → Publicação → trilha.
+
+- **Filtros de entrada** (Dash Empresas, antes de **Liberar para a triagem**): saúde, CNPJ, decisor e integridade. Cada um é *passa*, *não passa* ou *descrição pendente*; os dois últimos exigem motivo e bloqueiam a liberação. Os filtros ficam no retrato do protocolo de triagem.
+- **Dados**: conferência do cadastro, incluindo porte, natureza jurídica, município/UF e a confirmação LGPD.
+- **N1 — triagem de mesa**: o analista registra a vertical (primária, secundárias até 6, tipo de encaixe e justificativa) e dá nota aos critérios de mesa: B1, B3, B5 obrigatórios e A1–A5 no que for possível. O resultado é **preliminar** (Alinhamento e, se houver, Maturidade) e nunca aparece como nota final. Sem triagem de mesa completa, a Agenda não libera (`DESK_TRIAGE_REQUIRED` / `DESK_TRIAGE_INCOMPLETE`).
+- **N2 — entrevista**: B2, B4, C1–C3 e confirmação ou correção da N1, marcando quem preencheu (analista ou startup). A conclusão exige os critérios obrigatórios e os três pilares.
+- O lead (Diagnóstico Empresarial) **não recebe trilha** antes da N1.
+
+## Cálculo
+
+- Escala de **1 a 5**, normalizada por `(nota − 1) / 4`.
+- Critério em branco fica **fora da conta** (numerador e denominador do pilar).
+- **Evidência** é exigida só quando a nota passa do limite (`evidenceAboveScore`, 3 por padrão).
+- Cada resposta registra **quem preencheu** (`filledBy`: analista ou startup).
+- Pilar = soma(normalizada × peso do critério) / soma dos pesos preenchidos × 100.
+- Nota final = 0,4 × Maturidade + 0,4 × Alinhamento + 0,2 × Prontidão, só com os três pilares presentes.
+- **Trilha** pelo quadrante, com corte 60 em Maturidade e Alinhamento: Converter, Desenvolver, Conectar e Nutrir. **Prontidão só ordena** dentro da trilha (Prontidão, depois Alinhamento, depois data).
+- **Prioridade A/B/C** é um campo editável do analista; não é derivada da nota.
+
+Pesos em pontos (participação no pilar entre parênteses):
+
+| Pilar | Critérios |
+|---|---|
+| Maturidade (40%) | A1 10 (25), A2 10 (25), A3 7 (17,5), A4 8 (20), A5 5 (12,5) |
+| Alinhamento (40%) | B1 12 (30), B2 10 (25), B3 8 (20), B4 5 (12,5), B5 5 (12,5) |
+| Prontidão (20%) | C1 10 (50), C2 5 (25), C3 5 (25) |
+
+### Régua do B1 (sugestão; o analista confirma)
+
+| Vertical | Encaixe | Nota sugerida |
+|---|---|---|
+| OUT (fora das verticais) | qualquer | 1 |
+| ADJ (saúde adjacente) | qualquer | 2 |
+| V1–V6 | adjacente | 2 |
+| V2, V6 | direto | 5 |
+| V3 | direto ou complementar | 4 |
+| V4 | direto | 4 |
+| V4 | complementar | 3 |
+| V5 | direto ou complementar | 3 |
+
+Casos sem regra (por exemplo V1, V2 complementar): o analista dá a nota sem sugestão.
 
 ## Administrador
 
-Em **Gestão → Critérios e versões**, use **Metodologia DISEC**. É possível configurar:
+Em **Metodologia DISEC** é possível configurar, sempre com validação no servidor:
 
-- Nome e pesos dos três pilares (total 100%).
-- Média simples ou média ponderada por pilar.
-- Critérios: adicionar, editar nome e orientação, mover entre pilares, remover, mudar peso e obrigatoriedade. Os pesos internos de cada pilar precisam somar 100%, mesmo se a versão estiver usando média simples.
-- Escala: opções numéricas crescentes, começando em zero, com suas descrições; a maior opção normaliza o pilar para 100.
-- Cortes independentes de maturidade e alinhamento e textos dos quatro encaminhamentos.
-- Casas decimais da apresentação (0 a 4); a apresentação trunca valores para não mostrar um valor abaixo do corte como se o tivesse atingido.
-- Ordem dos contatos e desempates: prontidão, nota final e data de conclusão, com sentido ascendente ou descendente.
+- Pesos dos três pilares (editáveis; somam 100%) e cortes de Maturidade e Alinhamento (0 a 100).
+- Critérios: código, nome, pergunta guia, âncoras 1/3/5, orientação, peso no pilar (soma 100% por pilar), obrigatoriedade e fase (mesa ou entrevista; B1 sempre na mesa).
+- Limite de evidência, textos dos encaminhamentos, casas decimais e ordem de abordagem (começando por Prontidão).
 
-A configuração é declarativa: não recebe JavaScript, SQL ou fórmulas executáveis. Os três pilares e as quatro combinações da classificação permanecem como estrutura da metodologia. A prontidão nunca muda a trilha.
-
-Use **Simular cálculo no servidor** para conferir pesos e cortes com notas de pilares de 0 a 100. A simulação não grava nem altera avaliações. Para ativar, informe justificativa de pelo menos dez caracteres e clique em **Ativar nova versão**. O editor invalida a simulação quando a configuração muda. Sem versão ativa, não é possível iniciar avaliações DISEC. A ativação usa controle de concorrência e idempotência.
-
-Cada versão é imutável no PostgreSQL. Avaliações já iniciadas conservam a versão fixada na criação, incluindo rascunhos. Alterações não recalculam resultados históricos. O catálogo anterior continua acessível, separado, para preservar as avaliações legadas.
+Cada versão é imutável no PostgreSQL; a ativação passa por `POST /api/disec/methods` com justificativa, controle de concorrência e idempotência. Avaliações já iniciadas conservam a versão fixada na criação. Alterações não recalculam resultados concluídos.
 
 ### Impacto sobre a carteira publicada
 
-Na Administração Avançada, abra **Metodologia e versões**. Edite uma proposta, escolha a versão de referência e delimite a carteira por texto, setor e datas de publicação em UTC. A simulação usa a publicação oficial mais recente de cada empresa acessível. Informe a justificativa e selecione **Simular carteira**.
-
-Alterar ponderação ou agregação permite o recálculo quando as escalas e os critérios conservam o significado e os registros originais reproduzem os pilares publicados. O cálculo usa somente valores acompanhados de evidência e justificativa. A ausência de critérios opcionais segue a renormalização da avaliação oficial. O relatório quantifica e identifica as exclusões, incluindo versões diferentes, evidência insuficiente e notas históricas que não puderam ser reproduzidas. A opção **Comparar somente os cortes** usa as notas publicadas mesmo quando a proposta muda o cálculo e sinaliza a comparação parcial.
-
-O relatório inclui matriz de transição, impactos por vertical, setor e faixa de maturidade, variações das empresas e sensibilidade teórica dos critérios. A amplitude de sensibilidade expressa a variação máxima em pontos para um critério, considerando todos os critérios preenchidos na metodologia proposta. O CSV inclui transições, agrupamentos, variações, motivos de exclusão e sensibilidade. A justificativa e o resultado agregado ficam vinculados ao identificador da requisição na auditoria. As notas oficiais, o ranking e a metodologia ativa são preservados.
-
-O relatório detalhado aceita até 500 empresas por execução e requer `methodology.simulate`, `methodology.read` e `reports.read`. O acesso às respostas originais depende também de `evaluation.read` na empresa. Node consulta o banco e passa ao Python os valores estritamente necessários ao cálculo. Controles por processo limitam a entrada a 2 MiB, a memória virtual a 512 MiB, o tempo de CPU a 3 s, o prazo total a 5 s e a concorrência a duas execuções.
+Na Administração Avançada, **Metodologia e versões** simula uma proposta sobre a carteira publicada. Mudança de pesos ou do limite de evidência permite recálculo pelos critérios (escala 1 a 5, em branco fora da conta, evidência só acima do limite) quando os registros reproduzem os pilares publicados; **Comparar somente os cortes** usa as notas publicadas. O relatório traz matriz de transição, impactos por vertical, setor e faixa, variações, exclusões e sensibilidade (amplitude = peso do pilar × participação do critério). O relatório aceita até 500 empresas por execução, com os mesmos limites de processo do Python (2 MiB, 512 MiB, 3 s de CPU, 5 s de prazo, duas execuções).
 
 ## Avaliação
 
-Abra uma startup em **Análises** e selecione **Avaliação DISEC**. A triagem deve estar aprovada e a análise em auditoria, alocada ao avaliador. Administradores e analistas com conta ativa e acesso autorizado podem avaliar; só administrador altera a metodologia. Esta mudança não ativa contas desabilitadas nem substitui a autenticação demonstrativa existente.
+Abra a empresa na **Central de Análises**. A N1 (**Triagem de mesa →**) abre a avaliação DISEC em rascunho, na versão Meta 4 ativa, e mostra o painel **PRELIMINAR**. A N2 completa a mesma avaliação. **Salvar rascunho** mantém "Em avaliação", sem nota final. O servidor impede concluir com critério obrigatório em branco, evidência faltando acima do limite, `filledBy` ausente ou entrevista/enquadramento incompletos.
 
-Registre vertical principal, secundárias e justificativa, data e participantes da entrevista, pontuações, justificativas e evidências. Os critérios começam como **Pendente**, com valor nulo. Nota zero é uma avaliação explícita e também exige justificativa e evidência.
+A conclusão DISEC não aprova contratos nem publica: a revisão, a validação por outro analista e a confirmação seguem o fluxo da Central.
 
-**Salvar rascunho** preserva a condição Em avaliação, sem nota final ou classificação definitiva. O servidor impede concluir com critérios obrigatórios pendentes ou entrevista/enquadramento incompletos. Pontos fortes e limitações ficam associados à avaliação.
+### Formulário (Sistema Filho)
 
-Se o administrador tornar um critério opcional, sua ausência não recebe zero: ele é excluído da média, e os pesos dos respondidos são normalizados proporcionalmente. Essa regra é informada na configuração e na avaliação. Um pilar sem qualquer critério completo permanece pendente e impede a conclusão. A metodologia inicial usa todos os 13 critérios obrigatórios.
-
-Ao concluir, o servidor calcula pilares, contribuições, nota final, trilha, encaminhamento e explicação dos cortes. Valores completos determinam a trilha, antes da apresentação. Os cinco exemplos fornecidos pelo usuário são cobertos por testes, inclusive 60/60/0 → nota final 48 → Converter.
-
-A conclusão DISEC não aprova contratos, não publica análises e não contorna a revisão independente do fluxo legado. O estado operacional da análise permanece separado da trilha DISEC.
+O catálogo `integrations/adtis-child/catalogo-2026.11.2.json` acrescenta a pergunta de vertical (tipo `vt`), declaratória: não pontua no formulário e **não define o B1**. Fica atrás da flag `ADTIS_CHILD_FORM_VERSION=2026.11.2`; sem ela, o formulário segue no 2026.11.1. A pergunta Q12 não está vinculada ao B1.
 
 ## Entrevista da captação
 

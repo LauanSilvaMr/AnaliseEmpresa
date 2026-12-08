@@ -1,12 +1,21 @@
 /**
  * GUIA DE LEITURA — shared/disec-method.mjs
- * Função: Fonte comum da metodologia DISEC: critérios, pesos, notas, trilhas e desempates.
+ * Função: Fonte única da metodologia DISEC — Meta 4 (Termo Aditivo out/26 a set/27): critérios, pesos,
+ *   escala 1 a 5, régua do B1, nota preliminar (triagem de mesa, N1), nota final (entrevista, N2) e trilha.
  * Efeitos: Funções puras: recebem dados e devolvem configuração validada ou resultados; não gravam no
  *   banco.
- * Manutenção: Administrador altera metodologia pelo sistema; defaultMethod é a base inicial, não
- *   substitui versões já salvas. Sem IA ou execução de fórmulas livres.
+ * Regras (docs/AVALIACAO-DISEC.md):
+ *   - nota de 1 a 5; normalizada = (nota − 1) / 4;
+ *   - pilar = Σ(normalizada × peso) / Σ(pesos dos critérios preenchidos) × 100;
+ *   - critério em branco não entra no numerador nem no denominador;
+ *   - evidência obrigatória só para nota acima de 3; cada resposta guarda quem preencheu;
+ *   - trilha pelo quadrante (corte 60 em Maturidade e Alinhamento); a Prontidão só ordena.
+ * Só existe o modelo Meta 4: configurações anteriores (escala 0 a 5) são recusadas, para que a métrica
+ * antiga não interfira na nova.
  * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
  */
+export const METHOD_MODEL = "meta4";
+
 export const pillars = [
   ["maturity", "Maturidade"],
   ["alignment", "Alinhamento ao DISEC"],
@@ -50,140 +59,227 @@ export const verticals = [
     "Fronteira · longo prazo",
   ],
 ];
-const criterion = (id, pillar, name, weight, guidance) => ({
+/** Opções da vertical principal e das secundárias: V1 a V6, saúde adjacente e fora. */
+export const verticalChoices = [
+  ...verticals.map(([id, name]) => [id, name]),
+  ["ADJ", "Saúde adjacente (gestão de clínica, capacitação, esporte)"],
+  ["OUT", "Fora das verticais"],
+];
+/** Tipo de encaixe na vertical principal, usado pela régua do B1. */
+export const verticalFits = [
+  ["direct", "Direto"],
+  ["complementary", "Complementar"],
+  ["adjacent", "Adjacente"],
+];
+export const fillers = [
+  ["analyst", "Analista"],
+  ["startup", "Startup"],
+];
+export const phases = [
+  ["desk", "Triagem de mesa (N1)"],
+  ["interview", "Entrevista (N2)"],
+];
+export const priorities = ["A", "B", "C"];
+
+/**
+ * Perguntas de apoio por critério (seção 8 do documento Meta 4 + formulário do Diagnóstico Empresarial).
+ * N1 (triagem de mesa, só pesquisa): 24 perguntas em B1, B3, B5 e A1–A5.
+ * N2 (entrevista de diagnóstico): 20 perguntas em B2, B4, C1, C2 e C3.
+ * As respostas ficam registradas na avaliação (scores[].answers) e embasam a nota do critério; a nota
+ * continua sendo a do critério (1 a 5 ou em branco). Pergunta sem resposta não vira zero.
+ */
+const q = (id, text) => ({ id, text, required: false });
+export const QUESTION_BANK = {
+  // ---- N1 · triagem de mesa ----
+  vertical: [
+    q("b1-solucao", "Pela descrição pública (site, deck, cadastro), o que a solução faz e para quem?"),
+    q("b1-vertical", "Qual vertical (V1 a V6) melhor descreve a solução e por quê? Há verticais secundárias?"),
+    q("b1-encaixe", "O encaixe na vertical é direto, complementar ou só adjacente à saúde?"),
+  ],
+  sus: [
+    q("b3-problema", "Qual problema do SUS a solução enfrenta (acesso, fila, custo, qualidade)?"),
+    q("b3-nivel", "Em que nível de atenção atua (primária, especializada, hospitalar, vigilância)?"),
+    q("b3-evidencia", "Há evidência pública de redução de custo ou ampliação de acesso (estudo, caso, contrato público)?"),
+  ],
+  territory: [
+    q("b5-sede", "Onde ficam a sede e a operação (Fortaleza, Grande Fortaleza, interior do Ceará, outro estado)?"),
+    q("b5-vinculo", "Há vínculo com instituição local (universidade, hospital, Fiocruz Ceará, Sesa, incubadora)?"),
+    q("b5-zona", "Há atuação ou interesse declarado na Zona de Interesse do Distrito?"),
+  ],
+  technology: [
+    q("a1-estagio", "Em que estágio está a tecnologia: ideia, protótipo, produto inicial ou produto em operação?"),
+    q("a1-uso", "O produto já foi usado por pessoas de fora da equipe? (formulário: solução e tecnologia)"),
+    q("a1-ferramentas", "Há documentação técnica, testes ou validação em ambiente relevante (TRL)?"),
+  ],
+  traction: [
+    q("a2-clientes", "Há clientes, usuários ativos ou pilotos? Quantos?"),
+    q("a2-receita", "Há receita recorrente ou contrato institucional (público ou privado)?"),
+    q("a2-alcance", "A organização sabe quantas pessoas atende ou alcança por mês? (formulário: público)"),
+  ],
+  team: [
+    q("a3-fundadores", "Quem são os fundadores e quais as formações e experiências relevantes?"),
+    q("a3-competencias", "A equipe cobre as competências críticas (técnica, saúde, regulatório, comercial)?"),
+    q("a3-redundancia", "Mais de uma pessoa sabe realizar as tarefas principais? Os processos estão escritos? (formulário: processos)"),
+  ],
+  regulatory: [
+    q("a4-anvisa", "A solução exige registro ou notificação na ANVISA? Em que situação está?"),
+    q("a4-pi", "Há pedido ou registro de PI (INPI, patente, software, marca)?"),
+    q("a4-dados", "Há adequação à LGPD e cópia de segurança dos dados? (formulário: processos e operação)"),
+  ],
+  capital: [
+    q("a5-fomento", "A empresa recebeu fomento ou subvenção (ex.: Centelha, Finep, Funcap)?"),
+    q("a5-rodada", "Houve rodada de investimento ou aporte relevante? Valor aproximado?"),
+    q("a5-financas", "As entradas e saídas são registradas todo mês e há reserva para 3 meses? (formulário: finanças)"),
+  ],
+  // ---- N2 · entrevista de diagnóstico ----
+  anchor: [
+    q("b2-ancora", "Com qual âncora a solução conversa (Fiocruz, Sesa, laboratórios, hospitais)?"),
+    q("b2-aplicacao", "Como a solução seria aplicada na âncora: uso direto, complemento ou fornecimento?"),
+    q("b2-contato", "Já houve contato, projeto ou parceria com a âncora ou instituições do Distrito?"),
+    q("b2-oportunidade", "Que oportunidade concreta de cooperação a startup enxerga nos próximos 12 meses?"),
+  ],
+  persona: [
+    q("b4-usuario", "Quem usa a solução no dia a dia (paciente, profissional, gestor)?"),
+    q("b4-comprador", "Quem decide e paga a compra (gestor público, hospital, operadora, paciente)?"),
+    q("b4-conhecimento", "A startup conhece o perfil das pessoas que atende (idade, região, necessidade)? (formulário: público)"),
+    q("b4-necessidade", "Qual necessidade da persona prioritária do Distrito a solução resolve, com que evidência?"),
+  ],
+  intention: [
+    q("c1-interesse", "A startup quer entrar no Distrito? O que busca (piloto, parceria, sede, mercado)?"),
+    q("c1-prazo", "Há prazo ou plano para essa entrada?"),
+    q("c1-recursos", "Que recursos a startup se dispõe a investir (equipe, tempo, capital)?"),
+    q("c1-risco", "O que impediria a entrada (prazo, custo, regulatório, outra prioridade)?"),
+  ],
+  availability: [
+    q("c2-agenda", "Há disponibilidade para reuniões e etapas do processo nas próximas semanas?"),
+    q("c2-datas", "A startup assume datas para as próximas etapas?"),
+    q("c2-restricoes", "Há restrições de prazo, viagem ou equipe que limitem a participação?"),
+    q("c2-inicio", "Quando poderia iniciar um piloto ou projeto conjunto?"),
+  ],
+  decision: [
+    q("c3-quem", "Quem tem autoridade para negociar e assinar pela startup?"),
+    q("c3-participou", "O decisor participou desta conversa?"),
+    q("c3-engajamento", "Como o decisor demonstrou engajamento (compromissos, perguntas, próximos passos)?"),
+    q("c3-aprovacoes", "Há aprovações adicionais necessárias (sócios, investidores, conselho)?"),
+  ],
+};
+
+const criterion = (id, code, pillar, name, weight, required, question, anchors, guidance) => ({
   id,
+  code,
   pillar,
   name,
   weight,
+  required,
+  question,
+  anchors,
   guidance,
-  required: true,
+  questions: QUESTION_BANK[id] ?? [],
 });
-// Base de primeira configuração: alterações posteriores são versões no banco, ativadas pelo editor administrativo.
+// Base de primeira configuração (versão "DISEC — metodologia Meta 4"). Alterações posteriores são novas
+// versões no banco, criadas pelo editor administrativo.
 export const defaultMethod = {
-  name: "DISEC — metodologia inicial",
+  model: METHOD_MODEL,
+  name: "DISEC — metodologia Meta 4",
+  scaleMin: 1,
+  scaleMax: 5,
   scale: [
-    { value: 0, label: "Condição inexistente, conforme informação confirmada" },
-    { value: 1, label: "Estágio inicial, com pouca estruturação" },
-    { value: 2, label: "Desenvolvimento parcial, com limitações relevantes" },
-    { value: 3, label: "Condição estruturada, com evidências iniciais" },
-    { value: 4, label: "Condição avançada, com evidências consistentes" },
-    { value: 5, label: "Condição consolidada e comprovada" },
+    { value: 1, label: "Inexistente ou inicial" },
+    { value: 2, label: "Parcial, com limitações relevantes" },
+    { value: 3, label: "Estruturado, com evidências iniciais" },
+    { value: 4, label: "Avançado, com evidências consistentes" },
+    { value: 5, label: "Consolidado e comprovado" },
   ],
   weights: { maturity: 40, alignment: 40, readiness: 20 },
-  aggregation: {
-    maturity: "weighted",
-    alignment: "weighted",
-    readiness: "weighted",
-  },
   thresholds: { maturity: 60, alignment: 60 },
+  evidenceAboveScore: 3,
+  blankPolicy: "exclude",
   decimals: 2,
+  // A Prontidão ordena dentro da trilha; depois o Alinhamento; por fim a data de conclusão.
   order: [
     { field: "readiness", direction: "desc" },
-    { field: "final", direction: "desc" },
+    { field: "alignment", direction: "desc" },
     { field: "completedAt", direction: "asc" },
   ],
   routes: {
     Converter:
-      "Negociação direta: MOU, LOI ou pré-contrato; candidata a piloto.",
-    Desenvolver:
-      "Mentoria e pitch; reavaliar a evolução das limitações identificadas.",
-    Conectar: "Parceria, fornecedor ou ponte, fora da carteira principal.",
-    Nutrir: "Contato leve no MVP, sem acompanhamento individual dedicado.",
+      "Negociação direta de MOU, LOI ou pré-contrato; candidata a piloto.",
+    Desenvolver: "Mentoria e pitch; pode subir para Converter.",
+    Conectar: "Parceira, fornecedora ou ponte, fora da carteira principal.",
+    Nutrir: "Contato leve no MVP, sem esforço individual da equipe.",
   },
+  phases: {
+    desk: ["vertical", "sus", "territory", "technology", "traction", "team", "regulatory", "capital"],
+    interview: ["anchor", "persona", "intention", "availability", "decision"],
+  },
+  // Régua do B1: a primeira regra que casa com a vertical principal e o encaixe sugere a nota; o
+  // analista confirma ou ajusta. Sem regra (ex.: V1), o analista dá a nota sem sugestão.
+  b1Ruler: [
+    { verticals: ["OUT"], fits: ["direct", "complementary", "adjacent"], score: 1, label: "Fora das verticais" },
+    { verticals: ["ADJ"], fits: ["direct", "complementary", "adjacent"], score: 2, label: "Saúde adjacente" },
+    { verticals: ["V1", "V2", "V3", "V4", "V5", "V6"], fits: ["adjacent"], score: 2, label: "Encaixe só adjacente" },
+    { verticals: ["V2", "V6"], fits: ["direct"], score: 5, label: "V2 ou V6 com encaixe direto" },
+    { verticals: ["V3"], fits: ["direct", "complementary"], score: 4, label: "V3 (dispositivo)" },
+    { verticals: ["V4"], fits: ["direct"], score: 4, label: "V4 com função clínica" },
+    { verticals: ["V4"], fits: ["complementary"], score: 3, label: "V4 com encaixe claro" },
+    { verticals: ["V5"], fits: ["direct", "complementary"], score: 3, label: "V5 com encaixe claro" },
+  ],
   criteria: [
-    criterion(
-      "technology",
-      "maturity",
-      "Tecnologia e produto",
-      30,
-      "Desenvolvimento, funcionamento, validação e aplicação real. TRL pode apoiar. Considere o ciclo do setor.",
-    ),
-    criterion(
-      "traction",
-      "maturity",
-      "Tração e mercado",
-      20,
-      "Demanda, usuários, clientes, receita, recorrência e resultados, considerando estágio e setor.",
-    ),
-    criterion(
-      "team",
-      "maturity",
-      "Equipe e execução",
-      20,
-      "Competências técnicas e de gestão, dedicação e capacidade de entrega.",
-    ),
-    criterion(
-      "regulatory",
-      "maturity",
-      "Regulatório e propriedade intelectual",
-      15,
-      "Exigências aplicáveis e direitos sobre a solução. Não exigir patente quando não pertinente.",
-    ),
-    criterion(
-      "capital",
-      "maturity",
-      "Capital e sustentabilidade financeira",
-      15,
-      "Recursos, planejamento financeiro e sustentação das próximas etapas.",
-    ),
-    criterion(
-      "vertical",
-      "alignment",
-      "Aderência às verticais",
-      30,
-      "Enquadramento demonstrado em V1 a V6. A orientação estratégica não concede bônus automático.",
-    ),
-    criterion(
-      "anchor",
-      "alignment",
-      "Sinergia com a instituição âncora",
-      25,
-      "Cooperação, pesquisa, desenvolvimento, produção ou aplicação conjunta.",
-    ),
-    criterion(
-      "sus",
-      "alignment",
-      "Impacto no SUS",
-      20,
-      "Melhoria de acesso, qualidade, eficiência ou capacidade de atendimento.",
-    ),
-    criterion(
-      "persona",
-      "alignment",
-      "Adequação à persona",
-      15,
-      "Correspondência entre usuários, beneficiários e decisores e o público prioritário do DISEC.",
-    ),
-    criterion(
-      "territory",
-      "alignment",
-      "Contribuição territorial",
-      10,
-      "Necessidades do território e fortalecimento do ecossistema local.",
-    ),
-    criterion(
-      "intention",
-      "readiness",
-      "Intenção declarada",
-      40,
-      "Interesse concreto em avançar com o DISEC e oportunidade buscada, registrado em entrevista.",
-    ),
-    criterion(
-      "availability",
-      "readiness",
-      "Disponibilidade de agenda",
-      30,
-      "Disponibilidade para reuniões, informações e próximos passos, registrada em entrevista.",
-    ),
-    criterion(
-      "decision",
-      "readiness",
-      "Envolvimento do decisor",
-      30,
-      "Participação ou acesso a quem pode assumir compromissos, registrado em entrevista.",
-    ),
+    criterion("technology", "A1", "maturity", "Tecnologia e produto", 25, false,
+      "Qual o estágio da tecnologia?",
+      { 1: "Ideia", 3: "Produto inicial ou protótipo", 5: "Produto validado e em operação" },
+      "Protótipo funcional, testes técnicos documentados, validação em ambiente relevante, TRL e evidências."),
+    criterion("traction", "A2", "maturity", "Tração e mercado", 25, false,
+      "Há tração (clientes, pilotos, receita)?",
+      { 1: "Nenhuma", 3: "Pilotos ou primeiros clientes", 5: "Clientes recorrentes ou contrato institucional" },
+      "Clientes ativos, receitas ou contratos comprovados, pilotos ou provas de conceito."),
+    criterion("team", "A3", "maturity", "Equipe e execução", 17.5, false,
+      "A equipe cobre as competências críticas?",
+      { 1: "Fundador isolado", 3: "Equipe parcial", 5: "Equipe completa e experiente" },
+      "Competências compatíveis, profissionais dedicados e capacidade de execução demonstrada."),
+    criterion("regulatory", "A4", "maturity", "Regulatório e PI", 20, false,
+      "Qual a situação regulatória e de PI (ANVISA, INPI, patente)?",
+      { 1: "Sem regularização", 3: "Em processo", 5: "Registrada ou patenteada" },
+      "Exigências aplicáveis, estratégia de regularização e evidências de titularidade."),
+    criterion("capital", "A5", "maturity", "Capital e sustentabilidade", 12.5, false,
+      "Qual o capital captado ou fomento recebido?",
+      { 1: "Nenhum", 3: "Fomento inicial (ex.: Centelha)", 5: "Rodada ou capital relevante" },
+      "Recursos para sustentar a operação, planejamento financeiro e capacidade de financiar um piloto."),
+    criterion("vertical", "B1", "alignment", "Aderência às verticais", 30, true,
+      "Em qual vertical (V1 a V6) a solução se encaixa e com que força?",
+      { 1: "Fora das verticais", 3: "V4 ou V5 com encaixe claro", 5: "V2 ou V6 com encaixe direto" },
+      "Vertical principal e motivo, verticais secundárias e tipo de encaixe. A nota é sugerida pela régua do B1."),
+    criterion("anchor", "B2", "alignment", "Sinergia com a âncora", 25, true,
+      "Há sinergia com a âncora (Fiocruz, Sesa, laboratórios)?",
+      { 1: "Nenhuma", 3: "Complementar", 5: "Aplicação direta na âncora" },
+      "Complementaridade com a instituição âncora, cooperação possível e oportunidades concretas."),
+    criterion("sus", "B3", "alignment", "Impacto no SUS", 20, true,
+      "A solução reduz custo ou melhora acesso no SUS?",
+      { 1: "Sem relação", 3: "Benefício indireto", 5: "Impacto direto e mensurável no SUS (ex.: atenção primária)" },
+      "Problema do SUS enfrentado, potencial de ampliar acesso ou reduzir custos e evidências do impacto."),
+    criterion("persona", "B4", "alignment", "Adequação à persona", 12.5, true,
+      "A startup conhece e atende a persona do Distrito?",
+      { 1: "Não conhece", 3: "Conhece em parte", 5: "Atende persona prioritária com clareza" },
+      "Quem usa, quem decide a compra e se a necessidade da persona é atendida."),
+    criterion("territory", "B5", "alignment", "Contribuição territorial", 12.5, true,
+      "A startup tem presença ou vínculo com o território (Ceará, Fortaleza, Zona de Interesse)?",
+      { 1: "Sem vínculo", 3: "Vínculo parcial (ex.: Grande Fortaleza ou interior)", 5: "Sede e operação no território, com instituição local (ex.: universidade)" },
+      "Onde atua, interesse no território do DISEC e contribuição local demonstrável."),
+    criterion("intention", "C1", "readiness", "Intenção declarada", 50, true,
+      "Qual a intenção declarada de entrar no Distrito?",
+      { 1: "Sem interesse", 3: "Interesse genérico", 5: "Intenção explícita e prazo" },
+      "Interesse confirmado em entrevista, interesse em parceria ou piloto e oportunidade buscada."),
+    criterion("availability", "C2", "readiness", "Disponibilidade de agenda", 25, true,
+      "Há agenda e disponibilidade para o processo?",
+      { 1: "Sem disponibilidade", 3: "Disponibilidade limitada", 5: "Agenda aberta e compromisso de datas" },
+      "Disponibilidade para reuniões, restrições de prazo e quando pode iniciar."),
+    criterion("decision", "C3", "readiness", "Envolvimento do decisor", 25, true,
+      "O decisor participa da conversa?",
+      { 1: "Decisor ausente", 3: "Decisor indireto", 5: "Decisor presente e engajado" },
+      "Quem tem autoridade para negociar, se o decisor participou e se há aprovações adicionais."),
   ],
 };
+
 function requireThat(ok, message) {
   if (!ok) throw Error(message);
 }
@@ -193,24 +289,33 @@ const short = (v, max) =>
   typeof v === "string" && v.trim().length > 0 && v.length <= max;
 const sum100 = (values) =>
   Math.abs(values.reduce((a, b) => a + b, 0) - 100) < 1e-8;
-// Valida estrutura, escala crescente, critérios, pesos somando 100, médias, cortes e desempates.
-// Configuração declarativa, sem código executável.
+const trackNames = ["Converter", "Desenvolver", "Conectar", "Nutrir"];
+const verticalIds = verticalChoices.map(([id]) => id);
+const fitIds = verticalFits.map(([id]) => id);
+const orderFields = ["readiness", "alignment", "final", "completedAt"];
+
+/** Indica se a configuração é do modelo Meta 4 (sem validar o resto). */
+export const isMeta4 = (m) => m?.model === METHOD_MODEL;
+
+// Valida a configuração Meta 4: escala inteira de scaleMin a scaleMax, pesos por pilar somando 100,
+// cortes, régua do B1 e fases que cobrem todos os critérios. Configuração declarativa, sem código.
 export function validateMethod(input) {
   requireThat(input && typeof input === "object", "Informe a metodologia.");
   const m = structuredClone(input);
+  requireThat(
+    isMeta4(m),
+    "Metodologia anterior à Meta 4 (escala 0 a 5) não é mais aceita. Use a metodologia Meta 4.",
+  );
   requireThat(short(m.name, 120), "Informe o nome da metodologia.");
   requireThat(
-    Array.isArray(m.scale) && m.scale.length >= 2 && m.scale.length <= 21,
-    "Escala deve ter entre 2 e 21 opções.",
+    Number.isInteger(m.scaleMin) && Number.isInteger(m.scaleMax) && m.scaleMin >= 1 && m.scaleMax > m.scaleMin && m.scaleMax <= 10,
+    "Escala deve ter mínimo e máximo inteiros, com mínimo a partir de 1.",
   );
   requireThat(
-    m.scale.every(
-      (s, i) =>
-        bounded(s.value, 0, 100) &&
-        short(s.label, 250) &&
-        (i === 0 ? s.value === 0 : s.value > m.scale[i - 1].value),
-    ),
-    "Escala deve iniciar em zero, ser crescente e ter descrições.",
+    Array.isArray(m.scale) &&
+      m.scale.length === m.scaleMax - m.scaleMin + 1 &&
+      m.scale.every((s, i) => s && s.value === m.scaleMin + i && short(s.label, 250)),
+    `Escala deve ir de ${m.scaleMin} a ${m.scaleMax}, de um em um, com descrição em cada nível.`,
   );
   requireThat(
     pillars.every(([p]) => bounded(m.weights?.[p], 0, 100)) &&
@@ -218,13 +323,14 @@ export function validateMethod(input) {
     "Pesos dos pilares devem somar 100%.",
   );
   requireThat(
-    pillars.every(([p]) => ["weighted", "simple"].includes(m.aggregation?.[p])),
-    "Escolha média simples ou ponderada para cada pilar.",
-  );
-  requireThat(
     ["maturity", "alignment"].every((p) => bounded(m.thresholds?.[p], 0, 100)),
     "Cortes devem estar entre 0 e 100.",
   );
+  requireThat(
+    Number.isInteger(m.evidenceAboveScore) && m.evidenceAboveScore >= m.scaleMin && m.evidenceAboveScore <= m.scaleMax,
+    "A nota a partir da qual a evidência é exigida deve estar dentro da escala.",
+  );
+  requireThat(m.blankPolicy === "exclude", "Critério em branco fica fora da conta (blankPolicy: exclude).");
   requireThat(
     Number.isInteger(m.decimals) && m.decimals >= 0 && m.decimals <= 4,
     "Use de 0 a 4 casas decimais.",
@@ -235,22 +341,31 @@ export function validateMethod(input) {
       m.criteria.length <= 100,
     "Informe de 3 a 100 critérios.",
   );
-  const ids = new Set();
+  const ids = new Set(), codes = new Set();
   for (const c of m.criteria) {
     requireThat(
       short(c.id, 60) && /^[a-z][a-z0-9_-]*$/.test(c.id) && !ids.has(c.id),
       "Identificador de critério inválido ou repetido.",
     );
     ids.add(c.id);
+    requireThat(short(c.code, 8) && !codes.has(c.code), "Código de critério (ex.: A1) inválido ou repetido.");
+    codes.add(c.code);
     validateManualQuestions(c.questions);
     requireThat(
       pillars.some(([p]) => p === c.pillar) &&
         short(c.name, 120) &&
         typeof c.guidance === "string" &&
         c.guidance.length <= 2000 &&
+        typeof c.question === "string" &&
+        c.question.length <= 500 &&
         typeof c.required === "boolean" &&
         bounded(c.weight, 0.01, 100),
-      "Revise nome, pilar, orientação, obrigatoriedade e peso dos critérios.",
+      "Revise nome, pilar, pergunta guia, orientação, obrigatoriedade e peso dos critérios.",
+    );
+    requireThat(
+      c.anchors && typeof c.anchors === "object" && !Array.isArray(c.anchors) &&
+        Object.entries(c.anchors).every(([k, v]) => /^\d+$/.test(k) && +k >= m.scaleMin && +k <= m.scaleMax && typeof v === "string" && v.length <= 300),
+      "Âncoras da escala devem usar níveis da escala e texto curto.",
     );
   }
   for (const [p] of pillars) {
@@ -260,20 +375,39 @@ export function validateMethod(input) {
       `Pesos internos de ${p} devem somar 100%, com pelo menos um critério.`,
     );
   }
+  requireThat(ids.has("vertical"), "O critério de aderência às verticais (vertical) é obrigatório na Meta 4.");
+  const desk = m.phases?.desk, interview = m.phases?.interview;
   requireThat(
-    Object.keys(defaultMethod.routes).every((k) => short(m.routes?.[k], 1000)),
+    Array.isArray(desk) && Array.isArray(interview) &&
+      [...desk, ...interview].every((id) => ids.has(id)) &&
+      new Set([...desk, ...interview]).size === ids.size &&
+      desk.length + interview.length === ids.size &&
+      desk.includes("vertical"),
+    "As fases (mesa e entrevista) devem dividir todos os critérios, com a vertical na triagem de mesa.",
+  );
+  requireThat(
+    Array.isArray(m.b1Ruler) && m.b1Ruler.length <= 40 &&
+      m.b1Ruler.every((r) =>
+        r && Array.isArray(r.verticals) && r.verticals.length && r.verticals.every((v) => verticalIds.includes(v)) &&
+        Array.isArray(r.fits) && r.fits.length && r.fits.every((f) => fitIds.includes(f)) &&
+        Number.isInteger(r.score) && r.score >= m.scaleMin && r.score <= m.scaleMax && short(r.label, 200)),
+    "Régua do B1 inválida: cada regra precisa de verticais, encaixes, nota da escala e descrição.",
+  );
+  requireThat(
+    trackNames.every((k) => short(m.routes?.[k], 1000)),
     "Informe os quatro encaminhamentos.",
   );
   requireThat(
     Array.isArray(m.order) &&
       m.order.length === 3 &&
       new Set(m.order.map((x) => x.field)).size === 3 &&
+      m.order[0]?.field === "readiness" &&
       m.order.every(
         (x) =>
-          ["readiness", "final", "completedAt"].includes(x.field) &&
+          orderFields.includes(x.field) &&
           ["asc", "desc"].includes(x.direction),
       ),
-    "Ordenação deve conter prontidão, nota final e data, sem repetição.",
+    "A ordenação começa pela prontidão e usa três campos sem repetição.",
   );
   return m;
 }
@@ -286,6 +420,27 @@ export function validateManualQuestions(questions) {
     ids.add(q.id);
   }
 }
+
+/** Pontos do critério sobre 100 na nota final (participação no pilar × peso do pilar). */
+export const criterionPoints = (m, c) => (c.weight * m.weights[c.pillar]) / 100;
+/** Critérios de uma fase ("desk" ou "interview"), na ordem configurada. */
+export const phaseCriteria = (m, phase) =>
+  (m.phases?.[phase] || []).map((id) => m.criteria.find((c) => c.id === id)).filter(Boolean);
+/** Valor normalizado: (nota − mínimo) / (máximo − mínimo). */
+export const normalize = (m, value) => (value - m.scaleMin) / (m.scaleMax - m.scaleMin);
+
+/**
+ * Régua do B1: sugere a nota pela vertical principal e pelo tipo de encaixe. Devolve
+ * { score, label } ou null quando não há regra (o analista dá a nota).
+ */
+export function b1FromVertical(primaryVertical, verticalFit, method = defaultMethod) {
+  if (!primaryVertical) return null;
+  const fit = verticalFit || (primaryVertical === "OUT" || primaryVertical === "ADJ" ? "adjacent" : "");
+  if (!fit) return null;
+  const rule = (method.b1Ruler || []).find((r) => r.verticals.includes(primaryVertical) && r.fits.includes(fit));
+  return rule ? { score: rule.score, label: rule.label } : null;
+}
+
 // Decide a trilha pelos valores não arredondados de maturidade e alinhamento. Prontidão não participa
 // desta decisão.
 export function classify(
@@ -323,10 +478,29 @@ export function calculatePillars(notes, method = defaultMethod) {
     explanation: `${status}: maturidade ${notes.maturity} (corte ${method.thresholds.maturity}) e alinhamento ${notes.alignment} (corte ${method.thresholds.alignment}). A prontidão não altera a trilha.`,
   };
 }
-// Converte os critérios na escala da metodologia em pilares 0–100. Pendências obrigatórias bloqueiam
-// conclusão; opcionais ausentes são excluídos com renormalização explícita.
-export function calculateAssessment(input, method) {
-  const m = validateMethod(method);
+
+/** Nota de cada pilar só com os critérios preenchidos; null quando o pilar não tem nenhum. */
+export function pillarNotes(scores, m, onlyIds = null) {
+  return Object.fromEntries(
+    pillars.map(([p]) => {
+      const filled = m.criteria.filter((c) => {
+        if (c.pillar !== p || (onlyIds && !onlyIds.includes(c.id))) return false;
+        const s = scores.find((x) => x.id === c.id);
+        return s && s.value !== null && s.value !== undefined;
+      });
+      if (!filled.length) return [p, null];
+      const denominator = filled.reduce((sum, c) => sum + c.weight, 0);
+      const numerator = filled.reduce(
+        (sum, c) => sum + normalize(m, scores.find((s) => s.id === c.id).value) * c.weight,
+        0,
+      );
+      return [p, (numerator / denominator) * 100];
+    }),
+  );
+}
+
+// Valida as respostas (escala, evidência acima do limite, quem preencheu) e o contexto da avaliação.
+function readInput(input, m) {
   requireThat(
     input &&
       Array.isArray(input.scores) &&
@@ -336,12 +510,10 @@ export function calculateAssessment(input, method) {
   const ids = new Set(),
     scores = input.scores;
   for (const s of scores) {
-    requireThat(
-      m.criteria.some((c) => c.id === s.id) && !ids.has(s.id),
-      "Critério desconhecido ou repetido.",
-    );
+    const c = m.criteria.find((x) => x.id === s?.id);
+    requireThat(c && !ids.has(s.id), "Critério desconhecido ou repetido.");
     ids.add(s.id);
-    const questions = m.criteria.find(c=>c.id===s.id).questions || [];
+    const questions = c.questions || [];
     const answers = s.answers === undefined ? [] : s.answers;
     requireThat(Array.isArray(answers) && answers.length <= questions.length, 'Respostas manuais inválidas.');
     const answerIds = new Set();
@@ -351,61 +523,52 @@ export function calculateAssessment(input, method) {
     }
     requireThat(
       s.value === null || m.scale.some((x) => x.value === s.value),
-      "Pontuação fora da escala.",
+      `Nota de ${c.code} fora da escala de ${m.scaleMin} a ${m.scaleMax}.`,
     );
     requireThat(
-      typeof s.justification === "string" &&
-        s.justification.length <= 2000 &&
+      (s.justification === undefined || (typeof s.justification === "string" && s.justification.length <= 2000)) &&
         typeof s.evidence === "string" &&
         s.evidence.length <= 4000,
       "Justificativa ou evidência inválida.",
     );
+    requireThat(
+      s.value === null || fillers.some(([f]) => f === s.filledBy),
+      `Informe quem preencheu ${c.code}: analista ou startup.`,
+    );
+    requireThat(
+      s.filledBy === undefined || s.filledBy === null || fillers.some(([f]) => f === s.filledBy),
+      "Origem da resposta inválida.",
+    );
+    requireThat(
+      s.value === null || s.value <= m.evidenceAboveScore || s.evidence.trim().length > 0,
+      `${c.code} (${c.name}): nota acima de ${m.evidenceAboveScore} exige evidência (link ou anotação da entrevista).`,
+    );
   }
-  const pending = m.criteria
-    .filter((c) => {
-      const s = scores.find((s) => s.id === c.id);
-      return (
-        (input.evidenceValidations || []).some(v=>v.criterionId===c.id && v.state==='CONTESTED') || !s || s.value === null || !s.justification.trim() || !s.evidence.trim() || (c.questions || []).some(q=>q.required && !(s.answers || []).some(a=>a.id===q.id && a.text.trim()))
-      );
-    })
-    .map((c) => c.id);
-  const max = m.scale.at(-1).value;
-  const notes = Object.fromEntries(
-    pillars.map(([p]) => {
-      const cs = m.criteria.filter((c) => c.pillar === p);
-      // Optional omissions follow the explicit normalization rule shown in settings.
-      if (cs.some((c) => c.required && pending.includes(c.id)))
-        return [p, null];
-      const available = cs.filter((c) => !pending.includes(c.id));
-      if (!available.length) return [p, null];
-      const simple = m.aggregation[p] === "simple";
-      const denominator = simple
-        ? available.length
-        : available.reduce((sum, c) => sum + c.weight, 0);
-      const numerator = available.reduce(
-        (sum, c) =>
-          sum +
-          scores.find((s) => s.id === c.id).value * (simple ? 1 : c.weight),
-        0,
-      );
-      return [p, (numerator * 100) / (max * denominator)];
-    }),
-  );
   requireThat(
     typeof input.primaryVertical === "string" &&
-      (input.primaryVertical === "" ||
-        verticals.some(([v]) => v === input.primaryVertical)),
+      (input.primaryVertical === "" || verticalIds.includes(input.primaryVertical)),
     "Vertical principal inválida.",
   );
   requireThat(
     Array.isArray(input.secondaryVerticals) &&
-      new Set(input.secondaryVerticals).size ===
-        input.secondaryVerticals.length &&
+      input.secondaryVerticals.length <= 6 &&
+      new Set(input.secondaryVerticals).size === input.secondaryVerticals.length &&
       input.secondaryVerticals.every(
-        (v) =>
-          v !== input.primaryVertical && verticals.some(([id]) => id === v),
+        (v) => v !== input.primaryVertical && verticalIds.includes(v),
       ),
     "Verticais secundárias inválidas.",
+  );
+  requireThat(
+    input.verticalFit === undefined || input.verticalFit === "" || fitIds.includes(input.verticalFit),
+    "Tipo de encaixe inválido.",
+  );
+  requireThat(
+    input.phase === undefined || phases.some(([p]) => p === input.phase),
+    "Fase da avaliação inválida.",
+  );
+  requireThat(
+    input.priority === undefined || input.priority === "" || priorities.includes(input.priority),
+    "Prioridade inválida: use A, B ou C.",
   );
   requireThat(
     typeof input.verticalReason === "string" &&
@@ -423,20 +586,82 @@ export function calculateAssessment(input, method) {
         new Date(date).toISOString().slice(0, 10) === date),
     "Data da entrevista inválida.",
   );
+  return scores;
+}
+
+const contested = (input, id) =>
+  (input.evidenceValidations || []).some((v) => v.criterionId === id && v.state === "CONTESTED");
+const blank = (scores, id) => {
+  const s = scores.find((x) => x.id === id);
+  return !s || s.value === null || s.value === undefined;
+};
+
+/**
+ * Nota preliminar da triagem de mesa (N1): Maturidade e Alinhamento só com os critérios de mesa
+ * preenchidos, e trilha preliminar. Sempre marcada como preliminar; nunca é a nota final.
+ */
+export function calculatePreliminary(input, method) {
+  const m = validateMethod(method);
+  const scores = readInput(input, m);
+  const desk = m.phases.desk;
+  const notes = pillarNotes(scores, m, desk);
+  const deskPending = phaseCriteria(m, "desk").filter((c) => c.required && blank(scores, c.id)).map((c) => c.id);
+  const missingContext = [];
+  if (!input.primaryVertical || !input.verticalReason.trim()) missingContext.push("Enquadramento nas verticais");
+  if (/^V[1-6]$/.test(input.primaryVertical) && !input.verticalFit) missingContext.push("Tipo de encaixe na vertical");
+  const ready = notes.maturity !== null && notes.alignment !== null;
+  return {
+    preliminary: true,
+    complete: deskPending.length === 0 && missingContext.length === 0 && notes.alignment !== null,
+    pending: deskPending,
+    missingContext,
+    notes: { maturity: notes.maturity, alignment: notes.alignment },
+    route: ready ? classify(notes.maturity, notes.alignment, m.thresholds) : null,
+    b1Suggestion: b1FromVertical(input.primaryVertical, input.verticalFit, m),
+  };
+}
+
+// Avaliação completa (N2). Critério em branco sai da conta; os critérios marcados como obrigatórios
+// precisam estar preenchidos para concluir, junto com o enquadramento e a entrevista. Enquanto não
+// conclui, devolve a nota preliminar da mesa em `preliminary` e status "Em avaliação".
+export function calculateAssessment(input, method) {
+  const m = validateMethod(method);
+  const scores = readInput(input, m);
+  const pending = m.criteria
+    .filter((c) => blank(scores, c.id) || contested(input, c.id))
+    .map((c) => c.id);
+  const requiredPending = m.criteria
+    .filter((c) => (c.required && blank(scores, c.id)) || contested(input, c.id))
+    .map((c) => c.id);
+  const notes = pillarNotes(
+    scores,
+    m,
+    m.criteria.filter((c) => !contested(input, c.id)).map((c) => c.id),
+  );
   const missingContext = [];
   if (!input.primaryVertical || !input.verticalReason.trim())
     missingContext.push("Enquadramento nas verticais");
-  if (!date || !input.participants.trim())
+  if (/^V[1-6]$/.test(input.primaryVertical) && !input.verticalFit)
+    missingContext.push("Tipo de encaixe na vertical");
+  if (!input.interviewDate || !input.participants.trim())
     missingContext.push("Data e participantes da entrevista");
   const complete =
-    !pending.some((id) => m.criteria.find((c) => c.id === id).required) &&
+    requiredPending.length === 0 &&
     missingContext.length === 0 &&
     Object.values(notes).every((n) => n !== null);
+  const preliminary = calculatePreliminary(input, m);
   return {
+    model: METHOD_MODEL,
     complete,
     pending,
+    requiredPending,
     missingContext,
     notes,
+    preliminary: {
+      preliminary: true,
+      notes: preliminary.notes,
+      route: preliminary.route,
+    },
     ...(complete
       ? calculatePillars(notes, m)
       : {
@@ -445,9 +670,6 @@ export function calculateAssessment(input, method) {
           contributions: null,
           route: null,
         }),
-    requiredPending: pending.filter(
-      (id) => m.criteria.find((c) => c.id === id).required,
-    ),
   };
 }
 // Formata a nota truncando nas casas configuradas, para não exibir 59,999 como 60 quando o corte usa o
@@ -470,25 +692,21 @@ export function displayScore(value, decimals = 2) {
     maximumFractionDigits: decimals,
   });
 }
-// Ordena pelos desempates declarados na metodologia. Os grupos por versão e trilha são preparados pelo
-// servidor.
+// Ordem de abordagem: agrupa pela trilha e, dentro dela, segue os desempates da metodologia (Prontidão
+// primeiro). Os grupos por versão são preparados pelo servidor.
 export function approachOrder(items, method) {
+  const value = (x, field) =>
+    field === "completedAt"
+      ? Date.parse(x.completed_at)
+      : field === "final"
+        ? x.result.final
+        : x.result.notes[field];
   return [...items].sort((a, b) => {
     if (a.result.status !== b.result.status)
-      return a.result.status.localeCompare(b.result.status);
+      return trackNames.indexOf(a.result.status) - trackNames.indexOf(b.result.status);
     for (const rule of method.order) {
-      const av =
-        rule.field === "completedAt"
-          ? Date.parse(a.completed_at)
-          : rule.field === "final"
-            ? a.result.final
-            : a.result.notes.readiness;
-      const bv =
-        rule.field === "completedAt"
-          ? Date.parse(b.completed_at)
-          : rule.field === "final"
-            ? b.result.final
-            : b.result.notes.readiness;
+      const av = value(a, rule.field),
+        bv = value(b, rule.field);
       if (av !== bv) return (av - bv) * (rule.direction === "asc" ? 1 : -1);
     }
     return a.id.localeCompare(b.id);

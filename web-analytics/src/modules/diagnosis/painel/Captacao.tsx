@@ -113,7 +113,7 @@ export function PorTrilha({ c }: { c: ContextoDiag }) {
     : ordem === 'diag' ? nn(y.p?.percentual) - nn(x.p?.percentual) : nn(y.p?.lead_score) - nn(x.p?.lead_score) || Date.parse(y.d.atualizado_em) - Date.parse(x.d.atualizado_em);
   const grupos: Array<[string, string, string]> = [
     ...TRILHAS.map((t) => [t, TR_REGRA[t], TR_C[t]] as [string, string, string]),
-    ['sem', 'Pontuação do servidor indisponível para estes diagnósticos', '#6B7A90'],
+    ['sem', 'Sem trilha: definida só na triagem de mesa (N1)', '#6B7A90'],
   ];
   const linha = (l: Linha) => {
     const p = l.p, b = p?.score_breakdown;

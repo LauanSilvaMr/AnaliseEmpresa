@@ -6,13 +6,14 @@ import { diffMethod, prepareMethod } from '../frontend/src/admin/methodology-mod
 test('manual proposal validates against the official model without mutating the reference', () => {
   const proposal = structuredClone(defaultMethod);
   proposal.thresholds.maturity = 70;
-  proposal.aggregation.readiness = 'simple';
-  proposal.criteria[0].required = false;
+  proposal.evidenceAboveScore = 4;
+  proposal.criteria[0].required = !defaultMethod.criteria[0].required;
   const config = prepareMethod(proposal);
   assert.deepEqual(validateMethod(config), config);
   assert.equal(defaultMethod.thresholds.maturity, 60);
-  assert.equal(defaultMethod.criteria[0].required, true);
-  assert.deepEqual(diffMethod(defaultMethod, config).map(change => change.after), ['70', 'Média simples', 'Opcional']);
+  assert.equal(defaultMethod.evidenceAboveScore, 3);
+  assert.deepEqual(diffMethod(defaultMethod, config).map(change => change.after),
+    ['70', '4', defaultMethod.criteria[0].required ? 'Opcional' : 'Obrigatório']);
 });
 
 test('changing the cutoff affects the route while preserving the weighted score for the same pillars', () => {
@@ -26,7 +27,7 @@ test('changing the cutoff affects the route while preserving the weighted score 
   assert.equal(baseline.final, scenario.final);
 });
 
-test('cutoff boundaries and institutional weighting are enforced on edit', () => {
+test('cutoff boundaries and editable pillar weights (sum 100) are enforced on edit', () => {
   const proposal = structuredClone(defaultMethod);
   for (const cutoff of [NaN, -1, 101]) {
     proposal.thresholds.maturity = cutoff;
@@ -36,14 +37,18 @@ test('cutoff boundaries and institutional weighting are enforced on edit', () =>
   proposal.thresholds.alignment = 100;
   assert.deepEqual(prepareMethod(proposal).thresholds, { maturity: 0, alignment: 100 });
   proposal.weights = { maturity: 30, alignment: 40, readiness: 30 };
-  assert.throws(() => prepareMethod(proposal), /Pesos institucionais/);
+  assert.deepEqual(prepareMethod(proposal).weights, proposal.weights);
+  proposal.weights = { maturity: 30, alignment: 40, readiness: 40 };
+  assert.throws(() => prepareMethod(proposal), /somar 100/);
 });
 
 test('the diff tracks additions and removals even when the criterion weight is unchanged', () => {
   const proposal = structuredClone(defaultMethod);
   const before = proposal.criteria[0];
   proposal.criteria[0] = { ...before, id: 'validation', name: 'Validação técnica' };
-  const changes = diffMethod(defaultMethod, prepareMethod(proposal));
+  // A fase do critério acompanha a troca de identificador (como faz o editor).
+  for (const phase of Object.keys(proposal.phases)) proposal.phases[phase] = proposal.phases[phase].map(id => id === before.id ? 'validation' : id);
+  const changes = diffMethod(defaultMethod, prepareMethod(proposal)).filter(change => !/^Triagem de mesa/.test(change.field));
   assert.equal(changes.length, 2);
   assert.deepEqual(changes[0], { field: 'Remoção de critério', before: before.name, after: 'Removido' });
   assert.match(changes[1].after, /Validação técnica/);
