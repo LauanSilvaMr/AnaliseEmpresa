@@ -172,8 +172,8 @@ export type ModalAberto =
 export interface Usuario {
   id: string;
   nome: string;
-  /** 'sa' Superadmin; 'leitor' para quem só consulta (ou enquanto a sessão é verificada). */
-  papel: 'sa' | 'leitor';
+  /** 'sa' Superadmin; 'analista' opera a Central; 'leitor' só consulta (ou enquanto a sessão é verificada). */
+  papel: 'sa' | 'analista' | 'leitor';
 }
 
 export type Ordem = 'atencao' | 'tempo' | 'etapa' | 'nome';

@@ -11,15 +11,21 @@ export const roles = Object.freeze({
   COLABORADOR: "USUARIO",
 });
 /**
- * Perfis que ainda podem ser concedidos: somente o Superadmin. ADMIN_DELEGADO, ANALISTA, GESTOR_STARTUP e
- * COLABORADOR continuam abaixo apenas para ler concessões históricas; nenhuma rota cria esses perfis.
+ * Perfis que podem ser concedidos na Gestão de Pessoas: Superadmin (acesso total) e Analista (opera a
+ * Central de Análises, triagem, cadastro e liberação de empresas; sem Gestão de Pessoas, Análise de
+ * Acessos, aprovação/publicação de notas nem edição da metodologia). ADMIN_DELEGADO, GESTOR_STARTUP e
+ * COLABORADOR continuam abaixo apenas para ler concessões históricas.
  */
-export const GRANTABLE_ROLES = Object.freeze(["SUPERADMIN"]);
+export const GRANTABLE_ROLES = Object.freeze(["SUPERADMIN", "ANALISTA"]);
 export const roleActions = Object.freeze({
   SUPERADMIN: Object.keys(permissions),
   ADMIN_DELEGADO: [],
+  // Analista operacional: nenhuma permissão crítica (aprovar/publicar nota, decidir captação, metodologia).
   ANALISTA: [
     "startup.read",
+    "startup.create",
+    "startup.analysis.create",
+    "startup.profile.write",
     "captacao.read",
     "captacao.triage",
     "evaluation.reopen",
@@ -30,6 +36,8 @@ export const roleActions = Object.freeze({
     "evaluation.comment",
     "evaluation.disec.edit",
     "evaluation.submit_review",
+    "evaluation.review",
+    "evaluation.create",
     "criteria.read",
     "methodology.read",
     "registry.lookup",
@@ -37,8 +45,10 @@ export const roleActions = Object.freeze({
     "reports.read",
     "document.read",
     "document.request",
+    "document.review",
     "workflow.read",
     "workflow.manage",
+    "questionnaire.read",
   ],
   GESTOR_STARTUP: Object.keys(permissions).filter((a) =>
     a.startsWith("enterprise."),

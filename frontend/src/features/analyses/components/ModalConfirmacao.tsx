@@ -12,13 +12,14 @@ import { AnRow, Chips, Grp, Modal } from './Comum';
 import { Painel, useDisecLeitura } from './Painel';
 
 export function ModalConfirmacao({ l }: { l: LinhaFila }): ReactElement {
-  const { pessoas, ocupado } = useCentral();
+  const { pessoas, ocupado, usuario } = useCentral();
   const f = l.fluxo;
   const leitura = useDisecLeitura(l.id);
   const [ciente, setCiente] = useState(false);
   const [motivo, setMotivo] = useState('');
   const [senha, setSenha] = useState('');
-  const admin = f.analysts.some((id) => ehAdmin(pessoas, id));
+  // Aprovar ou não publicar exige o Superadmin (evaluation.approve): o Analista só consulta esta etapa.
+  const admin = usuario.papel === 'sa' && f.analysts.some((id) => ehAdmin(pessoas, id));
   const fin = f.data.n2?.nota ?? l.e.nota ?? null;
   const rb = f.data.revisao?.blocos ?? {};
   const nAj = [0, 1, 2, 3, 4, 5, 6].filter((i) => rb[i]?.st === 'aj').length;

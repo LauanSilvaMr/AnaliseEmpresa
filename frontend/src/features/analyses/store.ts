@@ -96,11 +96,14 @@ export const abrirModal = (m: ModalAberto) => definir({ modal: m, popover: null 
 export const fecharModal = () => definir({ modal: null });
 export const fecharPopover = () => definir({ popover: null });
 
-export const podeOperar = (u = estado.usuario): boolean => u.papel === 'sa';
+/** Superadmin e Analista operam a Central; o leitor só consulta. */
+export const podeOperar = (u = estado.usuario): boolean => u.papel === 'sa' || u.papel === 'analista';
+/** Escolher os analistas de uma startup exige role.grant: só o Superadmin. */
+export const podeAtribuir = (u = estado.usuario): boolean => u.papel === 'sa';
 
 /** Abre o popover de analistas junto ao botão (o mesmo botão fecha). */
 export function alternarPopover(id: string, botao: Element): void {
-  if (!podeOperar()) return;
+  if (!podeAtribuir()) return;
   if (estado.popover?.id === id) return fecharPopover();
   const r = botao.getBoundingClientRect();
   definir({ popover: { id, ancora: { left: r.left, top: r.top, bottom: r.bottom } } });
@@ -457,8 +460,8 @@ const api: AnalisesApi = {
     return estado.empresas;
   },
   definirSessao: (o) => {
-    // Só existe o perfil Superadmin; live.js informa 'sa' para ele e outro papel para quem só consulta.
-    definir({ usuario: { id: o.id, nome: o.nome || o.id, papel: o.papel === 'sa' ? 'sa' : 'leitor' } });
+    // live.js informa 'sa' (Superadmin), 'analista' (perfil Analista) ou outro papel para quem só consulta.
+    definir({ usuario: { id: o.id, nome: o.nome || o.id, papel: o.papel === 'sa' ? 'sa' : o.papel === 'analista' ? 'analista' : 'leitor' } });
     avisarPermissaoCadastro();
   },
   atualizar: () => definir({}),

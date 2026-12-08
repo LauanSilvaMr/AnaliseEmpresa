@@ -279,15 +279,25 @@ test('adicionar pessoa cria somente Superadmin, com as permissões de quem convi
 });
 test('os perfis antigos não podem mais ser concedidos nem convidados',()=>{
  const {api}=bridge();
- for(const role of ['ANALISTA','ADMIN_DELEGADO','GESTOR_STARTUP','COLABORADOR']){
-  assert.throws(()=>api.identityPayload({...identityInput,role},{assignments:[parent]},identityNow,'invite'),/Superadmin/);
-  assert.throws(()=>api.identityPayload({...identityInput,role,userId:'user-1'},{assignments:[parent]},identityNow,'grant'),/Superadmin/);
+ for(const role of ['ADMIN_DELEGADO','GESTOR_STARTUP','COLABORADOR']){
+  assert.throws(()=>api.identityPayload({...identityInput,role},{assignments:[parent]},identityNow,'invite'),/Superadmin e Analista/);
+  assert.throws(()=>api.identityPayload({...identityInput,role,userId:'user-1'},{assignments:[parent]},identityNow,'grant'),/Superadmin e Analista/);
  }
  assert.throws(()=>api.identityPayload({...identityInput,expiresAt:'2028-01-01T00:00:00Z'},{assignments:[parent]},identityNow,'invite'));
  assert.throws(()=>api.identityPayload(identityInput,{assignments:[]},identityNow,'invite'));
  assert.throws(()=>api.identityPayload(identityInput,{assignments:[{...parent,role:'ADMIN_DELEGADO'}]},identityNow,'invite'));
 });
-test('conceder acesso a uma conta existente também é só Superadmin',()=>{
+test('Analista é concedido com o conjunto fixo do perfil, dentro das permissões do Superadmin que concede',async()=>{
+ const {api}=bridge();
+ const {roleActions}=await import('../shared/permissions.mjs');
+ const body=api.identityPayload({...identityInput,role:'ANALISTA',userId:'user-1'},{assignments:[{...parent,actions:[...parent.actions,...roleActions.ANALISTA]}]},identityNow,'grant');
+ assert.equal(body.role,'ANALISTA');
+ assert.equal(body.context,'INTERNAL');
+ assert.equal(body.startupId,null);
+ assert.deepEqual([...body.actions].sort(),[...roleActions.ANALISTA].sort());
+ assert.ok(!body.actions.includes('superadmin.manage')&&!body.actions.includes('evaluation.publish')&&!body.actions.includes('role.grant'));
+});
+test('conceder acesso a uma conta existente sem perfil informado concede Superadmin',()=>{
  const {api}=bridge();
  const body=api.identityPayload({...identityInput,userId:'user-1'},{assignments:[parent]},identityNow,'grant');
  assert.equal(body.userId,'user-1');

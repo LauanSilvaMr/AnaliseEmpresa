@@ -2,7 +2,7 @@
 import type { ReactElement } from 'react';
 import { duracaoMin, formatarDuracao } from '../../../../../shared/analysis-flow.mjs';
 import { carimbo, composicao, fm1 } from '../lib';
-import { abrirModal, fecharModal, useCentral } from '../store';
+import { abrirModal, fecharModal, podeOperar, useCentral } from '../store';
 import type { LinhaFila } from '../types';
 import { Chips, Grp, LinhaDoTempo, Modal } from './Comum';
 import { useDisecLeitura } from './Painel';
@@ -69,7 +69,7 @@ export function ModalRegistro({ l }: { l: LinhaFila }): ReactElement {
         <button type="button" className="btn" onClick={fecharModal}>
           Fechar
         </button>
-        {usuario.papel === 'sa' && (
+        {podeOperar(usuario) && (
           <button type="button" className="btn dk" onClick={() => abrirModal({ tipo: 'revisao', id: l.id })}>
             Iniciar revisão →
           </button>

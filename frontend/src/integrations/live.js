@@ -848,9 +848,11 @@ function applyRanking(companies,rows){
  if(typeof switchTab==='function')switchTab(state.tab);
 }
 
-// Único perfil concedível (shared/permissions.mjs GRANTABLE_ROLES). Os nomes antigos servem só para exibir o histórico.
-const identityRoles={SUPERADMIN:'Superadmin'};
-const identityRoleNames={ANALISTA:'Analista Geral',ADMIN_DELEGADO:'Administrador',GESTOR_STARTUP:'Usuário Empresa/Startup',COLABORADOR:'Usuário Empresa/Startup'};
+// Perfis concedíveis (shared/permissions.mjs GRANTABLE_ROLES). Os nomes antigos servem só para exibir o histórico.
+const identityRoles={SUPERADMIN:'Superadmin',ANALISTA:'Analista'};
+// Mesmo conjunto de shared/permissions.mjs roleActions.ANALISTA; o servidor impõe o dele de qualquer forma.
+const identityAnalystActions=['startup.read','startup.create','startup.analysis.create','startup.profile.write','captacao.read','captacao.triage','evaluation.reopen','evaluation.read','evaluation.triage','evaluation.edit','evaluation.flag','evaluation.comment','evaluation.disec.edit','evaluation.submit_review','evaluation.review','evaluation.create','criteria.read','methodology.read','registry.lookup','ranking.read','reports.read','document.read','document.request','document.review','workflow.read','workflow.manage','questionnaire.read'];
+const identityRoleNames={ANALISTA:'Analista',ADMIN_DELEGADO:'Administrador',GESTOR_STARTUP:'Usuário Empresa/Startup',COLABORADOR:'Usuário Empresa/Startup'};
 const identityUuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const identityEnd=v=>v==='infinity'?Infinity:Date.parse(v);
 let identityCompanies=[],identityInvitations=[],identityInvitationAccess=false,peopleInitialized=false;
@@ -878,14 +880,14 @@ async function loadAccounts(){
  return {items};
 }
 function identityPayload(input,snapshot,now=Date.now(),mode='invite'){
- // Só existe o perfil Superadmin: escopo global interno e as mesmas capacidades do Superadmin que concede.
- const role='SUPERADMIN',context='INTERNAL',startupId=null;
- if(input.role&&input.role!==role)throw Error('Somente o perfil Superadmin pode ser concedido.');
+ // Superadmin: as mesmas capacidades de quem concede. Analista: conjunto fixo do perfil. Ambos com escopo global interno.
+ const role=input.role||'SUPERADMIN',context='INTERNAL',startupId=null;
+ if(!Object.hasOwn(identityRoles,role))throw Error('Somente os perfis Superadmin e Analista podem ser concedidos.');
  const expiry=Date.parse(input.expiresAt);
  if(!Number.isFinite(expiry)||expiry<=now)throw Error('Informe uma validade futura para o acesso.');
  const parent=list(snapshot?.assignments).find(a=>a.id&&a.role==='SUPERADMIN'&&a.context==='INTERNAL'&&!a.startupId&&!a.revokedAt&&identityEnd(a.expiresAt)>=expiry);
- if(!parent)throw Error('Somente um Superadmin com acesso vigente até essa data pode conceder o perfil Superadmin.');
- const actions=[...list(parent.actions)];
+ if(!parent)throw Error('Somente um Superadmin com acesso vigente até essa data pode conceder o perfil '+identityRoles[role]+'.');
+ const actions=role==='ANALISTA'?identityAnalystActions.filter(a=>list(parent.actions).includes(a)):[...list(parent.actions)];
  const payload={role,actions,context,startupId,parentId:parent.id,expiresAt:new Date(expiry).toISOString()};
  if(mode==='grant'){
   if(!input.userId||input.userId==='lsnADMIN')throw Error('Selecione uma conta administrável.');
@@ -947,16 +949,16 @@ function identityForm(person){
  if(person?.id==='lsnADMIN'){toast('A conta original do Superadmin é protegida.');return;}
  const draft=invite&&typeof data==='function'?data():{};
  const team=typeof TEAMS!=='undefined'?TEAMS.find(t=>t.name===draft.equipe&&t.active):null;
- // O sistema tem um único perfil: Superadmin (acesso total, escopo global interno).
- const info='<p style="color:#4a625d;margin:0">O único perfil do sistema é o <strong>Superadmin</strong>: acesso total à equipe interna, com as mesmas permissões de quem concede. '+(invite?'A conta exige aprovação administrativa após a verificação. MFA por aplicativo e inatividade não são configurados por este formulário.':'Esta operação acrescenta o perfil Superadmin; não revoga as concessões anteriores.')+'</p>';
+ // Perfis: Superadmin (acesso total) e Analista (opera a Central, triagem, cadastro e liberação de empresas).
+ const info='<p style="color:#4a625d;margin:0"><strong>Superadmin</strong>: acesso total, com as mesmas permissões de quem concede. <strong>Analista</strong>: opera a Central de Análises (Dados, N1, Agenda, N2, revisão), triagem, cadastro e liberação de empresas; não acessa Gestão de Pessoas nem Análise de Acessos e não aprova nem publica notas.'+(invite?' A conta exige aprovação administrativa após a verificação.':'')+'</p>';
  const html=info+(invite?identityField('Nome completo',identityInput('fullName',draft.nome||''))+identityField('E-mail',identityInput('login',draft.email||'','email')):'<p>Conta: <strong>'+esc(person.name)+'</strong></p>')+
- identityField('Perfil',identitySelect('role',identityOption('SUPERADMIN','Superadmin',true)))+
+ identityField('Perfil',identitySelect('role',identityOption('ANALISTA','Analista',true)+identityOption('SUPERADMIN','Superadmin')))+
  identityField('Validade do acesso',identityInput('expiresAt',draft.fim||'','date'))+
  (invite?identityField('Equipe',identitySelect('teamId',identityOption('','Sem equipe')+list(typeof TEAMS!=='undefined'?TEAMS:[]).filter(t=>t.active).map(t=>identityOption(t.id,t.name,t.id===team?.id)).join('')))+
  identityField('Validade do link de ativação',identitySelect('invitationHours',[[24,'24 horas'],[48,'48 horas'],[72,'3 dias'],[168,'7 dias'],[336,'14 dias']].map(([h,l])=>identityOption(h,l,h===24)).join('')))+
  identityField('Justificativa administrativa',identityInput('reason',draft.motivo||''))+
  '<details><summary>Palavra-chave adicional (opcional)</summary>'+identityField('Palavra-chave',identityInput('phrase','','password',false))+identityField('Confirmação',identityInput('confirmation','','password',false))+'</details>':'')+identityPassword();
- identityDialog(invite?'Adicionar pessoa':'Conceder perfil Superadmin',html,async values=>{
+ identityDialog(invite?'Adicionar pessoa':'Conceder perfil',html,async values=>{
   const args=Object.fromEntries(values.entries());
   args.expiresAt=args.expiresAt?args.expiresAt+'T23:59:59-03:00':'';
   args.userId=person?.id;
@@ -964,7 +966,8 @@ function identityForm(person){
   await identityReauth(args.password);
   const result=await request(invite?'/api/identity/invitations':'/api/identity/grants',{method:'POST',body});
   if(invite&&result.queued!==true)throw Error('O servidor não confirmou o enfileiramento.');
-  toast(invite?'Pessoa adicionada como Superadmin. O link de ativação foi enfileirado; a entrega depende do serviço de e-mail.':'Perfil Superadmin concedido no servidor.');
+  const nome=identityRoles[body.role];
+  toast(invite?'Pessoa adicionada como '+nome+'. O link de ativação foi enfileirado; a entrega depende do serviço de e-mail.':'Perfil '+nome+' concedido no servidor.');
  },invite?'Adicionar pessoa':'Conceder acesso');
 }
 function grantManager(person){
@@ -973,7 +976,7 @@ function grantManager(person){
  const rows=list(person.assignments);
  const html='<p>Conta: <strong>'+esc(person.name)+'</strong>. Atribuições registradas, inclusive históricas. O servidor determina a efetividade.</p>'+
  rows.map(a=>'<div style="border:1px solid #e1eae6;border-radius:8px;padding:9px"><strong>'+esc(a.role)+'</strong> · '+esc(a.context)+'<p style="margin:6px 0;overflow-wrap:anywhere">'+esc(list(a.actions).join(', '))+'</p><small>'+esc(a.revokedAt?'Revogada':identityEnd(a.expiresAt)<=Date.now()?'Expirada':'Registrada')+' · '+esc(a.expiresAt||'Sem prazo')+'</small></div>').join('')+
- identityField('Operação',identitySelect('operation',identityOption('grant','Conceder perfil Superadmin')+rows.filter(a=>!a.revokedAt&&a.role!=='SUPERADMIN').map(a=>identityOption(a.id,'Revogar '+a.role+' · '+a.id)).join('')))+identityPassword();
+ identityField('Operação',identitySelect('operation',identityOption('grant','Conceder perfil (Analista ou Superadmin)')+rows.filter(a=>!a.revokedAt&&a.role!=='SUPERADMIN').map(a=>identityOption(a.id,'Revogar '+a.role+' · '+a.id)).join('')))+identityPassword();
  identityDialog('Gerenciar permissões reais',html,async values=>{
   const op=values.get('operation');
   if(op==='grant'){setTimeout(()=>identityForm(person),100);return false;}

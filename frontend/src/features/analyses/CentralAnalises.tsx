@@ -20,7 +20,7 @@ import { ModalRevisao } from './components/ModalRevisao';
 import { Panorama } from './components/Panorama';
 import { useDatasPanorama } from './host';
 import { FILTROS_PADRAO, linha, resumir } from './lib';
-import { fecharPopover, useCentral } from './store';
+import { fecharPopover, podeOperar, useCentral } from './store';
 import type { Filtros, LinhaFila, ModalAberto } from './types';
 
 /** Relógio da fila: avança a cada 30 s para o tempo nas etapas e a liberação da N2 correrem sozinhos. */
@@ -127,7 +127,7 @@ export function CentralAnalises(): ReactElement {
   };
 
   const pendente = s.usuario.id === 'pendente';
-  const selo = pendente ? 'Verificando sessão…' : s.previa ? 'Prévia local · sem servidor' : s.usuario.papel === 'sa' ? 'Superadmin · nível 1' : 'Consulta';
+  const selo = pendente ? 'Verificando sessão…' : s.previa ? 'Prévia local · sem servidor' : s.usuario.papel === 'sa' ? 'Superadmin · nível 1' : s.usuario.papel === 'analista' ? 'Analista' : 'Consulta';
 
   return (
     <div className="wrap" onMouseMove={mover} onMouseDownCapture={baixar} onKeyDownCapture={tecla} onWheel={(ev) => s.popover && !(ev.target as Element).closest('.anpop') && fecharPopover()}>
@@ -162,10 +162,10 @@ export function CentralAnalises(): ReactElement {
 
       <Indicadores r={r} />
 
-      <Fila todas={todas} filtros={filtros} mudar={mudar} pessoas={s.pessoas} carregado={s.carregado} agora={agora} ocupado={s.ocupado} somenteLeitura={s.usuario.papel !== 'sa'} />
+      <Fila todas={todas} filtros={filtros} mudar={mudar} pessoas={s.pessoas} carregado={s.carregado} agora={agora} ocupado={s.ocupado} somenteLeitura={!podeOperar(s.usuario)} />
 
       <section id="an" className="pilha" aria-label="Agenda e panorama analítico" hidden={!mostrarPanorama}>
-        <Agenda todas={todas} agora={agora} ocupado={s.ocupado} somenteLeitura={s.usuario.papel !== 'sa'} />
+        <Agenda todas={todas} agora={agora} ocupado={s.ocupado} somenteLeitura={!podeOperar(s.usuario)} />
         {/* live.js oculta este contêiner quando a carga real falha; o React não controla o atributo hidden dele. */}
         <div id="adtis-analysis-panorama" className="pilha">
           <Panorama todas={todas} r={r} datas={datas} agora={agora} />

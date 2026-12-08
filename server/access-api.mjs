@@ -12,7 +12,7 @@ import {
   activationPhraseVerifier,
 } from "./delivery-secrets.mjs";
 import { insist } from "./domain.mjs";
-import { GRANTABLE_ROLES } from "../shared/permissions.mjs";
+import { GRANTABLE_ROLES, roleActions } from "../shared/permissions.mjs";
 import { normalizeRegistrationEmail } from "../shared/institutional-identity.mjs";
 const permissionCatalog = JSON.parse(
   readFileSync(new URL("../shared/permissions.json", import.meta.url), "utf8"),
@@ -83,13 +83,13 @@ export async function issueInvitation(actor, b, requestId) {
       ? b.fullName.trim()
       : normalizedLogin;
 
-  // Único perfil do sistema: Superadmin (GRANTABLE_ROLES). Os demais perfis só existem no histórico.
+  // Perfis da equipe interna: Superadmin e Analista (GRANTABLE_ROLES). Os demais só existem no histórico.
   const role = typeof b.role === "string" && b.role.trim() ? b.role.trim() : "SUPERADMIN";
   insist(
     GRANTABLE_ROLES.includes(role),
     422,
     "INVALID_ROLE",
-    "Somente o perfil Superadmin pode ser concedido.",
+    "Somente os perfis Superadmin e Analista podem ser concedidos.",
   );
   const expectedContext = "INTERNAL";
   const context =
@@ -234,14 +234,16 @@ export async function issueInvitation(actor, b, requestId) {
           return expScore(b.expiresAt) - expScore(a.expiresAt);
         });
 
-      // A concessão parental é sempre o Superadmin global de quem convida; o convidado recebe as mesmas capacidades.
+      // A concessão parental é sempre o Superadmin global de quem convida. O Superadmin convidado recebe as
+      // mesmas capacidades; o Analista recebe o conjunto fixo do perfil (dentro do que o pai possui).
       const eligibleParents = grants.filter(
         (g) => g.role === "SUPERADMIN" && g.context === "INTERNAL" && !g.startupId,
       );
       const resolvedParent = explicitParentId
         ? eligibleParents.find((g) => String(g.id).toLowerCase() === explicitParentId)
         : eligibleParents[0];
-      actions = Array.isArray(resolvedParent?.actions) ? [...resolvedParent.actions] : [];
+      const parentActions = Array.isArray(resolvedParent?.actions) ? [...resolvedParent.actions] : [];
+      actions = role === "ANALISTA" ? roleActions.ANALISTA.filter((a) => parentActions.includes(a)) : parentActions;
 
       insist(
         resolvedParent?.id,

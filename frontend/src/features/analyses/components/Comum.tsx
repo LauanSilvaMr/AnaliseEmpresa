@@ -1,7 +1,7 @@
 /** Peças compartilhadas das janelas da Central: modal, analistas, popover, grupos e linha do tempo. */
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
 import { ehAdmin, iniciais, linhaDoTempo, nomeAnalista, papelRotulo, type TipoAlerta } from '../lib';
-import { alternarPopover, definirAnalistas, fecharPopover, useCentral, type Popover } from '../store';
+import { alternarPopover, definirAnalistas, fecharPopover, podeAtribuir, useCentral, type Popover } from '../store';
 import type { Analista, LinhaFila, RegistroFluxo } from '../types';
 
 /** Variável CSS --c (cor do tema de cada etapa). */
@@ -107,7 +107,7 @@ export function Insights({ itens }: { itens: ReadonlyArray<readonly [TipoAlerta,
 export function AnBtn({ l }: { l: LinhaFila }): ReactElement {
   const { pessoas, usuario } = useCentral();
   const a = l.fluxo.analysts;
-  const leitura = usuario.papel !== 'sa';
+  const leitura = !podeAtribuir(usuario);
   if (!a.length) {
     if (leitura) {
       return <span className="rsn-vazio">Sem analista</span>;
@@ -165,7 +165,7 @@ export function AnBtn({ l }: { l: LinhaFila }): ReactElement {
 export function AnLnk({ l }: { l: LinhaFila }): ReactElement {
   const { pessoas, usuario } = useCentral();
   const a = l.fluxo.analysts;
-  if (usuario.papel !== 'sa') {
+  if (!podeAtribuir(usuario)) {
     return (
       <span className={`anl ${a.length ? '' : 'none'}`}>
         {a.length ? nomeAnalista(pessoas, a[0]) + (a.length > 1 ? ` +${a.length - 1}` : '') : 'sem analista'}

@@ -6,8 +6,17 @@ const viewerActions=Object.freeze([
  'startup.read','document.read','workflow.read','evaluation.read','ranking.read',
  'reports.read','methodology.read','criteria.read','captacao.read','questionnaire.read'
 ]);
+// Analista operacional (mesmo conjunto de shared/permissions.mjs roleActions.ANALISTA): opera a Central,
+// triagem, cadastro e liberação de empresas; sem Gestão de Pessoas e Análise de Acessos.
+const analystActions=Object.freeze([
+ 'startup.read','startup.create','startup.analysis.create','startup.profile.write','captacao.read','captacao.triage',
+ 'evaluation.reopen','evaluation.read','evaluation.triage','evaluation.edit','evaluation.flag','evaluation.comment',
+ 'evaluation.disec.edit','evaluation.submit_review','evaluation.review','evaluation.create','criteria.read',
+ 'methodology.read','registry.lookup','ranking.read','reports.read','document.read','document.request',
+ 'document.review','workflow.read','workflow.manage','questionnaire.read'
+]);
 export const ACCESS_PROFILES=Object.freeze({
- ANALISTA:Object.freeze({title:'Analista',dashboards:viewerDashboards,actions:viewerActions}),
+ ANALISTA:Object.freeze({title:'Analista',dashboards:viewerDashboards,actions:analystActions}),
  ADMIN_DELEGADO:Object.freeze({title:'Administrador',dashboards:viewerDashboards,actions:viewerActions})
 });
 export function profileAllowsDashboard(session,id){

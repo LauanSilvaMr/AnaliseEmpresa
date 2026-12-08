@@ -22,7 +22,7 @@ import {
   version,
 } from "./repository.mjs";
 import { insist, DomainError } from "./domain.mjs";
-import { GRANTABLE_ROLES } from "../shared/permissions.mjs";
+import { GRANTABLE_ROLES, roleActions } from "../shared/permissions.mjs";
 import {
   validateAnswers,
 } from "../shared/questionnaire.mjs";
@@ -212,16 +212,18 @@ export async function handleV2({
           GRANTABLE_ROLES.includes(b.role),
           422,
           "INVALID_ROLE",
-          "Somente o perfil Superadmin pode ser concedido.",
+          "Somente os perfis Superadmin e Analista podem ser concedidos.",
         );
+        // Analista: escopo global interno e conjunto fixo de permissões (o navegador não escolhe).
+        const analista = b.role === "ANALISTA";
         const r = await c.query(
           "SELECT identity.grant_role($1,$2,$3,$4,$5,$6,$7,$8) id",
           [
             b.userId,
             b.role,
-            b.actions,
-            b.context,
-            b.startupId || null,
+            analista ? [...roleActions.ANALISTA] : b.actions,
+            analista ? "INTERNAL" : b.context,
+            analista ? null : b.startupId || null,
             b.parentId || null,
             b.expiresAt,
             requestId,
