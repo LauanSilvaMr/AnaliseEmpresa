@@ -26,6 +26,8 @@ export interface ContextoDiag {
   pontuados: Map<string, LeadPontuado>;
   /** Estado real da oportunidade de cada diagnóstico (chave instância:pessoa). */
   estados: Map<string, string>;
+  /** Os estados das oportunidades já foram consultados ao menos uma vez. */
+  estadosProntos: boolean;
   /** Diagnóstico + pontuação + oportunidade, já combinados. */
   linhas: import('./dadosCaptacao').Linha[];
   alertas: AlertaFilho[];

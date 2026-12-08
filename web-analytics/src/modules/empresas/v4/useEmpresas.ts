@@ -4,7 +4,9 @@
  *    protocolo e grava justificativa e retrato numa transação; Idempotency-Key evita duplicar);
  *  - confirmarDisec: lê a avaliação atual (GET /api/disec/analyses/{analysisId}) e aprova
  *    (POST /api/disec/evaluations/{id}/approve) — o servidor exige outra pessoa e a revisão atual;
- *  - lerAnalise / lerFormulario: cadastro completo, N1 (preTriage) e o diagnóstico de origem.
+ *  - lerAnalise / lerFormulario: cadastro completo, N1 (preTriage) e o diagnóstico de origem;
+ *  - consultarCnpj: dados públicos do CNPJ (POST /api/registry/cnpj), só para conferência;
+ *  - registrarCnpj: grava o CNPJ obtido com a empresa (POST /api/startups/{id}/identity).
  */
 import { useCallback } from 'react';
 import { lerJson } from '../../diagnosis/painel/formato';
@@ -14,6 +16,8 @@ type Api = (path: string, init?: RequestInit) => Promise<Response>;
 export type Resultado<T> = { ok: true; dados: T } | { ok: false; erro: string };
 
 type ErroApi = { detail?: string; message?: string } | null;
+/** Retrato público do CNPJ devolvido pela consulta cadastral. */
+export interface DadosCnpj { legalName?: string; tradeName?: string; status?: string; cnae?: string; cnaeDescription?: string; city?: string; state?: string; foundationDate?: string; companySize?: string; source?: string }
 type ItemAvaliacao = { id: string; revision: number; completed_at?: string | null; approved_at?: string | null };
 
 const falha = (d: ErroApi, r: Response, padrao: string) => d?.detail || d?.message || `${padrao} (${r.status}).`;
@@ -69,5 +73,31 @@ export function useEmpresas(api: Api) {
     return { det: f.ok ? await lerJson(f) : null, evid };
   }, [api]);
 
-  return { registrarProtocolo, confirmarDisec, lerAnalise, lerFormulario };
+  const consultarCnpj = useCallback(async (cnpj: string): Promise<Resultado<DadosCnpj>> => {
+    try {
+      const r = await api('/api/registry/cnpj', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ document: cnpj }) });
+      const d = await lerJson<ErroApi & { registry?: DadosCnpj }>(r);
+      if (!r.ok || !d?.registry) return { ok: false, erro: falha(d, r, 'Não foi possível consultar o CNPJ') };
+      return { ok: true, dados: d.registry };
+    } catch (e) {
+      if (abortado(e)) throw e;
+      return { ok: false, erro: 'Erro de rede na consulta do CNPJ.' };
+    }
+  }, [api]);
+
+  const registrarCnpj = useCallback(async (empresaId: string, cnpj: string, chave: string): Promise<Resultado<true>> => {
+    try {
+      const r = await api(`/api/startups/${encodeURIComponent(empresaId)}/identity`, {
+        method: 'POST', headers: { 'Idempotency-Key': chave, 'Content-Type': 'application/json' }, body: JSON.stringify({ documentType: 'CNPJ', document: cnpj }),
+      });
+      const d = await lerJson<ErroApi>(r);
+      if (!r.ok) return { ok: false, erro: falha(d, r, 'Não foi possível registrar o CNPJ') };
+      return { ok: true, dados: true };
+    } catch (e) {
+      if (abortado(e)) throw e;
+      return { ok: false, erro: 'Erro de rede. Recarregue a empresa antes de tentar de novo.' };
+    }
+  }, [api]);
+
+  return { registrarProtocolo, confirmarDisec, lerAnalise, lerFormulario, consultarCnpj, registrarCnpj };
 }

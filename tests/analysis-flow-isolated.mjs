@@ -38,6 +38,8 @@ try {
  // Startup cadastrada com CNPJ (cadastro manual): o documento já está registrado.
  const doc=cnpj();
  await root.query("INSERT INTO adtis.startup_legal_identity(startup_id,document_type,document_value,created_by) VALUES($1,'CNPJ',$2,'lsnADMIN')",[sid,doc]);
+ // Liberada para a triagem no Dash Empresas: só assim a empresa entra na Central de Análises.
+ await root.query("INSERT INTO adtis.startup_stage_entry(startup_id,analysis_reference,stage,protocol,reason,created_by) VALUES($1,$2,'TRIAGEM','ADTIS-TRI-2026-900001','Liberação sintética para o fluxo da Central.','lsnADMIN')",[sid,aid]);
  await root.query("INSERT INTO adtis.disec_method(version,config,reason,created_by) VALUES(900002,$1,'Metodologia sintética do fluxo','lsnADMIN') ON CONFLICT DO NOTHING",[defaultMethod]);
  const gestor='flow_gs_'+randomUUID().slice(0,8);
  await root.query("INSERT INTO adtis.app_user(id,name,role,active) VALUES($1,$1,'USUARIO',true)",[gestor]);

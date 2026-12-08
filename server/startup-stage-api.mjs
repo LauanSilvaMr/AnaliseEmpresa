@@ -11,6 +11,7 @@
 import { transaction, mutation, shape, text, event } from "./repository.mjs";
 import { insist } from "./domain.mjs";
 import { evaluateTriage } from "../shared/triage.mjs";
+import { etapaInicial } from "../shared/analysis-flow.mjs";
 
 export const STAGES = {
   TRIAGEM: { code: "TRI", label: "Triagem" },
@@ -42,6 +43,13 @@ export function stageDecision(stage, company) {
       409,
       "STAGE_NOT_AVAILABLE",
       "A empresa precisa ter uma análise vigente (não reprovada) para entrar na triagem.",
+    );
+    // Primeiro requisito da triagem: CNPJ. Sem ele, a equipe entra em contato e registra o CNPJ antes.
+    insist(
+      company.documentType === "CNPJ",
+      409,
+      "CNPJ_REQUIRED",
+      "Registre o CNPJ da empresa antes de liberar para a triagem.",
     );
     const triage = company.documentType
       ? evaluateTriage(company.documentType, company.profile || {}, company.profile?.registry)
@@ -158,6 +166,20 @@ export async function handleStartupStages({ path, req, res, actor, reply, bodyOf
     } catch (e) {
       if (e?.code === "23505") insist(false, 409, "STAGE_ALREADY_ENTERED", "Esta etapa já tem protocolo para esta empresa.");
       throw e;
+    }
+    if (body.stage === "TRIAGEM" && company.analysisId) {
+      // Na mesma transação, a empresa entra no fluxo da Central na etapa em que está (Dados, para uma empresa
+      // nova), com o responsável da análise como analista — o mesmo que a Central já propõe —, para que o
+      // botão da etapa abra direto. Responsável fora da lista de analistas: fica sem analista, como antes.
+      await c.query(
+        `INSERT INTO adtis.analysis_flow(analysis_id,startup_id,stage,analysts,updated_by)
+         SELECT a.id,a.startup_id,$2,
+           CASE WHEN a.assigned_to IN (SELECT id FROM adtis.analysis_flow_analysts()) THEN ARRAY[a.assigned_to] ELSE '{}'::text[] END,
+           identity.actor()
+         FROM adtis.analysis a WHERE a.id=$1
+         ON CONFLICT (analysis_id) DO NOTHING`,
+        [company.analysisId, etapaInicial(company.analysisState, Boolean(company.publishedAt))],
+      );
     }
     const data = { id: row.id, startupId, startupName: company.name, stage: body.stage, protocol, reason, snapshot, createdAt: row.created_at, analysisId: company.analysisId };
     await event(c, actor, body.stage === "TRIAGEM" ? "STARTUP_SENT_TO_TRIAGE" : "STARTUP_SENT_TO_FOLLOWUP", startupId, requestId, null, { protocol, stage: body.stage });

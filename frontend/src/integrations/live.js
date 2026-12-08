@@ -742,6 +742,17 @@ function openAnalysisRecordAction(a,op){
  });
 }
 
+/** Clica no botão de etapa da linha da fila da Central (a mesma ação do usuário). Espera a fila e o fluxo carregarem. */
+async function openCentralStage(analysisId){
+ if(!analysisId)return false;
+ for(let i=0;i<40;i++){
+  const anchor=[...document.querySelectorAll('[data-anp]')].find(n=>n.dataset.anp===analysisId);
+  const button=anchor?.closest('[role="row"]')?.querySelector('button[data-acao]:not([disabled])');
+  if(button){button.scrollIntoView({block:'center'});button.click();return true;}
+  await new Promise(r=>setTimeout(r,150));
+ }
+ return false;
+}
 async function openAnalysisReal(company){
  if(!company?.analysisId){window.alert('A empresa ainda não possui análise registrada.');return;}
  try{
@@ -2904,7 +2915,8 @@ async function start(reload){
   // Fatal failures do not fall back to fictional records.
   const reads=sourcesFor(section);
   const [st,met,rank,acct,reg,teams,audit,invites]=await Promise.all([
-   canOpenPage(s,'startups')?request('/api/startups'):null,
+   // Central de Análises: só empresas liberadas para a triagem no Dash Empresas (filtro feito no servidor).
+   canOpenPage(s,'startups')?request(section==='analyses'?'/api/startups?escopo=central':'/api/startups'):null,
    reads.metrics&&canOpenPage(s,'overview')?request('/api/metrics?months=12'):null,
    reads.ranking&&canOpenPage(s,'ranking')?request('/api/v2/ranking'):null,
    reads.people&&internalCapability(s,'account.read')?loadAccounts():null,
@@ -2930,7 +2942,9 @@ async function start(reload){
    const target=companyFromHash(companies,location.hash);
    if(target?.analysisId&&analysisCan(s,'evaluation.read',target.id)&&analysisRouteOpened!==target.id){
     analysisRouteOpened=target.id;
-    await openAnalysisReal(analysisProjection(target,companies.indexOf(target)));
+    // Vindo do Dash Empresas: abre a janela da etapa atual (Dados, N1, Agenda…) pelo próprio botão da fila.
+    // Sem ação disponível na linha, cai na visão geral da análise.
+    if(!await openCentralStage(target.analysisId))await openAnalysisReal(analysisProjection(target,companies.indexOf(target)));
    }
   }
   else if(section==='ranking'){

@@ -39,10 +39,10 @@ try {
   await page.screenshot({path:artifactPath('analysis-empty.png'),fullPage:true});
   results.push({id:'EMPTY_AUTHORIZED_PORTFOLIO',result:'PASS'});
   await ctx.request('/auth/reauthenticate',{cookie:admin.cookie,method:'POST',body:{password:'Synthetic-only-password-12345'},expected:200});
-  for(const [index,document] of ['52998224725','11144477735','12345678909'].entries()){
+  for(const [index,document] of ['11222333000181','11444777000161','45723174000110'].entries()){
     ctx.tick();
     const company=(await ctx.request('/startups',{cookie:admin.cookie,method:'POST',expected:201,body:{
-      name:`Panorama sintético ${index+1}`,sector:index===0?'Saúde digital':'Tecnologia',city:'Fortaleza',documentType:'CPF',document,
+      name:`Panorama sintético ${index+1}`,sector:index===0?'Saúde digital':'Tecnologia',city:'Fortaleza',documentType:'CNPJ',document,
       profile:{contactName:'Responsável sintético',email:`panorama${index}@example.invalid`,stage:'Validação',summaryMode:'OMITTED',verticals:'V4'},
     }})).json;
     companies.push({...company,name:`Panorama sintético ${index+1}`});
@@ -50,6 +50,13 @@ try {
   const portfolio=(await ctx.request('/startups',{cookie:admin.cookie,expected:200})).json.items;
   assert.equal(portfolio.length,3);
   assert.ok(portfolio.every(company=>!company.disecPublished),'manual intake must not fabricate official results');
+  // Regra de entrada: o cadastro fica só no Dash Empresas; a Central recebe a empresa depois de liberada para a triagem.
+  await ready(0);
+  results.push({id:'MANUAL_INTAKE_OUTSIDE_CENTRAL',result:'PASS'});
+  for(const company of companies){
+    ctx.tick();
+    await ctx.request(`/startups/${company.id}/stage-entries`,{cookie:admin.cookie,method:'POST',expected:201,body:{stage:'TRIAGEM',reason:'Liberação sintética para a triagem da Central.'}});
+  }
   await ready(3);
   const linked=await page.evaluate(()=>Object.values(window.Analises.empresas).map(row=>({id:row.realId,name:row.n})));
   assert.deepEqual(linked.map(row=>row.id).sort(),companies.map(row=>row.id).sort());
@@ -112,12 +119,13 @@ try {
     results.push({id:'TWO_SESSIONS_LIVE_UPDATE_PRESERVES_EDITOR',result:'PASS'});
   } finally {await observerContext.close();}
 
-  await page.route('**/api/startups',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Synthetic API failure'})}));
+  const rotaStartups=/\/api\/startups(\?.*)?$/;
+  await page.route(rotaStartups,route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Synthetic API failure'})}));
   await page.reload({waitUntil:'domcontentloaded'});
   const failure=page.locator('#adtis-analysis-load-error');
   await failure.waitFor();
   assert.equal(await page.locator('#adtis-analysis-panorama').isVisible(),false,'failed fetch must not display invented portfolio metrics');
-  await page.unroute('**/api/startups');
+  await page.unroute(rotaStartups);
   await failure.locator('[data-analysis-refresh]').click();
   await page.waitForFunction(()=>window.ADTIS_BRIDGE_STATUS==='ready'&&Object.values(window.Analises.empresas).length===3);
   await page.waitForFunction(()=>document.querySelector('[data-testid=analysis-total]')?.textContent.trim()==='3');

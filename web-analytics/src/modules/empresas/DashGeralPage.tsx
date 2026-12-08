@@ -20,7 +20,7 @@ import { LiberacaoModal } from './LiberacaoModal';
 import { montarLinhas, type AcaoEtapa, type LinhaEmpresa } from './v4/modelo';
 import { EmpresasPage } from './v4/EmpresasPage';
 import { EmpresaDetalhe } from './v4/EmpresaDetalhe';
-import { ModalLiberacao, ModalPreencherTriagem } from './v4/modais';
+import { ModalContato, ModalLiberacao, ModalPreencherTriagem, irParaCentral } from './v4/modais';
 import { useEmpresas } from './v4/useEmpresas';
 import { STATUS } from './empresa';
 import { GraficoColunas, porDia, ultimosDias } from './GraficoColunas';
@@ -146,7 +146,7 @@ export default function DashGeralPage({ session, reportCompanyId }: { session: a
       {linhaAberta ? (
         <div className="wrap">
           <EmpresaDetalhe key={linhaAberta.e.id} l={linhaAberta} ops={ops} podeAnalise={podeAnalise} podeCaptacao={podeCaptacao}
-            pode={pode} agir={(a) => setAgindo({ id: linhaAberta.e.id, acao: a })} fechar={() => setAberta(null)} />
+            pode={pode} agir={(a) => (a.tipo === 'triagem' ? irParaCentral(linhaAberta.e.id) : setAgindo({ id: linhaAberta.e.id, acao: a }))} fechar={() => setAberta(null)} />
         </div>
       ) : aberta && empresas.dados ? (
         <div className="wrap"><div className="notice err" role="alert">Empresa não encontrada ou sem permissão. <button type="button" className="btn sm" onClick={() => setAberta(null)}>Voltar ao Dash Geral</button></div></div>
@@ -234,7 +234,7 @@ export default function DashGeralPage({ session, reportCompanyId }: { session: a
             : <div className="card"><SemAcesso /></div>)}
 
           {aba === 'empresas' && (podeEmpresas
-            ? <EmpresasPage linhas={linhas} erro={empresas.erro} abrir={(l) => setAberta(l.e.id)} agir={(l, a) => setAgindo({ id: l.e.id, acao: a })} pode={pode} />
+            ? <EmpresasPage linhas={linhas} erro={empresas.erro} abrir={(l) => setAberta(l.e.id)} agir={(l, a) => (a.tipo === 'triagem' ? irParaCentral(l.e.id) : setAgindo({ id: l.e.id, acao: a }))} pode={pode} />
             : <div className="card"><SemAcesso /></div>)}
         </section>
       </div>
@@ -244,6 +244,9 @@ export default function DashGeralPage({ session, reportCompanyId }: { session: a
         <div className="ev4">
           {agindo.acao.tipo === 'triagem'
             ? <ModalPreencherTriagem key={agindo.id} l={linhaAgindo} ops={ops} fechar={() => setAgindo(null)} />
+            : agindo.acao.tipo === 'contato'
+            ? <ModalContato key={`${agindo.id}:contato`} l={linhaAgindo} ops={ops} fechar={() => setAgindo(null)}
+                concluido={(texto) => { setAgindo(null); avisar(texto); void carregar(); }} />
             : <ModalLiberacao key={`${agindo.id}:${agindo.acao.tipo}`} l={linhaAgindo} acao={agindo.acao} ops={ops} autor={autor}
                 fechar={() => setAgindo(null)} concluido={(texto) => { setAgindo(null); avisar(texto); void carregar(); }} />}
         </div>

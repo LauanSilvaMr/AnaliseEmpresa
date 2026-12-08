@@ -8,6 +8,30 @@ import { createIntegrationMonitor, selectedEmailProvider } from "./integrations/
 import { configuredEmailTransport } from "./delivery-worker.mjs";
 import { deliveryDiagnostic, formatDeliveryFailure } from "./delivery-diagnostics.mjs";
 import { isHosted } from "./config.mjs";
+import { isIP } from "node:net";
+import { buildChildOrigin, cleanEligibility, stageFromTempo } from "./child-origin.mjs";
+
+/**
+ * Origem aceita em requisições que alteram dados (proteção contra CSRF):
+ * - a origem configurada (APP_ORIGIN) ou uma das listadas em ADTIS_ALLOWED_ORIGINS (separadas por vírgula);
+ * - fora de produção, a própria origem pela qual o sistema foi aberto (Origin igual ao Host) quando o
+ *   endereço é localhost ou um IP — assim http://127.0.0.1:3000 e http://<ip-da-rede>:3000 funcionam.
+ *   Nomes de domínio não entram nessa regra, o que impede o uso de DNS rebinding.
+ */
+export function originAllowed(req, env = process.env, hosted = isHosted()) {
+  const origin = req.headers.origin;
+  if (!origin) return false;
+  if (origin === env.APP_ORIGIN) return true;
+  const extra = String(env.ADTIS_ALLOWED_ORIGINS || "").split(",").map((v) => v.trim()).filter(Boolean);
+  if (extra.includes(origin)) return true;
+  if (hosted) return false;
+  let url;
+  try { url = new URL(origin); } catch { return false; }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return false;
+  if (url.host !== String(req.headers.host || "").toLowerCase()) return false;
+  const name = url.hostname.replace(/^\[|\]$/g, "");
+  return name === "localhost" || isIP(name) !== 0;
+}
 import { createOperationalMonitor } from "./operational-monitor.mjs";
 import { createRequestLimiter } from "./request-limits.mjs";
 import { searchCompaniesPublic } from "./company-search.mjs";
@@ -398,7 +422,7 @@ export function createApp({
       }
       if (modifying) {
         insist(
-          req.headers.origin === process.env.APP_ORIGIN,
+          originAllowed(req),
           403,
           "ORIGIN_FORBIDDEN",
           "Origem da requisição não permitida.",
@@ -616,9 +640,9 @@ export function createApp({
               1: { ...(body.etapas?.[1] || {}), dados: sanitizedStage1Data },
             },
           };
-          normalizedDiag = childPayload("diagnostico", packetInput, personId, nowMs);
+          normalizedDiag = childPayload("diagnostico", personId, packetInput, nowMs);
           if (body.catalog && typeof body.catalog === "object") {
-            normalizedCatalog = childPayload("formulario", body.catalog, normalizedDiag.form_versao, nowMs);
+            normalizedCatalog = childPayload("formulario", normalizedDiag.form_versao, body.catalog, nowMs);
           }
         } else {
           insist(activeQuestions.length > 0, 422, "INVALID_CHILD_PAYLOAD", "Nenhuma pergunta ativa no formulário.");
@@ -633,8 +657,10 @@ export function createApp({
             "Público e relacionamento",
             "Finanças e captação de recursos",
           ];
+          // Assinatura: childPayload(tipo, id, corpo, agora).
           normalizedCatalog = childPayload(
             "formulario",
+            formVersion,
             {
               form_versao: formVersion,
               perguntas: activeQuestions.map((q, idx) => ({
@@ -645,7 +671,6 @@ export function createApp({
                 tipo: q.kind,
               })),
             },
-            formVersion,
             nowMs,
           );
           const s1 = sanitizedStage1Data;
@@ -1054,7 +1079,8 @@ export function createApp({
       }
       if (path === "/api/filho/convert-to-startup" && req.method === "POST") {
         const body = await bodyOf(req);
-        shape(body,["instanceId","personId","revision","reason","name","city","sector","contactName","email","stage","documentType","document"]);
+        shape(body,["instanceId","personId","revision","reason","name","city","sector","contactName","email","stage","documentType","document","analise"]);
+        const eligibility=cleanEligibility(body.analise);
         insist(typeof body.instanceId === "string" && /^[a-z0-9][a-z0-9_-]{0,39}$/.test(body.instanceId) && childUuid.test(body.personId || ""),422,"INVALID_DIAGNOSTIC","Informe a instância e o diagnóstico de origem.");
         insist(Number.isInteger(body.revision) && body.revision>0,422,"INVALID_REVISION","Informe a revisão da oportunidade.");
         const reason=text(body.reason,"Justificativa",1000,8);
@@ -1067,15 +1093,27 @@ export function createApp({
           insist(opportunity.state==="ANALYSIS" && !opportunity.companyId,409,"CONVERSION_NOT_READY","Avance até Análise. Para uma empresa já vinculada, conclua pelo fluxo da oportunidade.");
           const source=detail.etapas?.["1"]?.dados || {};
           const identity=detail.identificacao || {};
+          // Pontuação, trilha e vertical calculadas aqui, com a mesma regra da lista de leads, a partir do banco.
+          const scored=scoreChildLead({
+            instance_id:body.instanceId,person_id:body.personId,
+            organizacao:identity.organizacao || source.organizacao || "Organização em captação",
+            setor:source.setor || identity.setor || "Tecnologia",cidade:source.cidade || identity.cidade || "",
+            responsavel:identity.nome || source.responsavel || "",email:identity.email || source.email || "",
+            telefone:identity.telefone || source.telefone || "",stage:detail.etapa,
+            percentual:detail.resultado?.percentual ?? 0,requested_contact:Boolean(opportunity.interested),
+            contact_channel:opportunity.contactChannel || null,updated_at:detail.atualizado_em,
+          });
+          const childOrigin=buildChildOrigin({detail,opportunity,scored,verticals:DISEC_VERTICALS,eligibility,reason,actor,now:now()});
           const created=await createStartup(c,actor,{
             name:body.name || identity.organizacao || source.organizacao,
-            city:body.city || source.cidade || identity.cidade,
+            // O formulário não pergunta a cidade: sem ela, a empresa entra como "Não informada" e pode ser completada no perfil.
+            city:body.city || source.cidade || identity.cidade || "Não informada",
             sector:body.sector || source.setor || identity.setor,
             documentType:body.documentType,document:body.document,
             // Telefone do formulário só entra quando já é um número brasileiro válido; a justificativa do encaminhamento
             // fica registrada como observação de entrada, visível no perfil do Dash Geral.
-            profile:{contactName:body.contactName || identity.nome || source.responsavel,email:body.email || identity.email || source.email,...(normalizePhone(identity.telefone || source.telefone)?{phone:identity.telefone || source.telefone}:{}),stage:body.stage || source.estagio,summaryMode:"OMITTED",intakeOrigin:"Sistema Filho",intakeNotes:("Encaminhada pelo Diagnóstico Empresarial: "+reason).slice(0,800)},
-          },requestId,{formOrigin:true});
+            profile:{contactName:body.contactName || identity.nome || source.responsavel,email:body.email || identity.email || source.email,...(normalizePhone(identity.telefone || source.telefone)?{phone:identity.telefone || source.telefone}:{}),stage:body.stage || stageFromTempo(source.tempo),...(scored?.suggested_vertical?{verticals:scored.suggested_vertical}:{}),summaryMode:"OMITTED",intakeOrigin:"Sistema Filho",intakeNotes:("Encaminhada pelo Diagnóstico Empresarial: "+reason).slice(0,800)},
+          },requestId,{formOrigin:true,childOrigin});
           const patch={revision:body.revision,reason,state:"CONVERTED",companyId:created.data.id};
           const hash=createHash("sha256").update(JSON.stringify(patch)).digest("hex");
           const linked=(await c.query("SELECT captacao.update_child_opportunity($1,$2,$3,$4,$5,$6) data",[body.instanceId,body.personId,patch,requestId,req.headers["idempotency-key"],hash])).rows[0].data;
@@ -1560,12 +1598,16 @@ export function createApp({
           actor,
           mode: realAuth ? "PRIVATE_TEST" : "DEMONSTRACAO",
         });
-      if (path === "/api/startups" && req.method === "GET")
+      if (path === "/api/startups" && req.method === "GET") {
+        // escopo=central: a Central de Análises só recebe empresas liberadas para a triagem.
+        const escopo = new URL(req.url, "http://localhost").searchParams.get("escopo");
+        insist(escopo === null || escopo === "central", 422, "INVALID_SCOPE", "Escopo inválido.");
         return reply(
           res,
           200,
-          await transaction(actor, async (c) => ({ items: await startups(c) })),
+          await transaction(actor, async (c) => ({ items: await startups(c, "ACTIVE", { central: escopo === "central" }) })),
         );
+      }
       if (path === "/api/analyses" && req.method === "GET") {
         internal(actor);
         return reply(
@@ -2245,6 +2287,14 @@ export function createApp({
                 "STARTUP_ARCHIVED",
                 "Esta startup foi arquivada. Restaure antes de editar a análise.",
               );
+              // Transições e notas só depois de a empresa ser liberada para a triagem no Dash Empresas.
+              if (match[2] === "transition" || match[2] === "scores")
+                insist(
+                  (await c.query("SELECT 1 FROM startup_stage_entry WHERE startup_id=$1 AND stage='TRIAGEM'", [a.startup_id])).rowCount > 0,
+                  409,
+                  "TRIAGE_NOT_RELEASED",
+                  "Libere a empresa para a triagem no Dash Empresas antes de avançar a análise.",
+                );
               const target = a.id;
               if (match[2] === "comments") {
                 insist(

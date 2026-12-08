@@ -1,20 +1,30 @@
 /**
  * Peças do modelo para elegibilidade e encaminhamento: cartões F1/F3/F4, "Resultado da
  * filtragem", botão "Encaminhar ao sistema", modal "Ver por que" e modal de encaminhamento.
- * O encaminhamento usa só as ações reais do servidor: triagem da oportunidade (com senha) e
- * conversão em startup na Central de Análise (exige a oportunidade em "Em análise").
+ * O encaminhamento é uma ação só: leva a oportunidade a "Em análise" (exigência do servidor) e cria a
+ * startup na Central de Análise. Dentro dos critérios basta a confirmação; fora deles (exceção) exige
+ * justificativa e senha. O descarte é uma ação separada, com justificativa no histórico.
  */
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { cnpjValido, mascaraCnpj, soDigitos } from './cnpj';
 import { reauthenticate } from '../../admin/shared';
 import type { ContextoDiag } from './contexto';
 import { BarraH } from './Graficos';
-import { FATORES, TR_C, VERT_S, type Linha } from './dadosCaptacao';
+import { FATORES, TR_C, VERT_C, VERT_S, type Linha } from './dadosCaptacao';
 import {
   ADER_LABEL, ELEG_TXT, FCOL, FSYM, ORDEM_FILTROS, REGRAS_VERSAO, avaliar,
   type Avaliacao, type Filtro, type Perfil, type Situacao,
 } from './regrasElegibilidade';
 import { ETAPAS, OPORTUNIDADE, chaveDiag, dataHora, iniciais, lerJson, telefone } from './formato';
+
+/** Passos até "Em análise" a partir de cada estado (mesma ordem exigida por captacao.update_child_opportunity). */
+const CAMINHO_ATE_ANALISE: Record<string, string[]> = {
+  IDENTIFIED: ['TRIAGE', 'CONTACT', 'ANALYSIS'],
+  TRIAGE: ['CONTACT', 'ANALYSIS'],
+  CONTACT: ['ANALYSIS'],
+  DISCARDED: ['TRIAGE', 'CONTACT', 'ANALYSIS'],
+  ANALYSIS: [],
+};
 
 export const DIM_COR = ['#059669', '#0284C7', '#7C3AED', '#D97706', '#E5484D'];
 const SIM_NAO: Record<string, string> = { '1': 'Sim', '0': 'Não' };
@@ -55,7 +65,8 @@ const fraseEnc = (av: Avaliacao, concluido: boolean) => av.sit === 'ELEG'
 /** Botão do modelo ("Encaminhar ao GTS"), aqui encaminhando ao sistema (Central de Análise). */
 export function GtsBtn({ c, l, big }: { c: ContextoDiag; l: Linha; big?: boolean }) {
   const cls = `btn-gts${big ? ' big' : ''}`;
-  if (l.estado === 'CONVERTED') return <span className={`gts-ok${big ? ' big' : ''}`}>✓ No sistema</span>;
+  if (l.estado === 'CONVERTED') return <span className={`gts-ok${big ? ' big' : ''}`} title="Empresa já criada na Central de Análise">✓ Encaminhada</span>;
+  if (!c.estadosProntos) return <button type="button" className={cls} disabled>Conferindo…</button>;
   if (l.estado === 'DISCARDED') return <span className="mut">Descartada</span>;
   if (l.av.motivos.length) return <button type="button" className={`${cls} exc`} title={`Fora dos critérios: ${l.av.motivos.join(' ')} Só com justificativa e confirmação de senha.`} onClick={() => c.abrirEncaminhar(l.d)}>Encaminhar (exceção)</button>;
   return <button type="button" className={cls} onClick={() => c.abrirEncaminhar(l.d)}>Encaminhar ao sistema</button>;
@@ -235,69 +246,85 @@ export function EncaminharModal({ c, alvo, fechar }: { c: ContextoDiag; alvo: { 
   const [ok, setOk] = useState(false);
   const [just, setJust] = useState('');
   const [senha, setSenha] = useState('');
-  const [estado, setEstado] = useState('ANALYSIS');
+  const [descartando, setDescartando] = useState(false);
   // Empresas do formulário não usam CPF; o CNPJ é opcional e pode ser informado depois, na triagem.
-  const [conv, setConv] = useState({ doc: '', email: '', city: '', stage: 'Operação' });
+  // Cidade e estágio não são digitados: o servidor usa os dados do formulário (estágio pelo tempo de atuação).
+  const [conv, setConv] = useState({ doc: '', email: '' });
   const cnpjOk = !conv.doc.trim() || cnpjValido(conv.doc);
   const painel = useEsc(fechar, ocupado);
   const { perfil, av, s1, etapa, res, linha } = avaliarDetalhe(c, alvo, detalhe, opp);
   const p = linha?.p;
 
-  useEffect(() => { if (detalhe) setConv((v) => ({ ...v, email: perfil.email || '', city: s1.cidade || p?.cidade || '' })); }, [detalhe]);
+  useEffect(() => { if (detalhe) setConv((v) => ({ ...v, email: perfil.email || '' })); }, [detalhe]);
 
   const convertida = opp?.state === 'CONVERTED' || Boolean(opp?.companyId);
   const excecao = av.motivos.length > 0;
   const minJust = excecao ? 30 : 8;
-  const naAnalise = opp?.state === 'ANALYSIS';
   const motivoEnvio = just.trim() || `Encaminhamento autorizado do diagnóstico ${perfil.org}.`;
   const pacote = {
     instanceId: alvo.instancia, personId: alvo.id, revision: opp?.revision ?? null, reason: motivoEnvio, name: perfil.org,
-    sector: perfil.setor || '', city: conv.city.trim(), documentType: conv.doc.trim() ? 'CNPJ' : '', document: conv.doc.trim() ? '(informado na conferência)' : '',
-    contactName: perfil.resp || '', email: conv.email.trim(), stage: conv.stage,
+    sector: perfil.setor || '', documentType: conv.doc.trim() ? 'CNPJ' : '', document: conv.doc.trim() ? '(informado na conferência)' : '',
+    contactName: perfil.resp || '', email: conv.email.trim(),
     captacao: { regras_versao: REGRAS_VERSAO, elegibilidade: ELEG_TXT[av.sit][0], filtros: ORDEM_FILTROS.map((k) => ({ filtro: k, nome: av.F[k].nome, situacao: av.F[k].st, justificativa: av.F[k].just })), pendencias: av.motivos, excecao },
     pontuacao_servidor: p ? { lead_score: p.lead_score, trilha: p.projected_track, vertical: p.suggested_vertical, fatores: p.score_breakdown ?? null } : null,
     diagnostico: res ? { percentual: res.percentual, nivel: res.nivel, dimensoes: (res.dimensoes || []).map((x: any) => ({ nome: x.nome, pct: x.percentual })) } : null,
   };
 
-  const avancar = async () => {
-    if (!canAssign || !opp) return;
-    if (just.trim().length < minJust) { setAviso({ t: `Escreva uma justificativa de pelo menos ${minJust} caracteres.`, erro: true }); return; }
-    if (!senha) { setAviso({ t: 'Confirme sua senha.', erro: true }); return; }
-    if (!ok) { setAviso({ t: 'Marque a confirmação para continuar.', erro: true }); return; }
+  /** Muda o estado da oportunidade e devolve a versão atualizada (o servidor exige a revisão atual). */
+  const transicionar = async (state: string, reason: string, revision = Number(opp?.revision || 1)) => {
+    const r = await c.api(`/api/filho/oportunidades/${encodeURIComponent(alvo.instancia)}/${encodeURIComponent(alvo.id)}`, {
+      method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() },
+      body: JSON.stringify({ revision, state, reason }),
+    });
+    const d = await lerJson(r);
+    if (!r.ok) throw new Error(d?.detail || d?.message || 'Não foi possível atualizar a oportunidade.');
+    setOpp(d);
+    return d;
+  };
+
+  /**
+   * Encaminhamento em uma ação: leva a oportunidade a "Em análise" (exigência do servidor para criar a empresa)
+   * e cria a empresa na Central de Análise. Fora dos critérios, exige justificativa e confirmação de senha.
+   */
+  const encaminhar = async () => {
+    if (!canConvert || !opp) return;
+    if (!conv.email.trim()) { setAviso({ t: 'Informe o e-mail da empresa.', erro: true }); return; }
+    if (!cnpjOk) { setAviso({ t: 'CNPJ inválido. Confira os números ou deixe em branco para informar depois.', erro: true }); return; }
+    if (excecao && just.trim().length < minJust) { setAviso({ t: `A exceção exige justificativa de pelo menos ${minJust} caracteres.`, erro: true }); return; }
+    if (excecao && !senha) { setAviso({ t: 'Confirme sua senha para o encaminhamento excepcional.', erro: true }); return; }
+    if (!ok) { setAviso({ t: 'Confirme a revisão antes de encaminhar.', erro: true }); return; }
     setOcupado(true); setAviso(null);
+    const motivo = (excecao ? '[Exceção aos filtros] ' : '') + motivoEnvio;
     try {
-      await reauthenticate(senha);
-      const r = await c.api(`/api/filho/oportunidades/${encodeURIComponent(alvo.instancia)}/${encodeURIComponent(alvo.id)}`, {
+      if (excecao) await reauthenticate(senha);
+      // O banco só aceita a sequência Identificada → Triagem → Contato → Em análise; cada passo fica no histórico.
+      let atual = opp;
+      for (const proximo of CAMINHO_ATE_ANALISE[atual.state] ?? []) atual = await transicionar(proximo, motivo, Number(atual.revision));
+      if (atual.state !== 'ANALYSIS') throw new Error(`A oportunidade está em "${OPORTUNIDADE[atual.state] ?? atual.state}" e não pode ser encaminhada.`);
+      const r = await c.api('/api/filho/convert-to-startup', {
         method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() },
-        body: JSON.stringify({ revision: Number(opp.revision || 1), state: estado, reason: (excecao ? '[Exceção aos filtros] ' : '') + just.trim() }),
+        body: JSON.stringify({ instanceId: alvo.instancia, personId: alvo.id, revision: atual.revision, reason: motivo, name: perfil.org, sector: perfil.setor || 'Tecnologia', documentType: conv.doc.trim() ? 'CNPJ' : '', document: soDigitos(conv.doc), contactName: perfil.resp || perfil.org, email: conv.email.trim(), analise: pacote.captacao }),
       });
       const d = await lerJson(r);
-      if (!r.ok) { setAviso({ t: d?.detail || d?.message || 'Não foi possível atualizar a oportunidade.', erro: true }); return; }
-      setOpp(d); setJust(''); setOk(false);
-      setAviso({ t: `Oportunidade atualizada para ${OPORTUNIDADE[d.state] ?? d.state}.` });
+      if (!r.ok) { setAviso({ t: d?.detail || d?.message || 'Não foi possível encaminhar.', erro: true }); c.recarregar(); return; }
+      setOpp(d?.opportunity ?? atual); setOk(false); setJust('');
+      setAviso({ t: `${perfil.org} encaminhada: empresa criada na Central de Análise e vinculada à oportunidade.` });
       c.recarregar();
-    } catch (e: any) { setAviso({ t: e?.message || 'Erro de rede ao salvar.', erro: true }); }
+    } catch (e) { setAviso({ t: (e instanceof Error && e.message) || 'Erro de rede ao encaminhar.', erro: true }); }
     finally { setSenha(''); setOcupado(false); }
   };
 
-  const encaminhar = async () => {
-    if (!canConvert || !opp) return;
-    if (!conv.email.trim() || !conv.city.trim()) { setAviso({ t: 'Informe e-mail e cidade.', erro: true }); return; }
-    if (!cnpjOk) { setAviso({ t: 'CNPJ inválido. Confira os números ou deixe em branco para informar depois.', erro: true }); return; }
-    if (excecao && just.trim().length < minJust) { setAviso({ t: `A exceção exige justificativa de pelo menos ${minJust} caracteres.`, erro: true }); return; }
-    if (!ok) { setAviso({ t: 'Confirme a revisão antes de encaminhar.', erro: true }); return; }
+  /** Descarte: ação separada, com justificativa registrada no histórico. */
+  const descartar = async () => {
+    if (!canDecide || !opp) return;
+    if (just.trim().length < 8) { setAviso({ t: 'Escreva na justificativa o motivo do descarte (mínimo de 8 caracteres).', erro: true }); return; }
     setOcupado(true); setAviso(null);
     try {
-      const r = await c.api('/api/filho/convert-to-startup', {
-        method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() },
-        body: JSON.stringify({ instanceId: alvo.instancia, personId: alvo.id, revision: opp.revision, reason: (excecao ? '[Exceção aos filtros] ' : '') + motivoEnvio, name: perfil.org, sector: perfil.setor || 'Tecnologia', city: conv.city.trim(), documentType: conv.doc.trim() ? 'CNPJ' : '', document: soDigitos(conv.doc), contactName: perfil.resp || perfil.org, email: conv.email.trim(), stage: conv.stage }),
-      });
-      const d = await lerJson(r);
-      if (!r.ok) { setAviso({ t: d?.detail || d?.message || 'Não foi possível encaminhar.', erro: true }); return; }
-      setOpp(d?.opportunity ?? opp); setOk(false);
-      setAviso({ t: `${perfil.org} encaminhada: empresa criada na Central de Análise e vinculada à oportunidade.` });
+      const d = await transicionar('DISCARDED', just.trim());
+      setJust(''); setOk(false); setDescartando(false);
+      setAviso({ t: `Oportunidade marcada como ${OPORTUNIDADE[d.state] ?? d.state}.` });
       c.recarregar();
-    } catch { setAviso({ t: 'Erro de rede ao encaminhar.', erro: true }); }
+    } catch (e) { setAviso({ t: (e instanceof Error && e.message) || 'Erro de rede ao descartar.', erro: true }); }
     finally { setOcupado(false); }
   };
 
@@ -324,60 +351,43 @@ export function EncaminharModal({ c, alvo, fechar }: { c: ContextoDiag; alvo: { 
 
   let acao: ReactNode = null;
   if (detalhe && opp && !convertida && opp.state !== 'DISCARDED') {
-    if (naAnalise) {
-      const pronto = canConvert && ok && cnpjOk && conv.city.trim() && conv.email.trim() && (!excecao || just.trim().length >= minJust);
-      acao = (
-        <section className={`confirm${excecao ? ' exc' : ''} span3`} aria-labelledby="cfTitle">
-          <div className="cf-head"><span className="cf-ic">{excecao ? '!' : '✓'}</span><div>
-            <h3 id="cfTitle">{excecao ? 'Encaminhamento excepcional' : 'Confirmar o encaminhamento'}</h3>
-            <p>{excecao ? 'Esta empresa não passa pelos critérios, mas pode ser encaminhada ao sistema com justificativa. Tudo fica registrado no histórico da oportunidade.' : `${perfil.org} será criada na Central de Análise com o cadastro do diagnóstico e vinculada à oportunidade.`}</p>
-          </div></div>
-          <div className="cf-body">
-            {!canConvert && <p className="sub" style={{ margin: 0 }}>Sua sessão não tem permissão para criar a empresa na Central de Análise.</p>}
-            <div className="g2">
-              <label className="f">CNPJ (opcional)<input className="in" value={conv.doc} disabled={ocupado} aria-invalid={!cnpjOk} onChange={(e) => setConv({ ...conv, doc: mascaraCnpj(e.target.value) })} placeholder="00.000.000/0000-00" /><small className="sub" style={!cnpjOk ? { color: '#A34444' } : undefined}>{!cnpjOk ? 'CNPJ inválido.' : 'CPF não é aceito. Sem CNPJ, a empresa entra com a pendência de cadastro legal.'}</small></label>
-              <label className="f">E-mail da empresa<input className="in" type="email" value={conv.email} disabled={ocupado} onChange={(e) => setConv({ ...conv, email: e.target.value })} /></label>
-              <label className="f">Cidade<input className="in" value={conv.city} disabled={ocupado} onChange={(e) => setConv({ ...conv, city: e.target.value })} /></label>
-              <label className="f">Estágio da empresa<select className="in" value={conv.stage} disabled={ocupado} onChange={(e) => setConv({ ...conv, stage: e.target.value })}>{['Ideação', 'Validação', 'Operação', 'Tração', 'Escala'].map((s) => <option key={s}>{s}</option>)}</select></label>
-            </div>
-            {campoJust}
-            {confirma(excecao ? <><b>Assumo o encaminhamento excepcional.</b> Sei que os filtros serão ignorados e que a justificativa fica registrada.</> : <><b>Confirmo o encaminhamento autorizado.</b> Revisei o perfil, o diagnóstico, a pontuação e o motivo de a empresa ser encaminhável.</>, !canConvert)}
-            <div className="cf-act">
-              <span style={aviso?.erro ? { color: '#A34444' } : undefined}>{aviso?.t ?? (pronto ? 'Tudo certo. Pode encaminhar.' : 'Preencha os dados e marque a confirmação para liberar o botão.')}</span>
-              <button type="button" className={`btn-lead big${excecao ? ' exc' : ''}`} disabled={!pronto || ocupado} onClick={() => void encaminhar()}>{ocupado ? 'Enviando…' : excecao ? 'Encaminhar com exceção →' : 'Encaminhar ao sistema →'}</button>
-            </div>
-            {aud}
+    const pronto = canConvert && ok && cnpjOk && conv.email.trim() && (!excecao || (just.trim().length >= minJust && senha));
+    acao = (
+      <section className={`confirm${excecao ? ' exc' : ''} span3`} aria-labelledby="cfTitle">
+        <div className="cf-head"><span className="cf-ic">{excecao ? '!' : '✓'}</span><div>
+          <h3 id="cfTitle">{excecao ? 'Encaminhamento excepcional' : 'Confirmar o encaminhamento'}</h3>
+          <p>{excecao ? 'Esta empresa não passa pelos critérios, mas pode ser encaminhada com justificativa e confirmação de senha. Tudo fica registrado no histórico da oportunidade.' : `${perfil.org} será criada na Central de Análise com o cadastro do diagnóstico e vinculada à oportunidade.`}</p>
+        </div></div>
+        <div className="cf-body">
+          {!canConvert && <p className="sub" style={{ margin: 0 }}>Sua sessão não tem permissão para criar a empresa na Central de Análise.</p>}
+          <div className="g2">
+            <label className="f">CNPJ (opcional)<input className="in" value={conv.doc} disabled={ocupado} aria-invalid={!cnpjOk} onChange={(e) => setConv({ ...conv, doc: mascaraCnpj(e.target.value) })} placeholder="00.000.000/0000-00" /><small className="sub" style={!cnpjOk ? { color: '#A34444' } : undefined}>{!cnpjOk ? 'CNPJ inválido.' : 'CPF não é aceito. Sem CNPJ, a empresa entra com a pendência de cadastro legal.'}</small></label>
+            <label className="f">E-mail da empresa<input className="in" type="email" value={conv.email} disabled={ocupado} onChange={(e) => setConv({ ...conv, email: e.target.value })} /></label>
+            <div className="f">Trilha<div className="in ro" aria-readonly="true" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>{linha?.trilha ? <span className="trl" style={{ background: TR_C[linha.trilha] }}>{linha.trilha}</span> : <span className="mut">Sem trilha calculada</span>}</div><small className="sub">Calculada pelo diagnóstico. O estágio entra pelo tempo de atuação informado ({s1.tempo || 'não informado'}).</small></div>
+            <div className="f">Vertical<div className="in ro" aria-readonly="true" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>{p?.suggested_vertical ? <><span className="vtag" style={{ background: VERT_C[p.suggested_vertical] ?? '#8593A6' }}>{VERT_S[p.suggested_vertical] ?? p.suggested_vertical}</span></> : <span className="mut">Sem vertical calculada</span>}</div><small className="sub">Sugerida a partir do formulário (setor, nome e tipo).</small></div>
+            {excecao && <label className="f">Confirme sua senha<input className="in" type="password" autoComplete="current-password" value={senha} disabled={!canConvert || ocupado} onChange={(e) => setSenha(e.target.value)} /></label>}
           </div>
-        </section>
-      );
-    } else {
-      const pronto = canAssign && ok && senha && just.trim().length >= minJust;
-      acao = (
-        <section className={`confirm${excecao ? ' exc' : ''} span3`} aria-labelledby="cfTitle">
-          <div className="cf-head"><span className="cf-ic">{excecao ? '!' : '→'}</span><div>
-            <h3 id="cfTitle">{excecao ? 'Avanço excepcional da oportunidade' : 'Avançar a oportunidade até Em análise'}</h3>
-            <p>O sistema só cria a empresa a partir de uma oportunidade em "Em análise". Estado atual: {OPORTUNIDADE[opp.state] ?? opp.state} (revisão {opp.revision}).{excecao ? ' A empresa está fora dos critérios: a justificativa fica registrada no histórico.' : ''}</p>
-          </div></div>
-          <div className="cf-body">
-            {!canAssign && <p className="sub" style={{ margin: 0 }}>Sua sessão pode consultar, mas não alterar a triagem.</p>}
-            <div className="g2">
-              <label className="f">Novo estado<select className="in" value={estado} disabled={!canAssign || ocupado} onChange={(e) => setEstado(e.target.value)}>
-                {['TRIAGE', 'CONTACT', 'ANALYSIS'].map((k) => <option key={k} value={k}>{OPORTUNIDADE[k]}</option>)}
-                {canDecide && <option value="DISCARDED">{OPORTUNIDADE.DISCARDED}</option>}
-              </select></label>
-              <label className="f">Confirme sua senha<input className="in" type="password" autoComplete="current-password" value={senha} disabled={!canAssign || ocupado} onChange={(e) => setSenha(e.target.value)} /></label>
-            </div>
-            {campoJust}
-            {confirma(<><b>Confirmo a alteração.</b> Revisei o perfil, o diagnóstico e o motivo de a empresa {excecao ? 'seguir mesmo fora dos critérios' : 'ser encaminhável'}.</>, !canAssign)}
-            <div className="cf-act">
-              <span style={aviso?.erro ? { color: '#A34444' } : undefined}>{aviso?.t ?? 'A alteração exige justificativa e confirmação de senha.'}</span>
-              <button type="button" className={`btn-lead big${excecao ? ' exc' : ''}`} disabled={!pronto || ocupado} onClick={() => void avancar()}>{ocupado ? 'Salvando…' : 'Salvar e avançar →'}</button>
-            </div>
-            {aud}
+          {campoJust}
+          {confirma(excecao ? <><b>Assumo o encaminhamento excepcional.</b> Sei que os filtros serão ignorados e que a justificativa fica registrada.</> : <><b>Confirmo o encaminhamento autorizado.</b> Revisei o perfil, o diagnóstico, a pontuação e o motivo de a empresa ser encaminhável.</>, !canConvert)}
+          <div className="cf-act">
+            <span style={aviso?.erro ? { color: '#A34444' } : undefined}>{aviso?.t ?? (pronto ? 'Tudo certo. Pode encaminhar.' : excecao ? 'Preencha os dados, a justificativa e a senha, e marque a confirmação.' : 'Preencha os dados e marque a confirmação para liberar o botão.')}</span>
+            <button type="button" className={`btn-lead big${excecao ? ' exc' : ''}`} disabled={!pronto || ocupado} onClick={() => void encaminhar()}>{ocupado ? 'Enviando…' : excecao ? 'Encaminhar com exceção →' : 'Encaminhar ao sistema →'}</button>
           </div>
-        </section>
-      );
-    }
+          {canDecide && (
+            <div className="cf-act" style={{ justifyContent: 'flex-start', gap: 10 }}>
+              {!descartando
+                ? <button type="button" className="btn" disabled={ocupado} onClick={() => setDescartando(true)}>Descartar oportunidade</button>
+                : <>
+                    <span className="sub">Descartar usa a justificativa acima e fica no histórico.</span>
+                    <button type="button" className="btn" disabled={ocupado || just.trim().length < 8} onClick={() => void descartar()}>Confirmar descarte</button>
+                    <button type="button" className="btn" disabled={ocupado} onClick={() => setDescartando(false)}>Cancelar</button>
+                  </>}
+            </div>
+          )}
+          {aud}
+        </div>
+      </section>
+    );
   }
 
   const fatores = p?.score_breakdown;

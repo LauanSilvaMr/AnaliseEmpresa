@@ -3599,6 +3599,8 @@ let MAXD=[0,0,0,0,0];let MAXT=0;function recomputeMax(){MAXD=[0,0,0,0,0];Q.forEa
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 let step=0,R=null,cong=false;
+// adtis-sync.js lê a etapa atual por window.step/window.cong; `let` não cria essas propriedades, então elas são expostas só para leitura.
+Object.defineProperties(window,{step:{get:()=>step,configurable:true},cong:{get:()=>cong,configurable:true}});
 
 const PARTS=["Organização e gestão","Solução e operação","Público e finanças"];
 let PG=[[0,5],[5,11],[11,16]];

@@ -6,7 +6,7 @@ import { cleanProfile,preTriage,resolveLookup,applyRegistryFoundation } from "./
 import { normalizeSector } from "../shared/sectors.mjs";
 import { validateEvidence } from "../shared/triage-evidence.mjs";
 // formOrigin: conversão do formulário (Sistema Filho). Não aceita CPF; o CNPJ é opcional (db/094).
-export async function createStartup(c,actor,body,requestId,{formOrigin=false}={}) {
+export async function createStartup(c,actor,body,requestId,{formOrigin=false,childOrigin=null}={}) {
 
               shape(body, [
                 "name",
@@ -50,6 +50,8 @@ export async function createStartup(c,actor,body,requestId,{formOrigin=false}={}
                 ...profile,
                 registry,
                 preTriage: preTriage(identity.type, profile, registry),
+                // Diagnóstico de origem (Sistema Filho), montado pelo servidor no encaminhamento.
+                ...(formOrigin && childOrigin ? { childOrigin } : {}),
               };
               if (body.evidence !== undefined) {
                 insist(Array.isArray(body.evidence) && body.evidence.length <= 10,422,"INVALID_EVIDENCE","Informe até dez referências documentais.");

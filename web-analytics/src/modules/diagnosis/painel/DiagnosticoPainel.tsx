@@ -71,6 +71,8 @@ export function DiagnosticoPainel({ session }: { session: any }) {
   const [alertas, setAlertas] = useState<AlertaFilho[]>([]);
   const [workbench, setWorkbench] = useState<any>(null);
   const [estados, setEstados] = useState<Map<string, string>>(new Map());
+  /** Falso até a primeira consulta de estados responder: evita oferecer "Encaminhar" a quem já foi encaminhada. */
+  const [estadosProntos, setEstadosProntos] = useState(false);
   const [qtdPerguntas, setQtdPerguntas] = useState<number | null>(null);
   const [lead, setLead] = useState<{ instancia: string; id: string } | null>(null);
   const [encaminhar, setEncaminhar] = useState<{ instancia: string; id: string } | null>(null);
@@ -165,6 +167,7 @@ export function DiagnosticoPainel({ session }: { session: any }) {
       }));
       setEstados(mapa);
     } catch { /* estados são complementares */ }
+    finally { setEstadosProntos(true); }
   }, [api, periodo]);
 
   const carregarPerguntas = useCallback(async () => {
@@ -235,12 +238,12 @@ export function DiagnosticoPainel({ session }: { session: any }) {
     session, can, api, periodo, filtros,
     alterarFiltro: (k, v) => setFiltros((f) => ({ ...f, [k]: v })),
     limparFiltros: () => setFiltros(FILTROS_VAZIOS),
-    analitica, carregando, recarregar: () => void carregar(),
+    analitica, carregando, recarregar: () => { void carregar(); void carregarEstados(); },
     diagnosticos, maisDiagnosticos: cursor ? () => void carregarMais() : null,
     abrirLead: (d) => { setEncaminhar(null); setLead({ instancia: d.instancia, id: d.id }); },
     abrirEncaminhar: (d) => { setLead(null); setEncaminhar({ instancia: d.instancia, id: d.id }); },
     abrirElegibilidade: (d) => setPorQue(chaveDiag(d)),
-    pontuados, estados, linhas, alertas,
+    pontuados, estados, estadosProntos, linhas, alertas,
     recarregarAlertas: (s) => void carregarAlertas(Boolean(s)),
     avisar, irPara: setAba, exportarCsv: () => void exportarCsv(),
   };

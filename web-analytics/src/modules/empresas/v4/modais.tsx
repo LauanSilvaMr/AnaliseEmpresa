@@ -2,7 +2,8 @@
  * Modais da página Empresas (layout V4). Cada confirmação chama a operação real:
  *  - protocolo (Liberar para a triagem / Enviar para acompanhamento): POST stage-entries;
  *  - confirmação DISEC: aprovação independente (POST /api/disec/evaluations/{id}/approve);
- *  - avaliação DISEC e conferências da N1: feitas na Central de Análise (o modal mostra o estado real e leva até lá).
+ *  - avaliação DISEC e conferências da N1: feitas na Central de Análise (o modal mostra o estado real e leva até lá);
+ *  - contato (formulário sem CNPJ): dados do responsável, consulta pública do CNPJ e registro (POST identity).
  * "Devolver" fica visível e desativado: protocolos e etapas não são desfeitos pela interface (pendente de backend).
  */
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -11,7 +12,8 @@ import { Comprovante } from '../ProtocoloModal';
 import type { ProtocoloEtapa } from '../jornada';
 import { COR_ETAPA } from './componentes';
 import { GRUPOS_N1, requisitos, type AcaoEtapa, type LinhaEmpresa } from './modelo';
-import type { useEmpresas } from './useEmpresas';
+import type { DadosCnpj, useEmpresas } from './useEmpresas';
+import { cnpjValido, mascaraCnpj, soDigitos } from '../../diagnosis/painel/cnpj';
 
 type Ops = ReturnType<typeof useEmpresas>;
 const DESTINO: Record<AcaoEtapa['tipo'], (l: LinhaEmpresa, a: AcaoEtapa) => string> = {
@@ -19,9 +21,12 @@ const DESTINO: Record<AcaoEtapa['tipo'], (l: LinhaEmpresa, a: AcaoEtapa) => stri
   triagem: () => 'Avaliação DISEC',
   avaliacao: () => 'Aguardando confirmação',
   confirmacao: () => 'Confirmada',
+  contato: () => 'Pronta para a triagem',
 };
 const COR_DESTINO: Record<string, string> = { 'Em triagem': '#0B73A8', 'Em acompanhamento': '#14574B', 'Avaliação DISEC': '#7C3AED', 'Aguardando confirmação': '#C2570C', Confirmada: '#14574B' };
 export const linkCentral = (id: string) => `/#central-analise?empresa=${encodeURIComponent(id)}`;
+/** Abre a empresa na Central de Análises (painel principal, fora do iframe do módulo). */
+export const irParaCentral = (id: string) => (window.top ?? window).location.assign(linkCentral(id));
 
 /** Moldura comum: fecha com Escape e clique fora (exceto durante o envio). */
 function Moldura({ titulo, rotulo, nome, fechar, ocupado, abas, children, rodape }: {
@@ -79,6 +84,8 @@ export function ModalLiberacao({ l, acao, ops, autor, fechar, concluido }: {
       if (acao.tipo === 'protocolo') {
         const r = await ops.registrarProtocolo(e.id, acao.passagem.etapa, just, chave.current);
         if (!r.ok) { setErro(r.erro); return; }
+        // Liberada para a triagem: segue direto para a Central de Análises, já na empresa.
+        if (acao.passagem.etapa === 'TRIAGEM') { irParaCentral(e.id); return; }
         setEmitido({ ...r.dados, createdByName: r.dados.createdByName || autor });
       } else if (acao.tipo === 'confirmacao' && e.analysisId) {
         const r = await ops.confirmarDisec(e.analysisId, just);
@@ -170,6 +177,75 @@ export function ModalPreencherTriagem({ l, ops, fechar }: { l: LinhaEmpresa; ops
       })}
       {n1 && <div className="cnt" style={{ textAlign: 'left', fontWeight: 700, marginTop: 10 }}>N1 em {pct}% · {feitos} de {total} conferências · {n1.pendingCount} pendência(s)</div>}
       <div className="mmeta">Com todas as conferências feitas, a triagem é concluída na Central de Análise e a empresa segue para a avaliação DISEC.</div>
+    </Moldura>
+  );
+}
+
+/**
+ * Empresa vinda do formulário sem CNPJ: a equipe fala com o responsável, confere o CNPJ na consulta pública e o registra.
+ * Com o CNPJ gravado, o cartão passa a oferecer "Liberar para a triagem", onde a N1 confere os demais documentos.
+ */
+export function ModalContato({ l, ops, fechar, concluido }: { l: LinhaEmpresa; ops: Ops; fechar: () => void; concluido: (texto: string) => void }) {
+  const { e } = l;
+  const [doc, setDoc] = useState('');
+  const [dados, setDados] = useState<DadosCnpj | null>(null);
+  const [consultando, setConsultando] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+  const [conferi, setConferi] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const chave = useRef(crypto.randomUUID());
+  const valido = cnpjValido(doc);
+  const consultar = async () => {
+    if (!valido || consultando) return;
+    setConsultando(true); setErro(null); setDados(null);
+    try {
+      const r = await ops.consultarCnpj(soDigitos(doc));
+      if (r.ok) setDados(r.dados); else setErro(`${r.erro} Você ainda pode registrar o CNPJ: a triagem refaz a consulta.`);
+    } finally { setConsultando(false); }
+  };
+  const registrar = async () => {
+    if (!valido || !conferi || enviando) return;
+    setEnviando(true); setErro(null);
+    try {
+      const r = await ops.registrarCnpj(e.id, soDigitos(doc), chave.current);
+      if (!r.ok) { setErro(r.erro); return; }
+      concluido(`${e.name}: CNPJ registrado. Agora a empresa pode ser liberada para a triagem.`);
+    } finally { setEnviando(false); }
+  };
+  const linha = (rot: string, v?: string | null) => v ? <li key={rot}><span>{rot}</span><b>{v}</b></li> : null;
+  return (
+    <Moldura titulo="Entrar em contato" rotulo="CADASTRO LEGAL · FORMULÁRIO" nome={e.name} fechar={fechar} ocupado={enviando}
+      rodape={<>
+        <button type="button" className="btn" disabled={enviando} onClick={fechar}>Fechar</button>
+        <button type="button" className="btn dk" disabled={!valido || !conferi || enviando} onClick={() => void registrar()}>{enviando ? 'Registrando…' : 'Confirmar CNPJ'}</button>
+      </>}>
+      <div className="note">A empresa chegou pelo formulário sem CNPJ. Fale com o responsável, obtenha o CNPJ e confirme abaixo. Os demais documentos são conferidos na triagem (N1), quando necessários.</div>
+      <div className="lbl" style={{ marginTop: 14 }}>Responsável</div>
+      <ul className="ctt">
+        {linha('Nome', e.contactName)}
+        {linha('E-mail', e.contactEmail)}
+        {linha('Telefone', e.contactPhone)}
+      </ul>
+      <label className="lbl" htmlFor="ev4-cnpj" style={{ marginTop: 16, display: 'block' }}>CNPJ informado pela empresa</label>
+      <div className="ctt-doc">
+        <input id="ev4-cnpj" className="cin" inputMode="numeric" placeholder="00.000.000/0000-00" value={doc} disabled={enviando} aria-invalid={!!doc && !valido}
+          onChange={(ev) => { setDoc(mascaraCnpj(ev.target.value)); setDados(null); setConferi(false); }} />
+        <button type="button" className="btn" disabled={!valido || consultando || enviando} onClick={() => void consultar()}>{consultando ? 'Consultando…' : 'Consultar dados públicos'}</button>
+      </div>
+      {doc && !valido && <small className="sub" style={{ color: '#A34444' }}>CNPJ inválido. Confira os números.</small>}
+      {dados && (
+        <ul className="ctt" aria-label="Dados públicos do CNPJ">
+          {linha('Razão social', dados.legalName)}
+          {linha('Nome fantasia', dados.tradeName)}
+          {linha('Situação', dados.status)}
+          {linha('Atividade principal', [dados.cnae, dados.cnaeDescription].filter(Boolean).join(' · '))}
+          {linha('Município', [dados.city, dados.state].filter(Boolean).join(' / '))}
+          {linha('Abertura', dados.foundationDate)}
+          {linha('Porte', dados.companySize)}
+        </ul>
+      )}
+      <label className="mck"><input type="checkbox" checked={conferi} disabled={!valido} onChange={(ev) => setConferi(ev.target.checked)} /> Confirmo que o CNPJ foi informado pela empresa e corresponde a {e.name}.</label>
+      {erro && <div className="notice err" role="alert">{erro}</div>}
     </Moldura>
   );
 }

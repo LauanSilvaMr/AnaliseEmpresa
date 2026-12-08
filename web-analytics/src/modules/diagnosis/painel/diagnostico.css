@@ -641,7 +641,7 @@
 .dg5 .btn-gts:disabled{border-color:var(--line);color:#8A9A95;cursor:not-allowed;background:#F6F8F7}
 .dg5 .btn-gts.big{height:42px;font-size:15px}
 .dg5 .btn-gts.warn{border-color:#C2410C;color:#C2410C}
-.dg5 .gts-ok{display:inline-flex;align-items:center;height:38px;padding:0 14px;border-radius:10px;background:#EEE8FC;color:#5B21B6;font-weight:700;font-size:14px;white-space:nowrap}
+.dg5 .gts-ok{display:inline-flex;align-items:center;height:38px;padding:0 16px;border:1.5px solid #14574B;border-radius:10px;background:#14574B;color:#fff;font-weight:700;font-size:14.5px;white-space:nowrap}
 .dg5 .gts-ok.big{height:42px}
 .dg5 .gf{display:flex;flex-direction:column;gap:12px;margin-top:6px}
 .dg5 .gf-row{display:grid;grid-template-columns:260px 1fr 190px;gap:18px;align-items:center}

@@ -251,7 +251,7 @@
 .dg5 .ev4 .seg2 button{border:0;background:transparent;color:#D6ECE3;font-weight:800;border-radius:999px;padding:7px 18px;font:inherit;font-weight:800}
 .dg5 .ev4 .seg2 button.on{background:#fff;color:#0E3A34}
 .dg5 .ev4 .seg2 button:disabled{opacity:.55;cursor:not-allowed}
-.dg5 .ev4 .mb{padding:20px 24px}
+.dg5 .ev4 .mb{padding:20px 24px;display:block} /* anula a grade de .dg5 .mb (diagnostico.css), que vaza para os modais */
 .dg5 .ev4 .flow{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .dg5 .ev4 .flow span{background:color-mix(in srgb,var(--c) 12%,#fff);border:1.5px solid var(--c);color:var(--c);border-radius:999px;padding:7px 16px;font-weight:800;font-size:14px}
 .dg5 .ev4 .flow i{font-style:normal;color:#5A726B;font-weight:800}
@@ -292,3 +292,33 @@
  .dg5 .ev4 .dh .who h2{font-size:26px}
 }
 @media print{.dg5 .ev4 .back,.dg5 .ev4 .acts,.dg5 .ev4 .mdl .mf{display:none}}
+
+/* Diagnóstico de origem (captação), congelado no encaminhamento */
+.dg5 .ev4 .ori{gap:14px}
+.dg5 .ev4 .ori-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.dg5 .ev4 .ori-kpi{background:#F7F5FD;border:1px solid #E7E1F7;border-radius:12px;padding:12px 15px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.dg5 .ev4 .ori-kpi small{color:#60756F;font-size:12px;font-weight:600}
+.dg5 .ev4 .ori-kpi b{font-size:20px;color:#0E3A34}
+.dg5 .ev4 .ori-kpi span{color:#60756F;font-size:12.5px}
+.dg5 .ev4 .ori-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.dg5 .ev4 .ori-b{border:1px solid #E6EEE9;border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.dg5 .ev4 .ori-b h3{margin:0;font-size:14px;color:#0E3A34}
+.dg5 .ev4 .ori-b summary{cursor:pointer}
+.dg5 .ev4 .ori-bar{display:flex;flex-direction:column;gap:4px}
+.dg5 .ev4 .ori-bar-t{display:flex;justify-content:space-between;font-size:13px;color:#33504A}
+.dg5 .ev4 .ori-bar-f{height:8px;border-radius:99px;background:#EEF3F1;overflow:hidden}
+.dg5 .ev4 .ori-bar-f i{display:block;height:100%;border-radius:99px;background:var(--a)}
+.dg5 .ev4 .ori-bar small{color:#60756F;font-size:12px}
+.dg5 .ev4 .ori-tab{display:flex;flex-direction:column;gap:6px}
+.dg5 .ev4 .ori-tab>div{display:grid;grid-template-columns:minmax(0,1.4fr) auto minmax(0,1.6fr);gap:10px;align-items:center;padding:8px 10px;border-radius:9px;background:#F7FAF8;font-size:13px}
+.dg5 .ev4 .ori .trl{display:inline-block;color:#fff;font-weight:800;font-size:13.5px;padding:3px 12px;border-radius:999px}
+.dg5 .ev4 .ori .vtag{display:inline-block;color:#fff;font-weight:700;font-size:13px;padding:3px 10px;border-radius:7px}
+@media (max-width:700px){.dg5 .ev4 .ori-tab>div{grid-template-columns:1fr}}
+/* Modal "Entrar em contato" (empresa do formulário sem CNPJ) */
+.dg5 .ev4 .ctt{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px}
+.dg5 .ev4 .ctt li{display:flex;justify-content:space-between;gap:16px;padding:8px 12px;border-radius:8px;background:#F4F8F6;font-size:14px}
+.dg5 .ev4 .ctt li span{color:#60756F}
+.dg5 .ev4 .ctt li b{text-align:right;word-break:break-word}
+.dg5 .ev4 .ctt-doc{display:flex;gap:8px;margin-top:6px}
+.dg5 .ev4 .cin{flex:1;height:40px;padding:0 12px;border:1.5px solid #CBD8D3;border-radius:10px;font:inherit;font-size:15px}
+.dg5 .ev4 .cin[aria-invalid="true"]{border-color:#A34444}

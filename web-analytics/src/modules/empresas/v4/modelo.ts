@@ -34,15 +34,20 @@ export function etapaDe(status: Status): Etapa {
  *  - protocolo: POST /api/startups/{id}/stage-entries (triagem ou acompanhamento);
  *  - triagem: mostra as conferências reais da N1 e leva à Central para resolvê-las;
  *  - avaliacao: a avaliação DISEC é preenchida e concluída na Central de Análise;
- *  - confirmacao: POST /api/disec/evaluations/{id}/approve (aprovação independente, outra pessoa).
+ *  - confirmacao: POST /api/disec/evaluations/{id}/approve (aprovação independente, outra pessoa);
+ *  - contato: empresa do formulário ainda sem CNPJ: falar com o responsável, consultar o CNPJ e registrá-lo
+ *    (POST /api/startups/{id}/identity). Só depois ela é liberada para a triagem.
  */
 export type AcaoEtapa =
   | { tipo: 'protocolo'; rotulo: string; titulo: string; permissao: string; passagem: Passagem }
   | { tipo: 'triagem'; rotulo: string; titulo: string; permissao: string }
   | { tipo: 'avaliacao'; rotulo: string; titulo: string; permissao: string }
-  | { tipo: 'confirmacao'; rotulo: string; titulo: string; permissao: string };
+  | { tipo: 'confirmacao'; rotulo: string; titulo: string; permissao: string }
+  | { tipo: 'contato'; rotulo: string; titulo: string; permissao: string };
 
 export function acaoDaEtapa(l: LinhaEmpresa): AcaoEtapa | null {
+  // Formulário sem documento: antes da triagem, o CNPJ precisa ser obtido com a empresa.
+  if (l.status === 'CADASTRADA' && !l.e.documentType) return { tipo: 'contato', rotulo: 'Entrar em contato', titulo: 'Entrar em contato e confirmar o CNPJ', permissao: 'evaluation.triage' };
   if (l.passagem) {
     const p = l.passagem;
     const rotulo = p.etapa === 'ACOMPANHAMENTO' ? 'Enviar para acompanhamento' : l.status === 'CADASTRADA' ? 'Liberar para a triagem' : p.rotulo;
@@ -59,7 +64,7 @@ export function acaoDaEtapa(l: LinhaEmpresa): AcaoEtapa | null {
 export function requisitos(l: LinhaEmpresa, acao: AcaoEtapa): Array<[string, boolean]> {
   const { e, n1, pend } = l;
   if (acao.tipo === 'protocolo' && acao.passagem.etapa === 'TRIAGEM') return [
-    ['Documento legal (CNPJ ou CPF) cadastrado', !!e.documentType],
+    ['CNPJ cadastrado (obrigatório para a triagem)', e.documentType === 'CNPJ'],
     ['E-mail e telefone de contato informados', !!(e.contactEmail && e.contactPhone)],
     ['Responsável pelo contato definido', !!e.contactName],
   ];

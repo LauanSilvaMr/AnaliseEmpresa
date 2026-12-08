@@ -4,6 +4,7 @@
  *  GET  /api/analysis-flow                  registros do fluxo visíveis + pessoas que podem ser analistas;
  *  POST /api/analysis-flow/{analysisId}     { action, revision, ... } — uma ação por etapa.
  *
+ * Só empresas liberadas para a triagem no Dash Empresas (protocolo TRIAGEM) entram aqui.
  * Este registro acompanha o fluxo; ele não substitui as regras oficiais. A triagem (N1), a avaliação
  * DISEC (perguntas e nota oficial), as transições da análise, a aprovação e a publicação continuam nas
  * rotas existentes. Cada passagem de etapa aqui confere que a operação oficial correspondente já
@@ -135,12 +136,15 @@ async function loadState(c, analysisId) {
     await c.query(
       `SELECT a.id,a.startup_id,a.state,a.assigned_to,s.archived_at,
         EXISTS(SELECT 1 FROM workflow.result_release r JOIN adtis.disec_evaluation e ON e.id=r.evaluation_id WHERE e.analysis_id=a.id) AS published
+        ,EXISTS(SELECT 1 FROM adtis.startup_stage_entry t WHERE t.startup_id=a.startup_id AND t.stage='TRIAGEM') AS in_triage
        FROM adtis.analysis a JOIN adtis.startup s ON s.id=a.startup_id WHERE a.id=$1`,
       [analysisId],
     )
   ).rows[0];
   insist(a, 404, "NOT_FOUND", "Análise não encontrada.");
   insist(!a.archived_at, 409, "STARTUP_ARCHIVED", "Esta startup foi arquivada.");
+  // A empresa só entra na Central depois de liberada para a triagem no Dash Empresas.
+  insist(a.in_triage, 409, "TRIAGE_NOT_RELEASED", "Libere a empresa para a triagem no Dash Empresas antes de trabalhar na Central.");
   await c.query("SELECT pg_advisory_xact_lock(hashtext($1))", ["analysis-flow:" + analysisId]);
   const row = (await c.query("SELECT * FROM adtis.analysis_flow WHERE analysis_id=$1", [analysisId])).rows[0];
   return { a, row };
@@ -334,7 +338,11 @@ export async function handleAnalysisFlow({ path, req, res, actor, reply, bodyOf,
       res,
       200,
       await transaction(actor, async (c) => ({
-        items: (await c.query("SELECT * FROM adtis.analysis_flow ORDER BY updated_at DESC")).rows.map(flowItem),
+        items: (await c.query(
+          `SELECT f.* FROM adtis.analysis_flow f
+           WHERE EXISTS(SELECT 1 FROM adtis.startup_stage_entry t WHERE t.startup_id=f.startup_id AND t.stage='TRIAGEM')
+           ORDER BY f.updated_at DESC`,
+        )).rows.map(flowItem),
         analysts: await analysts(c),
         actorId: actor.id,
       })),

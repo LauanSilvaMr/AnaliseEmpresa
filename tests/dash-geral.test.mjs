@@ -105,7 +105,12 @@ test('protocolo de etapa: número, regras de passagem e contrato de autorizaçã
   const code = (fn) => { try { fn(); return 'OK'; } catch (err) { return err.code; } };
   const zerada = { analysisState: 'EM_TRIAGEM', documentType: null, profile: {}, entries: [] };
   assert.equal(code(() => stageDecision('OUTRA', zerada)), 'INVALID_STAGE');
-  assert.deepEqual(stageDecision('TRIAGEM', zerada).n1, { status: 'SEM_CADASTRO_LEGAL', pendingCount: 1, completion: 0 });
+  // CNPJ é o primeiro requisito da triagem: sem documento ou com CPF, não passa.
+  assert.equal(code(() => stageDecision('TRIAGEM', zerada)), 'CNPJ_REQUIRED');
+  assert.equal(code(() => stageDecision('TRIAGEM', { ...zerada, documentType: 'CPF' })), 'CNPJ_REQUIRED');
+  const comCnpj = stageDecision('TRIAGEM', { ...zerada, documentType: 'CNPJ' });
+  assert.equal(comCnpj.documentType, 'CNPJ');
+  assert.ok(comCnpj.n1 && comCnpj.n1.status !== 'SEM_CADASTRO_LEGAL');
   assert.equal(code(() => stageDecision('TRIAGEM', { ...zerada, analysisState: null })), 'STAGE_NOT_AVAILABLE');
   assert.equal(code(() => stageDecision('TRIAGEM', { ...zerada, entries: [{ stage: 'TRIAGEM' }] })), 'STAGE_ALREADY_ENTERED');
   assert.equal(code(() => stageDecision('ACOMPANHAMENTO', zerada)), 'TRIAGE_REQUIRED');

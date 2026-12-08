@@ -92,6 +92,8 @@ try {
     ? [["tests/v2-bootstrap.mjs", id], ["tests/worker-cli-isolated.mjs", id]]
     : process.argv.includes("--sidebar-capture")
     ? [["tests/v2-bootstrap.mjs", id], ["tests/v2-sidebar-capture.mjs", id]]
+    : process.argv.includes("--triagem-gate-only")
+    ? [["tests/v2-bootstrap.mjs", id], ["tests/v2-triagem-gate.mjs", id]]
     : process.argv.includes("--dash-geral-only")
     ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-dash-geral.mjs", id]]
     : process.argv.includes("--login-only")

@@ -210,7 +210,11 @@ export const currentVaultSQL = `NOT EXISTS (
  AND (startup_vault_date(newer),newer.id) > (startup_vault_date(s),s.id))`;
 // Lista empresas por estado de armazenamento. O Baú disponibiliza só a versão atual por documento; a
 // lista ativa alimenta os indicadores.
-export async function startups(c, state = "ACTIVE") {
+/**
+ * Empresas no estado pedido. Com central=true, só as liberadas para a triagem (protocolo TRIAGEM em
+ * startup_stage_entry): toda empresa, do cadastro interno ou do formulário, começa só no Dash Empresas.
+ */
+export async function startups(c, state = "ACTIVE", { central = false } = {}) {
   const r = await c.query(
     `SELECT
       s.*,
@@ -410,13 +414,15 @@ export async function startups(c, state = "ACTIVE") {
         $1 NOT IN ('TRASH', 'VAULT')
         OR ${currentVaultSQL}
       )
+      AND (NOT $2::boolean OR EXISTS (
+        SELECT 1 FROM startup_stage_entry triage WHERE triage.startup_id = s.id AND triage.stage = 'TRIAGEM'))
 
     ORDER BY
       (s.payload->>'state' = 'PUBLICADA') DESC,
       (s.payload->>'index')::integer DESC NULLS LAST,
       s.created_at,
       s.id`,
-    [state],
+    [state, central === true],
   );
 
   return r.rows.map((row) => {
@@ -677,6 +683,18 @@ export async function getAnalysis(c, id, lock = false) {
       [a.startup_id],
     )
   ).rows[0];
+  // Diagnóstico de origem (Sistema Filho): traz respostas, telemetria e contatos da captação; só sai para quem
+  // também pode ler a captação, a mesma regra do formulário de origem (captacao.read em contexto interno).
+  if (identity?.profile?.childOrigin) {
+    const capture = (await c.query(
+      "SELECT CASE WHEN coalesce(current_setting('adtis.session_hash',true),'')<>'' THEN identity.context()='INTERNAL' AND identity.can('captacao.read') ELSE false END AS allowed",
+    )).rows[0]?.allowed;
+    if (!capture) {
+      const rest = { ...identity.profile };
+      delete rest.childOrigin;
+      identity.profile = rest;
+    }
+  }
   const scores = await c.query(
     "SELECT criterion,value,evidence,origin FROM score WHERE analysis_id=$1 ORDER BY criterion",
     [id],

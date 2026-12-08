@@ -2,7 +2,8 @@
  * Detalhe da empresa (layout V4). Dados reais:
  *  - lista (/api/startups): origem, documento, contatos, protocolos, etapas e resultado aprovado;
  *  - análise (GET /api/analyses/{id}): cadastro completo, consulta à Receita, documentos e a N1 (preTriage);
- *  - formulário de origem (childEvidence + /api/filho/diagnosticos) para empresas do Diagnóstico.
+ *  - formulário de origem (childEvidence + /api/filho/diagnosticos) para empresas do Diagnóstico;
+ *  - diagnóstico de origem congelado no encaminhamento (onboarding.childOrigin), só para quem lê a captação.
  */
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { iniciais } from '../../diagnosis/painel/formato';
@@ -15,6 +16,7 @@ import { Comprovante, ETAPA_ROTULO } from '../ProtocoloModal';
 import { dataCurta } from '../jornada';
 import { BotaoAcao, COR_ETAPA, FaixaOrigem, Protocolo, Ring, StepperCircular, plural } from './componentes';
 import { linkCentral } from './modais';
+import { OrigemDiagnostico, type ChildOrigin } from './OrigemDiagnostico';
 import { ETAPAS_DETALHE, GRUPOS_N1, acaoDaEtapa, etapaDe, historico, pctN1, type AcaoEtapa, type LinhaEmpresa } from './modelo';
 import type { useEmpresas } from './useEmpresas';
 
@@ -244,6 +246,8 @@ export function EmpresaDetalhe({ l, ops, podeAnalise, podeCaptacao, pode, agir, 
           <Kvg cls="g" pares={CAMPOS_RECEITA.map(([k, r]) => [r, k === 'queriedAt' ? dataCurta(reg[k]) : k === 'foundationDate' ? dataCivil(reg[k]) : valor(reg[k])] as [string, string])} />
         </Quadro>
       )}
+
+      {podeCaptacao && perfil.childOrigin && <OrigemDiagnostico o={perfil.childOrigin as ChildOrigin} comRespostas={!form?.det} />}
 
       {origem === 'FORMULARIO' && (
         <section id="ev4-form" className="qd" style={{ ...css({ '--a': '#0B73A8' }), marginTop: 14 }} aria-labelledby="ev4-q-form">
