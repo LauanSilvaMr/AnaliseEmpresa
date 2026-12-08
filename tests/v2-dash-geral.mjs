@@ -140,20 +140,24 @@ try {
   await perfil.getByRole('button', { name: /^Liberar para a triagem/ }).click();
   const modal = shell.getByRole('dialog', { name: 'Liberar para a triagem' });
   await modal.getByLabel(/Justificativa/).fill('CNPJ válido, contatos completos e cadastro conferido pela equipe.');
+  // Filtros de entrada DISEC Meta 4 (saúde, CNPJ, decisor, integridade): os quatro precisam passar.
+  for (const nome of ['Saúde', 'CNPJ', 'Decisor', 'Integridade']) await modal.getByRole('radiogroup', { name: 'Filtro ' + nome }).getByRole('radio', { name: 'Passa', exact: true }).click();
   await modal.getByRole('checkbox').check();
   ctx.tick();
   await modal.getByRole('button', { name: 'Confirmar liberação' }).click();
-  const emitido = shell.getByRole('dialog', { name: 'Protocolo emitido' });
-  const numero = (await emitido.locator('.dx-comp-num strong').textContent()).trim();
+  // Liberada para a triagem: vai direto para a Central de Análises, já na empresa.
+  await page.waitForURL(/#central-analise\?empresa=/, { timeout: 20000 });
+  const numero = (await ctx.root.query("SELECT protocol FROM adtis.startup_stage_entry WHERE startup_id=$1 AND stage='TRIAGEM'", [manual.id])).rows[0]?.protocol;
   assert.match(numero, /^ADTIS-TRI-\d{4}-\d{6}$/);
   await page.screenshot({ path: artifactPath('v2-dash-geral-protocolo.png') });
-  await emitido.getByRole('button', { name: 'Concluir' }).click();
+  await page.goto(ctx.origin + '/#dash-geral?empresa=' + manual.id, { waitUntil: 'domcontentloaded' });
   await perfil.locator('.cur b', { hasText: 'Em triagem' }).waitFor();
   await perfil.locator('.dh .prot b', { hasText: numero }).waitFor();
   await perfil.locator('details.pr summary', { hasText: numero }).waitFor();
   const gravado = (await ctx.root.query('SELECT stage, protocol, reason, created_by, snapshot FROM adtis.startup_stage_entry WHERE startup_id=$1', [manual.id])).rows;
   assert.deepEqual(gravado.map((r) => [r.stage, r.protocol, r.reason, r.created_by]), [['TRIAGEM', numero, 'CNPJ válido, contatos completos e cadastro conferido pela equipe.', 'lsnADMIN']]);
   assert.equal(gravado[0].snapshot.documentType, 'CNPJ');
+  assert.deepEqual(Object.values(gravado[0].snapshot.filters).map((f) => f.status), ['pass', 'pass', 'pass', 'pass']);
   assert.equal((await ctx.root.query("SELECT count(*)::int n FROM adtis.audit_event WHERE action='STARTUP_SENT_TO_TRIAGE' AND target=$1", [manual.id])).rows[0].n, 1);
   linha = await listar();
   assert.deepEqual(linha.stageEntries.map((x) => [x.stage, x.protocol, x.createdByName]), [['TRIAGEM', numero, nomeAdmin]]);
@@ -277,9 +281,20 @@ try {
   assert.equal(await pf.getByRole('link', { name: /Acompanhamento/ }).first().getAttribute('href'), '/#acompanhamento-empresarial?empresa=' + verdana.id);
   // Link direto para a Central abre a análise da empresa no iframe da Central.
   await page.goto(ctx.origin + '/#central-analise?empresa=' + verdana.id, { waitUntil: 'domcontentloaded' });
-  // A Central (página protegida) abre a própria janela da análise da empresa ao ler #empresa/<id>.
+  // Ao ler #empresa/<id>, a Central abre a janela da etapa atual da empresa (pelo botão da fila) ou, sem ação
+  // disponível na linha, a visão geral da análise.
   await page.waitForFunction((id) => { try { return document.getElementById('adtis-analises-frame').contentWindow.location.hash === '#empresa/' + id; } catch { return false; } }, verdana.id);
-  await page.frameLocator('#adtis-analises-frame').getByText('Central de Análises · Verdana Agrotech').waitFor();
+  const janela = page.frameLocator('#adtis-analises-frame').getByRole('dialog').filter({ hasText: 'Verdana Agrotech' }).first();
+  await janela.waitFor();
+  evidence.janelaCentral = ((await janela.textContent()) || '').replace(/\s+/g, ' ').slice(0, 80);
+  // Cadastro manual: o que veio do cadastro (CNPJ, razão social, contato…) aparece para conferência, não para preencher.
+  if (evidence.janelaCentral.includes('CADASTRO MANUAL')) {
+    const cnpjDados = await janela.locator('input[placeholder="00.000.000/0001-00"]').inputValue();
+    assert.match(cnpjDados, /^\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}$/, 'CNPJ do cadastro preenchido na janela Dados');
+    evidence.dadosManual = { cnpj: cnpjDados, conferir: await janela.getByText('Conferir', { exact: true }).count() };
+    assert.ok(evidence.dadosManual.conferir >= 3, 'campos do cadastro marcados como Conferir');
+    await page.screenshot({ path: artifactPath('v2-central-dados-manual.png'), fullPage: true });
+  }
   evidence.links = { acompanhamento: true, perfil: true, central: true };
   await page.screenshot({ path: artifactPath('v2-central-link-direto.png'), fullPage: true });
 

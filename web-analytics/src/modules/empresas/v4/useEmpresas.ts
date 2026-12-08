@@ -18,17 +18,20 @@ export type Resultado<T> = { ok: true; dados: T } | { ok: false; erro: string };
 type ErroApi = { detail?: string; message?: string } | null;
 /** Retrato público do CNPJ devolvido pela consulta cadastral. */
 export interface DadosCnpj { legalName?: string; tradeName?: string; status?: string; cnae?: string; cnaeDescription?: string; city?: string; state?: string; foundationDate?: string; companySize?: string; source?: string }
+/** Filtros de entrada DISEC Meta 4 (saúde, CNPJ, decisor, integridade): passa / não passa / descrição pendente. */
+export type EstadoFiltro = 'pass' | 'fail' | 'pending';
+export type FiltrosTriagem = Record<string, { status: EstadoFiltro; reason: string }>;
 type ItemAvaliacao = { id: string; revision: number; completed_at?: string | null; approved_at?: string | null };
 
 const falha = (d: ErroApi, r: Response, padrao: string) => d?.detail || d?.message || `${padrao} (${r.status}).`;
 const abortado = (e: unknown) => (e as { name?: string } | null)?.name === 'AbortError';
 
 export function useEmpresas(api: Api) {
-  const registrarProtocolo = useCallback(async (empresaId: string, etapa: 'TRIAGEM' | 'ACOMPANHAMENTO', justificativa: string, chave: string): Promise<Resultado<ProtocoloEtapa>> => {
+  const registrarProtocolo = useCallback(async (empresaId: string, etapa: 'TRIAGEM' | 'ACOMPANHAMENTO', justificativa: string, chave: string, filtros?: FiltrosTriagem): Promise<Resultado<ProtocoloEtapa>> => {
     try {
       const r = await api(`/api/startups/${encodeURIComponent(empresaId)}/stage-entries`, {
         method: 'POST', headers: { 'Idempotency-Key': chave, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ stage: etapa, reason: justificativa }),
+        body: JSON.stringify({ stage: etapa, reason: justificativa, ...(filtros ? { filters: filtros } : {}) }),
       });
       const d = await lerJson(r);
       if (!r.ok) return { ok: false, erro: falha(d, r, 'Não foi possível registrar') };

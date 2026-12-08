@@ -12,7 +12,8 @@ import { Comprovante } from '../ProtocoloModal';
 import type { ProtocoloEtapa } from '../jornada';
 import { COR_ETAPA } from './componentes';
 import { GRUPOS_N1, requisitos, type AcaoEtapa, type LinhaEmpresa } from './modelo';
-import type { DadosCnpj, useEmpresas } from './useEmpresas';
+import type { DadosCnpj, EstadoFiltro, FiltrosTriagem, useEmpresas } from './useEmpresas';
+import { TRIAGE_FILTERS } from '../../../../../shared/triage.mjs';
 import { cnpjValido, mascaraCnpj, soDigitos } from '../../diagnosis/painel/cnpj';
 
 type Ops = ReturnType<typeof useEmpresas>;
@@ -74,7 +75,13 @@ export function ModalLiberacao({ l, acao, ops, autor, fechar, concluido }: {
   const n = texto.trim().length;
   const destino = DESTINO[acao.tipo](l, acao);
   const central = acao.tipo === 'avaliacao';
-  const pronto = !central && n >= minimo && conferi && !enviando;
+  // Filtros de entrada (DISEC Meta 4) antes de liberar para a triagem: só "passa" libera.
+  const comFiltros = acao.tipo === 'protocolo' && acao.passagem.etapa === 'TRIAGEM';
+  const [filtros, setFiltros] = useState<FiltrosTriagem>(() => Object.fromEntries((TRIAGE_FILTERS as [string, string, string][]).map(([id]) => [id, { status: '' as unknown as EstadoFiltro, reason: '' }])));
+  const filtrosRespondidos = Object.values(filtros).every((f) => !!f.status && (f.status === 'pass' || f.reason.trim().length >= 5));
+  const filtrosOk = Object.values(filtros).every((f) => f.status === 'pass');
+  const mudarFiltro = (id: string, p: Partial<{ status: EstadoFiltro; reason: string }>) => setFiltros((fs) => ({ ...fs, [id]: { ...fs[id], ...p } }));
+  const pronto = !central && n >= minimo && conferi && !enviando && (!comFiltros || (filtrosRespondidos && filtrosOk));
 
   const confirmar = async () => {
     if (!pronto) return;
@@ -82,7 +89,7 @@ export function ModalLiberacao({ l, acao, ops, autor, fechar, concluido }: {
     const just = (ruins ? '[Exceção: requisito pendente] ' : '') + texto.trim();
     try {
       if (acao.tipo === 'protocolo') {
-        const r = await ops.registrarProtocolo(e.id, acao.passagem.etapa, just, chave.current);
+        const r = await ops.registrarProtocolo(e.id, acao.passagem.etapa, just, chave.current, comFiltros ? filtros : undefined);
         if (!r.ok) { setErro(r.erro); return; }
         // Liberada para a triagem: segue direto para a Central de Análises, já na empresa.
         if (acao.passagem.etapa === 'TRIAGEM') { irParaCentral(e.id); return; }
@@ -123,6 +130,28 @@ export function ModalLiberacao({ l, acao, ops, autor, fechar, concluido }: {
           A avaliação DISEC é preenchida e concluída pelo avaliador na Central de Análise, com a metodologia vigente. Quando ela for concluída, a empresa passa para "Aguardando confirmação".
         </div>
       ) : <>
+        {comFiltros && <>
+          <div className="lbl" style={{ marginTop: 16 }}>Filtros de entrada · DISEC Meta 4 <span className="lbl-n">(os quatro precisam passar)</span></div>
+          <ul className="rq" aria-label="Filtros de entrada">
+            {(TRIAGE_FILTERS as [string, string, string][]).map(([id, rotulo, pergunta]) => {
+              const f = filtros[id];
+              return (
+                <li key={id} className={f.status === 'pass' ? 'ok' : f.status ? 'no' : ''} style={{ display: 'block' }}>
+                  <b>{rotulo}</b> · <span className="sub">{pergunta}</span>
+                  <div role="radiogroup" aria-label={'Filtro ' + rotulo} style={{ display: 'flex', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
+                    {([['pass', 'Passa'], ['fail', 'Não passa'], ['pending', 'Descrição pendente']] as [EstadoFiltro, string][]).map(([v, t]) => (
+                      <button key={v} type="button" role="radio" aria-checked={f.status === v} className={'btn' + (f.status === v ? ' dk' : '')} onClick={() => mudarFiltro(id, { status: v })}>{t}</button>
+                    ))}
+                  </div>
+                  {f.status && f.status !== 'pass' && (
+                    <input className="mta" style={{ marginTop: 4 }} maxLength={500} aria-label={'Motivo do filtro ' + rotulo} placeholder="Motivo (obrigatório, mín. 5 caracteres)" value={f.reason} onChange={(ev) => mudarFiltro(id, { reason: ev.target.value })} />
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          {filtrosRespondidos && !filtrosOk && <div className="note"><b>Filtro de entrada não atendido.</b> A empresa não pode ser liberada para a triagem enquanto algum filtro não passar ou estiver com descrição pendente.</div>}
+        </>}
         {ruins > 0 && <div className="note"><b>Há requisitos pendentes.</b> A liberação será registrada como exceção e exige justificativa detalhada (mín. 30 caracteres).</div>}
         {acao.tipo === 'confirmacao' && <div className="note" style={{ background: '#EAF6F0', borderColor: '#C5E5D6', color: '#14574B' }}>A confirmação é a aprovação independente da avaliação DISEC: o servidor só aceita de quem tem a permissão de aprovar e não foi o avaliador.</div>}
         <label className="lbl" htmlFor="ev4-mta" style={{ marginTop: 16, display: 'block' }}>Justificativa <span className="lbl-n">(obrigatório · mín. {minimo} caracteres)</span></label>

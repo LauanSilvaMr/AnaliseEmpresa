@@ -48,7 +48,7 @@ try {
   console.log('PASS FALHA_NAO_DEIXA_ESTADO_INTERMEDIARIO');
 
   // 4. Duas liberações ao mesmo tempo (chaves diferentes): um protocolo só.
-  const corpo = { stage: 'TRIAGEM', reason: 'Liberação sintética para a triagem da Central.' };
+  const corpo = { stage: 'TRIAGEM', reason: 'Liberação sintética para a triagem da Central.', filters:{health:{status:'pass',reason:''},cnpj:{status:'pass',reason:''},decisionMaker:{status:'pass',reason:''},integrity:{status:'pass',reason:''}} };
   const [a, b] = await Promise.all([0, 1].map(() => ctx.request(`/startups/${manual.id}/stage-entries`, { cookie, method: 'POST', key: randomUUID(), body: corpo })));
   const st = [a.response.status, b.response.status].sort();
   assert.deepEqual(st, [201, 409], 'uma vence, a outra é recusada: ' + JSON.stringify([a.json, b.json]));

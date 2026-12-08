@@ -2,7 +2,8 @@
  * Protocolos de passagem de etapa do Dash Geral de Empresas (db/091_startup_stage_protocol.sql).
  *
  *  GET  /api/startups/{id}/stage-entries   protocolos já emitidos para a empresa;
- *  POST /api/startups/{id}/stage-entries   { stage: 'TRIAGEM' | 'ACOMPANHAMENTO', reason }
+ *  POST /api/startups/{id}/stage-entries   { stage: 'TRIAGEM' | 'ACOMPANHAMENTO', reason, filters? }
+ *    (TRIAGEM exige os quatro filtros de entrada DISEC Meta 4: saúde, CNPJ, decisor e integridade)
  *
  * Toda passagem é uma decisão humana justificada: o servidor exige a justificativa, confere a
  * etapa atual da empresa, gera um número de protocolo único e guarda um retrato dos dados que
@@ -10,7 +11,7 @@
  */
 import { transaction, mutation, shape, text, event } from "./repository.mjs";
 import { insist } from "./domain.mjs";
-import { evaluateTriage } from "../shared/triage.mjs";
+import { evaluateTriage, checkTriageFilters } from "../shared/triage.mjs";
 import { etapaInicial } from "../shared/analysis-flow.mjs";
 
 export const STAGES = {
@@ -24,7 +25,7 @@ export function protocolNumber(stage, year, sequence) {
 }
 
 /** Regras de passagem. Devolve o retrato que fica guardado junto com o protocolo. */
-export function stageDecision(stage, company) {
+export function stageDecision(stage, company, filters) {
   insist(STAGES[stage], 422, "INVALID_STAGE", "Etapa inválida.");
   const entries = company.entries || [];
   insist(
@@ -51,10 +52,15 @@ export function stageDecision(stage, company) {
       "CNPJ_REQUIRED",
       "Registre o CNPJ da empresa antes de liberar para a triagem.",
     );
+    // Filtros de entrada (Meta 4): só libera com os quatro em "passa"; não passa / descrição pendente bloqueiam.
+    let checked;
+    try { checked = checkTriageFilters(filters); } catch (e) { insist(false, 422, "INVALID_TRIAGE_FILTERS", e.message); }
+    insist(checked.passed, 409, "TRIAGE_FILTERS_FAILED", "Filtros de entrada não atendidos: " + checked.blocking.join("; ") + ".");
     const triage = company.documentType
       ? evaluateTriage(company.documentType, company.profile || {}, company.profile?.registry)
       : null;
     return {
+      filters: checked.filters,
       analysisState: company.analysisState,
       documentType: company.documentType || null,
       intakeOrigin: company.profile?.intakeOrigin || null,
@@ -149,10 +155,10 @@ export async function handleStartupStages({ path, req, res, actor, reply, bodyOf
   insist(req.method === "POST", 405, "METHOD_NOT_ALLOWED", "Método não permitido.");
   const body = await bodyOf(req);
   const result = await mutation(actor, `POST ${path}`, req.headers["idempotency-key"], body, requestId, async (c) => {
-    shape(body, ["stage", "reason"]);
+    shape(body, ["stage", "reason", "filters"]);
     const reason = text(body.reason, "Justificativa", 2000, 20).trim();
     const company = await companyState(c, startupId);
-    const snapshot = stageDecision(body.stage, company);
+    const snapshot = stageDecision(body.stage, company, body.filters);
     const year = Number(new Date().toLocaleString("en-CA", { timeZone: "America/Fortaleza", year: "numeric" }));
     const seq = (await c.query("SELECT nextval('adtis.startup_stage_protocol_seq') n")).rows[0].n;
     const protocol = protocolNumber(body.stage, year, seq);

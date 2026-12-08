@@ -108,7 +108,15 @@ test('protocolo de etapa: número, regras de passagem e contrato de autorizaçã
   // CNPJ é o primeiro requisito da triagem: sem documento ou com CPF, não passa.
   assert.equal(code(() => stageDecision('TRIAGEM', zerada)), 'CNPJ_REQUIRED');
   assert.equal(code(() => stageDecision('TRIAGEM', { ...zerada, documentType: 'CPF' })), 'CNPJ_REQUIRED');
-  const comCnpj = stageDecision('TRIAGEM', { ...zerada, documentType: 'CNPJ' });
+  // Filtros de entrada DISEC Meta 4: os quatro precisam passar; não passa / descrição pendente bloqueiam com motivo.
+  const passa = { health: { status: 'pass', reason: '' }, cnpj: { status: 'pass', reason: '' }, decisionMaker: { status: 'pass', reason: '' }, integrity: { status: 'pass', reason: '' } };
+  const cnpjOk = { ...zerada, documentType: 'CNPJ' };
+  assert.equal(code(() => stageDecision('TRIAGEM', cnpjOk)), 'INVALID_TRIAGE_FILTERS');
+  assert.equal(code(() => stageDecision('TRIAGEM', cnpjOk, { ...passa, integrity: { status: 'fail', reason: '' } })), 'INVALID_TRIAGE_FILTERS', 'motivo obrigatório');
+  assert.equal(code(() => stageDecision('TRIAGEM', cnpjOk, { ...passa, decisionMaker: { status: 'pending', reason: 'Decisor ainda não identificado' } })), 'TRIAGE_FILTERS_FAILED');
+  assert.equal(code(() => stageDecision('TRIAGEM', cnpjOk, { ...passa, health: { status: 'fail', reason: 'Fora da saúde (agro)' } })), 'TRIAGE_FILTERS_FAILED');
+  const comCnpj = stageDecision('TRIAGEM', cnpjOk, passa);
+  assert.equal(comCnpj.filters.health.status, 'pass');
   assert.equal(comCnpj.documentType, 'CNPJ');
   assert.ok(comCnpj.n1 && comCnpj.n1.status !== 'SEM_CADASTRO_LEGAL');
   assert.equal(code(() => stageDecision('TRIAGEM', { ...zerada, analysisState: null })), 'STAGE_NOT_AVAILABLE');

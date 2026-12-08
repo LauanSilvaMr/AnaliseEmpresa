@@ -191,12 +191,22 @@ test('Dash Geral: jornada única, liberação com senha, encaminhadas e todas as
   assert.equal(await confirmar.isDisabled(), true, 'justificativa com menos de 20 caracteres');
   await modal.getByText('12 / 20').waitFor();
   await modal.getByLabel(/Justificativa/).fill('CNPJ ativo e cadastro conferido pela equipe.');
+  // Filtros de entrada DISEC Meta 4: sem os quatro em "Passa", a liberação fica bloqueada.
+  assert.equal(await confirmar.isDisabled(), true, 'filtros de entrada ainda não respondidos');
+  for (const nome of ['Saúde', 'CNPJ', 'Decisor', 'Integridade']) await modal.getByRole('radiogroup', { name: 'Filtro ' + nome }).getByRole('radio', { name: 'Passa', exact: true }).click();
+  await modal.getByRole('radiogroup', { name: 'Filtro Decisor' }).getByRole('radio', { name: 'Descrição pendente' }).click();
+  await modal.getByLabel('Motivo do filtro Decisor').fill('Decisor ainda não identificado');
+  await modal.getByText('Filtro de entrada não atendido.').waitFor();
+  assert.equal(await confirmar.isDisabled(), true, 'descrição pendente bloqueia');
+  await modal.getByRole('radiogroup', { name: 'Filtro Decisor' }).getByRole('radio', { name: 'Passa', exact: true }).click();
   await confirmar.click();
   modal = page.getByRole('dialog', { name: 'Protocolo emitido' });
   await modal.locator('.dx-comp-num', { hasText: 'ADTIS-TRI-2026-000003' }).waitFor();
   assert.match(await modal.textContent(), /Operadora Sintética.*Origem.*Sistema interno.*CNPJ ativo e cadastro conferido/);
   const post = calls.find((c) => c.path.endsWith('/stage-entries') && c.method === 'POST');
-  assert.deepEqual(post.body, { stage: 'TRIAGEM', reason: 'CNPJ ativo e cadastro conferido pela equipe.' });
+  assert.deepEqual(post.body.stage, 'TRIAGEM');
+  assert.deepEqual(post.body.reason, 'CNPJ ativo e cadastro conferido pela equipe.');
+  assert.deepEqual(Object.values(post.body.filters).map((f) => f.status), ['pass', 'pass', 'pass', 'pass']);
   assert.match(post.headers['idempotency-key'], /^[0-9a-f-]{36}$/);
   await page.screenshot({ path: artifactPath('empresas-v4-protocolo.png') });
   await modal.getByRole('button', { name: 'Concluir' }).click();
