@@ -4,9 +4,10 @@
  * por outro analista: quem revisou fica travado e o parecer do validador é obrigatório.
  */
 import { useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { BLOCOS_REVISAO, BLOCOS_VALIDACAO, COLETA, blocoOk, blocosCompletos, descontoColeta, duracaoMin, formatarDuracao, mediaParticipantes, notaN1, notaParticipante, pontosItemColeta, totalColeta, type ChaveCampo } from '../../../../../shared/analysis-flow.mjs';
+import { BLOCOS_REVISAO, BLOCOS_VALIDACAO, COLETA, blocoOk, blocosCompletos, descontoColeta, duracaoMin, formatarDuracao, mediaParticipantes, notaParticipante, pontosItemColeta, totalColeta, type ChaveCampo } from '../../../../../shared/analysis-flow.mjs';
 import { BLOCOS_REVISAO_NOMES, BLOCOS_VALIDACAO_NOMES, CORES_ESCALA, CORTE, DIMENSOES, ROTULOS, ROTULOS_ESCALA, VERTICAIS } from '../config';
-import { composicao, criteriosDe, diaCurto, fm1, iniciais, mediaDimensao, mediaGeral, n2Padrao, nomeAnalista } from '../lib';
+import { verticalChoices, verticalFits, fillers } from '../../../../../shared/disec-method.mjs';
+import { composicao, criteriosDe, diaCurto, fm1, iniciais, nomeAnalista, notaFinal, notaPilar } from '../lib';
 import { fecharModal, salvarRevisao, salvarValidacao, useCentral } from '../store';
 import type { Blocos, LinhaFila, RevisaoRegistro, ValidacaoRegistro } from '../types';
 import { AnRow, Chips, Grp, LinhaDoTempo, Modal, cor } from './Comum';
@@ -108,8 +109,9 @@ export function ModalRevisao({ l, validacao }: { l: LinhaFila; validacao: boolea
       <p>Esta startup não tem registro da N2 DISEC. Marque o bloco para seguir.</p>
     </div>
   );
-  const nn = n2 ?? n2Padrao();
-  const cp = composicao(campos, nn, metodo, notas);
+  const cp = composicao(metodo, notas);
+  const pl = leitura.payload;
+  const pre = f.data.n1?.preliminar ?? null;
 
   const BL: Array<() => ReactNode> = [
     () => (
@@ -125,42 +127,42 @@ export function ModalRevisao({ l, validacao }: { l: LinhaFila; validacao: boolea
         </Grp>
       </>
     ),
-    () => {
-      const sc = notaN1(campos);
-      return (
-        <>
-          <div className="n2sum">
-            <div className="n2big">
-              <b>{sc}</b>
-              <span>/ 100</span>
-            </div>
-            <div className="n2sb">
-              <div className="n2sl">
-                <span>Nota da N1</span>
-                <em>score de cadastro, conferência e situação</em>
-              </div>
-              <div className="n2pb">
-                <i style={{ width: `${sc}%` }} />
-              </div>
-            </div>
-          </div>
-          <Grp titulo="Registro e situação cadastral" sub="N1">
-            {kv(['data_dados', 'doc', 'data_abertura', 'situacao', 'score', 'just'])}
-          </Grp>
-        </>
-      );
-    },
     () => (
       <>
-        <Grp titulo="Classificação" sub="N1">
-          {kv(['setor', 'segmento'])}
-        </Grp>
-        <Grp titulo="Verticais DISEC" sub="definidas em Dados">
-          <div className="n2vg">
-            {vc(campos.vert1 || n2?.vertical, 'Primária')}
-            {vc(campos.vert2, 'Secundária')}
+        <div className="n2sum">
+          <div className="n2big">
+            <b>{pre ? fm1(pre.alinhamento) : '—'}</b>
+            <span>alinhamento preliminar</span>
           </div>
-          {n2?.enquadramento && <p className="rvob">{n2.enquadramento}</p>}
+          <div className="n2sb">
+            <div className="n2sl">
+              <span>
+                <span className="dsc-badge">PRELIMINAR</span> Triagem de mesa (N1)
+              </span>
+              <em>Maturidade {pre ? fm1(pre.maturidade) : '—'} · trilha preliminar {pre?.trilha ?? '—'}</em>
+            </div>
+            <div className="n2pb">
+              <i style={{ width: `${pre?.alinhamento ?? 0}%` }} />
+            </div>
+          </div>
+        </div>
+        <Grp titulo="Registro e situação cadastral" sub="Dados">
+          {kv(['data_dados', 'doc', 'data_abertura', 'situacao', 'setor', 'segmento', 'just'])}
+        </Grp>
+      </>
+    ),
+    () => (
+      <>
+        <Grp titulo="Verticais DISEC" sub="enquadramento da N1, confirmado na N2 · alimenta o B1">
+          <div className="n2vg">
+            {vc(pl?.primaryVertical, 'Primária')}
+            {vc(pl?.secondaryVerticals?.[0], 'Secundária')}
+          </div>
+          <p className="rvob">
+            {pl?.primaryVertical ? `${verticalChoices.find(([v]) => v === pl.primaryVertical)?.[1] ?? pl.primaryVertical} · encaixe ${verticalFits.find(([v]) => v === pl.verticalFit)?.[1]?.toLowerCase() ?? '—'}` : 'Sem enquadramento registrado.'}
+            {pl?.verticalReason ? ` · ${pl.verticalReason}` : ''}
+          </p>
+          <p className="rvob">Prioridade: {pl?.priority ? pl.priority : 'sem prioridade definida'} (campo do analista; não é automática)</p>
         </Grp>
       </>
     ),
@@ -258,22 +260,37 @@ export function ModalRevisao({ l, validacao }: { l: LinhaFila; validacao: boolea
       return (
         <>
           {DIMENSOES.map(([k, rot]) => {
-            const av = mediaDimensao(metodo, notas, k);
+            const av = notaPilar(metodo, notas, k);
             return (
-              <Grp key={k} titulo={rot} sub={`peso ${metodo.weights[k]}% · média ${av == null ? '—' : `${fm1(av)} / 5`}`}>
+              <Grp key={k} titulo={rot} sub={`peso ${metodo.weights[k]}% · nota ${av == null ? '—' : `${fm1(av)} / 100`}`}>
                 <div className="rvq3">
-                  {criteriosDe(metodo, k).map((c, i) => {
+                  {criteriosDe(metodo, k).map((c) => {
                     const s = notas.find((x) => x.id === c.id);
                     const v = s?.value ?? null;
+                    const quem = fillers.find(([id]) => id === s?.filledBy)?.[1];
                     return (
                       <div key={c.id} className="rvqr">
-                        <span className="n2qn">{i + 1}</span>
+                        <span className="n2qn">{c.code}</span>
                         <p>
                           {c.name}
-                          {s?.justification ? <small style={{ display: 'block', color: '#5d746d' }}>{s.justification}</small> : null}
+                          <small style={{ display: 'block', color: '#5d746d' }}>
+                            {v == null ? 'em branco · fora da conta' : `preenchido por: ${quem ?? '—'}`}
+                            {s?.evidence ? ` · evidência: ${s.evidence}` : ''}
+                            {s?.justification ? ` · ${s.justification}` : ''}
+                          </small>
+                          {(c.questions ?? []).length > 0 && (
+                            <small style={{ display: 'block', color: '#5d746d' }}>
+                              perguntas respondidas: {(s?.answers ?? []).length}/{(c.questions ?? []).length}
+                            </small>
+                          )}
+                          {(s?.answers ?? []).map((a) => (
+                            <small key={a.id} style={{ display: 'block', color: '#0d2925' }}>
+                              <b>{(c.questions ?? []).find((x) => x.id === a.id)?.text ?? a.id}</b> {a.text}
+                            </small>
+                          ))}
                         </p>
                         <span className="n2ql" style={v != null ? cor(CORES_ESCALA[v]) : undefined}>
-                          {v != null ? `${v} · ${ROTULOS_ESCALA[v]}` : 'sem nota'}
+                          {v != null ? `${v} · ${ROTULOS_ESCALA[v]}` : 'em branco'}
                         </span>
                       </div>
                     );
@@ -289,7 +306,7 @@ export function ModalRevisao({ l, validacao }: { l: LinhaFila; validacao: boolea
       if (!n2) return vazio;
       const a = mediaParticipantes(n2);
       const nota = n2.nota ?? null;
-      const media = mediaGeral(cp);
+      const media = notaFinal(cp);
       return (
         <>
           <Grp titulo="Notas dos participantes" sub={`média ${fm1(a)} / 10`}>
@@ -317,34 +334,31 @@ export function ModalRevisao({ l, validacao }: { l: LinhaFila; validacao: boolea
             </div>
           </Grp>
           {nota != null ? (
-            <div className={`n2rp ${nota >= CORTE ? 'up' : 'lo'}`} style={{ position: 'static' }}>
-              <small>Nota de maturidade final · DISEC</small>
+            <div className={`n2rp ${n2.rota === 'Converter' ? 'up' : 'lo'}`} style={{ position: 'static' }}>
+              <small>Nota final DISEC · Meta 4</small>
               <div className="n2rn">
                 <b>{fm1(nota)}</b>
                 <span>/ 100</span>
               </div>
               <span className="n2rv">
-                {nota >= CORTE ? `Acima do corte de ${CORTE}` : `Abaixo do corte de ${CORTE}`}
-                {n2.rota ? ` · trilha ${n2.rota}` : ''}
+                Trilha {n2.rota ?? '—'} · Maturidade {fm1(cp[0].valor)} e Alinhamento {fm1(cp[1].valor)} (corte {CORTE} em cada)
               </span>
               <div className="n2bar">
                 <i style={{ width: `${nota}%` }} />
-                <u style={{ left: `${CORTE}%` }} />
               </div>
               <em className="n2bl">
                 <span>0</span>
-                <span style={{ left: `${CORTE}%` }}>corte {CORTE}</span>
                 <span>100</span>
               </em>
               <div className="n2cmp">
-                <h5>Composição da nota</h5>
+                <h5>Composição da nota · pilar × peso</h5>
                 {cp.map((c) => (
                   <div key={c.titulo} className="n2cr">
                     <div className="n2cn">
                       <b>{c.titulo}</b>
                     </div>
                     <div className="n2cv">
-                      <b>{c.valor ?? '—'}</b>
+                      <b>{fm1(c.valor)}</b>
                       <small>peso {c.peso}%</small>
                     </div>
                     <div className="n2cb2">
@@ -354,10 +368,10 @@ export function ModalRevisao({ l, validacao }: { l: LinhaFila; validacao: boolea
                 ))}
                 <div className="n2cr tot">
                   <div className="n2cn">
-                    <b>Média geral de maturidade</b>
+                    <b>Nota final</b>
                   </div>
                   <div className="n2cv">
-                    <b>{media ?? '—'}</b>
+                    <b>{fm1(media)}</b>
                   </div>
                 </div>
               </div>
@@ -367,7 +381,7 @@ export function ModalRevisao({ l, validacao }: { l: LinhaFila; validacao: boolea
               <span className="tg" style={cor('#b7791f')}>
                 Sem nota
               </span>
-              <p>A N2 ainda não tem nota de maturidade calculada.</p>
+              <p>A N2 ainda não tem a nota final DISEC calculada.</p>
             </div>
           )}
           {n2.justificativa && (

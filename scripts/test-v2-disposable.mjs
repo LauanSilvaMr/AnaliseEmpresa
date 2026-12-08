@@ -80,6 +80,8 @@ try {
     ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/dashboard-modularization-isolated.mjs", id], ["tests/v2-child-integration.mjs", id], ["tests/v2-capture-identity.mjs", id]]
     : process.argv.includes("--analysis-independent-review-only")
     ? [["tests/v2-bootstrap.mjs", id], ["tests/analysis-independent-approval-isolated.mjs", id]]
+    : process.argv.includes("--central-n1-n2-only")
+    ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-central-n1-n2-browser.mjs", id]]
     : process.argv.includes("--child-publication-proof-only")
     ? [["tests/v2-bootstrap.mjs", id], ["tests/v2-child-publication-proof.mjs", id]]
     : process.argv.includes("--analysis-flow-only")
@@ -92,6 +94,8 @@ try {
     ? [["tests/v2-bootstrap.mjs", id], ["tests/worker-cli-isolated.mjs", id]]
     : process.argv.includes("--sidebar-capture")
     ? [["tests/v2-bootstrap.mjs", id], ["tests/v2-sidebar-capture.mjs", id]]
+    : process.argv.includes("--central-dados-only")
+    ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-central-dados-browser.mjs", id]]
     : process.argv.includes("--triagem-gate-only")
     ? [["tests/v2-bootstrap.mjs", id], ["tests/v2-triagem-gate.mjs", id]]
     : process.argv.includes("--dash-geral-only")

@@ -496,7 +496,7 @@ function analysisProjection(s,i){
   n:s.name,s:s.sector||'Não informado',k:progress,o:assignedTo?'u:'+assignedTo:'',ownerName:s.assignedName||(s.responsibleId===assignedTo?s.responsible:null)||assignedTo||'',evaluationLabel:s.evaluationLabel||'',nextAction:s.nextAction||'',
   desde:stageTiming(s).desde,dt:date(s.date)||date(s.created_at)||'',f:[progress>0?1:0,progress>1?1:0,progress>2?1:0],
   lib:analysisState==='EM_AUDITORIA'||analysisState==='EM_REVISAO'||analysisState==='CONCLUIDA',nota:score,
-  dados:{cidade:s.city||'',contato:'',email:'',cnpj:''},_real:true};
+  dados:{cidade:s.city||'',contato:'',email:'',cnpj:s.documentType==='CNPJ'&&s.document?String(s.document):'',protocolo:list(s.stageEntries).find(x=>x?.stage==='TRIAGEM')?.protocol||''},_real:true};
 }
 async function applyAnalyses(companies,actor){
  if(typeof window.Analises?.atualizarEmpresasReais!=='function')throw Error('Central de Análises não disponibilizou o adaptador de dados reais.');
@@ -745,10 +745,11 @@ function openAnalysisRecordAction(a,op){
 /** Clica no botão de etapa da linha da fila da Central (a mesma ação do usuário). Espera a fila e o fluxo carregarem. */
 async function openCentralStage(analysisId){
  if(!analysisId)return false;
- for(let i=0;i<40;i++){
+ for(let i=0;i<50;i++){
   const anchor=[...document.querySelectorAll('[data-anp]')].find(n=>n.dataset.anp===analysisId);
-  const button=anchor?.closest('[role="row"]')?.querySelector('button[data-acao]:not([disabled])');
-  if(button){button.scrollIntoView({block:'center'});button.click();return true;}
+  const row=anchor?.closest('[role="row"]'),button=row?.querySelector('button[data-acao]:not([disabled])');
+  // "nsa" = sem analista: enquanto o fluxo do servidor carrega, a linha ainda não tem o analista gravado.
+  if(button&&(!row.classList.contains('nsa')||i>=30)){button.scrollIntoView({block:'center'});button.click();return true;}
   await new Promise(r=>setTimeout(r,150));
  }
  return false;

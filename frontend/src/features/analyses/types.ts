@@ -114,8 +114,16 @@ export interface Decisao {
   autor: string;
 }
 
+/** N1 · triagem de mesa: nota preliminar registrada pelo servidor ao concluir (sempre preliminar). */
+export interface N1Registro {
+  avaliacao: string;
+  preliminar: { maturidade: number | null; alinhamento: number | null; trilha: string | null };
+  em: string;
+}
+
 export interface DadosFluxo {
   dados?: DadosEtapa;
+  n1?: N1Registro;
   reuniao?: Reuniao;
   n2?: N2Registro;
   revisao?: RevisaoRegistro;
@@ -140,7 +148,7 @@ export interface RegistroFluxo {
 /** Ação do botão de cada linha da fila, por etapa. */
 export type AcaoLinha =
   | { tipo: 'dados'; rotulo: 'Dados' }
-  | { tipo: 'n1'; rotulo: 'Concluir N1 →' }
+  | { tipo: 'n1'; rotulo: string }
   | { tipo: 'agendar'; rotulo: 'Agendar reunião →' }
   | { tipo: 'aguardar'; rotulo: string; liberaEm: number }
   | { tipo: 'iniciar-n2'; rotulo: 'Iniciar N2 →' }
@@ -154,6 +162,7 @@ export type AcaoLinha =
 export type ModalAberto =
   | { tipo: 'dados'; id: string }
   | { tipo: 'agendar'; id: string }
+  | { tipo: 'n1'; id: string }
   | { tipo: 'n2'; id: string }
   | { tipo: 'registro'; id: string }
   | { tipo: 'revisao'; id: string }

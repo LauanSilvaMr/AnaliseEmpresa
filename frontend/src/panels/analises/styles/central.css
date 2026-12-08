@@ -430,3 +430,42 @@ body.cmp .tb{aspect-ratio:auto}
    especificidade zero, qualquer regra do protótipo prevalece. */
 :where(.mdl) :where(input:not([type=checkbox],[type=radio],[type=hidden]),select,textarea){border:1px solid var(--ln);border-radius:10px;padding:10px 12px;font-size:15px;background:#fff;width:100%;font-family:inherit;color:inherit;box-sizing:border-box}
 :where(.mdl) :where(input,select,textarea):focus{outline:2px solid #14574b55;border-color:#14574b}
+/* Dados: valores em destaque, reconsulta da Receita no cabeçalho de "Registro e situação cadastral" */
+.dm .fld2 :where(input:not([type=checkbox],[type=radio],[type=hidden]),select,textarea){color:#0f2a24;font-weight:600}
+.dm .fld2 :where(input,textarea)::placeholder{color:#8a9a95;font-weight:400}
+.dm .fld2 .lb{color:#173b33}
+.dm .gh .rcf{margin-left:auto;margin-right:12px;height:34px;padding:0 14px;font-size:13.5px;font-weight:700}
+.dm .rcfmsg{margin:-4px 0 12px;padding:9px 12px;border-radius:10px;background:#eaf6f0;border:1px solid #c5e5d6;color:#14574b;font-size:13.5px;font-weight:600}
+.dm .rcfmsg.err{background:#fff6f5;border-color:#f3c6c0;color:#b42318}
+
+/* Metodologia DISEC — Meta 4: critérios (N1 triagem de mesa e N2 entrevista), nota preliminar e régua do B1. */
+.dsc-badge{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.6px;padding:3px 8px;border-radius:6px;background:#fff4e0;color:#8a5a00;border:1px solid #f0d49b;vertical-align:middle}
+.dsc-pre{border:1px dashed #e0c27a;background:#fffbf2;border-radius:14px;padding:14px 16px;margin-bottom:14px}
+.dsc-preh{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:12px}.dsc-preh b{font-size:15px;color:#0f2a24}.dsc-preh em{font-style:normal;font-size:12.5px;color:#6b5a2e;flex-basis:100%}
+.dsc-preg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.dsc-preg>div{background:#fff;border:1px solid #efe3c4;border-radius:12px;padding:10px 12px;display:grid;gap:4px}
+.dsc-preg small{font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;color:#6b7f78}.dsc-preg b{font-size:22px;color:#0f2a24}.dsc-preg em{font-style:normal;font-size:12px;color:#6b7f78}
+.dsc-err{margin:10px 0 0;color:#b42318;font-size:13px;font-weight:700}
+.dsc-pts{display:block;font-size:12px;font-weight:700;color:#6b7f78;margin-top:2px}.dsc-q{display:block;font-size:13.5px;font-weight:600;color:#2c4b44;margin-top:4px}
+.dsc-anc{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:#4b625b}.dsc-anc b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:6px;background:#e3ece8;color:#14574b;font-size:11.5px;margin-right:3px}
+.dsc-sug{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;background:#eef6f3;border:1px solid #cfe3da;font-size:13px;color:#14574b}
+.dsc-sg.n2sg button:disabled{cursor:default;opacity:.65}
+.dsc-row{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center}
+.dsc-seg{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:#4b625b}.dsc-seg>span{margin-right:4px}
+.dsc-seg button{border:1px solid var(--ln);background:#fff;border-radius:999px;padding:5px 12px;font:inherit;font-size:12.5px;font-weight:700;color:#2c4b44;cursor:pointer}.dsc-seg button.on{background:#14574b;border-color:#14574b;color:#fff}.dsc-seg button:disabled{opacity:.5;cursor:default}
+.dsc-c input.bad{border-color:#b42318;background:#fff6f5}
+.dsc-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.dsc-chip{border:1px solid var(--ln);background:#fff;border-radius:999px;padding:5px 12px;font:inherit;font-size:12.5px;font-weight:800;color:#2c4b44;cursor:pointer}.dsc-chip.on{background:#0f766e;border-color:#0f766e;color:#fff}.dsc-chip:disabled{opacity:.45;cursor:default}
+.dsc-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:900px){.dsc-preg{grid-template-columns:1fr 1fr}.dsc-row{grid-template-columns:1fr}}
+.dsc-prio{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:12px}
+.dsc-prio small{color:#5b6b66}
+.dsc-prio select{padding:4px 8px;border:1px solid #cfdad6;border-radius:6px;background:#fff}
+.dsc-lgpd{display:flex;align-items:flex-start;gap:8px;font-size:13px;line-height:1.4}
+.dsc-lgpd input{margin-top:3px}
+.dsc-perg{margin:10px 0;padding:10px;border:1px solid #e1eae6;border-radius:8px;background:#f8fbfa}
+.dsc-perg-h{font-size:12px;font-weight:700;color:#14574b;margin-bottom:6px;display:flex;justify-content:space-between}
+.dsc-perg-h span{font-weight:500;color:#5b6b66}
+.dsc-perg-i{display:block;margin-top:8px;font-size:12.5px;color:#0d2925}
+.dsc-perg-i textarea{display:block;width:100%;margin-top:4px;font:inherit;padding:6px 8px;border:1px solid #cfdad6;border-radius:6px;resize:vertical}
+.dsc-form{margin:10px 0;padding:8px 10px;border-left:3px solid #2e6fd8;background:#f3f7fe;border-radius:6px;font-size:12.5px}
+.dsc-form div{margin-top:3px}
+.dsc-form b{color:#14574b}

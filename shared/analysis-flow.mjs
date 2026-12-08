@@ -12,6 +12,10 @@ export const FLOW_STAGE_MAX = 8;
 
 export const SITUACOES = ["Ativa", "Suspensa", "Inapta", "Baixada", "Nula"];
 export const VERTICAIS = ["V1", "V2", "V3", "V4", "V5", "V6"];
+/** Dados da metodologia DISEC Meta 4: porte, natureza jurídica, município/UF e confirmação LGPD. */
+export const PORTES = ["MEI", "Microempresa (ME)", "Empresa de pequeno porte (EPP)", "Média", "Grande"];
+export const UFS = ["AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"];
+export const LGPD_CONFIRMADO = "sim";
 
 /** Campos da etapa Dados. r = obrigatório. */
 export const CAMPOS = [
@@ -25,14 +29,19 @@ export const CAMPOS = [
   { k: "doc", r: true },
   { k: "data_abertura", r: true, t: "date" },
   { k: "situacao", r: true, t: "sel" },
-  { k: "score", r: true, t: "num" },
+  { k: "score", r: false, t: "num" }, // fora da tela de Dados; mantido para ler análises antigas
   { k: "just", r: true, t: "area" },
   { k: "setor", r: true, t: "sel" },
   { k: "segmento", r: true },
-  { k: "vert1", r: true, t: "vert" },
+  { k: "vert1", r: false, t: "vert" }, // a vertical é avaliada na N1 (B1); mantida para ler registros antigos
   { k: "vert2", r: false, t: "sel" },
   { k: "cep", r: true, t: "cep" },
   { k: "endereco", r: true },
+  { k: "porte", r: true, t: "sel" },
+  { k: "natureza", r: true },
+  { k: "municipio", r: true },
+  { k: "uf", r: true, t: "sel" },
+  { k: "lgpd", r: true, t: "lgpd" }, // confirmação de que a empresa conhece e aceita o tratamento dos dados (LGPD)
 ];
 export const CHAVES_CAMPOS = CAMPOS.map((c) => c.k);
 
@@ -60,6 +69,9 @@ export function campoValido(k, valor, todos = {}, hoje = new Date()) {
   if (k === "situacao") return SITUACOES.includes(v);
   if (k === "vert1") return VERTICAIS.includes(v);
   if (k === "vert2") return VERTICAIS.includes(v) && v !== String(todos.vert1 ?? "");
+  if (k === "porte") return PORTES.includes(v);
+  if (k === "uf") return UFS.includes(v);
+  if (k === "lgpd") return v === LGPD_CONFIRMADO;
   return v.length >= 2;
 }
 
@@ -92,14 +104,6 @@ export function progressoDados(campos = {}, recebidos = [], conferidos = [], hoj
     aConferir: recebidos.length,
     concluivel: conferidosOk && tudoValido,
   };
-}
-
-/** Nota da N1 (0–100): o score informado ou o percentual de obrigatórios preenchidos. */
-export function notaN1(campos = {}) {
-  const s = String(campos.score ?? "").trim();
-  if (/^\d{1,3}$/.test(s) && +s <= 100) return +s;
-  const ks = CAMPOS.filter((x) => x.r && x.t !== "vert");
-  return Math.round((ks.filter((x) => String(campos[x.k] ?? "").trim()).length / ks.length) * 100);
 }
 
 /** Itens da coleta da N2: chave, rótulo, pontos. Somam 100. */

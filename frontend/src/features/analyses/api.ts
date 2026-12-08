@@ -82,11 +82,26 @@ export interface AnaliseOficial {
     address?: string;
     state?: string;
     foundationDate?: string;
-    registry?: { status?: string; legalName?: string; cnae?: string } | null;
+    registry?: {
+      status?: string; legalName?: string; cnae?: string; foundationDate?: string; postalCode?: string;
+      streetType?: string; street?: string; streetNumber?: string; neighborhood?: string; city?: string; state?: string; queriedAt?: string;
+      companySize?: string; legalNature?: string;
+    } | null;
+    /** Diagnóstico de origem (Sistema Filho), só para quem pode ler a captação. */
+    childOrigin?: { respostas?: RespostaFormulario[]; resultado?: { percentual?: number; nivel?: string } } | null;
   };
   triage?: { companyStatus?: string; legalName?: string; cnae?: string } | null;
 }
+/** Resposta do formulário do Diagnóstico Empresarial copiada no encaminhamento. */
+export interface RespostaFormulario { indice: number; etapa: number; dimensao: string; pergunta: string; tipo: string; valores: string[] }
 export const lerAnalise = (id: string) => pedir<AnaliseOficial>(`/api/analyses/${encodeURIComponent(id)}`);
+
+/** Dados: reconsulta a Receita pelo CNPJ registrado (rota oficial da triagem) e devolve a análise atualizada. */
+export async function reconfirmarReceita(id: string): Promise<AnaliseOficial> {
+  const a = await lerAnalise(id);
+  await pedir(`/api/analyses/${encodeURIComponent(id)}/triage-refresh`, { revision: a.revision });
+  return lerAnalise(id);
+}
 
 /** N1: registra o CNPJ (quando ainda falta) e aprova a triagem com os dados conferidos. */
 export async function aprovarTriagem(id: string, d: { cnpj: string; situacao: string; razao: string; cnae: string; justificativa: string }): Promise<void> {

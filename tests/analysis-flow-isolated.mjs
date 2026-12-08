@@ -63,7 +63,7 @@ try {
  // 1 Dados: rascunho sem analista é permitido; concluir exige analista e campos válidos.
  const campos={cnpj:doc.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,'$1.$2.$3/$4-$5'),nome:'Fluxo sintético',responsavel:'Pessoa sintética',data_dados:'01/12/2026',razao:'Fluxo Sintético Ltda',
   contato:'contato@exemplo.test',doc:'Contrato social',data_abertura:'10/03/2020',situacao:SITUACOES[0],score:'72',just:'Cadastro sintético conferido.',setor:'Saúde',
-  segmento:'Telemedicina',vert1:VERTICAIS[0],cep:'60000-000',endereco:'Rua Sintética, 100'};
+  segmento:'Telemedicina',vert1:VERTICAIS[0],cep:'60000-000',endereco:'Rua Sintética, 100',porte:'Microempresa (ME)',natureza:'Sociedade empresária limitada',municipio:'Fortaleza',uf:'CE',lgpd:'sim'};
  await flow(srd,{action:'dados',campos,recebidos:[],conferidos:[],concluir:false},403);
  await flow(sev,{action:'dados',campos,recebidos:['cnpj'],conferidos:[],concluir:true},422);
  await flow(sev,{action:'dados',campos,recebidos:['cnpj'],conferidos:['cnpj'],concluir:true});
@@ -78,9 +78,22 @@ try {
  assert.equal((await flow(sev,{action:'n1'},409)).code,'TRIAGE_REQUIRED');
  let a=await analise(sev);
  await ctx.request('/analyses/'+aid+'/transition',{cookie:sev.cookie,method:'POST',body:{revision:a.revision,state:'EM_AUDITORIA',justification:'Triagem sintética aprovada',triage:{companyStatus:'ATIVA',legalName:'Fluxo Sintético Ltda',cnae:'Desenvolvimento de software'}},expected:200});
+ // N1 = triagem de mesa Meta 4: sem rascunho DISEC com B1, B3, B5 e vertical, a Agenda não libera.
+ assert.equal((await flow(sev,{action:'n1'},409)).code,'DESK_TRIAGE_REQUIRED');
+ const dpath='/disec/analyses/'+aid;
+ let av=(await ctx.request(dpath,{cookie:sev.cookie,method:'POST',body:{action:'create',methodVersion:900002},expected:200})).json.items[0];
+ const mesa={B1:5,B3:4,B5:3};
+ const desk={...av.payload,phase:'desk',primaryVertical:'V2',verticalFit:'direct',secondaryVerticals:[],verticalReason:'Telessaúde sintética na APS.',
+  scores:av.payload.scores.map(s=>{const code=defaultMethod.criteria.find(c=>c.id===s.id).code;const v=mesa[code]??null;return {...s,value:v,filledBy:v?'analyst':null,evidence:v>3?'Site e deck sintéticos.':''};})};
+ av=(await ctx.request(dpath,{cookie:sev.cookie,method:'POST',body:{action:'save',id:av.id,revision:av.revision,payload:{...desk,scores:desk.scores.map(s=>defaultMethod.criteria.find(c=>c.id===s.id).code==='B5'?{...s,value:null,filledBy:null}:s)}},expected:200})).json.items[0];
+ assert.equal((await flow(sev,{action:'n1'},422)).code,'DESK_TRIAGE_INCOMPLETE');
+ av=(await ctx.request(dpath,{cookie:sev.cookie,method:'POST',body:{action:'save',id:av.id,revision:av.revision,payload:desk},expected:200})).json.items[0];
  await flow(sev,{action:'n1'});
  assert.equal(f.stage,3);
- pass('N1 presa à triagem oficial');
+ assert.equal(f.data.n1.avaliacao,av.id);
+ assert.equal(f.data.n1.preliminar.maturidade,null,'sem A1–A5 a maturidade preliminar fica em branco');
+ assert.ok(f.data.n1.preliminar.alinhamento>0);
+ pass('N1 = triagem de mesa Meta 4 presa à triagem oficial');
 
  // 3 Agenda: N2 só 1 h antes da reunião.
  const dia=proximoDiaUtil();
@@ -99,10 +112,9 @@ try {
  await flow(srd,{action:'n2',n2,concluir:false},403);
  await flow(sev,{action:'n2',n2,concluir:false});
  assert.equal((await flow(sev,{action:'n2',n2,concluir:true},409)).code,'DISEC_REQUIRED');
- const dpath='/disec/analyses/'+aid;
- let av=(await ctx.request(dpath,{cookie:sev.cookie,method:'POST',body:{action:'create',methodVersion:900002},expected:200})).json.items[0];
- const payload={...av.payload,scores:av.payload.scores.map(s=>({...s,value:3,justification:'Critério sintético justificado.',evidence:'Evidência sintética registrada.'})),
-  primaryVertical:'V4',secondaryVerticals:[],verticalReason:'Enquadramento sintético da vertical.',interviewDate:'2026-12-01',participants:'Analista sintético'};
+ // A N2 completa a mesma avaliação da triagem de mesa (entrevista + confirmação da N1).
+ const payload={...av.payload,phase:'interview',scores:av.payload.scores.map(s=>({...s,value:s.value??3,filledBy:s.filledBy??'startup',justification:'Critério sintético justificado.',evidence:'Evidência sintética registrada.'})),
+  interviewDate:'2026-12-01',participants:'Analista sintético'};
  av=(await ctx.request(dpath,{cookie:sev.cookie,method:'POST',body:{action:'complete',id:av.id,revision:av.revision,payload},expected:200})).json.items[0];
  await flow(sev,{action:'n2',n2,concluir:true});
  assert.equal(f.stage,5);

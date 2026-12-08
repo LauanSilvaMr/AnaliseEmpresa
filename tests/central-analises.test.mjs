@@ -68,7 +68,7 @@ test('ação da etapa (sem "Abrir análise"), situação, atenção e analista o
  const acao=l=>L.acaoDaLinha(l,agora);
  assert.deepEqual(acao(linha({...real(9,'EM_TRIAGEM'),analysisId:null})),{tipo:'nenhuma'});
  assert.equal(acao(linha(real(1,'EM_TRIAGEM'))).tipo,'dados');
- assert.equal(acao(linha(real(1,'EM_TRIAGEM'),reg(1,2))).rotulo,'Concluir N1 →');
+ assert.equal(acao(linha(real(1,'EM_TRIAGEM'),reg(1,2))).rotulo,'Triagem de mesa →');
  assert.equal(acao(linha(real(1,'EM_AUDITORIA'),reg(1,3))).tipo,'agendar');
  // Reunião 05/12 às 10:00 (Fortaleza) libera às 09:00 = 12:00Z; agora é 04/12.
  const marcada=linha(real(1,'EM_AUDITORIA'),reg(1,3,{data:{reuniao:{data:'2026-12-05',hora:'10:00'}}}));

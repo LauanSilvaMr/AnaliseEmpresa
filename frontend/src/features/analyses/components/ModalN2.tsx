@@ -1,8 +1,10 @@
 /**
- * Janela N2 · DISEC (reunião): Inicialização, Coleta, Perguntas e Dados.
- * As Perguntas são os critérios do método DISEC vigente, agrupados pelos pilares; a nota oficial é a do
- * método (calculateAssessment), salva na avaliação DISEC da análise. Coleta, convidados, horários e notas
- * dos participantes ficam no registro do fluxo.
+ * Janela N2 · DISEC (entrevista): Inicialização, Coleta, Perguntas e Dados.
+ * Perguntas = metodologia DISEC Meta 4: a entrevista avalia B2, B4 e a Prontidão (C1 a C3) e confirma ou
+ * corrige a triagem de mesa da N1 (vertical, B1, B3, B5 e Maturidade), com "preenchido por: startup"
+ * quando a resposta vier dela. A nota final e a trilha são as do motor (calculateAssessment), salvas na
+ * avaliação DISEC. Coleta, convidados, horários e notas dos participantes são registros da reunião e não
+ * entram na nota DISEC.
  */
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import {
@@ -14,20 +16,20 @@ import {
   formatarDuracao,
   mediaParticipantes,
   minutosDoDia,
-  notaN1,
   notaParticipante,
   participantesCompletos,
   pontosItemColeta,
   totalColeta,
   type EstadoColeta,
 } from '../../../../../shared/analysis-flow.mjs';
-import { calculateAssessment, type MetodoDisec, type NotaCriterio, type PayloadDisec } from '../../../../../shared/disec-method.mjs';
-import { rascunhoDisec, salvarDisec, type AvaliacaoDisec } from '../api';
-import { CORES_ESCALA, CORTE, DIMENSOES, PASSOS_CALCULO, PASSOS_N2, ROTULOS_ESCALA, VERTICAIS } from '../config';
-import { composicao, criteriosDe, diaCurto, fm1, horaAgora, iniciais, isoDia, mediaDimensao, mediaGeral, n2Padrao, nomeAnalista, papelRotulo, perguntaCompleta, perguntasRespondidas, pontosDeAtencao } from '../lib';
+import { calculateAssessment, phaseCriteria, type MetodoDisec, type NotaCriterio, type PayloadDisec } from '../../../../../shared/disec-method.mjs';
+import { lerAnalise, rascunhoDisec, salvarDisec, type AvaliacaoDisec, type RespostaFormulario } from '../api';
+import { CORES_ESCALA, CORTE, DIMENSOES, PASSOS_CALCULO, PASSOS_N2, VERTICAIS } from '../config';
+import { composicao, diaCurto, fm1, horaAgora, iniciais, isoDia, n2Padrao, nomeAnalista, notaFinal, notaPilar, papelRotulo, perguntasRespondidas, pontosDeAtencao, respostaCompleta, trilhaDe } from '../lib';
 import { avisar, concluirN2, exigirAnalista, fecharModal, salvarN2, useCentral } from '../store';
 import type { LinhaFila, N2Registro, PassoN2 } from '../types';
 import { AnRow, Av, Barra, Grp, Insights, Modal, cor } from './Comum';
+import { EnquadramentoVertical, ListaCriterios, notasIniciais, type Enquadramento } from './CriteriosDisec';
 
 interface Calculo {
   estado: 'run' | 'done';
@@ -45,13 +47,15 @@ const mascaraHora = (v: string) => {
 export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
   const { pessoas, ocupado } = useCentral();
   const f = l.fluxo;
-  const campos = f.data.dados?.campos ?? {};
   const reu = f.data.reuniao ?? null;
   const [n, setN] = useState<N2Registro>(() => ({ ...n2Padrao(), ...(f.data.n2 ?? {}) }));
   const [vs, setVs] = useState<number>(Math.min(f.data.n2?.passo ?? 0, 3));
   const [qd, setQd] = useState(0);
   const [disec, setDisec] = useState<{ av: AvaliacaoDisec; metodo: MetodoDisec } | null>(null);
   const [notas, setNotas] = useState<NotaCriterio[]>([]);
+  const [enq, setEnq] = useState<Enquadramento>({ primaryVertical: '', secondaryVerticals: [], verticalFit: '', verticalReason: '' });
+  // Prioridade A/B/C: campo editável do analista; nunca derivada automaticamente da nota.
+  const [prio, setPrio] = useState<'' | 'A' | 'B' | 'C'>('');
   const [erro, setErro] = useState('');
   const [calc, setCalc] = useState<Calculo | null>(null);
   const [cfm, setCfm] = useState(false);
@@ -61,14 +65,21 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
   const notasMudaram = useRef(false);
   const corpo = useRef<HTMLDivElement>(null);
   const timer = useRef(0);
+  const [formulario, setFormulario] = useState<RespostaFormulario[]>([]);
 
   useEffect(() => {
     let vivo = true;
+    lerAnalise(l.id)
+      .then((a) => vivo && setFormulario(a.onboarding?.childOrigin?.respostas ?? []))
+      .catch(() => undefined);
     rascunhoDisec(l.id)
       .then(({ avaliacao, metodo }) => {
         if (!vivo) return;
         setDisec({ av: avaliacao, metodo });
-        setNotas(metodo.criteria.map((c) => avaliacao.payload.scores.find((s) => s.id === c.id) ?? { id: c.id, value: null, justification: '', evidence: '' }));
+        setNotas(notasIniciais(metodo, avaliacao.payload.scores));
+        const p = avaliacao.payload;
+        setEnq({ primaryVertical: p.primaryVertical ?? '', secondaryVerticals: p.secondaryVerticals ?? [], verticalFit: p.verticalFit ?? '', verticalReason: p.verticalReason ?? '' });
+        setPrio((p.priority as '' | 'A' | 'B' | 'C') ?? '');
       })
       .catch((e: Error) => vivo && setErro(e.message));
     return () => {
@@ -80,8 +91,14 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
   }, []);
 
   const metodo = disec?.metodo ?? null;
-  const v1 = campos.vert1 || n.vertical || '';
-  const v2 = campos.vert2 || '';
+  const v1 = enq.primaryVertical;
+  const v2 = enq.secondaryVerticals[0] ?? '';
+  const preN1 = f.data.n1?.preliminar ?? null;
+  const mudarEnq = (p: Partial<Enquadramento>) => {
+    notasMudaram.current = true;
+    setEnq((x) => ({ ...x, ...p }));
+    setCalc(null);
+  };
   const mudar = (p: Partial<N2Registro>) => {
     setN((x) => ({ ...x, ...p }));
     setCalc(null);
@@ -96,9 +113,12 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
     const base = disec?.av.payload;
     return {
       scores: notas,
-      primaryVertical: v1,
-      secondaryVerticals: v2 && v2 !== v1 ? [v2] : [],
-      verticalReason: n.enquadramento.trim(),
+      phase: 'interview',
+      priority: prio,
+      primaryVertical: enq.primaryVertical,
+      secondaryVerticals: enq.secondaryVerticals,
+      verticalFit: enq.verticalFit,
+      verticalReason: enq.verticalReason.trim(),
       interviewDate: reu?.data ?? isoDia(new Date()),
       participants: n.convidados.map((id) => nomeAnalista(pessoas, id)).join(', '),
       strengths: base?.strengths ?? '',
@@ -125,9 +145,17 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
   };
 
   /* --------------------------------------------------------- regras */
-  const okInicio = n.convidados.length > 0 && !!n.inicio && n.time.trim().length >= 2 && !!v1 && n.enquadramento.trim().length > 0;
+  const okInicio = n.convidados.length > 0 && !!n.inicio && n.time.trim().length >= 2;
   const okColeta = coletaCompleta(n.coleta);
-  const okPerguntas = !!metodo && metodo.criteria.every((c) => perguntaCompleta(notas.find((s) => s.id === c.id)));
+  const okEnq = !!enq.primaryVertical && !!enq.verticalReason.trim() && (!/^V[1-6]$/.test(enq.primaryVertical) || !!enq.verticalFit);
+  const okPerguntas =
+    !!metodo &&
+    okEnq &&
+    metodo.criteria.every((c) => {
+      const s = notas.find((x) => x.id === c.id);
+      return s?.value == null ? !c.required : respostaCompleta(metodo, s);
+    }) &&
+    (['maturity', 'alignment', 'readiness'] as const).every((p) => notaPilar(metodo, notas, p) != null);
   const passoOk = [okInicio, okColeta, okPerguntas, okInicio && okColeta && okPerguntas];
   const genOk = passoOk[3] && participantesCompletos(n);
   const jok = n.justificativa.trim().length >= 20;
@@ -150,9 +178,15 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
 
   const calcular = () => {
     if (!metodo) return;
-    const r = calculateAssessment(payload(), metodo);
+    let r;
+    try {
+      r = calculateAssessment(payload(), metodo);
+    } catch (e) {
+      avisar((e as Error).message);
+      return;
+    }
     if (!r.complete) {
-      avisar(`Faltam dados na avaliação DISEC: ${[...r.requiredPending, ...r.missingContext].join(', ')}`);
+      avisar(`Faltam dados na avaliação DISEC: ${[...r.requiredPending.map((id) => metodo.criteria.find((c) => c.id === id)?.code ?? id), ...r.missingContext].join(', ')}`);
       return;
     }
     setCalc({ estado: 'run', k: 0, nota: null, rota: '', em: '' });
@@ -179,7 +213,12 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
   };
   const calcularSilencioso = () => {
     if (!metodo) return;
-    const r = calculateAssessment(payload(), metodo);
+    let r;
+    try {
+      r = calculateAssessment(payload(), metodo);
+    } catch {
+      return;
+    }
     if (r.complete) setCalc({ estado: 'done', k: PASSOS_CALCULO.length, nota: r.final, rota: r.status, em: horaAgora() });
   };
   const confirmar = async () => {
@@ -263,34 +302,16 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
           <span className="n2hint">Só quem for selecionado participa da reunião e dá nota no final. Os convidados entram como analistas da startup.</span>
         </div>
       </Grp>
-      <Grp titulo="Verticais da empresa" sub="somente visualização · definidas em Dados">
-        {!campos.vert1 && (
-          <div className="fld2" style={{ marginBottom: 12 }}>
-            <div className="lb">
-              <label>Vertical primária</label>
-              <span className="bd rq">Preencher</span>
-            </div>
-            <select value={n.vertical ?? ''} onChange={(ev) => mudar({ vertical: ev.target.value })} aria-label="Vertical primária">
-              <option value="">Selecione</option>
-              {VERTICAIS.map((v) => (
-                <option key={v.c} value={v.c}>
-                  {v.c} · {v.n}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
+      <Grp titulo="Verticais da empresa" sub="definidas na triagem de mesa (N1) · confirme ou corrija em Perguntas">
         <div className="n2vg">
           {vsum(v1, 'Primária')}
           {vsum(v2, 'Secundária')}
         </div>
-        <div className="fld2" style={{ marginTop: 12 }}>
-          <div className="lb">
-            <label>Justificativa do enquadramento</label>
-            <span className={`bd ${n.enquadramento.trim() ? 'op' : 'rq'}`}>{n.enquadramento.trim() ? 'Preenchida' : 'Obrigatória'}</span>
-          </div>
-          <textarea rows={2} placeholder="Por que a startup se enquadra nestas verticais (exigido pela avaliação DISEC)" value={n.enquadramento} onChange={(ev) => mudar({ enquadramento: ev.target.value })} />
-        </div>
+        {preN1 && (
+          <p className="n2hint" style={{ margin: '12px 0 0' }}>
+            <span className="dsc-badge">PRELIMINAR N1</span> Alinhamento {fm1(preN1.alinhamento)} · Maturidade {fm1(preN1.maturidade)} · trilha {preN1.trilha ?? '—'}
+          </p>
+        )}
       </Grp>
       <Grp titulo="Inicialização da reunião" sub={reu ? `agendada para ${diaCurto(reu.data)} às ${reu.hora}` : ''}>
         <div className="gg c2">
@@ -424,13 +445,16 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
 
   const telaPerguntas = () => {
     if (!metodo) return <div className="empty">{erro || 'Carregando as perguntas da avaliação DISEC…'}</div>;
+    const entrevista = phaseCriteria(metodo, 'interview');
+    const mesa = phaseCriteria(metodo, 'desk');
+    const abas = [
+      { rot: 'Entrevista (N2)', sub: 'B2, B4 e Prontidão', cs: entrevista },
+      { rot: 'Confirmar a N1', sub: 'vertical, B1, B3, B5 e Maturidade', cs: mesa },
+    ];
+    const aba = abas[Math.min(qd, 1)];
     const tot = metodo.criteria.length;
     const an = perguntasRespondidas(metodo, notas);
-    const [dk, dl] = DIMENSOES[qd];
-    const qs = criteriosDe(metodo, dk);
-    const da = qs.filter((c) => perguntaCompleta(notas.find((s) => s.id === c.id))).length;
-    const av = mediaDimensao(metodo, notas, dk);
-    const nx = DIMENSOES[qd + 1];
+    const completos = (cs: typeof mesa) => cs.filter((c) => respostaCompleta(metodo, notas.find((s) => s.id === c.id))).length;
     return (
       <>
         <div className="n2sum">
@@ -440,79 +464,49 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
           </div>
           <div className="n2sb">
             <div className="n2sl">
-              <span>Perguntas respondidas</span>
-              <em>escala de 0 a 5 · escolha uma nota por pergunta e registre justificativa e evidência</em>
+              <span>Critérios com nota</span>
+              <em>escala de 1 a 5 · em branco fica fora da conta · evidência obrigatória acima de {metodo.evidenceAboveScore} · marque quem preencheu</em>
             </div>
             <Barra a={an} b={tot} />
           </div>
         </div>
-        <div className="n2dt">
-          {DIMENSOES.map(([k, rot], i) => {
-            const q2 = criteriosDe(metodo, k);
-            const a = q2.filter((c) => perguntaCompleta(notas.find((s) => s.id === c.id))).length;
-            const v = mediaDimensao(metodo, notas, k);
+        <div className="n2dt dsc-tabs">
+          {abas.map((a, i) => {
+            const k = completos(a.cs);
             return (
-              <button key={k} type="button" className={`n2dtb ${i === qd ? 'on' : ''} ${a === q2.length ? 'full' : ''}`} onClick={() => setQd(i)}>
+              <button key={a.rot} type="button" className={`n2dtb ${i === Math.min(qd, 1) ? 'on' : ''} ${k === a.cs.length ? 'full' : ''}`} onClick={() => setQd(i)}>
                 <span className="n2dtn">
-                  <b>{rot}</b>
-                  <small>peso {metodo.weights[k]}%</small>
+                  <b>{a.rot}</b>
+                  <small>{a.sub}</small>
                 </span>
                 <span className="n2dtc">
-                  {a === q2.length ? '✓ ' : ''}
-                  {a}/{q2.length}
+                  {k === a.cs.length ? '✓ ' : ''}
+                  {k}/{a.cs.length}
                 </span>
-                <Barra a={a} b={q2.length} />
-                <em>{v == null ? 'média —' : `média ${fm1(v)} / 5`}</em>
+                <Barra a={k} b={a.cs.length} />
               </button>
             );
           })}
         </div>
-        <div className="n2q3">
-          {qs.map((c, i) => {
-            const s = notas.find((x) => x.id === c.id);
-            const v = s?.value ?? null;
-            return (
-              <div key={c.id} className={`n2qc ${perguntaCompleta(s) ? 'ok' : ''}`}>
-                <div className="n2qh">
-                  <span className="n2qn">{i + 1}</span>
-                  <p title={c.guidance}>{c.name}</p>
-                  <span className="n2ql" style={v != null ? cor(CORES_ESCALA[v]) : undefined}>
-                    {v != null ? `${v} · ${ROTULOS_ESCALA[v]}` : 'sem nota'}
-                  </span>
-                </div>
-                <div className="n2sg">
-                  {[0, 1, 2, 3, 4, 5].map((x) => (
-                    <button key={x} type="button" className={v === x ? 'on' : ''} style={cor(CORES_ESCALA[x])} title={metodo.scale.find((e) => e.value === x)?.label} onClick={() => mudarNota(c.id, { value: x })}>
-                      <b>{x}</b>
-                      <small>{ROTULOS_ESCALA[x]}</small>
-                    </button>
-                  ))}
-                </div>
-                <div className="gg c2" style={{ marginTop: 10 }}>
-                  <input aria-label={`Justificativa · ${c.name}`} placeholder="Justificativa da nota (obrigatória)" value={s?.justification ?? ''} onChange={(ev) => mudarNota(c.id, { justification: ev.target.value })} />
-                  <input aria-label={`Evidência · ${c.name}`} placeholder="Evidência apresentada (obrigatória)" value={s?.evidence ?? ''} onChange={(ev) => mudarNota(c.id, { evidence: ev.target.value })} />
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        {qd >= 1 && <EnquadramentoVertical e={enq} mudar={mudarEnq} metodo={metodo} />}
+        <ListaCriterios metodo={metodo} criterios={aba.cs} notas={notas} mudarNota={mudarNota} enquadramento={enq} formulario={formulario} />
         <div className="n2nd">
           <span>
-            {dl}: <b>{da}</b> de {qs.length} respondidas{av != null ? ` · média ${fm1(av)} / 5` : ''}
+            {aba.rot}: <b>{completos(aba.cs)}</b> de {aba.cs.length} completos
           </span>
-          {nx ? (
+          {qd < 1 ? (
             <button
               type="button"
-              className={`btn ${da === qs.length ? 'dk n2go' : ''}`}
+              className="btn dk n2go"
               onClick={() => {
-                setQd(qd + 1);
+                setQd(1);
                 corpo.current?.scrollTo(0, 0);
               }}
             >
-              Próxima dimensão: {nx[1]} →
+              Confirmar a triagem de mesa (N1) →
             </button>
           ) : (
-            <span className="n2hint">Última dimensão</span>
+            <span className="n2hint">Ao corrigir uma nota da N1 com a startup, marque "Startup" em preenchido por.</span>
           )}
         </div>
       </>
@@ -523,14 +517,15 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
     const run = calc?.estado === 'run';
     const has = calc?.estado === 'done' && calc.nota != null;
     const nota = has ? (calc?.nota ?? null) : null;
-    const ok = nota != null && nota >= CORTE;
+    const cp = composicao(metodo, notas);
+    const trilha = trilhaDe(metodo, cp[0].valor, cp[1].valor);
+    const ok = trilha === 'Converter';
     const a = mediaParticipantes(n);
     const vals = n.convidados.map((c) => notaParticipante(n, c)).filter((v): v is number => v != null);
     const mx = vals.length ? Math.max(...vals) : null;
     const mn = vals.length ? Math.min(...vals) : null;
     const amp = mx != null && mn != null ? mx - mn : null;
-    const cp = composicao(campos, n, metodo, notas);
-    const media = mediaGeral(cp);
+    const media = notaFinal(cp);
     const dur = duracaoMin(n.inicio, n.termino);
     const atr = duracaoMin(reu?.hora, n.inicio);
     const qa = metodo ? metodo.criteria.map((c) => ({ c, v: notas.find((s) => s.id === c.id)?.value ?? null })).filter((q): q is { c: (typeof q)['c']; v: number } => q.v != null) : [];
@@ -570,9 +565,9 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
             </b>
           </div>
           <div>
-            <small>Nota da N1</small>
+            <small>Preliminar da N1</small>
             <b>
-              {notaN1(campos)} <i>/ 100</i>
+              {preN1 ? `${fm1(preN1.alinhamento)} / ${fm1(preN1.maturidade)}` : '—'} <i>alin. / mat.</i>
             </b>
           </div>
         </div>
@@ -603,7 +598,7 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
           </div>
         </Grp>
         <div className="n2d2">
-          <Grp titulo="Notas dos participantes" sub={a == null ? 'aguardando notas' : `média ${fm1(a)} / 10`}>
+          <Grp titulo="Notas dos participantes" sub={a == null ? 'registro da reunião · não entra na nota DISEC' : `média ${fm1(a)} / 10 · não entra na nota DISEC`}>
             <div className="n2j">
               {n.convidados.length ? (
                 n.convidados.map((c) => {
@@ -670,18 +665,18 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
               </div>
             )}
           </Grp>
-          <Grp titulo="Perguntas por dimensão" sub="média de 0 a 5">
+          <Grp titulo="Pilares DISEC" sub="0 a 100 · só critérios preenchidos">
             {DIMENSOES.map(([k, rot]) => {
-              const v = metodo ? mediaDimensao(metodo, notas, k) : null;
+              const v = metodo ? notaPilar(metodo, notas, k) : null;
               return (
                 <div key={k} className="n2ar">
                   <span>{rot}</span>
                   <div className="n2ab">
-                    <i style={{ width: `${v == null ? 0 : v * 20}%`, background: v == null ? '#cfdcd7' : CORES_ESCALA[Math.min(5, Math.round(v))] }} />
+                    <i style={{ width: `${v ?? 0}%`, background: v == null ? '#cfdcd7' : v >= CORTE ? '#14574b' : '#b7791f' }} />
                   </div>
                   <b>
                     {v == null ? '—' : fm1(v)}
-                    <small> / 5</small>
+                    <small> / 100</small>
                   </b>
                 </div>
               );
@@ -727,7 +722,7 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
           </Grp>
         </div>
         <div className="n2d2">
-          <Grp titulo="Coleta em números" sub={`${fm1(totalColeta(n.coleta))} de ${colMax} pts`}>
+          <Grp titulo="Coleta em números" sub={`${fm1(totalColeta(n.coleta))} de ${colMax} pts · registro da reunião, não entra na nota DISEC`}>
             <div className="n2cc">
               <div className="g">
                 <b>{cn.ok}</b>
@@ -778,8 +773,8 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
         <section className={`n2calc ${has ? (ok ? 'up' : 'lo') : ''}`}>
           <div className="n2ch3">
             <div className="n2at">
-              <b>{run ? 'Calculando…' : has ? `Nota calculada às ${calc?.em ?? ''}` : 'Cálculo da nota de maturidade'}</b>
-              <span>{run ? 'O sistema está consolidando os dados.' : has ? 'Refaça o cálculo se alterar alguma nota ou etapa.' : genOk ? 'Tudo pronto. Calcule agora ou conclua direto.' : 'Preencha as etapas e as notas dos participantes.'}</span>
+              <b>{run ? 'Calculando…' : has ? `Nota calculada às ${calc?.em ?? ''}` : 'Cálculo da nota DISEC e da trilha'}</b>
+              <span>{run ? 'O sistema está aplicando a metodologia Meta 4.' : has ? 'Refaça o cálculo se alterar alguma nota.' : genOk ? 'Tudo pronto. Calcule agora ou conclua direto.' : 'Preencha as etapas, os critérios e as notas dos participantes.'}</span>
             </div>
             <button type="button" className={has ? 'n2rc' : 'btn dk n2cb'} disabled={run || !genOk || !metodo} onClick={calcular}>
               {run ? 'Calculando…' : has ? '↻ Recalcular nota' : 'Calcular nota'}
@@ -801,19 +796,19 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
           {has && nota != null ? (
             <div className="n2cw">
               <div className="n2cf2">
-                <small>Nota de maturidade final · DISEC</small>
+                <small>Nota final DISEC · Meta 4</small>
                 <div className="n2rn">
                   <b>{fm1(nota)}</b>
                   <span>/ 100</span>
                 </div>
-                <span className="n2rv">{ok ? `Acima do corte de ${CORTE}` : `Abaixo do corte de ${CORTE}`} · trilha {calc?.rota}</span>
+                <span className="n2rv">
+                  Trilha {calc?.rota} · Maturidade {fm1(cp[0].valor)} e Alinhamento {fm1(cp[1].valor)} (corte {CORTE} em cada)
+                </span>
                 <div className="n2bar">
                   <i style={{ width: `${nota}%` }} />
-                  <u style={{ left: `${CORTE}%` }} />
                 </div>
                 <em className="n2bl">
                   <span>0</span>
-                  <span style={{ left: `${CORTE}%` }}>corte {CORTE}</span>
                   <span>100</span>
                 </em>
               </div>
@@ -823,7 +818,7 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
                     <small>{c.titulo}</small>
                     <b>{c.valor ?? '—'}</b>
                     <em>
-                      peso {c.peso}% · vale {fm1(((c.valor ?? 0) * c.peso) / 100)} de {c.peso}
+                      {c.sub} · peso {c.peso}% · vale {fm1(((c.valor ?? 0) * c.peso) / 100)} de {c.peso}
                     </em>
                     <div className="n2cb2">
                       <i style={{ width: `${c.valor ?? 0}%` }} />
@@ -831,16 +826,25 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
                   </div>
                 ))}
                 <div className="n2c5 mg">
-                  <small>Média geral de maturidade</small>
-                  <b>{media ?? '—'}</b>
-                  <em>N1 + coleta + perguntas + participantes</em>
+                  <small>Nota final</small>
+                  <b>{fm1(media)}</b>
+                  <em>0,4 × Maturidade + 0,4 × Alinhamento + 0,2 × Prontidão</em>
                 </div>
               </div>
+              <label className="dsc-prio">
+                <small>Prioridade (definida pelo analista; não é automática)</small>
+                <select value={prio} onChange={(e) => setPrio(e.target.value as '' | 'A' | 'B' | 'C')}>
+                  <option value="">Sem prioridade</option>
+                  <option value="A">A</option>
+                  <option value="B">B</option>
+                  <option value="C">C</option>
+                </select>
+              </label>
             </div>
           ) : (
             <div className="n2ph">
               <b>{run ? 'Calculando…' : 'Aguardando cálculo'}</b>
-              <span>A nota final, a média geral e a composição aparecem aqui, de ponta a ponta, depois de calcular.</span>
+              <span>A nota final, os três pilares e a trilha aparecem aqui depois de calcular.</span>
             </div>
           )}
         </section>
@@ -948,11 +952,9 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
           <div className="mb">
             <div className="cfg">
               <div>
-                <small>Nota final</small>
-                <b className={(calc?.nota ?? 0) >= CORTE ? 'g' : 'r'}>{fm1(calc?.nota ?? null)}</b>
-                <em>
-                  {(calc?.nota ?? 0) >= CORTE ? 'acima' : 'abaixo'} do corte de {CORTE}
-                </em>
+                <small>Nota final · trilha</small>
+                <b className={calc?.rota === 'Converter' ? 'g' : calc?.rota === 'Nutrir' ? 'r' : ''}>{fm1(calc?.nota ?? null)}</b>
+                <em>trilha {calc?.rota ?? '—'}</em>
               </div>
               <div>
                 <small>Média dos participantes</small>
@@ -989,7 +991,7 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
             </div>
             <label className="cfk">
               <input type="checkbox" checked={ciente} onChange={(ev) => setCiente(ev.target.checked)} />
-              <span>Li e conferi todos os dados da N2 (coleta, perguntas, notas dos participantes e justificativa). Quero enviar para a Revisão.</span>
+              <span>Li e conferi todos os dados da N2 (critérios DISEC, origem das respostas, coleta, notas dos participantes e justificativa). Quero enviar para a Revisão.</span>
             </label>
           </div>
           <div className="mf">

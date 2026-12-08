@@ -1,8 +1,9 @@
 // Tipos de shared/analysis-flow.mjs para a tela React (TypeScript estrito).
 export type ChaveCampo =
   | 'cnpj' | 'nome' | 'responsavel' | 'data_dados' | 'razao' | 'contato' | 'contato_obs' | 'doc'
-  | 'data_abertura' | 'situacao' | 'score' | 'just' | 'setor' | 'segmento' | 'vert1' | 'vert2' | 'cep' | 'endereco';
-export type TipoCampo = 'cnpj' | 'date' | 'sel' | 'num' | 'area' | 'vert' | 'cep';
+  | 'data_abertura' | 'situacao' | 'score' | 'just' | 'setor' | 'segmento' | 'vert1' | 'vert2' | 'cep' | 'endereco'
+  | 'porte' | 'natureza' | 'municipio' | 'uf' | 'lgpd';
+export type TipoCampo = 'cnpj' | 'date' | 'sel' | 'num' | 'area' | 'vert' | 'cep' | 'lgpd';
 export interface DefCampo { k: ChaveCampo; r: boolean; t?: TipoCampo }
 export type Campos = Partial<Record<ChaveCampo, string>>;
 export type EstadoColeta = 'ok' | 'pa' | 'no';
@@ -16,13 +17,15 @@ export const FLOW_STAGE_MIN: 1;
 export const FLOW_STAGE_MAX: 8;
 export const SITUACOES: readonly string[];
 export const VERTICAIS: readonly string[];
+export const PORTES: readonly string[];
+export const UFS: readonly string[];
+export const LGPD_CONFIRMADO: 'sim';
 export const CAMPOS: readonly DefCampo[];
 export const CHAVES_CAMPOS: readonly ChaveCampo[];
 export function campoValido(k: ChaveCampo, valor: string | undefined, todos?: Campos, hoje?: Date): boolean;
 export function progressoDados(campos: Campos, recebidos: readonly ChaveCampo[], conferidos: readonly ChaveCampo[], hoje?: Date): {
   feitos: number; total: number; pct: number; invalidos: number; conferidos: number; aConferir: number; concluivel: boolean;
 };
-export function notaN1(campos: Campos): number;
 export const COLETA: ReadonlyArray<readonly [string, string, number]>;
 export const COLETA_MARCAS: ReadonlyArray<readonly [string, number]>;
 export const COLETA_ESTADOS: readonly EstadoColeta[];

@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { applyFlowAction } from '../server/analysis-flow-api.mjs';
+import { defaultMethod } from '../shared/disec-method.mjs';
 import {
   SITUACOES, VERTICAIS, COLETA, BLOCOS_REVISAO, BLOCOS_VALIDACAO, progressoDados, campoValido,
   liberacaoN2, etapaInicial, FLOW_ACTIONS, coletaCompleta, blocosCompletos, totalColeta,
@@ -24,7 +25,7 @@ const camposValidos = {
   cnpj: '12.345.678/0001-90', nome: 'Startup Teste', responsavel: 'Pessoa', data_dados: '01/12/2026', razao: 'Startup Teste Ltda',
   contato: 'contato@exemplo.test', doc: 'Contrato social', data_abertura: '10/03/2020', situacao: SITUACOES[0], score: '72',
   just: 'Cadastro conferido com a origem.', setor: 'Saúde', segmento: 'Telemedicina', vert1: VERTICAIS[0], cep: '60000-000',
-  endereco: 'Rua Exemplo, 100',
+  endereco: 'Rua Exemplo, 100', porte: 'Microempresa (ME)', natureza: 'Sociedade empresária limitada', municipio: 'Fortaleza', uf: 'CE', lgpd: 'sim',
 };
 const coletaOk = Object.fromEntries(COLETA.map(([k]) => [k, { st: 'ok', tags: [], obs: '' }]));
 const blocos = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => [i, { st: 'ok', obs: '' }]));
@@ -37,6 +38,11 @@ test('regras puras compartilhadas: dados, coleta, blocos, liberação e etapa in
   const hoje = new Date(AGORA);
   for (const [k, v] of Object.entries(camposValidos)) assert.ok(campoValido(k, v, camposValidos, hoje), k);
   assert.equal(campoValido('cnpj', '123'), false);
+  // Dados Meta 4: porte e UF da lista, LGPD só confirmada com 'sim'.
+  assert.equal(campoValido('uf', 'XX'), false);
+  assert.equal(campoValido('porte', 'Gigante'), false);
+  assert.equal(campoValido('lgpd', 'nao'), false);
+  assert.equal(campoValido('lgpd', ''), false);
   assert.equal(campoValido('contato_obs', ''), true, 'opcional vazio é válido');
   assert.equal(campoValido('vert2', VERTICAIS[0], { vert1: VERTICAIS[0] }), false, 'vertical secundária ≠ primária');
   const p = progressoDados(camposValidos, ['cnpj', 'nome'], ['cnpj'], hoje);
@@ -81,8 +87,21 @@ test('fluxo completo: Dados → N1 → Agenda → N2 → Revisão → Validaçã
 
   // 2 N1: a triagem oficial precisa estar aprovada
   falha(() => applyFlowAction(f, ctx(), { action: 'n1', revision: 1 }), 'TRIAGE_REQUIRED');
-  passo({ analysis: { state: 'EM_AUDITORIA' } }, { action: 'n1', revision: 1 });
+  // N1 = triagem de mesa Meta 4: exige rascunho DISEC com B1, B3, B5 e o enquadramento na vertical.
+  falha(() => applyFlowAction(f, ctx({ analysis: { state: 'EM_AUDITORIA' } }), { action: 'n1', revision: 1 }), 'DESK_TRIAGE_REQUIRED');
+  const mesa = (valores) => ({
+    id: 'ev-n1', completed_at: null, method: defaultMethod,
+    payload: {
+      scores: defaultMethod.criteria.map((c) => ({ id: c.id, value: valores[c.code] ?? null, filledBy: valores[c.code] ? 'analyst' : null, justification: '', evidence: valores[c.code] > 3 ? 'Site e deck' : '' })),
+      primaryVertical: 'V2', secondaryVerticals: [], verticalFit: 'direct', verticalReason: 'Telessaúde na APS', interviewDate: '', participants: '', phase: 'desk',
+    },
+  });
+  falha(() => applyFlowAction(f, ctx({ analysis: { state: 'EM_AUDITORIA' }, evaluation: mesa({ B1: 5, B3: 4 }) }), { action: 'n1', revision: 1 }), 'DESK_TRIAGE_INCOMPLETE');
+  passo({ analysis: { state: 'EM_AUDITORIA' }, evaluation: mesa({ B1: 5, B3: 4, B5: 3 }) }, { action: 'n1', revision: 1 });
   assert.equal(f.stage, 3);
+  assert.equal(f.data.n1.avaliacao, 'ev-n1');
+  assert.equal(f.data.n1.preliminar.maturidade, null, 'sem A1–A5 a maturidade preliminar fica em branco');
+  assert.ok(f.data.n1.preliminar.alinhamento > 0);
 
   // 3 Agenda: sem fim de semana, sem passado; N2 só 1 h antes
   falha(() => applyFlowAction(f, ctx(), { action: 'agenda', revision: 2, data: '2026-12-12', hora: '10:00' }), 'INVALID_SCHEDULE');

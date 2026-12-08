@@ -1,20 +1,20 @@
 /** Registro exibido ao concluir a N2: horários, linha do tempo, justificativa e analistas. */
 import type { ReactElement } from 'react';
 import { duracaoMin, formatarDuracao } from '../../../../../shared/analysis-flow.mjs';
-import { CORTE } from '../config';
-import { carimbo, composicao, fm1, mediaGeral } from '../lib';
+import { carimbo, composicao, fm1 } from '../lib';
 import { abrirModal, fecharModal, useCentral } from '../store';
 import type { LinhaFila } from '../types';
 import { Chips, Grp, LinhaDoTempo, Modal } from './Comum';
 import { useDisecLeitura } from './Painel';
 
 export function ModalRegistro({ l }: { l: LinhaFila }): ReactElement {
-  const { pessoas } = useCentral();
+  const { pessoas, usuario } = useCentral();
   const f = l.fluxo;
   const n = f.data.n2;
   const leitura = useDisecLeitura(l.id);
   const nota = n?.nota ?? null;
-  const media = n ? mediaGeral(composicao(f.data.dados?.campos ?? {}, n, leitura.metodo, leitura.notas)) : null;
+  const cp = composicao(leitura.metodo, leitura.notas);
+  const trilha = n?.rota ?? null;
   return (
     <Modal aoFechar={fecharModal} className="mc cfm" rotulo={`Registro da N2 · ${l.e.n}`}>
       <div className="mh rgh">
@@ -29,10 +29,8 @@ export function ModalRegistro({ l }: { l: LinhaFila }): ReactElement {
         <div className="cfg">
           <div>
             <small>Nota final DISEC</small>
-            <b className={nota != null && nota >= CORTE ? 'g' : 'r'}>{fm1(nota)}</b>
-            <em>
-              {nota != null && nota >= CORTE ? 'acima' : 'abaixo'} do corte de {CORTE}
-            </em>
+            <b className={trilha === 'Converter' ? 'g' : trilha === 'Nutrir' ? 'r' : ''}>{fm1(nota)}</b>
+            <em>trilha {trilha ?? '—'}</em>
           </div>
           <div>
             <small>Reunião</small>
@@ -45,9 +43,11 @@ export function ModalRegistro({ l }: { l: LinhaFila }): ReactElement {
             <em>{n ? `${n.convidados.length} participantes` : ''}</em>
           </div>
           <div>
-            <small>Média geral</small>
-            <b>{media ?? '—'}</b>
-            <em>maturidade</em>
+            <small>Maturidade · Alinhamento</small>
+            <b>
+              {fm1(cp[0].valor)} · {fm1(cp[1].valor)}
+            </b>
+            <em>Prontidão {fm1(cp[2].valor)} (só ordena)</em>
           </div>
         </div>
         <Grp titulo="Quando cada etapa foi concluída" sub="data e hora do registro">
@@ -69,9 +69,11 @@ export function ModalRegistro({ l }: { l: LinhaFila }): ReactElement {
         <button type="button" className="btn" onClick={fecharModal}>
           Fechar
         </button>
-        <button type="button" className="btn dk" onClick={() => abrirModal({ tipo: 'revisao', id: l.id })}>
-          Iniciar revisão →
-        </button>
+        {usuario.papel === 'sa' && (
+          <button type="button" className="btn dk" onClick={() => abrirModal({ tipo: 'revisao', id: l.id })}>
+            Iniciar revisão →
+          </button>
+        )}
       </div>
     </Modal>
   );

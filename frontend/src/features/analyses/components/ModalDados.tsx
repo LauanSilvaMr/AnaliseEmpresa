@@ -1,7 +1,7 @@
 /** Janela Dados: conferência do que veio da origem e preenchimento do que falta. */
 import { useEffect, useRef, useState, type ReactElement } from 'react';
-import { CAMPOS, SITUACOES, campoValido, progressoDados, type ChaveCampo, type Campos, type DefCampo } from '../../../../../shared/analysis-flow.mjs';
-import { lerAnalise } from '../api';
+import { CAMPOS, LGPD_CONFIRMADO, PORTES, SITUACOES, UFS, campoValido, progressoDados, type ChaveCampo, type Campos, type DefCampo } from '../../../../../shared/analysis-flow.mjs';
+import { lerAnalise, reconfirmarReceita } from '../api';
 import { GRUPOS_DADOS, ORIGENS, ROTULOS, SETORES, VERTICAIS } from '../config';
 import { isoDia, origemDe } from '../lib';
 import { fecharModal, salvarDados, useCentral } from '../store';
@@ -33,6 +33,14 @@ const dataBR = (v: string | undefined) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v ?? '');
   return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
 };
+/** Porte da Receita (ex.: "MICRO EMPRESA", "EMPRESA DE PEQUENO PORTE") → opção da tela; "DEMAIS" fica para o analista. */
+const porteDe = (s: string | undefined): string => {
+  const t = String(s ?? '').toUpperCase();
+  if (/\bMEI\b|MICROEMPREENDEDOR/.test(t)) return PORTES[0];
+  if (/MICRO|\bME\b/.test(t)) return PORTES[1];
+  if (/PEQUENO|\bEPP\b/.test(t)) return PORTES[2];
+  return '';
+};
 const situacaoDe = (s: string | undefined) => SITUACOES.find((x) => x.toUpperCase() === String(s ?? '').toUpperCase()) ?? '';
 
 /** Valores que vieram do cadastro real (origem), para conferir. */
@@ -42,6 +50,10 @@ async function preencher(l: LinhaFila): Promise<Campos> {
   const reg = o.registry ?? {};
   const endereco = [o.address, a.city, o.state].filter(Boolean).join(', ');
   return {
+    // A análise devolve o documento mascarado; o CNPJ completo vem da projeção da fila (GET /api/startups).
+    cnpj: mascara('cnpj', String(l.e.dados?.cnpj ?? '')),
+    // Protocolo da liberação para a triagem (Dash Empresas).
+    doc: String(l.e.dados?.protocolo ?? ''),
     nome: a.name || l.e.n,
     razao: o.legalName || reg.legalName || '',
     responsavel: o.contactName || '',
@@ -53,6 +65,10 @@ async function preencher(l: LinhaFila): Promise<Campos> {
     segmento: reg.cnae || '',
     cep: mascara('cep', o.postalCode || ''),
     endereco,
+    porte: porteDe(reg.companySize),
+    natureza: reg.legalNature || '',
+    municipio: reg.city || a.city || '',
+    uf: UFS.includes(String(reg.state || o.state || '').toUpperCase()) ? String(reg.state || o.state).toUpperCase() : '',
   };
 }
 
@@ -121,6 +137,41 @@ export function ModalDados({ l }: { l: LinhaFila }): ReactElement {
   const [conferidos, setConferidos] = useState<ChaveCampo[]>(salvo?.conferidos ?? []);
   const [carregando, setCarregando] = useState(!salvo);
   const [flash, setFlash] = useState('');
+  const [reconf, setReconf] = useState<{ ocupado: boolean; msg: string; erro: boolean }>({ ocupado: false, msg: '', erro: false });
+
+  /** Reconsulta a Receita pelo CNPJ registrado e atualiza os campos públicos (nunca o CNPJ). */
+  const reconfirmar = async () => {
+    setReconf({ ocupado: true, msg: '', erro: false });
+    try {
+      const reg = (await reconfirmarReceita(l.id)).onboarding?.registry ?? {};
+      const rua = [reg.streetType, reg.street].filter(Boolean).join(' ');
+      const novos: Campos = {
+        razao: reg.legalName || '',
+        situacao: situacaoDe(reg.status),
+        data_abertura: dataBR(reg.foundationDate),
+        segmento: reg.cnae || '',
+        cep: mascara('cep', reg.postalCode || ''),
+        endereco: rua ? [rua, reg.streetNumber || 'S/N', reg.neighborhood, reg.city, reg.state].filter(Boolean).join(', ') : '',
+        porte: porteDe(reg.companySize),
+        natureza: reg.legalNature || '',
+        municipio: reg.city || '',
+        uf: UFS.includes(String(reg.state ?? '').toUpperCase()) ? String(reg.state).toUpperCase() : '',
+      };
+      const norm = (v: unknown) => String(v ?? '').normalize('NFD').replace(/[^a-z0-9]/gi, '').toLowerCase();
+      const mudou = (Object.keys(novos) as ChaveCampo[]).filter((k) => String(novos[k] ?? '').trim() && norm(novos[k]) !== norm(campos[k]));
+      if (mudou.length) {
+        setCampos((c) => ({ ...c, ...Object.fromEntries(mudou.map((k) => [k, novos[k]])) }));
+        setRecebidos((r) => [...new Set([...r, ...mudou])]);
+        setConferidos((c) => c.filter((k) => !mudou.includes(k)));
+      }
+      const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      setReconf({ ocupado: false, erro: false, msg: mudou.length
+        ? `Receita reconsultada às ${hora}: ${mudou.length} campo(s) atualizado(s) — ${mudou.map((k) => ROTULOS[k]?.l ?? k).join(', ')}. Confira de novo.`
+        : `Receita reconsultada às ${hora}: os dados conferem com o cadastro.` });
+    } catch (e) {
+      setReconf({ ocupado: false, erro: true, msg: e instanceof Error && e.message ? e.message : 'Não foi possível reconsultar a Receita.' });
+    }
+  };
   const temporizador = useRef(0);
 
   useEffect(() => {
@@ -156,7 +207,7 @@ export function ModalDados({ l }: { l: LinhaFila }): ReactElement {
     const v = campos[f.k] ?? '';
     const ruim = !!String(v).trim() && !ok(f);
     if (f.t === 'sel') {
-      const opcoes = f.k === 'situacao' ? SITUACOES : f.k === 'setor' ? SETORES : VERTICAIS.map((x) => x.c);
+      const opcoes = f.k === 'situacao' ? SITUACOES : f.k === 'setor' ? SETORES : f.k === 'porte' ? PORTES : f.k === 'uf' ? UFS : VERTICAIS.map((x) => x.c);
       return (
         <select className={ruim ? 'bad' : ''} value={v} onChange={(ev) => mudar(f.k, ev.target.value)} aria-label={r.l}>
           <option value="">{f.r ? 'Selecione' : '— nenhuma —'}</option>
@@ -168,6 +219,13 @@ export function ModalDados({ l }: { l: LinhaFila }): ReactElement {
         </select>
       );
     }
+    if (f.t === 'lgpd')
+      return (
+        <label className="dsc-lgpd">
+          <input type="checkbox" checked={v === LGPD_CONFIRMADO} onChange={(ev) => mudar(f.k, ev.target.checked ? LGPD_CONFIRMADO : '')} aria-label={r.l} />
+          A empresa foi informada e confirmou o tratamento dos seus dados para a avaliação DISEC (LGPD).
+        </label>
+      );
     if (f.t === 'area') return <textarea className={ruim ? 'bad' : ''} rows={3} placeholder={r.ph} value={v} onChange={(ev) => mudar(f.k, ev.target.value)} aria-label={r.l} />;
     const numerico = f.t === 'date' || f.t === 'cnpj' || f.t === 'cep';
     return (
@@ -261,10 +319,18 @@ export function ModalDados({ l }: { l: LinhaFila }): ReactElement {
                 <section key={t} className="grp">
                   <div className="gh">
                     <h4>{t}</h4>
+                    {t === 'Registro e situação cadastral' && (
+                      <button type="button" className="btn rcf" disabled={reconf.ocupado || !campoValido('cnpj', campos.cnpj)} title={campoValido('cnpj', campos.cnpj) ? 'Consulta de novo a Receita pelo CNPJ e atualiza os dados públicos' : 'Informe o CNPJ para reconsultar'} onClick={() => void reconfirmar()}>
+                        {reconf.ocupado ? 'Reconsultando…' : 'Reconfirmar na Receita'}
+                      </button>
+                    )}
                     <span>
                       {nc} a conferir · {ks.length - nc} a preencher
                     </span>
                   </div>
+                  {t === 'Registro e situação cadastral' && reconf.msg && (
+                    <div className={`rcfmsg ${reconf.erro ? 'err' : ''}`} role="status">{reconf.msg}</div>
+                  )}
                   <div className={`gg ${['Classificação', 'Contato', 'Localização'].includes(t) ? 'c2' : ''}`}>{ks.map(campo)}</div>
                 </section>
               );

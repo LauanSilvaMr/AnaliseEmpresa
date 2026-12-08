@@ -31,6 +31,7 @@ import {
   FLOW_ACTIONS,
   VERTICAIS,
 } from "../shared/analysis-flow.mjs";
+import { calculatePreliminary, isMeta4 } from "../shared/disec-method.mjs";
 
 const LIST = "/api/analysis-flow";
 const ITEM = /^\/api\/analysis-flow\/([a-f0-9-]{36})$/;
@@ -153,7 +154,8 @@ async function loadState(c, analysisId) {
 async function latestEvaluation(c, analysisId) {
   return (
     await c.query(
-      `SELECT e.id,e.result,e.completed_at,ap.approved_at,
+      `SELECT e.id,e.result,e.payload,e.completed_at,ap.approved_at,
+        (SELECT m.config FROM adtis.disec_method m WHERE m.version=e.method_version) AS method,
         EXISTS(SELECT 1 FROM workflow.result_release r WHERE r.evaluation_id=e.id) AS published
        FROM adtis.disec_evaluation e LEFT JOIN adtis.disec_approval ap ON ap.evaluation_id=e.id
        WHERE e.analysis_id=$1 ORDER BY e.created_at DESC,e.id DESC LIMIT 1`,
@@ -216,6 +218,13 @@ export function applyFlowAction(current, ctx, body) {
       exigeEtapa(2);
       exigeAnalista();
       insist(!["EM_TRIAGEM", "REPROVADA_TRIAGEM"].includes(ctx.analysis.state), 409, "TRIAGE_REQUIRED", "Aprove a triagem (N1) antes de seguir para a Agenda.");
+      // N1 = triagem de mesa da metodologia Meta 4: exige B1, B3 e B5 e o enquadramento na vertical.
+      const ev = ctx.evaluation;
+      insist(ev && !ev.completed_at && isMeta4(ev.method), 409, "DESK_TRIAGE_REQUIRED", "Faça a triagem de mesa (N1) na avaliação DISEC Meta 4 antes de seguir para a Agenda.");
+      let pre;
+      try { pre = calculatePreliminary(ev.payload, ev.method); } catch (e) { insist(false, 422, "DESK_TRIAGE_INCOMPLETE", e.message); }
+      insist(pre.complete, 422, "DESK_TRIAGE_INCOMPLETE", `Triagem de mesa incompleta: ${[...pre.pending.map((id) => ev.method.criteria.find((c) => c.id === id)?.code ?? id), ...pre.missingContext].join(", ")}.`);
+      f.data.n1 = { avaliacao: ev.id, preliminar: { maturidade: pre.notes.maturity, alinhamento: pre.notes.alignment, trilha: pre.route }, em: agora.toISOString() };
       avancar(3);
       delete f.data.reuniao;
       break;

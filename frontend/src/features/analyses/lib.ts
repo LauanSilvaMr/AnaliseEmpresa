@@ -2,7 +2,8 @@
  * Cálculos puros da Central de Análises (sem rede e sem DOM).
  * Regras comuns com o servidor ficam em shared/analysis-flow.mjs; a nota oficial vem do método DISEC
  * (shared/disec-method.mjs). Aqui ficam a montagem da fila, da situação de cada etapa e dos números
- * exibidos nas janelas (coleta, perguntas, participantes, composição ilustrativa e linha do tempo).
+ * exibidos nas janelas (coleta, critérios DISEC Meta 4, participantes e linha do tempo). Toda nota de
+ * pilar, preliminar ou final vem do motor (pillarNotes/calculateAssessment); nada é recalculado aqui.
  */
 import {
   COLETA,
@@ -11,14 +12,13 @@ import {
   formatarDuracao,
   liberacaoN2,
   mediaParticipantes,
-  notaN1,
   notaParticipante,
   pontosItemColeta,
   totalColeta,
   totalParticipantes,
 } from '../../../../shared/analysis-flow.mjs';
-import type { CriterioDisec, MetodoDisec, NotaCriterio, Pilar } from '../../../../shared/disec-method.mjs';
-import { BLOCOS_REVISAO_NOMES, BLOCOS_VALIDACAO_NOMES, CORTE, ETAPAS, PASSOS_N2, PESOS_EXIBICAO, PRAZO_DIAS } from './config';
+import { classify, pillarNotes, type CriterioDisec, type MetodoDisec, type NotaCriterio, type Pilar } from '../../../../shared/disec-method.mjs';
+import { BLOCOS_REVISAO_NOMES, BLOCOS_VALIDACAO_NOMES, CORTE, ETAPAS, PASSOS_N2, PRAZO_DIAS } from './config';
 import type { AcaoLinha, Analista, Empresa, EtapaFluxo, EtapaId, Filtros, LinhaFila, N2Registro, OrigemId, RegistroFluxo } from './types';
 
 export { formatarDuracao as tfmt, duracaoMin as tdur };
@@ -180,7 +180,7 @@ export function acaoDaLinha(l: LinhaFila, agora: Date): AcaoLinha {
     case 1:
       return { tipo: 'dados', rotulo: 'Dados' };
     case 2:
-      return { tipo: 'n1', rotulo: 'Concluir N1 →' };
+      return { tipo: 'n1', rotulo: 'Triagem de mesa →' };
     case 3: {
       const t = liberaEm(f);
       if (t == null) return { tipo: 'agendar', rotulo: 'Agendar reunião →' };
@@ -274,29 +274,16 @@ export function n2Padrao(): N2Registro {
 export const criteriosDe = (m: MetodoDisec, p: Pilar): CriterioDisec[] => m.criteria.filter((c) => c.pillar === p);
 const valorDe = (notas: readonly NotaCriterio[], id: string) => notas.find((s) => s.id === id)?.value ?? null;
 
-/** Média 0–5 de uma dimensão (pilar) com a agregação do método; null enquanto houver pergunta sem nota. */
-export function mediaDimensao(m: MetodoDisec, notas: readonly NotaCriterio[], p: Pilar): number | null {
-  const cs = criteriosDe(m, p);
-  if (!cs.length || cs.some((c) => valorDe(notas, c.id) == null)) return null;
-  const simples = m.aggregation?.[p] === 'simple';
-  const den = simples ? cs.length : cs.reduce((s, c) => s + c.weight, 0);
-  return cs.reduce((s, c) => s + (valorDe(notas, c.id) ?? 0) * (simples ? 1 : c.weight), 0) / den;
+/** Nota 0–100 do pilar (Meta 4): só os critérios preenchidos entram; null quando nenhum foi preenchido. */
+export function notaPilar(m: MetodoDisec, notas: readonly NotaCriterio[], p: Pilar, ids: string[] | null = null): number | null {
+  return pillarNotes(notas, m, ids)[p];
 }
 
-/** Perguntas em 0–100: média de cada dimensão × 20 × peso do pilar. */
-export function notaPerguntas(m: MetodoDisec, notas: readonly NotaCriterio[]): number | null {
-  let t = 0;
-  for (const p of ['maturity', 'alignment', 'readiness'] as const) {
-    const a = mediaDimensao(m, notas, p);
-    if (a == null) return null;
-    t += (a * 20 * m.weights[p]) / 100;
-  }
-  return Math.round(t);
-}
-
-export const perguntasRespondidas = (m: MetodoDisec, notas: readonly NotaCriterio[]) => m.criteria.filter((c) => valorDe(notas, c.id) != null).length;
-/** Pergunta completa para a avaliação oficial: nota, justificativa e evidência. */
-export const perguntaCompleta = (s: NotaCriterio | undefined) => !!s && s.value != null && !!s.justification.trim() && !!s.evidence.trim();
+export const perguntasRespondidas = (m: MetodoDisec, notas: readonly NotaCriterio[], ids?: readonly string[]) =>
+  m.criteria.filter((c) => (!ids || ids.includes(c.id)) && valorDe(notas, c.id) != null).length;
+/** Resposta válida na Meta 4: nota, quem preencheu e evidência quando a nota passa do limite (3). */
+export const respostaCompleta = (m: MetodoDisec, s: NotaCriterio | undefined) =>
+  !!s && s.value != null && !!s.filledBy && (s.value <= m.evidenceAboveScore || !!s.evidence.trim());
 
 export interface ComposicaoItem {
   titulo: string;
@@ -305,19 +292,25 @@ export interface ComposicaoItem {
   peso: number;
   cor: string;
 }
-/** Composição ilustrativa (PESOS_EXIBICAO): não altera a nota oficial. */
-export function composicao(campos: Record<string, string | undefined>, n2: N2Registro, m: MetodoDisec | null, notas: readonly NotaCriterio[]): ComposicaoItem[] {
+/** Os três pilares DISEC (0–100) com o peso de cada um na nota final. */
+export function composicao(m: MetodoDisec | null, notas: readonly NotaCriterio[]): ComposicaoItem[] {
+  const n = m ? pillarNotes(notas, m) : { maturity: null, alignment: null, readiness: null };
+  const w = m?.weights ?? { maturity: 40, alignment: 40, readiness: 20 };
   return [
-    { titulo: 'Nota da N1', sub: 'cadastro, conferência e score', valor: notaN1(campos), peso: PESOS_EXIBICAO.n1, cor: '#5b3cc4' },
-    { titulo: 'Coleta', sub: 'itens apresentados', valor: Math.round(totalColeta(n2.coleta)), peso: PESOS_EXIBICAO.coleta, cor: '#14574b' },
-    { titulo: 'Perguntas', sub: 'escala 0 a 5 ponderada', valor: m ? notaPerguntas(m, notas) : null, peso: PESOS_EXIBICAO.perguntas, cor: '#0f766e' },
-    { titulo: 'Participantes', sub: 'média das notas', valor: totalParticipantes(n2), peso: PESOS_EXIBICAO.participantes, cor: '#b7791f' },
+    { titulo: 'Maturidade', sub: 'A1 a A5', valor: n.maturity, peso: w.maturity, cor: '#5b3cc4' },
+    { titulo: 'Alinhamento', sub: 'B1 a B5', valor: n.alignment, peso: w.alignment, cor: '#0f766e' },
+    { titulo: 'Prontidão', sub: 'C1 a C3 · só ordena', valor: n.readiness, peso: w.readiness, cor: '#b7791f' },
   ];
 }
-/** Média geral de maturidade (exibição): média simples das quatro partes. */
-export function mediaGeral(itens: readonly ComposicaoItem[]): number | null {
+/** Nota final = Σ(pilar × peso) / 100, só quando os três pilares têm nota. */
+export function notaFinal(itens: readonly ComposicaoItem[]): number | null {
   if (itens.some((i) => i.valor == null)) return null;
-  return Math.round(itens.reduce((s, i) => s + (i.valor ?? 0), 0) / itens.length);
+  return itens.reduce((s, i) => s + ((i.valor ?? 0) * i.peso) / 100, 0);
+}
+/** Trilha pelo quadrante (corte em Maturidade e Alinhamento); null sem os dois pilares. */
+export function trilhaDe(m: MetodoDisec | null, maturidade: number | null, alinhamento: number | null): string | null {
+  if (maturidade == null || alinhamento == null) return null;
+  return classify(maturidade, alinhamento, m?.thresholds);
 }
 
 export type TipoAlerta = 'ok' | 'bad' | 'warn' | 'info';
@@ -336,12 +329,14 @@ export function pontosDeAtencao(o: {
   modoN2?: boolean;
 }): Array<[TipoAlerta, string]> {
   const ins: Array<[TipoAlerta, string]> = [];
-  if (o.nota != null)
-    ins.push(
-      o.nota >= CORTE
-        ? ['ok', `Nota ${fm1(o.nota)} acima do corte de ${CORTE} (margem de ${fm1(o.nota - CORTE)} pontos).`]
-        : ['bad', `Nota ${fm1(o.nota)} abaixo do corte de ${CORTE} (faltam ${fm1(CORTE - o.nota)} pontos).`],
-    );
+  const mat = o.comp.find((c) => c.titulo === 'Maturidade')?.valor ?? null;
+  const ali = o.comp.find((c) => c.titulo === 'Alinhamento')?.valor ?? null;
+  if (mat != null && ali != null) {
+    const t = classify(mat, ali, { maturity: CORTE, alignment: CORTE });
+    ins.push([t === 'Converter' ? 'ok' : t === 'Nutrir' ? 'bad' : 'warn', `Trilha ${t}: Maturidade ${fm1(mat)} e Alinhamento ${fm1(ali)} (corte ${CORTE} em cada).${o.nota != null ? ` Nota final ${fm1(o.nota)}.` : ''}`]);
+    if (ali < CORTE) ins.push(['info', `Faltam ${fm1(CORTE - ali)} pontos de Alinhamento para o corte.`]);
+    if (mat < CORTE) ins.push(['info', `Faltam ${fm1(CORTE - mat)} pontos de Maturidade para o corte.`]);
+  }
   const perdas = o.comp.filter((c) => c.valor != null).map((c) => [c.titulo, ((100 - (c.valor ?? 0)) * c.peso) / 100, c.peso] as const).sort((a, b) => b[1] - a[1]);
   if (perdas.length) ins.push(['info', `Maior perda de pontos: ${perdas[0][0]} (${fm1(perdas[0][1])} de ${perdas[0][2]} pts possíveis).`]);
   if (o.n2) {
@@ -360,7 +355,7 @@ export function pontosDeAtencao(o: {
   }
   if (o.ajustesRevisao) ins.push(['warn', `${o.ajustesRevisao} bloco${o.ajustesRevisao === 1 ? '' : 's'} da revisão com ajuste. Confira o comentário do revisor em cada bloco.`]);
   else if (o.revisaoOk === 7) ins.push(['ok', 'Revisão concluída: os 7 blocos conferidos, sem ajustes pendentes.']);
-  if (o.camposVazios) ins.push(['warn', `Cadastro N1 com ${o.camposVazios} campo(s) obrigatório(s) vazio(s).`]);
+  if (o.camposVazios) ins.push(['warn', `Dados com ${o.camposVazios} campo(s) obrigatório(s) vazio(s).`]);
   if (!ins.length) ins.push(['info', 'Preencha as notas e calcule para ver os pontos de atenção.']);
   return ins;
 }
@@ -380,7 +375,7 @@ export function linhaDoTempo(f: RegistroFluxo): LinhaTempo[] {
   const fim = f.data.n2?.termino;
   const rows: Array<[number, string, string]> = [
     [1, 'Dados', 'Cadastro e documentos conferidos'],
-    [2, 'N1', 'Triagem inicial concluída'],
+    [2, 'N1', 'Triagem de mesa concluída · nota preliminar'],
     [3, 'Agenda', 'Reunião agendada e liberada'],
     [4, 'N2 · DISEC', 'Avaliação DISEC concluída' + (ini ? ` · reunião ${ini}${fim ? ` → ${fim}` : ''}` : '')],
     [5, 'Revisão', 'Revisão completa da N1 e da N2'],
@@ -410,7 +405,7 @@ export function tempoTotal(f: RegistroFluxo): string {
   return v.length > 1 ? 'total ' + formatarDuracao(Math.round((Math.max(...v) - Math.min(...v)) / 60000)) : '—';
 }
 
-export { mediaParticipantes, notaParticipante, totalParticipantes, pontosItemColeta, totalColeta, notaN1 };
+export { mediaParticipantes, notaParticipante, totalParticipantes, pontosItemColeta, totalColeta };
 
 /* ------------------------------------------------------------ Agenda */
 

@@ -171,7 +171,7 @@ export async function acionarLinha(l: LinhaFila, agora: Date): Promise<void> {
     case 'dados':
       return abrirModal({ tipo: 'dados', id: l.id });
     case 'n1':
-      return void concluirN1(l);
+      return abrirModal({ tipo: 'n1', id: l.id });
     case 'agendar':
       return abrirModal({ tipo: 'agendar', id: l.id });
     case 'aguardar':
@@ -210,8 +210,13 @@ export async function salvarDados(l: LinhaFila, campos: Campos, recebidos: Chave
   return true;
 }
 
-/** N1: aprova a triagem oficial com os dados conferidos e passa para a Agenda. */
-export async function concluirN1(l: LinhaFila): Promise<void> {
+/**
+ * N1 · triagem de mesa (metodologia DISEC Meta 4). Aprova a triagem oficial com os dados conferidos
+ * (quando ainda não aprovada), cria o rascunho da avaliação DISEC, grava os critérios de mesa (B1, B3, B5
+ * e o que der de A1 a A5) e, ao concluir, passa para a Agenda com a nota preliminar registrada.
+ */
+export async function salvarN1(l: LinhaFila, payload: PayloadDisec, concluir: boolean): Promise<boolean> {
+  if (concluir && exigirAnalista(l)) return false;
   const c = l.fluxo.data.dados?.campos ?? {};
   const r = await executar(async () => {
     await servidor.aprovarTriagem(l.id, {
@@ -219,14 +224,20 @@ export async function concluirN1(l: LinhaFila): Promise<void> {
       situacao: c.situacao ?? '',
       razao: c.razao ?? '',
       cnae: c.segmento ?? '',
-      justificativa: (c.just ?? '').length >= 10 ? (c.just ?? '') : 'N1 concluída na Central de Análises com os dados conferidos.',
+      justificativa: (c.just ?? '').length >= 10 ? (c.just ?? '') : 'Dados conferidos na Central de Análises; triagem de mesa (N1) iniciada.',
     });
-    return servidor.enviarAcao(l.fluxo, 'n1');
+    const { avaliacao } = await servidor.rascunhoDisec(l.id);
+    await servidor.salvarDisec(l.id, avaliacao, { ...payload, phase: 'desk' }, false);
+    return concluir ? servidor.enviarAcao(l.fluxo, 'n1') : true;
   });
-  if (!r) return;
-  aplicar(r);
-  atualizarSistema();
-  avisar(`${nomeDe(l)} avançou para ${etapa(3).nome}`);
+  if (!r) return false;
+  if (r !== true) {
+    aplicar(r);
+    fecharModal();
+    atualizarSistema();
+    avisar(`${nomeDe(l)}: triagem de mesa concluída · nota preliminar registrada · segue para a ${etapa(3).nome}`);
+  } else avisar(`${nomeDe(l)}: triagem de mesa salva`);
+  return true;
 }
 
 export async function agendar(l: LinhaFila, data: string, hora: string): Promise<boolean> {

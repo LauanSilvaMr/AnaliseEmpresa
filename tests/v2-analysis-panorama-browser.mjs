@@ -55,7 +55,7 @@ try {
   results.push({id:'MANUAL_INTAKE_OUTSIDE_CENTRAL',result:'PASS'});
   for(const company of companies){
     ctx.tick();
-    await ctx.request(`/startups/${company.id}/stage-entries`,{cookie:admin.cookie,method:'POST',expected:201,body:{stage:'TRIAGEM',reason:'Liberação sintética para a triagem da Central.'}});
+    await ctx.request(`/startups/${company.id}/stage-entries`,{cookie:admin.cookie,method:'POST',expected:201,body:{stage:'TRIAGEM',reason:'Liberação sintética para a triagem da Central.',filters:{health:{status:'pass',reason:''},cnpj:{status:'pass',reason:''},decisionMaker:{status:'pass',reason:''},integrity:{status:'pass',reason:''}}}});
   }
   await ready(3);
   const linked=await page.evaluate(()=>Object.values(window.Analises.empresas).map(row=>({id:row.realId,name:row.n})));
