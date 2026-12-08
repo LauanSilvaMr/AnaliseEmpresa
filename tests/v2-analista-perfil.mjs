@@ -87,6 +87,52 @@ try {
   assert.equal(dados.json.stage, 1);
   assert.equal((await ctx.root.query('SELECT updated_by FROM adtis.analysis_flow WHERE analysis_id=$1', [fluxo.analysisId])).rows[0].updated_by, id);
   console.log('PASS ANALISTA_OPERA_A_ETAPA_DADOS');
+  // O Analista atribuído vira o responsável oficial da análise (pode criar a avaliação DISEC na N1).
+  assert.equal((await ctx.root.query('SELECT assigned_to FROM adtis.analysis WHERE id=$1', [fluxo.analysisId])).rows[0].assigned_to, id);
+  console.log('PASS ANALISTA_ATRIBUIDO_VIRA_RESPONSAVEL_DA_ANALISE');
+
+  // Outro Analista, não atribuído a esta startup, não mexe nela; o Superadmin continua podendo operar.
+  const outro = 'u_' + randomUUID();
+  await ctx.root.query("INSERT INTO adtis.app_user(id,name,role,active) VALUES($1,'Outro Analista','ANALISTA',true)", [outro]);
+  await ctx.root.query('INSERT INTO identity.principal(user_id,login) VALUES($1,$2)', [outro, 'outro.' + randomUUID().slice(0, 8) + '@adtis.org.br']);
+  await ctx.root.query('INSERT INTO adtis.admin_credential(user_id,password_hash) VALUES($1,$2)', [outro, await hashPassword(senha)]);
+  await ctx.root.query("INSERT INTO identity.assignment(user_id,role,actions,context,scope_type,parent_id,issued_by) VALUES($1,'ANALISTA',$2,'INTERNAL','GLOBAL',$3,'lsnADMIN')", [outro, roleActions.ANALISTA, raiz.id]);
+  // Como em produção: o perfil de leitura continua junto do Analista.
+  await ctx.root.query("INSERT INTO identity.assignment(user_id,role,actions,context,scope_type,parent_id,issued_by) VALUES($1,'ADMIN_DELEGADO',$2,'INTERNAL','GLOBAL',$3,'lsnADMIN')", [outro, leitura, raiz.id]);
+  const ou = await ctx.session(outro);
+  await ctx.request('/auth/reauthenticate', { cookie: ou.cookie, method: 'POST', body: { password: senha }, expected: 200 });
+  ctx.tick();
+  const recusa = await ctx.request('/analysis-flow/' + fluxo.analysisId, { cookie: ou.cookie, method: 'POST', body: { action: 'dados', revision: dados.json.revision, campos: {}, recebidos: [], conferidos: [] } });
+  // O banco já limita o perfil ANALISTA às análises de que ele é responsável (identity.can_startup); a rota da
+  // Central recusa também pela lista de analistas do fluxo.
+  assert.equal(recusa.response.status, 403);
+  assert.ok(['FORBIDDEN', 'NOT_ASSIGNED_ANALYST'].includes(recusa.json.code), recusa.json.code);
+  const lista = (await ctx.request('/analysis-flow', { cookie: ou.cookie, expected: 200 })).json.items;
+  assert.ok(lista.some((f) => f.analysisId === fluxo.analysisId), 'com o perfil de leitura, ele continua vendo a startup');
+  const sa = await ctx.request('/analysis-flow/' + fluxo.analysisId, { cookie: admin.cookie, method: 'POST', expected: 200, body: { action: 'dados', revision: dados.json.revision, campos: {}, recebidos: [], conferidos: [] } });
+  assert.equal(sa.json.stage, 1);
+  console.log('PASS SO_ATRIBUIDOS_E_SUPERADMIN_OPERAM');
+
+  // Caso do dia a dia: o Superadmin cadastra e libera, depois escolhe "Superadmin + Analista" no popover.
+  const daCasa = (await ctx.request('/startups', { cookie: admin.cookie, method: 'POST', expected: 201, body: {
+    name: 'Empresa sintética do Superadmin', sector: 'Saúde', city: 'Fortaleza', documentType: 'CNPJ', document: '11444777000161',
+    profile: { contactName: 'Responsável sintético', email: 'sa@example.invalid', phone: '85988886666', stage: 'Validação', summary: 'Cadastro sintético feito pelo Superadmin.' },
+  } })).json;
+  await ctx.request(`/startups/${daCasa.id}/stage-entries`, { cookie: admin.cookie, method: 'POST', expected: 201, body: {
+    stage: 'TRIAGEM', reason: 'Liberação sintética feita pelo Superadmin.',
+    filters: { health: { status: 'pass', reason: '' }, cnpj: { status: 'pass', reason: '' }, decisionMaker: { status: 'pass', reason: '' }, integrity: { status: 'pass', reason: '' } },
+  } });
+  const f2 = (await ctx.request('/analysis-flow', { cookie: admin.cookie, expected: 200 })).json.items.find((f) => f.startupId === daCasa.id);
+  assert.notEqual((await ctx.root.query('SELECT assigned_to FROM adtis.analysis WHERE id=$1', [f2.analysisId])).rows[0].assigned_to, id);
+  const antesDaEscolha = await ctx.request('/analysis-flow/' + f2.analysisId, { cookie: an.cookie, method: 'POST', body: { action: 'dados', revision: f2.revision, campos: {}, recebidos: [], conferidos: [] } });
+  assert.equal(antesDaEscolha.response.status, 403, 'antes de ser escolhido, o Analista não mexe');
+  const escolha = await ctx.request('/analysis-flow/' + f2.analysisId, { cookie: admin.cookie, method: 'POST', expected: 200, body: { action: 'analistas', revision: f2.revision, analysts: ['lsnADMIN', id] } });
+  assert.equal((await ctx.root.query('SELECT assigned_to FROM adtis.analysis WHERE id=$1', [f2.analysisId])).rows[0].assigned_to, id, 'o Analista escolhido vira o responsável');
+  const depoisDaEscolha = await ctx.request('/analysis-flow/' + f2.analysisId, { cookie: an.cookie, method: 'POST', expected: 200, body: { action: 'dados', revision: escolha.json.revision, campos: {}, recebidos: [], conferidos: [] } });
+  await ctx.request('/analysis-flow/' + f2.analysisId, { cookie: admin.cookie, method: 'POST', expected: 200, body: { action: 'dados', revision: depoisDaEscolha.json.revision, campos: {}, recebidos: [], conferidos: [] } });
+  const outroAqui = await ctx.request('/analysis-flow/' + f2.analysisId, { cookie: ou.cookie, method: 'POST', body: { action: 'dados', revision: depoisDaEscolha.json.revision + 1, campos: {}, recebidos: [], conferidos: [] } });
+  assert.equal(outroAqui.response.status, 403);
+  console.log('PASS ESCOLHA_SUPERADMIN_MAIS_ANALISTA_LIBERA_SO_ELES');
 
   // 4. Sem administração de pessoas.
   const contas = await ctx.request('/identity/accounts?limit=5', { cookie: an.cookie });

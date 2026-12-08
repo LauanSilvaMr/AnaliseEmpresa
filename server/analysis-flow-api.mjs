@@ -135,7 +135,7 @@ async function analysts(c) {
 async function loadState(c, analysisId) {
   const a = (
     await c.query(
-      `SELECT a.id,a.startup_id,a.state,a.assigned_to,s.archived_at,
+      `SELECT a.id,a.startup_id,a.state,a.assigned_to,a.revision,s.archived_at,
         EXISTS(SELECT 1 FROM workflow.result_release r JOIN adtis.disec_evaluation e ON e.id=r.evaluation_id WHERE e.analysis_id=a.id) AS published
         ,EXISTS(SELECT 1 FROM adtis.startup_stage_entry t WHERE t.startup_id=a.startup_id AND t.stage='TRIAGEM') AS in_triage
        FROM adtis.analysis a JOIN adtis.startup s ON s.id=a.startup_id WHERE a.id=$1`,
@@ -149,6 +149,28 @@ async function loadState(c, analysisId) {
   await c.query("SELECT pg_advisory_xact_lock(hashtext($1))", ["analysis-flow:" + analysisId]);
   const row = (await c.query("SELECT * FROM adtis.analysis_flow WHERE analysis_id=$1", [analysisId])).rows[0];
   return { a, row };
+}
+
+/**
+ * O responsável oficial da análise (analysis.assigned_to) é quem pode criar e editar a avaliação DISEC (N1/N2).
+ * Ao escolher os analistas, o primeiro Analista da lista (ou, sem Analista, o primeiro escolhido) passa a ser o
+ * responsável, pela função oficial identity.assign_evaluator. Depois que a avaliação DISEC existe, o
+ * responsável não muda (regra do banco) e a lista do fluxo continua valendo para as demais etapas.
+ */
+async function syncEvaluator(c, a, analysts, people, requestId) {
+  const papel = new Map(people.map((p) => [p.id, p.role]));
+  const principal = analysts.find((id) => papel.get(id) === "ANALISTA") ?? analysts[0];
+  if (!principal || principal === a.assigned_to || !["EM_TRIAGEM", "EM_AUDITORIA"].includes(a.state)) return;
+  await c.query("SAVEPOINT sync_evaluator");
+  try {
+    await c.query("SELECT identity.assign_evaluator($1,$2,$3,$4,$5)", [
+      a.id, principal, "Responsável definido na escolha de analistas da Central de Análises.", requestId, Number(a.revision),
+    ]);
+    await c.query("RELEASE SAVEPOINT sync_evaluator");
+  } catch {
+    // Avaliação DISEC já iniciada ou conta sem permissão de avaliador: mantém o responsável atual.
+    await c.query("ROLLBACK TO SAVEPOINT sync_evaluator");
+  }
 }
 
 async function latestEvaluation(c, analysisId) {
@@ -370,7 +392,15 @@ export async function handleAnalysisFlow({ path, req, res, actor, reply, bodyOf,
     const current = row
       ? { stage: row.stage, analysts: row.analysts, data: row.data, stageLog: row.stage_log }
       : { stage: etapaInicial(a.state, a.published), analysts: a.assigned_to && people.some((p) => p.id === a.assigned_to) ? [a.assigned_to] : [], data: {}, stageLog: {} };
+    // Só os analistas atribuídos a esta startup e o Superadmin operam as etapas; escolher analistas já exige
+    // role.grant (authorizeRoute), isto é, o Superadmin.
+    if (body.action !== "analistas") {
+      const superadmin = (await c.query("SELECT identity.can('superadmin.manage') AS ok")).rows[0]?.ok === true;
+      insist(superadmin || current.analysts.includes(actor.id), 403, "NOT_ASSIGNED_ANALYST",
+        "Só os analistas atribuídos a esta startup e o Superadmin podem operar esta etapa.");
+    }
     const next = applyFlowAction(current, { analysis: a, evaluation: await latestEvaluation(c, a.id), people, actorId: actor.id }, body);
+    if (body.action === "analistas") await syncEvaluator(c, a, next.analysts, people, requestId);
     const saved = (
       await c.query(
         `INSERT INTO adtis.analysis_flow(analysis_id,startup_id,stage,analysts,data,stage_log,updated_by)

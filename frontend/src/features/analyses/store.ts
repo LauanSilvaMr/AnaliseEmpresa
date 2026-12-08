@@ -98,6 +98,8 @@ export const fecharPopover = () => definir({ popover: null });
 
 /** Superadmin e Analista operam a Central; o leitor só consulta. */
 export const podeOperar = (u = estado.usuario): boolean => u.papel === 'sa' || u.papel === 'analista';
+/** Superadmin opera qualquer startup; o Analista, só as que lhe foram atribuídas. */
+export const atribuidoA = (l: LinhaFila, u = estado.usuario): boolean => u.papel === 'sa' || l.fluxo.analysts.includes(u.id);
 /** Escolher os analistas de uma startup exige role.grant: só o Superadmin. */
 export const podeAtribuir = (u = estado.usuario): boolean => u.papel === 'sa';
 
@@ -165,6 +167,12 @@ const nomeDe = (l: LinhaFila) => l.e.n;
 export async function acionarLinha(l: LinhaFila, agora: Date): Promise<void> {
   if (!podeOperar()) {
     if (l.fluxo.data.n2) abrirModal({ tipo: 'registro', id: l.id });
+    return;
+  }
+  // O Analista só opera as startups em que o Superadmin o atribuiu (o servidor também recusa).
+  if (!atribuidoA(l)) {
+    if (l.fluxo.data.n2) abrirModal({ tipo: 'registro', id: l.id });
+    else avisar('Esta startup está com outros analistas. Peça ao Superadmin para incluir você.');
     return;
   }
   const a = acaoDaLinha(l, agora);
