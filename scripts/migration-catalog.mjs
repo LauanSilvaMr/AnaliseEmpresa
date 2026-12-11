@@ -98,5 +98,7 @@ export const migrationNames = [
   "097_readonly_viewer_access",
   "098_disec_meta4_weights",
   "099_login_sem_mfa",
+  "100_superadmin_mfa_only",
+  "101_superadmin_broadcast",
 ];
 export const latestMigration = migrationNames.length;

@@ -35,3 +35,16 @@ test('versioned transactional catalog produces accessible HTML and text without 
  assert.throws(()=>communicationMessage({kind:'UNKNOWN',metadata:{},origin:'https://institution.example'}));assert.throws(()=>communicationMessage({kind:'PASSWORD_CHANGED',metadata:{html:'<script>'},origin:'https://institution.example'}));
  const otp=communicationMessage({kind,metadata:{expiresAt:'2026-11-28T00:00:00Z'},secret:{code:'12345678',urlPath:'/pages/acesso.html?mode=renew#renovacao/'+'c'.repeat(64)},origin:'https://institution.example'});assert.match(otp.text,/12345678/);assert.match(otp.html,/Validade/);
 });
+test('comunicado institucional (ADMIN_BROADCAST) escapa o texto do Superadmin e o worker lê o conteúdo pelo próprio lease',async()=>{
+ const origin='https://institution.example',broadcast={subject:'Aviso <b>geral</b>',body:'Olá equipe,\nlinha dois\n\n<script>alert(1)</script> https://phishing.invalid'};
+ const m=communicationMessage({kind:'ADMIN_BROADCAST',metadata:{},origin,broadcast});
+ assert.equal(m.subject,'Aviso <b>geral</b> · ADTIS');assert.doesNotMatch(m.html,/<script|<b>geral/);assert.match(m.html,/&lt;script&gt;/);assert.match(m.html,/Olá equipe,<br>linha dois/);
+ assert.doesNotMatch(m.html,/href="https:\/\/phishing/,'links do texto nunca viram âncoras');assert.equal(m.url,origin+'/');assert.match(m.text,/Olá equipe,\nlinha dois\n\n/);
+ for(const bad of [{kind:'ADMIN_BROADCAST'},{kind:'PASSWORD_CHANGED',broadcast},{kind:'ADMIN_BROADCAST',broadcast:{subject:'a\nbcd',body:'0123456789'}},{kind:'ADMIN_BROADCAST',broadcast:{subject:'abcd',body:'curto'}},{kind:'ADMIN_BROADCAST',broadcast:{subject:'abcd',body:'x'.repeat(5001)}}])
+  assert.throws(()=>communicationMessage({metadata:{},origin,...bad}),/INVALID_COMMUNICATION_MESSAGE/);
+ const item={id:'00000000-0000-4000-8000-000000000001',kind:'ADMIN_BROADCAST',to:'person@adtis.org.br',metadata:{},dedupe,leaseId:'00000000-0000-4000-8000-000000000002',reference:'00000000-0000-4000-8000-000000000009'},calls=[];
+ const worker=persistentCommunicationWorker({key,origin,provider:'resend',query:async(sql,args)=>{calls.push({sql,args});return {rows:[sql.includes('claim_')?{item}:sql.includes('broadcast_content')?{content:{subject:'Aviso geral',body:'Texto do comunicado.'}}:{settled:true}]};},transport:async mail=>{assert.equal(mail.subject,'Aviso geral · ADTIS');assert.equal(mail.communication.broadcast.body,'Texto do comunicado.');return {providerMessageId:'00000000-0000-4000-8000-000000000003'};}});
+ assert.equal(await worker(),true);assert.deepEqual(calls[1].args,[item.id,item.leaseId],'conteúdo lido com o id e o lease reservados');
+ const semConteudo=persistentCommunicationWorker({key,origin,provider:'resend',query:async(sql)=>({rows:[sql.includes('claim_')?{item}:sql.includes('broadcast_content')?{content:null}:{}]}),transport:async()=>{throw Error('não deveria transmitir');}});
+ await assert.rejects(semConteudo());
+});

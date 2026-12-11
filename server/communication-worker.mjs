@@ -12,7 +12,10 @@ export function persistentCommunicationWorker({query,key,origin,transport,provid
   let stage='decode';
   try{
    const secret=item.secretCiphertext?openCommunicationSecret(item.kind,item.dedupe,item.secretCiphertext,key):null;
-   const communication={kind:item.kind,metadata:item.metadata,secret,origin};
+   // Comunicado institucional: o texto vem do próprio item reservado (mesmo lease), nunca do navegador.
+   const broadcast=item.kind==='ADMIN_BROADCAST'?(await query('SELECT identity.broadcast_content($1,$2) content',[item.id,item.leaseId])).rows[0]?.content||null:null;
+   if(item.kind==='ADMIN_BROADCAST'&&!broadcast)throw Error('INVALID_COMMUNICATION_MESSAGE');
+   const communication={kind:item.kind,metadata:item.metadata,secret,origin,...(broadcast?{broadcast}:{})};
    const message=communicationMessage(communication);
    stage='transport';
    const receipt=await transport({to:item.to,dedupe:item.dedupe,subject:message.subject,url:message.url,communication});

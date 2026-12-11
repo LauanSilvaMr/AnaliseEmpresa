@@ -328,5 +328,15 @@
     "secret": false,
     "version": 1,
     "path": "/pages/administracao-avancada.html"
+  },
+  {
+    "kind": "ADMIN_BROADCAST",
+    "category": "ADMINISTRATION",
+    "title": "Comunicado institucional",
+    "description": "Comunicado enviado pela administração da rede ADTIS.",
+    "critical": false,
+    "secret": false,
+    "version": 1,
+    "path": "/"
   }
 ]

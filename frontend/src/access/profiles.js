@@ -23,7 +23,8 @@ export function profileAllowsDashboard(session,id){
  const roles=(session?.assignments||[]).filter(a=>!a.revokedAt&&a.context==='INTERNAL').map(a=>a.role);
  if(roles.includes('SUPERADMIN'))return true;
  if(!roles.length)return true;
- if(id==='analytics'||id==='pessoas')return false;
+ // Áreas exclusivas do Superadmin: nenhum perfil operacional as recebe.
+ if(['analytics','pessoas','usuarios','comunicados'].includes(id))return false;
  const profiles=roles.map(role=>ACCESS_PROFILES[role]).filter(Boolean);
  return !profiles.length||profiles.some(profile=>profile.dashboards.includes(id));
 }

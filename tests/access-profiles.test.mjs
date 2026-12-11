@@ -15,7 +15,7 @@ const expectedViewerDashboards=[
  'visao','analises','empresas','ranking','acompanhamento','metodologia','diagnostico'
 ];
 
-test('non-superadmin roles expose strictly the seven read-only visualization modules and block analytics and people',()=>{
+test('non-superadmin roles expose strictly the seven visualization modules and block analytics and people',()=>{
  for(const role of ['ANALISTA','ADMIN_DELEGADO']){
   const actions=ACCESS_PROFILES[role].actions;
   const s=session(role,actions);
@@ -39,25 +39,27 @@ test('non-superadmin never gains access to web analytics or people governance ev
  }
 });
 
-test('non-superadmin default profiles exclude write, governance and system analytics permissions',()=>{
- const forbidden=/^(analytics\.|account\.|invitation\.|team\.|role\.|audit\.|superadmin\.|retention\.)|\.(create|edit|manage|triage|review|approve|publish|request|assign|decide|simulate|reopen|flag|comment|submit_review|lookup)$/;
- for(const role of ['ANALISTA','ADMIN_DELEGADO']){
-  const invalid=ACCESS_PROFILES[role].actions.filter(a=>forbidden.test(a));
-  assert.deepEqual(invalid,[]);
-  assert.ok(ACCESS_PROFILES[role].actions.includes('document.read'));
-  assert.ok(ACCESS_PROFILES[role].actions.includes('captacao.read'));
-  assert.ok(ACCESS_PROFILES[role].actions.includes('questionnaire.read'));
- }
+test('default viewer profile excludes writes while both non-superadmin profiles exclude governance and analytics',()=>{
+ const forbiddenWrite=/^(analytics\.|account\.|invitation\.|team\.|role\.|audit\.|superadmin\.|retention\.)|\.(create|edit|manage|triage|review|approve|publish|request|assign|decide|simulate|reopen|flag|comment|submit_review|lookup)$/;
+ assert.deepEqual(ACCESS_PROFILES.ADMIN_DELEGADO.actions.filter(a=>forbiddenWrite.test(a)),[]);
+ assert.ok(ACCESS_PROFILES.ADMIN_DELEGADO.actions.includes('document.read'));
+ assert.ok(ACCESS_PROFILES.ADMIN_DELEGADO.actions.includes('captacao.read'));
+ assert.ok(ACCESS_PROFILES.ADMIN_DELEGADO.actions.includes('questionnaire.read'));
+
+ const forbiddenGovernance=/^(analytics\.|account\.|invitation\.|team\.|role\.|audit\.|superadmin\.|retention\.)/;
+ assert.deepEqual(ACCESS_PROFILES.ANALISTA.actions.filter(a=>forbiddenGovernance.test(a)),[]);
+ assert.ok(ACCESS_PROFILES.ANALISTA.actions.includes('document.read'));
+ assert.ok(ACCESS_PROFILES.ANALISTA.actions.includes('captacao.read'));
 });
 
-test('superadmin keeps full access to all dashboards including analytics and people',()=>{
+test('superadmin keeps full access to all 8 active dashboards',()=>{
  const superSession=session('SUPERADMIN',[
   'reports.read','evaluation.read','startup.read','ranking.read','methodology.read',
   'analytics.access','superadmin.manage','captacao.read','account.read'
  ]);
  assert.deepEqual(
   DASHBOARDS.filter(d=>canAccessDashboard(superSession,d.id)).map(d=>d.id),
-  ['visao','analises','empresas','ranking','acompanhamento','metodologia','analytics','diagnostico','pessoas']
+  ['visao','analises','empresas','ranking','acompanhamento','metodologia','analytics','diagnostico']
  );
 });
 

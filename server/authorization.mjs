@@ -5,6 +5,7 @@ export function routeContract(route, body = {}) {
   const [method, path] = route.split(" ");
   let m;
   if (route === "POST /api/filho/convert-to-startup") return {action:"startup.analysis.create",childConversion:true};
+  if (route === "POST /api/filho/delete-lead") return {action:"superadmin.manage",global:true};
   if (path==='/api/analytics/child-alerts'&&method==='GET') return {action:'captacao.read',global:true};
   if (path==='/api/analytics/child-alerts/sync'&&method==='POST') return {action:'captacao.triage'};
   if (/^\/api\/analytics\/child-alerts\/[^/]+\/(?:read|status)$/.test(path)&&method==='POST') return {action:'captacao.triage'};
@@ -32,6 +33,8 @@ export function routeContract(route, body = {}) {
   if(/^\/api\/identity\/mailbox-requests\/[a-f0-9-]{36}\/action$/.test(path)&&method==='POST')return {action:'account.review'};
   if(["GET /api/communication/preferences","POST /api/communication/preferences","GET /api/communication/catalog","GET /api/identity/me/sessions","POST /api/identity/me/sessions/revoke-others","POST /api/identity/me/password","GET /api/portal/client-panel"].includes(route))return {self:true};
   if(route==="GET /api/communication/operations")return {action:"environment.read"};
+  // E-mail global: somente o Superadmin (o banco reconfere superadmin.manage e a senha recente no envio).
+  if(/^\/api\/communication\/broadcasts(?:\/audience)?$/.test(path)&&(method==='GET'||(method==='POST'&&path==='/api/communication/broadcasts')))return {action:'superadmin.manage',global:true};
   if (method === "GET" && /^\/api\/filho\/(?:empresas|responsaveis)$/.test(path)) return { action:"captacao.read" };
   if (/^\/api\/filho\/oportunidades\/[^/]+\/[^/]+$/.test(path) && ["GET","POST"].includes(method))
     return { action: method==="GET" ? "captacao.read" : "captacao.assign" };
