@@ -4,7 +4,7 @@ export const GROUPS=Object.freeze([
  {id:'principal',title:'Gestão e análises'},
  {id:'intelligence',title:'Gestão'}
 ]);
-const GLOBAL_DASHBOARDS=new Set(['analytics','empresas']);
+const GLOBAL_DASHBOARDS=new Set(['analytics','empresas','usuarios','comunicados']);
 const entries=[
  ['visao','Visão Geral','visao-geral','principal','overview',['reports.read']],
  ['analises','Central de Análises','central-analise','principal','analyses',['evaluation.read']],
@@ -19,7 +19,10 @@ const entries=[
  ['metodologia','Metodologia DISEC','metodologia-disec','principal','metodologia',['methodology.read','methodology.manage','criteria.manage']],
  ['analytics','Análise de Acessos','web-analytics','intelligence',null,['analytics.access','superadmin.manage']],
  ['diagnostico','Diagnóstico Empresarial','diagnostico-empresarial','intelligence',null,['captacao.read']],
- ['pessoas','Gestão de Pessoas','gestao-de-pessoas','intelligence','people',['account.read','invitation.create','team.manage','role.grant','account.sessions.revoke']],
+ // Superadmin: controle de contas do servidor, perfis concedidos e funcionalidades liberadas por perfil.
+ ['usuarios','Controle de Usuários','controle-usuarios','intelligence',null,['superadmin.manage']],
+ // Superadmin: e-mail global (Comunicado institucional) pela fila institucional de e-mails (db/101).
+ ['comunicados','E-mail Global','email-global','intelligence',null,['superadmin.manage']],
 ];
 export const DASHBOARDS=Object.freeze(entries.map(([id,title,slug,group,page,anyOf,allOf=[]],i)=>Object.freeze({
  id,title,slug,group,page,order:i+1,hash:'#'+slug,path:'/'+slug,protected:page!==null,anyOf:Object.freeze(anyOf),allOf:Object.freeze(allOf),

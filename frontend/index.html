@@ -46,9 +46,9 @@
         <svg class="adtis-nav-ranking-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 20h8M12 16v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 5.5H4.5v2a3 3 0 0 0 2.5 3M17 5.5h2.5v2a3 3 0 0 1-2.5 3"/></svg>
         <span class="adtis-nav-text">Ranking Geral</span>
       </a>
-<a class="adtis-nav-item adtis-nav-acompanhamento" data-adtis-view="acompanhamento" href="#acompanhamento-empresarial" title="Acompanhamento Empresarial 360°" aria-label="Acompanhamento Empresarial 360°">
+<a class="adtis-nav-item adtis-nav-acompanhamento" data-adtis-view="acompanhamento" href="#acompanhamento-empresarial" style="position:relative;overflow:visible" title="Acompanhamento Empresarial 360° (em desenvolvimento)" aria-label="Acompanhamento Empresarial 360° (em desenvolvimento)">
         <svg class="adtis-nav-acompanhamento-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v4.5l3 2"/></svg>
-        <span class="adtis-nav-text">Acompanhamento 360°</span>
+        <span class="adtis-nav-text">Acompanhamento 360°</span><small class="adtis-nav-text adtis-nav-badge" style="position:absolute;top:-7px;right:8px;font-size:9px;line-height:1.3;font-weight:800;letter-spacing:.4px;text-transform:uppercase;background:#FDF1DC;color:#8A5A00;border:1px solid #F0D9A4;border-radius:999px;padding:1px 7px;white-space:nowrap">Em breve</small>
       </a>
 <a class="adtis-nav-item adtis-nav-methodology" data-adtis-view="metodologia" href="#metodologia-disec" title="Metodologia DISEC" aria-label="Metodologia DISEC">
         <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 5.5C7 4 9.5 4.5 12 6v14c-2.5-1.5-5-2-8-.5zM20 5.5C17 4 14.5 4.5 12 6v14c2.5-1.5 5-2 8-.5z"/></svg>
@@ -64,9 +64,13 @@
         <svg class="adtis-nav-diagnostico-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3.5" width="6" height="3" rx="1"/><path d="M8.5 12h7M8.5 15.5h4.5"/></svg>
         <span class="adtis-nav-text">Diagnóstico Empresarial</span>
       </a>
-<a class="adtis-nav-item adtis-nav-superadmin" data-adtis-view="pessoas" href="#gestao-de-pessoas" title="Gestão de Pessoas" aria-label="Gestão de Pessoas">
-        <svg class="adtis-nav-superadmin-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5v-1.2a5.5 5.5 0 0 1 11 0v1.2M16.4 6.3a3 3 0 0 1 0 5.7M18.1 15a4.4 4.4 0 0 1 2.4 4.2"/></svg>
-        <span class="adtis-nav-text">Gestão de Pessoas</span>
+<a class="adtis-nav-item adtis-nav-usuarios" data-adtis-view="usuarios" href="#controle-usuarios" title="Controle de Usuários" aria-label="Controle de Usuários">
+        <svg class="adtis-nav-usuarios-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M3 19.5c.6-3.2 3-5 6-5s5.4 1.8 6 5"/><path d="M16.5 4.8a3.4 3.4 0 0 1 0 6.4M18.5 14.6c1.4.8 2.3 2.4 2.5 4.9"/></svg>
+        <span class="adtis-nav-text">Controle de Usuários</span>
+      </a>
+<a class="adtis-nav-item adtis-nav-comunicados" data-adtis-view="comunicados" href="#email-global" title="E-mail Global" aria-label="E-mail Global">
+        <svg class="adtis-nav-comunicados-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="m3.8 7 8.2 6 8.2-6"/></svg>
+        <span class="adtis-nav-text">E-mail Global</span>
       </a>
 </section>
 </nav>
@@ -99,9 +103,6 @@
   </main>
   <section class="adtis-central-analise-view" id="central-analise" aria-label="Central de Análise" hidden>
     <iframe id="adtis-analises-frame" title="Central de Análise ADTIS — nova versão" src="/pages/analises.html" loading="eager"></iframe>
-  </section>
-  <section class="adtis-superadmin-view" id="gestao-de-pessoas" aria-label="Gestão de Pessoas — Central do Superadmin" hidden>
-    <iframe id="adtis-superadmin-frame" title="ADTIS 2.0 · Central do Superadmin e Gestão de Pessoas" src="/pages/gestao-pessoas.html" loading="eager"></iframe>
   </section>
   <section class="adtis-ranking-view" id="ranking-geral" aria-label="Ranking Geral e Diagnóstico 360" hidden>
     <iframe id="adtis-ranking-frame" title="ADTIS 2.0 · Ranking Geral e Diagnóstico 360 (versão anterior)" loading="lazy" src="/pages/ranking-geral.html"></iframe>
@@ -142,7 +143,7 @@
 
 <link rel="stylesheet" href="/src/features/startup-registration/add-startup.css" id="adtis-add-startup-style">
 <div id="adtis-add-startup-root"></div>
-<script src="/src/shell/cadastro-startup-app.js" defer></script>
+<script src="/src/shell/cadastro-startup-app.js?v=b84ee6358ffd" defer></script>
 
 <link rel="stylesheet" href="/src/shell/styles/15-acompanhamento-view.css" id="adtis-acompanhamento-iframe-style">
 <link rel="stylesheet" href="/src/shell/styles/16-ranking-view.css" id="adtis-ranking-iframe-style">

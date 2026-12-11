@@ -11,6 +11,8 @@ const PAGE_LOADERS = {
   empresas: () => import('./modules/empresas/DashGeralPage'),
   ranking: () => import('./modules/ranking/index.jsx'),
   acompanhamento: () => import('./modules/acompanhamento/index.jsx'),
+  usuarios: () => import('./modules/usuarios/ControleUsuariosPage'),
+  comunicados: () => import('./modules/comunicados/EmailGlobalPage'),
 };
 const PAGES = Object.fromEntries(Object.entries(PAGE_LOADERS).map(([id, load]) => [id, lazy(load as () => Promise<{ default: ModulePage }>)]));
 function initialRoute() {
@@ -76,7 +78,7 @@ export default function App() {
   if (!dashboard || !Page) return <p role="alert" className="p-6">Módulo não encontrado.</p>;
   if (!canAccessDashboard(session, moduleId)) return <p role="alert" className="p-6">Acesso negado. Sua sessão não possui permissão para {dashboard.title}.</p>;
   return <div className="min-h-screen bg-[#f1f5f3] text-[#0d2925]" data-module-host={moduleId}>
-    {!['analytics', 'empresas', 'ranking', 'acompanhamento', 'diagnostico'].includes(moduleId) && <header className="border-b border-[#e1eae6] bg-white px-5 py-4"><h1 className="text-xl font-bold">{dashboard.title}</h1></header>}
+    {!['analytics', 'empresas', 'ranking', 'acompanhamento', 'diagnostico', 'usuarios', 'comunicados'].includes(moduleId) && <header className="border-b border-[#e1eae6] bg-white px-5 py-4"><h1 className="text-xl font-bold">{dashboard.title}</h1></header>}
     <ModuleBoundary key={moduleId}><Suspense fallback={<AccessLoading title="Verificando acesso" steps={loadingSteps} doneSubtitle={doneSubtitle} ready={false} />}>
       <Page key={`${moduleId}:${generation}:${session.actor?.id}:${route.companyId || ''}:${route.mailboxRequestId || ''}`} session={session} reportCompanyId={route.companyId} mailboxRequestId={route.mailboxRequestId} onClearReportCompany={() => {
         const url = new URL(window.location.href);

@@ -33,6 +33,7 @@
   privacy.hidden = true;
   notice.append(status, privacy);
   document.body.append(notice);
+  // O cliente não vê o andamento das etapas aqui: o quadro de "Meus dados" mostra só erros e avisos de ação.
   function announce(message) {
     status.textContent = message;
     notice.hidden = !message && privacy.hidden;
@@ -168,7 +169,7 @@
           await saveStage(5, null);
           cong = true;
           window.show();
-          announce("Diagnóstico salvo.");
+          announce("");
         } catch (error) {
           await reconcile(error);
           announce(error.message);
@@ -317,7 +318,7 @@
     const latest = await request("/progresso").catch(() => null);
     if (latest?.versao > revision) {
       applyState(latest);
-      announce("Progresso atualizado com os dados salvos.");
+      announce("");
     } else {
       draft();
     }
@@ -343,7 +344,7 @@
       }
       step++;
       window.show();
-      announce("Progresso salvo.");
+      announce("");
     } catch (error) {
       await reconcile(error);
       $("err").textContent = error.message;
@@ -406,11 +407,11 @@
         list.className = "adtis-sync-actions";
         if (!records.length) list.textContent = "Nenhum registro vinculado a este e-mail.";
         for (const record of records) {
-          list.append(action(record.organizacao + " · Etapa " + record.etapa, () => {
+          list.append(action(record.organizacao, () => {
             void request("/retomada/email", { email: address, id: record.id }).then((state) => {
               applyState(state);
               selection.close();
-              announce("Diagnóstico retomado.");
+              announce("");
             }).catch((error) => announce(error.message));
           }));
         }

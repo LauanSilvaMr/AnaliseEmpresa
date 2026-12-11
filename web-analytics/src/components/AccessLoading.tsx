@@ -1,4 +1,9 @@
-import { useEffect, useState } from 'react';
+/**
+ * Tela de carregamento (modelo clássico): cartão sóbrio, anel com "AD", subtítulo com a etapa atual,
+ * barra de progresso por etapa e rodapé "Conexão segura". Ao concluir mostra o ✓ e "Acesso confirmado".
+ * Convertido de Tela-de-carregamento-classica.html para TypeScript + React.
+ */
+import { useEffect, useState, type ReactElement } from 'react';
 import './AccessLoading.css';
 
 type Props = {
@@ -30,18 +35,20 @@ export default function AccessLoading({
   title = 'Verificando acesso',
   doneSubtitle = 'Abrindo a Central de Análises…',
   steps = DEFAULT_STEPS,
-  stepMs = 1000,
+  stepMs = 600,
   ready,
   onFinish,
   slowAfterMs = 8000,
   onRetry,
-}: Props) {
+}: Props): ReactElement {
   const [i, setI] = useState(0);
   const [slow, setSlow] = useState(false);
-  const [done, setDone] = useState(false);
+  const [autoDone, setAutoDone] = useState(false);
   const [out, setOut] = useState(false);
   const last = Math.max(0, steps.length - 1);
   const auto = ready === undefined;
+  // Conclui quando a verificação real termina (ready) ou, no modo automático, depois da última etapa.
+  const done = auto ? autoDone : !!ready;
 
   // avança as etapas; a última só conclui quando a verificação terminar
   useEffect(() => {
@@ -50,17 +57,12 @@ export default function AccessLoading({
     return () => clearInterval(t);
   }, [done, last, stepMs]);
 
-  // modo automático: conclui depois de mostrar a última etapa
+  // modo automático: conclui meio segundo depois de mostrar a última etapa (como no modelo)
   useEffect(() => {
     if (!auto || i < last || done) return;
-    const t = setTimeout(() => setDone(true), stepMs);
+    const t = setTimeout(() => setAutoDone(true), 500);
     return () => clearTimeout(t);
-  }, [auto, i, last, done, stepMs]);
-
-  // modo controlado: conclui quando ready = true
-  useEffect(() => {
-    if (ready) setDone(true);
-  }, [ready]);
+  }, [auto, i, last, done]);
 
   // aviso de lentidão
   useEffect(() => {
@@ -72,9 +74,8 @@ export default function AccessLoading({
   // finalização: mostra "Acesso confirmado", depois some e avisa
   useEffect(() => {
     if (!done) return;
-    setSlow(false);
-    const a = setTimeout(() => setOut(true), 900);
-    const b = setTimeout(() => onFinish?.(), 1400);
+    const a = setTimeout(() => setOut(true), 600);
+    const b = setTimeout(() => onFinish?.(), 900);
     return () => {
       clearTimeout(a);
       clearTimeout(b);
@@ -82,30 +83,20 @@ export default function AccessLoading({
   }, [done, onFinish]);
 
   const cur = done ? steps.length : i;
+  const largura = `${(cur / Math.max(1, steps.length)) * 100}%`;
 
   return (
-    <div
-      className={`al${done ? ' done' : ''}${out ? ' out' : ''}`}
-      role="status"
-      aria-live="polite"
-      aria-busy={!done}
-    >
+    <div className={`al${done ? ' done' : ''}${out ? ' out' : ''}`} role="status" aria-live="polite" aria-busy={!done}>
       <div className="al-card">
         <div className="al-kick"><i />Acesso protegido</div>
 
         <div className="al-hero">
           <div className="al-orb" aria-hidden="true">
-            <svg viewBox="0 0 76 76" fill="none" strokeWidth="6">
-              <defs>
-                <linearGradient id="al-g" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0" stopColor="#14574b" />
-                  <stop offset="1" stopColor="#3fc08d" />
-                </linearGradient>
-              </defs>
+            <svg viewBox="0 0 76 76" fill="none" strokeWidth="5">
               <circle className="tr" cx="38" cy="38" r="34" />
               <circle className="sp" cx="38" cy="38" r="34" strokeDasharray={done ? '214 0' : '70 144'} />
             </svg>
-            <div className="in">
+            <div className="al-orb-core">
               <span>AD</span>
               <div className="ck">
                 <svg viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
@@ -118,16 +109,7 @@ export default function AccessLoading({
           </div>
         </div>
 
-        <div className="al-bar" aria-hidden="true"><i /></div>
-
-        <ul className="al-steps">
-          {steps.map((s, k) => (
-            <li key={s} className={k < cur ? 'ok' : k === cur ? 'on' : ''}>
-              <b>{k < cur ? '✓' : ''}</b>
-              {s}
-            </li>
-          ))}
-        </ul>
+        <div className="al-bar" aria-hidden="true"><i style={{ width: largura }} /></div>
 
         {slow && !done && (
           <div className="al-slow">

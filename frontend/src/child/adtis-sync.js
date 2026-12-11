@@ -6,6 +6,7 @@
 
   const FV = '2026.11.1';
   const DRAFT_KEY = 'adtis_filho_draft_v1';
+  const MAX_KEY = 'adtis_filho_max_stage_v1';
   const PERSON_KEY = 'adtis_filho_person_v1';
   const CONSENT_KEY = 'adtis_filho_consent_at_v1';
   const REV_KEY = 'adtis_filho_rev_v1';
@@ -56,6 +57,8 @@
   let personId = storage.get(PERSON_KEY) || uuid();
   let consentAt = storage.get(CONSENT_KEY) || '';
   let revision = Number(storage.get(REV_KEY) || '0') || 0;
+  // Maior etapa já gravada: voltar e avançar de novo atualiza as respostas sem "regredir" a etapa no banco.
+  let maxStage = Number(storage.get(MAX_KEY) || '0') || 0;
   let stageTimes = {};
   let restoring = false;
   let catalogSent = false;
@@ -75,23 +78,7 @@
     }
   })();
 
-  // Chip visual discreto de status (preserva o layout do formulário)
-  const style = document.createElement('style');
-  style.textContent =
-    '.sync-chip{position:fixed;left:16px;bottom:16px;z-index:70;display:flex;gap:10px;align-items:center;padding:8px 14px;border-radius:999px;background:rgba(10,32,38,.94);border:1px solid rgba(255,255,255,.2);color:#fff;font:600 .8rem Poppins,system-ui,sans-serif;opacity:0;transform:translateY(8px);transition:.3s;pointer-events:none;max-width:calc(100vw - 32px)}.sync-chip.on{opacity:1;transform:none;pointer-events:auto}.sync-chip.err{border-color:#ff9f99}@media print{.sync-chip{display:none}}';
-  document.head.appendChild(style);
-  const chip = document.createElement('div');
-  chip.className = 'sync-chip';
-  chip.setAttribute('role', 'status');
-  chip.setAttribute('aria-live', 'polite');
-  document.body.appendChild(chip);
-  let chipTimer = null;
-  function aviso(texto, err = false) {
-    chip.className = 'sync-chip on' + (err ? ' err' : '');
-    chip.textContent = texto;
-    clearTimeout(chipTimer);
-    chipTimer = setTimeout(() => chip.classList.remove('on'), 3500);
-  }
+  // Sem aviso na tela: a sincronização das etapas acontece em silêncio (falhas só no console).
 
   function clientMeta() {
     try {
@@ -267,7 +254,6 @@
       // Volta para a etapa em que o respondente parou (diagnóstico ainda não concluído).
       if (!draft.cong && etapa >= 1 && etapa <= 3 && typeof window.adtisIrParaEtapa === 'function') {
         window.adtisIrParaEtapa(etapa);
-        aviso('Respostas recuperadas: continue de onde parou.');
       }
       restoring = false;
     } catch {
@@ -288,9 +274,10 @@
     };
   }
 
-  async function persistStage(completedStage) {
+  async function persistStage(stageDone, retried = false) {
     const aceiteEl = document.getElementById('aceite');
     if (!aceiteEl || !aceiteEl.checked) return;
+    const completedStage = Math.min(5, Math.max(stageDone, maxStage));
 
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
@@ -343,7 +330,9 @@
       });
       if (res.ok) {
         catalogSent = true;
-        aviso(completedStage === 5 ? 'Diagnóstico salvo no ADTIS ✓' : `Etapa ${completedStage}/5 salva ✓`);
+        maxStage = completedStage;
+        storage.set(MAX_KEY, String(maxStage));
+        // Sincroniza em silêncio: o respondente não vê aviso de etapa salva nem de falha.
         if (window.parent && window.parent !== window) {
           try {
             window.parent.postMessage(
@@ -365,13 +354,20 @@
           sendAnalytics('form_step_complete', completedStage, { form_id: 'diagnostico_maturidade', step_number: completedStage });
         }
       } else {
-        // 422 traz o motivo (ex.: e-mail ou telefone obrigatório); mostra ao respondente em vez de um aviso genérico.
-        const erro = res.status === 422 ? await res.json().catch(() => null) : null;
-        const motivo = erro && erro.detail;
-        aviso(motivo ? `Etapa não salva: ${motivo}` : 'Não foi possível sincronizar esta etapa agora.', true);
+        const erro = await res.json().catch(() => null);
+        // Diagnóstico apagado (LGPD/limpeza) com o mesmo identificador: começa um novo e envia de novo, sem incomodar.
+        if (res.status === 409 && erro && erro.code === 'CHILD_PERSON_DELETED' && !retried) {
+          personId = uuid();
+          revision = 0;
+          stageTimes = {};
+          storage.set(PERSON_KEY, personId);
+          storage.set(REV_KEY, '0');
+          return persistStage(stageDone, true);
+        }
+        console.warn('ADTIS: etapa não sincronizada', res.status, erro && (erro.code || erro.detail));
       }
-    } catch {
-      aviso('Falha de rede ao salvar etapa.', true);
+    } catch (e) {
+      console.warn('ADTIS: falha de rede ao sincronizar a etapa', e);
     }
   }
 

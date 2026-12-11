@@ -38,6 +38,8 @@
 .adtis-sidebar .adtis-nav-analytics-icon,
 .adtis-sidebar .adtis-nav-acompanhamento-icon,
 .adtis-sidebar .adtis-nav-diagnostico-icon,
+.adtis-sidebar .adtis-nav-usuarios-icon,
+.adtis-sidebar .adtis-nav-comunicados-icon,
 .adtis-sidebar .adtis-nav-administracao-icon{
   display:none!important;
   width:20px;
@@ -48,6 +50,8 @@
 .adtis-workspace.adtis-is-collapsed .adtis-sidebar .adtis-nav-analytics-icon,
 .adtis-workspace.adtis-is-collapsed .adtis-sidebar .adtis-nav-acompanhamento-icon,
 .adtis-workspace.adtis-is-collapsed .adtis-sidebar .adtis-nav-diagnostico-icon,
+.adtis-workspace.adtis-is-collapsed .adtis-sidebar .adtis-nav-usuarios-icon,
+.adtis-workspace.adtis-is-collapsed .adtis-sidebar .adtis-nav-comunicados-icon,
 .adtis-workspace.adtis-is-collapsed .adtis-sidebar .adtis-nav-administracao-icon{
   display:block!important;
   width:24px;
@@ -57,12 +61,16 @@
 .adtis-workspace.adtis-is-collapsed .adtis-sidebar .adtis-nav-analytics .adtis-nav-text,
 .adtis-workspace.adtis-is-collapsed .adtis-sidebar .adtis-nav-acompanhamento .adtis-nav-text,
 .adtis-workspace.adtis-is-collapsed .adtis-sidebar .adtis-nav-diagnostico .adtis-nav-text,
+.adtis-workspace.adtis-is-collapsed .adtis-sidebar .adtis-nav-usuarios .adtis-nav-text,
+.adtis-workspace.adtis-is-collapsed .adtis-sidebar .adtis-nav-comunicados .adtis-nav-text,
 .adtis-workspace.adtis-is-collapsed .adtis-sidebar .adtis-nav-administracao .adtis-nav-text{
   display:none!important;
 }
 .adtis-sidebar .adtis-nav-analytics .adtis-nav-text,
 .adtis-sidebar .adtis-nav-acompanhamento .adtis-nav-text,
 .adtis-sidebar .adtis-nav-diagnostico .adtis-nav-text,
+.adtis-sidebar .adtis-nav-usuarios .adtis-nav-text,
+.adtis-sidebar .adtis-nav-comunicados .adtis-nav-text,
 .adtis-sidebar .adtis-nav-administracao .adtis-nav-text{
   font-size:12.6px!important;
 }
