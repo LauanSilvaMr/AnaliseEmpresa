@@ -45,12 +45,12 @@ try {
  for(const count of [9,10]){const sum=digits.slice(0,count).reduce((s,n,i)=>s+n*(count+1-i),0);const d=(sum*10)%11;digits.push(d===10?0:d);}
  const name="Organização sintética "+randomUUID().slice(0,8);
  await form.locator("#adtis-new-nome").fill(name);
- await form.locator("#adtis-new-setor").selectOption("Terceiro Setor");
+ await form.locator("#adtis-new-setor").selectOption("Saúde");
  await form.locator("#adtis-new-cidade").fill("Fortaleza");
  await form.locator("#adtis-new-uf").fill("CE");
  await form.locator('[data-chip="estagio"] [data-v="MVP / protótipo"]').click();
  await form.locator('[data-chip="vende"] [data-v="Pessoas"]').click();
- await form.locator("#adtis-new-grupo").selectOption("Impacto social");
+ await form.locator("#adtis-new-grupo").selectOption("Organização social de saúde (ONG ou OSC)");
  const summaryDraft="Descrição sintética preservada ao voltar à primeira etapa.";
  const summaryInput=form.locator("#adtis-new-faz");
  await summaryInput.fill(summaryDraft.slice(0,160));

@@ -29,17 +29,11 @@ try {
     ctx.tick();
     await page.goto(ctx.origin);
     await page.waitForFunction(() => window.ADTIS_BRIDGE_STATUS === "ready");
-    await page.locator('#adtis-menu [data-adtis-view="pessoas"]').click();
-    const people = page.frameLocator("#adtis-superadmin-frame");
-    await people
-      .getByRole("heading", { name: "Gestão de pessoas", exact: true })
-      .waitFor();
-    await people.locator("#tabPeople").click();
-    await people
-      .getByRole("row")
-      .filter({ hasText: "Superadmin sintético" })
-      .first()
-      .waitFor();
+    assert.equal(
+      await page.locator('#adtis-menu [data-adtis-view="pessoas"]').count(),
+      0,
+      "menu pessoas removido nao deve aparecer",
+    );
     await page.locator('#adtis-menu [data-adtis-view="metodologia"]').click();
     await page
       .locator("#metodologia-disec")

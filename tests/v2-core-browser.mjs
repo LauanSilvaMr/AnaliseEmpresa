@@ -24,7 +24,7 @@ try {
     await modal.locator('#adtis-new-uf').fill('CE');
     await modal.locator('[data-chip="estagio"] [data-v="MVP / protótipo"]').click();
     await modal.locator('[data-chip="vende"] [data-v="Empresas"]').click();
-    await modal.locator('#adtis-new-grupo').selectOption('Saúde digital');
+    await modal.locator('#adtis-new-grupo').selectOption('Plataformas e aplicativos de saúde');
     await modal.locator('#adtis-new-faz').fill('Plataforma sintética de triagem.');
     await modal.locator('#adtis-new-ajuda').fill('Reduz a espera do paciente.');
     await modal.locator('#adtis-wizard-next').click();

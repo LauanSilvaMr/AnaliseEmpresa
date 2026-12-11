@@ -86,6 +86,8 @@ try {
     ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-central-n1-n2-browser.mjs", id]]
     : process.argv.includes("--child-publication-proof-only")
     ? [["tests/v2-bootstrap.mjs", id], ["tests/v2-child-publication-proof.mjs", id]]
+    : process.argv.includes("--diagnostico-trilhas-only")
+    ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/diagnostico-trilha-isolated.mjs", id]]
     : process.argv.includes("--analysis-flow-only")
     ? [["tests/v2-bootstrap.mjs", id], ["tests/analysis-flow-isolated.mjs", id]]
     : process.argv.includes("--analysis-assignment-only")
@@ -152,10 +154,24 @@ try {
     ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-delivery-diagnostics.mjs", id]]
     : process.argv.includes("--registration-safety-only")
     ? [["tests/v2-bootstrap.mjs", id], ["tests/v2-registration-safety.mjs", id]]
+    : process.argv.includes("--add-startup-shot-only")
+    ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-add-startup-shot.mjs", id]]
     : process.argv.includes("--inline-registration-only")
     ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-inline-registration.mjs", id]]
     : process.argv.includes("--identity-only")
     ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-institutional-identity.mjs", id]]
+    : process.argv.includes("--n1-sugestao-only")
+    ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-n1-sugestao-browser.mjs", id]]
+    : process.argv.includes("--ranking-etapas-only")
+    ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-ranking-etapas-browser.mjs", id]]
+    : process.argv.includes("--superadmin-areas-only")
+    ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-superadmin-areas-browser.mjs", id]]
+    : process.argv.includes("--remover-painel-only")
+    ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-remover-painel-browser.mjs", id]]
+    : process.argv.includes("--remover-empresa-only")
+    ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-remover-empresa-browser.mjs", id]]
+    : process.argv.includes("--diagnostico-sync-only")
+    ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-diagnostico-sync-browser.mjs", id]]
     : process.argv.includes("--child-browser")
     ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-child-form-browser.mjs", id]]
     : process.argv.includes("--child-only")

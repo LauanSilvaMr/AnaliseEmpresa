@@ -50,7 +50,7 @@ try {
   if (!f.analysts.includes('lsnADMIN')) await acao({ action: 'analistas', analysts: ['lsnADMIN'] });
   const campos = { cnpj: '11.222.333/0001-81', nome: 'Sintética N1 N2 Meta 4', responsavel: 'Responsável sintético', data_dados: '01/12/2026',
     razao: 'Sintética N1 N2 Ltda', contato: 'n1n2@example.invalid', doc: 'Protocolo sintético', data_abertura: '10/03/2020', situacao: SITUACOES[0],
-    just: 'Cadastro sintético conferido.', setor: 'Saúde', segmento: 'Diagnóstico in vitro', cep: '60000-000', endereco: 'Rua Sintética, 100',
+    just: 'Cadastro sintético conferido.', setor: 'Saúde', segmento: 'Diagnóstico laboratorial e kits (IVD)', cep: '60000-000', endereco: 'Rua Sintética, 100',
     porte: 'Microempresa (ME)', natureza: 'Sociedade empresária limitada', municipio: 'Fortaleza', uf: 'CE', lgpd: 'sim' };
   await acao({ action: 'dados', campos, recebidos: ['cnpj'], conferidos: ['cnpj'], concluir: true });
   assert.equal(f.stage, 2);
@@ -73,11 +73,21 @@ try {
   await n1.waitFor({ timeout: 30000 });
 
   // 24 perguntas de mesa, nota preliminar e "Concluir" bloqueado até B1, B3, B5 e o enquadramento.
+  // A N1 abre na F1 (informativo); as 24 perguntas ficam 21 na F2 (A1 a A5, B3, B5) e 3 na F3 (B1).
+  const fase = (n) => n1.getByRole('tab', { name: new RegExp(`^F${n}`) });
+  await fase(1).waitFor({ timeout: 20000 });
+  assert.equal(await n1.locator('.dsc-perg textarea').count(), 0);
+  await fase(2).click();
   await n1.locator('.dsc-perg textarea').first().waitFor({ timeout: 20000 });
-  assert.equal(await n1.locator('.dsc-perg textarea').count(), 24, 'N1 com 24 perguntas');
-  assert.match(await n1.locator('.dsc-pre').textContent(), /PRELIMINAR/);
+  const naF2 = await n1.locator('.dsc-perg textarea').count();
   const concluir = n1.getByRole('button', { name: 'Concluir N1 → Agenda' });
+  assert.equal(await concluir.count(), 0, 'Concluir só aparece no resultado');
+  await fase(4).click();
+  assert.match(await n1.locator('.r1').textContent(), /PRELIMINAR[\s\S]*Falta para concluir/);
   assert.equal(await concluir.isDisabled(), true);
+  await fase(3).click();
+  await n1.getByLabel('Vertical principal').waitFor();
+  assert.equal(naF2 + (await n1.locator('.dsc-perg textarea').count()), 24, 'N1 com 24 perguntas');
   pass('N1_24_PERGUNTAS');
 
   await n1.getByLabel('Vertical principal').selectOption('V2');
@@ -85,17 +95,24 @@ try {
   await n1.locator('textarea[placeholder^="Por que a solução"]').fill('Kits de diagnóstico in vitro para a atenção primária.');
   const cartao = (code) => n1.locator('.dsc-c').filter({ has: central.locator(`.n2qn:text-is("${code}")`) }).first();
   await n1.getByLabel(/^B1\.1 /).fill('Kits de diagnóstico rápido vendidos a laboratórios e UBS.');
-  await n1.getByLabel(/^B3\.1 /).fill('Reduz o tempo de diagnóstico na atenção primária.');
-  await n1.getByLabel(/^A1\.1 /).fill('Produto em operação, com registro em andamento.');
   await cartao('B1').getByRole('button', { name: 'Usar a nota sugerida' }).click();
   await n1.getByLabel(/Evidência · Aderência às verticais/).fill('Site e catálogo do produto');
+  assert.match(await cartao('B1').locator('.dsc-perg-h').textContent(), /1\/3 respondidas/);
+  await fase(2).click();
+  await n1.getByLabel(/^B3\.1 /).fill('Reduz o tempo de diagnóstico na atenção primária.');
+  await n1.getByLabel(/^A1\.1 /).fill('Produto em operação, com registro em andamento.');
   await cartao('B3').getByRole('button', { name: /^4/ }).click();
   await n1.getByLabel(/Evidência · Impacto no SUS/).fill('Estudo de caso publicado');
   await cartao('B5').getByRole('button', { name: /^3/ }).click();
   await cartao('B5').getByRole('button', { name: 'Startup' }).click();
   await cartao('A1').getByRole('button', { name: /^3/ }).click();
-  assert.match(await cartao('B1').locator('.dsc-perg-h').textContent(), /1\/3 respondidas/);
-  await n1.locator('.dsc-preg').filter({ hasText: /Alinhamento preliminar/ }).waitFor();
+  await fase(4).click();
+  await n1.locator('.r1-ok').waitFor();
+  assert.match(await n1.locator('.r1-t').textContent(), /Desenvolver/, 'trilha preliminar no resultado');
+  assert.match(await n1.locator('.r1-mx-q.on').textContent(), /Desenvolver/, 'quadrante da trilha marcado no mapa');
+  assert.equal(await n1.locator('.r1-mx-p').count(), 1, 'ponto da startup no mapa');
+  await n1.locator('.r1-mx').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: artifactPath('v2-central-n1-resultado.png'), fullPage: false });
   assert.equal(await concluir.isDisabled(), false, 'B1, B3, B5 e enquadramento completos');
   await page.screenshot({ path: artifactPath('v2-central-n1-perguntas.png'), fullPage: false });
   await concluir.click();
