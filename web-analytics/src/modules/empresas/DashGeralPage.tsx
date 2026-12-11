@@ -191,7 +191,7 @@ export default function DashGeralPage({ session, reportCompanyId }: { session: a
           {aba === 'visao' && (
             <>
               <div className="cks cks6">
-                <Kpi rotulo="Empresas no sistema" valor={podeEmpresas ? lista.length : null} sub={`${porStatus.CADASTRADA || 0} aguardando decisão`} cor="#0E3A34" />
+                <Kpi rotulo="Empresas no sistema" valor={podeEmpresas ? lista.length : null} sub={`${porStatus.CADASTRADA || 0} aguardando liberação`} cor="#0E3A34" />
                 <Kpi rotulo="Em triagem" valor={podeEmpresas ? porStatus.EM_TRIAGEM || 0 : null} sub="com protocolo de triagem" cor={STATUS.EM_TRIAGEM.cor} />
                 <Kpi rotulo="Na DISEC" valor={podeEmpresas ? (porStatus.EM_AVALIACAO || 0) + (porStatus.AVALIADA || 0) + (porStatus.CONFIRMADA || 0) : null} sub={`${porStatus.AVALIADA || 0} aguardando confirmação · ${porStatus.CONFIRMADA || 0} publicação`} cor={STATUS.EM_AVALIACAO.cor} />
                 <Kpi rotulo="Publicadas" valor={podeEmpresas ? porStatus.PUBLICADA || 0 : null} sub="decidir acompanhamento" cor={STATUS.PUBLICADA.cor} />
@@ -212,7 +212,7 @@ export default function DashGeralPage({ session, reportCompanyId }: { session: a
                 <div className="card">
                   <div><h2>O que precisa de você</h2><p className="sub">Itens que dependem de uma decisão ou ação da equipe.</p></div>
                   <div className="dx-todo">
-                    <Afazer cor={STATUS.CADASTRADA.cor} titulo="Empresas aguardando a decisão de triagem" valor={podeEmpresas ? porStatus.CADASTRADA || 0 : null} acao="Ver empresas" onClick={() => setAba('empresas')} />
+                    <Afazer cor={STATUS.CADASTRADA.cor} titulo="Empresas aguardando liberação para a triagem" valor={podeEmpresas ? porStatus.CADASTRADA || 0 : null} acao="Ver empresas" onClick={() => setAba('empresas')} />
                     <Afazer cor={STATUS.AVALIADA.cor} titulo="Avaliações DISEC aguardando confirmação" valor={podeEmpresas ? porStatus.AVALIADA || 0 : null} acao="Ver empresas" onClick={() => setAba('empresas')} />
                     <Afazer cor={STATUS.CONFIRMADA.cor} titulo="Resultados aguardando publicação" valor={podeEmpresas ? porStatus.CONFIRMADA || 0 : null} acao="Ver empresas" onClick={() => setAba('empresas')} />
                     <Afazer cor={STATUS.PUBLICADA.cor} titulo="Publicadas: decidir acompanhamento" valor={podeEmpresas ? porStatus.PUBLICADA || 0 : null} acao="Ver empresas" onClick={() => setAba('empresas')} />

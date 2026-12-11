@@ -27,7 +27,7 @@ export function EmpresasPage({ linhas, erro, abrir, agir, pode, remover }: {
     <div className="ev4">
       <KpiStrip itens={[
         { rotulo: 'Todas as empresas', valor: linhas.length, sub: `${o('INTERNO')} internas · ${o('FORMULARIO')} do formulário`, cor: '#14574B' },
-        { rotulo: 'Aguardando decisão', valor: s('CADASTRADA'), sub: 'cadastradas, sem triagem', cor: '#5D6F69' },
+        { rotulo: 'Aguardando liberação', valor: s('CADASTRADA'), sub: 'sem protocolo de triagem', cor: '#5D6F69' },
         { rotulo: 'Em triagem', valor: s('EM_TRIAGEM'), sub: 'com protocolo de triagem', cor: '#0B73A8' },
         { rotulo: 'Na DISEC', valor: s('EM_AVALIACAO') + s('AVALIADA') + s('CONFIRMADA'), sub: 'avaliação, confirmação ou publicação', cor: '#7C3AED' },
         { rotulo: 'Publicadas', valor: s('PUBLICADA'), sub: 'resultado publicado no ranking', cor: '#2F9B83' },

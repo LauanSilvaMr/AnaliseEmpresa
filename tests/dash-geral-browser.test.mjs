@@ -126,7 +126,7 @@ test('Dash Geral: jornada única, liberação com senha, encaminhadas e todas as
   // Ordem interna: nome, etapa (stepper de 7 círculos), protocolo | dados, N1 | DISEC, pendências, resultado, rodapé.
   const ordem = await card('Delta Inovação').locator('.cb').evaluate((c) => [...c.children].map((x) => x.className.split(' ')[0]));
   assert.deepEqual(ordem, ['who', 'stg', 'prot', 'info', 'n1', 'pd', 'mt', 'ft']);
-  assert.match(await card('Delta Inovação').locator('.stg').textContent(), /Cadastrada · aguardando decisão.*Etapa 1 de 7/);
+  assert.match(await card('Delta Inovação').locator('.stg').textContent(), /Cadastrada · aguardando liberação.*Etapa 1 de 7/);
   assert.equal(await card('Delta Inovação').locator('.stp li').count(), 7);
   assert.match(await card('Delta Inovação').locator('.n1').textContent(), /N1 · triagem não iniciada/);
   assert.match(await card('Delta Inovação').locator('.prot').textContent(), /Sem protocolo/);

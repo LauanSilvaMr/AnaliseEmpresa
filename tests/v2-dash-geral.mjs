@@ -130,7 +130,7 @@ try {
   evidence.manualProfile = { origem: (await perfil.locator('.dh .strip').textContent()).startsWith('SISTEMA INTERNO'), n1: await perfil.locator('.gqs .gq li').count(), status: (await perfil.locator('.cur b').textContent()).trim() };
   assert.equal(evidence.manualProfile.origem, true);
   assert.ok(evidence.manualProfile.n1 > 5, 'N1 vem do checklist do servidor');
-  assert.equal(evidence.manualProfile.status, 'Cadastrada · aguardando decisão');
+  assert.equal(evidence.manualProfile.status, 'Cadastrada · aguardando liberação');
   await page.screenshot({ path: artifactPath('v2-dash-geral-perfil.png'), fullPage: true });
 
   // 7. "Liberar para a triagem" pela interface: protocolo real gravado no banco, com justificativa, autor e auditoria.

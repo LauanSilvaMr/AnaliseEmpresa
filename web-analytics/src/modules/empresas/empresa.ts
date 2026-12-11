@@ -59,7 +59,7 @@ export function progressoN1(n1: N1): string {
  */
 export type Status = 'CADASTRADA' | 'EM_TRIAGEM' | 'EM_AVALIACAO' | 'AVALIADA' | 'CONFIRMADA' | 'PUBLICADA' | 'ACOMPANHAMENTO' | 'REPROVADA';
 export const STATUS: Record<Status, { rotulo: string; curto: string; cor: string; ordem: number; passo: number; ajuda: string }> = {
-  CADASTRADA: { rotulo: 'Cadastrada · aguardando decisão', curto: 'Cadastrada', cor: '#60756F', ordem: 0, passo: 0, ajuda: 'Chegou ao sistema e ainda não foi enviada para a triagem.' },
+  CADASTRADA: { rotulo: 'Cadastrada · aguardando liberação', curto: 'Aguardando liberação', cor: '#60756F', ordem: 0, passo: 0, ajuda: 'Sem protocolo de triagem: falta a equipe liberar a empresa para a triagem (Dados e N1).' },
   EM_TRIAGEM: { rotulo: 'Em triagem', curto: 'Em triagem', cor: '#0284C7', ordem: 1, passo: 1, ajuda: 'Enviada para a triagem com protocolo; conferências em andamento.' },
   EM_AVALIACAO: { rotulo: 'Triagem concluída · em avaliação DISEC', curto: 'Avaliação DISEC', cor: '#7C3AED', ordem: 2, passo: 3, ajuda: 'Passou pela triagem; a avaliação DISEC está em andamento.' },
   AVALIADA: { rotulo: 'DISEC avaliada · aguardando confirmação', curto: 'Aguardando confirmação', cor: '#B45309', ordem: 3, passo: 4, ajuda: 'Avaliação DISEC concluída; falta a confirmação (aprovação independente).' },
@@ -140,12 +140,16 @@ export interface Pendencia { rotulo: string; bloqueia?: boolean }
  */
 export function pendenciasEmpresa(e: Empresa, n1 = n1Empresa(e), leCadastro = true): Pendencia[] {
   const out: Pendencia[] = [];
+  // Sem protocolo de triagem a empresa aguarda liberação: Dados, N1 e DISEC ainda não começaram, então
+  // nada dessas etapas aparece como pendente. Só conta o que falta para a própria liberação (cadastro).
+  const aguardandoLiberacao = statusEmpresa(e) === 'CADASTRADA';
   if (leCadastro) {
     if (!e.documentType) out.push({ rotulo: 'Cadastro legal (CNPJ ou CPF) não informado', bloqueia: true });
     else if (e.documentType !== 'CNPJ') out.push({ rotulo: 'Empresa sem CNPJ: confirmar o documento' });
     if (e.documentType && !e.contactEmail) out.push({ rotulo: 'E-mail de contato não informado' });
     if (e.documentType && !e.contactPhone) out.push({ rotulo: 'Telefone de contato não informado' });
   }
+  if (aguardandoLiberacao) return out;
   if (!['CONCLUIDA', 'OK', 'SEM_DADOS'].includes(n1.status) && n1.pendingCount) out.push({ rotulo: `${n1.pendingCount} conferência(s) da N1 pendente(s)`, bloqueia: n1.status === 'IMPEDIMENTO' });
   const p = pendencias(e);
   if (p.docs) out.push({ rotulo: `${p.docs} documento(s) pendente(s)` });

@@ -161,7 +161,7 @@ export function EmpresaDetalhe({ l, ops, podeAnalise, podeCaptacao, pode, agir, 
       </div>
 
       <div className="tri">
-        <Quadro id="ev4-q-conf" titulo="Análise das conferências" sub={concluida ? 'Estado atual das conferências da N1 (a triagem já foi concluída na Central).' : 'Quanto da triagem inicial (N1) já foi conferido.'} cor="#14574B">
+        <Quadro id="ev4-q-conf" titulo="Análise das conferências" sub={concluida ? 'Estado atual das conferências da N1 (a triagem já foi concluída na Central).' : status === 'CADASTRADA' ? 'Prévia: a N1 só começa depois da liberação para a triagem.' : 'Quanto da triagem inicial (N1) já foi conferido.'} cor="#14574B">
           {!podeAnalise ? <p className="sub">Disponível para quem pode ler a análise da empresa.</p> : !tot ? <p className="sub">{analise ? 'Checklist indisponível.' : e.analysisId ? 'Carregando o checklist…' : 'Empresa sem análise aberta.'}</p> : <>
             <div className="an">
               <span className="donut" role="img" aria-label={`${pc}% das conferências`} style={css({ '--p': pc, '--rc': corN(pc) })}><b>{pc}%</b><small>{okN} de {tot}</small></span>
@@ -173,7 +173,7 @@ export function EmpresaDetalhe({ l, ops, podeAnalise, podeCaptacao, pode, agir, 
         <Quadro id="ev4-q-pend" titulo={`Pendências (${pend.length})`} sub="O que falta para a empresa andar." cor={pendC}>
           {pend.length ? <>
             <div className="pdq"><b>{pend.length}</b><span>{plural(pend.length, 'pendência registrada', 'pendências registradas')}</span></div>
-            <ul className="nx">{pend.map((x) => <li key={x.rotulo} className={x.bloqueia ? 'bl' : ''}>{x.rotulo}{x.bloqueia ? ' (bloqueante)' : ''}</li>)}{!concluida && n1.nextActions.slice(0, 4).map((t) => <li key={t}>{t}</li>)}</ul>
+            <ul className="nx">{pend.map((x) => <li key={x.rotulo} className={x.bloqueia ? 'bl' : ''}>{x.rotulo}{x.bloqueia ? ' (bloqueante)' : ''}</li>)}{!concluida && status !== 'CADASTRADA' && n1.nextActions.slice(0, 4).map((t) => <li key={t}>{t}</li>)}</ul>
           </> : <div className="okbox">✓ Sem pendências em aberto</div>}
         </Quadro>
         <Quadro id="ev4-q-res" titulo="Resultado e protocolos" sub="Resultado DISEC e passagens de etapa." cor="#0E3A34">

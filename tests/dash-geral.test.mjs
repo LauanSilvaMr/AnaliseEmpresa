@@ -52,6 +52,14 @@ test('empresa: duas origens, fluxo por protocolos, pendências e próxima passag
   assert.equal(e.proximaPassagem(base).etapa, 'TRIAGEM');
   assert.equal(e.proximaPassagem(base).rotulo, 'Ir para a triagem');
   assert.equal(e.statusEmpresa({ ...base, stageEntries: [tri] }), 'EM_TRIAGEM');
+  // Sem protocolo de triagem: "Aguardando liberação", sem pendências de N1 ou operacionais.
+  assert.equal(e.STATUS.CADASTRADA.curto, 'Aguardando liberação');
+  assert.match(e.STATUS.CADASTRADA.rotulo, /aguardando liberação/);
+  const n1Pendente = { status: 'PENDENTE', pendingCount: 3, checks: [], nextActions: [] };
+  const operacional = { ...base, pendingItems: [{ type: 'DOCUMENT', label: '2 documentos' }, { type: 'TASK', label: 'Tarefa' }] };
+  assert.deepEqual(e.pendenciasEmpresa(operacional, n1Pendente).map((p) => p.rotulo), [], 'antes da liberação nada da N1/DISEC é pendência');
+  assert.deepEqual(e.pendenciasEmpresa({ ...base, documentType: null }, n1Pendente).map((p) => p.rotulo), ['Cadastro legal (CNPJ ou CPF) não informado'], 'o cadastro conta: é requisito da liberação');
+  assert.ok(e.pendenciasEmpresa({ ...operacional, stageEntries: [tri] }, n1Pendente).some((p) => /N1 pendente/.test(p.rotulo)), 'liberada, a N1 volta a contar');
   assert.equal(e.proximaPassagem({ ...base, stageEntries: [tri] }), null, 'em triagem, sem nota, não há passagem');
   // Jornada em 7 etapas: triagem concluída → avaliação DISEC → confirmação → publicação → acompanhamento.
   const naDisec = { ...base, currentAnalysisState: 'EM_AUDITORIA', stageEntries: [tri] };
@@ -86,7 +94,7 @@ test('empresa: duas origens, fluxo por protocolos, pendências e próxima passag
   assert.equal(e.n1Empresa(sem).status, 'SEM_DADOS');
   assert.deepEqual(e.pendenciasEmpresa(sem), [{ rotulo: 'Cadastro legal (CNPJ ou CPF) não informado', bloqueia: true }]);
   assert.deepEqual(e.pendenciasEmpresa(sem, undefined, false), [], 'sem acesso ao cadastro não inventa pendência');
-  const pend = e.pendenciasEmpresa({ ...base, documentType: 'CPF', contactPhone: null, triageSummary: { status: 'PENDENCIAS', completion: 60, pendingCount: 3 }, pendingItems: [{ type: 'DOCUMENT', label: '2 solicitação(ões)' }] }).map((p) => p.rotulo);
+  const pend = e.pendenciasEmpresa({ ...base, stageEntries: [tri], documentType: 'CPF', contactPhone: null, triageSummary: { status: 'PENDENCIAS', completion: 60, pendingCount: 3 }, pendingItems: [{ type: 'DOCUMENT', label: '2 solicitação(ões)' }] }).map((p) => p.rotulo);
   assert.deepEqual(pend, ['Empresa sem CNPJ: confirmar o documento', 'Telefone de contato não informado', '3 conferência(s) da N1 pendente(s)', '2 documento(s) pendente(s)']);
   assert.equal(e.n1Empresa({ ...base, currentAnalysisState: 'EM_AUDITORIA' }).status, 'CONCLUIDA');
   assert.equal(e.progressoN1(e.n1Empresa({ ...base, triageSummary: { status: 'PENDENCIAS', completion: 60, pendingCount: 3 } })), '60% · 3 pendência(s)');
