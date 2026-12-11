@@ -73,7 +73,7 @@ export function Leads({ c }: { c: ContextoDiag }) {
           <span className="mut" style={{ fontWeight: 600, marginRight: 4 }}>Trilha após N1</span>
           {['', ...TRILHAS, 'sem'].map((t) => (
             <button type="button" key={t || 'todas'} className="chipb" data-tr={TRILHAS.includes(t as never) ? '1' : '0'} style={chipTr(t)} aria-pressed={trilha === t} onClick={() => setTrilha(t)}>
-              {t === '' ? 'Todas' : t === 'sem' ? 'Aguardando N1' : t} <b>{todos.filter((l) => t === '' || (t === 'sem' ? l.concluido && !l.trilha : l.trilha === t)).length}</b>
+              {t === '' ? 'Todas' : t === 'sem' ? 'Sem trilha DISEC' : t} <b>{todos.filter((l) => t === '' || (t === 'sem' ? l.concluido && !l.trilha : l.trilha === t)).length}</b>
             </button>
           ))}
         </div>
@@ -111,7 +111,7 @@ export function Leads({ c }: { c: ContextoDiag }) {
                   <div style={{ minWidth: 0, flex: 1 }}><b className="lc2-n">{l.nome}</b><span className="lc2-s">{[l.d.setor || l.perfil.setor || 'Setor não informado', l.perfil.tipo, l.perfil.porte].filter(Boolean).join(' · ')}</span></div>
                   <div className="lc2-pct">{l.concluido && l.p ? <><b>{l.p.percentual}%</b><span>diagnóstico</span></> : <span>sem resultado</span>}</div>
                 </div>
-                <div className="lc2-tags"><MaturidadePill nivel={l.nivel} />{!l.concluido ? <span className="trl" style={{ background: '#8593A6' }}>Em preenchimento</span> : !l.trilha && l.concluido && l.perfil.percentual != null ? <TrilhaProvavel percentual={l.perfil.percentual} /> : <TrPill t={l.trilha} />}{l.av.F.F1.vertical && <VTag v={l.av.F.F1.vertical} />}<SistemaChip s={l.sistema} /></div>
+                <div className="lc2-tags"><MaturidadePill nivel={l.nivel} />{!l.concluido ? <span className="trl" style={{ background: '#8593A6' }}>Em preenchimento</span> : !l.trilha && l.concluido && (l.provavel || l.perfil.percentual != null) ? <TrilhaProvavel percentual={l.perfil.percentual} trilha={l.provavel} /> : <TrPill t={l.trilha} />}{l.av.F.F1.vertical && <VTag v={l.av.F.F1.vertical} />}<SistemaChip s={l.sistema} /></div>
                 <div className="lc2-ct">
                   <span className={l.perfil.email ? '' : 'mut'}>✉ {l.perfil.email || (l.p ? 'e-mail não informado' : 'contato restrito')}</span>
                   <span className={l.perfil.telefone ? '' : 'mut'}>☎ {l.perfil.telefone ? telefone(l.perfil.telefone) : l.p ? 'telefone não informado' : 'contato restrito'}</span>
@@ -171,7 +171,7 @@ export function Empresas({ c }: { c: ContextoDiag }) {
                   <div className="c-v">{p ? <VTag v={p.suggested_vertical} /> : <span className="mut">—</span>}</div>
                   <div className="c-d"><b>{p ? `${p.percentual}%` : '—'}</b><MaturidadePill nivel={l.nivel} /><div className="mbar"><i style={{ width: `${p?.percentual ?? 0}%` }} /></div></div>
                   <div className="c-n"><b className="nbig">{p ? p.lead_score : '—'}</b><div className="mp2">{FATORES.map((f) => <span key={f.k}><i style={{ color: f.c }}>{f.s}</i> <b>{b ? b[f.k] : '—'}</b></span>)}</div></div>
-                  <div>{l.trilha ? <TrPill t={l.trilha} /> : <span className="mut">Aguardando N1</span>}</div>
+                  <div>{l.trilha ? <TrPill t={l.trilha} /> : l.provavel ? <TrilhaProvavel percentual={null} trilha={l.provavel} /> : <span className="mut">Aguardando N1</span>}</div>
                   <div className="c-u"><b>{ha(l.d.atualizado_em)}</b><span>{dataHora(l.d.atualizado_em)}</span></div>
                   <div className="c-a"><button type="button" className="btn-lead" onClick={() => c.abrirLead(l.d)}>Abrir cadastro</button></div>
                 </div>

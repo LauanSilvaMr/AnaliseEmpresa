@@ -21,19 +21,28 @@ test('formulário define maturidade antes do encaminhamento; trilha aguarda N1',
   assert.equal(form.projected_track, null);
   assert.equal(form.n1_alignment, null);
 });
-test('trilha combina maturidade do formulário com alinhamento N1 e corte inclusivo de 60', () => {
+test('trilha provável combina maturidade do formulário com alinhamento N1 (corte 60); a oficial não', () => {
   for (const [percentual, n1_alignment, trilha] of [[60,60,'CONVERTER'],[59,60,'DESENVOLVER'],[60,59,'CONECTAR'],[59,59,'NUTRIR'],[47,100,'DESENVOLVER'],[100,0,'CONECTAR']]) {
     for (const requested_contact of [false,true]) {
       const scored=scoreChildLead({stage:5,percentual,n1_alignment,n1_completed_at:'2026-12-10T12:00:00Z',requested_contact,active_seconds:requested_contact?240:0});
-      assert.equal(scored.projected_track,trilha);
+      assert.equal(scored.probable_track,trilha);
+      assert.equal(scored.projected_track,null,'formulário + N1 nunca vira trilha oficial');
       assert.equal(scored.n1_alignment,n1_alignment);
     }
   }
 });
 test('notas ausentes, inválidas ou N1 ainda não concluída não recebem trilha', () => {
   for (const input of [{stage:4},{percentual:null},{percentual:NaN},{percentual:-1},{n1_alignment:NaN},{n1_alignment:-1},{n1_alignment:101},{n1_alignment:null},{n1_completed_at:null},{n1_completed_at:'inválido'}]) {
-    assert.equal(scoreChildLead({stage:5,percentual:80,n1_alignment:70,n1_completed_at:'2026-12-10T12:00:00Z',...input}).projected_track,null);
+    assert.equal(scoreChildLead({stage:5,percentual:80,n1_alignment:70,n1_completed_at:'2026-12-10T12:00:00Z',...input}).probable_track,null);
   }
+});
+test('trilha oficial vem só da rota DISEC publicada, independente do formulário', () => {
+  for (const [official_track, esperado] of [['converter','CONVERTER'],['NUTRIR','NUTRIR'],['Conectar','CONECTAR'],[null,null],['','' || null],['inventada',null]]) {
+    const scored=scoreChildLead({stage:5,percentual:10,n1_alignment:10,n1_completed_at:'2026-12-10T12:00:00Z',official_track});
+    assert.equal(scored.projected_track,esperado);
+    assert.equal(scored.probable_track,'NUTRIR');
+  }
+  assert.equal(scoreChildLead({stage:2,percentual:null,official_track:'desenvolver'}).projected_track,'DESENVOLVER');
 });
 
 const uiBuild = await build({ entryPoints: ['web-analytics/src/modules/diagnosis/painel/dadosCaptacao.ts'], bundle: true, write: false, format: 'esm', platform: 'node' });

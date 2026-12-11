@@ -1023,17 +1023,23 @@ export function createApp({
           // A leitura respeita a RLS de cada análise. Sem empresa encaminhada/N1 concluída, permanece pendente.
           const companyIds = [...new Set(dRes.rows[0].items.map(row => row.company_id).filter(Boolean))];
           const n1Rows = companyIds.length ? (await c.query(`
-            SELECT s.id AS company_id, f.data->'n1' AS n1
+            SELECT s.id AS company_id, f.data->'n1' AS n1, official.snapshot->>'route' AS route
               FROM adtis.startup s
-              JOIN LATERAL (
+              LEFT JOIN LATERAL (
                 SELECT id FROM adtis.analysis
                  WHERE startup_id=s.id AND state NOT IN ('SUBSTITUIDA','REPROVADA_TRIAGEM')
                  ORDER BY created_at DESC, id DESC LIMIT 1
               ) a ON true
-              JOIN adtis.analysis_flow f ON f.analysis_id=a.id
+              LEFT JOIN adtis.analysis_flow f ON f.analysis_id=a.id
+              LEFT JOIN LATERAL (
+                SELECT snapshot FROM workflow.result_release
+                 WHERE startup_id=s.id ORDER BY published_at DESC, id DESC LIMIT 1
+              ) official ON true
              WHERE s.id=ANY($1::uuid[]) AND s.archived_at IS NULL AND s.deleted_at IS NULL
           `, [companyIds])).rows : [];
           const n1ByCompany = new Map(n1Rows.map(row => [row.company_id, row.n1]));
+          // Trilha oficial = rota do resultado DISEC publicado; sem publicação, o lead só tem trilha provável.
+          const trackByCompany = new Map(n1Rows.map(row => [row.company_id, row.route]));
           const leads = dRes.rows[0].items
               .map((row) => {
                 const s1 = row.stages?.['1']?.dados || {};
@@ -1051,6 +1057,7 @@ export function createApp({
                   percentual: row.resultado?.percentual,
                   n1_alignment: n1ByCompany.get(row.company_id)?.preliminar?.alinhamento,
                   n1_completed_at: n1ByCompany.get(row.company_id)?.em,
+                  official_track: trackByCompany.get(row.company_id) ?? null,
                   requested_contact: Boolean(row.interested),
                   contact_channel: row.contact_channel || null,
                   updated_at: row.updated_at,

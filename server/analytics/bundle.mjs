@@ -3807,6 +3807,7 @@ function classify(maturity, alignment, thresholds = defaultMethod.thresholds) {
 }
 
 // server/analytics/evaluationInnovationService.ts
+var DISEC_TRACKS = ["CONVERTER", "DESENVOLVER", "CONECTAR", "NUTRIR"];
 var DISEC_VERTICALS = [
   {
     code: "V1",
@@ -3851,12 +3852,15 @@ function clamp(value, min, max) {
 }
 function inferDisecVertical(text) {
   const normalized = String(text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (/outro segmento da saude/.test(normalized)) return "VERIFICAR";
   if (/\b(ifa|farmac|principio ativo|sintese|biofarma|medicament)/.test(normalized)) return "V1";
   if (/\b(diagnost|reativ|kit|ivd|sorologia|pcr|ensaio|exame)/.test(normalized)) return "V2";
   if (/\b(hospital|equipamento|dispositivo|protese|ortese|medico|clinica)/.test(normalized)) return "V3";
   if (/\b(social|comunidade|territorio|ongs?|osc|atencao primaria|educa)/.test(normalized)) return "V5";
   if (/\b(car-t|genom|terapia avancada|nanotec|fronteira|biotecnologia|pesquisa|deep tech)/.test(normalized)) return "V6";
-  return "V4";
+  if (/\b(telessaude|telemedicina|inteligencia artificial|prontuario|plataforma|aplicativo|healthtech|software|digital|interoperabilidade|monitoramento remoto|ciencia de dados)/.test(normalized)) return "V4";
+  if (/\b(saude|health|medic|hospital|clinic|farma|odonto|vacina|oncolog|terapia|cuidado|paciente|enfermag)/.test(normalized)) return "VERIFICAR";
+  return "OUT";
 }
 function trackFromPillars(maturity, alignment, thresholds = defaultMethod.thresholds) {
   return classify(maturity, alignment, thresholds).toUpperCase();
@@ -3877,10 +3881,12 @@ function scoreChildLead(raw) {
   const validPercentual = typeof raw.percentual === "number" && Number.isFinite(raw.percentual) && raw.percentual >= 0 && raw.percentual <= 100;
   const n1CompletedAt = raw.n1_completed_at && Number.isFinite(Date.parse(raw.n1_completed_at)) ? raw.n1_completed_at : null;
   const n1Alignment = n1CompletedAt && typeof raw.n1_alignment === "number" && Number.isFinite(raw.n1_alignment) && raw.n1_alignment >= 0 && raw.n1_alignment <= 100 ? raw.n1_alignment : null;
-  const projectedTrack = stage === 5 && validPercentual && n1Alignment !== null ? trackFromPillars(percentual, n1Alignment) : null;
+  const probableTrack = stage === 5 && validPercentual && n1Alignment !== null ? trackFromPillars(percentual, n1Alignment) : null;
+  const official = String(raw.official_track ?? "").toUpperCase();
+  const projectedTrack = DISEC_TRACKS.includes(official) ? official : null;
   let recommendedNextStep = "Acompanhar conclus\xE3o do diagn\xF3stico antes de iniciar triagem.";
   if (priority === "ALTA") {
-    recommendedNextStep = "Converter em startup na Central de An\xE1lise, validar CNPJ/CPF e agendar banca DISEC.";
+    recommendedNextStep = "Converter em startup e enviar para a triagem (Dados e N1).";
   } else if (stage === 5) {
     recommendedNextStep = "Revisar respostas e iniciar contato institucional para qualifica\xE7\xE3o DISEC.";
   } else if (hasContactInfo) {
@@ -3906,6 +3912,7 @@ function scoreChildLead(raw) {
     priority,
     suggested_vertical: suggestedVertical,
     projected_track: projectedTrack,
+    probable_track: probableTrack,
     n1_alignment: n1Alignment,
     n1_completed_at: n1Alignment !== null ? n1CompletedAt : null,
     recommended_next_step: recommendedNextStep

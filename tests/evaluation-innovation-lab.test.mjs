@@ -78,6 +78,24 @@ test("scoreChildLead pontua leads, infere vertical DISEC V1..V6 e não projeta t
   assert.equal(media.priority, "MEDIA");
   assert.equal(media.suggested_vertical, "V5");
   assert.equal(media.projected_track, null);
+  assert.match(alta.recommended_next_step, /triagem \(Dados e N1\)/);
+  assert.doesNotMatch(alta.recommended_next_step, /banca/);
+});
+
+test("vertical desconhecida vira OUT e saúde sem vertical clara vira VERIFICAR, nunca V4 por omissão", () => {
+  const v = (setor, organizacao = "") => scoreChildLead({ setor, organizacao, stage: 1 }).suggested_vertical;
+  assert.equal(v("Tecnologia"), "OUT");
+  assert.equal(v("Agrotecnologia (agtech)", "Campo Forte"), "OUT");
+  assert.equal(v("Energia e tecnologias limpas"), "OUT");
+  assert.equal(v(""), "OUT");
+  assert.equal(v("Outro segmento da saúde"), "VERIFICAR");
+  assert.equal(v("Saúde da pessoa idosa e longevidade"), "VERIFICAR");
+  assert.equal(v("Vacinas e imunobiológicos"), "VERIFICAR");
+  for (const s of ["Telessaúde e telemedicina", "Inteligência artificial em saúde", "Prontuário eletrônico e gestão em saúde", "Plataformas e aplicativos de saúde", "Healthtech e inovação em saúde"]) {
+    assert.equal(v(s), "V4", s);
+  }
+  assert.equal(v("Dispositivos e equipamentos médicos"), "V3");
+  assert.equal(v("Diagnóstico laboratorial e kits (IVD)"), "V2");
 });
 
 test("Simulador DISEC Meta 4: escala 1–5 normalizada, trilha pelo quadrante, gap, parecer e plano 30/60/90", async () => {

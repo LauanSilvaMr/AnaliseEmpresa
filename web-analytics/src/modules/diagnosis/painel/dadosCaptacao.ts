@@ -23,9 +23,9 @@ export const TR_REGRA: Record<Trilha, string> = {
 export const TR_MSG: Record<Trilha, string> = { Converter: 'Negociação direta', Desenvolver: 'Mentoria e pitch', Conectar: 'Parceria ou fornecedor', Nutrir: 'Contato leve no MVP' };
 
 export const VERT_S: Record<string, string> = {
-  V1: 'V1 · IFA', V2: 'V2 · Reativos IVD', V3: 'V3 · Médico-hospitalar', V4: 'V4 · Digital em saúde', V5: 'V5 · Inovação social', V6: 'V6 · Ciência de fronteira', adj: 'Adjacente', fora: 'Fora',
+  V1: 'V1 · IFA', V2: 'V2 · Reativos IVD', V3: 'V3 · Médico-hospitalar', V4: 'V4 · Digital em saúde', V5: 'V5 · Inovação social', V6: 'V6 · Ciência de fronteira', adj: 'Adjacente', fora: 'Fora', OUT: 'Fora das verticais', VERIFICAR: 'Verificar vertical',
 };
-export const VERT_C: Record<string, string> = { V1: '#0E7490', V2: '#047857', V3: '#0369A1', V4: '#6D28D9', V5: '#BE185D', V6: '#B45309', adj: '#475569', fora: '#7B8AA0' };
+export const VERT_C: Record<string, string> = { V1: '#0E7490', V2: '#047857', V3: '#0369A1', V4: '#6D28D9', V5: '#BE185D', V6: '#B45309', adj: '#475569', fora: '#7B8AA0', OUT: '#7B8AA0', VERIFICAR: '#B45309' };
 
 /** Situação no "sistema": empresa criada (convertida), pronta (em análise) ou ainda fora. */
 export type Sistema = 'in' | 'rdy' | 'out';
@@ -34,7 +34,10 @@ export interface Linha {
   d: DiagnosticoResumo;
   p: LeadPontuado | undefined;
   estado: string | null;
+  /** Trilha oficial: só do resultado DISEC publicado. */
   trilha: Trilha | null;
+  /** Trilha provável (preliminar): Maturidade do formulário + Alinhamento N1. */
+  provavel: Trilha | null;
   nivel: NivelMaturidade | null;
   concluido: boolean;
   nome: string;
@@ -58,7 +61,7 @@ export function montarLinhas(diags: DiagnosticoResumo[], pontuados: Map<string, 
       vertical: p?.suggested_vertical ?? null, convertida: estado === 'CONVERTED',
     };
     const nivel = concluido ? nivelMaturidade(perfil.percentual) ?? (NIVEIS_MATURIDADE.includes(d.nivel as NivelMaturidade) ? d.nivel as NivelMaturidade : null) : null;
-    return { d, p, estado, nome, concluido, perfil, nivel, trilha: p?.projected_track ? TRILHA_DE[p.projected_track] ?? null : null };
+    return { d, p, estado, nome, concluido, perfil, nivel, trilha: p?.projected_track ? TRILHA_DE[p.projected_track] ?? null : null, provavel: p?.probable_track ? TRILHA_DE[p.probable_track] ?? null : null };
   });
   const perfis = base.map((b) => b.perfil);
   return base.map((b) => {

@@ -118,8 +118,10 @@ export interface LeadPontuado {
   lead_score: number;
   priority: string;
   suggested_vertical: string;
-  /** Maturidade do formulário + alinhamento da N1 concluída; nulo antes da N1. */
+  /** Trilha oficial: rota do resultado DISEC publicado; nula antes da publicação. */
   projected_track: string | null;
+  /** Trilha provável: Maturidade do formulário + Alinhamento da N1 concluída; nula antes da N1. */
+  probable_track?: string | null;
   n1_alignment?: number | null;
   n1_completed_at?: string | null;
   recommended_next_step: string;

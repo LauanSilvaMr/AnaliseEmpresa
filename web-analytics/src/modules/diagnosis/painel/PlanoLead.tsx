@@ -23,7 +23,15 @@ export function respostasDoDetalhe(det: any): RespostaDiagnostico[] {
 }
 
 /** Etiqueta da trilha provável (estimada só pela Maturidade do formulário). */
-export function TrilhaProvavel({ percentual }: { percentual: number | null | undefined }): ReactElement | null {
+export function TrilhaProvavel({ percentual, trilha }: { percentual: number | null | undefined; trilha?: Trilha | null }): ReactElement | null {
+  if (trilha) {
+    return (
+      <span className="trl" style={{ background: '#fff', color: TR_C[trilha], border: `1px dashed ${TR_C[trilha]}` }}
+        title="Trilha provável: Maturidade do formulário + Alinhamento da N1. A trilha oficial vem só das notas da avaliação DISEC.">
+        Provável: {trilha}
+      </span>
+    );
+  }
   const par = trilhaProvavel(percentual ?? null);
   if (!par) return null;
   return (

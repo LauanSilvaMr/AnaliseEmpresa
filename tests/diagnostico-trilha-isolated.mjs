@@ -70,18 +70,32 @@ try {
   const depois=await workbench();
   for (const f of fixture) {
     const lead=depois.leads.find(l=>l.person_id===f.pessoa);
-    assert.equal(lead.projected_track,f.trilha);
+    assert.equal(lead.probable_track,f.trilha);
+    assert.equal(lead.projected_track,null,'formulário + N1 é só trilha provável');
     assert.equal(lead.n1_alignment,f.alinhamento);
     assert.equal(lead.percentual,f.nota);
   }
-  console.log('PASS trilhas usam maturidade original do formulário + alinhamento registrado na N1');
+  console.log('PASS trilha provável usa maturidade do formulário + alinhamento da N1, sem virar oficial');
   await page.reload();
   await hub.locator('#dg-tab-leads').click({timeout:45000}).catch(async e=>{ console.log('BROWSER_DIAGNOSTIC',JSON.stringify({errors,body:await page.locator('body').innerText()})); throw e; });
   for (const f of fixture) {
     const card=hub.locator('.lcard2').filter({hasText:f.nome});
-    await card.getByText(f.trilha[0]+f.trilha.slice(1).toLowerCase(),{exact:true}).waitFor();
+    await card.getByText('Provável: '+f.trilha[0]+f.trilha.slice(1).toLowerCase(),{exact:true}).waitFor();
     assert.match(await card.innerText(),new RegExp(f.nivel));
   }
+  console.log('PASS navegador exibe as quatro trilhas prováveis após N1 sem perder o nível do formulário');
+
+  // Trilha oficial: só a rota do resultado DISEC publicado, mesmo que difira da provável.
+  const [oficial]=fixture, rotaOficial=oficial.trilha==='NUTRIR'?'converter':'nutrir';
+  await ctx.root.query("INSERT INTO workflow.result_release(startup_id,startup_reference,evaluation_reference,snapshot,published_by) VALUES($1,$1,$2,$3,'lsnADMIN')",[oficial.empresa,randomUUID(),{route:rotaOficial,score:50,pillars:{maturity:3,alignment:3,readiness:3},methodVersion:1,completedAt:new Date().toISOString()}]);
+  const publicado=(await workbench()).leads.find(l=>l.person_id===oficial.pessoa);
+  assert.equal(publicado.projected_track,rotaOficial.toUpperCase());
+  assert.equal(publicado.probable_track,oficial.trilha);
+  await page.reload();
+  await hub.locator('#dg-tab-leads').click({timeout:45000});
+  const cardOficial=hub.locator('.lcard2').filter({hasText:oficial.nome});
+  await cardOficial.getByText(rotaOficial[0].toUpperCase()+rotaOficial.slice(1),{exact:true}).waitFor();
+  assert.doesNotMatch(await cardOficial.innerText(),/Provável:/);
   assert.deepEqual(errors,[]);
-  console.log('PASS navegador exibe as quatro trilhas após N1 sem perder o nível do formulário');
+  console.log('PASS trilha oficial vem só do resultado DISEC publicado');
 } finally { await browser?.close(); await ctx.close(); }

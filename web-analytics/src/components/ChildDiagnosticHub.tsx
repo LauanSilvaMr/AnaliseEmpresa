@@ -1852,7 +1852,7 @@ export function ChildDiagnosticHub({ timezone, session }: ChildDiagnosticHubProp
                           </span>
                         </td>
                         <td className="py-2 pr-2 font-mono">
-                          {lead.suggested_vertical} · {lead.projected_track ?? 'trilha após a N1'}
+                          {lead.suggested_vertical} · {lead.projected_track ?? (lead.probable_track ? `provável ${lead.probable_track}` : 'trilha após a N1')}
                         </td>
                         <td className="py-2 pr-2 text-[#4A6560]">{lead.recommended_next_step}</td>
                         <td className="py-2">
