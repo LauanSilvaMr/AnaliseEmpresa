@@ -4,7 +4,7 @@
  * Calculado das respostas gravadas, com o catálogo compartilhado (shared/diagnostico-plano.mjs).
  */
 import type { CSSProperties, ReactElement } from 'react';
-import { FORM_VERSAO_PLANO, planoDeAcao, trilhaProvavel, type RespostaDiagnostico, type NivelMaturidade } from '../../../../../shared/diagnostico-plano.mjs';
+import { versaoComPlano, planoDeAcao, trilhaProvavel, type RespostaDiagnostico, type NivelMaturidade } from '../../../../../shared/diagnostico-plano.mjs';
 import { TR_C, type Trilha } from './dadosCaptacao';
 
 const COR_NIVEL: Record<NivelMaturidade, string> = { Inicial: '#64748B', 'Em desenvolvimento': '#B45309', Estruturada: '#047857', Avançada: '#0369A1' };
@@ -48,7 +48,7 @@ export function TrilhaProvavel({ percentual, trilha }: { percentual: number | nu
 export function PlanoLead({ det, trilha, alinhamento }: { det: any; trilha?: Trilha | null; alinhamento?: number | null }): ReactElement | null {
   const res = det?.resultado;
   if (!res) return null;
-  if (det?.form_versao !== FORM_VERSAO_PLANO) {
+  if (!versaoComPlano(det?.form_versao)) {
     return <p className="sub" style={{ margin: 0 }}>Este diagnóstico usou um questionário personalizado: o plano de ação automático vale só para o formulário padrão.</p>;
   }
   const p = planoDeAcao(respostasDoDetalhe(det));

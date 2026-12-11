@@ -311,6 +311,17 @@ try {
   })).json;
   assert.equal(notConverted.metricas.oportunidades, 0);
   assert.equal(notConverted.metricas.sessoes, 0);
+  // 102: o filtro padrão de oportunidade (version='scored') casa as duas versões pontuadas.
+  const match = async (formVersion, version) => (await ctx.root.query(
+    "SELECT captacao.child_match_diagnostic(jsonb_populate_record(d, jsonb_build_object('form_version',$1::text)), jsonb_build_object('version',$2::text), now()-interval '30 days', now()+interval '1 day') ok FROM captacao.child_diagnostic d LIMIT 1",
+    [formVersion, version],
+  )).rows[0].ok;
+  assert.equal(await match("2026.11.1", "scored"), true);
+  assert.equal(await match("2026.11.2", "scored"), true);
+  assert.equal(await match("2026.11.c0123456789ab", "scored"), false);
+  assert.equal(await match("2026.11.2", "2026.11.1"), false);
+  assert.equal(await match("2026.11.2", "2026.11.2"), true);
+  console.log("PASS filtro de oportunidade casa 2026.11.1 e 2026.11.2");
 
   assert.equal(relation.history.filter(record => record.channel === "EMAIL").length, 1);
   assert.equal((await ctx.root.query(

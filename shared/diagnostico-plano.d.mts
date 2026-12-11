@@ -1,4 +1,6 @@
+export declare const FORM_VERSOES_PONTUADAS: readonly string[];
 export declare const FORM_VERSAO_PLANO: string;
+export declare function versaoComPlano(versao: unknown): boolean;
 export declare const DIMENSOES_DIAGNOSTICO: readonly string[];
 export declare const QUANDO: readonly string[];
 export type PrioridadeArea = 'Alta' | 'Média' | 'Baixa';

@@ -100,5 +100,6 @@ export const migrationNames = [
   "099_login_sem_mfa",
   "100_superadmin_mfa_only",
   "101_superadmin_broadcast",
+  "102_child_form_2026_11_2",
 ];
 export const latestMigration = migrationNames.length;

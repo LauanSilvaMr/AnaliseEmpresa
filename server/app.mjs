@@ -71,7 +71,7 @@ import { validateCriteria } from "../shared/criteria.mjs";
 import { createServer } from "node:http";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { gzipSync } from "node:zlib";
-import { childPayload, childUuid } from "./child-payload.mjs";
+import { childPayload, childScoredFormVersions, childUuid, matchesScoredQuestions } from "./child-payload.mjs";
 import {
   pool,
   transaction,
@@ -627,9 +627,10 @@ export function createApp({
         const phoneCheck = typeof rawPhone === "string" && /^[0-9+() .-]+$/.test(rawPhone) ? checkPhoneBR(rawPhone) : { ok: false };
         insist(phoneCheck.ok, 422, "INVALID_CHILD_PHONE", phoneCheck.message || "Informe um telefone ou WhatsApp com DDD.");
         const activeQuestions = await analytics.childQuestions.listQuestions({ includeInactive: false });
+        // Versão pontuada (2026.11.1 ou 2026.11.2) com as perguntas ativas iguais às do catálogo pontuado.
         const isDefaultForm =
-          body.form_versao === "2026.11.1" &&
-          activeQuestions.length === 16;
+          childScoredFormVersions.includes(body.form_versao) &&
+          matchesScoredQuestions(activeQuestions);
 
         let normalizedDiag;
         let normalizedCatalog = null;

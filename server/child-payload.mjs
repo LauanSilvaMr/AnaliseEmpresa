@@ -1,13 +1,23 @@
 import { isDeepStrictEqual } from "node:util";
 import { insist } from "./domain.mjs";
+import { FORM_VERSOES_PONTUADAS } from "../shared/diagnostico-plano.mjs";
 
 export const childUuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 export const childVersion = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,39}$/;
 const uuid = (value) => typeof value === "string" && childUuid.test(value);
 const version = (value) => typeof value === "string" && childVersion.test(value);
 
-export const childScoredFormVersion = "2026.11.1";
-const formVersion = childScoredFormVersion;
+/** Versões pontuadas aceitas: as 16 perguntas pontuadas são as mesmas; 2026.11.2 acrescenta a 17ª
+ * (índice 16, tipo "vt"), a vertical DISEC declarada, que não pontua (integrations/adtis-child/catalogo-*.json). */
+export const childScoredFormVersions = FORM_VERSOES_PONTUADAS;
+export const childScoredFormVersion = childScoredFormVersions[0];
+/** Filtro da analítica que casa qualquer versão pontuada (db/102_child_form_2026_11_2.sql). */
+export const childScoredVersionFilter = "scored";
+const scoredVersion = (value) => childScoredFormVersions.includes(value);
+const verticalQuestion = 16;
+const verticalVersion = "2026.11.2";
+export const childVerticalOptions = Object.freeze(["V1", "V2", "V3", "V4", "V5", "V6", "ADJ", "OUT"]);
+const hasVertical = (id) => id === verticalVersion;
 const dimensions = [
   "Estratégia e gestão", "Solução e tecnologia", "Processos e operação",
   "Público e relacionamento", "Finanças e captação de recursos",
@@ -52,17 +62,34 @@ function catalog(body, id) {
   const perguntas = body.perguntas.map((question) => {
     requireInput(object(question) && integer(question.indice, 0, 149) && !seen.has(question.indice) &&
       integer(question.etapa, 2, 4) && text(question.dimensao, 80) && text(question.texto, 350) &&
-      ["sn", "ck"].includes(question.tipo), "Pergunta inválida ou repetida.");
+      (["sn", "ck"].includes(question.tipo) || (question.tipo === "vt" && hasVertical(id) && question.indice === verticalQuestion)),
+    "Pergunta inválida ou repetida.");
     const { indice, etapa, dimensao, texto, tipo } = question;
     seen.add(indice);
-    return { indice, etapa, dimensao, texto, tipo };
+    if (tipo !== "vt") return { indice, etapa, dimensao, texto, tipo };
+    requireInput(etapa === 4 && question.pontua === false && Array.isArray(question.opcoes) &&
+      question.opcoes.length === childVerticalOptions.length &&
+      question.opcoes.every((o, i) => Array.isArray(o) && o[0] === childVerticalOptions[i] && text(o[1], 120)),
+    "Pergunta de vertical inválida.");
+    return { indice, etapa, dimensao, texto, tipo, pontua: false, opcoes: question.opcoes.map(([c, r]) => [c, r]) };
   }).sort((a, b) => a.indice - b.indice);
-  if (id === formVersion) {
-    requireInput(perguntas.length === questionDimensions.length && perguntas.every((q, i) =>
+  if (scoredVersion(id)) {
+    const scored = perguntas.filter((q) => q.tipo !== "vt");
+    requireInput(scored.length === questionDimensions.length && scored.every((q, i) =>
       q.indice === i && q.etapa === questionStage(i) && q.dimensao === dimensions[questionDimensions[i]] &&
-      q.tipo === (multiple.has(i) ? "ck" : "sn")), "Catálogo incompatível com a versão de pontuação.");
+      q.tipo === (multiple.has(i) ? "ck" : "sn")) &&
+      (!hasVertical(id) || perguntas.some((q) => q.tipo === "vt")), "Catálogo incompatível com a versão de pontuação.");
   }
   return { form_versao: id, perguntas };
+}
+
+/**
+ * As perguntas ativas do editor são as pontuadas do catálogo? Compara etapa, dimensão e tipo de cada uma
+ * (mesma estrutura nas duas versões pontuadas), em vez de só contar 16.
+ */
+export function matchesScoredQuestions(questions) {
+  return Array.isArray(questions) && questions.length === questionDimensions.length && questions.every((q, i) =>
+    q?.stage === questionStage(i) && q?.dimension_index === questionDimensions[i] && q?.kind === (multiple.has(i) ? "ck" : "sn"));
 }
 
 function profile(value) {
@@ -90,10 +117,18 @@ function profile(value) {
   return result;
 }
 
-function normalizeAnswers(value, stage) {
+function normalizeAnswers(value, stage, version) {
   requireInput(Array.isArray(value) && value.length <= 6, "Lista de respostas inválida.");
   const answers = new Map();
+  let vertical = null;
   for (const answer of value) {
+    // 2026.11.2: a vertical declarada (índice 16, etapa 4) é opcional, de escolha única e não pontua.
+    if (hasVertical(version) && stage === 4 && object(answer) && answer.indice === verticalQuestion) {
+      requireInput(vertical === null && Array.isArray(answer.valores) && answer.valores.length === 1 &&
+        childVerticalOptions.includes(answer.valores[0]), "Resposta incompatível com a pergunta.");
+      vertical = { indice: verticalQuestion, valores: [answer.valores[0]] };
+      continue;
+    }
     requireInput(object(answer) && integer(answer.indice, 0, 15) && questionStage(answer.indice) === stage &&
       !answers.has(answer.indice) && Array.isArray(answer.valores), "Pergunta incompatível com a etapa.");
     const checkboxes = multiple.has(answer.indice);
@@ -109,6 +144,7 @@ function normalizeAnswers(value, stage) {
     requireInput(multiple.has(i) || answers.has(i), "Responda a todas as perguntas obrigatórias.");
     result.push({ indice: i, valores: answers.get(i) ?? [] });
   }
+  if (vertical) result.push(vertical);
   return result;
 }
 
@@ -116,6 +152,7 @@ function score(answers) {
   const points = dimensions.map(() => 0), possible = [...points];
   const practices = [...points], practiceTotals = [...points];
   for (const { indice, valores } of answers) {
+    if (indice >= questionDimensions.length) continue; // pergunta declaratória (vertical): não pontua
     const dimension = questionDimensions[indice], checkboxes = multiple.has(indice);
     const completed = checkboxes ? valores.length : Number(valores[0] === "1");
     points[dimension] += checkboxes ? completed : 4 * completed;
@@ -142,7 +179,8 @@ function score(answers) {
 
 function diagnostic(body, id, now) {
   const stage = body.etapa_concluida;
-  requireInput(body.id_pessoa === id && body.form_versao === formVersion &&
+  const formVersion = body.form_versao;
+  requireInput(body.id_pessoa === id && scoredVersion(formVersion) &&
     integer(stage, 1, 5) && integer(body.versao, 1, 2_147_483_647) &&
     object(body.etapas) && Object.keys(body.etapas).length === stage, "Diagnóstico incompleto ou versão inválida.");
   const permission = consent(body.consentimento, now);
@@ -156,7 +194,7 @@ function diagnostic(body, id, now) {
     const completed = date(entry.concluida_em, now, { recent: false });
     requireInput(completed >= previous && completed <= updated, "Datas das etapas fora de sequência.");
     previous = completed;
-    const data = n === 1 ? (organization = profile(entry.dados)) : n < 5 ? normalizeAnswers(entry.dados, n) : undefined;
+    const data = n === 1 ? (organization = profile(entry.dados)) : n < 5 ? normalizeAnswers(entry.dados, n, formVersion) : undefined;
     stages[n] = data === undefined ? { concluida_em: completed } : { concluida_em: completed, dados: data };
   }
   let verifiedAt = null;

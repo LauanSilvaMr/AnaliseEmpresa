@@ -595,8 +595,9 @@ const childOptions2026111 = {
 function childEvidenceHtml(sources){
  return list(sources).map(source=>{
   const answers=list(source.questions).map(question=>{
-   const options=source.formVersion==='2026.11.1'
-    ? (question.tipo==='sn'?['Não','Sim']:childOptions2026111[question.texto])
+   // 2026.11.2 repete as 16 perguntas pontuadas da 2026.11.1; a vertical declarada (tipo vt) mostra o código.
+   const options=['2026.11.1','2026.11.2'].includes(source.formVersion)
+    ? (question.tipo==='sn'?['Não','Sim']:question.tipo==='ck'?childOptions2026111[question.texto]:undefined)
     : undefined;
    const response=list(question.values).map(value=>options?.[Number(value)]??value).join('; ');
    return '<li><strong>'+esc(question.dimensao)+'</strong> · '+esc(question.texto)+'<br>'+esc(response||'Nenhuma opção marcada')+'</li>';

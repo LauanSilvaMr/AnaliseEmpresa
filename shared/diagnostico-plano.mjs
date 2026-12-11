@@ -1,5 +1,5 @@
 /**
- * Reaproveitamento do resultado do Diagnóstico Empresarial (formulário público, versão 2026.11.1).
+ * Reaproveitamento do resultado do Diagnóstico Empresarial (formulário público, versões 2026.11.1 e 2026.11.2).
  *  - planoDeAcao: o mesmo plano de ação que o respondente vê no fim do formulário (ações das respostas "Não"
  *    e das opções não marcadas, da área mais fraca para a mais forte);
  *  - trilhaProvavel: trilhas possíveis só pela Maturidade do formulário, até a N1 medir o Alinhamento;
@@ -7,7 +7,14 @@
  * O catálogo abaixo é cópia do `Q` de frontend/pages/sistema-filho.html; tests/diagnostico-plano.test.mjs
  * confere que os dois continuam iguais.
  */
-export const FORM_VERSAO_PLANO = "2026.11.1";
+/**
+ * Versões pontuadas do formulário: as 16 perguntas pontuadas (índices 0 a 15) são as mesmas. A 2026.11.2
+ * acrescenta o índice 16 (vertical declarada, não pontua), que o plano e a sugestão da N1 ignoram.
+ * Fonte única para o servidor (server/child-payload.mjs) e a interface.
+ */
+export const FORM_VERSOES_PONTUADAS = Object.freeze(["2026.11.1", "2026.11.2"]);
+export const FORM_VERSAO_PLANO = FORM_VERSOES_PONTUADAS[0];
+export const versaoComPlano = (versao) => FORM_VERSOES_PONTUADAS.includes(versao);
 export const DIMENSOES_DIAGNOSTICO = [
   "Estratégia e gestão",
   "Solução e tecnologia",

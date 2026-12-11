@@ -1,4 +1,4 @@
-import { childScoredFormVersion, childUuid, childVersion } from "./child-payload.mjs";
+import { childScoredVersionFilter, childUuid, childVersion } from "./child-payload.mjs";
 import { insist } from "./domain.mjs";
 import { transaction } from "./repository.mjs";
 import { strategicCsv } from "../shared/intelligence-csv.mjs";
@@ -47,7 +47,7 @@ function visibleFilters(query) {
     filters[key] = value;
   }
   // Opportunities belong to scored diagnostics. This also excludes anonymous sessions from these filters.
-  if ((filters.opportunityState || filters.owner) && !filters.version) filters.version = childScoredFormVersion;
+  if ((filters.opportunityState || filters.owner) && !filters.version) filters.version = childScoredVersionFilter;
   return filters;
 }
 
