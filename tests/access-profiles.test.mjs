@@ -52,15 +52,17 @@ test('default viewer profile excludes writes while both non-superadmin profiles 
  assert.ok(ACCESS_PROFILES.ANALISTA.actions.includes('captacao.read'));
 });
 
-test('superadmin keeps full access to all 8 active dashboards',()=>{
+test('superadmin keeps full access to all 10 active dashboards',()=>{
  const superSession=session('SUPERADMIN',[
   'reports.read','evaluation.read','startup.read','ranking.read','methodology.read',
   'analytics.access','superadmin.manage','captacao.read','account.read'
  ]);
  assert.deepEqual(
   DASHBOARDS.filter(d=>canAccessDashboard(superSession,d.id)).map(d=>d.id),
-  ['visao','analises','empresas','ranking','acompanhamento','metodologia','analytics','diagnostico']
+  ['visao','analises','empresas','ranking','acompanhamento','metodologia','analytics','diagnostico','usuarios','comunicados']
  );
+ const analista=session('ANALISTA',ACCESS_PROFILES.ANALISTA.actions);
+ for(const id of ['usuarios','comunicados'])assert.equal(canAccessDashboard(analista,id),false,id);
 });
 
 test('global analytics uses a dedicated permission and keeps governance protected',()=>{
