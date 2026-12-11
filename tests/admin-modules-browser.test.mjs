@@ -10,5 +10,5 @@ test("every independent dashboard in the registry has exactly one page in the Ap
   const loaders = [...block.matchAll(/^\s{2}(\w+): \(\) => import\(/gm)].map((m) => m[1]).sort();
   const independent = DASHBOARDS.filter((d) => !d.protected).map((d) => d.id).sort();
   assert.deepEqual(loaders, independent);
-  assert.deepEqual(independent, ["acompanhamento", "analytics", "diagnostico", "empresas", "ranking"]);
+  assert.deepEqual(independent, ["acompanhamento", "analytics", "comunicados", "diagnostico", "empresas", "ranking", "usuarios"]);
 });
