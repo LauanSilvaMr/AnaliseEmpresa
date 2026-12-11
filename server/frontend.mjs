@@ -8,8 +8,15 @@
  */
 import { readFile, realpath, stat } from "node:fs/promises";
 import { extname, isAbsolute, relative, resolve, sep } from "node:path";
+import { createHash } from "node:crypto";
+import { brotliCompressSync, constants as zlibConstants, gzipSync } from "node:zlib";
 
 import {DASHBOARDS,resolveDashboardRoute,dashboardHash} from "../frontend/src/shell/dashboard-registry.js";
+
+const COMPRESSIBLE = new Set([".html", ".js", ".css", ".json", ".svg", ".webmanifest"]);
+const MIN_COMPRESS_BYTES = 1024;
+const MAX_CACHE_ENTRIES = 512;
+const MAX_CACHE_BYTES = 32 * 1024 * 1024;
 
 const types = {
   ".html": "text/html; charset=utf-8",
@@ -51,6 +58,31 @@ export async function requireIntegratedBuild(directory) {
 // HTML.
 export function frontendHandler(directory) {
   const root = realpath(directory);
+  const cache = new Map();
+  let totalCachedBytes = 0;
+
+  function matchesIfNoneMatch(headerValue, etag) {
+    if (!headerValue || typeof headerValue !== "string") return false;
+    return headerValue.split(",").some((part) => part.trim() === etag || part.trim() === "*");
+  }
+
+  function rememberCache(file, entry) {
+    if (entry.cachedBytes > 4 * 1024 * 1024) return;
+    const prev = cache.get(file);
+    if (prev) {
+      totalCachedBytes -= prev.cachedBytes;
+      cache.delete(file);
+    }
+    while ((cache.size >= MAX_CACHE_ENTRIES || totalCachedBytes + entry.cachedBytes > MAX_CACHE_BYTES) && cache.size > 0) {
+      const oldestKey = cache.keys().next().value;
+      const oldest = cache.get(oldestKey);
+      cache.delete(oldestKey);
+      if (oldest) totalCachedBytes -= oldest.cachedBytes;
+    }
+    cache.set(file, entry);
+    totalCachedBytes += entry.cachedBytes;
+  }
+
   return async function serveFrontend(req, res, pathname) {
     if (pathname === "/api" || pathname.startsWith("/api/")) return false;
     const send = (status, message) => {
@@ -101,10 +133,12 @@ export function frontendHandler(directory) {
     const base = await root;
     let file = resolve(base, `.${mappedPath}`);
     if (!inside(base, file)) return send(404, "Arquivo não encontrado.");
+    let metadata;
     try {
       file = await realpath(file);
-      if (!inside(base, file) || !(await stat(file)).isFile())
-        return send(404, "Arquivo não encontrado.");
+      if (!inside(base, file)) return send(404, "Arquivo não encontrado.");
+      metadata = await stat(file);
+      if (!metadata.isFile()) return send(404, "Arquivo não encontrado.");
     } catch (error) {
       if (!["ENOENT", "ENOTDIR"].includes(error.code)) throw error;
       // Missing assets stay 404 instead of receiving the SPA's HTML.
@@ -116,23 +150,62 @@ export function frontendHandler(directory) {
         return send(404, "Arquivo não encontrado.");
       file = await realpath(resolve(base, "index.html"));
       if (!inside(base, file)) return send(404, "Arquivo não encontrado.");
+      metadata = await stat(file);
+      if (!metadata.isFile()) return send(404, "Arquivo não encontrado.");
     }
-    const isHead = req.method === "HEAD";
-    const metadata = isHead ? await stat(file) : null;
-    if (metadata && !metadata.isFile()) return send(404, "Arquivo não encontrado.");
-    const content = isHead ? undefined : await readFile(file);
-    res.writeHead(200, {
-      "Content-Type": types[extname(file)] || "application/octet-stream",
-      "Content-Length": isHead ? metadata.size : content.length,
-      "Cache-Control": path.startsWith("/assets/") || path.startsWith("/web-analytics/assets/")
+
+    const ext = extname(file);
+    let entry = cache.get(file);
+    if (!entry || entry.mtimeMs !== metadata.mtimeMs || entry.size !== metadata.size) {
+      const raw = await readFile(file);
+      const etag = `W/"${createHash("sha1").update(raw).digest("base64url").slice(0, 16)}"`;
+      let br = null;
+      let gzip = null;
+      if (COMPRESSIBLE.has(ext) && raw.length >= MIN_COMPRESS_BYTES) {
+        const brBuf = brotliCompressSync(raw, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 5 } });
+        if (brBuf.length < raw.length) br = brBuf;
+        const gzBuf = gzipSync(raw, { level: 6 });
+        if (gzBuf.length < raw.length) gzip = gzBuf;
+      }
+      const cachedBytes = raw.length + (br ? br.length : 0) + (gzip ? gzip.length : 0);
+      entry = { mtimeMs: metadata.mtimeMs, size: metadata.size, etag, raw, br, gzip, cachedBytes };
+      rememberCache(file, entry);
+    }
+
+    const headers = {
+      "Content-Type": types[ext] || "application/octet-stream",
+      "Cache-Control": path.startsWith("/assets/") || path.startsWith("/web-analytics/assets/") || path.startsWith("/vendor/")
         ? "public, max-age=31536000, immutable"
         : "no-cache",
+      "ETag": entry.etag,
+      "Vary": "Accept-Encoding",
       "X-Content-Type-Options": "nosniff",
       "Referrer-Policy": "no-referrer",
       "X-Frame-Options": "SAMEORIGIN",
       "Content-Security-Policy": "frame-ancestors 'self'; object-src 'none'; base-uri 'self'",
-    });
-    res.end(content);
+    };
+
+    if (matchesIfNoneMatch(req.headers["if-none-match"], entry.etag)) {
+      res.writeHead(304, headers);
+      res.end();
+      return true;
+    }
+
+    const acceptEncoding = String(req.headers["accept-encoding"] || "");
+    let encoding = null;
+    let body = entry.raw;
+    if (entry.br && /\bbr\b/i.test(acceptEncoding)) {
+      encoding = "br";
+      body = entry.br;
+    } else if (entry.gzip && /\bgzip\b/i.test(acceptEncoding)) {
+      encoding = "gzip";
+      body = entry.gzip;
+    }
+
+    if (encoding) headers["Content-Encoding"] = encoding;
+    headers["Content-Length"] = body.length;
+    res.writeHead(200, headers);
+    res.end(req.method === "HEAD" ? undefined : body);
     return true;
   };
 }

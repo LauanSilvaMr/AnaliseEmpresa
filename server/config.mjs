@@ -79,6 +79,7 @@ export function connection(admin = false) {
     ssl: tlsConfig(),
 
     max: 8,
+    idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 5000,
     statement_timeout: 5000,
     idle_in_transaction_session_timeout: 10000,
@@ -115,6 +116,7 @@ export function workerConnection() {
     password: process.env.DB_WORKER_PASSWORD,
     ssl: tlsConfig(),
     max: 2,
+    idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 5000,
     statement_timeout: 5000,
     idle_in_transaction_session_timeout: 10000,

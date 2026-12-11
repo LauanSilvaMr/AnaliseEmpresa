@@ -113,3 +113,61 @@ test("inicialização integrada identifica o catálogo de agendamento ausente", 
     (error) => error === offline,
   );
 });
+
+test("hospedagem: cache em memória, ETag 304, compressão br/gzip e imutabilidade em /vendor/", async (t) => {
+  const work = resolve(import.meta.dirname, "../work");
+  await mkdir(work, { recursive: true });
+  const directory = await mkdtemp(resolve(work, "hosting-perf-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const dist = resolve(directory, "dist");
+  await mkdir(resolve(dist, "vendor"), { recursive: true });
+  await writeFile(resolve(dist, "index.html"), "<html>" + "A".repeat(2048) + "</html>");
+  const vendorJs = "window.__VENDOR=" + JSON.stringify("X".repeat(2048)) + ";";
+  await writeFile(resolve(dist, "vendor/react.js"), vendorJs);
+
+  const serve = frontendHandler(dist);
+  const server = createServer(async (req, res) => {
+    if (await serve(req, res, new URL(req.url, "http://localhost").pathname)) return;
+    res.writeHead(404);
+    res.end();
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  t.after(() => new Promise((r) => server.close(r)));
+  const base = `http://127.0.0.1:${server.address().port}`;
+
+  // Brotli / gzip compression + ETag + immutable on /vendor/
+  const brRes = await fetch(base + "/vendor/react.js", {
+    headers: { "Accept-Encoding": "br, gzip" },
+  });
+  assert.equal(brRes.status, 200);
+  assert.equal(brRes.headers.get("content-encoding"), "br");
+  assert.equal(brRes.headers.get("cache-control"), "public, max-age=31536000, immutable");
+  assert.equal(brRes.headers.get("vary"), "Accept-Encoding");
+  const etag = brRes.headers.get("etag");
+  assert.ok(etag && etag.startsWith('W/"'));
+  assert.equal(await brRes.text(), vendorJs);
+
+  const gzRes = await fetch(base + "/vendor/react.js", {
+    headers: { "Accept-Encoding": "gzip" },
+  });
+  assert.equal(gzRes.status, 200);
+  assert.equal(gzRes.headers.get("content-encoding"), "gzip");
+  assert.equal(await gzRes.text(), vendorJs);
+
+  // Conditional request returns 304 Not Modified
+  const notMod = await fetch(base + "/vendor/react.js", {
+    headers: { "If-None-Match": etag, "Accept-Encoding": "br" },
+  });
+  assert.equal(notMod.status, 304);
+  assert.equal(await notMod.text(), "");
+
+  // Updating file on disk invalidates cache via mtimeMs/size
+  const updatedJs = "window.__VENDOR=" + JSON.stringify("Y".repeat(2500)) + ";";
+  await writeFile(resolve(dist, "vendor/react.js"), updatedJs);
+  const updatedRes = await fetch(base + "/vendor/react.js", {
+    headers: { "If-None-Match": etag, "Accept-Encoding": "gzip" },
+  });
+  assert.equal(updatedRes.status, 200);
+  assert.notEqual(updatedRes.headers.get("etag"), etag);
+  assert.equal(await updatedRes.text(), updatedJs);
+});

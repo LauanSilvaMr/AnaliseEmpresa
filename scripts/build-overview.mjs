@@ -7,6 +7,8 @@
  * sem uma segunda cópia no pacote.
  */
 import { resolve } from "node:path";
+import { readFile, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
 
 const root = resolve(import.meta.dirname, "..");
@@ -59,6 +61,12 @@ export async function buildOverview({ minify = true } = {}) {
       logLevel: "warning",
     });
   }
+  // Cada versão do cadastro usa uma URL própria para invalidar scripts antigos no navegador.
+  const cadastro = "frontend/src/shell/cadastro-startup-app.js";
+  const version = createHash("sha256").update(await readFile(resolve(root, cadastro))).digest("hex").slice(0, 12);
+  const index = resolve(root, "frontend/index.html");
+  const html = await readFile(index, "utf8");
+  await writeFile(index, html.replace(/src="\/src\/shell\/cadastro-startup-app\.js(?:\?v=[^"]*)?"/, `src="/src/shell/cadastro-startup-app.js?v=${version}"`));
   return pacotes.map((p) => p.saida);
 }
 

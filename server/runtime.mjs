@@ -31,6 +31,8 @@ export async function startApplication(options = {}) {
     await requireIsolatedDatabase(pool);
     if (options.frontendDirectory) await requireSchedulerSchema(pool);
     server = createApp({ frontendDirectory: options.frontendDirectory });
+    server.keepAliveTimeout = 65_000;
+    server.headersTimeout = 66_000;
     await new Promise((resolve, reject) => {
       server.once("error", reject);
       server.listen(
