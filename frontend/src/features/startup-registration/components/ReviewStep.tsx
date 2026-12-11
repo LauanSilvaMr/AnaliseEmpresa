@@ -98,7 +98,7 @@ export function ReviewStep({ form, auto, registry, logo, ciente, conf, submitErr
           {it('Momento do produto', 'estagio', form.estagio)}
           {it('Ano de início', 'ano', t.ano)}
           {it('Para quem vende', 'vende', form.vende.join(', '), { html: <div className="chp">{form.vende.map((v) => <span key={v}>{v}</span>)}</div> })}
-          {it('Grupo da solução', 'grupo', t.grupo)}
+          {it('Segmento da empresa', 'grupo', t.grupo)}
           {it('Quem usa', 'cliente', t.cliente)}
           {it('Tecnologia', 'tec', t.tec.trim())}
           {it('O que a empresa faz', 'faz', ok('faz') ? t.faz.trim() : '', { w: true, tx: true })}

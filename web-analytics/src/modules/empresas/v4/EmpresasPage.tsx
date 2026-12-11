@@ -5,8 +5,10 @@ import { EmpresaCard, FiltrosBusca, KpiStrip, type Filtros } from './componentes
 import type { AcaoEtapa, LinhaEmpresa } from './modelo';
 import './empresas-v4.css';
 
-export function EmpresasPage({ linhas, erro, abrir, agir, pode }: {
+export function EmpresasPage({ linhas, erro, abrir, agir, pode, remover }: {
   linhas: LinhaEmpresa[]; erro: string | null; abrir: (l: LinhaEmpresa) => void; agir: (l: LinhaEmpresa, a: AcaoEtapa) => void; pode: (permissao: string) => boolean;
+  /** Abre "Remover empresa" (só com permissão de retenção). */
+  remover?: (l: LinhaEmpresa) => void;
 }) {
   const [f, setF] = useState<Filtros>({ busca: '', soCnpj: false, soPend: false, origem: '', status: '' });
   const set = (p: Partial<Filtros>) => setF((x) => ({ ...x, ...p }));
@@ -35,7 +37,7 @@ export function EmpresasPage({ linhas, erro, abrir, agir, pode }: {
         <FiltrosBusca f={f} set={set} total={linhas.length} vis={vis.length} contaOrigem={conta.origem} contaStatus={conta.status} comPend={comPend} />
         {erro && <div className="notice err" role="alert">{erro}</div>}
         {vis.length
-          ? <div className="grid">{vis.map((l) => <EmpresaCard key={l.e.id} l={l} abrir={() => abrir(l)} agir={(a) => agir(l, a)} pode={pode} />)}</div>
+          ? <div className="grid">{vis.map((l) => <EmpresaCard key={l.e.id} l={l} abrir={() => abrir(l)} agir={(a) => agir(l, a)} pode={pode} remover={remover ? () => remover(l) : undefined} />)}</div>
           : !erro && <div className="empty">{linhas.length ? 'Nenhuma empresa corresponde aos filtros.' : 'Nenhuma empresa cadastrada. Cadastre pela Visão Geral (Cadastrar startup) ou encaminhe pelo Diagnóstico Empresarial.'}</div>}
       </section>
     </div>

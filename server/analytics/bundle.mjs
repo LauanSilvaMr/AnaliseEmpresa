@@ -1,5 +1,6 @@
 // server/analytics/analyticsHandler.ts
 import crypto12 from "node:crypto";
+import { gzipSync } from "node:zlib";
 
 // server/analytics/analyticsStore.ts
 import crypto from "node:crypto";
@@ -3873,7 +3874,10 @@ function scoreChildLead(raw) {
   const leadScore = clamp(completude + maturidade + engajamento + contato, 0, 100);
   const priority = leadScore >= 75 ? "ALTA" : leadScore >= 45 ? "MEDIA" : "BAIXA";
   const suggestedVertical = inferDisecVertical(`${raw.setor || ""} ${raw.organizacao || ""}`);
-  const projectedTrack = null;
+  const validPercentual = typeof raw.percentual === "number" && Number.isFinite(raw.percentual) && raw.percentual >= 0 && raw.percentual <= 100;
+  const n1CompletedAt = raw.n1_completed_at && Number.isFinite(Date.parse(raw.n1_completed_at)) ? raw.n1_completed_at : null;
+  const n1Alignment = n1CompletedAt && typeof raw.n1_alignment === "number" && Number.isFinite(raw.n1_alignment) && raw.n1_alignment >= 0 && raw.n1_alignment <= 100 ? raw.n1_alignment : null;
+  const projectedTrack = stage === 5 && validPercentual && n1Alignment !== null ? trackFromPillars(percentual, n1Alignment) : null;
   let recommendedNextStep = "Acompanhar conclus\xE3o do diagn\xF3stico antes de iniciar triagem.";
   if (priority === "ALTA") {
     recommendedNextStep = "Converter em startup na Central de An\xE1lise, validar CNPJ/CPF e agendar banca DISEC.";
@@ -3902,6 +3906,8 @@ function scoreChildLead(raw) {
     priority,
     suggested_vertical: suggestedVertical,
     projected_track: projectedTrack,
+    n1_alignment: n1Alignment,
+    n1_completed_at: n1Alignment !== null ? n1CompletedAt : null,
     recommended_next_step: recommendedNextStep
   };
 }
@@ -4691,6 +4697,7 @@ var PgAnalyticsBridge = class {
     this.closed = false;
     this.listening = false;
     this.schemaAvailable = false;
+    this.rollupDirty = false;
     this.persistedCount = 0;
     this.notificationsReceived = 0;
     this.hydratedEventsCount = 0;
@@ -4713,6 +4720,7 @@ var PgAnalyticsBridge = class {
         if (rows[0]) {
           const mapped = mapEventRow(rows[0]);
           if (this.store.hydrateEvent(mapped, { notify: true })) {
+            this.rollupDirty = true;
             this.onRemoteEvent?.(mapped);
           }
         }
@@ -4741,7 +4749,7 @@ var PgAnalyticsBridge = class {
   startRollupTimer() {
     if (this.rollupTimer || this.closed || !this.pool) return;
     this.rollupTimer = setInterval(() => {
-      if (!this.closed && this.schemaAvailable) {
+      if (!this.closed && this.schemaAvailable && this.rollupDirty) {
         void this.refreshRollups();
       }
     }, 6e4);
@@ -4780,6 +4788,9 @@ var PgAnalyticsBridge = class {
       const chronologicalAudits = auditRes.rows.slice().reverse();
       for (const row of chronologicalAudits) {
         this.store.hydrateAudit(mapAuditRow(row));
+      }
+      if (this.hydratedEventsCount > 0) {
+        this.rollupDirty = true;
       }
     } catch (err) {
       if (isMissingSchemaError(err)) {
@@ -4861,6 +4872,7 @@ var PgAnalyticsBridge = class {
         ]
       );
       this.persistedCount += 1;
+      this.rollupDirty = true;
     } catch (err) {
       if (isMissingSchemaError(err)) {
         this.schemaAvailable = false;
@@ -4898,11 +4910,13 @@ var PgAnalyticsBridge = class {
   }
   async refreshRollups() {
     if (!this.pool || !this.schemaAvailable || this.closed) return 0;
+    this.rollupDirty = false;
     try {
       const { rows } = await this.pool.query("SELECT analytics.refresh_metrics_1m() AS buckets");
       return Number(rows[0]?.buckets ?? 0);
     } catch (err) {
       if (!isMissingSchemaError(err)) {
+        this.rollupDirty = true;
         this.lastError = String(err?.message || "Falha ao atualizar analytics.metrics_1m.");
       }
       return 0;
@@ -5810,13 +5824,26 @@ function pulsePrototypeTraffic(store) {
 // server/analytics/analyticsHandler.ts
 var MAX_JSON_BYTES = 512 * 1024;
 function sendJson(res, status, data) {
-  res.writeHead(status, {
+  const raw = Buffer.from(JSON.stringify(data), "utf8");
+  const acceptEncoding = String(res.req?.headers?.["accept-encoding"] || "");
+  const headers = {
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer"
-  });
-  res.end(JSON.stringify(data));
+  };
+  let body = raw;
+  if (raw.length >= 1024 && /\bgzip\b/i.test(acceptEncoding)) {
+    const gz = gzipSync(raw, { level: 4 });
+    if (gz.length < raw.length) {
+      body = gz;
+      headers["Content-Encoding"] = "gzip";
+      headers["Vary"] = "Accept-Encoding";
+    }
+  }
+  headers["Content-Length"] = body.length;
+  res.writeHead(status, headers);
+  res.end(body);
 }
 async function readOptionalJson(req) {
   if (req.adtisParsedBody !== void 0) {

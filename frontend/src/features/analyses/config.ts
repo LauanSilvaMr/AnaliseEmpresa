@@ -6,6 +6,7 @@
  */
 import type { ChaveCampo } from '../../../../shared/analysis-flow.mjs';
 import { defaultMethod } from '../../../../shared/disec-method.mjs';
+import { SETORES_ADTIS } from '../../../../shared/setores-adtis.mjs';
 import type { EtapaFluxo, OrigemId } from './types';
 
 /** Corte da trilha em Maturidade e Alinhamento (0–100), da metodologia Meta 4. */
@@ -53,11 +54,8 @@ export const ORIGENS: Record<OrigemId, Origem> = {
   },
 };
 
-export const SETORES = [
-  'Agricultura e agronegócio', 'Biotecnologia', 'Economia circular e reciclagem', 'Educação e capacitação',
-  'Energias renováveis', 'Finanças e pagamentos', 'Indústria', 'Logística', 'Pesca e aquicultura',
-  'Saúde digital', 'Tecnologia', 'Turismo',
-] as const;
+/** Setores do ADTIS (Saúde e Desenvolvimento tecnológico e inovação); o segmento depende do setor. */
+export const SETORES = SETORES_ADTIS;
 
 export interface Vertical {
   c: string;
@@ -92,7 +90,7 @@ export const ROTULOS: Record<ChaveCampo, { l: string; ph?: string; w?: boolean }
   score: { l: 'Score (0 a 100)', ph: '0 a 100' },
   just: { l: 'Justificativa', ph: 'Justifique a situação cadastral informada (mín. 10 caracteres)', w: true },
   setor: { l: 'Setor' },
-  segmento: { l: 'Segmento', ph: 'ex.: agricultura de precisão' },
+  segmento: { l: 'Segmento da empresa' },
   vert1: { l: 'Verticais DISEC · primária e secundária', w: true },
   vert2: { l: 'Vertical secundária' },
   cep: { l: 'CEP', ph: '00000-000' },

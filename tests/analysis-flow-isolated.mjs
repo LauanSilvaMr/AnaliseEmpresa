@@ -63,7 +63,7 @@ try {
  // 1 Dados: rascunho sem analista é permitido; concluir exige analista e campos válidos.
  const campos={cnpj:doc.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,'$1.$2.$3/$4-$5'),nome:'Fluxo sintético',responsavel:'Pessoa sintética',data_dados:'01/12/2026',razao:'Fluxo Sintético Ltda',
   contato:'contato@exemplo.test',doc:'Contrato social',data_abertura:'10/03/2020',situacao:SITUACOES[0],score:'72',just:'Cadastro sintético conferido.',setor:'Saúde',
-  segmento:'Telemedicina',vert1:VERTICAIS[0],cep:'60000-000',endereco:'Rua Sintética, 100',porte:'Microempresa (ME)',natureza:'Sociedade empresária limitada',municipio:'Fortaleza',uf:'CE',lgpd:'sim'};
+  segmento:'Telessaúde e telemedicina',vert1:VERTICAIS[0],cep:'60000-000',endereco:'Rua Sintética, 100',porte:'Microempresa (ME)',natureza:'Sociedade empresária limitada',municipio:'Fortaleza',uf:'CE',lgpd:'sim'};
  await flow(srd,{action:'dados',campos,recebidos:[],conferidos:[],concluir:false},403);
  await flow(sev,{action:'dados',campos,recebidos:['cnpj'],conferidos:[],concluir:true},422);
  await flow(sev,{action:'dados',campos,recebidos:['cnpj'],conferidos:['cnpj'],concluir:true});

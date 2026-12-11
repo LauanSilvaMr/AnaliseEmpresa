@@ -9,7 +9,6 @@ import { ElegibilidadeModal, EncaminharModal, LeadDetalhe } from './Elegibilidad
 import { Empresas, Leads } from './Leads';
 import { AoVivo, WebForms } from './Operacao';
 import { Alertas } from './Alertas';
-import { CentralCaptacao } from './Captacao';
 import { montarLinhas } from './dadosCaptacao';
 import { Perguntas } from './Perguntas';
 import { VisaoAnalitica } from './VisaoAnalitica';
@@ -22,7 +21,6 @@ const FILTROS_VAZIOS: Filtros = { setor: '', etapa: '', nivel: '', oportunidade:
 
 const DESCRICAO: Record<Aba, string> = {
   visao: 'Tráfego, funil, tempo por pergunta e oportunidades captadas pelo formulário público.',
-  captacao: 'Central de captação: todas as empresas registradas e em que ponto da triagem cada uma está.',
   leads: 'Empresas que preencheram o formulário e tudo o que responderam em cada etapa.',
   empresas: 'Empresas encaminhadas: diagnósticos convertidos em empresa na Central de Análise.',
   vivo: 'Sessões com presença agora no formulário público.',
@@ -263,7 +261,6 @@ export function DiagnosticoPainel({ session }: { session: any }) {
   const nEstado = (k: string) => Number(analitica?.oportunidades?.[k]) || 0;
   const abas: Array<{ id: Aba; rotulo: string; badge?: [string | number, string?] }> = [
     { id: 'visao', rotulo: 'Visão analítica & funil' },
-    { id: 'captacao', rotulo: 'Inteligência de Captação', badge: [nEstado('ANALYSIS')] },
     { id: 'leads', rotulo: 'Leads', badge: [diagnosticos.length] },
     { id: 'empresas', rotulo: 'Empresas no sistema', badge: [nEstado('CONVERTED')] },
     { id: 'vivo', rotulo: 'Ao vivo', badge: [online, 'live'] },
@@ -309,7 +306,6 @@ export function DiagnosticoPainel({ session }: { session: any }) {
 
         <section className={`dg-view${carregando && !analitica ? ' loading' : ''}`} id="dg-view" role="tabpanel" aria-labelledby={`dg-tab-${aba}`} tabIndex={-1}>
           {aba === 'visao' && <VisaoAnalitica c={c} />}
-          {aba === 'captacao' && <CentralCaptacao c={c} />}
           {aba === 'leads' && <Leads c={c} />}
           {aba === 'empresas' && <Empresas c={c} />}
           {aba === 'vivo' && <AoVivo c={c} />}

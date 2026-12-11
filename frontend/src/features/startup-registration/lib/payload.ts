@@ -2,7 +2,7 @@
  * Formulário → corpo de POST /api/startups. Campos do protótipo sem equivalente na API são mapeados
  * para campos já aceitos (decisão do produto), sem criar chaves novas:
  *  - "O que faz" + "Como ajuda" → summary (≥ 30 caracteres pela API); "Como ajuda" → problemStatement;
- *  - "Para quem vende" + "Quem usa" → market; "Grupo da solução" → businessModel;
+ *  - "Para quem vende" + "Quem usa" → market; "Segmento da empresa" → businessModel;
  *  - logradouro, número, complemento e bairro → address (texto único);
  *  - ciência da situação cadastral → linha registrada em intakeNotes.
  * Porte e natureza jurídica não são enviados: ficam no snapshot da Receita (lookupToken).
@@ -61,7 +61,7 @@ export function buildPayload(f: FormState, lookup: Lookup | null, ciente: boolea
   const notes = [t.obs.trim(), acknowledgementNote(current?.registry ?? null, ciente)].filter(Boolean).join('\n\n');
   const optional = (v: string) => (v.trim() ? v.trim() : undefined);
   const payload: CreateStartupPayload = {
-    name: t.nome.trim().replace(/\s+/g, ' '),
+    name: t.nome.trim().replace(/\s+/g, ' ').toLocaleUpperCase('pt-BR'),
     sector: t.setor,
     city: t.cidade.trim(),
     documentType: cnpj ? 'CNPJ' : 'CPF',
@@ -103,7 +103,7 @@ export function buildPayload(f: FormState, lookup: Lookup | null, ciente: boolea
 export function previewEntry(f: FormState): Record<string, string> {
   const t = f.text;
   return {
-    nome: t.nome.trim(), setor: t.setor, cnpj: digits(t.cnpj), cidade: [t.cidade.trim(), t.uf.trim()].filter(Boolean).join(' / '),
+    nome: t.nome.trim().toLocaleUpperCase('pt-BR'), setor: t.setor, cnpj: digits(t.cnpj), cidade: [t.cidade.trim(), t.uf.trim()].filter(Boolean).join(' / '),
     contato: t.rnome.trim(), email: t.email.trim(), telefone: t.tel.trim(), estagio: f.estagio, site: normalizeSite(t.site), cargo: t.cargo.trim(),
     prioridade: f.prio, observacoes: t.obs.trim(), resumo: t.faz.trim(), fundacao: t.ano.trim(), publico: composeMarket(f).slice(0, 100),
     problema: t.ajuda.trim(), canal: f.canal, decisor: f.decide, periodoContato: f.hora, origem: 'Captação direta',

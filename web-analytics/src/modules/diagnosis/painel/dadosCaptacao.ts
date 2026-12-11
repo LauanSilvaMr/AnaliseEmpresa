@@ -2,6 +2,7 @@
  * Visão unificada de cada lead do Sistema Filho: diagnóstico (analítica) + pontuação do servidor
  * (workbench) + estado real da oportunidade. Nada aqui é estimado no navegador.
  */
+import { NIVEIS_MATURIDADE, nivelMaturidade, type NivelMaturidade } from '../../../../../shared/diagnostico-plano.mjs';
 import type { DiagnosticoResumo, LeadPontuado } from './formato';
 import { chaveDiag } from './formato';
 import { avaliar, type Avaliacao, type Perfil } from './regrasElegibilidade';
@@ -11,7 +12,7 @@ export const TRILHAS: Trilha[] = ['Converter', 'Desenvolver', 'Conectar', 'Nutri
 export const TR_C: Record<Trilha, string> = { Converter: '#059669', Desenvolver: '#0284C7', Conectar: '#7C3AED', Nutrir: '#C2410C' };
 /**
  * Metodologia DISEC — Meta 4: a trilha sai do quadrante (corte 60 em Maturidade e Alinhamento), definido
- * na triagem de mesa (N1) da Central de Análises. O diagnóstico do Sistema Filho não dá trilha.
+ * com a Maturidade do formulário e o Alinhamento da N1. O encaminhamento vem antes da N1.
  */
 export const TR_REGRA: Record<Trilha, string> = {
   Converter: 'Alinhamento ≥ 60 e Maturidade ≥ 60',
@@ -19,7 +20,7 @@ export const TR_REGRA: Record<Trilha, string> = {
   Conectar: 'Alinhamento < 60 e Maturidade ≥ 60',
   Nutrir: 'Os dois abaixo de 60',
 };
-export const TR_MSG: Record<Trilha, string> = { Converter: 'Abordar agora', Desenvolver: 'Apoiar a maturidade', Conectar: 'Aproximar das verticais', Nutrir: 'Manter relacionamento' };
+export const TR_MSG: Record<Trilha, string> = { Converter: 'Negociação direta', Desenvolver: 'Mentoria e pitch', Conectar: 'Parceria ou fornecedor', Nutrir: 'Contato leve no MVP' };
 
 export const VERT_S: Record<string, string> = {
   V1: 'V1 · IFA', V2: 'V2 · Reativos IVD', V3: 'V3 · Médico-hospitalar', V4: 'V4 · Digital em saúde', V5: 'V5 · Inovação social', V6: 'V6 · Ciência de fronteira', adj: 'Adjacente', fora: 'Fora',
@@ -34,6 +35,7 @@ export interface Linha {
   p: LeadPontuado | undefined;
   estado: string | null;
   trilha: Trilha | null;
+  nivel: NivelMaturidade | null;
   concluido: boolean;
   nome: string;
   sistema: Sistema;
@@ -55,7 +57,8 @@ export function montarLinhas(diags: DiagnosticoResumo[], pontuados: Map<string, 
       setor: d.setor || p?.setor, concluido, etapa: d.etapa, percentual: concluido ? p?.percentual ?? null : null,
       vertical: p?.suggested_vertical ?? null, convertida: estado === 'CONVERTED',
     };
-    return { d, p, estado, nome, concluido, perfil, trilha: p?.projected_track ? TRILHA_DE[p.projected_track] ?? null : null };
+    const nivel = concluido ? nivelMaturidade(perfil.percentual) ?? (NIVEIS_MATURIDADE.includes(d.nivel as NivelMaturidade) ? d.nivel as NivelMaturidade : null) : null;
+    return { d, p, estado, nome, concluido, perfil, nivel, trilha: p?.projected_track ? TRILHA_DE[p.projected_track] ?? null : null };
   });
   const perfis = base.map((b) => b.perfil);
   return base.map((b) => {

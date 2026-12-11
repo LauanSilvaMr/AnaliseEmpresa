@@ -20,6 +20,7 @@ import type { RespostaFormulario } from '../api';
 import { CORES_ESCALA, FORMULARIO_POR_CRITERIO, ROTULOS_ESCALA } from '../config';
 import { fm1, respostaCompleta } from '../lib';
 import { cor, Grp } from './Comum';
+import { CartoesVerticais } from './GuiaN1';
 
 export interface Enquadramento {
   primaryVertical: string;
@@ -107,6 +108,12 @@ export function EnquadramentoVertical({ e, mudar, metodo, somenteLeitura = false
         </div>
         <textarea disabled={somenteLeitura} rows={2} placeholder="Por que a solução se encaixa nesta vertical (pela descrição, na triagem de mesa)" value={e.verticalReason} onChange={(ev) => mudar({ verticalReason: ev.target.value })} />
       </div>
+      <CartoesVerticais
+        principal={e.primaryVertical}
+        secundarias={e.secondaryVerticals}
+        somenteLeitura={somenteLeitura}
+        escolher={(id) => mudar({ primaryVertical: id, secondaryVerticals: e.secondaryVerticals.filter((v) => v !== id) })}
+      />
     </Grp>
   );
 }
@@ -140,7 +147,10 @@ export function CartaoCriterio({
   const exigeEvid = v != null && v > metodo.evidenceAboveScore;
   const niveis = metodo.scale.map((x) => x.value);
   return (
-    <div className={`n2qc dsc-c ${respostaCompleta(metodo, s) ? 'ok' : ''}`}>
+    <div className={`n2qc dsc-c ${respostaCompleta(metodo, s) ? 'ok' : ''}`} data-crit={c.id}>
+      {/* dsc-top/dsc-info: na N1 viram duas colunas (o que é | perguntas); fora dela, display: contents. */}
+      <div className="dsc-top">
+      <div className="dsc-info">
       <div className="n2qh">
         <span className="n2qn">{c.code}</span>
         <p title={c.guidance}>
@@ -149,6 +159,7 @@ export function CartaoCriterio({
             {fm1(criterionPoints(metodo, c))} pts · {c.required ? 'obrigatório' : 'em branco fica fora da conta'}
           </small>
           <span className="dsc-q">{c.question}</span>
+          {c.guidance && <span className="dsc-guia">{c.guidance}</span>}
         </p>
         <span className="n2ql" style={v != null ? cor(CORES_ESCALA[v] ?? '#14574b') : undefined}>
           {v != null ? `${v} · ${ROTULOS_ESCALA[v] ?? ''}` : 'em branco'}
@@ -174,6 +185,7 @@ export function CartaoCriterio({
           </div>
         ) : null;
       })()}
+      </div>
       {perguntas.length > 0 && (
         <div className="dsc-perg" aria-label={`Perguntas · ${c.code}`}>
           <div className="dsc-perg-h">
@@ -197,6 +209,7 @@ export function CartaoCriterio({
           ))}
         </div>
       )}
+      </div>
       {sugestaoB1 !== undefined && (
         <div className="dsc-sug">
           {sugestaoB1 ? (

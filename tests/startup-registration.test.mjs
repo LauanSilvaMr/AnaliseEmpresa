@@ -28,7 +28,7 @@ const C = await import(pathToFileURL(outfile).href);
 
 const form = (text = {}, extra = {}) => { const f = C.emptyForm(); return { ...f, ...extra, text: { ...f.text, ...text } }; };
 const complete = () => form(
-  { cnpj: '11.222.333/0001-81', nome: 'Empresa Teste', setor: 'Tecnologia', cidade: 'Fortaleza', uf: 'CE', grupo: 'Software / SaaS', faz: 'Plataforma de triagem', ajuda: 'Reduz a fila de espera', rnome: 'Marina Souza', email: 'marina@example.invalid', tel: '(85) 99999-9999' },
+  { cnpj: '11.222.333/0001-81', nome: 'Empresa Teste', setor: 'Desenvolvimento tecnológico e inovação', cidade: 'Fortaleza', uf: 'CE', grupo: 'Software e plataformas digitais', faz: 'Plataforma de triagem', ajuda: 'Reduz a fila de espera', rnome: 'Marina Souza', email: 'marina@example.invalid', tel: '(85) 99999-9999' },
   { estagio: 'MVP / protótipo', vende: ['Empresas'] },
 );
 const registry = (over = {}) => ({
@@ -66,17 +66,18 @@ test('máscaras formatam progressivamente e limitam o tamanho', () => {
 test('consulta do CNPJ vira sugestões, inclusive com campos vazios na fonte', () => {
   const v = C.registryToValues(registry());
   assert.deepEqual(v, {
-    nome: 'Empresa Consultada', setor: 'Tecnologia', ano: '2018', razao: 'EMPRESA CONSULTADA LTDA', abertura: '04/06/2018', porte: 'Empresa de Pequeno Porte',
+    nome: 'EMPRESA CONSULTADA', setor: 'Desenvolvimento tecnológico e inovação', ano: '2018', razao: 'EMPRESA CONSULTADA LTDA', abertura: '04/06/2018', porte: 'Empresa de Pequeno Porte',
     natureza: 'Sociedade Empresária Limitada', cep: '60115-221', logr: 'Avenida Dom Luis', num: '807', comp: 'Sala 1204', bairro: 'Aldeota', cidade: 'Fortaleza', uf: 'CE',
   });
   // Sem nome fantasia usa a razão social; campos vazios (e ausentes no snapshot antigo) não geram sugestão.
   const vazio = C.registryToValues(registry({ tradeName: '', streetType: undefined, streetNumber: '', complement: '', companySize: undefined, legalNature: '', postalCode: '', foundationDate: '', neighborhood: '' }));
-  assert.equal(vazio.nome, 'Empresa Consultada Ltda');
+  assert.equal(vazio.nome, 'EMPRESA CONSULTADA LTDA');
   for (const k of ['num', 'comp', 'porte', 'natureza', 'cep', 'ano', 'abertura', 'bairro']) assert.equal(k in vazio, false, k);
   assert.equal(vazio.logr, 'Dom Luis');
   // Setor sugerido pela natureza jurídica e pelo CNAE.
-  assert.equal(C.sectorFromCnae('7210000', 'Associação Privada'), 'Terceiro Setor');
+  assert.equal(C.sectorFromCnae('7210000', 'Associação Privada'), 'Desenvolvimento tecnológico e inovação');
   assert.equal(C.sectorFromCnae('8630503'), 'Saúde');
+  assert.equal(C.sectorFromCnae('4711301'), '');
   assert.equal(C.sectorFromCnae(''), '');
 });
 
@@ -133,7 +134,7 @@ test('site sem https é aceito e completado; o aviso de bloqueio diz o que falta
   assert.equal(p.profile.website, 'https://www.empresa.com.br');
   assert.equal(cleanProfile(p.profile).website, 'https://www.empresa.com.br');
   assert.equal(C.blockedMessage(['estagio']), 'Revise: Momento do produto');
-  assert.equal(C.blockedMessage(['estagio', 'vende', 'grupo']), 'Revise: Momento do produto, Para quem vende e Grupo da solução');
+  assert.equal(C.blockedMessage(['estagio', 'vende', 'grupo']), 'Revise: Momento do produto, Para quem vende e Segmento da empresa');
   assert.equal(C.blockedMessage(['nome', 'setor', 'cidade', 'uf', 'estagio']), 'Revise: Nome da startup, Setor de atuação, Cidade e mais 2');
   assert.equal(C.blockedMessage([]), 'Complete os campos obrigatórios para continuar');
 });
@@ -150,7 +151,7 @@ test('payload segue o contrato de POST /api/startups e é aceito por cleanProfil
   assert.equal(p.profile.address, 'Avenida Dom Luis, 807, Sala 1204, Aldeota');
   assert.equal(p.profile.foundationDate, '2018-06-04');
   assert.equal(p.profile.market, 'Vende para: Empresas · Quem usa: Pessoas');
-  assert.equal(p.profile.businessModel, 'Software / SaaS');
+  assert.equal(p.profile.businessModel, 'Software e plataformas digitais');
   assert.equal(p.profile.problemStatement, 'Reduz a fila de espera');
   assert.ok(p.profile.summary.length >= 30, 'summary atende ao mínimo da API');
   assert.equal(p.profile.intakeNotes, 'Indicação do parceiro');
@@ -187,3 +188,11 @@ test('o modal monta com cabeçalho, 4 etapas, resumo lateral e rodapé', () => {
   assert.match(html, /<label for="adtis-new-cnpj"/);
   assert.ok(!html.includes('Criar startup'));
 });
+
+ test('nome da startup vem em maiúsculas da consulta e é salvo em maiúsculas com acentos', () => {
+  assert.equal(C.registryToValues(registry({ tradeName: 'Inovação Saúde' })).nome, 'INOVAÇÃO SAÚDE');
+  const f = complete();
+  f.text.nome = '  Inovação   Saúde  ';
+  assert.equal(C.buildPayload(f, null, false).name, 'INOVAÇÃO SAÚDE');
+  assert.equal(C.previewEntry(f).nome, 'INOVAÇÃO   SAÚDE');
+ });

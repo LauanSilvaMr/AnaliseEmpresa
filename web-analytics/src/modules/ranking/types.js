@@ -29,6 +29,7 @@
  * @property {number|null} posicao           // posição no ranking (só "No ranking")
  * @property {string|null} publicadoEm       // ISO da publicação DISEC
  * @property {boolean} n1Concluida           // etapa N1 (dados/triagem) concluída
+ * @property {number} etapa                  // etapa do fluxo da Central (1 Dados … 8 Publicação)
  *
  * @typedef {Object} Filtros
  * @property {'Todas'|Trilha} trilha

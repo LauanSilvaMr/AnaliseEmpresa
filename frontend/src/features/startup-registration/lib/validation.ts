@@ -1,4 +1,5 @@
 /** Validações e bloqueios por etapa do cadastro. Funções puras: testáveis sem DOM. */
+import { segmentosDoSetor } from '../../../../../shared/setores-adtis.mjs';
 import type { CheckField, FormState } from '../types';
 import { brToIso, digits } from './masks';
 
@@ -76,7 +77,7 @@ export function fieldOk(k: CheckField, f: FormState): boolean {
     }
     case 'estagio': return !!f.estagio;
     case 'vende': return f.vende.length > 0;
-    case 'grupo': return !!t.grupo;
+    case 'grupo': return !!t.grupo && segmentosDoSetor(t.setor).includes(t.grupo);
     case 'faz': return t.faz.trim().length >= 10;
     case 'ajuda': return t.ajuda.trim().length >= 10;
     case 'rnome': return t.rnome.trim().length >= 3;
@@ -95,7 +96,7 @@ export const REQUIRED: ReadonlyArray<readonly [CheckField, string, number]> = [
   ['uf', 'UF', 0],
   ['estagio', 'Momento do produto', 0],
   ['vende', 'Para quem vende', 0],
-  ['grupo', 'Grupo da solução', 0],
+  ['grupo', 'Segmento da empresa', 0],
   ['faz', 'O que a empresa faz', 0],
   ['ajuda', 'Como ajuda o cliente', 0],
   ['rnome', 'Nome do responsável', 1],
@@ -107,7 +108,7 @@ export const REQUIRED: ReadonlyArray<readonly [CheckField, string, number]> = [
 export const FIELD_LABEL: Record<CheckField, string> = {
   cnpj: 'CNPJ', nome: 'Nome da startup', setor: 'Setor de atuação', abertura: 'Data de abertura', cep: 'CEP',
   cidade: 'Cidade', uf: 'UF', estagio: 'Momento do produto', ano: 'Ano de início', vende: 'Para quem vende',
-  grupo: 'Grupo da solução', faz: 'O que a empresa faz', ajuda: 'Como ajuda o cliente', rnome: 'Nome do responsável',
+  grupo: 'Segmento da empresa', faz: 'O que a empresa faz', ajuda: 'Como ajuda o cliente', rnome: 'Nome do responsável',
   email: 'E-mail de contato', tel: 'Telefone / WhatsApp', cpf: 'CPF do responsável', site: 'Site ou LinkedIn',
 };
 

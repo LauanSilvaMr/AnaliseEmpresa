@@ -4,7 +4,10 @@ import type { ContextoDiag } from './contexto';
 import { TrPill, VTag, Seg5, contato } from './Captacao';
 import { FATORES, TRILHAS, TR_C, buscaLinha, normalizar, type Linha, type Sistema } from './dadosCaptacao';
 import { GtsBtn } from './Elegibilidade';
-import { chaveDiag, dataHora, ha, iniciais, pct, telefone } from './formato';
+import { chaveDiag, dataHora, ha, iniciais, pct, progressoDiag, telefone } from './formato';
+import { NIVEIS_MATURIDADE } from '../../../../../shared/diagnostico-plano.mjs';
+import { MaturidadePill, TrilhaProvavel } from './PlanoLead';
+import { ApagarLead, BotaoApagarLead, podeApagarLead } from './ApagarLead';
 
 const kp = (rotulo: string, v: string | number, sub: string, cor: string) => (
   <div className="ck" style={{ '--k': cor } as CSSProperties}><span className="l">{rotulo}</span><strong>{v}</strong><span className="s">{sub}</span></div>
@@ -21,16 +24,20 @@ function SistemaChip({ s }: { s: Sistema }) {
 export function Leads({ c }: { c: ContextoDiag }) {
   const [filtro, setFiltro] = useState<'all' | 'done' | 'open'>('all');
   const [trilha, setTrilha] = useState('');
+  const [nivel, setNivel] = useState('');
   const [sistema, setSistema] = useState<'' | Sistema>('');
   const [busca, setBusca] = useState('');
   const [ordem, setOrdem] = useState('recente');
+  const [apagar, setApagar] = useState<{ instancia: string; id: string; nome: string; convertida: boolean } | null>(null);
+  const apagavel = podeApagarLead(c);
   const todos = [...c.linhas].sort((a, b) => Date.parse(b.d.atualizado_em) - Date.parse(a.d.atualizado_em));
   const feitos = todos.filter((l) => l.concluido);
   const q = normalizar(busca).trim();
   const nn = (v?: number) => (typeof v === 'number' ? v : -1);
   const lista = todos
     .filter((l) => (!q || buscaLinha(l).includes(q)) && (filtro === 'all' || (filtro === 'done' ? l.concluido : !l.concluido))
-      && (!trilha || (trilha === 'sem' ? !l.trilha : l.trilha === trilha)) && (!sistema || l.sistema === sistema))
+      && (!nivel || (nivel === 'sem' ? !l.nivel : l.nivel === nivel))
+      && (!trilha || (trilha === 'sem' ? l.concluido && !l.trilha : l.trilha === trilha)) && (!sistema || l.sistema === sistema))
     .sort((x, y) => ordem === 'nome' ? x.nome.localeCompare(y.nome, 'pt-BR') : ordem === 'resultado' ? nn(y.p?.percentual) - nn(x.p?.percentual)
       : ordem === 'nota' ? nn(y.p?.lead_score) - nn(x.p?.lead_score) : Date.parse(y.d.atualizado_em) - Date.parse(x.d.atualizado_em));
   const chip = (k: typeof filtro, rotulo: string, n: number) => <button type="button" className="chipb" aria-pressed={filtro === k} onClick={() => setFiltro(k)}>{rotulo} <b>{n}</b></button>;
@@ -53,14 +60,35 @@ export function Leads({ c }: { c: ContextoDiag }) {
             </select>
           </div>
         </div>
-        <div className="row" style={{ gap: 8 }}>
-          <span className="mut" style={{ fontWeight: 600, marginRight: 4 }}>Trilha</span>
-          {['', ...TRILHAS, 'sem'].map((t) => (
-            <button type="button" key={t || 'todas'} className="chipb" data-tr={TRILHAS.includes(t as never) ? '1' : '0'} style={chipTr(t)} aria-pressed={trilha === t} onClick={() => setTrilha(t)}>
-              {t === '' ? 'Todas' : t === 'sem' ? 'Sem trilha' : t} <b>{todos.filter((l) => t === '' || (t === 'sem' ? !l.trilha : l.trilha === t)).length}</b>
+        <p className="sub" style={{ margin: 0 }}>Formulário → maturidade → encaminhamento ao sistema → N1 → trilha. A N1 não é exigida para encaminhar.</p>
+        <div className="row" style={{ gap: 8 }} aria-label="Nível de maturidade do formulário">
+          <span className="mut" style={{ fontWeight: 600, marginRight: 4 }}>Maturidade do formulário</span>
+          {['', ...NIVEIS_MATURIDADE, 'sem'].map((n) => (
+            <button type="button" key={n || 'todos'} className="chipb" aria-pressed={nivel === n} onClick={() => setNivel(n)}>
+              {n === '' ? 'Todos' : n === 'sem' ? 'Sem resultado' : n} <b>{todos.filter((l) => !n || (n === 'sem' ? !l.nivel : l.nivel === n)).length}</b>
             </button>
           ))}
         </div>
+        <div className="row" style={{ gap: 8 }}>
+          <span className="mut" style={{ fontWeight: 600, marginRight: 4 }}>Trilha após N1</span>
+          {['', ...TRILHAS, 'sem'].map((t) => (
+            <button type="button" key={t || 'todas'} className="chipb" data-tr={TRILHAS.includes(t as never) ? '1' : '0'} style={chipTr(t)} aria-pressed={trilha === t} onClick={() => setTrilha(t)}>
+              {t === '' ? 'Todas' : t === 'sem' ? 'Aguardando N1' : t} <b>{todos.filter((l) => t === '' || (t === 'sem' ? l.concluido && !l.trilha : l.trilha === t)).length}</b>
+            </button>
+          ))}
+        </div>
+        <details>
+          <summary>Como a maturidade e o alinhamento definem a trilha</summary>
+          <p className="sub">Inicial: 0–34% · Em desenvolvimento: 35–59% · Estruturada: 60–79% · Avançada: 80–100%. O resultado é calculado ao concluir o formulário, antes de entrar no sistema.</p>
+          <p className="sub">Depois do encaminhamento, a N1 mede o alinhamento ao DISEC pelas verticais e pelos critérios de avaliação. A trilha deste painel combina esse alinhamento com a maturidade original do formulário.</p>
+          <ul style={{ margin: '8px 0', paddingLeft: 20 }}>
+            <li>Converter: maturidade ≥ 60 e alinhamento ≥ 60 · negociação direta.</li>
+            <li>Desenvolver: maturidade &lt; 60 e alinhamento ≥ 60 · mentoria e pitch.</li>
+            <li>Conectar: maturidade ≥ 60 e alinhamento &lt; 60 · parceria ou fornecedor.</li>
+            <li>Nutrir: maturidade &lt; 60 e alinhamento &lt; 60 · contato leve no MVP.</li>
+          </ul>
+          <p className="sub">Na avaliação DISEC, a nota combina 40% de maturidade, 40% de alinhamento e 20% de prontidão. A prontidão orienta a ordem de abordagem e não muda a trilha. A pontuação de captação é um indicador separado.</p>
+        </details>
       </section>
       <section className="card lfil" style={{ padding: '12px 16px' }}>
         <div className="row" style={{ gap: 8 }}>
@@ -76,25 +104,29 @@ export function Leads({ c }: { c: ContextoDiag }) {
           {lista.map((l) => {
             const cor = l.concluido ? '#14574B' : '#8593A6';
             return (
-              <button type="button" key={chaveDiag(l.d)} className={`lcard2 g-${l.sistema}`} style={{ '--c': cor } as CSSProperties} onClick={() => c.abrirLead(l.d)} aria-label={`Abrir lead ${l.nome}`}>
+              <div key={chaveDiag(l.d)} style={{ position: 'relative', display: 'grid' }}>
+              <button type="button" className={`lcard2 g-${l.sistema}`} style={{ '--c': cor } as CSSProperties} onClick={() => c.abrirLead(l.d)} aria-label={`Abrir lead ${l.nome}`}>
                 <div className="lc2-top">
                   <span className="av">{iniciais(l.nome)}</span>
                   <div style={{ minWidth: 0, flex: 1 }}><b className="lc2-n">{l.nome}</b><span className="lc2-s">{[l.d.setor || l.perfil.setor || 'Setor não informado', l.perfil.tipo, l.perfil.porte].filter(Boolean).join(' · ')}</span></div>
                   <div className="lc2-pct">{l.concluido && l.p ? <><b>{l.p.percentual}%</b><span>diagnóstico</span></> : <span>sem resultado</span>}</div>
                 </div>
-                <div className="lc2-tags"><TrPill t={l.trilha} />{l.av.F.F1.vertical && <VTag v={l.av.F.F1.vertical} />}<SistemaChip s={l.sistema} /></div>
+                <div className="lc2-tags"><MaturidadePill nivel={l.nivel} />{!l.concluido ? <span className="trl" style={{ background: '#8593A6' }}>Em preenchimento</span> : !l.trilha && l.concluido && l.perfil.percentual != null ? <TrilhaProvavel percentual={l.perfil.percentual} /> : <TrPill t={l.trilha} />}{l.av.F.F1.vertical && <VTag v={l.av.F.F1.vertical} />}<SistemaChip s={l.sistema} /></div>
                 <div className="lc2-ct">
                   <span className={l.perfil.email ? '' : 'mut'}>✉ {l.perfil.email || (l.p ? 'e-mail não informado' : 'contato restrito')}</span>
                   <span className={l.perfil.telefone ? '' : 'mut'}>☎ {l.perfil.telefone ? telefone(l.perfil.telefone) : l.p ? 'telefone não informado' : 'contato restrito'}</span>
                 </div>
-                <div className="lc2-prog"><Seg5 etapa={l.d.etapa} cor={cor} /><span>{l.concluido ? 'Completo · 5 de 5 etapas' : `${Math.max(0, l.d.etapa - 1)} de 5 etapas · parou na etapa ${Math.max(1, l.d.etapa)}`}</span></div>
-                <div className="lc2-foot"><span className="lc-t">{l.concluido ? 'Concluído' : 'Última atividade'} {ha(l.d.atualizado_em)}</span><span className="btn-lead">Abrir lead</span></div>
+                <div className="lc2-prog"><Seg5 etapa={l.d.etapa} cor={cor} /><span>{progressoDiag(l.d.etapa).texto}</span></div>
+                <div className="lc2-foot"><span className="lc-t">{l.concluido ? 'Concluído' : 'Última atividade'} {ha(l.d.atualizado_em)}</span><span className="lc2-acoes">{apagavel && <span className="lc2-slot" aria-hidden="true" />}<span className="btn-lead">Abrir lead</span></span></div>
               </button>
+              {apagavel && <BotaoApagarLead nome={l.nome} className="lc2-del" aoClicar={() => setApagar({ instancia: l.d.instancia, id: l.d.id, nome: l.nome, convertida: l.estado === 'CONVERTED' })} />}
+              </div>
             );
           })}
         </div>
-      ) : <div className="empty">Nenhum lead encontrado. <button type="button" className="btn sm" onClick={() => { setFiltro('all'); setTrilha(''); setSistema(''); setBusca(''); }}>Mostrar todos</button></div>}
+      ) : <div className="empty">Nenhum lead encontrado. <button type="button" className="btn sm" onClick={() => { setFiltro('all'); setTrilha(''); setNivel(''); setSistema(''); setBusca(''); }}>Mostrar todos</button></div>}
       {c.maisDiagnosticos && <button type="button" className="btn" style={{ alignSelf: 'center' }} onClick={c.maisDiagnosticos}>Carregar mais leads</button>}
+      {apagar && <ApagarLead c={c} alvo={apagar} fechar={() => setApagar(null)} />}
     </div>
   );
 }
@@ -120,7 +152,7 @@ export function Empresas({ c }: { c: ContextoDiag }) {
       </div>
       <section className="card" aria-label="Empresas no sistema">
         <div className="between">
-          <div><h2>Empresas no sistema</h2><p className="sub">Cadastro de cada empresa encaminhada: dados do formulário, pontuação do servidor e trilha.</p></div>
+          <div><h2>Empresas no sistema</h2><p className="sub">Cadastro de cada empresa encaminhada: maturidade vinda do formulário e trilha definida depois pela N1.</p></div>
           <input type="search" className="in" style={{ width: 360, maxWidth: '100%' }} placeholder="Buscar empresa, responsável ou contato" aria-label="Buscar empresa" value={busca} onChange={(e) => setBusca(e.target.value)} />
         </div>
         <div className="row" style={{ gap: 8 }}>
@@ -129,7 +161,7 @@ export function Empresas({ c }: { c: ContextoDiag }) {
         </div>
         {linhas.length ? (
           <div className="dgw"><div className="emin">
-            <div className="emh"><span>EMPRESA</span><span>RESPONSÁVEL E CONTATO</span><span>VERTICAL</span><span>DIAGNÓSTICO</span><span>PONTUAÇÃO</span><span>TRILHA</span><span>ATUALIZAÇÃO</span><span /></div>
+            <div className="emh"><span>EMPRESA</span><span>RESPONSÁVEL E CONTATO</span><span>VERTICAL</span><span>MATURIDADE DO FORMULÁRIO</span><span>PONTUAÇÃO DE CAPTAÇÃO</span><span>TRILHA APÓS N1</span><span>ATUALIZAÇÃO</span><span /></div>
             {linhas.map((l) => {
               const p = l.p, b = p?.score_breakdown;
               return (
@@ -137,9 +169,9 @@ export function Empresas({ c }: { c: ContextoDiag }) {
                   <div className="c-org"><button type="button" className="linkbtn dgn" onClick={() => c.abrirLead(l.d)}>{l.nome}</button><span>{[l.d.setor, p?.cidade].filter(Boolean).join(' · ') || '—'}</span><span>instância {l.d.instancia}</span></div>
                   <div className="c-org"><b style={{ fontWeight: 600 }}>{p?.responsavel || '—'}</b>{p?.email && <span>✉ {p.email}</span>}{p?.telefone && <span>☎ {telefone(p.telefone)}</span>}</div>
                   <div className="c-v">{p ? <VTag v={p.suggested_vertical} /> : <span className="mut">—</span>}</div>
-                  <div className="c-d"><b>{p ? `${p.percentual}%` : '—'}</b><div className="mbar"><i style={{ width: `${p?.percentual ?? 0}%` }} /></div></div>
+                  <div className="c-d"><b>{p ? `${p.percentual}%` : '—'}</b><MaturidadePill nivel={l.nivel} /><div className="mbar"><i style={{ width: `${p?.percentual ?? 0}%` }} /></div></div>
                   <div className="c-n"><b className="nbig">{p ? p.lead_score : '—'}</b><div className="mp2">{FATORES.map((f) => <span key={f.k}><i style={{ color: f.c }}>{f.s}</i> <b>{b ? b[f.k] : '—'}</b></span>)}</div></div>
-                  <div><TrPill t={l.trilha} /></div>
+                  <div>{l.trilha ? <TrPill t={l.trilha} /> : <span className="mut">Aguardando N1</span>}</div>
                   <div className="c-u"><b>{ha(l.d.atualizado_em)}</b><span>{dataHora(l.d.atualizado_em)}</span></div>
                   <div className="c-a"><button type="button" className="btn-lead" onClick={() => c.abrirLead(l.d)}>Abrir cadastro</button></div>
                 </div>

@@ -93,7 +93,9 @@ export interface AnaliseOficial {
       companySize?: string; legalNature?: string;
     } | null;
     /** Diagnóstico de origem (Sistema Filho), só para quem pode ler a captação. */
-    childOrigin?: { respostas?: RespostaFormulario[]; resultado?: { percentual?: number; nivel?: string } } | null;
+    childOrigin?: { respostas?: RespostaFormulario[]; resultado?: { percentual?: number; nivel?: string }; perfil?: { setor?: string } } | null;
+    /** Segmento escolhido no cadastro "Adicionar startup". */
+    businessModel?: string;
   };
   triage?: { companyStatus?: string; legalName?: string; cnae?: string } | null;
 }

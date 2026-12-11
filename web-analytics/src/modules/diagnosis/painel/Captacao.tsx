@@ -12,8 +12,9 @@ import {
   type Linha, type Trilha,
 } from './dadosCaptacao';
 import { ELEG_TXT, FSYM, GRUPOS_CAP, GRUPO_CAP_IDX, ORDEM_FILTROS, REGRAS_VERSAO, type Situacao } from './regrasElegibilidade';
+import { MaturidadePill } from './PlanoLead';
 import { GtsBtn, fstyle } from './Elegibilidade';
-import { ETAPAS, chaveDiag, ha, num, pct, telefone } from './formato';
+import { chaveDiag, ha, num, pct, progressoDiag, telefone } from './formato';
 
 /* ---------- peças visuais do modelo ---------- */
 export const VTag = ({ v }: { v?: string | null }) => (
@@ -53,7 +54,7 @@ export function GtsSecao({ c }: { c: ContextoDiag }) {
       <section className="card" aria-label="Inteligência de captação e empresas no sistema">
         <div className="between">
           <div><h2>Inteligência de Captação · funil de encaminhamento</h2><p className="sub">Dados da Central de Captação para os filtros atuais. Cada empresa é encaminhada com confirmação e fica registrada na Central de Análise.</p></div>
-          <button type="button" className="btn-lead big" onClick={() => c.irPara('captacao')}>Abrir a Central de Captação →</button>
+          <button type="button" className="btn-lead big" onClick={() => c.irPara('leads')}>Ver todos os leads →</button>
         </div>
         <div className="gf">
           {etapas.map(([rotulo, v, cor], i) => (
@@ -113,7 +114,7 @@ export function PorTrilha({ c }: { c: ContextoDiag }) {
     : ordem === 'diag' ? nn(y.p?.percentual) - nn(x.p?.percentual) : nn(y.p?.lead_score) - nn(x.p?.lead_score) || Date.parse(y.d.atualizado_em) - Date.parse(x.d.atualizado_em);
   const grupos: Array<[string, string, string]> = [
     ...TRILHAS.map((t) => [t, TR_REGRA[t], TR_C[t]] as [string, string, string]),
-    ['sem', 'Sem trilha: definida só na triagem de mesa (N1)', '#6B7A90'],
+    ['sem', 'Formulário → encaminhamento → N1. A trilha aguarda o alinhamento.', '#6B7A90'],
   ];
   const linha = (l: Linha) => {
     const p = l.p, b = p?.score_breakdown;
@@ -125,8 +126,8 @@ export function PorTrilha({ c }: { c: ContextoDiag }) {
           {contato(l) && <span>{contato(l)}</span>}
         </div>
         <div className="c-v">{p ? <VTag v={l.av.F.F1.vertical} /> : <span className="mut">—</span>}</div>
-        <div className="c-d">{l.concluido && p ? <><b>{p.percentual}%</b><div className="mbar"><i style={{ width: `${p.percentual}%` }} /></div></>
-          : <span className="mut">{l.concluido ? 'Concluído' : `Parou em ${ETAPAS[Math.max(1, l.d.etapa) - 1]}`}</span>}</div>
+        <div className="c-d">{l.concluido && p ? <><b>{p.percentual}%</b><MaturidadePill nivel={l.nivel} /><div className="mbar"><i style={{ width: `${p.percentual}%` }} /></div></>
+          : <span className="mut">{l.concluido ? 'Concluído' : `Na etapa ${progressoDiag(l.d.etapa).atual} · ${progressoDiag(l.d.etapa).nomeAtual}`}</span>}</div>
         <div className="c-n">
           <b className={`nbig${p ? '' : ' off'}`}>{p ? p.lead_score : '—'}</b>
           <div className="mp2">{FATORES.map((f) => <span key={f.k} title={`${f.n} (máx. ${f.max})`}><i style={{ color: f.c }}>{f.s}</i> <b>{b ? b[f.k] : '—'}</b></span>)}</div>
@@ -159,7 +160,7 @@ export function PorTrilha({ c }: { c: ContextoDiag }) {
       />
       <section className="card" aria-label="Diagnósticos registrados">
         <div className="between">
-          <div><h2>Por trilha</h2><p className="sub">Agrupados pela trilha projetada pelo servidor. Dentro de cada grupo, a maior pontuação vem primeiro. Abra o lead para ver as respostas.</p></div>
+          <div><h2>Por trilha</h2><p className="sub">A maturidade vem do formulário antes do encaminhamento. Depois, o alinhamento da N1 define a trilha. A pontuação de captação ajuda a organizar os contatos.</p></div>
           <button type="button" className="btn-lead big" onClick={() => c.irPara('leads')}>Ver todos os leads →</button>
         </div>
         <div className="row" style={{ justifyContent: 'space-between', gap: 12 }}>
@@ -170,14 +171,14 @@ export function PorTrilha({ c }: { c: ContextoDiag }) {
           </div>
           <label className="row" style={{ gap: 8, fontSize: 14, color: 'var(--muted)' }}>Ordenar por
             <select className="in" aria-label="Ordenar diagnósticos" value={ordem} onChange={(e) => setOrdem(e.target.value)}>
-              <option value="nota">Maior pontuação (quem abordar primeiro)</option>
+              <option value="nota">Maior pontuação de captação</option>
               <option value="diag">Maior resultado do diagnóstico</option>
               <option value="recente">Atualização mais recente</option>
             </select>
           </label>
         </div>
         <div className="dgw"><div className="dgin">
-          <div className="dgh"><span>EMPRESA</span><span>VERTICAL</span><span>DIAGNÓSTICO</span>
+          <div className="dgh"><span>EMPRESA</span><span>VERTICAL</span><span>MATURIDADE DO FORMULÁRIO</span>
             <span>PONTUAÇÃO <em>· {FATORES.map((f) => <span key={f.k}><b style={{ color: f.c }}>{f.s}</b> {f.n} </span>)}</em></span>
             <span>PRIORIDADE</span><span>ATUALIZAÇÃO</span><span /></div>
           {blocos.some(Boolean) ? blocos : <div className="empty">Nenhum diagnóstico com estes filtros.</div>}
@@ -235,7 +236,7 @@ export function CentralCaptacao({ c }: { c: ContextoDiag }) {
         <div className="c-prog">
           <div className="between"><span>{feitas} de 5 etapas</span><strong>{pc}%</strong></div>
           <div className="track" style={{ height: 6 }}><div className="fill" style={{ width: `${pc}%`, background: pc === 100 ? '#059669' : '#D97706' }} /></div>
-          <span className="mut">{l.concluido ? 'Formulário concluído' : `Etapa ${l.d.etapa}: ${ETAPAS[l.d.etapa - 1] ?? ''}`} · {ha(l.d.atualizado_em)}</span>
+          <span className="mut">{l.concluido ? 'Formulário concluído' : progressoDiag(l.d.etapa).texto} · {ha(l.d.atualizado_em)}</span>
         </div>
         <div className="c-filt">
           {ORDEM_FILTROS.map((k) => { const f = l.av.F[k]; return <span key={k} title={`${k} · ${f.nome}: ${f.st}. ${f.just}`} style={fstyle(f.st)}>{k} {FSYM[f.st]}</span>; })}

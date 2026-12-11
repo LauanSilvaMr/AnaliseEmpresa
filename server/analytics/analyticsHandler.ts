@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { gzipSync } from 'node:zlib';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Duplex } from 'node:stream';
 import type {
@@ -83,13 +84,26 @@ interface ActorLike {
 }
 
 function sendJson(res: ServerResponse, status: number, data: unknown): void {
-  res.writeHead(status, {
+  const raw = Buffer.from(JSON.stringify(data), 'utf8');
+  const acceptEncoding = String((res as any).req?.headers?.['accept-encoding'] || '');
+  const headers: Record<string, string | number> = {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'no-referrer',
-  });
-  res.end(JSON.stringify(data));
+  };
+  let body: Buffer = raw;
+  if (raw.length >= 1024 && /\bgzip\b/i.test(acceptEncoding)) {
+    const gz = gzipSync(raw, { level: 4 });
+    if (gz.length < raw.length) {
+      body = gz;
+      headers['Content-Encoding'] = 'gzip';
+      headers['Vary'] = 'Accept-Encoding';
+    }
+  }
+  headers['Content-Length'] = body.length;
+  res.writeHead(status, headers);
+  res.end(body);
 }
 
 async function readOptionalJson(req: IncomingMessage): Promise<unknown> {

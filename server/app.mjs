@@ -70,6 +70,7 @@ import {
 import { validateCriteria } from "../shared/criteria.mjs";
 import { createServer } from "node:http";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { gzipSync } from "node:zlib";
 import { childPayload, childUuid } from "./child-payload.mjs";
 import {
   pool,
@@ -114,7 +115,9 @@ const sessions = new Map();
 // Padroniza JSON, cabeçalhos e ausência de cache. Os erros da API continuam JSON, inclusive quando o
 // frontend está integrado.
 function reply(res, status, data, headers = {}) {
-  res.writeHead(status, {
+  const raw = Buffer.from(JSON.stringify(data), "utf8");
+  const acceptEncoding = String(res.req?.headers?.["accept-encoding"] || "");
+  const outHeaders = {
     "Content-Type":
       status >= 400
         ? "application/problem+json; charset=utf-8"
@@ -123,8 +126,24 @@ function reply(res, status, data, headers = {}) {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
     ...headers,
-  });
-  res.end(JSON.stringify(data));
+  };
+  let body = raw;
+  if (
+    raw.length >= 1024 &&
+    /\bgzip\b/i.test(acceptEncoding) &&
+    !outHeaders["Content-Encoding"] &&
+    !outHeaders["content-encoding"]
+  ) {
+    const gz = gzipSync(raw, { level: 4 });
+    if (gz.length < raw.length) {
+      body = gz;
+      outHeaders["Content-Encoding"] = "gzip";
+      outHeaders["Vary"] = "Accept-Encoding";
+    }
+  }
+  outHeaders["Content-Length"] = body.length;
+  res.writeHead(status, outHeaders);
+  res.end(body);
 }
 // Lê e valida o corpo JSON dentro dos limites permitidos; protege a API antes de chegar às regras de
 // negócio.
@@ -737,6 +756,8 @@ export function createApp({
           await savePacket("formulario", normalizedDiag.form_versao, normalizedCatalog);
           diagResult = await savePacket("diagnostico", personId, normalizedDiag);
         }
+        // Identificador apagado (LGPD/limpeza): o navegador deve começar um novo diagnóstico com outro id_pessoa.
+        insist(diagResult?.error !== "deleted", 409, "CHILD_PERSON_DELETED", "Este diagnóstico foi apagado. Comece um novo.");
         insist(!diagResult?.error, 409, "CHILD_DIAGNOSTIC_CONFLICT", "Não foi possível gravar esta revisão do diagnóstico.");
         void analytics.childAlerts?.recordChildPacket({ instance: instanceId, kind: "diagnostico", id: personId, payload: normalizedDiag });
         if (normalizedDiag.etapa_concluida === 5) {
@@ -999,6 +1020,20 @@ export function createApp({
           });
 
           const dRes = await c.query("SELECT captacao.child_conversion_candidates() items");
+          // A leitura respeita a RLS de cada análise. Sem empresa encaminhada/N1 concluída, permanece pendente.
+          const companyIds = [...new Set(dRes.rows[0].items.map(row => row.company_id).filter(Boolean))];
+          const n1Rows = companyIds.length ? (await c.query(`
+            SELECT s.id AS company_id, f.data->'n1' AS n1
+              FROM adtis.startup s
+              JOIN LATERAL (
+                SELECT id FROM adtis.analysis
+                 WHERE startup_id=s.id AND state NOT IN ('SUBSTITUIDA','REPROVADA_TRIAGEM')
+                 ORDER BY created_at DESC, id DESC LIMIT 1
+              ) a ON true
+              JOIN adtis.analysis_flow f ON f.analysis_id=a.id
+             WHERE s.id=ANY($1::uuid[]) AND s.archived_at IS NULL AND s.deleted_at IS NULL
+          `, [companyIds])).rows : [];
+          const n1ByCompany = new Map(n1Rows.map(row => [row.company_id, row.n1]));
           const leads = dRes.rows[0].items
               .map((row) => {
                 const s1 = row.stages?.['1']?.dados || {};
@@ -1013,7 +1048,9 @@ export function createApp({
                   email: idData.email || s1.email || '',
                   telefone: idData.telefone || s1.telefone || '',
                   stage: row.stage,
-                  percentual: row.resultado?.percentual ?? 0,
+                  percentual: row.resultado?.percentual,
+                  n1_alignment: n1ByCompany.get(row.company_id)?.preliminar?.alinhamento,
+                  n1_completed_at: n1ByCompany.get(row.company_id)?.em,
                   requested_contact: Boolean(row.interested),
                   contact_channel: row.contact_channel || null,
                   updated_at: row.updated_at,
@@ -1103,6 +1140,31 @@ export function createApp({
           const imported=(await c.query("SELECT submission_id FROM captacao.child_submission WHERE instance_id=$1 AND person_id=$2 AND source_revision=$3",[body.instanceId,body.personId,linked.sourceRevision])).rows[0];
           return {status:201,data:{ok:true,submissionId:imported?.submission_id ?? null,startupId:created.data.id,analysisId:created.data.analysisId,source:{instanceId:body.instanceId,personId:body.personId},opportunity:linked}};
         });
+        return reply(res,result.status,result.data);
+      }
+      // Apagar um lead do Diagnóstico Empresarial: reaproveita a exclusão do próprio formulário (pacote "exclusao"),
+      // que grava o marcador de apagado (o navegador da pessoa recomeça com outro id) e remove o diagnóstico e a
+      // oportunidade. Só o Superadmin (superadmin.manage, crítica: exige senha recente), com o nome exato e o motivo.
+      if (path === "/api/filho/delete-lead" && req.method === "POST") {
+        const body = await bodyOf(req);
+        shape(body,["instanceId","personId","confirmation","reason"]);
+        insist(typeof body.instanceId === "string" && /^[a-z0-9][a-z0-9_-]{0,39}$/.test(body.instanceId) && childUuid.test(body.personId || ""),422,"INVALID_DIAGNOSTIC","Informe a instância e o diagnóstico.");
+        const reason=text(body.reason,"Motivo",500,8);
+        const result=await mutation(actor,"POST /api/filho/delete-lead",req.headers["idempotency-key"],body,requestId,async c=>{
+          const detail=(await c.query("SELECT captacao.child_diagnostic_detail($1,$2,$3) data",[body.instanceId,body.personId,requestId])).rows[0].data;
+          insist(detail,404,"NOT_FOUND","Lead não encontrado ou já apagado.");
+          // Sem organização informada, o painel mostra "Diagnóstico <8 primeiros caracteres do id>".
+          const nome=String(detail.identificacao?.organizacao || detail.etapas?.["1"]?.dados?.organizacao || "").trim() || `Diagnóstico ${body.personId.slice(0,8)}`;
+          insist(typeof body.confirmation === "string" && body.confirmation.trim() === nome,422,"CONFIRMATION_REQUIRED","Digite o nome exato da organização para confirmar.");
+          const payload={id_pessoa:body.personId,em:new Date(now()).toISOString(),visitantes:[]};
+          const hash=createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+          const attempt=randomUUID();
+          const r=(await c.query("SELECT captacao.receive_child_packet($1,$2,$3,$4,$5,$6,$7) data",[body.instanceId,attempt,`admin:exclusao:${body.personId}:${attempt.slice(0,8)}`,hash,"exclusao",body.personId,payload])).rows[0]?.data;
+          insist(!r?.error,409,"CHILD_DELETE_FAILED","Não foi possível apagar este lead agora.");
+          await event(c,actor,"CHILD_LEAD_DELETED",body.instanceId+":"+body.personId,requestId,{organizacao:nome},{reason});
+          return {status:200,data:{ok:true,instanceId:body.instanceId,personId:body.personId}};
+        });
+        analytics.notifyDomainChange?.(["analyses","overview"]);
         return reply(res,result.status,result.data);
       }
       if (path === "/api/portal/client-panel" && req.method === "GET") {

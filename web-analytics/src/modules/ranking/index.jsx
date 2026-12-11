@@ -26,20 +26,24 @@ import { baixarCsv, gerarCsv } from './utils/csv';
 import { montarEmpresas, publicadas, variacaoDoHistorico } from './utils/dados';
 import { contar, filtrar, ordenar, paginar, setoresDe } from './utils/filtros';
 
-/** GET /api/v2/ranking e, com startup.read, GET /api/startups. Não toca em estado. */
-async function buscarRanking(api, leStartups) {
+/** GET /api/v2/ranking, com startup.read GET /api/startups e com evaluation.read GET /api/analysis-flow. Não toca em estado. */
+async function buscarRanking(api, leStartups, leFluxo) {
   try {
-    const [r, e] = await Promise.all([
+    const [r, e, f] = await Promise.all([
       api('/api/v2/ranking'),
       leStartups ? api('/api/startups').catch(() => null) : Promise.resolve(null),
+      leFluxo ? api('/api/analysis-flow').catch(() => null) : Promise.resolve(null),
     ]);
     const d = await lerJson(r);
     if (!r.ok) return { erro: d?.detail || d?.message || `Não foi possível carregar o ranking (${r.status}).`, itens: [], startups: new Map() };
     const j = e?.ok ? await lerJson(e) : null;
+    const fl = f?.ok ? await lerJson(f) : null;
     return {
       erro: null,
       itens: Array.isArray(d?.items) ? d.items : [],
       startups: new Map((Array.isArray(j?.items) ? j.items : []).map((x) => [x.id, x])),
+      // Etapa da Central (1–8) por empresa: o mesmo registro que alimenta a fila de análises.
+      etapas: new Map((Array.isArray(fl?.items) ? fl.items : []).map((x) => [x.startupId, x.stage])),
     };
   } catch (err) {
     if (err?.name === 'AbortError') return { abortado: true };
@@ -50,9 +54,11 @@ async function buscarRanking(api, leStartups) {
 export default function RankingGeral({ session }) {
   const api = useModuleFetch();
   const leStartups = hasInternalCapability(session, 'startup.read');
+  const leFluxo = hasInternalCapability(session, 'evaluation.read');
   const st = useRankingState();
   const [itens, setItens] = useState(/** @type {any[]|null} */ (null));
   const [startups, setStartups] = useState(() => new Map());
+  const [etapas, setEtapas] = useState(() => new Map());
   const [variacoes, setVariacoes] = useState(() => new Map());
   const pedidas = useRef(new Set());
   const [erro, setErro] = useState(/** @type {string|null} */ (null));
@@ -69,16 +75,17 @@ export default function RankingGeral({ session }) {
     pedidas.current = new Set();
     setVariacoes(new Map());
     setStartups(res.startups);
+    setEtapas(res.etapas ?? new Map());
     setItens(res.itens);
     setAtualizadoEm(new Date());
   }, []);
-  useEffect(() => { buscarRanking(api, leStartups).then(aplicar); }, [api, leStartups, aplicar]);
+  useEffect(() => { buscarRanking(api, leStartups, leFluxo).then(aplicar); }, [api, leStartups, leFluxo, aplicar]);
   useDomainRealtime(['ranking', 'analyses', 'overview', 'portfolio', 'methodology'], () => {
-    buscarRanking(api, leStartups).then(aplicar);
+    buscarRanking(api, leStartups, leFluxo).then(aplicar);
   });
-  const atualizar = () => { setCarregando(true); buscarRanking(api, leStartups).then(aplicar); };
+  const atualizar = () => { setCarregando(true); buscarRanking(api, leStartups, leFluxo).then(aplicar); };
 
-  const empresas = useMemo(() => (itens ? montarEmpresas(itens, startups, variacoes) : []), [itens, startups, variacoes]);
+  const empresas = useMemo(() => (itens ? montarEmpresas(itens, startups, variacoes, etapas) : []), [itens, startups, variacoes, etapas]);
   const pub = useMemo(() => publicadas(empresas), [empresas]);
   const contagens = useMemo(() => contar(empresas), [empresas]);
   const setores = useMemo(() => setoresDe(empresas), [empresas]);

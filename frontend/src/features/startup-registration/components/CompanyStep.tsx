@@ -4,6 +4,7 @@ import type { ChangeEvent } from 'react';
 import { isoToBr, maskCep, maskCnpj, maskDate, maskUf, maskYear, shortDateTime } from '../lib/masks';
 import type { Lookup } from '../lib/payload';
 import { SETORES, situacaoClass, situacaoLabel } from '../lib/registry';
+import { segmentosDoSetor } from '../../../../../shared/setores-adtis.mjs';
 import type { Estagio, Publico, TextField } from '../types';
 import type { UseCnpjLookup } from '../useCnpjLookup';
 import type { StepCtx } from './context';
@@ -39,7 +40,6 @@ const ESTAGIOS: ReadonlyArray<readonly [Exclude<Estagio, ''>, string]> = [
   ['Em escala', 'Em escala'],
 ];
 const PUBLICOS: ReadonlyArray<readonly [Publico, string]> = [['Empresas', 'Empresas'], ['Pessoas', 'Pessoas'], ['Governo', 'Governo']];
-const GRUPOS = ['Saúde digital', 'Biotecnologia', 'Software / SaaS', 'Hardware / IoT', 'Serviços', 'Impacto social'];
 const CLIENTES = ['Pessoas', 'Empresas', 'Governo', 'Instituições de ensino e saúde'];
 
 export function CompanyStep({ ctx, cnpj, lookup, consulted, banner, onUndo, cepBusy, cepMessage, onCep, logo, initial, onLogo, onLogoRemove }: Props) {
@@ -100,10 +100,10 @@ export function CompanyStep({ ctx, cnpj, lookup, consulted, banner, onUndo, cepB
           <Field k="nome" label="Como a startup se chama?" required autoTag="AUTO" auto={a('nome')} bad={isBad('nome')} hint="Use o nome pelo qual a empresa é conhecida." error="Informe o nome da startup.">
             <div className="in">{input('nome', { placeholder: 'Nome conhecido no mercado', check: true, hint: true, error: true, autoComplete: 'organization' })}</div>
           </Field>
-          <Field k="setor" label="Com o que a startup trabalha?" required autoTag="SUGERIDO" auto={a('setor')} bad={isBad('setor')} hint="Escolha a área mais próxima. Se não encontrar, selecione Outro." error="Escolha o setor.">
+          <Field k="setor" label="Em qual setor a startup atua?" required autoTag="SUGERIDO" auto={a('setor')} bad={isBad('setor')} hint="Saúde ou Desenvolvimento tecnológico e inovação. O segmento é escolhido logo abaixo." error="Escolha o setor.">
             <div className="in">
               <select id={fid('setor')} data-k="setor" value={t.setor} onChange={on('setor')} onBlur={() => touch('setor')} aria-invalid={isBad('setor') || undefined} aria-describedby={describedBy('setor', true, true)}>
-                <option value="">Selecione a área</option>
+                <option value="">Selecione o setor</option>
                 {SETORES.map((s) => <option key={s}>{s}</option>)}
               </select>
             </div>
@@ -173,11 +173,11 @@ export function CompanyStep({ ctx, cnpj, lookup, consulted, banner, onUndo, cepB
 
       <div className="cd"><div className="ch"><h4>Solução e propósito</h4><span>Obrigatório · não pode ser pulado</span></div>
         <div className="gr">
-          <Field k="grupo" label="Em qual grupo a solução se encaixa?" required bad={isBad('grupo')} error="Escolha o grupo da solução.">
+          <Field k="grupo" label="Qual o segmento da empresa?" required bad={isBad('grupo')} error={t.setor ? 'Escolha o segmento dentro do setor escolhido.' : 'Escolha primeiro o setor.'}>
             <div className="in">
               <select id={fid('grupo')} data-k="grupo" value={t.grupo} onChange={on('grupo')} onBlur={() => touch('grupo')} aria-invalid={isBad('grupo') || undefined} aria-describedby={describedBy('grupo', false, true)}>
-                <option value="">Selecione o grupo</option>
-                {GRUPOS.map((g) => <option key={g}>{g}</option>)}
+                <option value="">{t.setor ? 'Selecione o segmento' : 'Escolha o setor primeiro'}</option>
+                {segmentosDoSetor(t.setor).map((g) => <option key={g}>{g}</option>)}
               </select>
             </div>
           </Field>

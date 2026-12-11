@@ -2,30 +2,27 @@
  * Mapeamento das consultas (CNPJ e CEP) para os campos do formulário, e a regra de preenchimento
  * automático: nunca sobrescrever o que o usuário digitou — só preenche campo vazio ou ainda marcado AUTO.
  */
+import { SETORES_ADTIS, SETOR_DTI, SETOR_SAUDE } from '../../../../../shared/setores-adtis.mjs';
 import type { AutoMap, AutoSource, CepLookupResponse, FormState, RegistrySnapshot, Situacao, TextField } from '../types';
 import { isoToBr, maskCep, titleCase } from './masks';
 
 export type FieldValues = Partial<Record<TextField, string>>;
 
 /** Setores oferecidos no cadastro (lista do protótipo). */
-export const SETORES = ['Tecnologia', 'Saúde', 'Educação', 'Agronegócio', 'Energia', 'Turismo', 'Logística', 'Indústria', 'Finanças', 'Terceiro Setor', 'Outro'] as const;
+/** Setores do ADTIS: Saúde e Desenvolvimento tecnológico e inovação (o segmento vem de shared/setores-adtis.mjs). */
+export const SETORES = SETORES_ADTIS;
 
 /** Setor sugerido pela natureza jurídica e pela divisão (2 primeiros dígitos) do CNAE principal. */
 export function sectorFromCnae(cnae: string, legalNature = ''): string {
-  if (/associa|funda/i.test(legalNature)) return 'Terceiro Setor';
-  const g = Number(String(cnae).padStart(7, '0').slice(0, 2));
+  void legalNature; // a natureza jurídica não indica o setor
+  const c = String(cnae).replace(/\D/g, '').padStart(7, '0');
+  const g = Number(c.slice(0, 2));
   if (!g) return '';
-  if ([62, 63, 58, 61, 72].includes(g)) return 'Tecnologia';
-  if ([86, 87, 75].includes(g)) return 'Saúde';
-  if (g === 85) return 'Educação';
-  if (g >= 1 && g <= 3) return 'Agronegócio';
-  if ([35, 19].includes(g)) return 'Energia';
-  if ([55, 56, 79].includes(g)) return 'Turismo';
-  if (g >= 49 && g <= 53) return 'Logística';
-  if (g >= 10 && g <= 33) return 'Indústria';
-  if (g >= 64 && g <= 66) return 'Finanças';
-  if (g === 94) return 'Terceiro Setor';
-  return 'Outro';
+  // Saúde: atenção à saúde (86, 87), farmoquímicos e farmacêuticos (21), instrumentos médicos e odontológicos (325).
+  if ([86, 87, 21].includes(g) || c.startsWith('325')) return SETOR_SAUDE;
+  // Desenvolvimento tecnológico e inovação: software e TI (62, 63), P&D (72), eletrônicos (26), telecom (61).
+  if ([62, 63, 72, 26, 61].includes(g)) return SETOR_DTI;
+  return '';
 }
 
 const tc = (s: string | undefined): string => (s ? titleCase(s.trim()) : '');
@@ -34,7 +31,7 @@ const tc = (s: string | undefined): string => (s ? titleCase(s.trim()) : '');
 export function registryToValues(r: RegistrySnapshot): FieldValues {
   const street = [r.streetType, r.street].filter((x) => x && x.trim()).join(' ');
   const v: FieldValues = {
-    nome: tc(r.tradeName) || tc(r.legalName),
+    nome: ((r.tradeName || '').trim() || (r.legalName || '').trim()).toLocaleUpperCase('pt-BR'),
     setor: sectorFromCnae(r.cnae, r.legalNature),
     ano: /^\d{4}-\d{2}-\d{2}$/.test(r.foundationDate) ? r.foundationDate.slice(0, 4) : '',
     razao: (r.legalName || '').trim(),

@@ -64,6 +64,8 @@ export interface Empresa {
   currentPublishedAt?: string | null;
   /** Protocolos de passagem de etapa emitidos no Dash Geral (db/091_startup_stage_protocol.sql). */
   stageEntries?: ProtocoloEtapa[] | null;
+  /** Revisão de retenção: exigida para arquivar, mandar à Lixeira ou apagar. */
+  archiveRevision?: number;
 }
 
 export interface ProtocoloEtapa {

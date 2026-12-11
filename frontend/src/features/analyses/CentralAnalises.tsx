@@ -16,11 +16,13 @@ import { ModalDados } from './components/ModalDados';
 import { ModalN1 } from './components/ModalN1';
 import { ModalN2 } from './components/ModalN2';
 import { ModalRegistro } from './components/ModalRegistro';
+import { ModalGuardadas, ModalRemover, type AlvoRemocao } from './components/ModalRemocao';
 import { ModalRevisao } from './components/ModalRevisao';
 import { Panorama } from './components/Panorama';
 import { useDatasPanorama } from './host';
 import { FILTROS_PADRAO, linha, resumir } from './lib';
-import { fecharPopover, podeOperar, useCentral } from './store';
+import { permissoesRetencao } from './remocao';
+import { avisar, fecharPopover, podeOperar, useCentral } from './store';
 import type { Filtros, LinhaFila, ModalAberto } from './types';
 
 /** Relógio da fila: avança a cada 30 s para o tempo nas etapas e a liberação da N2 correrem sozinhos. */
@@ -81,6 +83,12 @@ export function CentralAnalises(): ReactElement {
   const [compacto, setCompacto] = useState(false);
   const [mostrarPanorama, setMostrarPanorama] = useState(true);
   const mudar = (parcial: Partial<Filtros>) => setFiltros((f) => ({ ...f, ...parcial }));
+  const [remover, setRemover] = useState<AlvoRemocao | null>(null);
+  const [guardadas, setGuardadas] = useState(false);
+  // Remover e Lixeira dependem das permissões de retenção da sessão (recalculadas a cada sessão/fila nova).
+  const ret = useMemo(() => (s.previa ? null : permissoesRetencao()), [s.previa, s.usuario.id, s.empresas]);
+  const podeRemover = !!ret && (ret.arquivar || ret.lixeira);
+  const aoRemover = (l: LinhaFila) => setRemover({ startupId: l.e.realId!, nome: l.e.n, setor: l.e.s, revisao: l.e.archiveRevision ?? 0 });
 
   // Um cadastro novo limpa os filtros (ajuste de estado durante a renderização, sem efeito).
   const [reinicio, setReinicio] = useState(s.reinicioFiltros);
@@ -137,6 +145,11 @@ export function CentralAnalises(): ReactElement {
           <p>Dados, N1, agenda, N2 (DISEC), revisão, validação, confirmação e publicação em um único fluxo.</p>
         </div>
         <div className="r">
+          {ret?.ler && (
+            <button type="button" className="btn w" data-abrir-guardadas onClick={() => setGuardadas(true)}>
+              Arquivadas e Lixeira
+            </button>
+          )}
           <span className="pill" id="rolechip">
             {selo}
           </span>
@@ -162,7 +175,7 @@ export function CentralAnalises(): ReactElement {
 
       <Indicadores r={r} />
 
-      <Fila todas={todas} filtros={filtros} mudar={mudar} pessoas={s.pessoas} carregado={s.carregado} agora={agora} ocupado={s.ocupado} somenteLeitura={!podeOperar(s.usuario)} />
+      <Fila todas={todas} filtros={filtros} mudar={mudar} pessoas={s.pessoas} carregado={s.carregado} agora={agora} ocupado={s.ocupado} somenteLeitura={!podeOperar(s.usuario)} aoRemover={podeRemover ? aoRemover : undefined} />
 
       <section id="an" className="pilha" aria-label="Agenda e panorama analítico" hidden={!mostrarPanorama}>
         <Agenda todas={todas} agora={agora} ocupado={s.ocupado} somenteLeitura={!podeOperar(s.usuario)} />
@@ -174,6 +187,8 @@ export function CentralAnalises(): ReactElement {
 
       {s.modal && lm && <JanelaAberta m={s.modal} l={lm} todas={todas} agora={agora} />}
       {s.popover && lp && <PopoverAnalistas pop={s.popover} l={lp} />}
+      {remover && <ModalRemover alvo={remover} aoFechar={() => setRemover(null)} avisar={avisar} />}
+      {guardadas && <ModalGuardadas aoFechar={() => setGuardadas(false)} avisar={avisar} />}
       <div id="tip" ref={dica} role="tooltip" />
       {s.toast && <Aviso key={s.toast.id} texto={s.toast.texto} />}
     </div>

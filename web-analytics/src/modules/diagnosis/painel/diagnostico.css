@@ -808,3 +808,25 @@
 .dg5 .cap-top h2{font-weight:700}
 .dg5 .al2.acoes{grid-template-columns:minmax(0,1fr) 120px auto}
 .dg5 .al2.acoes>.row{flex-wrap:nowrap}
+/* Avanço do formulário etapa a etapa (lead ainda em preenchimento) */
+.dg5 .etp{list-style:none;margin:10px 0 4px;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.dg5 .etp li{display:flex;gap:9px;align-items:flex-start;padding:10px 11px;border-radius:12px;border:1px solid var(--line,#dfe8e4);background:#fff}
+.dg5 .etp li i{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:13px;background:#eef3f1;color:#60756f}
+.dg5 .etp li span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.dg5 .etp li b{font-size:13px;line-height:1.25;color:var(--ink,#10231f)}
+.dg5 .etp li small{font-size:12px;color:var(--muted,#60756f)}
+.dg5 .etp li.ok{background:#f1f8f5;border-color:#b7d9c9}.dg5 .etp li.ok i{background:#14574b;color:#fff}
+.dg5 .etp li.agora{border:1.5px solid #d97706;background:#fffaf0}.dg5 .etp li.agora i{background:#d97706;color:#fff}.dg5 .etp li.agora small{color:#b45309;font-weight:700}
+@media(max-width:900px){.dg5 .etp{grid-template-columns:1fr}}
+/* Rodapé do card do lead: lixeira encostada em "Abrir lead" (o card é um botão, então a lixeira fica por cima, no espaço reservado) */
+.dg5 .lc2-acoes{display:inline-flex;align-items:center;gap:8px;flex:none}
+.dg5 .lc2-slot{width:34px;height:34px;flex:none}
+.dg5 .lc2-foot .btn-lead{width:110px;padding:0}
+.dg5 button.lc2-del{position:absolute;right:139px;bottom:21px;width:34px!important;height:34px!important;border-radius:10px!important;border:1px solid #f1c9c4!important;background:#fff!important;color:#b42318!important;transition:background .12s,border-color .12s}
+.dg5 button.lc2-del:hover{background:#fdf0ee!important;border-color:#e59a91!important}
+.dg5 button.lc2-del:focus-visible{outline:2px solid #b42318;outline-offset:2px}
+/* O card do lead ocupa exatamente a coluna da grade (antes transbordava e a lixeira ficava fora do lugar) */
+.dg5 .lgrid2>div{min-width:0}
+.dg5 .lcard2{width:100%;min-width:0;overflow:hidden}
+.dg5 .lcard2 .lc2-n,.dg5 .lcard2 .lc2-s{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dg5 .lcard2 .lc2-ct span{min-width:0;overflow-wrap:anywhere}

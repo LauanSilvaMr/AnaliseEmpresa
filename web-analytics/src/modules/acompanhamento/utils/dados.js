@@ -97,7 +97,8 @@ export const FILTROS = [
 /** Indicadores do topo, só sobre as empresas em acompanhamento cujo plano a sessão pôde ler. */
 export function indicadores(linhas, agora = Date.now()) {
   const soma = (f) => linhas.reduce((s, l) => (l.resumo && f(l.resumo) !== null ? s + f(l.resumo) : s), 0);
-  const algum = (f) => linhas.some((l) => l.resumo && f(l.resumo) !== null);
+  // Sem empresas não há o que ler: mostra zero, não "sem acesso".
+  const algum = (f) => linhas.length === 0 || linhas.some((l) => l.resumo && f(l.resumo) !== null);
   const em30 = agora + 30 * 86400000;
   const reunioes = linhas.reduce((s, l) => s + lista(l.resumo?.reunioes).filter((m) => m.state === 'SCHEDULED' && Date.parse(m.starts_at) >= agora && Date.parse(m.starts_at) <= em30).length, 0);
   return {

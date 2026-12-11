@@ -15,7 +15,8 @@ import {
   ADER_LABEL, ELEG_TXT, FCOL, FSYM, ORDEM_FILTROS, REGRAS_VERSAO, avaliar,
   type Avaliacao, type Filtro, type Perfil, type Situacao,
 } from './regrasElegibilidade';
-import { ETAPAS, OPORTUNIDADE, chaveDiag, dataHora, iniciais, lerJson, telefone } from './formato';
+import { ETAPAS, OPORTUNIDADE, chaveDiag, dataHora, iniciais, lerJson, progressoDiag, telefone } from './formato';
+import { PlanoLead, TrilhaProvavel } from './PlanoLead';
 
 /** Passos até "Em análise" a partir de cada estado (mesma ordem exigida por captacao.update_child_opportunity). */
 const CAMINHO_ATE_ANALISE: Record<string, string[]> = {
@@ -118,7 +119,7 @@ const meta = (pares: Array<[string, any]>) => (
 export const bloco = (n: string | number, t: string, corpo: ReactNode) => <section className="blk span3"><h3><span className="letter">{n}</span>{t}</h3>{corpo}</section>;
 export const tile = (l: string, v: ReactNode, s: string, cor: string) => <div className="lk" style={{ '--c': cor } as CSSProperties}><span>{l}</span><b>{v}</b><small>{s}</small></div>;
 
-function Respostas({ det }: { det: any }) {
+function Respostas({ det, aberto = false }: { det: any; aberto?: boolean }) {
   const catalogo: any[] = Array.isArray(det?.catalogo) ? det.catalogo : [];
   const respostas = [2, 3, 4].flatMap((n) => {
     const dados: any[] = Array.isArray(det?.etapas?.[String(n)]?.dados) ? det.etapas[String(n)].dados : [];
@@ -126,7 +127,7 @@ function Respostas({ det }: { det: any }) {
   });
   if (!respostas.length) return null;
   return (
-    <details className="pkjson" style={{ marginTop: 6 }}>
+    <details className="pkjson" style={{ marginTop: 6 }} open={aberto}>
       <summary>Respostas do diagnóstico ({respostas.length} perguntas)</summary>
       <div style={{ padding: '6px 14px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
         {respostas.map(({ etapa: n, r, q }) => {
@@ -146,9 +147,37 @@ function Respostas({ det }: { det: any }) {
   );
 }
 
+/** Avanço do formulário etapa a etapa: concluídas (com data e respostas), a atual e as que faltam. */
+export function ProgressoEtapas({ det, etapa }: { det: any; etapa: number }) {
+  const { feitas, atual } = progressoDiag(etapa);
+  return (
+    <ol className="etp" aria-label="Avanço do formulário">
+      {ETAPAS.map((nome, i) => {
+        const n = i + 1, info = det?.etapas?.[String(n)];
+        const qtd = Array.isArray(info?.dados) ? info.dados.length : 0;
+        const estado = n <= feitas ? 'ok' : n === atual ? 'agora' : 'falta';
+        return (
+          <li key={nome} className={estado}>
+            <i aria-hidden="true">{estado === 'ok' ? '✓' : n}</i>
+            <span><b>Etapa {n} · {nome}</b>
+              <small>{estado === 'ok' ? `concluída${info?.concluida_em ? ' ' + dataHora(info.concluida_em) : ''}${n >= 2 && n <= 4 ? ` · ${qtd} respostas` : ''}` : estado === 'agora' ? 'em preenchimento' : 'aguardando'}</small>
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 export function Resultado({ det, etapa, comRespostas }: { det: any; etapa: number; comRespostas?: boolean }) {
   const res = det?.resultado;
-  if (!res) return <><p className="sub" style={{ margin: 0 }}>O diagnóstico ainda não foi calculado: o formulário parou na etapa {etapa} de 5 ({ETAPAS[etapa - 1] ?? '—'}).</p>{comRespostas && <Respostas det={det} />}</>;
+  if (!res) return (
+    <>
+      <p className="sub" style={{ margin: 0 }}>O resultado sai quando as 5 etapas forem concluídas. Até lá, o lead mostra o que já foi respondido: {progressoDiag(etapa).texto}.</p>
+      <ProgressoEtapas det={det} etapa={etapa} />
+      {comRespostas && <Respostas det={det} aberto />}
+    </>
+  );
   return (
     <>
       <div className="resrow">
@@ -222,7 +251,7 @@ export function ElegibilidadeModal({ c, l, fechar }: { c: ContextoDiag; l: Linha
             <div className="fgrid span3">{ORDEM_FILTROS.map((k) => <FiltroCard key={k} k={k} f={av.F[k]} />)}</div>
             {bloco('i', 'Perfil considerado', meta([
               ['Setor', perfil.setor], ['Aderência em saúde', ADER_LABEL[av.aderencia]], ['Vertical preliminar', av.F.F1.vertical ? VERT_S[av.F.F1.vertical] ?? av.F.F1.vertical : ''],
-              ['Formulário', l.concluido ? 'Concluído' : `Etapa ${l.d.etapa} de 5`], ['Diagnóstico', l.p && l.concluido ? `${l.p.percentual}%` : 'Indisponível'],
+              ['Formulário', l.concluido ? 'Concluído' : `${progressoDiag(l.d.etapa).feitas} de 5 etapas`], ['Diagnóstico', l.p && l.concluido ? `${l.p.percentual}%` : 'Indisponível'],
               ['No sistema', l.estado === 'CONVERTED' ? 'Sim · empresa criada' : 'Ainda não'],
             ]))}
             {av.motivos.length
@@ -363,7 +392,7 @@ export function EncaminharModal({ c, alvo, fechar }: { c: ContextoDiag; alvo: { 
           <div className="g2">
             <label className="f">CNPJ (opcional)<input className="in" value={conv.doc} disabled={ocupado} aria-invalid={!cnpjOk} onChange={(e) => setConv({ ...conv, doc: mascaraCnpj(e.target.value) })} placeholder="00.000.000/0000-00" /><small className="sub" style={!cnpjOk ? { color: '#A34444' } : undefined}>{!cnpjOk ? 'CNPJ inválido.' : 'CPF não é aceito. Sem CNPJ, a empresa entra com a pendência de cadastro legal.'}</small></label>
             <label className="f">E-mail da empresa<input className="in" type="email" value={conv.email} disabled={ocupado} onChange={(e) => setConv({ ...conv, email: e.target.value })} /></label>
-            <div className="f">Trilha<div className="in ro" aria-readonly="true" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>{linha?.trilha ? <span className="trl" style={{ background: TR_C[linha.trilha] }}>{linha.trilha}</span> : <span className="mut">Sem trilha calculada</span>}</div><small className="sub">Calculada pelo diagnóstico. O estágio entra pelo tempo de atuação informado ({s1.tempo || 'não informado'}).</small></div>
+            <div className="f">Trilha<div className="in ro" aria-readonly="true" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>{linha?.trilha ? <span className="trl" style={{ background: TR_C[linha.trilha] }}>{linha.trilha}</span> : res?.percentual != null ? <TrilhaProvavel percentual={res.percentual} /> : <span className="mut">Sem trilha calculada</span>}</div><small className="sub">{linha?.trilha || res?.percentual == null ? 'Maturidade do formulário + alinhamento da N1.' : `Puxada do diagnóstico (${res.percentual}% ${res.percentual >= 60 ? '≥' : '<'} 60). Depois do encaminhamento, a N1 define entre as duas pelo Alinhamento.`} O estágio entra pelo tempo de atuação informado ({s1.tempo || 'não informado'}).</small></div>
             <div className="f">Vertical<div className="in ro" aria-readonly="true" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>{p?.suggested_vertical ? <><span className="vtag" style={{ background: VERT_C[p.suggested_vertical] ?? '#8593A6' }}>{VERT_S[p.suggested_vertical] ?? p.suggested_vertical}</span></> : <span className="mut">Sem vertical calculada</span>}</div><small className="sub">Sugerida a partir do formulário (setor, nome e tipo).</small></div>
             {excecao && <label className="f">Confirme sua senha<input className="in" type="password" autoComplete="current-password" value={senha} disabled={!canConvert || ocupado} onChange={(e) => setSenha(e.target.value)} /></label>}
           </div>
@@ -419,17 +448,17 @@ export function EncaminharModal({ c, alvo, fechar }: { c: ContextoDiag; alvo: { 
                 {opp?.state === 'DISCARDED' && <div className="note a span3">Oportunidade descartada. Reabra a triagem antes de encaminhar.</div>}
                 {!opp && <div className="note a span3">Sem oportunidade registrada: ela é criada quando o diagnóstico é concluído.</div>}
                 <div className="lks span3">
-                  {tile('Diagnóstico', res ? `${res.percentual}%` : '—', res ? 'resultado do formulário' : `etapa ${etapa} de 5`, '#14574B')}
-                  {tile('Pontuação do servidor', p ? p.lead_score : '—', p ? `trilha ${linha?.trilha ?? p.projected_track ?? 'após a triagem de mesa (N1)'}` : 'disponível ao Super Administrador', linha?.trilha ? TR_C[linha.trilha] : '#94A3B8')}
+                  {tile('Diagnóstico', res ? `${res.percentual}%` : '—', res ? 'resultado do formulário' : `${progressoDiag(etapa).feitas} de 5 etapas concluídas`, '#14574B')}
+                  {tile('Pontuação de captação', p ? p.lead_score : '—', p ? `trilha ${linha?.trilha ?? p.projected_track ?? 'após a triagem de mesa (N1)'}` : 'disponível ao Super Administrador', linha?.trilha ? TR_C[linha.trilha] : '#94A3B8')}
                   {tile('Destino', 'Central de Análise', 'vai com cadastro e diagnóstico', '#5B21B6')}
                 </div>
                 {bloco(1, 'Perfil da organização', perfilOrg(perfil, s1, av, [['Identificador da inscrição', `${alvo.instancia} · ${alvo.id.slice(0, 8)}`]]))}
                 {bloco(2, 'Resultado do diagnóstico', <Resultado det={detalhe} etapa={etapa} />)}
-                {bloco(3, 'Pontuação do servidor', (
+                {bloco(3, 'Pontuação de captação', (
                   <>
                     <div className="nfin">
                       <div className="nfin-l">
-                        <div className="sub">Lead score</div>
+                        <div className="sub">Indicador de captação</div>
                         <div className="nfin-v" style={{ color: p ? '#14574B' : '#94A3B8' }}>{p ? p.lead_score : '—'}</div>
                         {linha?.trilha && <span className="trl" style={{ background: TR_C[linha.trilha] }}>{linha.trilha}</span>}
                         <p className="sub" style={{ margin: '8px 0 0' }}>Vertical {p?.suggested_vertical ?? '—'}</p>
@@ -469,7 +498,7 @@ export function EncaminharModal({ c, alvo, fechar }: { c: ContextoDiag; alvo: { 
 export function LeadDetalhe({ c, alvo, fechar }: { c: ContextoDiag; alvo: { instancia: string; id: string }; fechar: () => void }) {
   const { detalhe, opp, erro } = useLead(c, alvo);
   const painel = useEsc(fechar, false);
-  const { perfil, av, s1, etapa, res } = avaliarDetalhe(c, alvo, detalhe, opp);
+  const { perfil, av, linha, s1, etapa, res } = avaliarDetalhe(c, alvo, detalhe, opp);
   const convertida = opp?.state === 'CONVERTED' || Boolean(opp?.companyId);
   const pronta = av.sit === 'ELEG' && perfil.concluido;
   const tit = tituloEncaminhavel(av.sit);
@@ -495,7 +524,7 @@ export function LeadDetalhe({ c, alvo, fechar }: { c: ContextoDiag; alvo: { inst
             {detalhe && (
               <>
                 <div className="lks span3">
-                  {tile('Diagnóstico', res ? `${res.percentual}%` : '—', res ? 'resultado do formulário' : `parou na etapa ${etapa} de 5`, '#14574B')}
+                  {tile('Diagnóstico', res ? `${res.percentual}%` : '—', res ? 'resultado do formulário' : `${progressoDiag(etapa).feitas} de 5 etapas concluídas`, '#14574B')}
                   {tile('Encaminhamento', tit, `${av.aprovados} de 3 filtros aprovados`, corSituacao(av.sit))}
                   {tile('Sistema', convertida ? 'Já está no sistema' : pronta ? 'Pronta para ir ao sistema' : 'Ainda fora do sistema', convertida ? (opp?.companyName || 'empresa vinculada') : 'Central de Análise', convertida ? '#5B21B6' : pronta ? '#059669' : '#64748B')}
                 </div>
@@ -508,7 +537,8 @@ export function LeadDetalhe({ c, alvo, fechar }: { c: ContextoDiag; alvo: { inst
                 )}
                 {bloco(1, 'Perfil da organização', perfilOrg(perfil, s1, av, [['Termo de uso aceito', detalhe.consentimento ? 'Sim' : 'Não']]))}
                 {bloco(2, 'Resultado do diagnóstico', <Resultado det={detalhe} etapa={etapa} comRespostas />)}
-                {bloco(3, av.sit === 'ELEG' ? 'Por que é encaminhável' : 'Por que não é ainda encaminhável', <PorQue av={av} concluido={perfil.concluido} />)}
+                {res && bloco(3, 'Plano de ação do diagnóstico', <PlanoLead det={detalhe} trilha={linha?.trilha} alinhamento={linha?.p?.n1_alignment} />)}
+                {bloco(res ? 4 : 3, av.sit === 'ELEG' ? 'Por que é encaminhável' : 'Por que não é ainda encaminhável', <PorQue av={av} concluido={perfil.concluido} />)}
               </>
             )}
           </div>

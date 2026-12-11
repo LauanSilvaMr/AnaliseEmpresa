@@ -7,7 +7,7 @@
  * "Devolver" fica visível e desativado: protocolos e etapas não são desfeitos pela interface (pendente de backend).
  */
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { STATUS, n1DeTriagem, type N1 } from '../empresa';
+import { STATUS, fone, n1DeTriagem, type N1 } from '../empresa';
 import { Comprovante } from '../ProtocoloModal';
 import type { ProtocoloEtapa } from '../jornada';
 import { COR_ETAPA } from './componentes';
@@ -30,8 +30,10 @@ export const linkCentral = (id: string) => `/#central-analise?empresa=${encodeUR
 export const irParaCentral = (id: string) => (window.top ?? window).location.assign(linkCentral(id));
 
 /** Moldura comum: fecha com Escape e clique fora (exceto durante o envio). */
-function Moldura({ titulo, rotulo, nome, fechar, ocupado, abas, children, rodape }: {
+function Moldura({ titulo, rotulo, nome, fechar, ocupado, abas, children, rodape, largo }: {
   titulo: string; rotulo: string; nome: string; fechar: () => void; ocupado?: boolean; abas?: ReactNode; children: ReactNode; rodape: ReactNode;
+  /** Janela larga (liberação com os dados do lead ao lado). */
+  largo?: boolean;
 }) {
   const painel = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -42,7 +44,7 @@ function Moldura({ titulo, rotulo, nome, fechar, ocupado, abas, children, rodape
   }, [fechar, ocupado]);
   return (
     <div className="mdl" onMouseDown={(ev) => { if (ev.target === ev.currentTarget && !ocupado) fechar(); }}>
-      <div className="mc" role="dialog" aria-modal="true" aria-labelledby="ev4-mdl-t" ref={painel} tabIndex={-1}>
+      <div className={`mc${largo ? ' mc-largo' : ''}`} role="dialog" aria-modal="true" aria-labelledby="ev4-mdl-t" ref={painel} tabIndex={-1}>
         <div className="mh"><small>{rotulo}</small><h3 id="ev4-mdl-t">{titulo}</h3><p>{nome}</p>{abas}</div>
         <div className="mb">{children}</div>
         <div className="mf">{rodape}</div>
@@ -57,6 +59,72 @@ const Abas = () => (
     <button type="button" role="tab" aria-selected="false" aria-disabled="true" disabled title="Pendente de backend: protocolos e etapas não são desfeitos pela interface.">Devolver</button>
   </div>
 );
+
+/** Um dado do lead usado para conferir um filtro: rótulo, valor e tom (ok, atenção ou faltando). */
+type Evidencia = [rotulo: string, valor: string | null, tom?: 'ok' | 'warn' | 'bad'];
+const txt = (v: unknown) => (v == null || v === '' ? null : String(v));
+const dataBr = (v: unknown) => { const t = Date.parse(String(v ?? '')); return Number.isFinite(t) ? new Date(t).toLocaleDateString('pt-BR') : txt(v); };
+
+/** Parte da análise (GET /api/analyses/{id}) usada na liberação: cadastro, Receita e origem no formulário. */
+interface AnaliseLead {
+  onboarding?: {
+    legalName?: string; contactName?: string; email?: string; phone?: string; foundationDate?: string;
+    registry?: { status?: string; legalName?: string; cnae?: string; foundationDate?: string; companySize?: string; queriedAt?: string } | null;
+    childOrigin?: {
+      perfil?: Record<string, string>;
+      resultado?: { percentual?: number; nivel?: string } | null;
+      pontuacao?: { leadScore?: number; prioridade?: string; vertical?: { codigo: string; nome: string } | null } | null;
+      oportunidade?: { interessado?: boolean | null } | null;
+      consentimento?: { em?: string } | null;
+      encaminhamento?: { excecao?: boolean; justificativa?: string } | null;
+    } | null;
+  };
+}
+
+/** Dados do próprio lead (cadastro, Receita e formulário do Diagnóstico) que ajudam a decidir cada filtro. */
+function evidencias(id: string, e: LinhaEmpresa['e'], a: AnaliseLead | null): Evidencia[] {
+  const ob: NonNullable<AnaliseLead['onboarding']> = a?.onboarding ?? {}, rg = ob.registry ?? null, co = ob.childOrigin ?? null, pf: Record<string, string> = co?.perfil ?? {};
+  const vt = co?.pontuacao?.vertical;
+  const situacao = txt(rg?.status);
+  if (id === 'health') return [
+    ['Setor informado', txt(pf.setor) ?? txt(e.sector), pf.setor || e.sector ? 'ok' : 'bad'],
+    ['Tipo de organização', txt(pf.tipo)],
+    ['Vertical sugerida', vt ? `${vt.codigo} · ${vt.nome}` : null, vt ? 'ok' : undefined],
+    ['Atividade na Receita (CNAE)', txt(rg?.cnae)],
+    ['Diagnóstico', co?.resultado?.percentual != null ? `${co.resultado.percentual}% · ${co.resultado.nivel ?? ''}`.trim() : null],
+  ];
+  if (id === 'cnpj') return [
+    ['CNPJ', txt(e.document), e.documentType === 'CNPJ' && e.document ? 'ok' : 'bad'],
+    ['Situação na Receita', situacao, !situacao ? undefined : /ativa/i.test(situacao) ? 'ok' : 'bad'],
+    ['Razão social', txt(rg?.legalName) ?? txt(ob.legalName)],
+    ['Abertura', dataBr(rg?.foundationDate ?? ob.foundationDate)],
+    ['Porte', txt(rg?.companySize) ?? txt(pf.porte)],
+    ['Consulta à Receita', rg?.queriedAt ? `em ${dataBr(rg.queriedAt)}` : null, rg ? undefined : 'warn'],
+  ];
+  if (id === 'decisionMaker') return [
+    ['Responsável', txt(ob.contactName) ?? txt(e.contactName) ?? txt(pf.responsavel), ob.contactName || e.contactName || pf.responsavel ? 'ok' : 'bad'],
+    ['E-mail', txt(ob.email) ?? txt(e.contactEmail), ob.email || e.contactEmail ? 'ok' : 'bad'],
+    ['Telefone', txt(fone(ob.phone ?? e.contactPhone)), ob.phone || e.contactPhone ? 'ok' : 'warn'],
+    ['Pediu contato', co?.oportunidade?.interessado == null ? null : co.oportunidade.interessado ? 'Sim' : 'Não'],
+    ['Tempo de atuação', txt(pf.tempo)],
+  ];
+  return [
+    ['Termo de uso aceito', co?.consentimento?.em ? `Sim, em ${dataBr(co.consentimento.em)}` : co ? 'Não registrado' : null, co?.consentimento?.em ? 'ok' : co ? 'warn' : undefined],
+    ['Situação na Receita', situacao, !situacao ? undefined : /ativa/i.test(situacao) ? 'ok' : 'bad'],
+    ['Encaminhamento', co?.encaminhamento ? (co.encaminhamento.excecao ? 'Com exceção aos filtros' : 'Dentro dos critérios') : null, co?.encaminhamento?.excecao ? 'warn' : co?.encaminhamento ? 'ok' : undefined],
+    ['Justificativa do encaminhamento', txt(co?.encaminhamento?.justificativa)],
+  ];
+}
+
+function Evidencias({ itens }: { itens: Evidencia[] }) {
+  const vis = itens.filter(([, v]) => v != null);
+  if (!vis.length) return <p className="evd-vazio">Sem dados do lead para este filtro: confira com a empresa.</p>;
+  return (
+    <dl className="evd">
+      {vis.map(([r, v, t]) => <div key={r} className={t ?? ''}><dt>{r}</dt><dd>{v}</dd></div>)}
+    </dl>
+  );
+}
 
 export function ModalLiberacao({ l, acao, ops, autor, fechar, concluido }: {
   l: LinhaEmpresa; acao: AcaoEtapa; ops: Ops; autor: string; fechar: () => void; concluido: (texto: string) => void;
@@ -82,6 +150,18 @@ export function ModalLiberacao({ l, acao, ops, autor, fechar, concluido }: {
   const filtrosOk = Object.values(filtros).every((f) => f.status === 'pass');
   const mudarFiltro = (id: string, p: Partial<{ status: EstadoFiltro; reason: string }>) => setFiltros((fs) => ({ ...fs, [id]: { ...fs[id], ...p } }));
   const pronto = !central && n >= minimo && conferi && !enviando && (!comFiltros || (filtrosRespondidos && filtrosOk));
+  // Dados do próprio lead (cadastro, Receita e formulário), só leitura, para conferir os filtros.
+  const [analise, setAnalise] = useState<AnaliseLead | null | undefined>(undefined);
+  useEffect(() => {
+    if (!comFiltros || !e.analysisId) { setAnalise(null); return; }
+    let vivo = true;
+    ops.lerAnalise(e.analysisId).then((a) => { if (vivo) setAnalise(a ?? null); }).catch(() => { if (vivo) setAnalise(null); });
+    return () => { vivo = false; };
+  }, [ops, e.analysisId, comFiltros]);
+  const co = analise?.onboarding?.childOrigin ?? null;
+  const passam = Object.values(filtros).filter((f) => f.status === 'pass').length, totalFiltros = Object.keys(filtros).length || 1;
+  const ob = analise?.onboarding;
+  const contato = { nome: txt(ob?.contactName) ?? txt(e.contactName), email: txt(ob?.email) ?? txt(e.contactEmail), tel: txt(ob?.phone) ?? txt(e.contactPhone) };
 
   const confirmar = async () => {
     if (!pronto) return;
@@ -112,13 +192,15 @@ export function ModalLiberacao({ l, acao, ops, autor, fechar, concluido }: {
   }
 
   return (
-    <Moldura titulo={acao.titulo} rotulo="LIBERAÇÃO CONTROLADA" nome={e.name} fechar={fechar} ocupado={enviando} abas={<Abas />}
+    <Moldura titulo={acao.titulo} rotulo="LIBERAÇÃO CONTROLADA" nome={e.name} fechar={fechar} ocupado={enviando} abas={<Abas />} largo={comFiltros}
       rodape={<>
         <button type="button" className="btn" disabled={enviando} onClick={fechar}>Cancelar</button>
         {central
           ? <a className="btn dk" href={linkCentral(e.id)} target="_top">Abrir avaliação na Central ↗</a>
           : <button type="button" className="btn dk" disabled={!pronto} onClick={() => void confirmar()}>{enviando ? 'Registrando…' : 'Confirmar liberação'}</button>}
       </>}>
+      <div className={comFiltros ? 'lib-grade' : ''}>
+      <div className="lib-main">
       <div className="flow">
         <span style={{ '--c': COR_ETAPA[status] } as CSSProperties}>{STATUS[status].curto}</span><i aria-hidden="true">→</i>
         <span style={{ '--c': COR_DESTINO[destino] ?? '#14574B' } as CSSProperties}>{destino}</span>
@@ -132,17 +214,21 @@ export function ModalLiberacao({ l, acao, ops, autor, fechar, concluido }: {
       ) : <>
         {comFiltros && <>
           <div className="lbl" style={{ marginTop: 16 }}>Filtros de entrada · DISEC Meta 4 <span className="lbl-n">(os quatro precisam passar)</span></div>
-          <ul className="rq" aria-label="Filtros de entrada">
-            {(TRIAGE_FILTERS as [string, string, string][]).map(([id, rotulo, pergunta]) => {
+          <ul className="lb-fs" aria-label="Filtros de entrada">
+            {(TRIAGE_FILTERS as [string, string, string][]).map(([id, rotulo, pergunta], i) => {
               const f = filtros[id];
               return (
-                <li key={id} className={f.status === 'pass' ? 'ok' : f.status ? 'no' : ''} style={{ display: 'block' }}>
-                  <b>{rotulo}</b> · <span className="sub">{pergunta}</span>
-                  <div role="radiogroup" aria-label={'Filtro ' + rotulo} style={{ display: 'flex', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
+                <li key={id} className={'lb-f ' + (f.status || 'vazio')}>
+                  <div className="lb-fh">
+                    <i aria-hidden="true">{f.status === 'pass' ? '✓' : f.status === 'fail' ? '✕' : f.status === 'pending' ? '…' : i + 1}</i>
+                    <div><b>{rotulo}</b><span>{pergunta}</span></div>
+                  </div>
+                  <div role="radiogroup" aria-label={'Filtro ' + rotulo} className="lb-op">
                     {([['pass', 'Passa'], ['fail', 'Não passa'], ['pending', 'Descrição pendente']] as [EstadoFiltro, string][]).map(([v, t]) => (
-                      <button key={v} type="button" role="radio" aria-checked={f.status === v} className={'btn' + (f.status === v ? ' dk' : '')} onClick={() => mudarFiltro(id, { status: v })}>{t}</button>
+                      <button key={v} type="button" role="radio" aria-checked={f.status === v} className={'lb-b ' + v + (f.status === v ? ' on' : '')} onClick={() => mudarFiltro(id, { status: v })}>{t}</button>
                     ))}
                   </div>
+                  {analise === undefined ? <p className="evd-vazio">Carregando os dados do lead…</p> : <Evidencias itens={evidencias(id, e, analise)} />}
                   {f.status && f.status !== 'pass' && (
                     <input className="mta" style={{ marginTop: 4 }} maxLength={500} aria-label={'Motivo do filtro ' + rotulo} placeholder="Motivo (obrigatório, mín. 5 caracteres)" value={f.reason} onChange={(ev) => mudarFiltro(id, { reason: ev.target.value })} />
                   )}
@@ -162,6 +248,68 @@ export function ModalLiberacao({ l, acao, ops, autor, fechar, concluido }: {
         <div className="mmeta">Responsável: {autor} · a ação gera registro com data e justificativa.</div>
         {erro && <div className="notice err" role="alert">{erro}</div>}
       </>}
+      </div>
+      {comFiltros && (
+        <aside className="lib-side" aria-label="Dados do lead">
+          <div className="lb-id">
+            <span className="lb-av" aria-hidden="true">{(e.name || '?').trim().charAt(0).toUpperCase()}</span>
+            <div>
+              <small>Dados do lead</small>
+              <b>{e.name}</b>
+              <span>{[co?.perfil?.setor ?? e.sector, co?.perfil?.tipo, co?.perfil?.porte].filter(Boolean).join(' · ') || 'Perfil não informado'}</span>
+              <em>{co ? 'Formulário do Diagnóstico Empresarial' : 'Cadastro interno'}</em>
+            </div>
+          </div>
+          {(co?.resultado?.percentual != null || co?.pontuacao) && (
+            <div className="lb-dg">
+              {co?.resultado?.percentual != null && (
+                <div className="lb-anel" style={{ '--p': co.resultado.percentual } as CSSProperties} aria-label={`Diagnóstico ${co.resultado.percentual}%`}>
+                  <b>{co.resultado.percentual}%</b>
+                </div>
+              )}
+              <div className="lb-dgt">
+                <small>Diagnóstico</small>
+                <b>{co?.resultado?.nivel ?? '—'}</b>
+                {co?.pontuacao?.vertical && <span>{co.pontuacao.vertical.codigo} · {co.pontuacao.vertical.nome}</span>}
+                {co?.pontuacao?.leadScore != null && <em>Pontuação {co.pontuacao.leadScore} · prioridade {String(co.pontuacao.prioridade ?? '').toLowerCase()}</em>}
+              </div>
+            </div>
+          )}
+          <div className="lb-box">
+            <div className="lb-bh"><b>Conferência dos filtros</b><span>{passam} de {totalFiltros} passam</span></div>
+            <div className="lb-bar" aria-hidden="true"><i style={{ width: `${(passam / totalFiltros) * 100}%` }} /></div>
+            <ul className="lb-ck">
+              {(TRIAGE_FILTERS as [string, string, string][]).map(([id, rotulo]) => {
+                const st = filtros[id].status;
+                return <li key={id} className={st || 'vazio'}><i aria-hidden="true">{st === 'pass' ? '✓' : st === 'fail' ? '✕' : st === 'pending' ? '…' : ''}</i>{rotulo}<span>{st === 'pass' ? 'Passa' : st === 'fail' ? 'Não passa' : st === 'pending' ? 'Pendente' : 'A conferir'}</span></li>;
+              })}
+            </ul>
+          </div>
+          <div className="lb-box">
+            <div className="lb-bh"><b>Contato</b></div>
+            <dl className="lb-kv">
+              <div><dt>Responsável</dt><dd>{contato.nome ?? '—'}</dd></div>
+              <div><dt>E-mail</dt><dd>{contato.email ?? '—'}</dd></div>
+              <div><dt>Telefone</dt><dd>{contato.tel ? fone(contato.tel) : '—'}</dd></div>
+            </dl>
+            <div className="lb-at">
+              {contato.email && <a className="lb-a" href={`mailto:${contato.email}`}>E-mail</a>}
+              {contato.tel && <a className="lb-a" href={`https://wa.me/55${soDigitos(contato.tel)}`} target="_blank" rel="noreferrer">WhatsApp</a>}
+              {contato.tel && <a className="lb-a" href={`tel:+55${soDigitos(contato.tel)}`}>Ligar</a>}
+            </div>
+          </div>
+          <div className="lb-box">
+            <dl className="lb-kv">
+              {co?.perfil?.tempo && <div><dt>Tempo de atuação</dt><dd>{co.perfil.tempo}</dd></div>}
+              {co?.oportunidade?.interessado != null && <div><dt>Pediu contato</dt><dd>{co.oportunidade.interessado ? 'Sim' : 'Não'}</dd></div>}
+              <div><dt>Cadastrada em</dt><dd>{dataBr(e.registeredAt ?? e.createdAt) ?? '—'}</dd></div>
+            </dl>
+            {analise === null && <p className="evd-vazio">Os dados completos do cadastro não estão disponíveis para a sua conta.</p>}
+          </div>
+          <p className="lib-dica">Os dados vêm do cadastro, da consulta à Receita e do formulário. São autodeclarados: confirme com a empresa antes de marcar “Passa”.</p>
+        </aside>
+      )}
+      </div>
     </Moldura>
   );
 }
@@ -241,39 +389,74 @@ export function ModalContato({ l, ops, fechar, concluido }: { l: LinhaEmpresa; o
       concluido(`${e.name}: CNPJ registrado. Agora a empresa pode ser liberada para a triagem.`);
     } finally { setEnviando(false); }
   };
-  const linha = (rot: string, v?: string | null) => v ? <li key={rot}><span>{rot}</span><b>{v}</b></li> : null;
+  const dado = (rot: string, v?: string | null, largo = false) => v ? <div key={rot} className={largo ? 'w' : ''}><dt>{rot}</dt><dd>{v}</dd></div> : null;
+  const tel = soDigitos(e.contactPhone || '');
+  const zap = tel ? (tel.length <= 11 ? `55${tel}` : tel) : '';
+  const etapa = conferi ? 3 : valido ? 2 : 1;
   return (
-    <Moldura titulo="Entrar em contato" rotulo="CADASTRO LEGAL · FORMULÁRIO" nome={e.name} fechar={fechar} ocupado={enviando}
+    <Moldura titulo="Completar o cadastro legal" rotulo="CADASTRO LEGAL · EMPRESA DO FORMULÁRIO" nome={`${e.name} chegou sem CNPJ. Obtenha o número com o responsável e confirme aqui.`} fechar={fechar} ocupado={enviando}
       rodape={<>
+        <span className="cad-st">{valido && conferi ? 'Pronto para confirmar' : `Passo ${etapa} de 3`}</span>
         <button type="button" className="btn" disabled={enviando} onClick={fechar}>Fechar</button>
         <button type="button" className="btn dk" disabled={!valido || !conferi || enviando} onClick={() => void registrar()}>{enviando ? 'Registrando…' : 'Confirmar CNPJ'}</button>
       </>}>
-      <div className="note">A empresa chegou pelo formulário sem CNPJ. Fale com o responsável, obtenha o CNPJ e confirme abaixo. Os demais documentos são conferidos na triagem (N1), quando necessários.</div>
-      <div className="lbl" style={{ marginTop: 14 }}>Responsável</div>
-      <ul className="ctt">
-        {linha('Nome', e.contactName)}
-        {linha('E-mail', e.contactEmail)}
-        {linha('Telefone', e.contactPhone)}
-      </ul>
-      <label className="lbl" htmlFor="ev4-cnpj" style={{ marginTop: 16, display: 'block' }}>CNPJ informado pela empresa</label>
-      <div className="ctt-doc">
-        <input id="ev4-cnpj" className="cin" inputMode="numeric" placeholder="00.000.000/0000-00" value={doc} disabled={enviando} aria-invalid={!!doc && !valido}
-          onChange={(ev) => { setDoc(mascaraCnpj(ev.target.value)); setDados(null); setConferi(false); }} />
-        <button type="button" className="btn" disabled={!valido || consultando || enviando} onClick={() => void consultar()}>{consultando ? 'Consultando…' : 'Consultar dados públicos'}</button>
-      </div>
-      {doc && !valido && <small className="sub" style={{ color: '#A34444' }}>CNPJ inválido. Confira os números.</small>}
-      {dados && (
-        <ul className="ctt" aria-label="Dados públicos do CNPJ">
-          {linha('Razão social', dados.legalName)}
-          {linha('Nome fantasia', dados.tradeName)}
-          {linha('Situação', dados.status)}
-          {linha('Atividade principal', [dados.cnae, dados.cnaeDescription].filter(Boolean).join(' · '))}
-          {linha('Município', [dados.city, dados.state].filter(Boolean).join(' / '))}
-          {linha('Abertura', dados.foundationDate)}
-          {linha('Porte', dados.companySize)}
-        </ul>
-      )}
-      <label className="mck"><input type="checkbox" checked={conferi} disabled={!valido} onChange={(ev) => setConferi(ev.target.checked)} /> Confirmo que o CNPJ foi informado pela empresa e corresponde a {e.name}.</label>
+      <ol className="cad">
+        <li className={`cad-s${etapa > 1 ? ' ok' : ' on'}`}>
+          <span className="cad-n" aria-hidden="true">{etapa > 1 ? '✓' : '1'}</span>
+          <div className="cad-c">
+            <h4>Fale com o responsável</h4>
+            <div className="cad-p">
+              <span className="cad-av" aria-hidden="true">{(e.contactName || e.name || '?').trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join('').toUpperCase()}</span>
+              <div className="cad-pi">
+                <b>{e.contactName || 'Responsável não informado'}</b>
+                <span>{[e.contactEmail, fone(e.contactPhone)].filter(Boolean).join(' · ') || 'Sem contato registrado'}</span>
+              </div>
+            </div>
+            <div className="cad-ac">
+              {e.contactEmail && <a className="cad-btn" href={`mailto:${e.contactEmail}?subject=${encodeURIComponent(`CNPJ de ${e.name}`)}`}>✉ E-mail</a>}
+              {zap && <a className="cad-btn" href={`https://wa.me/${zap}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
+              {tel && <a className="cad-btn" href={`tel:+${zap}`}>☎ Ligar</a>}
+            </div>
+          </div>
+        </li>
+        <li className={`cad-s${etapa > 2 ? ' ok' : etapa === 2 || doc ? ' on' : ''}`}>
+          <span className="cad-n" aria-hidden="true">{etapa > 2 ? '✓' : '2'}</span>
+          <div className="cad-c">
+            <h4><label htmlFor="ev4-cnpj">Informe o CNPJ</label></h4>
+            <div className="ctt-doc">
+              <div className={`cad-in${doc ? (valido ? ' ok' : ' bad') : ''}`}>
+                <input id="ev4-cnpj" className="cin" inputMode="numeric" autoComplete="off" placeholder="00.000.000/0000-00" value={doc} disabled={enviando} aria-invalid={!!doc && !valido} aria-describedby="ev4-cnpj-st"
+                  onChange={(ev) => { setDoc(mascaraCnpj(ev.target.value)); setDados(null); setConferi(false); }} />
+                <span id="ev4-cnpj-st" className="cad-tag">{!doc ? '' : valido ? '✓ válido' : 'inválido'}</span>
+              </div>
+              <button type="button" className="btn" disabled={!valido || consultando || enviando} onClick={() => void consultar()}>{consultando ? 'Consultando…' : 'Consultar Receita'}</button>
+            </div>
+            <small className="cad-h">{doc && !valido ? 'Confira os 14 números: o dígito verificador não confere.' : 'A consulta aos dados públicos é opcional: serve só para conferir com a empresa.'}</small>
+            {dados && (
+              <dl className="cad-dados" aria-label="Dados públicos do CNPJ">
+                {dado('Razão social', dados.legalName, true)}
+                {dado('Nome fantasia', dados.tradeName)}
+                {dado('Situação', dados.status)}
+                {dado('Atividade principal', [dados.cnae, dados.cnaeDescription].filter(Boolean).join(' · '), true)}
+                {dado('Município', [dados.city, dados.state].filter(Boolean).join(' / '))}
+                {dado('Abertura', dados.foundationDate)}
+                {dado('Porte', dados.companySize)}
+              </dl>
+            )}
+          </div>
+        </li>
+        <li className={`cad-s${conferi ? ' ok' : valido ? ' on' : ''}`}>
+          <span className="cad-n" aria-hidden="true">{conferi ? '✓' : '3'}</span>
+          <div className="cad-c">
+            <h4>Confirme</h4>
+            <label className={`cad-ck${conferi ? ' on' : ''}${valido ? '' : ' off'}`}>
+              <input type="checkbox" checked={conferi} disabled={!valido} onChange={(ev) => setConferi(ev.target.checked)} />
+              <span>O CNPJ foi informado pela empresa e corresponde a <b>{e.name}</b>.</span>
+            </label>
+            <small className="cad-h">Os demais documentos são conferidos na triagem (N1), quando necessários.</small>
+          </div>
+        </li>
+      </ol>
       {erro && <div className="notice err" role="alert">{erro}</div>}
     </Moldura>
   );

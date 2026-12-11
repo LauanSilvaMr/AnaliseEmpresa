@@ -171,3 +171,11 @@
 .ac1 .evo .up{color:#1f7a63}
 .ac1 .evo .down{color:#b42323}
 @media (max-width:760px){.ac1 .evo th:nth-child(2),.ac1 .evo td:nth-child(2){display:none}}
+/* Bloqueio: módulo em desenvolvimento */
+.ac1 .ac-bloq{max-width:720px;margin:72px auto;text-align:center;background:#fff;border:1px solid #DBE6E0;border-radius:20px;padding:44px 36px;box-shadow:0 24px 50px -32px #0E3A3466}
+.ac1 .ac-bloq-ic{width:76px;height:76px;border-radius:22px;margin:0 auto 18px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#0E3A34,#14574B 65%,#1F7A64)}
+.ac1 .ac-bloq small{display:inline-block;font-size:12px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:#14574B;background:#EAF6F0;border-radius:999px;padding:5px 12px}
+.ac1 .ac-bloq h1{margin:12px 0 10px;font-size:30px;letter-spacing:-.5px;color:#0E3A34}
+.ac1 .ac-bloq p{margin:0 auto;max-width:560px;font-size:15.5px;line-height:1.55;color:#4F6A62}
+.ac1 .ac-bloq .ac-bloq-n{margin-top:16px;font-size:14px}
+.ac1 .ac-bloq a{color:#14574B;font-weight:800}

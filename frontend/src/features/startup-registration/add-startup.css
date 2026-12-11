@@ -274,3 +274,53 @@ dialog.asm:not([open]){display:none}
  .asm .ft{padding:10px 16px}
  .asm .in .ib{padding:7px 9px}
 }
+/* Telas grandes: janela, quadros e textos maiores (leitura mais confortável) */
+@media(min-width:1100px) and (min-height:761px){
+ .asm .md{width:min(1480px,100%);height:min(1040px,100%)}
+ .asm .hd{padding:24px 34px 0}
+ .asm .hd small{font-size:12.5px}
+ .asm .hd h2{font-size:30px}
+ .asm .hd p{font-size:15.5px}
+ .asm .hx .stp{font-size:13.5px;padding:7px 14px}
+ .asm .hx button{width:40px;height:40px}
+ .asm .sp{gap:12px;margin-top:20px;padding-bottom:18px}
+ .asm .sp button{padding:14px 16px}
+ .asm .sp b.n{width:34px;height:34px;font-size:14px}
+ .asm .sp strong{font-size:16px}
+ .asm .sp span{font-size:13.5px}
+ .asm .bd{grid-template-columns:1fr 380px}
+ .asm .fm{padding:30px 36px 36px}
+ .asm .sd{padding:26px}
+ .asm .th h3{font-size:25px}
+ .asm .th p{font-size:15.5px}
+ .asm .cd{padding:26px 30px;margin-bottom:20px;border-radius:18px}
+ .asm .ch{margin-bottom:20px;padding-bottom:14px}
+ .asm .ch h4{font-size:19px}
+ .asm .ch span{font-size:13.5px}
+ .asm .gr{gap:22px 24px}
+ .asm .f label{font-size:15.5px;margin-bottom:8px}
+ .asm .f label small{font-size:13px}
+ .asm .f .h,.asm .er-t,.asm .sg{font-size:13.5px}
+ .asm .in{height:54px;border-radius:13px;padding:0 15px}
+ .asm .in input,.asm .in select{font-size:16.5px}
+ .asm textarea{font-size:16.5px;padding:14px 15px;min-height:112px}
+ .asm .chip{font-size:15px;padding:10px 18px}
+ .asm .ib{font-size:14px;padding:9px 15px}
+ .asm .lg{width:96px;height:96px;font-size:38px}
+ .asm .logo{font-size:16px}
+ .asm .oc b{font-size:16.5px}
+ .asm .oc span{font-size:14px}
+ .asm .banner,.asm .attn,.asm .pend{font-size:15px}
+ .asm .rb>header h5{font-size:16px}
+ .asm .rg .it label{font-size:13.5px}
+ .asm .rg .it div{font-size:16px}
+ .asm .sd h5{font-size:12.5px}
+ .asm .sid b{font-size:18px}
+ .asm .sid span{font-size:14px}
+ .asm .ck li{font-size:15px;padding:11px 12px}
+ .asm .ck li i{width:22px;height:22px}
+ .asm .kv div{font-size:15px;padding:11px 0}
+ .asm .ft{padding:18px 34px}
+ .asm .sv{font-size:14.5px}
+ .asm .bt{font-size:16px;padding:13px 28px}
+}

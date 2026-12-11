@@ -42,6 +42,8 @@ export interface Empresa {
   assignedTo?: string | null;
   ownerName?: string;
   revision?: number;
+  /** Revisão de retenção (archive_revision): exigida para arquivar, mandar à Lixeira ou apagar. */
+  archiveRevision?: number;
   evaluationLabel?: string;
   nextAction?: string;
   documentType?: string | null;

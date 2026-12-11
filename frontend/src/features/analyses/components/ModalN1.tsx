@@ -4,15 +4,18 @@
  * (A1 a A5). O que não souber fica em branco (fora da conta, não vale zero). Gera a nota e a trilha
  * PRELIMINARES, nunca a final; B2, B4 e a Prontidão ficam para a entrevista (N2).
  */
-import { useEffect, useMemo, useState, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { calculatePreliminary, isMeta4, phaseCriteria, type MetodoDisec, type NotaCriterio, type PayloadDisec } from '../../../../../shared/disec-method.mjs';
 import { lerAnalise, lerDisec, type AvaliacaoDisec, type RespostaFormulario } from '../api';
-import { CORTE } from '../config';
-import { fm1, perguntasRespondidas, respostaCompleta } from '../lib';
+import { sugestaoN1 } from '../../../../../shared/diagnostico-plano.mjs';
+import { CORTE, FORMULARIO_POR_CRITERIO } from '../config';
+import { respostaCompleta } from '../lib';
 import { fecharModal, salvarN1, useCentral } from '../store';
 import type { LinhaFila } from '../types';
-import { AnRow, Barra, Grp, Modal, cor } from './Comum';
+import { AnRow, Grp, Modal, cor } from './Comum';
 import { EnquadramentoVertical, ListaCriterios, notasIniciais, type Enquadramento } from './CriteriosDisec';
+import { ComoAvaliamos, Dica, FasesN1, GuiaTriagem, IndiceCriterios, MapaCriterios, type FaseN1 } from './GuiaN1';
+import { ResultadoN1 } from './ResultadoN1';
 
 export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
   const { ocupado } = useCentral();
@@ -22,12 +25,23 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
   const [enq, setEnq] = useState<Enquadramento>({ primaryVertical: '', secondaryVerticals: [], verticalFit: '', verticalReason: '' });
   const [erro, setErro] = useState('');
   const [formulario, setFormulario] = useState<RespostaFormulario[]>([]);
+  const [verticalSugerida, setVerticalSugerida] = useState('');
+  // Primeira N1 (sem avaliação gravada): sugere as notas de Maturidade e a vertical a partir do formulário.
+  const [fase, setFase] = useState<1 | 2 | 3 | 4>(1);
+  const [visitou, setVisitou] = useState(false);
+  const corpo = useRef<HTMLDivElement>(null);
+  const [sugestao, setSugestao] = useState<'aguardando' | 'aplicada' | 'nenhuma'>('aguardando');
 
   useEffect(() => {
     let vivo = true;
     // Respostas do formulário de origem (quando a empresa veio do Diagnóstico e a sessão pode ler a captação).
     lerAnalise(l.id)
-      .then((a) => vivo && setFormulario(a.onboarding?.childOrigin?.respostas ?? []))
+      .then((a) => {
+        if (!vivo) return;
+        const origem = a.onboarding?.childOrigin as { respostas?: RespostaFormulario[]; pontuacao?: { vertical?: { codigo?: string } | null } } | null | undefined;
+        setFormulario(origem?.respostas ?? []);
+        setVerticalSugerida(origem?.pontuacao?.vertical?.codigo ?? '');
+      })
       .catch(() => undefined);
     lerDisec(l.id)
       .then((h) => {
@@ -76,6 +90,21 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [metodo, notas, enq]);
 
+  useEffect(() => {
+    if (sugestao !== 'aguardando' || !metodo) return;
+    if (base) return setSugestao('nenhuma');
+    if (!formulario.length) return;
+    const sugeridas = sugestaoN1(formulario, FORMULARIO_POR_CRITERIO);
+    const vertical = /^V[1-6]$/.test(verticalSugerida) ? verticalSugerida : '';
+    if (!sugeridas.length && !vertical) return setSugestao('nenhuma');
+    setNotas((ns) => ns.map((s) => {
+      const g = sugeridas.find((x) => x.id === s.id);
+      return g && s.value === null ? { ...s, value: g.value, filledBy: 'startup', justification: g.justification } : s;
+    }));
+    if (vertical) setEnq((e) => (e.primaryVertical ? e : { ...e, primaryVertical: vertical }));
+    setSugestao('aplicada');
+  }, [sugestao, metodo, base, formulario, verticalSugerida]);
+
   const mudarNota = (id: string, p: Partial<NotaCriterio>) => setNotas((ns) => ns.map((s) => (s.id === id ? { ...s, ...p } : s)));
   const mesa = metodo ? phaseCriteria(metodo, 'desk') : [];
   const alinhamento = mesa.filter((c) => c.pillar === 'alignment');
@@ -84,18 +113,44 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
   const faltas = previa?.r ? [...previa.r.pending.map((id) => metodo?.criteria.find((c) => c.id === id)?.code ?? id), ...previa.r.missingContext] : [];
   const salvar = (concluir: boolean) => void salvarN1(l, payload(), concluir);
   const pre = previa?.r;
-  const resp = metodo ? perguntasRespondidas(metodo, notas, metodo.phases.desk) : 0;
-  const okMesa = metodo ? mesa.filter((c) => respostaCompleta(metodo, notas.find((s) => s.id === c.id))).length : 0;
+  // Fases da tela (só organização; a regra de conclusão é a mesma): F1 informativo, F2 perguntas, F3 verticais.
+  const alinhamentoF2 = alinhamento.filter((c) => c.id !== 'vertical');
+  const verticalF3 = mesa.filter((c) => c.id === 'vertical');
+  const pendentes = (lista: readonly { id: string; code: string }[]) => lista.filter((c) => pre?.pending.includes(c.id)).map((c) => c.code);
+  const falta2 = pendentes([...alinhamentoF2, ...maturidade]);
+  const falta3 = [...pendentes(verticalF3), ...(pre?.missingContext ?? []).map((t) => (/encaixe/i.test(t) ? 'encaixe' : 'enquadramento'))];
+  const fases: FaseN1[] = [
+    { n: 1, titulo: 'Triagem de mesa', sub: 'Informativo: como avaliar', status: 'Leitura', ok: visitou },
+    { n: 2, titulo: 'Maturidade e Alinhamento', sub: 'A1 a A5, B3 e B5 · sua pesquisa', status: falta2.length ? `Falta ${falta2.join(', ')}` : 'Pronta', ok: !!pre && !falta2.length },
+    { n: 3, titulo: 'Verticais DISEC', sub: 'Enquadramento e B1', status: falta3.length ? `Falta ${falta3.join(', ')}` : 'Pronta', ok: !!pre && !falta3.length },
+    { n: 4, titulo: 'Resultado', sub: 'Nota e trilha preliminares', status: pronta ? 'Pronto para concluir' : 'Preliminar', ok: pronta },
+  ];
+  const proxima = ['', 'Começar a F2', 'Avançar para a F3', 'Ver o resultado'][fase];
+  const itemIndice = (c: (typeof mesa)[number]) => {
+    const n = notas.find((x) => x.id === c.id);
+    return { id: c.id, code: c.code, nome: c.name, nota: n?.value ?? null, ok: !!metodo && respostaCompleta(metodo, n), pendente: !!pre?.pending.includes(c.id) };
+  };
+  const irCriterio = (id: string) => {
+    const alvo = corpo.current?.querySelector<HTMLElement>(`[data-crit="${id}"]`);
+    const topo = corpo.current?.querySelector<HTMLElement>('.g1-fases')?.offsetHeight ?? 0;
+    const caixa = corpo.current;
+    if (alvo && caixa) caixa.scrollTo({ top: alvo.getBoundingClientRect().top - caixa.getBoundingClientRect().top + caixa.scrollTop - topo - 12, behavior: 'smooth' });
+  };
+  const irFase = (n: 1 | 2 | 3 | 4) => {
+    setFase(n);
+    if (n > 1) setVisitou(true);
+    corpo.current?.scrollTo({ top: 0 });
+  };
 
   return (
-    <Modal aoFechar={fecharModal} className="mc dm n2m" rotulo={`N1 · ${l.e.n}`}>
+    <Modal aoFechar={fecharModal} className="mc dm n2m n1m" rotulo={`N1 · ${l.e.n}`}>
       <div className="mh">
         <small>N1 · TRIAGEM DE MESA · DISEC META 4</small>
         <h3>Triagem de mesa · {l.e.n}</h3>
         <p>{l.e.s} · só pesquisa de mesa: B1, B3, B5 e o que der da Maturidade (A1 a A5)</p>
         <AnRow l={l} />
       </div>
-      <div className="mb">
+      <div className="mb" ref={corpo}>
         {erro && (
           <div className="dnote">
             <span className="tg" style={cor('#b42318')}>Avaliação DISEC</span>
@@ -104,50 +159,69 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
         )}
         {metodo && (
           <>
-            <section className="dsc-pre">
-              <div className="dsc-preh">
-                <span className="dsc-badge">PRELIMINAR</span>
-                <b>Nota da triagem de mesa</b>
-                <em>Não é a nota final: B2, B4 e a Prontidão (C1 a C3) são avaliados na entrevista (N2).</em>
+            <FasesN1 fases={fases} atual={fase} ir={irFase}>
+              {fase === 2 && (
+                <IndiceCriterios
+                  grupos={[
+                    { titulo: 'Alinhamento', itens: alinhamentoF2.map(itemIndice) },
+                    { titulo: 'Maturidade', itens: maturidade.map(itemIndice) },
+                  ]}
+                  ir={irCriterio}
+                />
+              )}
+            </FasesN1>
+            {fase === 1 && (
+              <>
+                <GuiaTriagem />
+                <ComoAvaliamos />
+                <MapaCriterios metodo={metodo} criterios={mesa} faseDe={(c) => (c.id === 'vertical' ? 'F3 · Verticais' : 'F2 · Perguntas')} />
+              </>
+            )}
+            {fase === 2 && sugestao === 'aplicada' && (
+              <div className="dnote">
+                <span className="tg" style={cor('#0f766e')}>Sugerido pelo formulário</span>
+                <p>
+                  As notas de Maturidade (A1 a A5) e a vertical principal vieram das respostas do Diagnóstico Empresarial, que são
+                  autodeclaradas. As notas ficam no máximo em 3; confira cada uma e ajuste antes de concluir.
+                </p>
               </div>
-              <div className="dsc-preg">
-                <div>
-                  <small>Alinhamento preliminar</small>
-                  <b>{pre?.notes.alignment == null ? '—' : fm1(pre.notes.alignment)}</b>
-                  <Barra a={pre?.notes.alignment ?? 0} b={100} />
-                </div>
-                <div>
-                  <small>Maturidade preliminar</small>
-                  <b>{pre?.notes.maturity == null ? '—' : fm1(pre.notes.maturity)}</b>
-                  <Barra a={pre?.notes.maturity ?? 0} b={100} />
-                </div>
-                <div>
-                  <small>Trilha preliminar</small>
-                  <b>{pre?.route ?? '—'}</b>
-                  <em>{pre?.route ? `corte ${metodo.thresholds.maturity}/${metodo.thresholds.alignment}` : 'precisa de Maturidade e Alinhamento'}</em>
-                </div>
-                <div>
-                  <small>Critérios de mesa</small>
-                  <b>
-                    {resp}/{mesa.length}
-                  </b>
-                  <em>{okMesa} completos · em branco fica fora da conta</em>
-                </div>
-              </div>
-              {previa?.erro && <p className="dsc-err">{previa.erro}</p>}
-            </section>
-            <EnquadramentoVertical e={enq} mudar={(p) => setEnq((x) => ({ ...x, ...p }))} metodo={metodo} />
-            <Grp titulo="Alinhamento ao DISEC · obrigatórios na N1" sub={`corte ${CORTE} · B2 e B4 ficam para a entrevista`}>
-              <ListaCriterios metodo={metodo} criterios={alinhamento} notas={notas} mudarNota={mudarNota} enquadramento={enq} formulario={formulario} />
-            </Grp>
-            <Grp titulo="Maturidade · o que a mesa permitir" sub="o que não souber fica em branco (não vale zero)">
-              <ListaCriterios metodo={metodo} criterios={maturidade} notas={notas} mudarNota={mudarNota} enquadramento={enq} formulario={formulario} />
-            </Grp>
+            )}
+            {fase === 2 && (
+              <>
+                <Grp titulo="Alinhamento ao DISEC · B3 e B5 na mesa" sub={`corte ${CORTE} · B1 na F3 · B2 e B4 na entrevista`}>
+                  <Dica titulo="Alinhamento mede o quanto a empresa conversa com o Distrito.">
+                    B3 (impacto no SUS) e B5 (território) são obrigatórios na N1. Responda as perguntas de apoio com o que a pesquisa mostrou e só então marque a nota. Na dúvida entre duas notas, fique com a menor e anote o motivo. O B1 (verticais) fica na F3.
+                  </Dica>
+                  <ListaCriterios metodo={metodo} criterios={alinhamentoF2} notas={notas} mudarNota={mudarNota} enquadramento={enq} formulario={formulario} />
+                </Grp>
+                <Grp titulo="Maturidade · o que a mesa permitir" sub="o que não souber fica em branco (não vale zero)">
+                  <Dica titulo="Maturidade mede o quanto a empresa já está pronta (produto, mercado, equipe, regulação e capital).">
+                    O bloco azul mostra o que a startup declarou no formulário. Use como pista, não como prova: confira no site e nos documentos. Sem informação, deixe em branco; a entrevista (N2) completa.
+                  </Dica>
+                  <ListaCriterios metodo={metodo} criterios={maturidade} notas={notas} mudarNota={mudarNota} enquadramento={enq} formulario={formulario} />
+                </Grp>
+              </>
+            )}
+            {fase === 3 && (
+              <>
+                <Dica titulo="Verticais DISEC: onde a solução se encaixa no Distrito.">
+                  Leia os cartões V1 a V6, escolha a vertical principal (clique no cartão), até duas secundárias e o tipo de encaixe, e escreva o motivo. A régua sugere a nota do B1 a partir do enquadramento; confira e confirme. Na entrevista (N2), o enquadramento é revisto com a empresa.
+                </Dica>
+                <EnquadramentoVertical e={enq} mudar={(p) => setEnq((x) => ({ ...x, ...p }))} metodo={metodo} />
+                <Grp titulo="B1 · Aderência às verticais" sub="obrigatório na N1">
+                  <ListaCriterios metodo={metodo} criterios={verticalF3} notas={notas} mudarNota={mudarNota} enquadramento={enq} formulario={formulario} />
+                </Grp>
+              </>
+            )}
+            {fase === 4 && <ResultadoN1 metodo={metodo} criterios={mesa} notas={notas} enq={enq} pre={pre ?? undefined} erro={previa?.erro} ir={irFase} />}
           </>
         )}
       </div>
       <div className="mf">
-        <span className="dsum">{!metodo ? 'Carregando a metodologia…' : pronta ? 'Triagem de mesa pronta para concluir' : `Falta: ${faltas.join(', ') || 'revisar os critérios'}`}</span>
+        {(() => {
+          const aviso = !metodo ? 'Carregando a metodologia…' : fase === 1 ? 'F1 é só leitura: leia e avance para a F2' : pronta ? 'Triagem de mesa pronta para concluir' : `Falta: ${faltas.join(', ') || 'revisar os critérios'}`;
+          return <span className={`dsum${fase === 1 || pronta ? ' info' : ''}`} title={aviso}>{aviso}</span>;
+        })()}
         <span style={{ flex: 1 }} />
         <button type="button" className="btn" onClick={fecharModal}>
           Cancelar
@@ -155,9 +229,20 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
         <button type="button" className="btn" disabled={!metodo || ocupado || !!previa?.erro} onClick={() => salvar(false)}>
           Salvar rascunho
         </button>
-        <button type="button" className="btn dk" disabled={!pronta || ocupado} onClick={() => salvar(true)}>
-          Concluir N1 → Agenda
-        </button>
+        {metodo && fase > 1 && (
+          <button type="button" className="btn" onClick={() => irFase((fase - 1) as 1 | 2 | 3)}>
+            ← Voltar
+          </button>
+        )}
+        {fase < 4 ? (
+          <button type="button" className="btn dk" disabled={!metodo} onClick={() => irFase((fase + 1) as 2 | 3 | 4)}>
+            {proxima} →
+          </button>
+        ) : (
+          <button type="button" className="btn dk" disabled={!pronta || ocupado} onClick={() => salvar(true)}>
+            Concluir N1 → Agenda
+          </button>
+        )}
       </div>
     </Modal>
   );

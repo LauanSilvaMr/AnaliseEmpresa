@@ -50,7 +50,27 @@ async function buscar(api, permissoes) {
   }
 }
 
-export default function Acompanhamento({ session, reportCompanyId = null, onClearReportCompany }) {
+/** Módulo ainda em desenvolvimento: bloqueado para uso. Para reativar, exporte AcompanhamentoCompleto como padrão. */
+export const ACOMPANHAMENTO_LIBERADO = false;
+
+export default function Acompanhamento(props) {
+  if (ACOMPANHAMENTO_LIBERADO) return <AcompanhamentoCompleto {...props} />;
+  return (
+    <div className="ac1">
+      <section className="ac-bloq" role="status" aria-live="polite" data-acompanhamento-bloqueado>
+        <span className="ac-bloq-ic" aria-hidden="true">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+        </span>
+        <small>Acompanhamento 360°</small>
+        <h1>Em desenvolvimento</h1>
+        <p>Esta área ainda está sendo construída e está bloqueada para uso. Plano, metas, tarefas, documentos e reuniões das empresas acompanhadas ficarão disponíveis aqui em breve.</p>
+        <p className="ac-bloq-n">Enquanto isso, acompanhe as empresas pelo <a href="/#dash-geral" target="_top">Painel de Empresas</a> e pela <a href="/#central-analise" target="_top">Central de Análises</a>.</p>
+      </section>
+    </div>
+  );
+}
+
+export function AcompanhamentoCompleto({ session, reportCompanyId = null, onClearReportCompany }) {
   const api = useModuleFetch();
   const permissoes = useMemo(() => ({
     planos: hasInternalCapability(session, 'workflow.read'),

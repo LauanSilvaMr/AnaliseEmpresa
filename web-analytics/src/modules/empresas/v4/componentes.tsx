@@ -4,6 +4,7 @@ import { iniciais } from '../../diagnosis/painel/formato';
 import { ORIGEM, STATUS, diasNaEtapa, fone, meioDeEntrada, protocoloDe, resultadoTriagem, type Origem, type Status } from '../empresa';
 import { dataCurta } from '../jornada';
 import { ETAPAS_CARD, acaoDaEtapa, anelDisec, etapaDe, pctN1, type AcaoEtapa, type LinhaEmpresa } from './modelo';
+import { BotaoRemoverEmpresa } from './RemoverEmpresa';
 
 const css = (v: Record<string, string | number>) => v as CSSProperties;
 /** Cor de cada etapa (tokens do tema .dg5 mapeados para o protótipo). */
@@ -127,7 +128,7 @@ export function BotaoAcao({ acao, nome, pode, abrir }: { acao: AcaoEtapa | null;
   return <button type="button" className="btn dk" onClick={() => abrir(acao)} aria-label={`${acao.rotulo}: ${nome}`}>{acao.rotulo} →</button>;
 }
 
-export function EmpresaCard({ l, abrir, agir, pode }: { l: LinhaEmpresa; abrir: () => void; agir: (a: AcaoEtapa) => void; pode: (permissao: string) => boolean }) {
+export function EmpresaCard({ l, abrir, agir, pode, remover }: { l: LinhaEmpresa; abrir: () => void; agir: (a: AcaoEtapa) => void; pode: (permissao: string) => boolean; remover?: () => void }) {
   const { e, status, pend } = l;
   const st = STATUS[status], et = etapaDe(status);
   const res = resultadoTriagem(e);
@@ -162,6 +163,7 @@ export function EmpresaCard({ l, abrir, agir, pode }: { l: LinhaEmpresa; abrir: 
         <div className="ft">
           <div><small className="lbl">Responsável</small><b>{e.assignedName || e.responsible || 'Sem responsável'}</b><small>Cadastrada em {dataCurta(e.registeredAt || e.createdAt)}</small></div>
           <div className="btns">
+            {remover && <BotaoRemoverEmpresa nome={e.name} aoClicar={remover} />}
             <button type="button" className="btn" onClick={abrir} aria-label={`Ver empresa ${e.name}`}>Ver empresa</button>
             <BotaoAcao acao={acaoDaEtapa(l)} nome={e.name} pode={pode} abrir={agir} />
           </div>

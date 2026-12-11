@@ -24,7 +24,7 @@ const falha = (fn, code) => assert.throws(fn, (e) => e.code === code, code);
 const camposValidos = {
   cnpj: '12.345.678/0001-90', nome: 'Startup Teste', responsavel: 'Pessoa', data_dados: '01/12/2026', razao: 'Startup Teste Ltda',
   contato: 'contato@exemplo.test', doc: 'Contrato social', data_abertura: '10/03/2020', situacao: SITUACOES[0], score: '72',
-  just: 'Cadastro conferido com a origem.', setor: 'Saúde', segmento: 'Telemedicina', vert1: VERTICAIS[0], cep: '60000-000',
+  just: 'Cadastro conferido com a origem.', setor: 'Saúde', segmento: 'Telessaúde e telemedicina', vert1: VERTICAIS[0], cep: '60000-000',
   endereco: 'Rua Exemplo, 100', porte: 'Microempresa (ME)', natureza: 'Sociedade empresária limitada', municipio: 'Fortaleza', uf: 'CE', lgpd: 'sim',
 };
 const coletaOk = Object.fromEntries(COLETA.map(([k]) => [k, { st: 'ok', tags: [], obs: '' }]));

@@ -2,6 +2,7 @@
  * Converte as respostas reais da API para o formato de exibição (ver ../types.js).
  * O servidor decide posição, nota e publicação; aqui só traduzimos e cruzamos as fontes.
  */
+import { etapaDoFluxo } from './etapas';
 import { fone, n1Empresa, pendenciasEmpresa, statusEmpresa, triagemConcluida } from '../../empresas/empresa';
 
 /** @type {import('../types').Trilha[]} */
@@ -33,9 +34,10 @@ export function situacaoDe(l) {
  * @param {any[]} itens               items de GET /api/v2/ranking
  * @param {Map<string, any>} startups  empresas de GET /api/startups por id (vazio sem startup.read)
  * @param {Map<string, number|null>} variacoes  variação de posição já consultada no histórico
+ * @param {Map<string, number>} etapas  etapa do fluxo da Central (1–8) por empresa, de GET /api/analysis-flow
  * @returns {import('../types').Empresa[]}
  */
-export function montarEmpresas(itens, startups = new Map(), variacoes = new Map()) {
+export function montarEmpresas(itens, startups = new Map(), variacoes = new Map(), etapas = new Map()) {
   const lista = itens.map((l) => {
     const e = startups.get(l.startupId);
     const situacao = situacaoDe(l);
@@ -67,6 +69,7 @@ export function montarEmpresas(itens, startups = new Map(), variacoes = new Map(
       posicao: null,
       publicadoEm: l.publicationAt || null,
       n1Concluida,
+      etapa: etapaDoFluxo(etapas.get(l.startupId), situacao, n1Concluida),
       _versao: numero(l.methodVersion),
       _pos: numero(l.position),
     };
@@ -92,13 +95,4 @@ export function variacaoDoHistorico(itens) {
   return mesma.length < 2 ? 0 : mesma[1].position - mesma[0].position;
 }
 
-/** "N1" (dados) e "N2" (DISEC): o que falta para a empresa entrar no ranking. */
-export function passosDoCaminho(d) {
-  const avaliacao = d.situacao !== 'Sem avaliação';
-  const feitos = [avaliacao, avaliacao && d.n1Concluida, false, false];
-  const atual = avaliacao ? feitos.indexOf(false) : -1;
-  return {
-    passos: ['Aval.', 'N1', 'N2', 'Ranking'].map((rotulo, i) => ({ rotulo, feito: feitos[i], atual: i === atual })),
-    falta: d.n1Concluida ? 'Falta concluir N2 do DISEC' : 'Falta concluir N1 (dados)',
-  };
-}
+export { ETAPAS_FLUXO, etapaDoFluxo, passosDoCaminho } from './etapas';

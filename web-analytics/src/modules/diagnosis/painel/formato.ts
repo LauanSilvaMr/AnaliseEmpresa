@@ -1,7 +1,7 @@
 /** Tipos, rótulos e formatação do painel do Diagnóstico Empresarial (dados reais do Sistema Filho). */
 
 export type Periodo = '24h' | '7d' | '30d';
-export type Aba = 'visao' | 'captacao' | 'leads' | 'empresas' | 'vivo' | 'alertas' | 'perguntas' | 'forms';
+export type Aba = 'visao' | 'leads' | 'empresas' | 'vivo' | 'alertas' | 'perguntas' | 'forms';
 
 export interface Filtros {
   setor: string;
@@ -118,8 +118,10 @@ export interface LeadPontuado {
   lead_score: number;
   priority: string;
   suggested_vertical: string;
-  /** Sempre nulo antes da triagem de mesa (N1): o diagnóstico não define trilha. */
+  /** Maturidade do formulário + alinhamento da N1 concluída; nulo antes da N1. */
   projected_track: string | null;
+  n1_alignment?: number | null;
+  n1_completed_at?: string | null;
   recommended_next_step: string;
   cidade?: string;
   responsavel?: string;
@@ -134,6 +136,16 @@ export interface LeadPontuado {
 }
 
 export const ETAPAS = ['Sobre a organização', 'Organização e gestão', 'Solução e operação', 'Público e finanças', 'Resultado'];
+/**
+ * Progresso de um diagnóstico a partir de `etapa` (quantas etapas do formulário já foram concluídas, 0 a 5;
+ * é o que o Sistema Filho grava a cada etapa). Ex.: etapa 2 → "2 de 5 etapas · agora na etapa 3 · Solução e operação".
+ */
+export function progressoDiag(etapa: number): { feitas: number; atual: number; nomeAtual: string; texto: string } {
+  const feitas = Math.max(0, Math.min(5, Math.trunc(etapa) || 0));
+  if (feitas >= 5) return { feitas: 5, atual: 5, nomeAtual: ETAPAS[4], texto: 'Completo · 5 de 5 etapas' };
+  const atual = feitas + 1;
+  return { feitas, atual, nomeAtual: ETAPAS[atual - 1], texto: `${feitas} de 5 etapas · agora na etapa ${atual} · ${ETAPAS[atual - 1]}` };
+}
 
 export const DIMENSOES = [
   { n: 'Estratégia e gestão', c: '#059669', bg: '#EAF4EF', fg: '#14574B' },

@@ -26,6 +26,7 @@ import { useEmpresas } from './v4/useEmpresas';
 import { STATUS } from './empresa';
 import { GraficoColunas, porDia, ultimosDias } from './GraficoColunas';
 import { DistribuicaoJornada, EntradasNoTempo, TempoPorEtapa } from './JornadaGraficos';
+import { ModalRemoverEmpresa, podeRemoverEmpresa, type AlvoRemover } from './v4/RemoverEmpresa';
 
 type Aba = 'visao' | 'liberacoes' | 'encaminhadas' | 'empresas';
 interface Encaminhada { instancia: string; id: string; organizacao: string | null; setor: string | null; atualizado_em: string; empresaId?: string | null; empresaNome?: string | null }
@@ -61,6 +62,7 @@ export default function DashGeralPage({ session, reportCompanyId }: { session: a
   const [encaminhadas, setEncaminhadas] = useState<Fonte<Encaminhada[]>>(vazio);
   const [analisando, setAnalisando] = useState<Cadastro | null>(null);
   const [agindo, setAgindo] = useState<{ id: string; acao: AcaoEtapa } | null>(null);
+  const [removendo, setRemovendo] = useState<AlvoRemover | null>(null);
   const ops = useEmpresas(api);
   const [toasts, setToasts] = useState<Array<{ id: number; texto: string; erro?: boolean }>>([]);
 
@@ -236,7 +238,8 @@ export default function DashGeralPage({ session, reportCompanyId }: { session: a
             : <div className="card"><SemAcesso /></div>)}
 
           {aba === 'empresas' && (podeEmpresas
-            ? <EmpresasPage linhas={linhas} erro={empresas.erro} abrir={(l) => setAberta(l.e.id)} agir={(l, a) => (a.tipo === 'triagem' ? irParaCentral(l.e.id) : setAgindo({ id: l.e.id, acao: a }))} pode={pode} />
+            ? <EmpresasPage linhas={linhas} erro={empresas.erro} abrir={(l) => setAberta(l.e.id)} agir={(l, a) => (a.tipo === 'triagem' ? irParaCentral(l.e.id) : setAgindo({ id: l.e.id, acao: a }))} pode={pode}
+                remover={podeRemoverEmpresa(pode) ? (l) => setRemovendo({ id: l.e.id, nome: l.e.name, revisao: l.e.archiveRevision ?? 0 }) : undefined} />
             : <div className="card"><SemAcesso /></div>)}
         </section>
       </div>
@@ -252,6 +255,10 @@ export default function DashGeralPage({ session, reportCompanyId }: { session: a
             : <ModalLiberacao key={`${agindo.id}:${agindo.acao.tipo}`} l={linhaAgindo} acao={agindo.acao} ops={ops} autor={autor}
                 fechar={() => setAgindo(null)} concluido={(texto) => { setAgindo(null); avisar(texto); void carregar(); }} />}
         </div>
+      )}
+      {removendo && (
+        <ModalRemoverEmpresa key={removendo.id} api={api} alvo={removendo} pode={pode} fechar={() => setRemovendo(null)}
+          concluido={(texto) => { setRemovendo(null); setAberta(null); avisar(texto); void carregar(); }} />
       )}
       {analisando && (
         <LiberacaoModal

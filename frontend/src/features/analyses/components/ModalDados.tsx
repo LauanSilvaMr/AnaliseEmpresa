@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { CAMPOS, LGPD_CONFIRMADO, PORTES, SITUACOES, UFS, campoValido, progressoDados, type ChaveCampo, type Campos, type DefCampo } from '../../../../../shared/analysis-flow.mjs';
 import { lerAnalise, reconfirmarReceita } from '../api';
 import { GRUPOS_DADOS, ORIGENS, ROTULOS, SETORES, VERTICAIS } from '../config';
+import { segmentoDe, segmentosDoSetor, setorDe } from '../../../../../shared/setores-adtis.mjs';
 import { isoDia, origemDe } from '../lib';
 import { fecharModal, salvarDados, useCentral } from '../store';
 import type { LinhaFila } from '../types';
@@ -58,11 +59,12 @@ async function preencher(l: LinhaFila): Promise<Campos> {
     razao: o.legalName || reg.legalName || '',
     responsavel: o.contactName || '',
     contato: o.email || o.phone || '',
-    setor: SETORES.find((s) => s === a.sector) ?? '',
+    // Setor e segmento da empresa (formulário do Diagnóstico ou cadastro), nunca o código CNAE.
+    setor: setorDe(o.childOrigin?.perfil?.setor) || setorDe(o.businessModel) || setorDe(a.sector),
     data_dados: dataBR(a.created_at),
     data_abertura: dataBR(o.foundationDate),
     situacao: situacaoDe(reg.status),
-    segmento: reg.cnae || '',
+    segmento: segmentoDe(o.childOrigin?.perfil?.setor) || segmentoDe(o.businessModel) || segmentoDe(a.sector),
     cep: mascara('cep', o.postalCode || ''),
     endereco,
     porte: porteDe(reg.companySize),
@@ -149,7 +151,6 @@ export function ModalDados({ l }: { l: LinhaFila }): ReactElement {
         razao: reg.legalName || '',
         situacao: situacaoDe(reg.status),
         data_abertura: dataBR(reg.foundationDate),
-        segmento: reg.cnae || '',
         cep: mascara('cep', reg.postalCode || ''),
         endereco: rua ? [rua, reg.streetNumber || 'S/N', reg.neighborhood, reg.city, reg.state].filter(Boolean).join(', ') : '',
         porte: porteDe(reg.companySize),
@@ -178,7 +179,7 @@ export function ModalDados({ l }: { l: LinhaFila }): ReactElement {
     if (salvo) return;
     let vivo = true;
     preencher(l)
-      .catch(() => ({ nome: l.e.n, setor: SETORES.find((s) => s === l.e.s) ?? '', data_dados: dataBR(isoDia(new Date())) }) as Campos)
+      .catch(() => ({ nome: l.e.n, setor: setorDe(l.e.s), segmento: segmentoDe(l.e.s), data_dados: dataBR(isoDia(new Date())) }) as Campos)
       .then((c) => {
         if (!vivo) return;
         const rec = o.recebe.filter((k) => String(c[k] ?? '').trim());
@@ -207,7 +208,7 @@ export function ModalDados({ l }: { l: LinhaFila }): ReactElement {
     const v = campos[f.k] ?? '';
     const ruim = !!String(v).trim() && !ok(f);
     if (f.t === 'sel') {
-      const opcoes = f.k === 'situacao' ? SITUACOES : f.k === 'setor' ? SETORES : f.k === 'porte' ? PORTES : f.k === 'uf' ? UFS : VERTICAIS.map((x) => x.c);
+      const opcoes = f.k === 'situacao' ? SITUACOES : f.k === 'setor' ? SETORES : f.k === 'segmento' ? segmentosDoSetor(String(campos.setor ?? '')) : f.k === 'porte' ? PORTES : f.k === 'uf' ? UFS : VERTICAIS.map((x) => x.c);
       return (
         <select className={ruim ? 'bad' : ''} value={v} onChange={(ev) => mudar(f.k, ev.target.value)} aria-label={r.l}>
           <option value="">{f.r ? 'Selecione' : '— nenhuma —'}</option>

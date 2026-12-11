@@ -6,6 +6,7 @@
  * A nota oficial e a regra de aprovação continuam as do método DISEC (shared/disec-method.mjs).
  * Coleta e notas dos participantes são registros da reunião, exibidos no painel.
  */
+import { SETORES_ADTIS, segmentosDoSetor } from "./setores-adtis.mjs";
 
 export const FLOW_STAGE_MIN = 1;
 export const FLOW_STAGE_MAX = 8;
@@ -32,7 +33,7 @@ export const CAMPOS = [
   { k: "score", r: false, t: "num" }, // fora da tela de Dados; mantido para ler análises antigas
   { k: "just", r: true, t: "area" },
   { k: "setor", r: true, t: "sel" },
-  { k: "segmento", r: true },
+  { k: "segmento", r: true, t: "sel" }, // segmento da empresa no setor (shared/setores-adtis.mjs), não o CNAE
   { k: "vert1", r: false, t: "vert" }, // a vertical é avaliada na N1 (B1); mantida para ler registros antigos
   { k: "vert2", r: false, t: "sel" },
   { k: "cep", r: true, t: "cep" },
@@ -67,6 +68,8 @@ export function campoValido(k, valor, todos = {}, hoje = new Date()) {
   if (k === "doc") return v.length >= 3;
   if (k === "endereco") return v.length >= 5;
   if (k === "situacao") return SITUACOES.includes(v);
+  if (k === "setor") return SETORES_ADTIS.includes(v);
+  if (k === "segmento") return segmentosDoSetor(String(todos.setor ?? "")).includes(v);
   if (k === "vert1") return VERTICAIS.includes(v);
   if (k === "vert2") return VERTICAIS.includes(v) && v !== String(todos.vert1 ?? "");
   if (k === "porte") return PORTES.includes(v);

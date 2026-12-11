@@ -208,6 +208,14 @@ export function WebForms({ revisao }: { revisao: number }) {
   const [dispositivo, setDispositivo] = useState<'desktop' | 'mobile'>('desktop');
   const [cheia, setCheia] = useState(false);
   const link = `${window.location.origin}/diagnostico`;
+  const reiniciar = () => {
+    // Recarregar sozinho restaura o rascunho. Limpa só este formulário antes de remontar o iframe.
+    for (const key of ['adtis_filho_draft_v1', 'adtis_filho_person_v1', 'adtis_filho_consent_at_v1', 'adtis_filho_rev_v1', 'adtis_filho_max_stage_v1']) {
+      window.localStorage.removeItem(key);
+    }
+    window.sessionStorage.removeItem('adtis_filho_sid_v1');
+    setRecarga((r) => r + 1);
+  };
   useEffect(() => {
     if (!cheia) return;
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setCheia(false); };
@@ -232,7 +240,7 @@ export function WebForms({ revisao }: { revisao: number }) {
                 <button type="button" key={v} className="btn sm" aria-pressed={dispositivo === v} onClick={() => setDispositivo(v)} style={{ border: 0, ...(dispositivo === v ? { background: '#fff', boxShadow: '0 1px 2px rgba(13,41,37,.1)' } : { background: 'transparent', color: 'var(--muted)' }) }}>{l}</button>
               ))}
             </div>
-            <button type="button" className="btn sm" onClick={() => setRecarga((r) => r + 1)}>Reiniciar</button>
+            <button type="button" className="btn sm" onClick={reiniciar}>Reiniciar</button>
             <a className="btn sm" href="/diagnostico" target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>Abrir em nova aba ↗</a>
             <button type="button" className="btn pri sm" onClick={() => setCheia(!cheia)}>{cheia ? 'Sair da tela cheia' : 'Tela cheia'}</button>
           </div>

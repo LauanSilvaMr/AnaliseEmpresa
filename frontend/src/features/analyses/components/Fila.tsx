@@ -15,6 +15,8 @@ interface Props {
   agora: Date;
   ocupado: boolean;
   somenteLeitura?: boolean;
+  /** Abre a janela de remover (só para quem tem permissão de retenção). */
+  aoRemover?: (l: LinhaFila) => void;
 }
 
 function Progresso({ l }: { l: LinhaFila }): ReactElement {
@@ -87,7 +89,7 @@ function Tempo({ l }: { l: LinhaFila }): ReactElement {
   );
 }
 
-export function Fila({ todas, filtros, mudar, pessoas, carregado, agora, ocupado, somenteLeitura = false }: Props): ReactElement {
+export function Fila({ todas, filtros, mudar, pessoas, carregado, agora, ocupado, somenteLeitura = false, aoRemover }: Props): ReactElement {
   const total = todas.length;
   const lista = filtrar(todas, filtros);
   const pagina = paginar(lista, filtros.porPagina, filtros.pagina);
@@ -266,6 +268,13 @@ export function Fila({ todas, filtros, mudar, pessoas, carregado, agora, ocupado
                       {acao.rotulo}
                     </button>
                   ) : null}
+                  {aoRemover && l.e.realId && (
+                    <button type="button" className="btn" data-remover={l.e.n} title="Remover ou apagar empresa" aria-label={`Remover ${l.e.n}`} style={{ marginLeft: 6, padding: '0 10px', color: '#b42318' }} onClick={() => aoRemover(l)}>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" />
+                      </svg>
+                    </button>
+                  )}
                 </div>
               </div>
             );

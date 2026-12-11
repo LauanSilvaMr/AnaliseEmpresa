@@ -77,6 +77,7 @@ export class PgAnalyticsBridge {
   private closed = false;
   private listening = false;
   private schemaAvailable = false;
+  private rollupDirty = false;
   private persistedCount = 0;
   private notificationsReceived = 0;
   private hydratedEventsCount = 0;
@@ -105,7 +106,7 @@ export class PgAnalyticsBridge {
   private startRollupTimer(): void {
     if (this.rollupTimer || this.closed || !this.pool) return;
     this.rollupTimer = setInterval(() => {
-      if (!this.closed && this.schemaAvailable) {
+      if (!this.closed && this.schemaAvailable && this.rollupDirty) {
         void this.refreshRollups();
       }
     }, 60_000);
@@ -148,6 +149,9 @@ export class PgAnalyticsBridge {
       for (const row of chronologicalAudits) {
         this.store.hydrateAudit(mapAuditRow(row));
       }
+      if (this.hydratedEventsCount > 0) {
+        this.rollupDirty = true;
+      }
     } catch (err: any) {
       if (isMissingSchemaError(err)) {
         this.schemaAvailable = false;
@@ -176,6 +180,7 @@ export class PgAnalyticsBridge {
       if (rows[0]) {
         const mapped = mapEventRow(rows[0]);
         if (this.store.hydrateEvent(mapped, { notify: true })) {
+          this.rollupDirty = true;
           this.onRemoteEvent?.(mapped);
         }
       }
@@ -264,6 +269,7 @@ export class PgAnalyticsBridge {
         ],
       );
       this.persistedCount += 1;
+      this.rollupDirty = true;
     } catch (err: any) {
       if (isMissingSchemaError(err)) {
         this.schemaAvailable = false;
@@ -303,11 +309,13 @@ export class PgAnalyticsBridge {
 
   public async refreshRollups(): Promise<number> {
     if (!this.pool || !this.schemaAvailable || this.closed) return 0;
+    this.rollupDirty = false;
     try {
       const { rows } = await this.pool.query('SELECT analytics.refresh_metrics_1m() AS buckets');
       return Number(rows[0]?.buckets ?? 0);
     } catch (err: any) {
       if (!isMissingSchemaError(err)) {
+        this.rollupDirty = true;
         this.lastError = String(err?.message || 'Falha ao atualizar analytics.metrics_1m.');
       }
       return 0;

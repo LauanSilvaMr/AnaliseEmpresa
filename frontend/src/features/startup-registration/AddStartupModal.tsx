@@ -95,7 +95,7 @@ export function AddStartupModal({ open, lookupAllowed, onClose }: Props) {
     setData((d) => {
       const auto2 = { ...d.auto };
       delete auto2[k];
-      return { form: { ...d.form, text: { ...d.form.text, [k]: v } }, auto: auto2 };
+      return { form: { ...d.form, text: { ...d.form.text, [k]: k === 'nome' ? v.toLocaleUpperCase('pt-BR') : v } }, auto: auto2 };
     });
     if (k === 'cnpj') {
       if (digits(v).length === 14 && !cnpjOk(v)) showErrors(['cnpj']);

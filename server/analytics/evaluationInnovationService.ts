@@ -73,8 +73,10 @@ export interface ScoredChildLead {
   };
   priority: LeadPriority;
   suggested_vertical: DisecVerticalDef['code'];
-  /** Sem trilha antes da triagem de mesa (N1): o lead não tem Maturidade e Alinhamento separados. */
+  /** Trilha do diagnóstico: Maturidade do formulário + Alinhamento registrado ao concluir N1. */
   projected_track: DisecTrack | null;
+  n1_alignment: number | null;
+  n1_completed_at: string | null;
   recommended_next_step: string;
 }
 
@@ -148,6 +150,8 @@ export function scoreChildLead(raw: {
   requested_contact?: boolean;
   contact_channel?: string | null;
   updated_at?: string;
+  n1_alignment?: number | null;
+  n1_completed_at?: string | null;
 }): ScoredChildLead {
   const stage = clamp(Number(raw.stage ?? 1), 1, 5);
   const percentual = clamp(Number(raw.percentual ?? 0), 0, 100);
@@ -164,8 +168,12 @@ export function scoreChildLead(raw: {
   const priority: LeadPriority = leadScore >= 75 ? 'ALTA' : leadScore >= 45 ? 'MEDIA' : 'BAIXA';
   const suggestedVertical = inferDisecVertical(`${raw.setor || ''} ${raw.organizacao || ''}`);
 
-  // A trilha só existe depois da triagem de mesa (N1): o diagnóstico dá um único percentual, não os pilares.
-  const projectedTrack: DisecTrack | null = null;
+  // O formulário vem primeiro e já fornece a Maturidade. O encaminhamento independe de N1.
+  // Só combina as duas notas quando há resultado final do formulário e N1 concluída.
+  const validPercentual = typeof raw.percentual === 'number' && Number.isFinite(raw.percentual) && raw.percentual >= 0 && raw.percentual <= 100;
+  const n1CompletedAt = raw.n1_completed_at && Number.isFinite(Date.parse(raw.n1_completed_at)) ? raw.n1_completed_at : null;
+  const n1Alignment = n1CompletedAt && typeof raw.n1_alignment === 'number' && Number.isFinite(raw.n1_alignment) && raw.n1_alignment >= 0 && raw.n1_alignment <= 100 ? raw.n1_alignment : null;
+  const projectedTrack = stage === 5 && validPercentual && n1Alignment !== null ? trackFromPillars(percentual, n1Alignment) : null;
 
   let recommendedNextStep = 'Acompanhar conclusão do diagnóstico antes de iniciar triagem.';
   if (priority === 'ALTA') {
@@ -199,6 +207,8 @@ export function scoreChildLead(raw: {
     priority,
     suggested_vertical: suggestedVertical,
     projected_track: projectedTrack,
+    n1_alignment: n1Alignment,
+    n1_completed_at: n1Alignment !== null ? n1CompletedAt : null,
     recommended_next_step: recommendedNextStep,
   };
 }
