@@ -21,6 +21,7 @@ import { ModalGuardadas, ModalRemover, type AlvoRemocao } from './components/Mod
 import { ModalRevisao } from './components/ModalRevisao';
 import { Panorama } from './components/Panorama';
 import { Meta4Painel } from './components/Meta4Painel';
+import { ConcordanciaPainel } from './components/ConcordanciaPainel';
 import { useDatasPanorama } from './host';
 import { PRAZOS_PADRAO, type ConfigPrazos } from '../../../../shared/prazos.mjs';
 import { lerConfigPrazos, salvarConfigPrazos } from './api';
@@ -226,6 +227,7 @@ export function CentralAnalises(): ReactElement {
           <Panorama todas={todas} r={r} datas={datas} agora={agora} />
         </div>
         {!s.previa && <Meta4Painel podeEditar={s.usuario.papel === 'sa'} />}
+        {!s.previa && <ConcordanciaPainel superadmin={s.usuario.papel === 'sa'} pessoas={s.pessoas} />}
       </section>
 
       {s.modal && lm && <JanelaAberta m={s.modal} l={lm} todas={todas} agora={agora} />}

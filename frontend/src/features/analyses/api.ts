@@ -270,3 +270,28 @@ export const lerPrevisaoMeta4 = () => pedir<PrevisaoMeta4>('/api/analytics/meta4
 export async function salvarMetasMeta4(targets: Record<string, unknown>): Promise<void> {
   await cliente().request('/api/analytics/meta4-targets', { method: 'PUT', body: { targets } });
 }
+
+/* ---------------------------------------------- Concordância entre analistas (2.6) */
+
+export interface CriterioCego { id: string; code: string; name: string; question: string; anchors: Record<string, string> }
+/** Segunda avaliação às cegas: só empresa e critérios; nunca as notas da primeira avaliação. */
+export interface AvaliacaoCega { id: string; quarter: string; startupName: string; scores: Record<string, number | null>; submittedAt: string | null; scaleMin: number; scaleMax: number; criteria: CriterioCego[] }
+export interface RelatorioConcordancia {
+  quarter: string;
+  total: number;
+  enviadas: number;
+  itens: Array<{ id: string; startupName: string; reviewer: string; submittedAt: string | null }>;
+  relatorio: {
+    pares: number;
+    diferencaMediaGeral: number | null;
+    criterios: Array<{ id: string; code: string; name: string; n: number; diferencaMedia: number | null; concordanciaExata: number | null; maiorDiferenca: number | null }>;
+    maisDivergentes: string[];
+  };
+}
+export const lerMinhasCegas = () => pedir<{ items: AvaliacaoCega[] }>('/api/analytics/disec-agreement/mine');
+export const salvarCega = (id: string, scores: Record<string, number | null>, submit: boolean) =>
+  pedir<{ id: string; scores: Record<string, number | null>; submittedAt: string | null }>(`/api/analytics/disec-agreement/${encodeURIComponent(id)}`, { scores, submit });
+export const lerConcordancia = (quarter?: string) =>
+  pedir<RelatorioConcordancia>('/api/analytics/disec-agreement' + (quarter ? `?quarter=${encodeURIComponent(quarter)}` : ''));
+export const sortearConcordancia = (size: number, reviewers: string[]) =>
+  pedir<{ quarter: string; seed: string; sampled: number; eligible: number }>('/api/analytics/disec-agreement/sample', { size, reviewers });

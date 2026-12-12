@@ -5,6 +5,7 @@ import { PRAZOS_PADRAO, validarPrazos } from "../shared/prazos.mjs";
 import { montarDevolutiva } from "../shared/devolutiva.mjs";
 import { agregadoMotivos } from "../shared/motivos-saida.mjs";
 import { montarPrevisaoMeta4 } from "../shared/meta4-previsao.mjs";
+import { AMOSTRA_MAXIMA, distribuirRevisores, relatorioConcordancia, sortearAmostra, trimestreDe } from "../shared/disec-concordancia.mjs";
 
 const UUID_RE = /^[a-f0-9-]{36}$/i;
 const PUBLIC_EVIDENCES_RX = /^\/api\/startups\/([a-f0-9-]{36})\/public-evidences$/;
@@ -15,6 +16,24 @@ const DEVOLUTIVA_APPROVE_RX = /^\/api\/analyses\/([a-f0-9-]{36})\/devolutiva\/ap
 const EXIT_REASONS_PATH = "/api/analytics/exit-reasons";
 const META4_TARGETS_PATH = "/api/analytics/meta4-targets";
 const META4_FORECAST_PATH = "/api/analytics/meta4-forecast";
+const AGREEMENT_REPORT_PATH = "/api/analytics/disec-agreement";
+const AGREEMENT_MINE_PATH = "/api/analytics/disec-agreement/mine";
+const AGREEMENT_SAMPLE_PATH = "/api/analytics/disec-agreement/sample";
+const AGREEMENT_ITEM_RX = /^\/api\/analytics\/disec-agreement\/([a-f0-9-]{36})$/;
+const QUARTER_RE = /^\d{4}-T[1-4]$/;
+
+/** Notas da segunda avaliação: { criterionId: 1..5 | null }, só critérios do método e dentro da escala. */
+function lerNotasCegas(scores, method) {
+  insist(scores && typeof scores === "object" && !Array.isArray(scores), 422, "INVALID_AGREEMENT_SCORES", "Informe as notas da segunda avaliação.");
+  const out = {};
+  for (const [id, v] of Object.entries(scores)) {
+    insist((method.criteria || []).some((c) => c.id === id), 422, "INVALID_AGREEMENT_SCORES", "Critério desconhecido na segunda avaliação.");
+    insist(v === null || (Number.isInteger(v) && v >= method.scaleMin && v <= method.scaleMax), 422, "INVALID_AGREEMENT_SCORES", `Nota fora da escala de ${method.scaleMin} a ${method.scaleMax}.`);
+    out[id] = v;
+  }
+  return out;
+}
+const notasDoPayload = (payload) => Object.fromEntries((payload?.scores || []).map((s) => [s.id, typeof s.value === "number" ? s.value : null]));
 
 function planoDeResultado(metodo, payload, resultado) {
   const cutMat = Number(metodo?.thresholds?.maturity ?? 60);
@@ -353,6 +372,119 @@ export async function handleOperationalEnhancements({ path, req, res, actor, req
         ).rows.map((r) => ({ etapa: Number(r.etapa), vertical: r.vertical }));
         const targets = (await c.query("SELECT targets FROM adtis.meta4_targets WHERE id=1")).rows[0]?.targets ?? {};
         return montarPrevisaoMeta4({ publicacoes, linhas, targets, hoje: new Date() });
+      }),
+    );
+    return true;
+  }
+
+  // 2.6 · Concordância entre analistas: amostra às cegas (Superadmin), segunda avaliação e relatório.
+  if (path === AGREEMENT_MINE_PATH && req.method === "GET") {
+    reply(
+      res,
+      200,
+      await transaction(actor, async (c) => {
+        await authorizeRoute(c, `GET ${path}`, {});
+        // Às cegas: só nome da empresa e critérios do método; nunca as notas da primeira avaliação.
+        const rows = (await c.query("SELECT * FROM adtis.disec_agreement_mine()")).rows;
+        return {
+          items: rows.map((r) => ({
+            id: r.id, quarter: r.quarter, startupName: r.startup_name, scores: r.scores, submittedAt: r.submitted_at,
+            scaleMin: r.method.scaleMin, scaleMax: r.method.scaleMax,
+            criteria: (r.method.criteria || []).map((k) => ({ id: k.id, code: k.code, name: k.name, question: k.question, anchors: k.anchors })),
+          })),
+        };
+      }),
+    );
+    return true;
+  }
+
+  if (path === AGREEMENT_SAMPLE_PATH && req.method === "POST") {
+    const body = await bodyOf(req);
+    const result = await mutation(actor, `POST ${path}`, req.headers["idempotency-key"], body, requestId, async (c) => {
+      shape(body, ["size", "reviewers", "quarter"]);
+      const quarter = body.quarter ?? trimestreDe(new Date());
+      insist(QUARTER_RE.test(quarter), 422, "INVALID_QUARTER", "Trimestre inválido (ex.: 2026-T4).");
+      insist(Number.isInteger(body.size) && body.size >= 1 && body.size <= AMOSTRA_MAXIMA, 422, "INVALID_SAMPLE", `Amostra de 1 a ${AMOSTRA_MAXIMA} avaliações.`);
+      insist(Array.isArray(body.reviewers) && body.reviewers.length >= 1 && body.reviewers.length <= 50 && body.reviewers.every((r) => typeof r === "string" && r.length <= 80), 422, "INVALID_REVIEWERS", "Escolha os segundos analistas.");
+      const reviewers = [...new Set(body.reviewers)];
+      const known = (await c.query("SELECT id FROM adtis.app_user WHERE id = ANY($1::text[]) AND active", [reviewers])).rows.map((r) => r.id);
+      insist(known.length === reviewers.length, 422, "INVALID_REVIEWERS", "Segundo analista desconhecido ou inativo.");
+      // Avaliações concluídas e vigentes (a mais recente da análise), de empresas ativas, ainda fora da amostra do trimestre.
+      const elegiveis = (await c.query(
+        `SELECT e.id, e.evaluator FROM adtis.disec_evaluation e
+         JOIN adtis.startup s ON s.id=e.startup_id AND s.archived_at IS NULL AND s.deleted_at IS NULL
+         WHERE e.completed_at IS NOT NULL AND (e.result->>'complete')::boolean IS TRUE
+           AND NOT EXISTS(SELECT 1 FROM adtis.disec_evaluation n WHERE n.analysis_id=e.analysis_id AND (n.created_at,n.id)>(e.created_at,e.id))
+           AND NOT EXISTS(SELECT 1 FROM adtis.disec_agreement_review r WHERE r.evaluation_id=e.id AND r.quarter=$1)`,
+        [quarter],
+      )).rows;
+      const ja = Number((await c.query("SELECT count(*) n FROM adtis.disec_agreement_review WHERE quarter=$1", [quarter])).rows[0].n);
+      const seed = `${quarter}:${ja}`;
+      const sorteadas = new Set(sortearAmostra(elegiveis.map((e) => e.id), body.size, seed));
+      const itens = distribuirRevisores(elegiveis.filter((e) => sorteadas.has(e.id)).sort((a, b) => a.id.localeCompare(b.id)).map((e) => ({ evaluationId: e.id, evaluator: e.evaluator })), reviewers);
+      for (const it of itens)
+        await c.query(
+          "INSERT INTO adtis.disec_agreement_review(evaluation_id,quarter,reviewer,seed,created_by) VALUES($1,$2,$3,$4,identity.actor())",
+          [it.evaluationId, quarter, it.reviewer, seed],
+        );
+      await event(c, actor, "DISEC_AGREEMENT_SAMPLED", "disec_agreement_review", requestId, null, { quarter, seed, size: itens.length });
+      return { status: 201, data: { quarter, seed, sampled: itens.length, eligible: elegiveis.length } };
+    });
+    reply(res, result.status, result.data, result.replayed ? { "Idempotency-Replayed": "true" } : {});
+    return true;
+  }
+
+  const agreementItem = path.match(AGREEMENT_ITEM_RX);
+  if (agreementItem && req.method === "POST") {
+    const body = await bodyOf(req);
+    const result = await mutation(actor, `POST ${path}`, req.headers["idempotency-key"], body, requestId, async (c) => {
+      shape(body, ["scores", "submit"]);
+      insist(body.submit === undefined || typeof body.submit === "boolean", 422, "INVALID_AGREEMENT_SCORES", "Envio inválido.");
+      const row = (await c.query("SELECT id, submitted_at, method FROM adtis.disec_agreement_mine() WHERE id=$1", [agreementItem[1]])).rows[0];
+      insist(row, 404, "NOT_FOUND", "Segunda avaliação não encontrada.");
+      insist(!row.submitted_at, 409, "AGREEMENT_SUBMITTED", "Esta segunda avaliação já foi enviada.");
+      const scores = lerNotasCegas(body.scores, row.method);
+      if (body.submit === true)
+        insist(Object.values(scores).some((v) => v !== null), 422, "INVALID_AGREEMENT_SCORES", "Dê ao menos uma nota antes de enviar.");
+      const saved = (await c.query(
+        `UPDATE adtis.disec_agreement_review SET scores=$2::jsonb, submitted_at=CASE WHEN $3 THEN now() END, updated_at=now()
+         WHERE id=$1 RETURNING id, scores, submitted_at`,
+        [row.id, JSON.stringify(scores), body.submit === true],
+      )).rows[0];
+      if (body.submit === true) await event(c, actor, "DISEC_AGREEMENT_SUBMITTED", saved.id, requestId, null, { criteria: Object.keys(scores).length });
+      return { status: 200, data: { id: saved.id, scores: saved.scores, submittedAt: saved.submitted_at } };
+    });
+    reply(res, result.status, result.data, result.replayed ? { "Idempotency-Replayed": "true" } : {});
+    return true;
+  }
+
+  if (path === AGREEMENT_REPORT_PATH && req.method === "GET") {
+    const quarter = new URL(req.url, "http://localhost").searchParams.get("quarter") || trimestreDe(new Date());
+    insist(QUARTER_RE.test(quarter), 422, "INVALID_QUARTER", "Trimestre inválido (ex.: 2026-T4).");
+    reply(
+      res,
+      200,
+      await transaction(actor, async (c) => {
+        await authorizeRoute(c, `GET ${path}`, {});
+        const rows = (await c.query(
+          `SELECT r.id, r.reviewer, r.scores, r.submitted_at, e.evaluator, e.payload, e.method_version, m.config AS method, s.name AS startup_name
+           FROM adtis.disec_agreement_review r
+           JOIN adtis.disec_evaluation e ON e.id=r.evaluation_id
+           JOIN adtis.disec_method m ON m.version=e.method_version
+           JOIN adtis.startup s ON s.id=e.startup_id
+           WHERE r.quarter=$1 ORDER BY r.created_at`,
+          [quarter],
+        )).rows;
+        const enviadas = rows.filter((r) => r.submitted_at);
+        const metodo = enviadas.reduce((a, r) => (!a || r.method_version > a.v ? { v: r.method_version, m: r.method } : a), null)?.m ?? rows[0]?.method ?? { criteria: [] };
+        // Só leitura: nenhuma nota publicada é alterada por este relatório.
+        return {
+          quarter,
+          total: rows.length,
+          enviadas: enviadas.length,
+          itens: rows.map((r) => ({ id: r.id, startupName: r.startup_name, reviewer: r.reviewer, submittedAt: r.submitted_at })),
+          relatorio: relatorioConcordancia(enviadas.map((r) => ({ primeira: notasDoPayload(r.payload), segunda: r.scores })), metodo),
+        };
       }),
     );
     return true;

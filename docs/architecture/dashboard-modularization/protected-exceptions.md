@@ -255,3 +255,8 @@ os arquivos cujo hash foi atualizado no manifesto (conteúdo do commit do item).
 ### 2.5 · Validade da avaliação (método 2026.12.2)
 
 - `shared/disec-method.mjs`: campo opcional `validityMonths`, gravado no resultado concluído.
+
+### 2.6 · Concordância entre analistas
+
+- `api.ts`: `lerMinhasCegas`, `salvarCega`, `lerConcordancia` e `sortearConcordancia`.
+- `CentralAnalises.tsx`: o quadro novo `components/ConcordanciaPainel.tsx` (fora do manifesto) abaixo do quadro da Meta 4.

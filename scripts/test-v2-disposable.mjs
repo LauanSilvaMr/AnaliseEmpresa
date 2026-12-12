@@ -164,6 +164,8 @@ try {
     ? [["tests/v2-bootstrap.mjs", id], ["tests/v2-homologar-evidencia.mjs", id]]
     : process.argv.includes("--homologar-evidencia-publica")
     ? [["tests/v2-bootstrap.mjs", id], ["scripts/homologar-evidencia-publica.mjs", id, ...process.argv.filter((a) => a.startsWith("--cnpjs="))]]
+    : process.argv.includes("--concordancia-only")
+    ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-concordancia.mjs", id]]
     : process.argv.includes("--meta4-only")
     ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-meta4-browser.mjs", id]]
     : process.argv.includes("--devolutiva-only")

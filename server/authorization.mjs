@@ -15,6 +15,10 @@ export function routeContract(route, body = {}) {
   if (path === "/api/analytics/exit-reasons" && method === "GET") return { action: "reports.read", any: true };
   if (path === "/api/analytics/meta4-targets" && method === "GET") return { action: "reports.read", any: true };
   if (path === "/api/analytics/meta4-forecast" && method === "GET") return { action: "reports.read", any: true };
+  if (path === "/api/analytics/disec-agreement" && method === "GET") return { action: "superadmin.manage", global: true };
+  if (path === "/api/analytics/disec-agreement/sample" && method === "POST") return { action: "superadmin.manage", global: true };
+  if (path === "/api/analytics/disec-agreement/mine" && method === "GET") return { action: "evaluation.read", any: true };
+  if (/^\/api\/analytics\/disec-agreement\/[a-f0-9-]{36}$/.test(path) && method === "POST") return { action: "evaluation.read", any: true };
   if (path === "/api/analytics/meta4-targets" && (method === "PUT" || method === "POST")) return { action: "superadmin.manage", global: true };
   if (path === "/api/analysis-flow/sla-config" && method === "GET") return { action: "evaluation.read", any: true };
   if (path === "/api/analysis-flow/sla-config" && (method === "PUT" || method === "POST")) return { action: "superadmin.manage", global: true };
