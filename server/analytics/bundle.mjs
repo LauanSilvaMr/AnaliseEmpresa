@@ -3850,17 +3850,27 @@ function clamp(value, min, max) {
   if (!Number.isFinite(value)) return min;
   return Math.min(max, Math.max(min, value));
 }
-function inferDisecVertical(text) {
-  const normalized = String(text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  if (/outro segmento da saude/.test(normalized)) return "VERIFICAR";
-  if (/\b(ifa|farmac|principio ativo|sintese|biofarma|medicament)/.test(normalized)) return "V1";
-  if (/\b(diagnost|reativ|kit|ivd|sorologia|pcr|ensaio|exame)/.test(normalized)) return "V2";
-  if (/\b(hospital|equipamento|dispositivo|protese|ortese|medico|clinica)/.test(normalized)) return "V3";
-  if (/\b(social|comunidade|territorio|ongs?|osc|atencao primaria|educa)/.test(normalized)) return "V5";
-  if (/\b(car-t|genom|terapia avancada|nanotec|fronteira|biotecnologia|pesquisa|deep tech)/.test(normalized)) return "V6";
-  if (/\b(telessaude|telemedicina|inteligencia artificial|prontuario|plataforma|aplicativo|healthtech|software|digital|interoperabilidade|monitoramento remoto|ciencia de dados)/.test(normalized)) return "V4";
-  if (/\b(saude|health|medic|hospital|clinic|farma|odonto|vacina|oncolog|terapia|cuidado|paciente|enfermag)/.test(normalized)) return "VERIFICAR";
-  return "OUT";
+var DISEC_VERTICAL_RULE_VERSION = "2026.12.1";
+var VERTICAL_RULES = [
+  ["V1", /\b(ifa|farmac|principio ativo|sintese|biofarma|medicament)/],
+  ["V2", /\b(diagnost|reativ|kit|ivd|sorologia|pcr|ensaio|exame)/],
+  ["V3", /\b(hospital|equipamento|dispositivo|protese|ortese|medico|clinica)/],
+  ["V4", /\b(telessaude|telemedicina|inteligencia artificial|ia\b|prontuario|plataforma|aplicativo|healthtech|software|digital|interoperabilidade|monitoramento remoto|ciencia de dados)/],
+  ["V5", /\b(social|comunidade|territorio|ongs?|osc|atencao primaria|educa)/],
+  ["V6", /\b(car-t|genom|terapia avancada|nanotec|fronteira|biotecnologia|pesquisa|deep tech)/]
+];
+var HEALTH_HINT = /\b(saude|health|medic|hospital|clinic|farma|odonto|vacina|oncolog|terapia|cuidado|paciente|enfermag)/;
+function classifyDisecVertical(text, extra = []) {
+  const normalized = String(text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const found = new Set(VERTICAL_RULES.filter(([, re]) => re.test(normalized)).map(([code]) => code));
+  for (const code of extra) if (VERTICAL_RULES.some(([v]) => v === code)) found.add(code);
+  const candidates = VERTICAL_RULES.map(([code]) => code).filter((code) => found.has(code));
+  const out = (vertical) => ({ vertical, candidates, rule_version: DISEC_VERTICAL_RULE_VERSION });
+  if (!normalized && !candidates.length) return out("VERIFICAR");
+  if (/outro segmento da saude/.test(normalized)) return out("VERIFICAR");
+  if (candidates.length === 1) return out(candidates[0]);
+  if (candidates.length > 1) return out("VERIFICAR");
+  return out(HEALTH_HINT.test(normalized) ? "VERIFICAR" : "OUT");
 }
 function trackFromPillars(maturity, alignment, thresholds = defaultMethod.thresholds) {
   return classify(maturity, alignment, thresholds).toUpperCase();
@@ -3877,7 +3887,8 @@ function scoreChildLead(raw) {
   const contato = requestedContact ? 15 : hasContactInfo ? 8 : 0;
   const leadScore = clamp(completude + maturidade + engajamento + contato, 0, 100);
   const priority = leadScore >= 75 ? "ALTA" : leadScore >= 45 ? "MEDIA" : "BAIXA";
-  const suggestedVertical = inferDisecVertical(`${raw.setor || ""} ${raw.organizacao || ""}`);
+  const verticalSuggestion = classifyDisecVertical(`${raw.setor || ""} ${raw.organizacao || ""}`);
+  const suggestedVertical = verticalSuggestion.vertical;
   const validPercentual = typeof raw.percentual === "number" && Number.isFinite(raw.percentual) && raw.percentual >= 0 && raw.percentual <= 100;
   const n1CompletedAt = raw.n1_completed_at && Number.isFinite(Date.parse(raw.n1_completed_at)) ? raw.n1_completed_at : null;
   const n1Alignment = n1CompletedAt && typeof raw.n1_alignment === "number" && Number.isFinite(raw.n1_alignment) && raw.n1_alignment >= 0 && raw.n1_alignment <= 100 ? raw.n1_alignment : null;
@@ -3911,6 +3922,8 @@ function scoreChildLead(raw) {
     score_breakdown: { completude, maturidade, engajamento, contato },
     priority,
     suggested_vertical: suggestedVertical,
+    vertical_candidates: verticalSuggestion.candidates,
+    vertical_rule_version: verticalSuggestion.rule_version,
     projected_track: projectedTrack,
     probable_track: probableTrack,
     n1_alignment: n1Alignment,

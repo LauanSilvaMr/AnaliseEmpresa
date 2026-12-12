@@ -87,7 +87,7 @@ test("vertical desconhecida vira OUT e saúde sem vertical clara vira VERIFICAR,
   assert.equal(v("Tecnologia"), "OUT");
   assert.equal(v("Agrotecnologia (agtech)", "Campo Forte"), "OUT");
   assert.equal(v("Energia e tecnologias limpas"), "OUT");
-  assert.equal(v(""), "OUT");
+  assert.equal(v(""), "VERIFICAR", "falta de informação não é estar fora");
   assert.equal(v("Outro segmento da saúde"), "VERIFICAR");
   assert.equal(v("Saúde da pessoa idosa e longevidade"), "VERIFICAR");
   assert.equal(v("Vacinas e imunobiológicos"), "VERIFICAR");
@@ -96,6 +96,24 @@ test("vertical desconhecida vira OUT e saúde sem vertical clara vira VERIFICAR,
   }
   assert.equal(v("Dispositivos e equipamentos médicos"), "V3");
   assert.equal(v("Diagnóstico laboratorial e kits (IVD)"), "V2");
+});
+
+test("2.3: vertical vazia ou ambígua vira VERIFICAR com candidatas e versão da régua", () => {
+  const lead = (setor) => scoreChildLead({ setor, organizacao: "", stage: 1 });
+  for (const [entrada, vertical, candidatas] of [
+    ["", "VERIFICAR", []],
+    ["   ", "VERIFICAR", []],
+    ["software para hospital", "VERIFICAR", ["V3", "V4"]],
+    ["IA para triagem de pacientes", "V4", ["V4"]],
+    ["aplicativo de telemedicina", "V4", ["V4"]],
+    ["Ambiente de inovação", "OUT", []],
+  ]) {
+    const r = lead(entrada);
+    assert.equal(r.suggested_vertical, vertical, entrada);
+    assert.deepEqual(r.vertical_candidates, candidatas, entrada);
+    assert.equal(r.vertical_rule_version, "2026.12.1");
+  }
+  assert.equal(lead("Mídia para pais").suggested_vertical, "OUT", "\\bia\\b não casa dentro de palavra");
 });
 
 test("Simulador DISEC Meta 4: escala 1–5 normalizada, trilha pelo quadrante, gap, parecer e plano 30/60/90", async () => {

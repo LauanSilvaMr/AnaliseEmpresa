@@ -118,6 +118,9 @@ export interface LeadPontuado {
   lead_score: number;
   priority: string;
   suggested_vertical: string;
+  /** Candidatas quando mais de uma regra bateu; versão da régua que sugeriu. */
+  vertical_candidates?: string[];
+  vertical_rule_version?: string;
   /** Trilha oficial: rota do resultado DISEC publicado; nula antes da publicação. */
   projected_track: string | null;
   /** Trilha provável: Maturidade do formulário + Alinhamento da N1 concluída; nula antes da N1. */

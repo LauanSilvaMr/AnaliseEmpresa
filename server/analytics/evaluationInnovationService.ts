@@ -79,6 +79,10 @@ export interface ScoredChildLead {
   };
   priority: LeadPriority;
   suggested_vertical: LeadVertical;
+  /** Verticais candidatas quando mais de uma regra bateu (ou vindas do CNAE). */
+  vertical_candidates: string[];
+  /** Versão da régua que sugeriu a vertical. */
+  vertical_rule_version: string;
   /** Trilha oficial: só a rota do resultado DISEC publicado (notas da avaliação). Nunca do formulário. */
   projected_track: DisecTrack | null;
   /** Trilha provável (preliminar): Maturidade do formulário + Alinhamento N1. Não é a trilha oficial. */
@@ -121,22 +125,50 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-export function inferDisecVertical(text: string): LeadVertical {
+/** Versão da régua de vertical sugerida (regras escritas abaixo). Mudou a regra → nova versão. */
+export const DISEC_VERTICAL_RULE_VERSION = '2026.12.1';
+const VERTICAL_RULES: ReadonlyArray<[DisecVerticalDef['code'], RegExp]> = [
+  ['V1', /\b(ifa|farmac|principio ativo|sintese|biofarma|medicament)/],
+  ['V2', /\b(diagnost|reativ|kit|ivd|sorologia|pcr|ensaio|exame)/],
+  ['V3', /\b(hospital|equipamento|dispositivo|protese|ortese|medico|clinica)/],
+  ['V4', /\b(telessaude|telemedicina|inteligencia artificial|ia\b|prontuario|plataforma|aplicativo|healthtech|software|digital|interoperabilidade|monitoramento remoto|ciencia de dados)/],
+  ['V5', /\b(social|comunidade|territorio|ongs?|osc|atencao primaria|educa)/],
+  ['V6', /\b(car-t|genom|terapia avancada|nanotec|fronteira|biotecnologia|pesquisa|deep tech)/],
+];
+const HEALTH_HINT = /\b(saude|health|medic|hospital|clinic|farma|odonto|vacina|oncolog|terapia|cuidado|paciente|enfermag)/;
+
+export interface VerticalSuggestion {
+  vertical: LeadVertical;
+  /** Verticais cujas regras bateram (mais de uma → VERIFICAR). */
+  candidates: Array<DisecVerticalDef['code']>;
+  rule_version: string;
+}
+
+/**
+ * Vertical sugerida por regra escrita (sem IA): uma regra → a vertical; duas ou mais → VERIFICAR com as
+ * candidatas; texto vazio ou "Outro segmento da saúde" → VERIFICAR (falta informação não é estar fora);
+ * saúde sem regra → VERIFICAR; o resto → OUT. `extra` soma candidatas de outra fonte (ex.: CNAE), que
+ * nunca decidem sozinhas. É sempre sugestão: o analista confirma a vertical na N1.
+ */
+export function classifyDisecVertical(text: string, extra: ReadonlyArray<string> = []): VerticalSuggestion {
   const normalized = String(text || '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
+    .toLowerCase()
+    .trim();
+  const found = new Set<DisecVerticalDef['code']>(VERTICAL_RULES.filter(([, re]) => re.test(normalized)).map(([code]) => code));
+  for (const code of extra) if (VERTICAL_RULES.some(([v]) => v === code)) found.add(code as DisecVerticalDef['code']);
+  const candidates = VERTICAL_RULES.map(([code]) => code).filter((code) => found.has(code));
+  const out = (vertical: LeadVertical): VerticalSuggestion => ({ vertical, candidates, rule_version: DISEC_VERTICAL_RULE_VERSION });
+  if (!normalized && !candidates.length) return out('VERIFICAR');
+  if (/outro segmento da saude/.test(normalized)) return out('VERIFICAR');
+  if (candidates.length === 1) return out(candidates[0]);
+  if (candidates.length > 1) return out('VERIFICAR');
+  return out(HEALTH_HINT.test(normalized) ? 'VERIFICAR' : 'OUT');
+}
 
-  if (/outro segmento da saude/.test(normalized)) return 'VERIFICAR';
-  if (/\b(ifa|farmac|principio ativo|sintese|biofarma|medicament)/.test(normalized)) return 'V1';
-  if (/\b(diagnost|reativ|kit|ivd|sorologia|pcr|ensaio|exame)/.test(normalized)) return 'V2';
-  if (/\b(hospital|equipamento|dispositivo|protese|ortese|medico|clinica)/.test(normalized)) return 'V3';
-  if (/\b(social|comunidade|territorio|ongs?|osc|atencao primaria|educa)/.test(normalized)) return 'V5';
-  if (/\b(car-t|genom|terapia avancada|nanotec|fronteira|biotecnologia|pesquisa|deep tech)/.test(normalized)) return 'V6';
-  if (/\b(telessaude|telemedicina|inteligencia artificial|prontuario|plataforma|aplicativo|healthtech|software|digital|interoperabilidade|monitoramento remoto|ciencia de dados)/.test(normalized)) return 'V4';
-  // Saúde sem vertical identificável: revisão manual, nunca V4 por omissão.
-  if (/\b(saude|health|medic|hospital|clinic|farma|odonto|vacina|oncolog|terapia|cuidado|paciente|enfermag)/.test(normalized)) return 'VERIFICAR';
-  return 'OUT';
+export function inferDisecVertical(text: string): LeadVertical {
+  return classifyDisecVertical(text).vertical;
 }
 
 /**
@@ -180,7 +212,8 @@ export function scoreChildLead(raw: {
 
   const leadScore = clamp(completude + maturidade + engajamento + contato, 0, 100);
   const priority: LeadPriority = leadScore >= 75 ? 'ALTA' : leadScore >= 45 ? 'MEDIA' : 'BAIXA';
-  const suggestedVertical = inferDisecVertical(`${raw.setor || ''} ${raw.organizacao || ''}`);
+  const verticalSuggestion = classifyDisecVertical(`${raw.setor || ''} ${raw.organizacao || ''}`);
+  const suggestedVertical = verticalSuggestion.vertical;
 
   // Trilha provável (preliminar): combina a Maturidade do formulário com o Alinhamento N1, só quando
   // há resultado final do formulário e N1 concluída. A trilha oficial vem só das notas DISEC publicadas.
@@ -222,6 +255,8 @@ export function scoreChildLead(raw: {
     score_breakdown: { completude, maturidade, engajamento, contato },
     priority,
     suggested_vertical: suggestedVertical,
+    vertical_candidates: verticalSuggestion.candidates,
+    vertical_rule_version: verticalSuggestion.rule_version,
     projected_track: projectedTrack,
     probable_track: probableTrack,
     n1_alignment: n1Alignment,
