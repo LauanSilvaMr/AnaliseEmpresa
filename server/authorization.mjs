@@ -14,6 +14,7 @@ export function routeContract(route, body = {}) {
   if(path==='/api/analytics/child-questions/reset'&&method==='POST')return {action:'questionnaire.manage',global:true};
   if (path === "/api/analytics/exit-reasons" && method === "GET") return { action: "reports.read", any: true };
   if (path === "/api/analytics/meta4-targets" && method === "GET") return { action: "reports.read", any: true };
+  if (path === "/api/analytics/meta4-forecast" && method === "GET") return { action: "reports.read", any: true };
   if (path === "/api/analytics/meta4-targets" && (method === "PUT" || method === "POST")) return { action: "superadmin.manage", global: true };
   if (path === "/api/analysis-flow/sla-config" && method === "GET") return { action: "evaluation.read", any: true };
   if (path === "/api/analysis-flow/sla-config" && (method === "PUT" || method === "POST")) return { action: "superadmin.manage", global: true };

@@ -160,6 +160,8 @@ try {
     ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-inline-registration.mjs", id]]
     : process.argv.includes("--identity-only")
     ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-institutional-identity.mjs", id]]
+    : process.argv.includes("--meta4-only")
+    ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-meta4-browser.mjs", id]]
     : process.argv.includes("--devolutiva-only")
     ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-devolutiva-browser.mjs", id]]
     : process.argv.includes("--melhorias-105-only")

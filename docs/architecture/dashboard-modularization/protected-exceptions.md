@@ -234,3 +234,8 @@ os arquivos cujo hash foi atualizado no manifesto (conteúdo do commit do item).
 - `types.ts`, `lib.ts`, `store.ts`, `CentralAnalises.tsx`: etapa 8 (Publicação) ganha a ação "Devolutiva →",
   que abre a janela nova `components/ModalDevolutiva.tsx` (fora do manifesto).
 - `analises-app.js` não foi recommitado: o deploy roda `npm run build` e o regera.
+
+### 1.2 · Painel da previsão da Meta 4 e do mapa de lacunas
+
+- `api.ts`: `lerPrevisaoMeta4` e `salvarMetasMeta4`.
+- `CentralAnalises.tsx`: o quadro novo `components/Meta4Painel.tsx` (fora do manifesto) abaixo do Panorama.

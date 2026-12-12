@@ -60,3 +60,37 @@ export function mapaLacunas(linhas, metas = {}) {
     return { vertical, porEtapa, total, meta, falta: meta === null ? null : Math.max(0, meta - total), destaque: total <= 1 };
   });
 }
+
+/** Prazo da Meta 4 (março). */
+export const PRAZO_META4 = "2027-03-31";
+/** Grupos de etapa do quadro (etapas 1 a 8 do fluxo da Central). */
+export const GRUPO_QUADRO = Object.freeze({ 1: "Dados", 2: "N1", 3: "N2", 4: "N2", 5: "Revisão", 6: "Revisão", 7: "Revisão", 8: "Publicada" });
+
+/**
+ * Monta a resposta da rota de previsão a partir dos dados lidos do banco.
+ * - `publicacoes`: datas (ISO) das publicações de resultado DISEC (admissão = resultado publicado);
+ * - `linhas`: `[{ vertical, etapa }]` das análises ativas (etapa 1 a 8);
+ * - `targets`: metas cadastradas (`global` = meta total; `verticais.V1` ou `V1` = meta por vertical).
+ * Sem meta cadastrada, `meta` fica null e a tela mostra "meta não definida".
+ */
+export function montarPrevisaoMeta4({ publicacoes = [], linhas = [], targets = {}, hoje = new Date(), prazo = PRAZO_META4 }) {
+  const agora = new Date(hoje).getTime();
+  const semana = 7 * 86400000;
+  // Semanas fechadas, da mais antiga à mais recente: [agora-8s, agora-7s) ... [agora-1s, agora).
+  const admissoesPorSemana = Array.from({ length: JANELA_SEMANAS }, (_, i) => {
+    const ini = agora - (JANELA_SEMANAS - i) * semana, fim = ini + semana;
+    return publicacoes.filter((p) => {
+      const t = new Date(p).getTime();
+      return t >= ini && t < fim;
+    }).length;
+  });
+  const metaTotal = Number.isInteger(targets?.global) && targets.global > 0 ? targets.global : null;
+  const metasVert = Object.fromEntries(VERTICAIS.map((v) => [v, targets?.verticais?.[v] ?? targets?.[v]]));
+  const previsao = previsaoMeta4({ admissoesPorSemana, admitidas: publicacoes.length, meta: metaTotal, semanasRestantes: semanasAte(hoje, prazo) });
+  const quadro = mapaLacunas(
+    linhas.filter((l) => VERTICAIS.includes(l.vertical) && GRUPO_QUADRO[l.etapa]).map((l) => ({ vertical: l.vertical, etapa: GRUPO_QUADRO[l.etapa], n: 1 })),
+    metasVert,
+  );
+  const semVertical = linhas.filter((l) => !VERTICAIS.includes(l.vertical)).length;
+  return { prazo, admissoesPorSemana, admitidas: publicacoes.length, previsao, quadro, etapas: [...new Set(Object.values(GRUPO_QUADRO))], semVertical, metaDefinida: metaTotal !== null };
+}

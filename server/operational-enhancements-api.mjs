@@ -4,6 +4,7 @@ import { insist, DomainError } from "./domain.mjs";
 import { PRAZOS_PADRAO, validarPrazos } from "../shared/prazos.mjs";
 import { montarDevolutiva } from "../shared/devolutiva.mjs";
 import { agregadoMotivos } from "../shared/motivos-saida.mjs";
+import { montarPrevisaoMeta4 } from "../shared/meta4-previsao.mjs";
 
 const UUID_RE = /^[a-f0-9-]{36}$/i;
 const PUBLIC_EVIDENCES_RX = /^\/api\/startups\/([a-f0-9-]{36})\/public-evidences$/;
@@ -13,6 +14,7 @@ const DEVOLUTIVA_RX = /^\/api\/analyses\/([a-f0-9-]{36})\/devolutiva$/;
 const DEVOLUTIVA_APPROVE_RX = /^\/api\/analyses\/([a-f0-9-]{36})\/devolutiva\/approve$/;
 const EXIT_REASONS_PATH = "/api/analytics/exit-reasons";
 const META4_TARGETS_PATH = "/api/analytics/meta4-targets";
+const META4_FORECAST_PATH = "/api/analytics/meta4-forecast";
 
 function planoDeResultado(metodo, payload, resultado) {
   const cutMat = Number(metodo?.thresholds?.maturity ?? 60);
@@ -318,6 +320,39 @@ export async function handleOperationalEnhancements({ path, req, res, actor, req
           )
         ).rows;
         return agregadoMotivos(rows);
+      }),
+    );
+    return true;
+  }
+
+  // 1.2 · Previsão da Meta 4 e mapa de lacunas (leitura; conta aberta em shared/meta4-previsao.mjs)
+  if (path === META4_FORECAST_PATH && req.method === "GET") {
+    reply(
+      res,
+      200,
+      await transaction(actor, async (c) => {
+        await authorizeRoute(c, `GET ${path}`, {});
+        // Admissão = resultado DISEC publicado (uma por startup, a primeira publicação).
+        const publicacoes = (
+          await c.query(
+            `SELECT min(published_at) AS published_at FROM workflow.result_release
+             WHERE startup_id IS NOT NULL GROUP BY startup_id`,
+          )
+        ).rows.map((r) => new Date(r.published_at).toISOString());
+        // Vertical: a da avaliação DISEC mais recente; sem avaliação, a sugerida na captação.
+        const linhas = (
+          await c.query(
+            `SELECT f.stage AS etapa,
+                    coalesce(nullif((SELECT e.payload->>'primaryVertical' FROM adtis.disec_evaluation e
+                                      WHERE e.analysis_id=f.analysis_id ORDER BY e.created_at DESC, e.id DESC LIMIT 1), ''),
+                             li.profile->'childOrigin'->'pontuacao'->'vertical'->>'codigo', 'VERIFICAR') AS vertical
+               FROM adtis.analysis_flow f
+               JOIN adtis.startup s ON s.id=f.startup_id AND s.archived_at IS NULL
+               LEFT JOIN adtis.startup_legal_identity li ON li.startup_id=f.startup_id`,
+          )
+        ).rows.map((r) => ({ etapa: Number(r.etapa), vertical: r.vertical }));
+        const targets = (await c.query("SELECT targets FROM adtis.meta4_targets WHERE id=1")).rows[0]?.targets ?? {};
+        return montarPrevisaoMeta4({ publicacoes, linhas, targets, hoje: new Date() });
       }),
     );
     return true;

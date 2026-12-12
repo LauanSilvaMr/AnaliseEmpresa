@@ -253,3 +253,20 @@ export async function salvarDevolutiva(id: string, d: { title: string; bodyText:
 export async function aprovarDevolutiva(id: string): Promise<DevolutivaRascunho> {
   return (await pedir<{ draft: DevolutivaRascunho }>(`${caminhoDevolutiva(id)}/approve`, {})).draft;
 }
+
+/* ---------------------------------------------- Meta 4: previsão e mapa de lacunas */
+
+export interface PrevisaoMeta4 {
+  prazo: string;
+  admissoesPorSemana: number[];
+  admitidas: number;
+  previsao: { ritmo: number; semanas: number; chegam: number; faltam: number | null; meta: number | null; atinge: boolean | null; explicacao: string[] };
+  quadro: Array<{ vertical: string; porEtapa: Record<string, number>; total: number; meta: number | null; falta: number | null; destaque: boolean }>;
+  etapas: string[];
+  semVertical: number;
+  metaDefinida: boolean;
+}
+export const lerPrevisaoMeta4 = () => pedir<PrevisaoMeta4>('/api/analytics/meta4-forecast');
+export async function salvarMetasMeta4(targets: Record<string, unknown>): Promise<void> {
+  await cliente().request('/api/analytics/meta4-targets', { method: 'PUT', body: { targets } });
+}
