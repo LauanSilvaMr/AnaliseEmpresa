@@ -30,6 +30,8 @@ import { avisar, concluirN2, exigirAnalista, fecharModal, salvarN2, useCentral }
 import type { LinhaFila, N2Registro, PassoN2 } from '../types';
 import { AnRow, Av, Barra, Grp, Insights, Modal, cor } from './Comum';
 import { EnquadramentoVertical, ListaCriterios, notasIniciais, type Enquadramento } from './CriteriosDisec';
+import { pontosPendentes, roteiroDaReuniao, type PontoConfirmar } from '../../../../../shared/n2-roteiro.mjs';
+import { CONFIRMAR_NA_REUNIAO } from '../../../../../shared/disec-perguntas-2026-12-2.mjs';
 
 interface Calculo {
   estado: 'run' | 'done';
@@ -94,6 +96,9 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
   const v1 = enq.primaryVertical;
   const v2 = enq.secondaryVerticals[0] ?? '';
   const preN1 = f.data.n1?.preliminar ?? null;
+  // 3.4 · Pontos a confirmar gerados ao concluir a N1 (ausentes em fluxos anteriores a esta versão).
+  const temPontos = Array.isArray(f.data.n1?.pontos);
+  const pontosN1: PontoConfirmar[] = f.data.n1?.pontos ?? [];
   const mudarEnq = (p: Partial<Enquadramento>) => {
     notasMudaram.current = true;
     setEnq((x) => ({ ...x, ...p }));
@@ -145,7 +150,7 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
   };
 
   /* --------------------------------------------------------- regras */
-  const okInicio = n.convidados.length > 0 && !!n.inicio && n.time.trim().length >= 2;
+  const okInicio = n.convidados.length > 0 && !!n.inicio && n.time.trim().length >= 2 && (!temPontos || typeof n.decisor === 'boolean');
   const okColeta = coletaCompleta(n.coleta);
   const okEnq = !!enq.primaryVertical && !!enq.verticalReason.trim() && (!/^V[1-6]$/.test(enq.primaryVertical) || !!enq.verticalFit);
   const okPerguntas =
@@ -155,7 +160,8 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
       const s = notas.find((x) => x.id === c.id);
       return s?.value == null ? !c.required : respostaCompleta(metodo, s);
     }) &&
-    (['maturity', 'alignment', 'readiness'] as const).every((p) => notaPilar(metodo, notas, p) != null);
+    (['maturity', 'alignment', 'readiness'] as const).every((p) => notaPilar(metodo, notas, p) != null) &&
+    pontosPendentes(pontosN1, n.pontos).length === 0;
   const passoOk = [okInicio, okColeta, okPerguntas, okInicio && okColeta && okPerguntas];
   const genOk = passoOk[3] && participantesCompletos(n);
   const jok = n.justificativa.trim().length >= 20;
@@ -259,6 +265,7 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
 
   const telaInicio = () => (
     <>
+      {temPontos && <PontosConfirmar pontos={pontosN1} marcas={n.pontos ?? {}} resumo />}
       <Grp
         titulo="Convidados da reunião"
         sub={
@@ -346,6 +353,17 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
           <p className="n2hint" style={{ margin: 0 }}>
             Selecione os convidados acima para listar os participantes.
           </p>
+        )}
+        {temPontos && (
+          <div className="n2decisor" role="radiogroup" aria-label="Decisor presente na reunião" style={{ display: 'flex', gap: 16, alignItems: 'center', margin: '12px 0' }}>
+            <b>Decisor presente na reunião?</b>
+            {([true, false] as const).map((v) => (
+              <label key={String(v)}>
+                <input type="radio" name="decisor" data-decisor={String(v)} checked={n.decisor === v} onChange={() => mudar({ decisor: v })} /> {v ? 'Sim' : 'Não'}
+              </label>
+            ))}
+            {n.decisor === false && <span className="n2hint">Sem decisor, a N2b pode ser necessária.</span>}
+          </div>
         )}
         <div className="n2start">
           {n.inicio ? (
@@ -447,11 +465,18 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
     if (!metodo) return <div className="empty">{erro || 'Carregando as perguntas da avaliação DISEC…'}</div>;
     const entrevista = phaseCriteria(metodo, 'interview');
     const mesa = phaseCriteria(metodo, 'desk');
-    const abas = [
-      { rot: 'Entrevista (N2)', sub: 'B2, B4 e Prontidão', cs: entrevista },
-      { rot: 'Confirmar a N1', sub: 'vertical, B1, B3, B5 e Maturidade', cs: mesa },
-    ];
-    const aba = abas[Math.min(qd, 1)];
+    // 3.5/5.3 · Com roteiro no método, as abas são as partes da reunião, na ordem e com o tempo sugerido.
+    const roteiro = metodo.meetingScript ? roteiroDaReuniao(metodo) : null;
+    const abas = roteiro
+      ? roteiro.partes.map((p) => ({ rot: p.titulo, sub: `${p.minutos} min · ${p.conteudo ?? p.criterios.map((c) => c.code).join(', ')}`, cs: p.criterios, pontos: p.pontos, id: p.id }))
+      : [
+          { rot: 'Entrevista (N2)', sub: 'B2, B4 e Prontidão', cs: entrevista, pontos: false, id: 'entrevista' },
+          { rot: 'Confirmar a N1', sub: 'vertical, B1, B3, B5 e Maturidade', cs: mesa, pontos: false, id: 'mesa' },
+        ];
+    const ultima = abas.length - 1;
+    const aba = abas[Math.min(qd, ultima)];
+    const emBranco = new Set(pontosN1.map((p) => p.criterio).filter(Boolean));
+    const confirmar = aba.cs.filter((c) => emBranco.has(c.code) && CONFIRMAR_NA_REUNIAO[c.id as keyof typeof CONFIRMAR_NA_REUNIAO]);
     const tot = metodo.criteria.length;
     const an = perguntasRespondidas(metodo, notas);
     const completos = (cs: typeof mesa) => cs.filter((c) => respostaCompleta(metodo, notas.find((s) => s.id === c.id))).length;
@@ -474,7 +499,7 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
           {abas.map((a, i) => {
             const k = completos(a.cs);
             return (
-              <button key={a.rot} type="button" className={`n2dtb ${i === Math.min(qd, 1) ? 'on' : ''} ${k === a.cs.length ? 'full' : ''}`} onClick={() => setQd(i)}>
+              <button key={a.rot} type="button" data-parte={a.id} className={`n2dtb ${i === Math.min(qd, ultima) ? 'on' : ''} ${k === a.cs.length ? 'full' : ''}`} onClick={() => setQd(i)}>
                 <span className="n2dtn">
                   <b>{a.rot}</b>
                   <small>{a.sub}</small>
@@ -488,22 +513,37 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
             );
           })}
         </div>
-        {qd >= 1 && <EnquadramentoVertical e={enq} mudar={mudarEnq} metodo={metodo} />}
+        {(roteiro ? aba.pontos : !roteiro && qd === 0) && temPontos && (
+          <PontosConfirmar pontos={pontosN1} marcas={n.pontos ?? {}} marcar={(id, v) => mudar({ pontos: { ...(n.pontos ?? {}), [id]: v } })} />
+        )}
+        {(roteiro ? aba.cs.some((c) => c.id === 'vertical') : qd >= 1) && <EnquadramentoVertical e={enq} mudar={mudarEnq} metodo={metodo} />}
+        {confirmar.length > 0 && (
+          <div className="n2hint" data-confirmar-reuniao style={{ margin: '8px 0' }}>
+            <b>Pergunte só o que está na lista:</b>
+            <ul style={{ margin: '4px 0 0 18px' }}>
+              {confirmar.map((c) => (
+                <li key={c.id}>
+                  {c.code} · {CONFIRMAR_NA_REUNIAO[c.id as keyof typeof CONFIRMAR_NA_REUNIAO]}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <ListaCriterios metodo={metodo} criterios={aba.cs} notas={notas} mudarNota={mudarNota} enquadramento={enq} formulario={formulario} />
         <div className="n2nd">
           <span>
             {aba.rot}: <b>{completos(aba.cs)}</b> de {aba.cs.length} completos
           </span>
-          {qd < 1 ? (
+          {qd < ultima ? (
             <button
               type="button"
               className="btn dk n2go"
               onClick={() => {
-                setQd(1);
+                setQd(qd + 1);
                 corpo.current?.scrollTo(0, 0);
               }}
             >
-              Confirmar a triagem de mesa (N1) →
+              {roteiro ? `${abas[qd + 1].rot} →` : 'Confirmar a triagem de mesa (N1) →'}
             </button>
           ) : (
             <span className="n2hint">Ao corrigir uma nota da N1 com a startup, marque "Startup" em preenchido por.</span>
@@ -1006,5 +1046,44 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
         </Modal>
       )}
     </>
+  );
+}
+
+/** 3.4 · Lista "Confirmar na reunião" gerada ao concluir a N1: cada ponto é marcado confirmado ou ajustado. */
+function PontosConfirmar({
+  pontos,
+  marcas,
+  marcar,
+  resumo = false,
+}: {
+  pontos: PontoConfirmar[];
+  marcas: Partial<Record<string, 'confirmado' | 'ajustado'>>;
+  marcar?: (id: string, v: 'confirmado' | 'ajustado') => void;
+  resumo?: boolean;
+}): ReactElement {
+  const faltam = pontosPendentes(pontos, marcas).length;
+  const rotulo = { branco: 'Em branco', declarada: 'Só declarada', coerencia: 'Coerência', revisao: 'Zona de revisão' } as const;
+  return (
+    <Grp titulo="Confirmar na reunião" sub={pontos.length ? `${pontos.length - faltam} de ${pontos.length} marcados · gerada ao concluir a N1` : 'a N1 não deixou pontos a confirmar'}>
+      <ul data-pontos-confirmar style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 6 }}>
+        {pontos.map((p) => (
+          <li key={p.id} data-ponto={p.id} style={{ display: 'flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap' }}>
+            <span className="dsc-badge">{rotulo[p.tipo]}</span>
+            <span style={{ flex: 1, minWidth: 220 }}>{p.texto}</span>
+            {resumo || !marcar ? (
+              <em>{marcas[p.id] ?? 'a marcar'}</em>
+            ) : (
+              <span role="radiogroup" aria-label={`Ponto ${p.id}`}>
+                {(['confirmado', 'ajustado'] as const).map((v) => (
+                  <label key={v} style={{ marginLeft: 8 }}>
+                    <input type="radio" name={`ponto-${p.id}`} value={v} checked={marcas[p.id] === v} onChange={() => marcar(p.id, v)} /> {v === 'confirmado' ? 'Confirmado' : 'Ajustado'}
+                  </label>
+                ))}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </Grp>
   );
 }

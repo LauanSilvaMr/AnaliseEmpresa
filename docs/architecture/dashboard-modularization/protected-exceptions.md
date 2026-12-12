@@ -269,3 +269,9 @@ os arquivos cujo hash foi atualizado no manifesto (conteúdo do commit do item).
 ### 3.1 · Pergunta-chave fechada por critério
 
 - `shared/disec-method.mjs`: validação do campo opcional `keyQuestion` (texto, momento igual à fase do critério, fontes e motivo).
+
+### 3.4 e 3.5 · Pontos a confirmar e roteiro da N2
+
+- `ModalN2.tsx`: lista "Confirmar na reunião" no topo da Inicialização e da primeira parte das Perguntas (marcar confirmado ou ajustado); decisor presente marcado no início; com `meetingScript` no método (2026.12.2), as abas das Perguntas são as partes do roteiro (5.3) com o tempo sugerido. Métodos sem roteiro mantêm as duas abas.
+- `types.ts`: `N1Registro.pontos`, `N2Registro.pontos` e `N2Registro.decisor`.
+- `shared/disec-method.mjs` **não** foi alterado: o roteiro é validado em `server/disec.mjs` (`roteiroValido`).

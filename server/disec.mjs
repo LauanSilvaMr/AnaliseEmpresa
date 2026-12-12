@@ -15,6 +15,7 @@ import { filterRanking } from "../shared/ranking-filters.mjs";
 import { bloqueioSugestoes, sugestaoValida } from "../shared/disec-suggestion.mjs";
 import { alertasCoerencia, mensagemBloqueio } from "../shared/disec-coherence.mjs";
 import { consultasValidas } from "../shared/kit-pesquisa.mjs";
+import { roteiroValido } from "../shared/n2-roteiro.mjs";
 import { explicarResultado } from "../shared/disec-explanation.mjs";
 
 import {
@@ -384,6 +385,8 @@ export async function handleDisec({
         const config = checked(() =>
           validateMethod(body.config),
         );
+        // 3.5 · Roteiro da N2 configurável no método (partes, minutos e critérios sem repetição).
+        insist(roteiroValido(config.meetingScript, config), 422, "INVALID_METHOD", "Roteiro da reunião inválido: partes com título, minutos e critérios do método, sem repetição.");
 
         const reason = text(
           body.reason,

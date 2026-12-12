@@ -44,6 +44,8 @@ export interface MetodoDisec {
   reviewBand?: [number, number];
   /** Meses de validade da trilha publicada (versão 2026.12.2). */
   validityMonths?: number;
+  /** Roteiro da N2 (3.5/5.3): partes com minutos e códigos de critério (shared/n2-roteiro.mjs). */
+  meetingScript?: Array<{ id: string; titulo: string; minutos: number; conteudo?: string; criterios: string[]; pontos?: boolean }>;
 }
 export interface NotaCriterio {
   id: string;

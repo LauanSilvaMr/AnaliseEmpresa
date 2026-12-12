@@ -34,6 +34,7 @@ import {
 import { calculatePreliminary, isMeta4 } from "../shared/disec-method.mjs";
 import { bloqueioSugestoes } from "../shared/disec-suggestion.mjs";
 import { alertasCoerencia, mensagemBloqueio } from "../shared/disec-coherence.mjs";
+import { marcasValidas, pontosAConfirmar, pontosPendentes } from "../shared/n2-roteiro.mjs";
 
 const LIST = "/api/analysis-flow";
 const ITEM = /^\/api\/analysis-flow\/([a-f0-9-]{36})$/;
@@ -89,8 +90,11 @@ function lerColeta(coleta) {
   }
   return out;
 }
-function lerN2(n2, pessoas) {
-  shape(n2, ["passo", "convidados", "time", "inicio", "termino", "coleta", "notas", "justificativa", "enquadramento", "vertical"]);
+function lerN2(n2, pessoas, pontos = []) {
+  shape(n2, ["passo", "convidados", "time", "inicio", "termino", "coleta", "notas", "justificativa", "enquadramento", "vertical", "pontos", "decisor"]);
+  // 3.4 · Marcas dos pontos a confirmar (confirmado ou ajustado) e 5.3 · decisor presente, marcado no início.
+  insist(marcasValidas(n2.pontos, pontos), 422, "INVALID_N2", "Marque cada ponto a confirmar como confirmado ou ajustado.");
+  insist(n2.decisor === undefined || n2.decisor === null || typeof n2.decisor === "boolean", 422, "INVALID_N2", "Informe se o decisor está presente.");
   insist(n2.vertical === undefined || n2.vertical === "" || VERTICAIS.includes(n2.vertical), 422, "INVALID_N2", "Vertical inválida.");
   insist(Number.isInteger(n2.passo) && n2.passo >= 0 && n2.passo <= 3, 422, "INVALID_N2", "Passo da N2 inválido.");
   insist(Array.isArray(n2.convidados) && n2.convidados.length <= 20 && n2.convidados.every((id) => pessoas.has(id)), 422, "INVALID_N2", "Convidado desconhecido.");
@@ -113,6 +117,8 @@ function lerN2(n2, pessoas) {
     justificativa: n2.justificativa,
     enquadramento: n2.enquadramento,
     vertical: n2.vertical || "",
+    ...(n2.pontos !== undefined ? { pontos: { ...n2.pontos } } : {}),
+    ...(typeof n2.decisor === "boolean" ? { decisor: n2.decisor } : {}),
   };
 }
 function lerBlocos(blocos, n) {
@@ -250,10 +256,17 @@ export function applyFlowAction(current, ctx, body) {
       const sugestaoPendente = bloqueioSugestoes(ev.payload?.scores, ev.method);
       insist(!sugestaoPendente, 422, sugestaoPendente?.code, sugestaoPendente?.message);
       // Alertas de coerência (shared/disec-coherence.mjs): avisos não impedem; bloqueios sim.
-      const bloqueio = mensagemBloqueio(alertasCoerencia(ev.payload, ev.method, { uf: f.data.dados?.campos?.uf, concluindoN1: true }));
+      const alertas = alertasCoerencia(ev.payload, ev.method, { uf: f.data.dados?.campos?.uf, concluindoN1: true });
+      const bloqueio = mensagemBloqueio(alertas);
       insist(!bloqueio, 422, "COHERENCE_BLOCK", bloqueio);
       insist(pre.complete, 422, "DESK_TRIAGE_INCOMPLETE", `Triagem de mesa incompleta: ${[...pre.pending.map((id) => ev.method.criteria.find((c) => c.id === id)?.code ?? id), ...pre.missingContext].join(", ")}.`);
-      f.data.n1 = { avaliacao: ev.id, preliminar: { maturidade: pre.notes.maturity, alinhamento: pre.notes.alignment, trilha: pre.route }, em: agora.toISOString() };
+      f.data.n1 = {
+        avaliacao: ev.id,
+        preliminar: { maturidade: pre.notes.maturity, alinhamento: pre.notes.alignment, trilha: pre.route },
+        // 3.4 · Lista "Confirmar na reunião", fixada na conclusão da N1.
+        pontos: pontosAConfirmar({ payload: ev.payload, method: ev.method, alertas, notas: pre.notes }),
+        em: agora.toISOString(),
+      };
       avancar(3);
       delete f.data.reuniao;
       break;
@@ -284,7 +297,7 @@ export function applyFlowAction(current, ctx, body) {
     case "n2": {
       shape(body, ["action", "revision", "n2", "concluir"]);
       exigeEtapa(4);
-      const n2 = lerN2(body.n2, pessoas);
+      const n2 = lerN2(body.n2, pessoas, f.data.n1?.pontos || []);
       f.data.n2 = { ...(f.data.n2 || {}), ...n2 };
       // Convidados da reunião entram como analistas da startup.
       for (const id of n2.convidados) if (!f.analysts.includes(id)) f.analysts.push(id);
@@ -295,6 +308,12 @@ export function applyFlowAction(current, ctx, body) {
         insist(participantesCompletos(n2), 422, "N2_INCOMPLETE", "Falta a nota de algum participante.");
         insist(n2.justificativa.trim().length >= 20, 422, "N2_INCOMPLETE", "A justificativa final precisa de pelo menos 20 caracteres.");
         insist(minutosDoDia(n2.termino) != null, 422, "N2_INCOMPLETE", "Registre o término da reunião.");
+        // N1 concluída com a lista de pontos (3.4): todos marcados e o decisor informado (5.3).
+        if (Array.isArray(f.data.n1?.pontos)) {
+          const faltam = pontosPendentes(f.data.n1.pontos, f.data.n2.pontos);
+          insist(!faltam.length, 422, "N2_INCOMPLETE", `Marque os pontos a confirmar da N1 (${faltam.length} sem marca).`);
+          insist(typeof f.data.n2.decisor === "boolean", 422, "N2_INCOMPLETE", "Informe no início se o decisor está presente.");
+        }
         insist(ctx.evaluation?.completed_at, 409, "DISEC_REQUIRED", "Conclua a avaliação DISEC antes de concluir a N2.");
         f.data.n2.nota = ctx.evaluation.result?.final ?? null;
         f.data.n2.rota = ctx.evaluation.result?.status ?? null;

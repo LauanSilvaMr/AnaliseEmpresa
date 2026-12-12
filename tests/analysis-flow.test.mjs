@@ -102,6 +102,8 @@ test('fluxo completo: Dados → N1 → Agenda → N2 → Revisão → Validaçã
   assert.equal(f.data.n1.avaliacao, 'ev-n1');
   assert.equal(f.data.n1.preliminar.maturidade, null, 'sem A1–A5 a maturidade preliminar fica em branco');
   assert.ok(f.data.n1.preliminar.alinhamento > 0);
+  // 3.4 · Lista "Confirmar na reunião" fixada na conclusão da N1: A1 a A5 ficaram em branco na mesa.
+  assert.deepEqual(f.data.n1.pontos.map((p) => p.id), ['branco:A1', 'branco:A2', 'branco:A3', 'branco:A4', 'branco:A5']);
 
   // 3 Agenda: sem fim de semana, sem passado; N2 só 1 h antes
   falha(() => applyFlowAction(f, ctx(), { action: 'agenda', revision: 2, data: '2026-12-12', hora: '10:00' }), 'INVALID_SCHEDULE');
@@ -119,10 +121,18 @@ test('fluxo completo: Dados → N1 → Agenda → N2 → Revisão → Validaçã
   falha(() => applyFlowAction(f, ctx(), { action: 'n2', revision: 5, n2: n2({ termino: '' }), concluir: true }), 'N2_INCOMPLETE');
   falha(() => applyFlowAction(f, ctx(), { action: 'n2', revision: 5, n2: n2({ notas: { a1: 8 } }), concluir: true }), 'N2_INCOMPLETE');
   falha(() => applyFlowAction(f, ctx(), { action: 'n2', revision: 5, n2: n2({ notas: { a1: 11, a2: 7 } }), concluir: false }), 'INVALID_N2');
-  falha(() => applyFlowAction(f, ctx({ analysis: { state: 'EM_AUDITORIA' }, evaluation: { id: 'ev0', completed_at: null } }), { action: 'n2', revision: 5, n2: n2(), concluir: true }), 'DISEC_REQUIRED');
+  const marcas = Object.fromEntries(f.data.n1.pontos.map((p, i) => [p.id, i ? 'confirmado' : 'ajustado']));
+  falha(() => applyFlowAction(f, ctx({ analysis: { state: 'EM_AUDITORIA' }, evaluation: { id: 'ev0', completed_at: null } }), { action: 'n2', revision: 5, n2: n2({ pontos: marcas, decisor: true }), concluir: true }), 'DISEC_REQUIRED');
   const avaliacao = { id: 'ev1', completed_at: '2026-12-08T13:20:00Z', result: { final: 64.2, status: 'Desenvolver' }, approved_at: null, published: false };
   // A análise segue em EM_AUDITORIA: EM_REVISAO/CONCLUIDA são da nota por critérios legada.
-  passo({ analysis: { state: 'EM_AUDITORIA' }, evaluation: avaliacao }, { action: 'n2', revision: 5, n2: n2(), concluir: true });
+  // 3.4/5.3 · Concluir exige cada ponto marcado (confirmado ou ajustado) e o decisor informado.
+  const comAvaliacao = ctx({ analysis: { state: 'EM_AUDITORIA' }, evaluation: avaliacao });
+  falha(() => applyFlowAction(f, comAvaliacao, { action: 'n2', revision: 5, n2: n2({ decisor: true }), concluir: true }), 'N2_INCOMPLETE');
+  falha(() => applyFlowAction(f, comAvaliacao, { action: 'n2', revision: 5, n2: n2({ pontos: marcas }), concluir: true }), 'N2_INCOMPLETE');
+  falha(() => applyFlowAction(f, comAvaliacao, { action: 'n2', revision: 5, n2: n2({ pontos: { 'branco:Z9': 'confirmado' } }), concluir: false }), 'INVALID_N2');
+  passo({ analysis: { state: 'EM_AUDITORIA' }, evaluation: avaliacao }, { action: 'n2', revision: 5, n2: n2({ pontos: marcas, decisor: false }), concluir: true });
+  assert.equal(f.data.n2.decisor, false);
+  assert.equal(f.data.n2.pontos['branco:A1'], 'ajustado');
   assert.equal(f.stage, 5);
   assert.equal(f.data.n2.nota, 64.2, 'a nota é a oficial do DISEC');
   assert.equal(f.data.n2.rota, 'Desenvolver');

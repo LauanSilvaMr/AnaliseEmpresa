@@ -3,6 +3,7 @@
  * A fila é a projeção que live.js (analysisProjection) entrega por window.Analises.atualizarEmpresasReais;
  * o registro de cada etapa vem de GET /api/analysis-flow (db/095_analysis_flow.sql).
  */
+import type { EstadoPonto, PontoConfirmar } from '../../../../shared/n2-roteiro.mjs';
 import type { Bloco, ChaveCampo, Campos, Coleta, Reuniao } from '../../../../shared/analysis-flow.mjs';
 
 /** 1 Dados · 2 N1 · 3 Agenda · 4 N2 (DISEC) · 5 Revisão · 6 Validação · 7 Confirmação · 8 Publicação. */
@@ -92,6 +93,10 @@ export interface N2Registro {
   nota?: number | null;
   rota?: string | null;
   avaliacao?: string;
+  /** Marca de cada ponto a confirmar da N1 (3.4). */
+  pontos?: Partial<Record<string, EstadoPonto>>;
+  /** Decisor presente na reunião, marcado no início (5.3). */
+  decisor?: boolean;
 }
 
 export type Blocos = Partial<Record<number, Bloco>>;
@@ -120,6 +125,8 @@ export interface Decisao {
 export interface N1Registro {
   avaliacao: string;
   preliminar: { maturidade: number | null; alinhamento: number | null; trilha: string | null };
+  /** Lista "Confirmar na reunião" gerada ao concluir a N1 (3.4). */
+  pontos?: PontoConfirmar[];
   em: string;
 }
 
