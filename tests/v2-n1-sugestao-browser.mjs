@@ -1,7 +1,7 @@
 // Reaproveitamento do Diagnóstico Empresarial na N1 (banco descartável, navegador real):
 //  - empresa vinda do formulário (childOrigin com respostas e vertical sugerida) abre a N1 com as notas de
 //    Maturidade A1 a A5 sugeridas (no máximo 3, "preenchido por: Startup") e a vertical principal preenchida;
-//  - o aviso "Sugerido pelo formulário" explica que é autodeclarado e precisa ser conferido.
+//  - o aviso "Notas sugeridas" explica que é autodeclarado e precisa ser conferido.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { testRuntime } from './v2-test-runtime.mjs';
@@ -93,7 +93,7 @@ try {
   const bordaOn = await n1.locator('.dsc-sg button.on:not(:last-child)').first().evaluate((b) => getComputedStyle(b).borderTopColor);
   assert.equal(bordaOn, 'rgb(14, 58, 52)', 'nota marcada em verde institucional');
   assert.equal(await n1.locator('.dsc-c').first().locator('.dsc-top').evaluate((e) => getComputedStyle(e).display), 'grid');
-  await n1.getByText('Sugerido pelo formulário').waitFor({ timeout: 15000 });
+  await n1.getByText('Notas sugeridas', { exact: true }).waitFor({ timeout: 15000 });
   for (const code of ['A1', 'A2', 'A3', 'A4', 'A5']) {
     const quem = n1.getByRole('group', { name: `Quem preencheu · ${code}` });
     assert.match(await quem.locator('button.on').textContent(), /Startup/i, `${code} marcado como declarado pela startup`);

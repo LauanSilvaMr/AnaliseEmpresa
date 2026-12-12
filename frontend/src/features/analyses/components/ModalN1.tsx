@@ -9,6 +9,7 @@ import { calculatePreliminary, isMeta4, phaseCriteria, type MetodoDisec, type No
 import { lerAnalise, lerDisec, type AvaliacaoDisec, type RespostaFormulario } from '../api';
 import { sugestaoN1 } from '../../../../../shared/diagnostico-plano.mjs';
 import { SUGESTAO_FORMULARIO, bloqueioSugestoes, registroSugestao } from '../../../../../shared/disec-suggestion.mjs';
+import { sugestaoB5PorMunicipio, verticaisPorCnae } from '../../../../../shared/cnae-saude.mjs';
 import { alertasCoerencia } from '../../../../../shared/disec-coherence.mjs';
 import { CORTE, FORMULARIO_POR_CRITERIO } from '../config';
 import { respostaCompleta } from '../lib';
@@ -28,6 +29,9 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
   const [erro, setErro] = useState('');
   const [formulario, setFormulario] = useState<RespostaFormulario[]>([]);
   const [verticalSugerida, setVerticalSugerida] = useState('');
+  // Cadastro CNPJ (só CNAEs e município IBGE interessam aqui): dica de vertical e sugestão de B5.
+  const [registro, setRegistro] = useState<{ cnae?: string; cnaesSecundarios?: Array<{ codigo?: string; descricao?: string }>; municipioIbge?: string; queriedAt?: string } | null>(null);
+  const [analiseLida, setAnaliseLida] = useState(false);
   // Primeira N1 (sem avaliação gravada): sugere as notas de Maturidade e a vertical a partir do formulário.
   const [fase, setFase] = useState<1 | 2 | 3 | 4>(1);
   const [visitou, setVisitou] = useState(false);
@@ -43,6 +47,8 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
         const origem = a.onboarding?.childOrigin as { respostas?: RespostaFormulario[]; pontuacao?: { vertical?: { codigo?: string } | null } } | null | undefined;
         setFormulario(origem?.respostas ?? []);
         setVerticalSugerida(origem?.pontuacao?.vertical?.codigo ?? '');
+        setRegistro(a.onboarding?.registry ?? null);
+        setAnaliseLida(true);
       })
       .catch(() => undefined);
     lerDisec(l.id)
@@ -95,19 +101,24 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
   useEffect(() => {
     if (sugestao !== 'aguardando' || !metodo) return;
     if (base) return setSugestao('nenhuma');
-    if (!formulario.length) return;
-    const sugeridas = sugestaoN1(formulario, FORMULARIO_POR_CRITERIO);
+    if (!analiseLida) return;
+    const sugeridas = formulario.length ? sugestaoN1(formulario, FORMULARIO_POR_CRITERIO) : [];
     const vertical = /^V[1-6]$/.test(verticalSugerida) ? verticalSugerida : '';
-    if (!sugeridas.length && !vertical) return setSugestao('nenhuma');
+    // B5 pelo município IBGE da sede (Fortaleza 4, outro do CE 3, fora do CE nada).
+    const b5 = sugestaoB5PorMunicipio(registro?.municipioIbge, registro?.queriedAt);
+    if (!sugeridas.length && !vertical && !b5) return setSugestao('nenhuma');
     setNotas((ns) => ns.map((s) => {
       const g = sugeridas.find((x) => x.id === s.id);
-      // Sugestão do formulário: fica como 'startup' + suggested até o analista confirmar ou trocar (LGPD art. 20).
-      return g && s.value === null ? { ...s, value: g.value, filledBy: 'startup', justification: g.justification, suggested: registroSugestao(g.value, SUGESTAO_FORMULARIO) } : s;
+      // Sugestões automáticas: ficam como 'startup' + suggested até o analista confirmar ou trocar (LGPD art. 20).
+      if (g && s.value === null) return { ...s, value: g.value, filledBy: 'startup', justification: g.justification, suggested: registroSugestao(g.value, SUGESTAO_FORMULARIO) };
+      if (b5 && s.id === 'territory' && s.value === null) return { ...s, value: b5.value, filledBy: 'startup', justification: b5.justification, suggested: b5.suggested };
+      return s;
     }));
     if (vertical) setEnq((e) => (e.primaryVertical ? e : { ...e, primaryVertical: vertical }));
     setSugestao('aplicada');
-  }, [sugestao, metodo, base, formulario, verticalSugerida]);
+  }, [sugestao, metodo, base, formulario, verticalSugerida, analiseLida, registro]);
 
+  const cnae = verticaisPorCnae(registro);
   const mudarNota = (id: string, p: Partial<NotaCriterio>) => setNotas((ns) => ns.map((s) => (s.id === id ? { ...s, ...p } : s)));
   const mesa = metodo ? phaseCriteria(metodo, 'desk') : [];
   const alinhamento = mesa.filter((c) => c.pillar === 'alignment');
@@ -191,10 +202,11 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
             )}
             {fase === 2 && sugestao === 'aplicada' && (
               <div className="dnote">
-                <span className="tg" style={cor('#0f766e')}>Sugerido pelo formulário</span>
+                <span className="tg" style={cor('#0f766e')}>Notas sugeridas</span>
                 <p>
-                  As notas de Maturidade (A1 a A5) e a vertical principal vieram das respostas do Diagnóstico Empresarial, que são
-                  autodeclaradas. As notas ficam no máximo em 3; confira cada uma e ajuste antes de concluir.
+                  {formulario.length > 0 && 'As notas de Maturidade (A1 a A5) e a vertical principal vieram das respostas do Diagnóstico Empresarial, que são autodeclaradas e ficam no máximo em 3. '}
+                  {notas.some((n) => n.suggested?.rule === 'b5-municipio-ibge') && 'O B5 veio do município da sede no cadastro CNPJ. '}
+                  Confira cada nota sugerida e confirme ou ajuste antes de concluir.
                 </p>
               </div>
             )}
@@ -219,6 +231,16 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
                 <Dica titulo="Verticais DISEC: onde a solução se encaixa no Distrito.">
                   Leia os cartões V1 a V6, escolha a vertical principal (clique no cartão), até duas secundárias e o tipo de encaixe, e escreva o motivo. A régua sugere a nota do B1 a partir do enquadramento; confira e confirme. Na entrevista (N2), o enquadramento é revisto com a empresa.
                 </Dica>
+                {cnae.candidatas.length > 0 && (
+                  <div className="dnote" data-cnae-dica style={{ margin: '0 0 12px' }}>
+                    <span className="tg" style={cor('#475569')}>Pista do CNAE</span>
+                    <p>
+                      Pelo cadastro CNPJ, o CNAE sugere {cnae.candidatas.join(', ')} (
+                      {cnae.origem.map((o) => `${o.codigo}${o.principal ? ' principal' : ''} → ${o.verticais.join('/')}`).join('; ')}). O CNAE é o que a empresa declarou à
+                      Receita, não prova o que ela faz: use só como dica. Régua {cnae.versao}.
+                    </p>
+                  </div>
+                )}
                 <EnquadramentoVertical e={enq} mudar={(p) => setEnq((x) => ({ ...x, ...p }))} metodo={metodo} />
                 <Grp titulo="B1 · Aderência às verticais" sub="obrigatório na N1">
                   <ListaCriterios metodo={metodo} criterios={verticalF3} notas={notas} mudarNota={mudarNota} enquadramento={enq} formulario={formulario} />

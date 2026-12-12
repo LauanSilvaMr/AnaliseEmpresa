@@ -267,6 +267,13 @@ export async function lookupCompany(document, actorId, fetcher = fetch) {
         ? String(data.cnae_fiscal).padStart(7, "0")
         : "",
     cnaeDescription: short(data.cnae_fiscal_descricao, 250),
+    // Só código e descrição de cada CNAE secundário (sem QSA, contatos ou dados de pessoas).
+    cnaesSecundarios: (Array.isArray(data.cnaes_secundarios) ? data.cnaes_secundarios : [])
+      .filter((c) => /^\d{1,7}$/.test(String(c?.codigo ?? "")) && Number(c.codigo) > 0)
+      .slice(0, 50)
+      .map((c) => ({ codigo: String(c.codigo).padStart(7, "0"), descricao: short(c.descricao, 250) })),
+    // Código IBGE do município (7 dígitos), base da sugestão de B5.
+    municipioIbge: /^\d{7}$/.test(String(data.codigo_municipio_ibge ?? "")) ? String(data.codigo_municipio_ibge) : "",
     city: short(data.municipio, 70),
     state: short(data.uf, 2),
     foundationDate: validFoundationDate(data.data_inicio_atividade) ? data.data_inicio_atividade : "",

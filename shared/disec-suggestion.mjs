@@ -18,6 +18,9 @@ export const SUGESTAO_FORMULARIO = Object.freeze({
 });
 /** Prefixo do texto automático gravado junto com a sugestão do formulário. */
 export const PREFIXO_JUSTIFICATIVA_AUTOMATICA = "Sugerida pelo formulário";
+/** Prefixo do texto automático das sugestões do cadastro CNPJ (ex.: B5 pelo município IBGE). */
+export const PREFIXO_JUSTIFICATIVA_CADASTRO = "Sugerida pelo cadastro";
+const PREFIXOS_AUTOMATICOS = [PREFIXO_JUSTIFICATIVA_AUTOMATICA, PREFIXO_JUSTIFICATIVA_CADASTRO];
 export const DIFERENCA_MAXIMA_SEM_JUSTIFICATIVA = 1;
 
 const texto = (v, max) => typeof v === "string" && v.trim().length > 0 && v.length <= max;
@@ -56,7 +59,7 @@ export function sugestoesNaoConfirmadas(scores, method) {
 export const temJustificativaPropria = (s) =>
   typeof s?.justification === "string" &&
   s.justification.trim().length > 0 &&
-  !s.justification.trim().startsWith(PREFIXO_JUSTIFICATIVA_AUTOMATICA);
+  !PREFIXOS_AUTOMATICOS.some((p) => s.justification.trim().startsWith(p));
 
 /** Notas que se afastaram da sugestão em mais de 1 ponto sem justificativa própria. */
 export function divergenciasSemJustificativa(scores, method) {
