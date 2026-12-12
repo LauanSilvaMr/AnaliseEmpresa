@@ -182,6 +182,14 @@ try {
   assert.equal((await tentar({ value: 2, filledBy: 'startup' }, 422)).code, 'PENDING_CRITERIA');
   assert.equal((await tentar({ value: 2, filledBy: 'startup', suggested: { ...sug, rule: '' } }, 422)).code, 'INVALID_SUGGESTION');
   pass('N1_SUGESTAO_EXIGE_CONFIRMACAO_NO_SERVIDOR');
+  // 3.2: B1 diferente da régua (V2 direto → 5) sem justificativa bloqueia a conclusão.
+  const b1 = async (score, expected) => (await ctx.request('/disec/analyses/' + aid, { cookie, method: 'POST', expected, body: { action: 'complete', id: ev.id, revision: ev.revision, payload: { ...base, verticalFit: 'direct', scores: [{ id: 'vertical', justification: '', evidence: 'https://example.invalid/b1', filledBy: 'analyst', ...score }] } } })).json;
+  const coe = await b1({ value: 2 }, 422);
+  assert.equal(coe.code, 'COHERENCE_BLOCK');
+  assert.match(coe.detail, /COH-B1-VERT \(B1\)/);
+  assert.equal((await b1({ value: 5 }, 422)).code, 'PENDING_CRITERIA', 'nota da régua passa');
+  assert.equal((await b1({ value: 2, justification: 'Encaixe só complementar visto na entrevista.' }, 422)).code, 'PENDING_CRITERIA', 'com justificativa passa');
+  pass('COERENCIA_BLOQUEIA_NO_SERVIDOR');
 } finally {
   await browser?.close();
   await ctx.close?.();

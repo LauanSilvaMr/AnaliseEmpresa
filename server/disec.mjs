@@ -13,6 +13,7 @@ import { simulatePublishedPortfolio, PortfolioImpactError } from "./disec-portfo
 import { publishedCompanyRanking } from "../shared/ranking.mjs";
 import { filterRanking } from "../shared/ranking-filters.mjs";
 import { bloqueioSugestoes, sugestaoValida } from "../shared/disec-suggestion.mjs";
+import { alertasCoerencia, mensagemBloqueio } from "../shared/disec-coherence.mjs";
 
 import {
   defaultMethod,
@@ -821,6 +822,12 @@ export async function handleDisec({
         // Nota sugerida exige confirmação do analista; divergência > 1 ponto exige justificativa.
         const sugestaoPendente = body.action === "complete" ? bloqueioSugestoes(p.scores,row.config) : null;
         insist(!sugestaoPendente,422,sugestaoPendente?.code,sugestaoPendente?.message);
+        if (body.action === "complete") {
+          // Alertas de coerência: a UF da sede vem dos Dados da Central (fluxo da análise), quando existir.
+          const uf = (await c.query("SELECT data->'dados'->'campos'->>'uf' AS uf FROM adtis.analysis_flow WHERE analysis_id=$1",[row.analysis_id])).rows[0]?.uf;
+          const bloqueio = mensagemBloqueio(alertasCoerencia(p,row.config,{ uf }));
+          insist(!bloqueio,422,"COHERENCE_BLOCK",bloqueio);
+        }
 
         if(body.payload.evidenceValidations?.length) {
           const allowed=(await c.query("SELECT identity.context()='INTERNAL' AND identity.can('captacao.read') AND identity.can_analysis('evaluation.read',$1) AS allowed",[row.analysis_id])).rows[0].allowed;

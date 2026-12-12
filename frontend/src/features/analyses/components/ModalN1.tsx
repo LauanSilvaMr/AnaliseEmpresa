@@ -9,6 +9,7 @@ import { calculatePreliminary, isMeta4, phaseCriteria, type MetodoDisec, type No
 import { lerAnalise, lerDisec, type AvaliacaoDisec, type RespostaFormulario } from '../api';
 import { sugestaoN1 } from '../../../../../shared/diagnostico-plano.mjs';
 import { SUGESTAO_FORMULARIO, bloqueioSugestoes, registroSugestao } from '../../../../../shared/disec-suggestion.mjs';
+import { alertasCoerencia } from '../../../../../shared/disec-coherence.mjs';
 import { CORTE, FORMULARIO_POR_CRITERIO } from '../config';
 import { respostaCompleta } from '../lib';
 import { fecharModal, salvarN1, useCentral } from '../store';
@@ -113,10 +114,14 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
   const maturidade = mesa.filter((c) => c.pillar === 'maturity');
   // Notas sugeridas pelo formulário precisam de confirmação (e de justificativa se mudarem mais de 1 ponto).
   const bloqueioSug = metodo ? bloqueioSugestoes(notas, metodo) : null;
-  const pronta = !!previa?.r?.complete && !previa.erro && !bloqueioSug;
+  // Alertas de coerência (avisos e bloqueios); COH-SUG-DIF já aparece pela regra da sugestão.
+  const alertas = metodo ? alertasCoerencia(payload(), metodo, { uf: l.fluxo.data.dados?.campos?.uf, concluindoN1: true }).filter((a) => a.code !== 'COH-SUG-DIF') : [];
+  const bloqueiosCoe = alertas.filter((a) => a.level === 'bloqueio');
+  const pronta = !!previa?.r?.complete && !previa.erro && !bloqueioSug && !bloqueiosCoe.length;
   const faltas = [
     ...(previa?.r ? [...previa.r.pending.map((id) => metodo?.criteria.find((c) => c.id === id)?.code ?? id), ...previa.r.missingContext] : []),
     ...(bloqueioSug ? [bloqueioSug.code === 'UNCONFIRMED_SUGGESTION' ? `confirmar ${bloqueioSug.criteria.join(', ')}` : `justificar ${bloqueioSug.criteria.join(', ')}`] : []),
+    ...bloqueiosCoe.map((a) => `${a.code} (${a.criterion})`),
   ];
   const salvar = (concluir: boolean) => void salvarN1(l, payload(), concluir);
   const pre = previa?.r;
@@ -219,6 +224,14 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
                   <ListaCriterios metodo={metodo} criterios={verticalF3} notas={notas} mudarNota={mudarNota} enquadramento={enq} formulario={formulario} />
                 </Grp>
               </>
+            )}
+            {fase > 1 && alertas.length > 0 && (
+              <div className="coe-faixa" role="status" aria-label="Alertas de coerência" style={{ margin: '0 0 12px', padding: '10px 14px', borderRadius: 10, border: `1px solid ${bloqueiosCoe.length ? '#e9a5a0' : '#f0c36d'}`, background: bloqueiosCoe.length ? '#fdf0ef' : '#fff7e6', color: '#3d2a00', fontSize: 14 }}>
+                <b>Alertas de coerência</b>
+                <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+                  {alertas.map((a) => <li key={a.code} data-coerencia={a.code}><b>{a.level === 'bloqueio' ? 'Bloqueia' : 'Aviso'}</b> · {a.criterion}: {a.message}</li>)}
+                </ul>
+              </div>
             )}
             {fase === 4 && <ResultadoN1 metodo={metodo} criterios={mesa} notas={notas} enq={enq} pre={pre ?? undefined} erro={previa?.erro} ir={irFase} />}
           </>
