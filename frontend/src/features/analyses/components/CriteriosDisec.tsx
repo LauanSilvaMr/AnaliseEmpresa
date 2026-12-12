@@ -22,6 +22,7 @@ import { fm1, respostaCompleta } from '../lib';
 import { DIFERENCA_MAXIMA_SEM_JUSTIFICATIVA, temJustificativaPropria } from '../../../../../shared/disec-suggestion.mjs';
 import { cor, Grp } from './Comum';
 import { CartoesVerticais } from './GuiaN1';
+import { FORCAS, forcaDerivada } from '../../../../../shared/disec-evidence-strength.mjs';
 
 export interface Enquadramento {
   primaryVertical: string;
@@ -146,6 +147,7 @@ export function CartaoCriterio({
   };
   const respondidas = perguntas.filter((x) => resposta(x.id).trim()).length;
   const exigeEvid = v != null && v > metodo.evidenceAboveScore;
+  const forcaAuto = s ? forcaDerivada(s) : null;
   const niveis = metodo.scale.map((x) => x.value);
   return (
     <div className={`n2qc dsc-c ${respostaCompleta(metodo, s) ? 'ok' : ''}`} data-crit={c.id}>
@@ -260,6 +262,21 @@ export function CartaoCriterio({
           value={s?.evidence ?? ''}
           onChange={(ev) => mudar({ evidence: ev.target.value })}
         />
+        <select
+          aria-label={`Força da evidência · ${c.code}`}
+          data-forca={c.id}
+          disabled={somenteLeitura || v == null}
+          value={s?.forca ?? ''}
+          title="Declarada: a startup disse · Documento: enviou comprovante · Fonte oficial: ANVISA, INPI, PNCP, Receita ou edital conferido"
+          onChange={(ev) => mudar({ forca: (ev.target.value || null) as NotaCriterio['forca'] })}
+        >
+          <option value="">{forcaAuto ? `Força: ${FORCAS.find(([id]) => id === forcaAuto)?.[0].replace('_', ' ')} (automática)` : 'Força da evidência'}</option>
+          {FORCAS.map(([id, nome]) => (
+            <option key={id} value={id}>
+              {nome}
+            </option>
+          ))}
+        </select>
       </div>
       <input aria-label={`Observação · ${c.name}`} disabled={somenteLeitura} placeholder="Observação do analista (opcional)" value={s?.justification ?? ''} onChange={(ev) => mudar({ justification: ev.target.value })} />
     </div>
@@ -340,6 +357,6 @@ export function ListaCriterios({
 export function notasIniciais(metodo: MetodoDisec, gravadas: readonly NotaCriterio[] = []): NotaCriterio[] {
   return metodo.criteria.map((c) => {
     const s = gravadas.find((x) => x.id === c.id);
-    return { id: c.id, value: s?.value ?? null, filledBy: s?.filledBy ?? null, justification: s?.justification ?? '', evidence: s?.evidence ?? '', ...(s?.answers ? { answers: s.answers } : {}), ...(s?.suggested ? { suggested: s.suggested } : {}) };
+    return { id: c.id, value: s?.value ?? null, filledBy: s?.filledBy ?? null, justification: s?.justification ?? '', evidence: s?.evidence ?? '', ...(s?.answers ? { answers: s.answers } : {}), ...(s?.suggested ? { suggested: s.suggested } : {}), ...(s?.forca ? { forca: s.forca } : {}) };
   });
 }

@@ -863,6 +863,7 @@ export async function handleDisec({
             "evidence",
             ...(s && Object.hasOwn(s,'answers')?['answers']:[]),
             ...(s && Object.hasOwn(s,'suggested')?['suggested']:[]),
+            ...(s && Object.hasOwn(s,'forca')?['forca']:[]),
           ]);
           // Sugestão automática: guarda regra, versão, fonte e data (LGPD art. 20).
           insist(!Object.hasOwn(s,'suggested') || sugestaoValida(s.suggested,row.config),422,"INVALID_SUGGESTION","Sugestão de nota inválida: informe nota, regra, versão, fonte e data.");

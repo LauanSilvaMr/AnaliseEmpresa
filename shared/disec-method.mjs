@@ -75,6 +75,8 @@ export const fillers = [
   ["analyst", "Analista"],
   ["startup", "Startup"],
 ];
+/** Força da evidência (item 2.4): mesma lista de shared/disec-evidence-strength.mjs. */
+export const evidenceStrengths = ["declarada", "documento", "fonte_oficial"];
 export const phases = [
   ["desk", "Triagem de mesa (N1)"],
   ["interview", "Entrevista (N2)"],
@@ -592,6 +594,10 @@ function readInput(input, m) {
     requireThat(
       s.filledBy === undefined || s.filledBy === null || fillers.some(([f]) => f === s.filledBy),
       "Origem da resposta inválida.",
+    );
+    requireThat(
+      s.forca === undefined || s.forca === null || evidenceStrengths.includes(s.forca),
+      "Força da evidência inválida: use declarada, documento ou fonte_oficial.",
     );
     requireThat(
       s.value === null || s.value <= m.evidenceAboveScore || s.evidence.trim().length > 0,

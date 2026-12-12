@@ -9,6 +9,7 @@
  */
 import { b1FromVertical } from "./disec-method.mjs";
 import { divergenciasSemJustificativa, temJustificativaPropria } from "./disec-suggestion.mjs";
+import { forcaDaNota } from "./disec-evidence-strength.mjs";
 
 export const COERENCIA_VERSAO = "2026.12.1";
 
@@ -50,6 +51,11 @@ export function alertasCoerencia(payload, method, ctx = {}) {
     const id = method.criteria.find((x) => x.code === c)?.id ?? c;
     add("COH-SUG-DIF", id, "bloqueio", `${c}: nota difere da sugerida em mais de 1 ponto sem justificativa.`);
   }
+
+  // 2.4 · Nota máxima apoiada só no que a startup declarou: aviso (a regra de evidência acima de 3 continua).
+  for (const s of payload?.scores || [])
+    if (valor(s) === 5 && method.criteria.some((c) => c.id === s.id) && forcaDaNota(s, payload) === "declarada")
+      add("COH-FORCA-DECL", s.id, "aviso", `${codigo(method, s.id)} com nota 5 apoiada só em evidência declarada pela startup: confirme com documento ou fonte oficial.`);
 
   if (ctx.concluindoN1 && (!payload?.primaryVertical || payload.primaryVertical === "VERIFICAR"))
     add("COH-VERIF", "vertical", "bloqueio", "Vertical principal ainda a verificar: escolha a vertical antes de concluir a N1.");

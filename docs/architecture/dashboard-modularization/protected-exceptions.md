@@ -247,3 +247,7 @@ os arquivos cujo hash foi atualizado no manifesto (conteúdo do commit do item).
 ### 2.3 · Zona de revisão no corte (método 2026.12.2)
 
 - `shared/disec-method.mjs`: campo opcional `reviewBand`, `reviewBandHits` e `reviewBandPillars` no resultado concluído. Sem o campo, nada muda.
+
+### 2.4 · Força da evidência
+
+- `shared/disec-method.mjs`: lista `evidenceStrengths` e validação do campo opcional `forca` de cada nota.

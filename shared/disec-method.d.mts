@@ -48,6 +48,8 @@ export interface NotaCriterio {
   justification: string;
   evidence: string;
   answers?: Array<{ id: string; text: string }>;
+  /** Força da evidência (2.4): declarada, documento ou fonte oficial. */
+  forca?: 'declarada' | 'documento' | 'fonte_oficial' | null;
   /** Sugestão automática (regra versionada); mantida como histórico depois da confirmação. */
   suggested?: SugestaoNota;
 }
