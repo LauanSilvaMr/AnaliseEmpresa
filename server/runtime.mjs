@@ -50,13 +50,45 @@ export async function startApplication(options = {}) {
       ? `Sistema e API integrados na porta ${server.address().port}. Origem: ${process.env.APP_ORIGIN}`
       : `API ADTIS (frontend removido) em 127.0.0.1:${server.address().port}`,
   );
-  for (const signal of ["SIGINT", "SIGTERM"])
-    process.once(signal, () => {
-      server.close(async () => {
-        await Promise.allSettled([pool.end(), closeAuthPool(), options.stopServices?.()]);
-        process.exit(0);
-      });
-      server.closeIdleConnections();
+  let shuttingDown = false;
+  const shutdown = (exitCode = 0) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    const forceTimer = setTimeout(() => process.exit(exitCode), 5000);
+    forceTimer.unref?.();
+    server.close(async () => {
+      await Promise.allSettled([pool.end(), closeAuthPool(), options.stopServices?.()]);
+      clearTimeout(forceTimer);
+      process.exit(exitCode);
     });
+    server.closeIdleConnections?.();
+  };
+  const onUnhandledRejection = (reason) => {
+    console.error(JSON.stringify({
+      level: "error",
+      event: "UNHANDLED_REJECTION",
+      message: String(reason instanceof Error ? reason.message : reason || "unknown").slice(0, 200),
+    }));
+  };
+  const onUncaughtException = (error) => {
+    console.error(JSON.stringify({
+      level: "fatal",
+      event: "UNCAUGHT_EXCEPTION",
+      message: String(error?.message || error || "unknown").slice(0, 200),
+    }));
+    shutdown(1);
+  };
+  const onSigInt = () => shutdown(0);
+  const onSigTerm = () => shutdown(0);
+  process.on("unhandledRejection", onUnhandledRejection);
+  process.on("uncaughtException", onUncaughtException);
+  process.once("SIGINT", onSigInt);
+  process.once("SIGTERM", onSigTerm);
+  server.once("close", () => {
+    process.off("unhandledRejection", onUnhandledRejection);
+    process.off("uncaughtException", onUncaughtException);
+    process.off("SIGINT", onSigInt);
+    process.off("SIGTERM", onSigTerm);
+  });
   return server;
 }

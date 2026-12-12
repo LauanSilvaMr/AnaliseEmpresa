@@ -43,6 +43,7 @@ export async function transaction(
   { authorizationWrite = false } = {},
 ) {
   const c = await pool.connect();
+  let broken = false;
   try {
     await c.query("BEGIN");
     await c.query("SELECT set_config('adtis.actor_id',$1,true)", [actor.id]);
@@ -67,10 +68,14 @@ export async function transaction(
     await c.query("COMMIT");
     return result;
   } catch (e) {
-    await c.query("ROLLBACK");
+    try {
+      await c.query("ROLLBACK");
+    } catch {
+      broken = true;
+    }
     throw e;
   } finally {
-    c.release();
+    c.release(broken);
   }
 }
 // Registra quem fez a ação e os resumos anterior/posterior. Não enviar senhas, documentos completos ou
@@ -792,6 +797,7 @@ export function text(value, name, max = 2000, min = 1) {
 // Separate transaction: business rollback must not erase the denial record.
 export async function recordDeniedRequest(actor, target, requestId) {
   const c = await pool.connect();
+  let broken = false;
   try {
     await c.query("BEGIN");
     await c.query(
@@ -805,9 +811,13 @@ export async function recordDeniedRequest(actor, target, requestId) {
     ]);
     await c.query("COMMIT");
   } catch (e) {
-    await c.query("ROLLBACK");
+    try {
+      await c.query("ROLLBACK");
+    } catch {
+      broken = true;
+    }
     throw e;
   } finally {
-    c.release();
+    c.release(broken);
   }
 }
