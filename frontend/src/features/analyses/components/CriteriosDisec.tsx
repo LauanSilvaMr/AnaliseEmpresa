@@ -232,9 +232,10 @@ export function CartaoCriterio({
       {s?.suggested && <SugestaoNota s={s} somenteLeitura={somenteLeitura} confirmar={() => mudar({ filledBy: 'analyst' })} />}
       <div className="n2sg dsc-sg">
         {niveis.map((x) => (
-          <button key={x} type="button" disabled={somenteLeitura} className={v === x ? 'on' : ''} style={cor(CORES_ESCALA[x] ?? '#14574b')} title={metodo.scale.find((e) => e.value === x)?.label} onClick={() => mudar({ value: x, filledBy: s?.suggested ? 'analyst' : s?.filledBy ?? 'analyst' })}>
+          <button key={x} type="button" disabled={somenteLeitura} className={v === x ? 'on' : ''} style={cor(CORES_ESCALA[x] ?? '#14574b')} title={c.anchors[String(x)] ? `${x} · ${c.anchors[String(x)]}` : metodo.scale.find((e) => e.value === x)?.label} aria-description={c.anchors[String(x)] ?? undefined} onClick={() => mudar({ value: x, filledBy: s?.suggested ? 'analyst' : s?.filledBy ?? 'analyst' })}>
             <b>{x}</b>
             <small>{ROTULOS_ESCALA[x] ?? ''}</small>
+            {v === x && c.anchors[String(x)] && <small className="dsc-anc-on" style={{ display: 'block', fontWeight: 400, whiteSpace: 'normal' }}>{c.anchors[String(x)]}</small>}
           </button>
         ))}
         <button type="button" disabled={somenteLeitura} className={v == null ? 'on' : ''} style={cor('#7a8f88')} title="Em branco: não entra no numerador nem no denominador" onClick={() => mudar({ value: null })}>
