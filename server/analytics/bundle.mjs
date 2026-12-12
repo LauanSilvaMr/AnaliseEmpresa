@@ -2993,11 +2993,76 @@ var EmailCenterService = class {
 
 // server/analytics/schedulerService.ts
 import crypto6 from "node:crypto";
+
+// shared/prazos.mjs
+var PRAZOS_VERSAO = "2026.12.1";
+var PRAZOS_PADRAO = Object.freeze({ versao: 1, dias: Object.freeze({ DADOS: 5, N1: 10, N2: 15, PUBLICACAO: 5 }) });
+var GRUPO_DA_ETAPA = Object.freeze({ 1: "DADOS", 2: "N1", 3: "N2", 4: "N2", 5: "PUBLICACAO", 6: "PUBLICACAO", 7: "PUBLICACAO" });
+var PRIMEIRA_ETAPA_DO_GRUPO = Object.freeze({ DADOS: 1, N1: 2, N2: 3, PUBLICACAO: 5 });
+var FERIADOS_FIXOS = Object.freeze(["01-01", "04-21", "05-01", "09-07", "10-12", "11-02", "11-15", "11-20", "12-25"]);
+var AVISO_DIAS = 2;
+var dia = (d) => {
+  const x = typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) ? /* @__PURE__ */ new Date(d + "T00:00:00Z") : new Date(d);
+  if (!Number.isFinite(x.getTime())) throw new TypeError("Data inv\xE1lida.");
+  return new Date(Date.UTC(x.getUTCFullYear(), x.getUTCMonth(), x.getUTCDate()));
+};
+var isoDia = (d) => dia(d).toISOString().slice(0, 10);
+function diaUtil(d) {
+  const x = dia(d);
+  const semana = x.getUTCDay();
+  return semana !== 0 && semana !== 6 && !FERIADOS_FIXOS.includes(isoDia(x).slice(5));
+}
+function somarDiasUteis(inicio, n) {
+  const x = dia(inicio);
+  for (let resta = n; resta > 0; ) {
+    x.setUTCDate(x.getUTCDate() + 1);
+    if (diaUtil(x)) resta--;
+  }
+  return isoDia(x);
+}
+function diasUteisEntre(de, ate) {
+  const a = dia(de), b = dia(ate);
+  if (b.getTime() === a.getTime()) return 0;
+  const sinal = b > a ? 1 : -1;
+  const x = new Date(a);
+  let n = 0;
+  while (x.getTime() !== b.getTime()) {
+    x.setUTCDate(x.getUTCDate() + sinal);
+    if (diaUtil(x)) n++;
+  }
+  return n * sinal;
+}
+function statusPrazo({ etapa, entrada }, hoje, prazos = PRAZOS_PADRAO) {
+  const grupo = GRUPO_DA_ETAPA[etapa];
+  if (!grupo || !entrada) return null;
+  const prazoDias = prazos.dias[grupo];
+  const vence = somarDiasUteis(entrada, prazoDias);
+  const diasRestantes = diasUteisEntre(hoje, vence);
+  const status = isoDia(hoje) > vence ? "atrasada" : isoDia(hoje) === vence ? "vence-hoje" : diasRestantes <= AVISO_DIAS ? "vence-em-breve" : "no-prazo";
+  return { grupo, prazoDias, vence, diasRestantes, status, versao: PRAZOS_VERSAO };
+}
+function entradaNaEtapa(etapa, stageLog, criadoEm) {
+  const grupo = GRUPO_DA_ETAPA[etapa];
+  if (!grupo) return null;
+  const anterior = PRIMEIRA_ETAPA_DO_GRUPO[grupo] - 1;
+  return anterior >= 1 && stageLog?.[anterior] || criadoEm || null;
+}
+function contarPrazos(linhas, hoje, prazos = PRAZOS_PADRAO) {
+  const total = { atrasada: 0, "vence-hoje": 0, "vence-em-breve": 0, "no-prazo": 0 };
+  for (const l of linhas) {
+    const entrada = entradaNaEtapa(Number(l.stage), l.stage_log, l.created_at);
+    const p = entrada ? statusPrazo({ etapa: Number(l.stage), entrada }, hoje, prazos) : null;
+    if (p) total[p.status]++;
+  }
+  return total;
+}
+
+// server/analytics/schedulerService.ts
 var DEFAULT_JOBS = [
   {
     job_key: "hourly_sla_scan",
     name: "Varredura Hor\xE1ria de Gargalos (SLA)",
-    description: "Verifica startups paradas al\xE9m de 7 dias em triagem/DISEC/revis\xE3o, atualiza indicadores SLA e notifica webhooks.",
+    description: "Verifica startups paradas al\xE9m de 7 dias em triagem/DISEC/revis\xE3o e os prazos por etapa (dias \xFAteis), atualiza indicadores SLA e notifica webhooks.",
     interval_minutes: 60,
     enabled: true,
     last_status: "IDLE",
@@ -3393,16 +3458,39 @@ var HourlySchedulerService = class {
         } catch {
         }
       }
-      if (this.deps.webhooks && overSlaCount > 0) {
+      let prazos = { atrasada: 0, "vence-hoje": 0, "vence-em-breve": 0, "no-prazo": 0 };
+      if (pool) {
+        try {
+          const r = await pool.query(`
+            SELECT f.stage, f.stage_log, f.created_at
+              FROM adtis.analysis_flow f
+              JOIN adtis.analysis a ON a.id = f.analysis_id
+             WHERE a.state IN ('EM_TRIAGEM', 'EM_AUDITORIA', 'EM_REVISAO')
+          `);
+          prazos = contarPrazos(r.rows, /* @__PURE__ */ new Date());
+        } catch {
+        }
+      }
+      const lateCount = prazos.atrasada;
+      const dueSoonCount = prazos["vence-hoje"] + prazos["vence-em-breve"];
+      if (this.deps.webhooks && (overSlaCount > 0 || lateCount > 0)) {
         void this.deps.webhooks.dispatch("sla_scan_completed", {
           open_analyses: openCount,
           over_sla_count: overSlaCount,
+          late_by_stage_count: lateCount,
+          due_soon_count: dueSoonCount,
           scanned_at: (/* @__PURE__ */ new Date()).toISOString()
         });
       }
       return {
-        summary: `${openCount} an\xE1lise(s) ativa(s); ${overSlaCount} acima do limite de 7 dias.`,
-        metrics: { open_analyses: openCount, over_sla_count: overSlaCount }
+        summary: `${openCount} an\xE1lise(s) ativa(s); ${overSlaCount} acima do limite de 7 dias; prazos por etapa: ${lateCount} atrasada(s), ${dueSoonCount} vencem em at\xE9 2 dias \xFAteis.`,
+        metrics: {
+          open_analyses: openCount,
+          over_sla_count: overSlaCount,
+          late_by_stage_count: lateCount,
+          due_soon_count: dueSoonCount,
+          deadline_rule_version: PRAZOS_VERSAO
+        }
       };
     }
     if (jobKey === "hourly_abandonment_check") {

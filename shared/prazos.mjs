@@ -117,3 +117,26 @@ export function validarPrazos(cfg) {
   for (const g of grupos) if (!Number.isInteger(cfg.dias[g]) || cfg.dias[g] < 1 || cfg.dias[g] > 120) throw new TypeError(`Prazo de ${g} deve ficar entre 1 e 120 dias úteis.`);
   return { versao: cfg.versao, dias: { ...cfg.dias } };
 }
+
+/**
+ * Entrada no grupo de prazo a partir do registro do fluxo (adtis.analysis_flow): `stageLog[n]` guarda quando
+ * a etapa n foi concluída, então a entrada no grupo é a conclusão da etapa anterior ao grupo; na etapa 1
+ * (ou sem registro) vale a criação do fluxo.
+ */
+export function entradaNaEtapa(etapa, stageLog, criadoEm) {
+  const grupo = GRUPO_DA_ETAPA[etapa];
+  if (!grupo) return null;
+  const anterior = PRIMEIRA_ETAPA_DO_GRUPO[grupo] - 1;
+  return (anterior >= 1 && stageLog?.[anterior]) || criadoEm || null;
+}
+
+/** Contagem por status do prazo para linhas `{ stage, stage_log, created_at }` do fluxo. */
+export function contarPrazos(linhas, hoje, prazos = PRAZOS_PADRAO) {
+  const total = { atrasada: 0, "vence-hoje": 0, "vence-em-breve": 0, "no-prazo": 0 };
+  for (const l of linhas) {
+    const entrada = entradaNaEtapa(Number(l.stage), l.stage_log, l.created_at);
+    const p = entrada ? statusPrazo({ etapa: Number(l.stage), entrada }, hoje, prazos) : null;
+    if (p) total[p.status]++;
+  }
+  return total;
+}

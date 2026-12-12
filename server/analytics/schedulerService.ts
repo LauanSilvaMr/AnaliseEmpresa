@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { contarPrazos, PRAZOS_VERSAO } from '../../shared/prazos.mjs';
 import type { PgPoolLike } from './pgRealtimeBridge.ts';
 import type { AnalyticsStore } from './analyticsStore.ts';
 import type { ChildAlertsService } from './childAlertsService.ts';
@@ -41,7 +42,7 @@ const DEFAULT_JOBS: ScheduledJobRecord[] = [
     job_key: 'hourly_sla_scan',
     name: 'Varredura Horária de Gargalos (SLA)',
     description:
-      'Verifica startups paradas além de 7 dias em triagem/DISEC/revisão, atualiza indicadores SLA e notifica webhooks.',
+      'Verifica startups paradas além de 7 dias em triagem/DISEC/revisão e os prazos por etapa (dias úteis), atualiza indicadores SLA e notifica webhooks.',
     interval_minutes: 60,
     enabled: true,
     last_status: 'IDLE',
@@ -517,16 +518,39 @@ export class HourlySchedulerService {
           overSlaCount = Number(r.rows[0]?.over_sla || 0);
         } catch {}
       }
-      if (this.deps.webhooks && overSlaCount > 0) {
+      // Prazos por etapa (shared/prazos.mjs): entrada na etapa pelo registro do fluxo da Central.
+      let prazos = { atrasada: 0, 'vence-hoje': 0, 'vence-em-breve': 0, 'no-prazo': 0 };
+      if (pool) {
+        try {
+          const r = await pool.query(`
+            SELECT f.stage, f.stage_log, f.created_at
+              FROM adtis.analysis_flow f
+              JOIN adtis.analysis a ON a.id = f.analysis_id
+             WHERE a.state IN ('EM_TRIAGEM', 'EM_AUDITORIA', 'EM_REVISAO')
+          `);
+          prazos = contarPrazos(r.rows, new Date());
+        } catch {}
+      }
+      const lateCount = prazos.atrasada;
+      const dueSoonCount = prazos['vence-hoje'] + prazos['vence-em-breve'];
+      if (this.deps.webhooks && (overSlaCount > 0 || lateCount > 0)) {
         void this.deps.webhooks.dispatch('sla_scan_completed', {
           open_analyses: openCount,
           over_sla_count: overSlaCount,
+          late_by_stage_count: lateCount,
+          due_soon_count: dueSoonCount,
           scanned_at: new Date().toISOString(),
         });
       }
       return {
-        summary: `${openCount} análise(s) ativa(s); ${overSlaCount} acima do limite de 7 dias.`,
-        metrics: { open_analyses: openCount, over_sla_count: overSlaCount },
+        summary: `${openCount} análise(s) ativa(s); ${overSlaCount} acima do limite de 7 dias; prazos por etapa: ${lateCount} atrasada(s), ${dueSoonCount} vencem em até 2 dias úteis.`,
+        metrics: {
+          open_analyses: openCount,
+          over_sla_count: overSlaCount,
+          late_by_stage_count: lateCount,
+          due_soon_count: dueSoonCount,
+          deadline_rule_version: PRAZOS_VERSAO,
+        },
       };
     }
 

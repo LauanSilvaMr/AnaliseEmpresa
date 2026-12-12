@@ -55,3 +55,20 @@ test("fila ordena por vencimento, trilha provável e prioridade", () => {
   assert.throws(() => validarPrazos({ versao: 1, dias: { DADOS: 5, N1: 0, N2: 15, PUBLICACAO: 5 } }));
   assert.throws(() => validarPrazos({ versao: 1, dias: { DADOS: 5 } }));
 });
+
+test("entrada na etapa vem do registro do fluxo e a contagem usa os prazos por etapa", async () => {
+  const { entradaNaEtapa, contarPrazos } = await import("../shared/prazos.mjs");
+  const log = { 1: "2026-12-01T12:00:00Z", 2: "2026-12-03T12:00:00Z", 3: "2026-12-04T12:00:00Z" };
+  assert.equal(entradaNaEtapa(1, log, "2026-11-30T10:00:00Z"), "2026-11-30T10:00:00Z", "Dados: criação do fluxo");
+  assert.equal(entradaNaEtapa(2, log, "2026-11-30T10:00:00Z"), log[1], "N1: conclusão de Dados");
+  assert.equal(entradaNaEtapa(4, log, "2026-11-30T10:00:00Z"), log[2], "N2 conta desde a Agenda");
+  assert.equal(entradaNaEtapa(5, {}, "2026-11-30T10:00:00Z"), "2026-11-30T10:00:00Z", "sem registro: criação");
+  assert.equal(entradaNaEtapa(8, log, "2026-11-30T10:00:00Z"), null);
+  const total = contarPrazos([
+    { stage: 1, stage_log: {}, created_at: "2026-11-20T10:00:00Z" }, // Dados desde 20/11 → venceu 27/11
+    { stage: 2, stage_log: log, created_at: "2026-11-30T10:00:00Z" }, // N1 desde 01/12 → vence 15/12
+    { stage: 4, stage_log: log, created_at: "2026-11-30T10:00:00Z" }, // N2 desde 03/12 → vence 24/12
+    { stage: 8, stage_log: log, created_at: "2026-11-30T10:00:00Z" },
+  ], "2026-12-11");
+  assert.deepEqual(total, { atrasada: 1, "vence-hoje": 0, "vence-em-breve": 1, "no-prazo": 1 });
+});
