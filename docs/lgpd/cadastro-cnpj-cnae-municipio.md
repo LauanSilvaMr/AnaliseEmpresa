@@ -20,10 +20,14 @@ Não houve migração: os campos vivem no JSON do cadastro que já existia.
 ## Para que servem
 
 1. **Pista de vertical pelo CNAE.** Uma tabela versionada liga subclasses CNAE às verticais V1 a V6. Na N1
-   (etapa F3) aparece a dica "Pista do CNAE" com as candidatas e os códigos de origem. O CNAE é o que a
+   (etapa F3) aparece a dica "Pista do CNAE" com as candidatas e os códigos de origem. CNAEs de software e
+   dados (6201-5, 6202-3, 6203-1, 6311-9) só contam como V4 com contexto de saúde (outro CNAE de saúde no
+   cadastro ou setor declarado de saúde). O CNAE é o que a
    empresa declarou à Receita, não prova o que ela faz: a dica não marca a vertical, quem escolhe é o analista.
 2. **Nota sugerida de B5 (território).** Pelo município da sede: Fortaleza (2304400) → 4; outro município
-   do Ceará (código começando com 23) → 3; fora do Ceará → sem sugestão.
+   do Ceará (código começando com 23) → 3; fora do Ceará → sem sugestão. A Zona de Interesse do Distrito fica
+   dentro de Fortaleza e não tem lista própria de municípios no sistema, por isso a regra usa só o código de
+   Fortaleza.
 
 ## Revisão humana (LGPD, art. 20)
 

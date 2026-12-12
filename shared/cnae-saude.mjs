@@ -36,7 +36,7 @@ export const CNAE_SAUDE = Object.freeze({
   "3250703": ["V3"], // Aparelhos ortopédicos sob encomenda
   "3250704": ["V3"], // Aparelhos ortopédicos, exceto sob encomenda
   "3250705": ["V3"], // Materiais para medicina e odontologia
-  // V4 · Saúde digital (software só vale como candidata; quase sempre precisa de contexto de saúde)
+  // V4 · Saúde digital: software só vira candidata junto com setor de saúde (ver CNAE_EXIGE_SAUDE)
   "6201501": ["V4"], // Desenvolvimento de programas de computador sob encomenda
   "6202300": ["V4"], // Desenvolvimento e licenciamento de programas customizáveis
   "6203100": ["V4"], // Desenvolvimento e licenciamento de programas não customizáveis
@@ -47,6 +47,11 @@ export const CNAE_SAUDE = Object.freeze({
   "7210000": ["V6"], // Pesquisa e desenvolvimento experimental em ciências físicas e naturais
 });
 
+/** CNAEs genéricos (software e dados) que só contam com contexto de saúde. */
+export const CNAE_EXIGE_SAUDE = Object.freeze(["6201501", "6202300", "6203100", "6311900"]);
+const SETOR_SAUDE = /\b(saude|health|medic|hospital|clinic|farma|odonto|vacina|oncolog|terapia|paciente|enfermag|diagnost|sus\b)/;
+const normal = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
 const codigoCnae = (v) => {
   const s = String(v ?? "").replace(/\D/g, "");
   return /^\d{7}$/.test(s) ? s : "";
@@ -54,13 +59,17 @@ const codigoCnae = (v) => {
 
 /**
  * Verticais candidatas pelo CNAE principal e secundários do cadastro.
+ * Software e dados (CNAE_EXIGE_SAUDE) só contam com contexto de saúde: outro CNAE de saúde no cadastro ou
+ * `setor` (texto livre, ex.: setor declarado no formulário) que fale de saúde.
  * → `{ candidatas, origem: [{ codigo, verticais, principal }], versao }`.
  */
-export function verticaisPorCnae(registry) {
-  const lista = [
+export function verticaisPorCnae(registry, { setor = "" } = {}) {
+  const todos = [
     { codigo: codigoCnae(registry?.cnae), principal: true },
     ...(Array.isArray(registry?.cnaesSecundarios) ? registry.cnaesSecundarios : []).map((c) => ({ codigo: codigoCnae(c?.codigo), principal: false })),
   ].filter((c) => c.codigo && CNAE_SAUDE[c.codigo]);
+  const saude = todos.some((c) => !CNAE_EXIGE_SAUDE.includes(c.codigo)) || SETOR_SAUDE.test(normal(setor));
+  const lista = todos.filter((c) => saude || !CNAE_EXIGE_SAUDE.includes(c.codigo));
   const origem = lista.map((c) => ({ ...c, verticais: [...CNAE_SAUDE[c.codigo]] }));
   const candidatas = ["V1", "V2", "V3", "V4", "V5", "V6"].filter((v) => origem.some((o) => o.verticais.includes(v)));
   return { candidatas, origem, versao: CNAE_SAUDE_VERSAO };

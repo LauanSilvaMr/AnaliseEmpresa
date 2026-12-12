@@ -2,7 +2,8 @@ import type { SugestaoNota } from './disec-method.mjs';
 export declare const CNAE_SAUDE_VERSAO: string;
 export declare const CNAE_SAUDE: Readonly<Record<string, string[]>>;
 export interface CnaeRegistro { cnae?: string; cnaesSecundarios?: Array<{ codigo?: string; descricao?: string }> }
-export declare function verticaisPorCnae(registry: CnaeRegistro | null | undefined): {
+export declare const CNAE_EXIGE_SAUDE: readonly string[];
+export declare function verticaisPorCnae(registry: CnaeRegistro | null | undefined, contexto?: { setor?: string }): {
   candidatas: string[];
   origem: Array<{ codigo: string; principal: boolean; verticais: string[] }>;
   versao: string;

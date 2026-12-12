@@ -32,6 +32,7 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
   // Cadastro CNPJ (só CNAEs e município IBGE interessam aqui): dica de vertical e sugestão de B5.
   const [registro, setRegistro] = useState<{ cnae?: string; cnaesSecundarios?: Array<{ codigo?: string; descricao?: string }>; municipioIbge?: string; queriedAt?: string } | null>(null);
   const [analiseLida, setAnaliseLida] = useState(false);
+  const [setorDeclarado, setSetorDeclarado] = useState('');
   // Primeira N1 (sem avaliação gravada): sugere as notas de Maturidade e a vertical a partir do formulário.
   const [fase, setFase] = useState<1 | 2 | 3 | 4>(1);
   const [visitou, setVisitou] = useState(false);
@@ -48,6 +49,7 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
         setFormulario(origem?.respostas ?? []);
         setVerticalSugerida(origem?.pontuacao?.vertical?.codigo ?? '');
         setRegistro(a.onboarding?.registry ?? null);
+        setSetorDeclarado([a.onboarding?.childOrigin?.perfil?.setor, a.onboarding?.businessModel].filter(Boolean).join(' '));
         setAnaliseLida(true);
       })
       .catch(() => undefined);
@@ -118,7 +120,7 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
     setSugestao('aplicada');
   }, [sugestao, metodo, base, formulario, verticalSugerida, analiseLida, registro]);
 
-  const cnae = verticaisPorCnae(registro);
+  const cnae = verticaisPorCnae(registro, { setor: setorDeclarado });
   const mudarNota = (id: string, p: Partial<NotaCriterio>) => setNotas((ns) => ns.map((s) => (s.id === id ? { ...s, ...p } : s)));
   const mesa = metodo ? phaseCriteria(metodo, 'desk') : [];
   const alinhamento = mesa.filter((c) => c.pillar === 'alignment');

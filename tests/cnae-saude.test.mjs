@@ -43,6 +43,10 @@ test("tabela CNAE → vertical: subclasses de 7 dígitos, verticais V1 a V6, ver
   assert.deepEqual(r.origem.map((o) => [o.codigo, o.principal]), [["8640202", true], ["3250705", false], ["6201501", false]]);
   assert.equal(r.versao, CNAE_SAUDE_VERSAO);
   assert.deepEqual(verticaisPorCnae({ cnae: "4711302" }).candidatas, [], "CNAE fora da saúde não dá pista");
+  // Software (6201-5) só vira V4 com contexto de saúde.
+  assert.deepEqual(verticaisPorCnae({ cnae: "6201501" }).candidatas, [], "software sozinho não é saúde");
+  assert.deepEqual(verticaisPorCnae({ cnae: "6201501" }, { setor: "Saúde digital" }).candidatas, ["V4"]);
+  assert.deepEqual(verticaisPorCnae({ cnae: "6201501", cnaesSecundarios: [{ codigo: "8640202" }] }).candidatas, ["V2", "V4"]);
   assert.deepEqual(verticaisPorCnae(null).candidatas, []);
 });
 
