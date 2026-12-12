@@ -16,8 +16,9 @@ try{
  await ctx.root.query("INSERT INTO adtis.app_user(id,name,role,active) VALUES($1,'Administrador MFA sintético','USUARIO',true)",[uid]);
  await ctx.root.query('INSERT INTO identity.principal(user_id,login) VALUES($1,$2)',[uid,login]);
  await ctx.root.query('INSERT INTO adtis.admin_credential(user_id,password_hash) VALUES($1,$2)',[uid,await hashPassword(password)]);
+ // Migration 100 requires MFA for SUPERADMIN; ADMIN_DELEGADO alone is password-only.
  const parent=(await ctx.root.query("SELECT id FROM identity.assignment WHERE user_id='lsnADMIN' AND parent_id IS NULL")).rows[0].id;
- await ctx.root.query("INSERT INTO identity.assignment(user_id,role,actions,context,scope_type,parent_id,issued_by) VALUES($1,'ADMIN_DELEGADO',ARRAY['account.read'],'INTERNAL','GLOBAL',$2,'lsnADMIN')",[uid,parent]);
+ await ctx.root.query("INSERT INTO identity.assignment(user_id,role,actions,context,scope_type,parent_id,issued_by) VALUES($1,'SUPERADMIN',ARRAY['account.read'],'INTERNAL','GLOBAL',$2,'lsnADMIN')",[uid,parent]);
  const first=await raw('/auth/login',{body:{username:login,password}});assert.equal(first.json.mfaRequired,true);assert.equal(first.json.setupRequired,true);
  const cookie=first.response.headers.get('set-cookie').split(';')[0];
  await raw('/session',{cookie,expected:401});

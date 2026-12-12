@@ -69,73 +69,39 @@ try {
       .getByRole("button", { name: "Ambiente interno", exact: true })
       .click();
   await page.waitForFunction(() => window.ADTIS_BRIDGE_STATUS === "ready");
-  await page
-    .getByRole("link", { name: "Gestão de Pessoas", exact: true })
-    .click();
-  const people = page.frameLocator("#adtis-superadmin-frame");
-  await people.locator("#makeInvite").waitFor();
-  await people.locator("#makeInvite").click();
-  const form = people.getByRole("dialog", {
-    name: "Adicionar pessoa",
-    exact: true,
-  });
+  const targetId = "u_" + randomUUID();
+  await ctx.root.query("INSERT INTO adtis.app_user(id,name,role,active) VALUES($1,'Pessoa sintética alvo MFA','USUARIO',true)", [targetId]);
+  await page.getByRole("link", { name: "Controle de Usuários", exact: true }).click();
+  const people = page.frameLocator('iframe[src*="module=usuarios"]');
+  const row = people.locator(`tr[data-conta="${targetId}"]`);
+  await row.waitFor({ timeout: 45000 });
+  await row.getByRole("button", { name: "Gerenciar Pessoa sintética alvo MFA", exact: true }).click();
+  const form = people.getByRole("dialog", { name: "Gerenciar Pessoa sintética alvo MFA", exact: true });
   await form.waitFor();
-  const invite =
-    "mfa.guest." + randomBytes(8).toString("hex") + "@adtis.org.br";
-  await form
-    .getByLabel("Nome completo", { exact: true })
-    .fill("Convidado sintético MFA");
-  await form.getByLabel("E-mail", { exact: true }).fill(invite);
-  const expiry = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
-  await form.getByLabel("Validade do acesso", { exact: true }).fill(expiry);
-  await form
-    .getByLabel("Justificativa administrativa", { exact: true })
-    .fill("Convite sintético de regressão do MFA");
-  await form
-    .getByLabel("Confirme sua senha administrativa", { exact: true })
-    .fill(password);
+  assert.equal(await form.getByRole("button", { name: "Aplicar perfil", exact: true }).isDisabled(), true);
+  await form.getByRole("combobox", { name: /^Perfil/ }).selectOption("ANALISTA");
+  await form.getByLabel("Válido até", { exact: true }).fill(new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10));
+  await form.locator('input[type="password"]').fill(password);
   await ctx.root.query(
     "UPDATE identity.session_security SET mfa_verified_at=now()-interval '6 minutes',recent_auth_at=now()-interval '6 minutes' WHERE token_hash IN (SELECT token_hash FROM adtis.admin_session WHERE user_id=$1)",
     [uid],
   );
-  await form
-    .getByRole("button", { name: "Adicionar pessoa", exact: true })
-    .click();
-  await people
-    .getByRole("dialog", { name: "Verificação em duas etapas", exact: true })
-    .waitFor({ timeout: 8000 });
-  assert.equal(
-    (
-      await ctx.root.query(
-        "SELECT count(*)::int n FROM identity.access_token WHERE login=$1",
-        [invite],
-      )
-    ).rows[0].n,
-    0,
-    "nada é emitido antes da confirmação adicional",
-  );
-  const issued = page.waitForResponse(
-    (r) =>
-      new URL(r.url()).pathname === "/api/identity/invitations" &&
-      r.request().method() === "POST",
-  );
-  await finishBrowserMfa(
-    ctx,
-    page,
-    { mfaRequired: true, setupRequired: false },
-    login,
-    people,
-  );
-  assert.equal((await issued).status(), 202);
-  await form.waitFor({ state: "detached" });
-  const queued = (
-    await ctx.root.query(
-      "SELECT template FROM identity.access_token WHERE login=$1",
-      [invite],
-    )
-  ).rows[0];
-  assert.equal(queued.template.role, "SUPERADMIN");
-  assert.equal(queued.template.activationPolicy, "ADMIN_APPROVAL");
+  await form.getByRole("button", { name: "Aplicar perfil", exact: true }).click();
+  await people.getByRole("dialog", { name: "Verificação em duas etapas", exact: true }).waitFor({ timeout: 8000 });
+  assert.equal((await ctx.root.query("SELECT count(*)::int n FROM identity.assignment WHERE user_id=$1", [targetId])).rows[0].n, 0, "nenhuma concessão antes da confirmação adicional");
+  const issued = page.waitForResponse(r => new URL(r.url()).pathname === "/api/identity/grants" && r.request().method() === "POST");
+  await finishBrowserMfa(ctx, page, { mfaRequired: true, setupRequired: false }, login, people);
+  assert.equal((await issued).status(), 201);
+  await form.locator('[data-concessao="ANALISTA"]').waitFor();
+  const grant = (await ctx.root.query("SELECT id,role,issued_by FROM identity.assignment WHERE user_id=$1 AND revoked_at IS NULL", [targetId])).rows[0];
+  assert.equal(grant.role, "ANALISTA");
+  assert.equal(grant.issued_by, uid);
+  await form.locator('input[type="password"]').fill(password);
+  const revoked = page.waitForResponse(r => new URL(r.url()).pathname === `/api/identity/grants/${grant.id}/revoke` && r.request().method() === "POST");
+  await form.locator('[data-concessao="ANALISTA"]').getByRole("button", { name: "Revogar", exact: true }).click();
+  assert.equal((await revoked).status(), 200);
+  assert.ok((await ctx.root.query("SELECT revoked_at FROM identity.assignment WHERE id=$1", [grant.id])).rows[0].revoked_at);
+  await form.getByRole("button", { name: "Fechar", exact: true }).click();
   assert.equal(
     await page
       .getByRole("button", { name: "Contas neste navegador", exact: true })
@@ -189,7 +155,7 @@ try {
   await mobile.close();
   await context.close();
   console.log(
-    "PASS PEOPLE_MFA_BROWSER: login, matrícula MFA, confirmação recente e convite pelo formulário atual",
+    "PASS PEOPLE_MFA_BROWSER: login, matrícula MFA, confirmação recente, concessão e revogação pelo controle atual",
   );
 } finally {
   await browser?.close();
