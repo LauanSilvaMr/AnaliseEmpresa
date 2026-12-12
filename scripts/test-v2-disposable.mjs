@@ -160,6 +160,10 @@ try {
     ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-inline-registration.mjs", id]]
     : process.argv.includes("--identity-only")
     ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-institutional-identity.mjs", id]]
+    : process.argv.includes("--homologar-evidencia-teste")
+    ? [["tests/v2-bootstrap.mjs", id], ["tests/v2-homologar-evidencia.mjs", id]]
+    : process.argv.includes("--homologar-evidencia-publica")
+    ? [["tests/v2-bootstrap.mjs", id], ["scripts/homologar-evidencia-publica.mjs", id, ...process.argv.filter((a) => a.startsWith("--cnpjs="))]]
     : process.argv.includes("--meta4-only")
     ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-meta4-browser.mjs", id]]
     : process.argv.includes("--devolutiva-only")
