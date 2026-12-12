@@ -258,7 +258,7 @@ function Perfis({ contas, abrir }: { contas: Conta[]; abrir: (id: string) => voi
               <div className="us-pc-t"><h3>{p.nome}</h3><span>{p.contexto === 'INTERNAL' ? 'Equipe interna' : 'Portal da empresa'} · {p.acoes.length} permissões</span></div>
               <div className="us-pn"><b>{donos.length}</b><small>{donos.length === 1 ? 'conta' : 'contas'}</small></div>
             </header>
-            <p className="sub" style={{ margin: 0 }}>{p.resumo}</p>
+            <p className="sub us-pc-d">{p.resumo}</p>
             <div className="row">{p.concedivel ? <span className="chip g">Aplicável por este painel</span> : <span className="chip">Somente leitura do histórico</span>}</div>
             <div>
               <h4 className="us-h4">Painéis liberados <small>{paineis.length} de {matriz.length}</small></h4>

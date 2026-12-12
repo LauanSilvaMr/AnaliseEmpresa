@@ -10,14 +10,15 @@ import { analyticsFetch } from '../../utils/apiClient';
 import { dataHora } from '../usuarios/perfis';
 import '../diagnosis/painel/diagnostico.css';
 import '../usuarios/usuarios.css';
+import { Icone } from '../usuarios/icones';
 
 type Publico = 'ALL' | 'INTERNAL' | 'SUPERADMIN' | 'ANALISTA' | 'ENTERPRISE';
-const PUBLICOS: Array<{ id: Publico; nome: string; desc: string }> = [
-  { id: 'ALL', nome: 'Todas as contas', desc: 'Equipe interna e empresas' },
-  { id: 'INTERNAL', nome: 'Equipe interna', desc: 'Superadmins, analistas e leitura' },
-  { id: 'SUPERADMIN', nome: 'Superadmins', desc: 'Somente administradores' },
-  { id: 'ANALISTA', nome: 'Analistas', desc: 'Quem opera a Central' },
-  { id: 'ENTERPRISE', nome: 'Empresas', desc: 'Gestores e colaboradores' },
+const PUBLICOS: Array<{ id: Publico; nome: string; desc: string; icone: string }> = [
+  { id: 'ALL', nome: 'Todas as contas', desc: 'Equipe interna e empresas', icone: 'todos' },
+  { id: 'INTERNAL', nome: 'Equipe interna', desc: 'Superadmins, analistas e leitura', icone: 'interna' },
+  { id: 'SUPERADMIN', nome: 'Superadmins', desc: 'Somente administradores', icone: 'escudo' },
+  { id: 'ANALISTA', nome: 'Analistas', desc: 'Quem opera a Central', icone: 'analista' },
+  { id: 'ENTERPRISE', nome: 'Empresas', desc: 'Gestores e colaboradores', icone: 'empresa' },
 ];
 const nomePublico = (id: string) => PUBLICOS.find((p) => p.id === id)?.nome || id;
 const MAX_ASSUNTO = 120;
@@ -39,6 +40,7 @@ export default function EmailGlobalPage({ session }: { session: any }) {
   const [historico, setHistorico] = useState<Comunicado[] | null>(null);
   const [erro, setErro] = useState('');
   const [confirmar, setConfirmar] = useState(false);
+  const [aba, setAba] = useState<'novo' | 'historico'>('novo');
   const [atualizadoEm, setAtualizadoEm] = useState<Date | null>(null);
   const [toasts, setToasts] = useState<Array<{ id: number; texto: string; erro: boolean }>>([]);
   const seq = useRef(0);
@@ -79,97 +81,150 @@ export default function EmailGlobalPage({ session }: { session: any }) {
     contagens[publico] === 0 && 'O público escolhido não tem destinatários.',
   ].filter(Boolean) as string[];
   const paragrafos = useMemo(() => t.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean), [t]);
+  const soma = (c: Comunicado, es: string[]) => es.reduce((n, e) => n + (c.states?.[e] || 0), 0);
+  const resumo = useMemo(() => {
+    const lista = historico || [];
+    const total = lista.reduce((n, c) => n + Object.values(c.states || {}).reduce((x, y) => x + y, 0), 0);
+    const entregues = lista.reduce((n, c) => n + soma(c, GRUPOS[0].estados), 0);
+    const fila = lista.reduce((n, c) => n + soma(c, GRUPOS[1].estados), 0);
+    const falhas = lista.reduce((n, c) => n + soma(c, GRUPOS[2].estados), 0);
+    return { enviados: lista.length, alcance: lista.reduce((n, c) => n + (c.recipients || 0), 0), taxa: total ? Math.round((entregues / total) * 100) : null, fila, falhas };
+  }, [historico]);
+  const passo = (n: number, titulo: string, ok: boolean) => <h3 className={`em-step${ok ? ' ok' : ''}`}><span>{ok ? '✓' : n}</span>{titulo}</h3>;
+  const qtd = contagens[publico];
 
   return (
     <main className="dg5 us5" data-dashboard="comunicados">
       <div className="wrap">
-        <header className="hdr solo">
+        <header className="hdr">
           <div className="hdr-top">
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
               <span className="eyebrow">SUPERADMIN · COMUNICAÇÃO INSTITUCIONAL</span>
               <h1>E-mail Global</h1>
-              <p>Envie um comunicado institucional por e-mail para toda a rede ou para um perfil. Cada pessoa recebe uma única mensagem.</p>
+              <p>{aba === 'novo' ? 'Comunicado por e-mail para toda a rede ou para um perfil. Cada pessoa recebe uma única mensagem.' : 'Comunicados enviados e a situação da entrega de cada um, por destinatário.'}</p>
             </div>
             <div className="hdr-actions">
               <span className="status" role="status"><span className="sq" />{atualizadoEm ? `Fila institucional · ${atualizadoEm.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : 'Fila institucional'}</span>
               <button type="button" className="hbtn" onClick={() => void carregar()}>Atualizar</button>
             </div>
           </div>
+          <nav className="tabs" role="tablist" aria-label="Seções do e-mail global">
+            <button type="button" role="tab" id="em-tab-novo" aria-selected={aba === 'novo'} aria-controls="em-view" className="tab" onClick={() => setAba('novo')}>Novo comunicado</button>
+            <button type="button" role="tab" id="em-tab-historico" aria-selected={aba === 'historico'} aria-controls="em-view" className="tab" onClick={() => setAba('historico')}>Histórico{historico && <span className="badge">{historico.length}</span>}</button>
+          </nav>
         </header>
 
         {erro && <div className="notice err" role="alert">{erro}</div>}
 
-        <div className="em-g">
-          <section className="card" aria-labelledby="em-novo">
-            <div><h2 id="em-novo">Novo comunicado</h2><p className="sub">Texto simples: o servidor monta o e-mail no modelo ADTIS e não aceita HTML nem anexos.</p></div>
-            <div>
-              <h3 className="us-h3">Público</h3>
-              <div className="em-aud" role="group" aria-label="Público do comunicado">
-                {PUBLICOS.map((p) => (
-                  <button key={p.id} type="button" aria-pressed={publico === p.id} data-publico={p.id} onClick={() => setPublico(p.id)}>
-                    <b>{p.nome}</b><small>{p.desc}</small>
-                    <span className="em-cnt">{contagens[p.id] === undefined ? '…' : `${contagens[p.id]} ${contagens[p.id] === 1 ? 'destinatário' : 'destinatários'}`}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-            <label className="f" htmlFor="em-assunto">Assunto
-              <input id="em-assunto" className="in" maxLength={MAX_ASSUNTO + 20} value={assunto} placeholder="Ex.: Novo ciclo de avaliação DISEC" onChange={(e) => setAssunto(e.target.value.replace(/[\r\n]/g, ' '))} />
-              <span className="em-cc"><span>Aparece como “{a || 'Assunto'} · ADTIS”.</span><span>{a.length}/{MAX_ASSUNTO}</span></span>
-            </label>
-            <label className="f" htmlFor="em-texto">Mensagem
-              <textarea id="em-texto" className="in" rows={10} value={texto} placeholder={'Olá,\n\nEscreva o comunicado. Deixe uma linha em branco entre parágrafos.'} onChange={(e) => setTexto(e.target.value)} />
-              <span className="em-cc"><span>Linhas em branco separam parágrafos.</span><span>{t.length}/{MAX_TEXTO}</span></span>
-            </label>
-            {problemas.length > 0 && (a || t) && <div className="notice warn">{problemas[0]}</div>}
-            <div className="between">
-              <span className="sub">Quem desligou o e-mail da categoria Administração nas preferências não recebe.</span>
-              <button type="button" className="btn pri" data-enviar-comunicado disabled={problemas.length > 0} onClick={() => setConfirmar(true)}>Revisar e enviar</button>
-            </div>
-          </section>
-
-          <section className="card" aria-labelledby="em-prev">
-            <div><h2 id="em-prev">Prévia do e-mail</h2><p className="sub">Como a pessoa verá a mensagem na caixa de entrada.</p></div>
-            <div className="em-prev">
-              <div className="em-mail" data-previa>
-                <p className="b">ADTIS</p>
-                <h4>{a || 'Assunto do comunicado'}</h4>
-                {(paragrafos.length ? paragrafos : ['O texto do comunicado aparece aqui.']).map((p, i) => <p key={i}>{p}</p>)}
-                <span className="cta">Acessar a plataforma</span>
-                <p className="ft" style={{ marginTop: 12 }}>Comunicado enviado pela administração da rede ADTIS. Para deixar de receber comunicados, desligue o e-mail da categoria Administração nas preferências.</p>
-              </div>
-            </div>
-          </section>
+        <div className="us-fk">
+          <div className="us-fk-i"><span className="us-ki"><Icone nome="enviar" /></span><div><b>{resumo.enviados}</b><span>comunicados enviados</span></div></div>
+          <div className="us-fk-i"><span className="us-ki"><Icone nome="alcance" /></span><div><b>{resumo.alcance}</b><span>destinatários alcançados</span></div></div>
+          <div className="us-fk-i"><span className="us-ki"><Icone nome="ativa" /></span><div><b>{resumo.taxa === null ? '—' : `${resumo.taxa}%`}</b><span>taxa de entrega</span></div></div>
+          <div className="us-fk-i"><span className={`us-ki${resumo.falhas ? ' r' : ''}`}><Icone nome="fila" /></span><div><b>{resumo.fila}</b><span>na fila{resumo.falhas ? ` · ${resumo.falhas} não entregues` : ''}</span></div></div>
         </div>
 
-        <section className="card" aria-labelledby="em-hist">
-          <div className="between">
-            <div><h2 id="em-hist">Comunicados enviados</h2><p className="sub">Últimos 50 comunicados, com a situação da entrega por destinatário.</p></div>
-          </div>
-          {historico === null ? <div className="empty">Consultando comunicados…</div> : !historico.length ? <div className="empty">Nenhum comunicado enviado ainda.</div> : (
-            <ul className="em-hist">
-              {historico.map((c) => {
-                const total = Math.max(1, Object.values(c.states || {}).reduce((s, n) => s + n, 0));
-                const soma = (es: string[]) => es.reduce((s, e) => s + (c.states?.[e] || 0), 0);
-                return (
-                  <li key={c.id} data-comunicado={c.id}>
-                    <div className="between"><b>{c.subject}</b><span className="chip">{nomePublico(c.audience)}</span></div>
-                    <span className="sub" style={{ margin: 0 }}>{dataHora(c.created_at)} · por {c.created_by} · {c.recipients} {c.recipients === 1 ? 'destinatário' : 'destinatários'}</span>
-                    <div className="em-bar" aria-hidden="true">{GRUPOS.map((g) => <i key={g.rotulo} style={{ width: `${(soma(g.estados) / total) * 100}%`, background: g.cor }} />)}</div>
-                    <div className="row">{GRUPOS.map((g) => <span key={g.rotulo} className="chip"><span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 2, background: g.cor, marginRight: 6 }} />{g.rotulo}: {soma(g.estados)}</span>)}</div>
-                  </li>
-                );
-              })}
-            </ul>
+        <div id="em-view" role="tabpanel" aria-labelledby={`em-tab-${aba}`}>
+          {aba === 'novo' ? (
+            <div className="em-g">
+              <section className="card em-comp" aria-labelledby="em-novo">
+                <div><h2 id="em-novo">Novo comunicado</h2><p className="sub">Texto simples: o servidor monta o e-mail no modelo ADTIS e não aceita HTML nem anexos.</p></div>
+                <div className="em-blk">
+                  {passo(1, 'Escolha o público', qtd !== undefined && qtd > 0)}
+                  <div className="em-aud" role="group" aria-label="Público do comunicado">
+                    {PUBLICOS.map((p) => (
+                      <button key={p.id} type="button" aria-pressed={publico === p.id} data-publico={p.id} onClick={() => setPublico(p.id)}>
+                        <span className="em-aud-h"><span className="em-aud-ic"><Icone nome={p.icone} tamanho={17} /></span><b>{p.nome}</b></span>
+                        <small>{p.desc}</small>
+                        <span className="em-cnt">{contagens[p.id] === undefined ? '…' : `${contagens[p.id]} ${contagens[p.id] === 1 ? 'destinatário' : 'destinatários'}`}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="em-blk">
+                  {passo(2, 'Escreva a mensagem', a.length >= 4 && t.length >= 10 && a.length <= MAX_ASSUNTO && t.length <= MAX_TEXTO)}
+                  <label className="f" htmlFor="em-assunto">Assunto
+                    <input id="em-assunto" className="in" maxLength={MAX_ASSUNTO + 20} value={assunto} placeholder="Ex.: Novo ciclo de avaliação DISEC" onChange={(e) => setAssunto(e.target.value.replace(/[\r\n]/g, ' '))} />
+                    <span className="em-cc"><span>Aparece como “{a || 'Assunto'} · ADTIS”.</span><span className={a.length > MAX_ASSUNTO ? 'over' : ''}>{a.length}/{MAX_ASSUNTO}</span></span>
+                  </label>
+                  <label className="f" htmlFor="em-texto">Mensagem
+                    <textarea id="em-texto" className="in" rows={11} value={texto} placeholder={'Olá,\n\nEscreva o comunicado. Deixe uma linha em branco entre parágrafos.'} onChange={(e) => setTexto(e.target.value)} />
+                    <span className="em-cc"><span>Linhas em branco separam parágrafos.</span><span className={t.length > MAX_TEXTO ? 'over' : ''}>{t.length}/{MAX_TEXTO}</span></span>
+                  </label>
+                </div>
+                {problemas.length > 0 && (a || t) && <div className="notice warn">{problemas[0]}</div>}
+                <div className="em-send">
+                  {passo(3, 'Revise e envie', false)}
+                  <div className="between" style={{ alignItems: 'center' }}>
+                    <span className="sub" style={{ margin: 0 }}>Quem desligou o e-mail da categoria Administração não recebe. O envio pede sua senha.</span>
+                    <button type="button" className="btn pri em-go" data-enviar-comunicado disabled={problemas.length > 0} onClick={() => setConfirmar(true)}><Icone nome="enviar" tamanho={16} />Revisar e enviar</button>
+                  </div>
+                </div>
+              </section>
+
+              <section className="card em-pv" aria-labelledby="em-prev">
+                <div><h2 id="em-prev">Prévia do e-mail</h2><p className="sub">Como a pessoa verá a mensagem na caixa de entrada.</p></div>
+                <div className="em-client">
+                  <div className="em-bar3" aria-hidden="true"><i /><i /><i /></div>
+                  <dl className="em-meta">
+                    <div><dt>De</dt><dd>ADTIS · Comunicado institucional</dd></div>
+                    <div><dt>Para</dt><dd>{nomePublico(publico)} · {qtd === undefined ? '…' : `${qtd} ${qtd === 1 ? 'destinatário' : 'destinatários'}`}</dd></div>
+                    <div><dt>Assunto</dt><dd><b>{a || 'Assunto do comunicado'} · ADTIS</b></dd></div>
+                  </dl>
+                  <div className="em-prev">
+                    <div className="em-mail" data-previa>
+                      <p className="b">ADTIS</p>
+                      <h4>{a || 'Assunto do comunicado'}</h4>
+                      {(paragrafos.length ? paragrafos : ['O texto do comunicado aparece aqui.']).map((p, i) => <p key={i}>{p}</p>)}
+                      <span className="cta">Acessar a plataforma</span>
+                      <p className="ft" style={{ marginTop: 12 }}>Comunicado enviado pela administração da rede ADTIS. Para deixar de receber comunicados, desligue o e-mail da categoria Administração nas preferências.</p>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          ) : (
+            <section className="card" aria-labelledby="em-hist">
+              <div className="between">
+                <div><h2 id="em-hist">Comunicados enviados</h2><p className="sub">Últimos 50 comunicados, com a situação da entrega por destinatário.</p></div>
+                <div className="row us-legenda">{GRUPOS.map((g) => <span key={g.rotulo}><i className="em-dot" style={{ background: g.cor }} />{g.rotulo}</span>)}</div>
+              </div>
+              {historico === null ? <div className="empty">Consultando comunicados…</div> : !historico.length ? (
+                <div className="empty"><Icone nome="email" tamanho={28} /><b>Nenhum comunicado enviado ainda.</b><button type="button" className="btn sm" onClick={() => setAba('novo')}>Escrever o primeiro</button></div>
+              ) : (
+                <div className="tbl-wrap">
+                  <table className="tbl em-tb">
+                    <thead><tr><th>ENVIADO EM</th><th>COMUNICADO</th><th>PÚBLICO</th><th className="c">DESTINATÁRIOS</th><th>ENTREGA</th></tr></thead>
+                    <tbody>
+                      {historico.map((c) => {
+                        const total = Math.max(1, Object.values(c.states || {}).reduce((x, n) => x + n, 0));
+                        const ok = soma(c, GRUPOS[0].estados);
+                        return (
+                          <tr key={c.id} data-comunicado={c.id}>
+                            <td className="us-dim" style={{ whiteSpace: 'nowrap' }}>{dataHora(c.created_at)}</td>
+                            <td><b className="em-subj">{c.subject}</b><small className="em-by">por {c.created_by} · {c.body.length > 90 ? c.body.slice(0, 90) + '…' : c.body}</small></td>
+                            <td><span className="chip">{nomePublico(c.audience)}</span></td>
+                            <td className="c"><b>{c.recipients}</b></td>
+                            <td style={{ minWidth: 220 }}>
+                              <div className="em-bar" aria-hidden="true">{GRUPOS.map((g) => <i key={g.rotulo} style={{ width: `${(soma(c, g.estados) / total) * 100}%`, background: g.cor }} />)}</div>
+                              <small className="em-by">{Math.round((ok / total) * 100)}% entregues{GRUPOS.slice(1).map((g) => soma(c, g.estados) ? ` · ${soma(c, g.estados)} ${g.rotulo.toLowerCase()}` : '').join('')}</small>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
           )}
-        </section>
+        </div>
       </div>
 
       {confirmar && (
         <ConfirmarEnvio
           publico={publico} assunto={a} texto={t} destinatarios={contagens[publico] ?? 0}
           fechar={() => setConfirmar(false)}
-          enviado={(n) => { setConfirmar(false); setAssunto(''); setTexto(''); avisar(`Comunicado enfileirado para ${n} ${n === 1 ? 'destinatário' : 'destinatários'}.`); void carregar(); }}
+          enviado={(n) => { setConfirmar(false); setAssunto(''); setTexto(''); setAba('historico'); avisar(`Comunicado enfileirado para ${n} ${n === 1 ? 'destinatário' : 'destinatários'}.`); void carregar(); }}
         />
       )}
       <div className="toasts" aria-live="polite">
