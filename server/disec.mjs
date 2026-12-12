@@ -14,6 +14,7 @@ import { publishedCompanyRanking } from "../shared/ranking.mjs";
 import { filterRanking } from "../shared/ranking-filters.mjs";
 import { bloqueioSugestoes, sugestaoValida } from "../shared/disec-suggestion.mjs";
 import { alertasCoerencia, mensagemBloqueio } from "../shared/disec-coherence.mjs";
+import { explicarResultado } from "../shared/disec-explanation.mjs";
 
 import {
   defaultMethod,
@@ -129,6 +130,43 @@ async function history(c, id) {
   };
 }
 
+/**
+ * Explicação de uma avaliação (a indicada em ?evaluation= ou a mais recente da análise). Só lê o que a
+ * avaliação gravou e não devolve dados de usuários. A vertical sugerida na captação só entra para quem
+ * pode ler a captação (mesma regra do diagnóstico de origem).
+ */
+async function explanation(c, id, evaluationId) {
+  const a = await getAnalysis(c, id);
+  insist(!evaluationId || /^[0-9a-f-]{36}$/i.test(evaluationId), 422, "INVALID_EVALUATION", "Avaliação inválida.");
+  const row = (
+    await c.query(
+      `SELECT e.id, e.payload, e.result, e.completed_at, e.method_version, m.config AS method
+         FROM disec_evaluation e JOIN disec_method m ON m.version = e.method_version
+        WHERE e.analysis_id = $1 AND ($2::uuid IS NULL OR e.id = $2::uuid)
+        ORDER BY e.created_at DESC, e.id DESC LIMIT 1`,
+      [id, evaluationId || null],
+    )
+  ).rows[0];
+  insist(row, 404, "EVALUATION_NOT_FOUND", "Nenhuma avaliação DISEC nesta análise.");
+  const vertical = (
+    await c.query(
+      `SELECT CASE WHEN identity.context()='INTERNAL' AND identity.can('captacao.read')
+                   THEN profile->'childOrigin'->'pontuacao'->'vertical' END AS vertical,
+              profile->'childOrigin'->>'capturadoEm' AS captured_at
+         FROM startup_legal_identity WHERE startup_id = $1`,
+      [a.startup_id],
+    )
+  ).rows[0];
+  const v = vertical?.vertical;
+  return {
+    analysisId: id,
+    evaluationId: row.id,
+    ...explicarResultado(row, {
+      verticalCaptacao: v?.codigo ? { codigo: v.codigo, regra: v.regra, versao: v.versao, data: vertical.captured_at } : null,
+    }),
+  };
+}
+
 // Controlador principal das rotas DISEC.
 export async function handleDisec({
   path,
@@ -152,6 +190,11 @@ export async function handleDisec({
     /^\/api\/disec\/analyses\/([0-9a-f-]{36})$/i,
   );
 
+  // "Por que este resultado?" (LGPD art. 20): explicação das sugestões automáticas de uma avaliação.
+  const explanationMatch = path.match(
+    /^\/api\/disec\/analyses\/([0-9a-f-]{36})\/explicacao$/i,
+  );
+
   // Nova rota: aprovação administrativa DISEC.
   const approvalMatch = path.match(
     /^\/api\/disec\/evaluations\/([0-9a-f-]{36})\/approve$/i,
@@ -164,6 +207,7 @@ export async function handleDisec({
     path === "/api/disec/simulate-portfolio" ||
     path === "/api/disec/approach" ||
     match ||
+    explanationMatch ||
     approvalMatch;
 
   insist(
@@ -190,6 +234,10 @@ export async function handleDisec({
       // Retorna histórico da análise solicitada.
       if (match) {
         return history(c, match[1]);
+      }
+
+      if (explanationMatch) {
+        return explanation(c, explanationMatch[1], new URL(req.url, "http://local").searchParams.get("evaluation"));
       }
 
       // Ordem de abordagem DISEC.

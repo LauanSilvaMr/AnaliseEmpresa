@@ -19,6 +19,7 @@ import { AnRow, Grp, Modal, cor } from './Comum';
 import { EnquadramentoVertical, ListaCriterios, notasIniciais, type Enquadramento } from './CriteriosDisec';
 import { ComoAvaliamos, Dica, FasesN1, GuiaTriagem, IndiceCriterios, MapaCriterios, type FaseN1 } from './GuiaN1';
 import { ResultadoN1 } from './ResultadoN1';
+import { PorQueResultado } from './PorQueResultado';
 
 export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
   const { ocupado } = useCentral();
@@ -258,6 +259,7 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
               </div>
             )}
             {fase === 4 && <ResultadoN1 metodo={metodo} criterios={mesa} notas={notas} enq={enq} pre={pre ?? undefined} erro={previa?.erro} ir={irFase} />}
+            {fase === 4 && base && <PorQueResultado analysisId={l.id} />}
           </>
         )}
       </div>

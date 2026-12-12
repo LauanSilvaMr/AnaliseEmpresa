@@ -190,6 +190,32 @@ try {
   assert.equal((await b1({ value: 5 }, 422)).code, 'PENDING_CRITERIA', 'nota da régua passa');
   assert.equal((await b1({ value: 2, justification: 'Encaixe só complementar visto na entrevista.' }, 422)).code, 'PENDING_CRITERIA', 'com justificativa passa');
   pass('COERENCIA_BLOQUEIA_NO_SERVIDOR');
+  // 5.3: "Por que este resultado?" com sugestão confirmada (A1), alterada (A2 com justificativa) e pendentes.
+  const alterada = gravadas[1];
+  const scoresRascunho = ev.payload.scores.map((x) => (x.id === alterada.id
+    ? { ...x, value: alterada.suggested.value === 1 ? 2 : alterada.suggested.value - 1, filledBy: 'analyst', justification: 'Revisto no site: produto ainda em validação.' }
+    : x));
+  await ctx.request('/disec/analyses/' + aid, { cookie, method: 'POST', expected: 200, body: { action: 'save', id: ev.id, revision: ev.revision, payload: { ...ev.payload, scores: scoresRascunho } } });
+  const exp = (await ctx.request(`/disec/analyses/${aid}/explicacao`, { cookie, expected: 200 })).json;
+  assert.equal(exp.evaluationId, ev.id);
+  assert.equal(exp.metodo.versao, ev.method_version, 'versão do método da avaliação');
+  const porCodigo = Object.fromEntries(exp.sugestoes.filter((x) => x.tipo === 'NOTA').map((x) => [x.codigo, x]));
+  assert.equal(porCodigo.A1.situacao, 'confirmada');
+  assert.equal(porCodigo.A1.origem.regra, 'formulario-diagnostico');
+  assert.equal(porCodigo.A1.origem.versao, '2026.12.1');
+  assert.match(porCodigo.A1.origem.fonte, /Formulário/);
+  const a2 = exp.sugestoes.find((x) => x.tipo === 'NOTA' && x.situacao === 'alterada');
+  assert.ok(a2 && a2.justificativaPropria && a2.final !== a2.sugerida, 'nota alterada com justificativa');
+  assert.equal(exp.sugestoes.filter((x) => x.situacao === 'pendente').length, 3, 'três sugestões ainda sem confirmação');
+  const vert = exp.sugestoes.find((x) => x.tipo === 'VERTICAL');
+  assert.equal(vert.sugerida, 'V2');
+  assert.equal(vert.final, 'V4', 'analista trocou a vertical na tela');
+  assert.equal(vert.situacao, 'alterada');
+  assert.equal(exp.resumo.alteradas >= 2, true);
+  const texto = JSON.stringify(exp);
+  for (const proibido of ['origem@example.invalid', 'Responsável sintético', admin.user?.id ?? 'lsnADMIN']) assert.equal(texto.includes(proibido), false, proibido);
+  assert.equal((await ctx.request(`/disec/analyses/${aid}/explicacao?evaluation=nao-e-uuid`, { cookie, expected: 422 })).json.code, 'INVALID_EVALUATION');
+  pass('EXPLICACAO_DECISOES_AUTOMATICAS');
 } finally {
   await browser?.close();
   await ctx.close?.();

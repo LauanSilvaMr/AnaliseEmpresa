@@ -76,7 +76,7 @@ export function buildChildOrigin({ detail, opportunity, scored, verticals, eligi
     pontuacao: scored ? {
       leadScore: scored.lead_score, fatores: scored.score_breakdown, prioridade: scored.priority,
       trilha: trackLabel(scored.projected_track), trilhaCodigo: scored.projected_track,
-      vertical: vertical ? { codigo: vertical.code, nome: vertical.name, nivel: vertical.tier } : null,
+      vertical: vertical ? { codigo: vertical.code, nome: vertical.name, nivel: vertical.tier, ...(scored.vertical_rule_version ? { regra: 'vertical-sugerida-captacao', versao: str(scored.vertical_rule_version, 40) } : {}) } : null,
       proximoPasso: str(scored.recommended_next_step, 400),
     } : null,
     elegibilidade: eligibility,
