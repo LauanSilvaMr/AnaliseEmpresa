@@ -54,6 +54,9 @@ test("plano de ação: mesma conta e ordem do resultado do formulário", () => {
 test("trilha provável usa só a Maturidade e devolve as duas trilhas possíveis", () => {
   assert.deepEqual(trilhaProvavel(50), ["Desenvolver", "Nutrir"]);
   assert.deepEqual(trilhaProvavel(60), ["Converter", "Conectar"]);
+  // Percentual vindo como texto da origem do diagnóstico.
+  assert.deepEqual(trilhaProvavel("55"), ["Desenvolver", "Nutrir"]);
+  assert.equal(trilhaProvavel(""), null);
   assert.equal(trilhaProvavel(null), null);
 });
 

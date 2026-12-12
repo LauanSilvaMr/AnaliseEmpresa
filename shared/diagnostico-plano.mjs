@@ -105,8 +105,10 @@ export function planoDeAcao(respostas) {
  * a resposta é sempre um par: "Converter ou Conectar" (Maturidade ≥ 60) ou "Desenvolver ou Nutrir".
  */
 export function trilhaProvavel(percentual, corte = 60) {
-  if (typeof percentual !== "number" || !Number.isFinite(percentual)) return null;
-  return percentual >= corte ? ["Converter", "Conectar"] : ["Desenvolver", "Nutrir"];
+  // O resultado pode chegar como texto ("55") conforme a origem do diagnóstico.
+  const pct = typeof percentual === "string" && percentual.trim() !== "" ? Number(percentual) : percentual;
+  if (typeof pct !== "number" || !Number.isFinite(pct)) return null;
+  return pct >= corte ? ["Converter", "Conectar"] : ["Desenvolver", "Nutrir"];
 }
 
 /** Critérios de Maturidade da N1 que o formulário ajuda a sugerir. */

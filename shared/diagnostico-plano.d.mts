@@ -15,7 +15,7 @@ export interface PlanoDeAcao {
   dimensoes: Array<{ nome: string; percentual: number; prioridade: PrioridadeArea; praticasFeitas: number; praticasTotal: number }>;
 }
 export declare function planoDeAcao(respostas: readonly RespostaDiagnostico[] | null | undefined): PlanoDeAcao;
-export declare function trilhaProvavel(percentual: number | null | undefined, corte?: number): ['Converter', 'Conectar'] | ['Desenvolver', 'Nutrir'] | null;
+export declare function trilhaProvavel(percentual: number | string | null | undefined, corte?: number): ['Converter', 'Conectar'] | ['Desenvolver', 'Nutrir'] | null;
 export declare const CRITERIOS_SUGERIDOS: readonly string[];
 export declare function sugestaoN1(
   respostas: readonly RespostaDiagnostico[] | null | undefined,
