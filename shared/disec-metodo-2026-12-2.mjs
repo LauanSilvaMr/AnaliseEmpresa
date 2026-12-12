@@ -6,14 +6,15 @@
  * Regras: pesos, escala 1–5, corte 60 e a regra de evidência acima de 3 não mudam. Avaliações concluídas
  *   continuam com a versão delas; versões anteriores não têm os campos novos e calculam como antes.
  * Itens: 2.1 minCoverage (cobertura mínima por pilar); 2.2 régua do B1 sem buracos (regras confirmadas pelo
- *   responsável em 2026-12-12).
+ *   responsável em 2026-12-12); 2.3 reviewBand [55, 65] (segundo analista na zona do corte).
  */
 export const METODO_VERSAO = "2026.12.2";
 export const NOME_METODO_2026_12_2 = "DISEC — metodologia Meta 4 · versão 2026.12.2";
 export const MIN_COVERAGE_PADRAO = 0.7;
+export const REVIEW_BAND_PADRAO = Object.freeze([55, 65]);
 
 export const MOTIVO_2026_12_2 =
-  "Versão 2026.12.2: cobertura mínima de 70% do peso por pilar para gerar trilha; régua do B1 sem buracos (V1 direto 5, V1 complementar 4, V2 e V6 complementar 4). Pesos, escala 1 a 5, corte 60 e evidência acima de 3 não mudam.";
+  "Versão 2026.12.2: cobertura mínima de 70% do peso por pilar para gerar trilha; régua do B1 sem buracos (V1 direto 5, V1 complementar 4, V2 e V6 complementar 4); zona de revisão 55 a 65 com segundo analista. Pesos, escala 1 a 5, corte 60 e evidência acima de 3 não mudam.";
 
 /** 2.2 · Regras que fecham os buracos da régua do B1 (confirmadas pelo responsável em 2026-12-12). */
 export const B1_REGRAS_NOVAS = Object.freeze([
@@ -37,6 +38,7 @@ export function temVersao2026122(config) {
   return (
     config?.release === METODO_VERSAO &&
     config?.minCoverage !== undefined &&
+    Array.isArray(config?.reviewBand) &&
     B1_REGRAS_NOVAS.every((n) => (config.b1Ruler || []).some((r) => r.label === n.label && r.score === n.score))
   );
 }
@@ -47,6 +49,7 @@ export function metodoVersao2026122(base) {
   config.name = NOME_METODO_2026_12_2;
   config.release = METODO_VERSAO;
   config.minCoverage = MIN_COVERAGE_PADRAO;
+  config.reviewBand = [...REVIEW_BAND_PADRAO];
   const existentes = new Set((config.b1Ruler || []).map((r) => r.label));
   config.b1Ruler = [...(config.b1Ruler || []), ...B1_REGRAS_NOVAS.filter((r) => !existentes.has(r.label)).map((r) => structuredClone(r))];
   const b1 = config.criteria.find((c) => c.id === "vertical");

@@ -123,3 +123,32 @@ test("2.2 · régua do B1: toda combinação vertical × encaixe tem regra (exce
   assert.equal(b1FromVertical("V1", "direct", defaultMethod), null);
   assert.match(nova.criteria.find((c) => c.id === "vertical").anchors[5], /V1, V2 ou V6/);
 });
+
+test("2.3 · zona de revisão 55–65: nota 58 exige segunda revisão, nota 70 não", async () => {
+  const { reviewBandHits } = await import("../shared/disec-method.mjs");
+  assert.deepEqual(nova.reviewBand, [55, 65]);
+  assert.deepEqual(reviewBandHits({ maturity: 58, alignment: 70 }, nova), ["maturity"]);
+  assert.deepEqual(reviewBandHits({ maturity: 70, alignment: 70 }, nova), []);
+  assert.deepEqual(reviewBandHits({ maturity: 55, alignment: 65 }, nova), ["maturity", "alignment"], "limites incluídos");
+  assert.deepEqual(reviewBandHits({ maturity: 58 }, defaultMethod), [], "versão anterior não tem zona");
+  assert.throws(() => validateMethod({ ...nova, reviewBand: [65, 55] }), /reviewBand/);
+  // Na avaliação concluída: todos 3,25 dá 56,25 (zona); todos 4 dá 75 (fora).
+  const dentro = calculateAssessment(payload({ ...all(3), ...codes({ A1: 4, B1: 4 }) }), nova);
+  assert.equal(dentro.complete, true);
+  assert.ok(dentro.reviewBandPillars.length > 0, JSON.stringify(dentro.notes));
+  assert.deepEqual(calculateAssessment(payload(all(4)), nova).reviewBandPillars, []);
+  assert.deepEqual(calculateAssessment(payload(all(3)), nova).reviewBandPillars, [], "50 fica abaixo da zona");
+});
+
+test("2.3 · confirmação (etapa 7) recusa publicar nota da zona sem segundo analista", async () => {
+  const { applyFlowAction } = await import("../server/analysis-flow-api.mjs");
+  const people = [{ id: "adm", role: "ADMIN" }, { id: "a1", role: "ANALISTA" }, { id: "a2", role: "ANALISTA" }];
+  const aval = (pilares) => ({ id: "e1", evaluator: "a1", completed_at: "2026-12-09", approved_at: "2026-12-09", published: true, result: { reviewBandPillars: pilares } });
+  const estado = (validadores) => ({ stage: 7, analysts: ["adm"], stageLog: {}, data: validadores ? { validacao: { concluidaEm: "2026-12-09", analistas: validadores } } : {} });
+  const ctx = (ev) => ({ people, analysis: { state: "EM_AUDITORIA" }, evaluation: ev, actorId: "adm", now: Date.parse("2026-12-10T12:00:00Z") });
+  const corpo = { action: "confirmar", revision: 1, ciente: true };
+  assert.throws(() => applyFlowAction(estado(null), ctx(aval(["maturity"])), corpo), (e) => e.code === "SECOND_REVIEW_REQUIRED");
+  assert.throws(() => applyFlowAction(estado(["a1"]), ctx(aval(["maturity"])), corpo), (e) => e.code === "SECOND_REVIEW_REQUIRED", "o próprio avaliador não conta");
+  assert.equal(applyFlowAction(estado(["a2"]), ctx(aval(["maturity"])), corpo).stage, 8);
+  assert.equal(applyFlowAction(estado(null), ctx(aval([])), corpo).stage, 8, "fora da zona não exige");
+});

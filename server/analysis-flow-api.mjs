@@ -178,7 +178,7 @@ async function syncEvaluator(c, a, analysts, people, requestId) {
 async function latestEvaluation(c, analysisId) {
   return (
     await c.query(
-      `SELECT e.id,e.result,e.payload,e.completed_at,ap.approved_at,
+      `SELECT e.id,e.evaluator,e.result,e.payload,e.completed_at,ap.approved_at,
         (SELECT m.config FROM adtis.disec_method m WHERE m.version=e.method_version) AS method,
         EXISTS(SELECT 1 FROM workflow.result_release r WHERE r.evaluation_id=e.id) AS published
        FROM adtis.disec_evaluation e LEFT JOIN adtis.disec_approval ap ON ap.evaluation_id=e.id
@@ -345,6 +345,11 @@ export function applyFlowAction(current, ctx, body) {
       insist(f.analysts.every(ehAdmin), 422, "ADMIN_REQUIRED", "A confirmação é feita somente por admin ou superadmin.");
       insist(body.ciente === true, 422, "AWARENESS_REQUIRED", "Confirme que revisou o painel antes de aprovar.");
       insist(ctx.evaluation?.approved_at && ctx.evaluation.published, 409, "PUBLICATION_REQUIRED", "Aprove e publique a avaliação DISEC antes de concluir a confirmação.");
+      // 2.3 · Zona de revisão no corte: a trilha só é publicada depois de um segundo analista confirmar.
+      if ((ctx.evaluation.result?.reviewBandPillars || []).length) {
+        const validadores = f.data.validacao?.concluidaEm ? f.data.validacao.analistas || [] : [];
+        insist(validadores.some((id) => id !== ctx.evaluation.evaluator), 409, "SECOND_REVIEW_REQUIRED", "Nota na zona de revisão do corte: a trilha só é publicada depois de um segundo analista validar.");
+      }
       f.data.confirmacao = { ok: true, por: [...f.analysts], em: agora.toISOString(), autor: ctx.actorId };
       avancar(8);
       break;

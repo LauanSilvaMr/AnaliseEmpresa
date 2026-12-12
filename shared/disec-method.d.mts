@@ -38,6 +38,8 @@ export interface MetodoDisec {
   routes?: Record<string, string>;
   /** Fração do peso do pilar que precisa estar respondida (versão 2026.12.2). */
   minCoverage?: number;
+  /** Zona de revisão no corte: [mínimo, máximo] (versão 2026.12.2). */
+  reviewBand?: [number, number];
 }
 export interface NotaCriterio {
   id: string;
@@ -87,6 +89,8 @@ export interface ResultadoDisec {
   pending: string[];
   missingContext: string[];
   incompletePillars?: Pilar[];
+  /** Pilares na zona de revisão: a trilha só é publicada depois de um segundo analista confirmar. */
+  reviewBandPillars?: Pilar[];
   notes: Record<Pilar, number | null>;
   preliminary?: Preliminar;
   final: number | null;
@@ -107,6 +111,7 @@ export function phaseCriteria(m: MetodoDisec, phase: Fase): CriterioDisec[];
 export function pillarNotes(scores: readonly NotaCriterio[], m: MetodoDisec, onlyIds?: string[] | null): Record<Pilar, number | null>;
 export function pillarCoverage(scores: readonly NotaCriterio[], m: MetodoDisec, scopeIds?: string[] | null, answeredIds?: string[] | null): Record<Pilar, { ratio: number; missing: string[] } | null>;
 export function incompletePillars(scores: readonly NotaCriterio[], m: MetodoDisec, scopeIds?: string[] | null, answeredIds?: string[] | null): Array<{ pillar: Pilar; ratio: number; missing: string[]; text: string }>;
+export function reviewBandHits(notes: Partial<Record<Pilar, number | null>>, m: MetodoDisec): Pilar[];
 export function b1FromVertical(primaryVertical: string, verticalFit: string, method?: MetodoDisec): { score: number; label: string } | null;
 export function classify(maturity: number, alignment: number, thresholds?: { maturity: number; alignment: number }): string;
 export function calculatePreliminary(input: PayloadDisec, method: MetodoDisec): ResultadoPreliminar;

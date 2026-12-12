@@ -336,6 +336,11 @@ export function validateMethod(input) {
     "Cobertura mínima por pilar (minCoverage) deve ser uma fração entre 0,01 e 1.",
   );
   requireThat(
+    m.reviewBand === undefined ||
+      (Array.isArray(m.reviewBand) && m.reviewBand.length === 2 && m.reviewBand.every((v) => bounded(v, 0, 100)) && m.reviewBand[0] < m.reviewBand[1]),
+    "Zona de revisão (reviewBand) deve ser [mínimo, máximo] entre 0 e 100.",
+  );
+  requireThat(
     Number.isInteger(m.decimals) && m.decimals >= 0 && m.decimals <= 4,
     "Use de 0 a 4 casas decimais.",
   );
@@ -537,6 +542,17 @@ export function incompletePillars(scores, m, scopeIds = null, answeredIds = null
     });
 }
 
+/**
+ * Zona de revisão no corte (item 2.3, versão 2026.12.2): pilares de trilha (Maturidade, Alinhamento) cuja nota
+ * cai dentro de `reviewBand` (limites incluídos). Nesses casos a trilha só é publicada depois de um segundo
+ * analista confirmar. Sem `reviewBand` (versões anteriores) devolve lista vazia.
+ */
+export function reviewBandHits(notes, m) {
+  if (!m.reviewBand) return [];
+  const [min, max] = m.reviewBand;
+  return ["maturity", "alignment"].filter((p) => typeof notes?.[p] === "number" && notes[p] >= min && notes[p] <= max);
+}
+
 // Valida as respostas (escala, evidência acima do limite, quem preencheu) e o contexto da avaliação.
 function readInput(input, m) {
   requireThat(
@@ -705,6 +721,7 @@ export function calculateAssessment(input, method) {
     requiredPending,
     missingContext,
     incompletePillars: incomplete.map((i) => i.pillar),
+    reviewBandPillars: complete ? reviewBandHits(notes, m) : [],
     notes,
     preliminary: {
       preliminary: true,
