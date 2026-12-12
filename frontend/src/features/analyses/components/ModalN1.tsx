@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { calculatePreliminary, isMeta4, phaseCriteria, type MetodoDisec, type NotaCriterio, type PayloadDisec } from '../../../../../shared/disec-method.mjs';
 import { lerAnalise, lerDisec, type AvaliacaoDisec, type RespostaFormulario } from '../api';
 import { sugestaoN1 } from '../../../../../shared/diagnostico-plano.mjs';
+import { SUGESTAO_FORMULARIO, bloqueioSugestoes, registroSugestao } from '../../../../../shared/disec-suggestion.mjs';
 import { CORTE, FORMULARIO_POR_CRITERIO } from '../config';
 import { respostaCompleta } from '../lib';
 import { fecharModal, salvarN1, useCentral } from '../store';
@@ -99,7 +100,8 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
     if (!sugeridas.length && !vertical) return setSugestao('nenhuma');
     setNotas((ns) => ns.map((s) => {
       const g = sugeridas.find((x) => x.id === s.id);
-      return g && s.value === null ? { ...s, value: g.value, filledBy: 'startup', justification: g.justification } : s;
+      // Sugestão do formulário: fica como 'startup' + suggested até o analista confirmar ou trocar (LGPD art. 20).
+      return g && s.value === null ? { ...s, value: g.value, filledBy: 'startup', justification: g.justification, suggested: registroSugestao(g.value, SUGESTAO_FORMULARIO) } : s;
     }));
     if (vertical) setEnq((e) => (e.primaryVertical ? e : { ...e, primaryVertical: vertical }));
     setSugestao('aplicada');
@@ -109,8 +111,13 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
   const mesa = metodo ? phaseCriteria(metodo, 'desk') : [];
   const alinhamento = mesa.filter((c) => c.pillar === 'alignment');
   const maturidade = mesa.filter((c) => c.pillar === 'maturity');
-  const pronta = !!previa?.r?.complete && !previa.erro;
-  const faltas = previa?.r ? [...previa.r.pending.map((id) => metodo?.criteria.find((c) => c.id === id)?.code ?? id), ...previa.r.missingContext] : [];
+  // Notas sugeridas pelo formulário precisam de confirmação (e de justificativa se mudarem mais de 1 ponto).
+  const bloqueioSug = metodo ? bloqueioSugestoes(notas, metodo) : null;
+  const pronta = !!previa?.r?.complete && !previa.erro && !bloqueioSug;
+  const faltas = [
+    ...(previa?.r ? [...previa.r.pending.map((id) => metodo?.criteria.find((c) => c.id === id)?.code ?? id), ...previa.r.missingContext] : []),
+    ...(bloqueioSug ? [bloqueioSug.code === 'UNCONFIRMED_SUGGESTION' ? `confirmar ${bloqueioSug.criteria.join(', ')}` : `justificar ${bloqueioSug.criteria.join(', ')}`] : []),
+  ];
   const salvar = (concluir: boolean) => void salvarN1(l, payload(), concluir);
   const pre = previa?.r;
   // Fases da tela (só organização; a regra de conclusão é a mesma): F1 informativo, F2 perguntas, F3 verticais.

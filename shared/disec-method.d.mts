@@ -44,6 +44,15 @@ export interface NotaCriterio {
   justification: string;
   evidence: string;
   answers?: Array<{ id: string; text: string }>;
+  /** Sugestão automática (regra versionada); mantida como histórico depois da confirmação. */
+  suggested?: SugestaoNota;
+}
+export interface SugestaoNota {
+  value: number;
+  rule: string;
+  version: string;
+  source: string;
+  at: string;
 }
 export interface PayloadDisec {
   scores: NotaCriterio[];

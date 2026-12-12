@@ -109,6 +109,16 @@ try {
   if (process.env.ADTIS_SHOT) await page.screenshot({ path: process.env.ADTIS_SHOT.replace(/\.png$/, '-criterios.png') }).catch(() => undefined);
   pass('N1_SUGERIDA_PELO_FORMULARIO');
 
+  // 2.1: nota sugerida pede confirmação; confirmar passa a Analista e mostra "Sugerida X → confirmada Y".
+  assert.equal(await n1.locator('[data-sugestao="pendente"]').count(), 5, 'A1 a A5 aguardam confirmação');
+  const cartaoA1 = n1.locator('.dsc-c[data-crit="technology"]');
+  const notaA1 = (await cartaoA1.locator('.dsc-sg button.on b').textContent()).trim();
+  await cartaoA1.getByRole('button', { name: 'Confirmar', exact: true }).click();
+  assert.match(await n1.getByRole('group', { name: 'Quem preencheu · A1' }).locator('button.on').textContent(), /Analista/i);
+  assert.match(await cartaoA1.locator('[data-sugestao="confirmada"]').textContent(), new RegExp(`Sugerida ${notaA1} → confirmada ${notaA1}`));
+  assert.equal(await n1.locator('[data-sugestao="pendente"]').count(), 4);
+  pass('N1_SUGESTAO_CONFIRMADA_NA_TELA');
+
   // F3: Verticais DISEC — enquadramento (cartões V1 a V6) e o B1.
   await n1.getByRole('button', { name: /Avançar para a F3/ }).click();
   assert.equal(await fase(3).getAttribute('aria-selected'), 'true');
@@ -143,7 +153,35 @@ try {
   await fase(2).click();
   assert.ok((await n1.locator('.dsc-sg button.on b').allTextContents()).filter((n) => /^\d$/.test(n.trim())).length >= 5, 'notas mantidas ao trocar de fase');
   pass('N1_GUIA_VERTICAIS_E_DICAS');
+  // Salvar rascunho (como na tela): aprova a triagem e grava a avaliação com as sugestões e a confirmação.
+  await n1.getByRole('button', { name: 'Salvar rascunho' }).click();
   assert.deepEqual(errors, []);
+
+  // 2.1 no servidor: concluir com sugestão não confirmada → 422; divergência > 1 ponto sem justificativa → 422.
+  let ev;
+  for (let i = 0; i < 40 && !ev?.payload?.scores?.some((x) => x.suggested); i++) {
+    ev = (await ctx.request('/disec/analyses/' + aid, { cookie, expected: 200 })).json.items[0];
+    if (!ev?.payload?.scores?.some((x) => x.suggested)) await new Promise((r) => setTimeout(r, 250));
+  }
+  assert.ok(ev, 'rascunho gravado pela tela');
+  const gravadas = ev.payload.scores.filter((x) => x.suggested);
+  assert.equal(gravadas.length, 5, 'rascunho guarda suggested de A1 a A5');
+  assert.equal(gravadas.find((x) => x.id === 'technology').filledBy, 'analyst', 'A1 confirmado gravado como analista');
+  assert.equal(gravadas.filter((x) => x.filledBy === 'startup').length, 4);
+  assert.deepEqual(Object.keys(gravadas[0].suggested).sort(), ['at', 'rule', 'source', 'value', 'version']);
+  const sug = { value: 2, rule: 'formulario-diagnostico', version: '2026.12.1', source: 'Formulário do Diagnóstico Empresarial (autodeclarado)', at: new Date().toISOString() };
+  const base = { phase: 'desk', priority: '', primaryVertical: 'V2', secondaryVerticals: [], verticalFit: '', verticalReason: '', interviewDate: '', participants: '', strengths: '', limitations: '', evidenceValidations: [] };
+  const tentar = async (score, expected) => (await ctx.request('/disec/analyses/' + aid, { cookie, method: 'POST', expected, body: { action: 'complete', id: ev.id, revision: ev.revision, payload: { ...base, scores: [{ id: 'technology', justification: '', evidence: '', ...score }] } } })).json;
+  assert.equal((await tentar({ value: 2, filledBy: 'startup', suggested: sug }, 422)).code, 'UNCONFIRMED_SUGGESTION');
+  const divergente = await tentar({ value: 4, filledBy: 'analyst', suggested: sug, evidence: 'https://example.invalid/evid' }, 422);
+  assert.equal(divergente.code, 'SUGGESTION_DIVERGENCE');
+  assert.match(divergente.detail, /A1/);
+  // Com justificativa própria a regra da sugestão passa (a avaliação ainda falha por critérios pendentes).
+  assert.equal((await tentar({ value: 4, filledBy: 'analyst', suggested: sug, evidence: 'https://example.invalid/evid', justification: 'Entrevista mostrou piloto em operação.' }, 422)).code, 'PENDING_CRITERIA');
+  // Sem sugestão (avaliações antigas) nada muda.
+  assert.equal((await tentar({ value: 2, filledBy: 'startup' }, 422)).code, 'PENDING_CRITERIA');
+  assert.equal((await tentar({ value: 2, filledBy: 'startup', suggested: { ...sug, rule: '' } }, 422)).code, 'INVALID_SUGGESTION');
+  pass('N1_SUGESTAO_EXIGE_CONFIRMACAO_NO_SERVIDOR');
 } finally {
   await browser?.close();
   await ctx.close?.();

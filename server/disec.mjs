@@ -12,6 +12,7 @@ import { evidenceCoverage } from "../shared/disec-evidence-coverage.mjs";
 import { simulatePublishedPortfolio, PortfolioImpactError } from "./disec-portfolio-api.mjs";
 import { publishedCompanyRanking } from "../shared/ranking.mjs";
 import { filterRanking } from "../shared/ranking-filters.mjs";
+import { bloqueioSugestoes, sugestaoValida } from "../shared/disec-suggestion.mjs";
 
 import {
   defaultMethod,
@@ -812,8 +813,14 @@ export async function handleDisec({
             "justification",
             "evidence",
             ...(s && Object.hasOwn(s,'answers')?['answers']:[]),
+            ...(s && Object.hasOwn(s,'suggested')?['suggested']:[]),
           ]);
+          // Sugestão automática: guarda regra, versão, fonte e data (LGPD art. 20).
+          insist(!Object.hasOwn(s,'suggested') || sugestaoValida(s.suggested,row.config),422,"INVALID_SUGGESTION","Sugestão de nota inválida: informe nota, regra, versão, fonte e data.");
         }
+        // Nota sugerida exige confirmação do analista; divergência > 1 ponto exige justificativa.
+        const sugestaoPendente = body.action === "complete" ? bloqueioSugestoes(p.scores,row.config) : null;
+        insist(!sugestaoPendente,422,sugestaoPendente?.code,sugestaoPendente?.message);
 
         if(body.payload.evidenceValidations?.length) {
           const allowed=(await c.query("SELECT identity.context()='INTERNAL' AND identity.can('captacao.read') AND identity.can_analysis('evaluation.read',$1) AS allowed",[row.analysis_id])).rows[0].allowed;

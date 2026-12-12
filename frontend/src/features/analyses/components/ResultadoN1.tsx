@@ -97,7 +97,10 @@ export function ResultadoN1({ metodo, criterios, notas, enq, pre, erro, ir }: {
                         </span>
                       )}
                     </td>
-                    <td><span className={`r1-q ${s?.filledBy ?? ''}`}>{s?.filledBy === 'startup' ? 'Startup' : s?.filledBy === 'analyst' ? 'Analista' : '—'}</span></td>
+                    <td>
+                      <span className={`r1-q ${s?.filledBy ?? ''}`}>{s?.suggested && s.filledBy === 'startup' ? 'Sugerida · confirmar' : s?.filledBy === 'startup' ? 'Startup' : s?.filledBy === 'analyst' ? 'Analista' : '—'}</span>
+                      {s?.suggested && s.filledBy !== 'startup' && <small className="r1-sg" style={{ display: 'block', marginTop: 4, color: '#5f6f6a' }} data-sugerida={s.suggested.value}>Sugerida {s.suggested.value} → confirmada {v ?? 'em branco'}</small>}
+                    </td>
                     <td><span className="r1-f">F{faseDe(c)}</span></td>
                   </tr>
                   </Fragment>

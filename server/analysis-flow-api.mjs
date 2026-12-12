@@ -32,6 +32,7 @@ import {
   VERTICAIS,
 } from "../shared/analysis-flow.mjs";
 import { calculatePreliminary, isMeta4 } from "../shared/disec-method.mjs";
+import { bloqueioSugestoes } from "../shared/disec-suggestion.mjs";
 
 const LIST = "/api/analysis-flow";
 const ITEM = /^\/api\/analysis-flow\/([a-f0-9-]{36})$/;
@@ -245,6 +246,8 @@ export function applyFlowAction(current, ctx, body) {
       insist(ev && !ev.completed_at && isMeta4(ev.method), 409, "DESK_TRIAGE_REQUIRED", "Faça a triagem de mesa (N1) na avaliação DISEC Meta 4 antes de seguir para a Agenda.");
       let pre;
       try { pre = calculatePreliminary(ev.payload, ev.method); } catch (e) { insist(false, 422, "DESK_TRIAGE_INCOMPLETE", e.message); }
+      const sugestaoPendente = bloqueioSugestoes(ev.payload?.scores, ev.method);
+      insist(!sugestaoPendente, 422, sugestaoPendente?.code, sugestaoPendente?.message);
       insist(pre.complete, 422, "DESK_TRIAGE_INCOMPLETE", `Triagem de mesa incompleta: ${[...pre.pending.map((id) => ev.method.criteria.find((c) => c.id === id)?.code ?? id), ...pre.missingContext].join(", ")}.`);
       f.data.n1 = { avaliacao: ev.id, preliminar: { maturidade: pre.notes.maturity, alinhamento: pre.notes.alignment, trilha: pre.route }, em: agora.toISOString() };
       avancar(3);

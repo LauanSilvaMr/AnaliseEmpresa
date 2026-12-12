@@ -19,6 +19,7 @@ import {
 import type { RespostaFormulario } from '../api';
 import { CORES_ESCALA, FORMULARIO_POR_CRITERIO, ROTULOS_ESCALA } from '../config';
 import { fm1, respostaCompleta } from '../lib';
+import { DIFERENCA_MAXIMA_SEM_JUSTIFICATIVA, temJustificativaPropria } from '../../../../../shared/disec-suggestion.mjs';
 import { cor, Grp } from './Comum';
 import { CartoesVerticais } from './GuiaN1';
 
@@ -228,9 +229,10 @@ export function CartaoCriterio({
           )}
         </div>
       )}
+      {s?.suggested && <SugestaoNota s={s} somenteLeitura={somenteLeitura} confirmar={() => mudar({ filledBy: 'analyst' })} />}
       <div className="n2sg dsc-sg">
         {niveis.map((x) => (
-          <button key={x} type="button" disabled={somenteLeitura} className={v === x ? 'on' : ''} style={cor(CORES_ESCALA[x] ?? '#14574b')} title={metodo.scale.find((e) => e.value === x)?.label} onClick={() => mudar({ value: x, filledBy: s?.filledBy ?? 'analyst' })}>
+          <button key={x} type="button" disabled={somenteLeitura} className={v === x ? 'on' : ''} style={cor(CORES_ESCALA[x] ?? '#14574b')} title={metodo.scale.find((e) => e.value === x)?.label} onClick={() => mudar({ value: x, filledBy: s?.suggested ? 'analyst' : s?.filledBy ?? 'analyst' })}>
             <b>{x}</b>
             <small>{ROTULOS_ESCALA[x] ?? ''}</small>
           </button>
@@ -259,6 +261,39 @@ export function CartaoCriterio({
         />
       </div>
       <input aria-label={`Observação · ${c.name}`} disabled={somenteLeitura} placeholder="Observação do analista (opcional)" value={s?.justification ?? ''} onChange={(ev) => mudar({ justification: ev.target.value })} />
+    </div>
+  );
+}
+
+/**
+ * Nota sugerida automaticamente (regra versionada): pede confirmação do analista e, depois, mostra
+ * "Sugerida X → confirmada Y". Mudança de mais de 1 ponto exige justificativa própria.
+ */
+export function SugestaoNota({ s, confirmar, somenteLeitura = false }: { s: NotaCriterio; confirmar: () => void; somenteLeitura?: boolean }): ReactElement | null {
+  const sug = s.suggested;
+  if (!sug) return null;
+  const pendente = s.filledBy === 'startup';
+  const diverge = s.value != null && Math.abs(s.value - sug.value) > DIFERENCA_MAXIMA_SEM_JUSTIFICATIVA;
+  const faltaJustificativa = !pendente && diverge && !temJustificativaPropria(s);
+  return (
+    <div className={`dsc-sug ${pendente || faltaJustificativa ? 'pend' : 'ok'}`} style={pendente || faltaJustificativa ? { background: '#fff7e6', borderColor: '#f0c36d', color: '#7a4f00' } : undefined} data-sugestao={pendente ? 'pendente' : 'confirmada'} title={`Regra ${sug.rule} · versão ${sug.version} · ${sug.source}`}>
+      {pendente ? (
+        <>
+          <span>
+            Nota <b>{sug.value}</b> sugerida pelo formulário (autodeclarada): confirme ou escolha outra nota.
+          </span>
+          {!somenteLeitura && (
+            <button type="button" className="btn" onClick={confirmar}>
+              Confirmar
+            </button>
+          )}
+        </>
+      ) : (
+        <span>
+          Sugerida {sug.value} → confirmada {s.value ?? 'em branco'}
+          {faltaJustificativa && <b> · escreva a justificativa na observação (mudou mais de {DIFERENCA_MAXIMA_SEM_JUSTIFICATIVA} ponto)</b>}
+        </span>
+      )}
     </div>
   );
 }
@@ -304,6 +339,6 @@ export function ListaCriterios({
 export function notasIniciais(metodo: MetodoDisec, gravadas: readonly NotaCriterio[] = []): NotaCriterio[] {
   return metodo.criteria.map((c) => {
     const s = gravadas.find((x) => x.id === c.id);
-    return { id: c.id, value: s?.value ?? null, filledBy: s?.filledBy ?? null, justification: s?.justification ?? '', evidence: s?.evidence ?? '', ...(s?.answers ? { answers: s.answers } : {}) };
+    return { id: c.id, value: s?.value ?? null, filledBy: s?.filledBy ?? null, justification: s?.justification ?? '', evidence: s?.evidence ?? '', ...(s?.answers ? { answers: s.answers } : {}), ...(s?.suggested ? { suggested: s.suggested } : {}) };
   });
 }
