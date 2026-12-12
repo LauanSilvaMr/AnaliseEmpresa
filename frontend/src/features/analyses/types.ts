@@ -158,6 +158,7 @@ export type AcaoLinha =
   | { tipo: 'revisao'; rotulo: string }
   | { tipo: 'validacao'; rotulo: string }
   | { tipo: 'confirmacao'; rotulo: 'Confirmar →' }
+  | { tipo: 'devolutiva'; rotulo: 'Devolutiva →' }
   | { tipo: 'nenhuma' };
 
 /** Janela aberta na Central: uma por vez, controlada pelo estado. */
@@ -169,7 +170,8 @@ export type ModalAberto =
   | { tipo: 'registro'; id: string }
   | { tipo: 'revisao'; id: string }
   | { tipo: 'validacao'; id: string }
-  | { tipo: 'confirmacao'; id: string };
+  | { tipo: 'confirmacao'; id: string }
+  | { tipo: 'devolutiva'; id: string };
 
 export interface Usuario {
   id: string;

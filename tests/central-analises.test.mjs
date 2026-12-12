@@ -81,7 +81,7 @@ test('ação da etapa (sem "Abrir análise"), situação, atenção e analista o
  assert.equal(acao(linha(real(1,'EM_REVISAO'),reg(1,5,{data:{revisao:{passo:3,blocos:{}}}}))).rotulo,'Continuar revisão →');
  assert.equal(acao(linha(real(1,'CONCLUIDA'),reg(1,6))).tipo,'validacao');
  assert.equal(acao(linha(real(1,'CONCLUIDA'))).tipo,'confirmacao');
- assert.equal(acao(linha(real(1,'PUBLICADA',{publicationStatus:'PUBLISHED'}))).tipo,'nenhuma');
+ assert.equal(acao(linha(real(1,'PUBLICADA',{publicationStatus:'PUBLISHED'}))).tipo,'devolutiva','publicada: rascunho da devolutiva');
  const parada=linha(real(2,'EM_AUDITORIA',{desde:horas(241)}));
  assert.equal(parada.atencao,true);assert.equal(parada.semAnalista,true);
  const noPrazo=linha(real(3,'EM_AUDITORIA',{desde:horas(239)}),reg(3,4,{analysts:['a1']}));

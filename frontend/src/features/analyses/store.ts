@@ -206,6 +206,8 @@ export async function acionarLinha(l: LinhaFila, agora: Date): Promise<void> {
         return;
       }
       return abrirModal({ tipo: 'confirmacao', id: l.id });
+    case 'devolutiva':
+      return abrirModal({ tipo: 'devolutiva', id: l.id });
   }
 }
 

@@ -225,3 +225,31 @@ export async function salvarConfigPrazos(config: ConfigPrazos): Promise<ConfigPr
   const r = await cliente().request<{ config: ConfigPrazos }>('/api/analysis-flow/sla-config', { method: 'PUT', body: config });
   return r.config;
 }
+
+/* ---------------------------------------------- Devolutiva (aprovada por pessoa) */
+
+/** Rascunho gravado em adtis.devolutiva_draft. */
+export interface DevolutivaRascunho {
+  analysis_id: string;
+  title: string;
+  sections: Array<{ id: string; titulo: string; itens: string[] }>;
+  body_text: string;
+  state: 'RASCUNHO' | 'APROVADA' | 'ENVIADA';
+  prepared_by: string;
+  approved_by: string | null;
+  approved_at: string | null;
+  queued_communication_id: string | null;
+  revision: number;
+  updated_at: string;
+}
+/** Prévia montada por modelos fixos (shared/devolutiva.mjs). */
+export interface DevolutivaPrevia { versao: string; titulo: string; secoes: Array<{ id: string; titulo: string; itens: string[] }>; texto: string }
+
+const caminhoDevolutiva = (id: string) => `/api/analyses/${encodeURIComponent(id)}/devolutiva`;
+export const lerDevolutiva = (id: string) => pedir<{ draft: DevolutivaRascunho | null; preview: DevolutivaPrevia | null }>(caminhoDevolutiva(id));
+export async function salvarDevolutiva(id: string, d: { title: string; bodyText: string }): Promise<DevolutivaRascunho> {
+  return (await pedir<{ draft: DevolutivaRascunho }>(caminhoDevolutiva(id), d)).draft;
+}
+export async function aprovarDevolutiva(id: string): Promise<DevolutivaRascunho> {
+  return (await pedir<{ draft: DevolutivaRascunho }>(`${caminhoDevolutiva(id)}/approve`, {})).draft;
+}

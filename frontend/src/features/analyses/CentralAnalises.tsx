@@ -12,6 +12,7 @@ import { Fila } from './components/Fila';
 import { Indicadores } from './components/Indicadores';
 import { ModalAgendar } from './components/ModalAgendar';
 import { ModalConfirmacao } from './components/ModalConfirmacao';
+import { ModalDevolutiva } from './components/ModalDevolutiva';
 import { ModalDados } from './components/ModalDados';
 import { ModalN1 } from './components/ModalN1';
 import { ModalN2 } from './components/ModalN2';
@@ -70,6 +71,8 @@ function JanelaAberta({ m, l, todas, agora }: { m: ModalAberto; l: LinhaFila; to
       return <ModalRevisao key={`v${l.id}`} l={l} validacao />;
     case 'confirmacao':
       return <ModalConfirmacao key={l.id} l={l} />;
+    case 'devolutiva':
+      return <ModalDevolutiva key={l.id} l={l} />;
   }
 }
 

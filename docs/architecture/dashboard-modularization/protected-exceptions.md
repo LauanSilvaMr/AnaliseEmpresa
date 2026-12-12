@@ -219,3 +219,18 @@ Fora do manifesto:
 - `components/CriteriosDisec.tsx` e `components/ModalN1.tsx`.
 - `scripts/ativar-metodologia-meta4.mjs`: ativação pela rota oficial.
 - Testes `disec-meta4-parity`, `ativar-meta4` e `v2-central-n1-n2-browser`.
+
+## 2026-12-12 · Fase "Melhoria geral": telas da Central e motor do método
+
+Autorização: o responsável liberou, para os itens desta fase, os arquivos protegidos da Central de Análises
+(ModalRevisao, ModalN2, ModalConfirmacao, Fila, Painel, CentralAnalises, store, types, config, api, lib e o
+`analises-app.js` gerado) e o `shared/disec-method.mjs` (cobertura mínima, zona de revisão, validade e
+pergunta-chave), mantendo pesos, escala 1–5, corte 60 e a paridade das notas do PDF. Cada item abaixo lista
+os arquivos cujo hash foi atualizado no manifesto (conteúdo do commit do item).
+
+### 1.1 · Tela da devolutiva
+
+- `frontend/src/features/analyses/api.ts`: `lerDevolutiva`, `salvarDevolutiva`, `aprovarDevolutiva`.
+- `types.ts`, `lib.ts`, `store.ts`, `CentralAnalises.tsx`: etapa 8 (Publicação) ganha a ação "Devolutiva →",
+  que abre a janela nova `components/ModalDevolutiva.tsx` (fora do manifesto).
+- `analises-app.js` não foi recommitado: o deploy roda `npm run build` e o regera.

@@ -196,6 +196,9 @@ export function acaoDaLinha(l: LinhaFila, agora: Date): AcaoLinha {
       return { tipo: 'validacao', rotulo: f.data.validacao?.passo ? 'Continuar validação →' : 'Iniciar validação →' };
     case 7:
       return { tipo: 'confirmacao', rotulo: 'Confirmar →' };
+    case 8:
+      // Resultado publicado: rascunho da devolutiva para revisar, editar e aprovar.
+      return { tipo: 'devolutiva', rotulo: 'Devolutiva →' };
     default:
       return { tipo: 'nenhuma' };
   }
