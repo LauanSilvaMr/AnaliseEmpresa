@@ -128,7 +128,7 @@ try {
   await dash.goto(ctx.origin + "/#diagnostico-empresarial", { waitUntil: "domcontentloaded" });
   const hub = dash.frameLocator('iframe[src*="module=diagnostico"]');
   await dash.waitForFunction(() => window.ADTIS_BRIDGE_STATUS === "ready", null, { timeout: 30000 }).catch(() => undefined);
-  // Visão analítica: sem o bloco de Filtros; "Diagnósticos registrados · Por trilha" vem antes da Taxa de conclusão.
+  // Visão analítica: sem o bloco de Filtros; "Diagnósticos registrados · Por trilha" vem logo abaixo dos indicadores (Taxa de conclusão).
   await hub.locator('section[aria-label="Diagnósticos registrados"]').waitFor({ timeout: 45000 });
   await hub.getByText("TAXA DE CONCLUSÃO").waitFor({ timeout: 30000 });
   const ordem = await hub.locator("#dg-view").evaluate((v) => {
@@ -139,9 +139,9 @@ try {
     return [filtros ? 1 : 0, y(trilha), y(taxa)];
   });
   assert.equal(ordem[0], 0, "o bloco de Filtros foi removido da Visão analítica");
-  assert.ok(ordem[1] < ordem[2], "Por trilha antes da Taxa de conclusão: " + ordem.join(","));
+  assert.ok(ordem[1] > ordem[2], "Por trilha abaixo da Taxa de conclusão: " + ordem.join(","));
   if (process.env.ADTIS_SHOT) await dash.screenshot({ path: process.env.ADTIS_SHOT.replace(/\.png$/, "-visao.png"), fullPage: false });
-  console.log("PASS SEM_FILTROS_E_POR_TRILHA_NO_TOPO");
+  console.log("PASS SEM_FILTROS_E_POR_TRILHA_ABAIXO_DOS_INDICADORES");
   assert.equal(await hub.locator("#dg-tab-captacao").count(), 0, "aba Inteligência de Captação removida");
   assert.equal(await hub.getByRole("tab", { name: /Inteligência de Captação/ }).count(), 0);
   console.log("PASS SEM_ABA_INTELIGENCIA_DE_CAPTACAO");

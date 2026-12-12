@@ -36,9 +36,6 @@ export function VisaoAnalitica({ c }: { c: ContextoDiag }) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      {/* Diagnósticos registrados por trilha, no topo (antes dos indicadores). */}
-      {a && <PorTrilha c={c} />}
-
       {!a ? (
         <Vazio>{c.carregando ? 'Carregando a analítica do Sistema Filho…' : 'Analítica indisponível no momento.'}</Vazio>
       ) : (
@@ -74,6 +71,9 @@ export function VisaoAnalitica({ c }: { c: ContextoDiag }) {
               </div>
             </div>
           </section>
+
+          {/* Diagnósticos registrados por trilha, logo abaixo dos indicadores. */}
+          <PorTrilha c={c} />
 
           <section className="card" aria-label="Evolução">
             <div className="between">
