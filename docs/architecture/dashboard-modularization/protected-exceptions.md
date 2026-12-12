@@ -239,3 +239,7 @@ os arquivos cujo hash foi atualizado no manifesto (conteúdo do commit do item).
 
 - `api.ts`: `lerPrevisaoMeta4` e `salvarMetasMeta4`.
 - `CentralAnalises.tsx`: o quadro novo `components/Meta4Painel.tsx` (fora do manifesto) abaixo do Panorama.
+
+### 2.1 · Cobertura mínima por pilar (método 2026.12.2)
+
+- `shared/disec-method.mjs`: campo opcional `minCoverage`, `pillarCoverage` e `incompletePillars`. Sem o campo (versões anteriores) o cálculo não muda; pesos, escala, corte 60 e a paridade do PDF ficam iguais.

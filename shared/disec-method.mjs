@@ -332,6 +332,10 @@ export function validateMethod(input) {
   );
   requireThat(m.blankPolicy === "exclude", "Critério em branco fica fora da conta (blankPolicy: exclude).");
   requireThat(
+    m.minCoverage === undefined || bounded(m.minCoverage, 0.01, 1),
+    "Cobertura mínima por pilar (minCoverage) deve ser uma fração entre 0,01 e 1.",
+  );
+  requireThat(
     Number.isInteger(m.decimals) && m.decimals >= 0 && m.decimals <= 4,
     "Use de 0 a 4 casas decimais.",
   );
@@ -499,6 +503,40 @@ export function pillarNotes(scores, m, onlyIds = null) {
   );
 }
 
+/**
+ * Cobertura por pilar (item 2.1, versão 2026.12.2): fração do peso do pilar que está respondida, contando só
+ * os critérios do escopo (`scopeIds`: os da fase na N1, todos na N2). `answeredIds` limita o que conta como
+ * respondido (ex.: evidência contestada não conta). Pilar sem critério no escopo fica fora (null).
+ */
+export function pillarCoverage(scores, m, scopeIds = null, answeredIds = null) {
+  return Object.fromEntries(
+    pillars.map(([p]) => {
+      const scope = m.criteria.filter((c) => c.pillar === p && (!scopeIds || scopeIds.includes(c.id)));
+      if (!scope.length) return [p, null];
+      const answered = scope.filter((c) => !blank(scores, c.id) && (!answeredIds || answeredIds.includes(c.id)));
+      const total = scope.reduce((sum, c) => sum + c.weight, 0);
+      const done = answered.reduce((sum, c) => sum + c.weight, 0);
+      return [p, { ratio: done / total, missing: scope.filter((c) => !answered.includes(c)).map((c) => c.id) }];
+    }),
+  );
+}
+const pillarLabel = Object.fromEntries(pillars);
+/**
+ * Pilares abaixo da cobertura mínima do método. Sem `minCoverage` (versões anteriores) nada é incompleto e
+ * o cálculo segue como antes. Cada item traz o texto do que falta, mostrado nas telas da N1 e da N2.
+ */
+export function incompletePillars(scores, m, scopeIds = null, answeredIds = null) {
+  if (m.minCoverage === undefined) return [];
+  const cov = pillarCoverage(scores, m, scopeIds, answeredIds);
+  return pillars
+    .filter(([p]) => cov[p] && cov[p].ratio + 1e-9 < m.minCoverage)
+    .map(([p]) => {
+      const codes = cov[p].missing.map((id) => m.criteria.find((c) => c.id === id)?.code ?? id);
+      const text = `${pillarLabel[p]} incompleta: responda ${codes.join(", ")} (respondido ${Math.floor(cov[p].ratio * 100)}% do peso; mínimo ${Math.round(m.minCoverage * 100)}%)`;
+      return { pillar: p, ratio: cov[p].ratio, missing: cov[p].missing, text };
+    });
+}
+
 // Valida as respostas (escala, evidência acima do limite, quem preencheu) e o contexto da avaliação.
 function readInput(input, m) {
   requireThat(
@@ -609,12 +647,15 @@ export function calculatePreliminary(input, method) {
   const missingContext = [];
   if (!input.primaryVertical || !input.verticalReason.trim()) missingContext.push("Enquadramento nas verticais");
   if (/^V[1-6]$/.test(input.primaryVertical) && !input.verticalFit) missingContext.push("Tipo de encaixe na vertical");
-  const ready = notes.maturity !== null && notes.alignment !== null;
+  const incomplete = incompletePillars(scores, m, desk);
+  for (const i of incomplete) missingContext.push(i.text);
+  const ready = notes.maturity !== null && notes.alignment !== null && incomplete.length === 0;
   return {
     preliminary: true,
     complete: deskPending.length === 0 && missingContext.length === 0 && notes.alignment !== null,
     pending: deskPending,
     missingContext,
+    incompletePillars: incomplete.map((i) => i.pillar),
     notes: { maturity: notes.maturity, alignment: notes.alignment },
     route: ready ? classify(notes.maturity, notes.alignment, m.thresholds) : null,
     b1Suggestion: b1FromVertical(input.primaryVertical, input.verticalFit, m),
@@ -645,6 +686,13 @@ export function calculateAssessment(input, method) {
     missingContext.push("Tipo de encaixe na vertical");
   if (!input.interviewDate || !input.participants.trim())
     missingContext.push("Data e participantes da entrevista");
+  const incomplete = incompletePillars(
+    scores,
+    m,
+    null,
+    m.criteria.filter((c) => !contested(input, c.id)).map((c) => c.id),
+  );
+  for (const i of incomplete) missingContext.push(i.text);
   const complete =
     requiredPending.length === 0 &&
     missingContext.length === 0 &&
@@ -656,6 +704,7 @@ export function calculateAssessment(input, method) {
     pending,
     requiredPending,
     missingContext,
+    incompletePillars: incomplete.map((i) => i.pillar),
     notes,
     preliminary: {
       preliminary: true,
