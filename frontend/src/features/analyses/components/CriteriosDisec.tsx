@@ -22,6 +22,7 @@ import { fm1, respostaCompleta } from '../lib';
 import { DIFERENCA_MAXIMA_SEM_JUSTIFICATIVA, temJustificativaPropria } from '../../../../../shared/disec-suggestion.mjs';
 import { cor, Grp } from './Comum';
 import { CartoesVerticais } from './GuiaN1';
+import { opcoesPerguntaChave } from '../../../../../shared/disec-perguntas-2026-12-2.mjs';
 import { FORCAS, forcaDerivada } from '../../../../../shared/disec-evidence-strength.mjs';
 
 export interface Enquadramento {
@@ -168,6 +169,24 @@ export function CartaoCriterio({
           {v != null ? `${v} · ${ROTULOS_ESCALA[v] ?? ''}` : 'em branco'}
         </span>
       </div>
+      {c.keyQuestion && (
+        <div className="dsc-chave" data-chave={c.id} role="radiogroup" aria-label={`Pergunta-chave · ${c.code}`}>
+          <b title={c.keyQuestion.why}>{c.keyQuestion.text}</b>
+          {opcoesPerguntaChave(c, metodo).map((o) => (
+            <label key={String(o.value)} style={{ display: 'block' }}>
+              <input
+                type="radio"
+                name={`chave-${c.id}`}
+                disabled={somenteLeitura}
+                checked={v === o.value}
+                onChange={() => mudar(o.value == null ? { value: null } : { value: o.value, filledBy: s?.suggested ? 'analyst' : s?.filledBy ?? 'analyst' })}
+              />{' '}
+              {o.value != null && <b>{o.value}</b>} {o.label}
+            </label>
+          ))}
+          <small>Fontes: {c.keyQuestion.sources.join(' · ')}</small>
+        </div>
+      )}
       <div className="dsc-anc">
         {Object.entries(c.anchors).map(([k, t]) => (
           <span key={k}>

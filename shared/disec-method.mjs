@@ -377,6 +377,16 @@ export function validateMethod(input) {
         bounded(c.weight, 0.01, 100),
       "Revise nome, pilar, pergunta guia, orientação, obrigatoriedade e peso dos critérios.",
     );
+    // 3.1 · Pergunta-chave fechada (versão 2026.12.2): texto, momento igual à fase do critério, fontes e motivo.
+    requireThat(
+      c.keyQuestion === undefined ||
+        (c.keyQuestion && typeof c.keyQuestion === "object" && short(c.keyQuestion.text, 200) &&
+          phases.some(([p]) => p === c.keyQuestion.phase) &&
+          Array.isArray(c.keyQuestion.sources) && c.keyQuestion.sources.length >= 1 && c.keyQuestion.sources.length <= 10 &&
+          c.keyQuestion.sources.every((f) => short(f, 120)) &&
+          (c.keyQuestion.why === undefined || short(c.keyQuestion.why, 200))),
+      `Pergunta-chave de ${c.code ?? c.id} inválida: informe texto, momento (desk ou interview) e fontes.`,
+    );
     requireThat(
       c.anchors && typeof c.anchors === "object" && !Array.isArray(c.anchors) &&
         Object.entries(c.anchors).every(([k, v]) => /^\d+$/.test(k) && +k >= m.scaleMin && +k <= m.scaleMax && typeof v === "string" && v.length <= 300),
@@ -399,6 +409,10 @@ export function validateMethod(input) {
       desk.length + interview.length === ids.size &&
       desk.includes("vertical"),
     "As fases (mesa e entrevista) devem dividir todos os critérios, com a vertical na triagem de mesa.",
+  );
+  requireThat(
+    m.criteria.every((c) => !c.keyQuestion || (c.keyQuestion.phase === "desk" ? desk : interview).includes(c.id)),
+    "O momento da pergunta-chave precisa ser a fase do critério (mesa ou entrevista).",
   );
   requireThat(
     Array.isArray(m.b1Ruler) && m.b1Ruler.length <= 40 &&

@@ -15,6 +15,8 @@ export interface CriterioDisec {
   anchors: Record<string, string>;
   guidance?: string;
   questions?: Array<{ id: string; text?: string; label?: string; required?: boolean }>;
+  /** Pergunta-chave fechada (versão 2026.12.2): opções = âncoras 1 a 5 + "Não sei". */
+  keyQuestion?: { text: string; phase: Fase; sources: string[]; why?: string };
 }
 export interface RegraB1 {
   verticals: string[];

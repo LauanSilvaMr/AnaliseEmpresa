@@ -265,3 +265,7 @@ os arquivos cujo hash foi atualizado no manifesto (conteúdo do commit do item).
 
 - `api.ts`: `lerAcompanhamento` e `registrarMarco`.
 - `CentralAnalises.tsx`: o quadro novo `components/AcompanhamentoPainel.tsx` (fora do manifesto) abaixo do quadro da concordância.
+
+### 3.1 · Pergunta-chave fechada por critério
+
+- `shared/disec-method.mjs`: validação do campo opcional `keyQuestion` (texto, momento igual à fase do critério, fontes e motivo).
