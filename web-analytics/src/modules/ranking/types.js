@@ -28,6 +28,9 @@
  * @property {number|null} variacaoPosicao   // positivo = subiu; null = histórico ainda não consultado
  * @property {number|null} posicao           // posição no ranking (só "No ranking")
  * @property {string|null} publicadoEm       // ISO da publicação DISEC
+ * @property {'VIGENTE'|'REAVALIACAO_SUGERIDA'|'A_REAVALIAR'|null} validade  // validade da trilha (2.5)
+ * @property {string|null} validadeMotivo
+ * @property {string|null} validadeAte        // ISO do fim da validade
  * @property {boolean} n1Concluida           // etapa N1 (dados/triagem) concluída
  * @property {number} etapa                  // etapa do fluxo da Central (1 Dados … 8 Publicação)
  *

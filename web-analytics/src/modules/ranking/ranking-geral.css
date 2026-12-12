@@ -301,3 +301,12 @@
 .rg4 .pc .falta{font-size:13px;padding:6px 12px;border-radius:10px;align-self:flex-start}
 .rg4 .pc .ft{margin-top:10px}
 @media(max-width:700px){.rg4 .path{grid-template-columns:1fr}}
+
+/* 2.5 · Validade da trilha publicada */
+.rg4 .trc{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;min-width:0}
+.rg4 .vld{display:inline-flex;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:800;white-space:nowrap}
+.rg4 .vld.venc{background:#fde8e4;color:#9b2c12}
+.rg4 .vld.sug{background:#fff3d6;color:#7a4b00}
+.rg4 .fic{display:grid;gap:8px;font-size:14px}
+.rg4 .fic p{margin:0}
+.rg4 .fic-mot{color:#4b5f58}

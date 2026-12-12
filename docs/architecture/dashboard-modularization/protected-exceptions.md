@@ -251,3 +251,7 @@ os arquivos cujo hash foi atualizado no manifesto (conteúdo do commit do item).
 ### 2.4 · Força da evidência
 
 - `shared/disec-method.mjs`: lista `evidenceStrengths` e validação do campo opcional `forca` de cada nota.
+
+### 2.5 · Validade da avaliação (método 2026.12.2)
+
+- `shared/disec-method.mjs`: campo opcional `validityMonths`, gravado no resultado concluído.

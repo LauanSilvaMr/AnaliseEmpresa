@@ -4,7 +4,7 @@
  */
 import { corTrilha } from '../utils/dados';
 import { num, setorCidade } from '../utils/formato';
-import { Avatar, PendTag, TrilhaPill } from './ui';
+import { Avatar, PendTag, TrilhaPill, ValidadeTag } from './ui';
 
 function Variacao({ v }) {
   if (v == null) return null;
@@ -29,7 +29,7 @@ export default function RankingTable({ itens, comparar, alternarComparar, onOpen
               onClick={(e) => e.stopPropagation()} onChange={() => alternarComparar(d.id)} />
           </span>
           <div className="emp" role="cell"><Avatar nome={d.nome} /><div style={{ minWidth: 0 }}><b>{d.nome}</b><small>{setorCidade(d)}</small></div></div>
-          <span role="cell" style={{ display: 'contents' }}><TrilhaPill trilha={d.trilha} /></span>
+          <span role="cell" className="trc"><TrilhaPill trilha={d.trilha} /><ValidadeTag validade={d.validade} motivo={d.validadeMotivo} /></span>
           <div className="nota" role="cell"><b>{num(d.nota)}</b><div className="track"><i style={{ width: `${Math.max(0, Math.min(100, d.nota ?? 0))}%`, background: corTrilha(d.trilha) }} /></div></div>
           <span role="cell" style={{ display: 'contents' }}><PendTag n={d.pendencias} /></span>
           <span role="cell" style={{ display: 'contents' }}>

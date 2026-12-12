@@ -40,6 +40,8 @@ export interface MetodoDisec {
   minCoverage?: number;
   /** Zona de revisão no corte: [mínimo, máximo] (versão 2026.12.2). */
   reviewBand?: [number, number];
+  /** Meses de validade da trilha publicada (versão 2026.12.2). */
+  validityMonths?: number;
 }
 export interface NotaCriterio {
   id: string;
@@ -93,6 +95,7 @@ export interface ResultadoDisec {
   incompletePillars?: Pilar[];
   /** Pilares na zona de revisão: a trilha só é publicada depois de um segundo analista confirmar. */
   reviewBandPillars?: Pilar[];
+  validityMonths?: number;
   notes: Record<Pilar, number | null>;
   preliminary?: Preliminar;
   final: number | null;

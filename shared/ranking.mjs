@@ -1,3 +1,4 @@
+import { validadeDaAvaliacao } from "./disec-validade.mjs";
 // Ranking of existing snapshots only: never calculate or rewrite a historical result.
 export function internalRanking(evaluations) {
   const timestamp = (value) => {
@@ -142,7 +143,8 @@ const rankOrder = (a,b) => (b.score ?? -1)-(a.score ?? -1) ||
   compareTime(a.createdAt,b.createdAt) ||
   String(a.evaluationId ?? a.startupId).localeCompare(String(b.evaluationId ?? b.startupId));
 
-export function publishedCompanyRanking(source) {
+// `now` e `officialEvidence` (Map startupId → [{fonte, em}]) alimentam só a validade (2.5); a nota não muda.
+export function publishedCompanyRanking(source, { now = Date.now(), officialEvidence = new Map() } = {}) {
   const groups = new Map();
   for (const e of source) {
     if (!groups.has(e.startup_id)) groups.set(e.startup_id, []);
@@ -168,6 +170,10 @@ export function publishedCompanyRanking(source) {
     const previous = published && releases.slice(1).find(e => e.method_version === published.method_version);
     row.previousPublishedScore = previous?.result.final ?? null;
     row.scoreDelta = previous ? row.score - previous.result.final : null;
+    // 2.5 · Validade da trilha publicada: "a reavaliar" depois de validityMonths (versões que têm o campo).
+    row.validity = published
+      ? validadeDaAvaliacao({ publicadaEm: published.published_at, validityMonths: published.result?.validityMonths, agora: now, evidenciasOficiais: officialEvidence.get(published.startup_id) || [] })
+      : null;
     row.currentEvaluationId = latest.evaluation_id ?? null;
     row.currentEvaluationStatus = current.resultStatus;
     row.position = null;

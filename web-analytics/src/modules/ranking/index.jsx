@@ -20,6 +20,7 @@ import Podium from './components/Podium';
 import RankingFilters from './components/RankingFilters';
 import RankingHero from './components/RankingHero';
 import RankingTable from './components/RankingTable';
+import { TrilhaPill, ValidadeTag } from './components/ui';
 import { useRankingState } from './hooks/useRankingState';
 import './ranking-geral.css';
 import { baixarCsv, gerarCsv } from './utils/csv';
@@ -152,6 +153,14 @@ export default function RankingGeral({ session }) {
       </main>
       <DetailsDrawer open={!!aberta} onClose={fechar} origem={origem} titulo={aberta ? `Detalhes de ${aberta.nome}` : 'Detalhes da empresa'}>
         {/* O conteúdo do painel será preenchido pelo sistema. */}
+        {aberta && (
+          <section className="fic" aria-label="Trilha publicada">
+            <p><TrilhaPill trilha={aberta.trilha} /> <ValidadeTag validade={aberta.validade} motivo={aberta.validadeMotivo} /></p>
+            <p>Nota DISEC: <b>{aberta.nota ?? '—'}</b></p>
+            {aberta.validadeAte && <p>Validade da trilha até {new Date(aberta.validadeAte).toLocaleDateString('pt-BR')}.</p>}
+            {aberta.validadeMotivo && <p className="fic-mot">{aberta.validadeMotivo}</p>}
+          </section>
+        )}
       </DetailsDrawer>
     </div>
   );

@@ -343,6 +343,10 @@ export function validateMethod(input) {
     "Zona de revisão (reviewBand) deve ser [mínimo, máximo] entre 0 e 100.",
   );
   requireThat(
+    m.validityMonths === undefined || (Number.isInteger(m.validityMonths) && m.validityMonths >= 1 && m.validityMonths <= 60),
+    "Validade da avaliação (validityMonths) deve ser um número inteiro de 1 a 60 meses.",
+  );
+  requireThat(
     Number.isInteger(m.decimals) && m.decimals >= 0 && m.decimals <= 4,
     "Use de 0 a 4 casas decimais.",
   );
@@ -728,6 +732,8 @@ export function calculateAssessment(input, method) {
     missingContext,
     incompletePillars: incomplete.map((i) => i.pillar),
     reviewBandPillars: complete ? reviewBandHits(notes, m) : [],
+    // 2.5 · Validade gravada com o resultado (a trilha passa a "a reavaliar" depois do prazo).
+    ...(m.validityMonths !== undefined ? { validityMonths: m.validityMonths } : {}),
     notes,
     preliminary: {
       preliminary: true,

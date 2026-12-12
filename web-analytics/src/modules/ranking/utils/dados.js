@@ -68,6 +68,10 @@ export function montarEmpresas(itens, startups = new Map(), variacoes = new Map(
       variacaoPosicao: variacoes.has(l.startupId) ? variacoes.get(l.startupId) : null,
       posicao: null,
       publicadoEm: l.publicationAt || null,
+      // 2.5 · Validade da trilha publicada (shared/disec-validade.mjs): VIGENTE, REAVALIACAO_SUGERIDA ou A_REAVALIAR.
+      validade: l.validity?.estado ?? null,
+      validadeMotivo: l.validity?.motivo ?? null,
+      validadeAte: l.validity?.venceEm ?? null,
       n1Concluida,
       etapa: etapaDoFluxo(etapas.get(l.startupId), situacao, n1Concluida),
       _versao: numero(l.methodVersion),

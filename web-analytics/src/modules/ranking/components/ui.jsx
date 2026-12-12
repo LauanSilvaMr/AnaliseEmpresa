@@ -9,6 +9,16 @@ export const TrilhaPill = ({ trilha }) => (
   <span className="pill" style={{ '--c': corTrilha(trilha) }}>{trilha || 'Sem trilha'}</span>
 );
 
+/** 2.5 · Selo de validade da trilha: "a reavaliar" vencida; "reavaliação sugerida" com evidência oficial nova. */
+export function ValidadeTag({ validade, motivo }) {
+  if (validade !== 'A_REAVALIAR' && validade !== 'REAVALIACAO_SUGERIDA') return null;
+  return (
+    <span className={`vld ${validade === 'A_REAVALIAR' ? 'venc' : 'sug'}`} data-validade={validade} title={motivo || undefined}>
+      {validade === 'A_REAVALIAR' ? 'a reavaliar' : 'reavaliação sugerida'}
+    </span>
+  );
+}
+
 /**
  * "Em dia" verde, 1–2 laranja, 3+ vermelho (sólidas a 85%). null = há pendência sem contagem disponível.
  * @param {{ n: number|null, longo?: boolean }} p

@@ -139,6 +139,6 @@
     "frontend/src/panels/ranking-geral/styles/css-01.css": "b135eeee58827c95b771995e6da9b783929762f85f00a33675415ac2f742fb5a",
     "frontend/src/shell/overview-app.js": "ffc83fc793df137c1eff79210968665cb5a645cdfa65b7c02cac6dae5f4a6056",
     "frontend/src/shell/overview-controller.js": "14e6f4e205be2d1bbda84d216e3fdf0e7196e63d567004156410a9f62dbfe03f",
-    "shared/disec-method.mjs": "f570d37d9f84f67cd1cb60b77790d197d0a8b5d448c57db395e66b183fd7eb8c"
+    "shared/disec-method.mjs": "3915a8d58fab7e80d116226123a46460bbb6fc2ddf4c581ed23fe4ab78097f2b"
   }
 }
