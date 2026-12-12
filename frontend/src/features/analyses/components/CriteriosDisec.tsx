@@ -23,6 +23,7 @@ import { DIFERENCA_MAXIMA_SEM_JUSTIFICATIVA, temJustificativaPropria } from '../
 import { cor, Grp } from './Comum';
 import { CartoesVerticais } from './GuiaN1';
 import { opcoesPerguntaChave } from '../../../../../shared/disec-perguntas-2026-12-2.mjs';
+import { FONTES_PADRAO, alternarConsulta } from '../../../../../shared/kit-pesquisa.mjs';
 import { FORCAS, forcaDerivada } from '../../../../../shared/disec-evidence-strength.mjs';
 
 export interface Enquadramento {
@@ -185,6 +186,16 @@ export function CartaoCriterio({
             </label>
           ))}
           <small>Fontes: {c.keyQuestion.sources.join(' · ')}</small>
+        </div>
+      )}
+      {metodo.phases.desk.includes(c.id) && (
+        <div className="dsc-consultas" role="group" aria-label={`Fontes consultadas · ${c.code}`} style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 12px', fontSize: 12 }}>
+          <span>Consultei:</span>
+          {(c.keyQuestion?.sources ?? FONTES_PADRAO).map((f) => (
+            <label key={f}>
+              <input type="checkbox" disabled={somenteLeitura} data-consulta={f} checked={(s?.consultas ?? []).some((x) => x.fonte === f)} onChange={() => mudar({ consultas: alternarConsulta(s?.consultas ?? [], f) })} /> {f}
+            </label>
+          ))}
         </div>
       )}
       <div className="dsc-anc">
@@ -376,6 +387,6 @@ export function ListaCriterios({
 export function notasIniciais(metodo: MetodoDisec, gravadas: readonly NotaCriterio[] = []): NotaCriterio[] {
   return metodo.criteria.map((c) => {
     const s = gravadas.find((x) => x.id === c.id);
-    return { id: c.id, value: s?.value ?? null, filledBy: s?.filledBy ?? null, justification: s?.justification ?? '', evidence: s?.evidence ?? '', ...(s?.answers ? { answers: s.answers } : {}), ...(s?.suggested ? { suggested: s.suggested } : {}), ...(s?.forca ? { forca: s.forca } : {}) };
+    return { id: c.id, value: s?.value ?? null, filledBy: s?.filledBy ?? null, justification: s?.justification ?? '', evidence: s?.evidence ?? '', ...(s?.answers ? { answers: s.answers } : {}), ...(s?.suggested ? { suggested: s.suggested } : {}), ...(s?.forca ? { forca: s.forca } : {}), ...(s?.consultas?.length ? { consultas: s.consultas } : {}) };
   });
 }

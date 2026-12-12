@@ -14,6 +14,7 @@ import { publishedCompanyRanking } from "../shared/ranking.mjs";
 import { filterRanking } from "../shared/ranking-filters.mjs";
 import { bloqueioSugestoes, sugestaoValida } from "../shared/disec-suggestion.mjs";
 import { alertasCoerencia, mensagemBloqueio } from "../shared/disec-coherence.mjs";
+import { consultasValidas } from "../shared/kit-pesquisa.mjs";
 import { explicarResultado } from "../shared/disec-explanation.mjs";
 
 import {
@@ -864,7 +865,10 @@ export async function handleDisec({
             ...(s && Object.hasOwn(s,'answers')?['answers']:[]),
             ...(s && Object.hasOwn(s,'suggested')?['suggested']:[]),
             ...(s && Object.hasOwn(s,'forca')?['forca']:[]),
+            ...(s && Object.hasOwn(s,'consultas')?['consultas']:[]),
           ]);
+          // 3.3 · Fontes consultadas na pesquisa de mesa: fonte e data da consulta.
+          insist(consultasValidas(s?.consultas),422,"INVALID_CONSULTAS","Fontes consultadas inválidas: informe a fonte e a data (AAAA-MM-DD).");
           // Sugestão automática: guarda regra, versão, fonte e data (LGPD art. 20).
           insist(!Object.hasOwn(s,'suggested') || sugestaoValida(s.suggested,row.config),422,"INVALID_SUGGESTION","Sugestão de nota inválida: informe nota, regra, versão, fonte e data.");
         }

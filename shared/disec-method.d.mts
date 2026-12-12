@@ -54,6 +54,8 @@ export interface NotaCriterio {
   answers?: Array<{ id: string; text: string }>;
   /** Força da evidência (2.4): declarada, documento ou fonte oficial. */
   forca?: 'declarada' | 'documento' | 'fonte_oficial' | null;
+  /** Fontes consultadas na N1 (3.3), com a data da consulta. */
+  consultas?: Array<{ fonte: string; em: string }>;
   /** Sugestão automática (regra versionada); mantida como histórico depois da confirmação. */
   suggested?: SugestaoNota;
 }

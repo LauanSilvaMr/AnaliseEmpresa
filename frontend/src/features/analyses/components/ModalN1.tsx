@@ -10,6 +10,7 @@ import { lerAnalise, lerDisec, lerEvidenciasPublicas, decidirEvidenciaPublica, t
 import { sugestaoN1 } from '../../../../../shared/diagnostico-plano.mjs';
 import { SUGESTAO_FORMULARIO, bloqueioSugestoes, registroSugestao } from '../../../../../shared/disec-suggestion.mjs';
 import { sugestaoB5PorMunicipio, verticaisPorCnae } from '../../../../../shared/cnae-saude.mjs';
+import { linksDePesquisa } from '../../../../../shared/kit-pesquisa.mjs';
 import { alertasCoerencia } from '../../../../../shared/disec-coherence.mjs';
 import { CORTE, FORMULARIO_POR_CRITERIO } from '../config';
 import { respostaCompleta } from '../lib';
@@ -220,6 +221,25 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
                 </p>
               </div>
             )}
+            {fase === 2 &&
+              (() => {
+                // 3.3 · Kit de pesquisa: só abre a busca no navegador do analista; o sistema não acessa esses sites.
+                const campos = l.fluxo.data.dados?.campos;
+                const links = linksDePesquisa({ cnpj: campos?.cnpj ?? (l.e.dados?.cnpj as string | undefined), nome: l.e.n, cidade: campos?.municipio });
+                return links.length ? (
+                  <div className="dnote" data-kit-pesquisa style={{ margin: '0 0 12px' }}>
+                    <span className="tg" style={cor('#0f766e')}>Onde pesquisar</span>
+                    <p style={{ margin: '6px 0 8px' }}>Os links abrem a busca já preenchida no seu navegador. Marque em cada critério as fontes que consultou e cole o link da evidência.</p>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                      {links.map((k) => (
+                        <a key={k.id} className="btn" data-kit={k.id} href={k.url} target="_blank" rel="noopener noreferrer" title={k.dica}>
+                          {k.rotulo}
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                ) : null;
+              })()}
             {fase === 2 && evidenciasPub.length > 0 && (
               <div className="dnote" data-evidencias-publicas style={{ margin: '0 0 12px' }}>
                 <span className="tg" style={cor('#0f766e')}>Evidências públicas (ANVISA / PNCP)</span>
