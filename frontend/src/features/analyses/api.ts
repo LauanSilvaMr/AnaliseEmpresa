@@ -295,3 +295,15 @@ export const lerConcordancia = (quarter?: string) =>
   pedir<RelatorioConcordancia>('/api/analytics/disec-agreement' + (quarter ? `?quarter=${encodeURIComponent(quarter)}` : ''));
 export const sortearConcordancia = (size: number, reviewers: string[]) =>
   pedir<{ quarter: string; seed: string; sampled: number; eligible: number }>('/api/analytics/disec-agreement/sample', { size, reviewers });
+
+/* ---------------------------------------------- Marcos e equidade (2.7) */
+
+export type Suprimido = { total: number | null; rotulo: string };
+export interface AcompanhamentoDisec {
+  geradoEm: string;
+  cruzamento: Array<{ trilha: string; empresas: Suprimido; meses6: { elegiveis: Suprimido; comMarco: Suprimido }; meses12: { elegiveis: Suprimido; comMarco: Suprimido } }>;
+  equidade: Record<'vertical' | 'municipio' | 'porte', Array<{ grupo: string; total: number | null; rotulo: string; notaMedia: number | null; porTrilha: Record<string, number> | null }>>;
+}
+export const lerAcompanhamento = () => pedir<AcompanhamentoDisec>('/api/analytics/disec-outcomes');
+export const registrarMarco = (startupId: string, m: { kind: string; occurredOn: string; source: string }) =>
+  pedir<{ id: string }>(`/api/startups/${encodeURIComponent(startupId)}/milestones`, m);

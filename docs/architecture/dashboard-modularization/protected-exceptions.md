@@ -260,3 +260,8 @@ os arquivos cujo hash foi atualizado no manifesto (conteúdo do commit do item).
 
 - `api.ts`: `lerMinhasCegas`, `salvarCega`, `lerConcordancia` e `sortearConcordancia`.
 - `CentralAnalises.tsx`: o quadro novo `components/ConcordanciaPainel.tsx` (fora do manifesto) abaixo do quadro da Meta 4.
+
+### 2.7 · Marcos pós-avaliação e painel de equidade
+
+- `api.ts`: `lerAcompanhamento` e `registrarMarco`.
+- `CentralAnalises.tsx`: o quadro novo `components/AcompanhamentoPainel.tsx` (fora do manifesto) abaixo do quadro da concordância.

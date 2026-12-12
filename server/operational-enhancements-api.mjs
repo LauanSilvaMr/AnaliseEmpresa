@@ -5,6 +5,7 @@ import { PRAZOS_PADRAO, validarPrazos } from "../shared/prazos.mjs";
 import { montarDevolutiva } from "../shared/devolutiva.mjs";
 import { agregadoMotivos } from "../shared/motivos-saida.mjs";
 import { montarPrevisaoMeta4 } from "../shared/meta4-previsao.mjs";
+import { MARCO_DO_RADAR, cruzarTrilhaMarcos, painelEquidade, validarMarco } from "../shared/disec-acompanhamento.mjs";
 import { AMOSTRA_MAXIMA, distribuirRevisores, relatorioConcordancia, sortearAmostra, trimestreDe } from "../shared/disec-concordancia.mjs";
 
 const UUID_RE = /^[a-f0-9-]{36}$/i;
@@ -21,6 +22,9 @@ const AGREEMENT_MINE_PATH = "/api/analytics/disec-agreement/mine";
 const AGREEMENT_SAMPLE_PATH = "/api/analytics/disec-agreement/sample";
 const AGREEMENT_ITEM_RX = /^\/api\/analytics\/disec-agreement\/([a-f0-9-]{36})$/;
 const QUARTER_RE = /^\d{4}-T[1-4]$/;
+const MILESTONES_RX = /^\/api\/startups\/([a-f0-9-]{36})\/milestones$/;
+const OUTCOMES_PATH = "/api/analytics/disec-outcomes";
+const DATA_ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Notas da segunda avaliação: { criterionId: 1..5 | null }, só critérios do método e dentro da escala. */
 function lerNotasCegas(scores, method) {
@@ -484,6 +488,77 @@ export async function handleOperationalEnhancements({ path, req, res, actor, req
           enviadas: enviadas.length,
           itens: rows.map((r) => ({ id: r.id, startupName: r.startup_name, reviewer: r.reviewer, submittedAt: r.submitted_at })),
           relatorio: relatorioConcordancia(enviadas.map((r) => ({ primeira: notasDoPayload(r.payload), segunda: r.scores })), metodo),
+        };
+      }),
+    );
+    return true;
+  }
+
+  // 2.7 · Marcos depois da avaliação (equipe) e relatório trilha × marcos + painel de equidade.
+  const milestones = path.match(MILESTONES_RX);
+  if (milestones && req.method === "GET") {
+    reply(
+      res,
+      200,
+      await transaction(actor, async (c) => {
+        await authorizeRoute(c, `GET ${path}`, {});
+        const equipe = (await c.query(
+          "SELECT id, kind, occurred_on::text AS occurred_on, source, created_at FROM adtis.startup_milestone WHERE startup_id=$1 ORDER BY occurred_on DESC, created_at DESC",
+          [milestones[1]],
+        )).rows.map((r) => ({ ...r, origin: "EQUIPE" }));
+        const radar = (await c.query(
+          "SELECT id, source, identifier, data_date, decided_at FROM adtis.public_evidence WHERE startup_id=$1 AND state='CONFIRMADA' ORDER BY decided_at DESC",
+          [milestones[1]],
+        )).rows
+          .filter((r) => MARCO_DO_RADAR[r.source])
+          .map((r) => ({ id: r.id, kind: MARCO_DO_RADAR[r.source], occurred_on: DATA_ISO.test(r.data_date ?? "") ? r.data_date : new Date(r.decided_at).toISOString().slice(0, 10), source: `${r.source} · ${r.identifier}`, origin: "RADAR" }));
+        return { items: [...equipe, ...radar] };
+      }),
+    );
+    return true;
+  }
+  if (milestones && req.method === "POST") {
+    const body = await bodyOf(req);
+    const result = await mutation(actor, `POST ${path}`, req.headers["idempotency-key"], body, requestId, async (c) => {
+      shape(body, ["kind", "occurredOn", "source"]);
+      let marco;
+      try { marco = validarMarco(body); } catch (e) { insist(false, 422, e.code || "INVALID_MILESTONE", e.message); }
+      const row = (await c.query(
+        "INSERT INTO adtis.startup_milestone(startup_id,kind,occurred_on,source,created_by) VALUES($1,$2,$3,$4,identity.actor()) RETURNING id, kind, occurred_on::text AS occurred_on, source",
+        [milestones[1], marco.kind, marco.occurredOn, marco.source],
+      )).rows[0];
+      await event(c, actor, "STARTUP_MILESTONE_RECORDED", milestones[1], requestId, null, { kind: marco.kind, occurredOn: marco.occurredOn });
+      return { status: 201, data: { ...row, origin: "EQUIPE" } };
+    });
+    reply(res, result.status, result.data, result.replayed ? { "Idempotency-Replayed": "true" } : {});
+    return true;
+  }
+  if (path === OUTCOMES_PATH && req.method === "GET") {
+    reply(
+      res,
+      200,
+      await transaction(actor, async (c) => {
+        await authorizeRoute(c, `GET ${path}`, {});
+        // Última publicação de cada empresa ativa: trilha, nota, vertical, município e porte (Dados da Central).
+        const pub = (await c.query(
+          `SELECT DISTINCT ON (e.startup_id) e.startup_id, e.result->>'status' AS trilha, (e.result->>'final')::float8 AS nota,
+             rel.published_at, e.payload->>'primaryVertical' AS vertical,
+             coalesce(nullif(f.data->'dados'->'campos'->>'municipio',''), s.city) AS municipio,
+             f.data->'dados'->'campos'->>'porte' AS porte
+           FROM workflow.result_release rel
+           JOIN adtis.disec_evaluation e ON e.id=rel.evaluation_id
+           JOIN adtis.startup s ON s.id=e.startup_id AND s.archived_at IS NULL AND s.deleted_at IS NULL
+           LEFT JOIN adtis.analysis_flow f ON f.analysis_id=e.analysis_id
+           ORDER BY e.startup_id, rel.published_at DESC`,
+        )).rows;
+        const equipe = (await c.query("SELECT startup_id, kind, occurred_on::text AS d FROM adtis.startup_milestone")).rows.map((r) => ({ startupId: r.startup_id, tipo: r.kind, data: r.d }));
+        const radar = (await c.query("SELECT startup_id, source, data_date, decided_at FROM adtis.public_evidence WHERE state='CONFIRMADA'")).rows
+          .filter((r) => MARCO_DO_RADAR[r.source])
+          .map((r) => ({ startupId: r.startup_id, tipo: MARCO_DO_RADAR[r.source], data: DATA_ISO.test(r.data_date ?? "") ? r.data_date : r.decided_at }));
+        return {
+          geradoEm: new Date().toISOString(),
+          cruzamento: cruzarTrilhaMarcos({ publicadas: pub.map((p) => ({ startupId: p.startup_id, trilha: p.trilha, publicadaEm: p.published_at })), marcos: [...equipe, ...radar] }),
+          equidade: painelEquidade(pub.map((p) => ({ vertical: p.vertical, municipio: p.municipio, porte: p.porte, nota: p.nota, trilha: p.trilha }))),
         };
       }),
     );

@@ -22,6 +22,7 @@ import { ModalRevisao } from './components/ModalRevisao';
 import { Panorama } from './components/Panorama';
 import { Meta4Painel } from './components/Meta4Painel';
 import { ConcordanciaPainel } from './components/ConcordanciaPainel';
+import { AcompanhamentoPainel } from './components/AcompanhamentoPainel';
 import { useDatasPanorama } from './host';
 import { PRAZOS_PADRAO, type ConfigPrazos } from '../../../../shared/prazos.mjs';
 import { lerConfigPrazos, salvarConfigPrazos } from './api';
@@ -228,6 +229,12 @@ export function CentralAnalises(): ReactElement {
         </div>
         {!s.previa && <Meta4Painel podeEditar={s.usuario.papel === 'sa'} />}
         {!s.previa && <ConcordanciaPainel superadmin={s.usuario.papel === 'sa'} pessoas={s.pessoas} />}
+        {!s.previa && (
+          <AcompanhamentoPainel
+            empresas={todas.flatMap((l) => (typeof l.e.realId === 'string' ? [{ id: l.e.realId, nome: l.e.n }] : []))}
+            podeLancar={podeOperar(s.usuario)}
+          />
+        )}
       </section>
 
       {s.modal && lm && <JanelaAberta m={s.modal} l={lm} todas={todas} agora={agora} />}
