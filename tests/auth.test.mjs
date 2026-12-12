@@ -75,6 +75,29 @@ test("persistent sessions: hash only, restart, expiration, revocation and author
     auth.identity({ headers: { cookie: "adtis_demo=forged" } }),
   );
 });
+test("original administrator login tolerates case and spaces without bypassing credentials or throttling", async () => {
+  const password = randomBytes(24).toString("hex");
+  const password_hash = await hashPassword(password);
+  const calls = [];
+  let blocked = false;
+  const query = async (sql, args) => {
+    if (sql.includes("auth_login_gate")) { calls.push(args[0]); return { rows: [{ allowed: !blocked }] }; }
+    if (sql.includes("auth_credential")) { calls.push(args[0]); return { rows: args[0] === "lsnADMIN" ? [{ id: "lsnADMIN", name: "Admin", role: "ADMIN", password_hash, mfa_required: true }] : [] }; }
+    if (sql.includes("auth_record_login_result")) { calls.push(args[0]); return { rows: [{ allowed: true }] }; }
+    if (sql.includes("auth_create_session")) return { rows: [{ created: true }] };
+    throw Error("Unexpected query");
+  };
+  const auth = createAuth(query, { unified: true });
+  const req = { headers: {} };
+  const result = await auth.login({ username: "  LSNADMIN ", password }, req);
+  assert.equal(result.actor.id, "lsnADMIN");
+  assert.equal(result.mfaRequired, true);
+  assert.deepEqual(calls, ["lsnADMIN", "lsnADMIN", "lsnADMIN"]);
+  await assert.rejects(auth.login({ username: "lsnadmin", password: "wrong" }, req), e => e.status === 401);
+  blocked = true;
+  await assert.rejects(auth.login({ username: "LsnAdmin", password }, req), e => e.status === 429);
+});
+
 test("Railway forces real auth and secure host cookie even with DEMO_MODE", () => {
   const saved = { ...process.env };
   try {
@@ -89,7 +112,7 @@ test("Railway forces real auth and secure host cookie even with DEMO_MODE", () =
     assert.equal(config.ssl.rejectUnauthorized, true);
     assert.match(
       sessionCookie("a".repeat(64)),
-      /^__Host-adtis_session=.*HttpOnly; SameSite=Strict; Path=\/; Max-Age=900; Secure$/,
+      /^__Host-adtis_session=.*HttpOnly; SameSite=Strict; Path=\/; Max-Age=34560000; Secure$/,
     );
     assert.match(sessionCookie(), /Max-Age=0; Secure/);
   } finally {
@@ -107,12 +130,16 @@ test("HTTP Railway: demo denied, private routes require session, login origin en
     process.env.DB_APP_PASSWORD = randomBytes(32).toString("hex");
     process.env.DB_AUTH_PASSWORD = randomBytes(32).toString("hex");
     const { createApp } = await import("../server/app.mjs");
+    const { EventEmitter } = await import("node:events");
     const { Readable } = await import("node:stream");
-    const server = createApp({ authQuery: async () => ({ rows: [] }), clock: () => Date.parse('2026-11-23T12:00:00Z') });
+    let now=Date.parse('2026-11-23T12:00:00Z');
+    const server = createApp({ authQuery: async () => ({ rows: [] }), clock: () => now });
     async function request(
       path,
       method = "GET",
       origin = process.env.APP_ORIGIN,
+      remoteAddress = '127.0.0.1',
+      forwardedFor,
     ) {
       return new Promise((resolve, reject) => {
         const req = Readable.from([
@@ -122,21 +149,24 @@ test("HTTP Railway: demo denied, private routes require session, login origin en
         ]);
         req.url = path;
         req.method = method;
-        req.headers = { origin, "content-type": "application/json" };
-        req.socket = { remoteAddress: "127.0.0.1" };
+        req.headers = { origin, "content-type": "application/json", ...(forwardedFor?{'x-forwarded-for':forwardedFor}:{}) };
+        req.socket = { remoteAddress };
         const headers = {};
-        const res = {
+        const res = Object.assign(new EventEmitter(), {
           setHeader(k, v) {
             headers[k] = v;
           },
           writeHead(status, h) {
             this.status = status;
+            this.statusCode = status;
             Object.assign(headers, h);
           },
           end(body) {
+            this.writableFinished = true;
+            this.emit("finish");
             resolve({ status: this.status, headers, body: JSON.parse(body) });
           },
-        };
+        });
         try {
           server.emit("request", req, res);
         } catch (error) {
@@ -152,8 +182,12 @@ test("HTTP Railway: demo denied, private routes require session, login origin en
     );
     assert.equal((await request("/api/auth/login", "POST")).status, 401);
     assert.equal((await request("/api/auth/logout", "POST")).status, 200);
-    for (let i = 0; i < 9; i++) await request("/api/auth/login", "POST");
+    for (let i = 0; i < 9; i++) assert.equal((await request("/api/auth/login", "POST")).status,401,'first ten attempts remain eligible for authentication');
     assert.equal((await request("/api/auth/login", "POST")).status, 429);
+    assert.equal((await request('/api/auth/login','POST',process.env.APP_ORIGIN,'127.0.0.2')).status,401,'one peer cannot exhaust another peer login budget');
+    assert.equal((await request('/api/auth/login','POST',process.env.APP_ORIGIN,'127.0.0.1','127.0.0.3')).status,429,'forwarded header cannot bypass the TCP peer limit');
+    now+=60000;
+    assert.equal((await request('/api/auth/login','POST')).status,401,'login budget resets in the next window');
   } finally {
     process.env = saved;
   }

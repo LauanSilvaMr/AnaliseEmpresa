@@ -1,8 +1,65 @@
 import { insist } from "./domain.mjs";
+import { FLOW_ACTIONS } from "../shared/analysis-flow.mjs";
 // Closed route inventory; permissions are exact keys from shared/permissions.json.
 export function routeContract(route, body = {}) {
   const [method, path] = route.split(" ");
   let m;
+  if (route === "POST /api/filho/convert-to-startup") return {action:"startup.analysis.create",childConversion:true};
+  if (route === "POST /api/filho/delete-lead") return {action:"superadmin.manage",global:true};
+  if (path==='/api/analytics/child-alerts'&&method==='GET') return {action:'captacao.read',global:true};
+  if (path==='/api/analytics/child-alerts/sync'&&method==='POST') return {action:'captacao.triage'};
+  if (/^\/api\/analytics\/child-alerts\/[^/]+\/(?:read|status)$/.test(path)&&method==='POST') return {action:'captacao.triage'};
+  if (/^\/api\/analytics\/child-questions(?:\/[^/]+)?$/.test(path)) return {action:method==='GET'?'questionnaire.read':'questionnaire.manage'};
+  if(path==='/api/analytics/child-questions/versions'&&method==='GET')return {action:'questionnaire.read',global:true};
+  if(path==='/api/analytics/child-questions/reset'&&method==='POST')return {action:'questionnaire.manage',global:true};
+  if (path === "/api/analytics/exit-reasons" && method === "GET") return { action: "reports.read", any: true };
+  if (path === "/api/analytics/meta4-targets" && method === "GET") return { action: "reports.read", any: true };
+  if (path === "/api/analytics/meta4-targets" && (method === "PUT" || method === "POST")) return { action: "superadmin.manage", global: true };
+  if (path === "/api/analysis-flow/sla-config" && method === "GET") return { action: "evaluation.read", any: true };
+  if (path === "/api/analysis-flow/sla-config" && (method === "PUT" || method === "POST")) return { action: "superadmin.manage", global: true };
+  if ((m = path.match(/^\/api\/startups\/([a-f0-9-]{36})\/public-evidences$/)) && method === "GET") return { action: "evaluation.read", startupId: m[1] };
+  if ((m = path.match(/^\/api\/public-evidences\/([a-f0-9-]{36})\/decide$/)) && method === "POST") return { action: "evaluation.triage", any: true };
+  if ((m = path.match(/^\/api\/analyses\/([a-f0-9-]{36})\/devolutiva$/)) && method === "GET") return { action: "evaluation.read", analysisId: m[1] };
+  if ((m = path.match(/^\/api\/analyses\/([a-f0-9-]{36})\/devolutiva$/)) && method === "POST") return { action: "evaluation.disec.edit", alternatives: ["evaluation.approve", "superadmin.manage"], analysisId: m[1] };
+  if ((m = path.match(/^\/api\/analyses\/([a-f0-9-]{36})\/devolutiva\/approve$/)) && method === "POST") return { action: "evaluation.approve", alternatives: ["superadmin.manage"], analysisId: m[1] };
+  // Global dashboard access never grants account administration or infrastructure operations.
+  if ((method==='GET' && /^\/api\/analytics\/(?:overview|stream|ws|realtime-status|metrics-definitions|views|config|incidents|alerts|reports(?:\/[^/]+\/download)?)$/.test(path)) ||
+      (['POST','PUT','PATCH','DELETE'].includes(method) && /^\/api\/analytics\/(?:views|config|incidents\/[^/]+(?:\/status)?|alerts\/[^/]+(?:\/mute)?|reports(?:\/schedule(?:\/[^/]+)?)?)$/.test(path))) {
+    return {action:'analytics.access',global:true};
+  }
+  if (path.startsWith("/api/analytics/") && !(method === "POST" && path === "/api/analytics/events")) {
+    return { action: "superadmin.manage" };
+  }
+  if (
+    route === "POST /api/filho/public-diagnostic" ||
+    route === "GET /api/filho/questions" ||
+    route === "GET /api/public/institution" ||
+    (method === "GET" && /^\/api\/public\/client-portal\/[a-z0-9-]+$/.test(path)) ||
+    (method === "POST" && /^\/api\/public\/client-portal\/[a-z0-9-]+\/unlock$/.test(path))
+  ) {
+    return null;
+  }
+  if(/^\/api\/identity\/mailbox-requests(?:\/[a-f0-9-]{36})?$/.test(path)&&method==='GET')return {action:'account.read'};
+  if(/^\/api\/identity\/mailbox-requests\/[a-f0-9-]{36}\/action$/.test(path)&&method==='POST')return {action:'account.review'};
+  if(["GET /api/communication/preferences","POST /api/communication/preferences","GET /api/communication/catalog","GET /api/identity/me/sessions","POST /api/identity/me/sessions/revoke-others","POST /api/identity/me/password","GET /api/portal/client-panel"].includes(route))return {self:true};
+  if(route==="GET /api/communication/operations")return {action:"environment.read"};
+  // E-mail global: somente o Superadmin (o banco reconfere superadmin.manage e a senha recente no envio).
+  if(/^\/api\/communication\/broadcasts(?:\/audience)?$/.test(path)&&(method==='GET'||(method==='POST'&&path==='/api/communication/broadcasts')))return {action:'superadmin.manage',global:true};
+  if (method === "GET" && /^\/api\/filho\/(?:empresas|responsaveis)$/.test(path)) return { action:"captacao.read" };
+  if (/^\/api\/filho\/oportunidades\/[^/]+\/[^/]+$/.test(path) && ["GET","POST"].includes(method))
+    return { action: method==="GET" ? "captacao.read" : "captacao.assign" };
+  if (method === "GET" && (path === "/api/filho/analitica" ||
+      /^\/api\/filho\/diagnosticos\/[^/]+\/[^/]+$/.test(path))) return { action: "captacao.read" };
+  if((m=path.match(/^\/api\/workflow\/startups\/([a-f0-9-]{36})\/intelligence-owners$/))&&method==='GET')return {action:'workflow.manage',startupId:m[1]};
+  if(path==='/api/workflow/intelligence-export'&&method==='GET')return {action:'workflow.read',any:true};
+  if((m=path.match(/^\/api\/workflow\/startups\/([a-f0-9-]{36})\/intelligence-export$/))&&method==='GET')return {action:'workflow.read',startupId:m[1]};
+  if(path==='/api/workflow/partners'&&method==='GET')return {action:'workflow.read',any:true};
+  if(/^\/api\/workflow\/partners(?:\/[a-f0-9-]{36})?$/.test(path)&&method==='POST')return {action:'workflow.manage',any:true};
+  if((m=path.match(/^\/api\/workflow\/startups\/([a-f0-9-]{36})\/insights$/))&&method==='GET')return {action:'workflow.read',startupId:m[1]};
+  if((m=path.match(/^\/api\/workflow\/startups\/([a-f0-9-]{36})\/intelligence\/[a-f0-9-]{36}\/partner$/))&&method==='POST')return {action:'workflow.manage',startupId:m[1]};
+  if((m=path.match(/^\/api\/workflow\/startups\/([a-f0-9-]{36})\/opportunities\/[a-f0-9-]{36}\/references$/))&&['GET','POST'].includes(method))return {action:method==='POST'?'workflow.manage':'workflow.read',startupId:m[1]};
+  if(path==='/api/workflow/intelligence'&&method==='GET')return {action:'workflow.read',any:true};
+  if((m=path.match(/^\/api\/workflow\/startups\/([a-f0-9-]{36})\/(?:intelligence(?:\/[a-f0-9-]{36})?|opportunities\/[a-f0-9-]{36}\/details)$/)))return {action:method==='POST'?'workflow.manage':'workflow.read',startupId:m[1]};
   // Authenticated per-company communications and commercial opportunities.
   if ((m = path.match(/^\/api\/workflow\/startups\/([a-f0-9-]{36})\/(messages|engagement|opportunities)(?:\/([a-f0-9-]{36})\/state)?$/))) {
     const write = method === 'POST';
@@ -14,9 +71,18 @@ export function routeContract(route, body = {}) {
     };
   }
   if (path === "/api/identity/registrations") return { action: "account.read" };
-  if (/^\/api\/identity\/registrations\/[a-f0-9-]{36}\/review$/.test(path)) return { action: "account.review" };
+  if(method==='GET'&&path==='/api/identity/registration-metrics')return {action:'environment.read'};
+  if (/^\/api\/identity\/registrations\/[a-f0-9-]{36}\/(?:review|complements(?:\/cancel)?)$/.test(path)) return { action: "account.review" };
   if (/^\/api\/identity\/accounts\/[^/]+\/recovery$/.test(path)) return { action: "account.recovery.request" };
+  if (method==='POST' && /^\/api\/identity\/accounts\/[^/]+\/mfa-reset$/.test(path)) return {action:'account.recovery.request'};
   if (method === "GET" && /^\/api\/identity\/accounts\/[^/]+\/sessions$/.test(path)) return { action: "account.read" };
+  // Fluxo da Central de Análises (db/095): leitura exige avaliação; cada ação exige a permissão da etapa.
+  if(method==='GET'&&path==='/api/analysis-flow')return {action:'evaluation.read',any:true};
+  if(method==='POST'&&(m=path.match(/^\/api\/analysis-flow\/([a-f0-9-]{36})$/)))
+    return {action:Object.hasOwn(FLOW_ACTIONS,body?.action)?FLOW_ACTIONS[body.action]:'role.grant',analysisId:m[1]};
+  // Protocolos do Dash Geral: entrar na triagem exige quem tria; acompanhamento, quem gere o acompanhamento.
+  if((m=path.match(/^\/api\/startups\/([a-f0-9-]{36})\/stage-entries$/))&&['GET','POST'].includes(method))
+    return {action:method==='GET'?'startup.read':body?.stage==='ACOMPANHAMENTO'?'workflow.manage':'evaluation.triage',startupId:m[1]};
   if(/^\/api\/development\/mentors\/[a-f0-9-]{36}\/availability$/.test(path))return {action:"workflow.manage",any:true};
   if ((m=path.match(/^\/api\/enterprise\/startups\/([a-f0-9-]{36})\/(profile|submissions\/([a-f0-9-]{36}))$/))) return {granular:true,startupId:m[1],resourceType:m[2]==="profile"?"PROFILE":"SUBMISSION",resourceId:m[3]||m[1]};
   if ((m=path.match(/^\/api\/enterprise\/startups\/([a-f0-9-]{36})\/delegations$/))) return {action:"enterprise.collaborator.manage",startupId:m[1]};
@@ -48,10 +114,6 @@ export function routeContract(route, body = {}) {
     (m = path.match(/^\/api\/journey\/interviews\/([a-f0-9-]{36})\/complete$/))
   )
     return { interviewId: m[1], action: "captacao.triage" };
-  if (path === "/api/v2/campaigns")
-    return {
-      action: method === "GET" ? "questionnaire.read" : "questionnaire.publish",
-    };
   if (path === "/api/development/mentors")
     return { action: "workflow.manage", any: true };
   if (
@@ -81,28 +143,37 @@ export function routeContract(route, body = {}) {
   const fixed = {
     "GET /api/startups": "startup.read",
     "POST /api/startups": "startup.analysis.create",
+    "POST /api/startups/bulk-validate": "startup.analysis.create",
+    "POST /api/startups/bulk-import": "startup.analysis.create",
+    "POST /api/filho/convert-to-startup": "startup.analysis.create",
+    "GET /api/search": "startup.read",
     "GET /api/analyses": "evaluation.read",
     "GET /api/criteria": "criteria.read",
     "POST /api/criteria": "criteria.manage",
     "GET /api/metrics": "reports.read",
     "GET /api/audit-events": "audit.read",
     "GET /api/environment/database": "environment.read",
+    "GET /api/environment/integrations": "environment.read",
+    "GET /api/environment/operations": "environment.read",
+    "POST /api/environment/integrations": "superadmin.manage",
     "POST /api/registry/cnpj": "registry.lookup",
+    "POST /api/registry/cep": "registry.lookup",
+    "POST /api/registry/search": "registry.lookup",
     "GET /api/disec/methods": "methodology.read",
     "POST /api/disec/methods": "methodology.manage",
     "POST /api/disec/simulate": "methodology.simulate",
+    "POST /api/disec/simulate-portfolio": "methodology.simulate",
     "GET /api/disec/approach": "ranking.read",
     "GET /api/v2/ranking": "ranking.read",
+    "GET /api/v2/ranking/history": "ranking.read",
+    "GET /api/v2/institution": "environment.read",
+    "POST /api/v2/institution": "superadmin.manage",
     "GET /api/v2/metrics": "captacao.metrics",
     "GET /api/identity/accounts": "account.read",
     "POST /api/identity/grants": "role.grant",
     "POST /api/identity/teams": "team.manage",
     "GET /api/identity/teams": "team.manage",
     "POST /api/identity/memberships": "membership.manage",
-    "GET /api/captacao/questionnaires": "questionnaire.read",
-    "POST /api/captacao/questionnaires": "questionnaire.manage",
-    "GET /api/captacao/library": "questionnaire.read",
-    "POST /api/captacao/library": "questionnaire.library",
     "GET /api/captacao/submissions": "captacao.read",
     "POST /api/captacao/submissions": "enterprise.submission.write",
   };
@@ -136,6 +207,8 @@ export function routeContract(route, body = {}) {
     return { self: true };
   if (/^POST \/api\/identity\/teams\/[a-f0-9-]{36}\/members$/.test(route))
     return { action: "team.manage" };
+  if (method === "POST" && (m = path.match(/^\/api\/workflow\/documents\/([a-f0-9-]{36})\/renew$/)))
+    return { action: "document.request", resource: { kind: "documents", id: m[1] } };
   if (route === "POST /api/files")
     return {
       action: body.taskId
@@ -226,26 +299,6 @@ export function routeContract(route, body = {}) {
     };
   if (/^\/api\/identity\/grants\/[a-f0-9-]{36}\/revoke$/.test(path))
     return { action: "role.revoke", grantId: path.split("/")[4] };
-  if (/^\/api\/captacao\/questionnaires\/[a-f0-9-]{36}\/versions$/.test(path))
-    return {
-      action: method === "GET" ? "questionnaire.read" : "questionnaire.manage",
-    };
-  if (
-    /^\/api\/captacao\/versions\/[a-f0-9-]{36}\/(save|review|publish|duplicate)$/.test(
-      path,
-    )
-  )
-    return {
-      action: path.endsWith("/publish")
-        ? "questionnaire.publish"
-        : "questionnaire.manage",
-    };
-  if (
-    /^\/api\/captacao\/publications\/[a-f0-9-]{36}\/(suspend|close|archive)$/.test(
-      path,
-    )
-  )
-    return { action: "questionnaire.publish" };
   if (
     /^\/api\/workflow\/startups\/[a-f0-9-]{36}\/(plans|documents|revisions)$/.test(
       path,
@@ -293,6 +346,8 @@ export async function authorizeRoute(c, route, body = {}, cached) {
     "Operação sem contrato de autorização.",
   );
   if (contract.self) return;
+  if(contract.childConversion){for(const action of ["captacao.read","captacao.assign","captacao.decide"]) await c.query("SELECT identity.require_permission($1)",[action]);}
+  if(contract.global){await c.query("SELECT identity.require_permission($1)",[contract.action]);return;}
   if(contract.any){await c.query("SELECT identity.require_any_permission($1)",[contract.action]);return;}
   if(contract.granular){
     await c.query("SELECT workflow.require_field_context($1)",[contract.startupId]);

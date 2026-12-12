@@ -27,11 +27,21 @@
  }
  // Persistência apenas durante esta aba e sessão do navegador; nunca armazenar códigos ou segredos.
  const key='adtis-2-superadmin-v13-demo-session';
+ const realRows=rows=>Array.isArray(rows)&&rows.some(row=>row?._real===true);
  function readSnapshot(){
-   try{const raw=sessionStorage.getItem(key);return raw?JSON.parse(raw):null}catch{return null}
+   try{
+     const raw=sessionStorage.getItem(key),snapshot=raw?JSON.parse(raw):null;
+     if(window.ADTIS_LIVE||[snapshot?.users,snapshot?.requests,snapshot?.audit,snapshot?.teams].some(realRows)){
+       sessionStorage.removeItem(key);return null;
+     }
+     return snapshot;
+   }catch{return null}
  }
  function persist(){
    try{
+     if(window.ADTIS_LIVE||[USERS,REQUESTS,AUDIT,TEAMS].some(realRows)){
+       sessionStorage.removeItem(key);return;
+     }
      const strip=u=>Object.fromEntries(Object.entries(u).filter(([k])=>!['secretDemo','activationChallenge','mfaChallenge','password','token'].includes(k)));
      sessionStorage.setItem(key,JSON.stringify({version:13,users:USERS.map(strip),requests:REQUESTS,audit:AUDIT,teams:TEAMS}));
    }catch{} // file:// ou sandbox restrito; a navegação continua em memória
@@ -310,6 +320,7 @@
  },true);
  // Suspensão e reativação exigem justificativa; não existe revogação real de sessão neste HTML.
  document.addEventListener('click',ev=>{
+   if(window.ADTIS_LIVE)return;
    const btn=ev.target.closest('#actState');if(!btn)return;
    ev.preventDefault();ev.stopImmediatePropagation();
    const name=$id('editBody')?.querySelector('.n-viewgrid div:first-child span')?.textContent;
@@ -362,7 +373,7 @@
  window.adtisGrantCanBeAdded=function(id,permissionId){return listAllowed(user(id)||{}).has(permissionId)};
  // Atualizar a auditoria demonstrativa e o snapshot ao registrar operações do código legado.
  const originalLog=logAction;
- logAction=function(kind,title,detail){originalLog(kind,title,detail);persist()};
+ logAction=function(kind,title,detail){if(window.ADTIS_LIVE)return;originalLog(kind,title,detail);persist()};
  window.addEventListener('pagehide',persist);
  window.adtisV13={approveAccount,releaseAccount,activateAccount,applyActive,effectiveRights:window.adtisEffectiveRights,save: persist};
  updateUI();

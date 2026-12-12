@@ -1,0 +1,345 @@
+/**
+ * Critérios da metodologia DISEC — Meta 4, usados na triagem de mesa (N1) e na entrevista (N2).
+ * Cada critério: pergunta guia, âncoras da escala, nota de 1 a 5 (ou em branco, fora da conta), quem
+ * preencheu (analista ou startup) e evidência, obrigatória só para nota acima do limite (3).
+ * O enquadramento nas verticais alimenta a régua do B1, que sugere a nota; o analista confirma.
+ */
+import type { ReactElement } from 'react';
+import {
+  b1FromVertical,
+  criterionPoints,
+  fillers,
+  verticalChoices,
+  verticalFits,
+  type CriterioDisec,
+  type Encaixe,
+  type MetodoDisec,
+  type NotaCriterio,
+} from '../../../../../shared/disec-method.mjs';
+import type { RespostaFormulario } from '../api';
+import { CORES_ESCALA, FORMULARIO_POR_CRITERIO, ROTULOS_ESCALA } from '../config';
+import { fm1, respostaCompleta } from '../lib';
+import { DIFERENCA_MAXIMA_SEM_JUSTIFICATIVA, temJustificativaPropria } from '../../../../../shared/disec-suggestion.mjs';
+import { cor, Grp } from './Comum';
+import { CartoesVerticais } from './GuiaN1';
+
+export interface Enquadramento {
+  primaryVertical: string;
+  secondaryVerticals: string[];
+  verticalFit: '' | Encaixe;
+  verticalReason: string;
+}
+
+/** Texto curto da resposta do formulário: Sim/Não, quantas opções marcadas ou a vertical declarada. */
+export function textoRespostaFormulario(r: RespostaFormulario): string {
+  if (!r.valores.length) return 'sem resposta';
+  if (r.tipo === 'sn') return r.valores[0] === '1' ? 'Sim' : 'Não';
+  if (r.tipo === 'vt') return r.valores.map((v) => verticalChoices.find(([id]) => id === v)?.[1] ?? v).join(', ');
+  return `${r.valores.length} de 4 opções marcadas`;
+}
+
+const nomeVertical = (id: string) => verticalChoices.find(([v]) => v === id)?.[1] ?? id;
+
+export function EnquadramentoVertical({ e, mudar, metodo, somenteLeitura = false }: { e: Enquadramento; mudar: (p: Partial<Enquadramento>) => void; metodo: MetodoDisec; somenteLeitura?: boolean }): ReactElement {
+  const sug = b1FromVertical(e.primaryVertical, e.verticalFit, metodo);
+  const precisaEncaixe = /^V[1-6]$/.test(e.primaryVertical);
+  return (
+    <Grp titulo="Enquadramento nas verticais · alimenta o B1" sub={sug ? `régua do B1 sugere nota ${sug.score} · ${sug.label}` : e.primaryVertical ? 'sem regra na régua: o analista dá a nota do B1' : 'escolha a vertical principal'}>
+      <div className="gg c2">
+        <div className="fld2">
+          <div className="lb">
+            <label>Vertical principal</label>
+            <span className={`bd ${e.primaryVertical ? 'op' : 'rq'}`}>{e.primaryVertical ? 'Preenchida' : 'Obrigatória'}</span>
+          </div>
+          <select disabled={somenteLeitura} value={e.primaryVertical} aria-label="Vertical principal" onChange={(ev) => mudar({ primaryVertical: ev.target.value, secondaryVerticals: e.secondaryVerticals.filter((v) => v !== ev.target.value) })}>
+            <option value="">Selecione</option>
+            {verticalChoices.map(([id, nome]) => (
+              <option key={id} value={id}>
+                {/^V/.test(id) ? `${id} · ${nome}` : nome}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="fld2">
+          <div className="lb">
+            <label>Tipo de encaixe</label>
+            <span className={`bd ${!precisaEncaixe || e.verticalFit ? 'op' : 'rq'}`}>{precisaEncaixe ? (e.verticalFit ? 'Preenchido' : 'Obrigatório') : 'Opcional'}</span>
+          </div>
+          <select disabled={somenteLeitura} value={e.verticalFit} aria-label="Tipo de encaixe" onChange={(ev) => mudar({ verticalFit: ev.target.value as Enquadramento['verticalFit'] })}>
+            <option value="">Selecione</option>
+            {verticalFits.map(([id, nome]) => (
+              <option key={id} value={id}>
+                {nome}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      <div className="fld2" style={{ marginTop: 12 }}>
+        <div className="lb">
+          <label>Verticais secundárias (até 2)</label>
+          <span className="bd op">Opcional</span>
+        </div>
+        <div className="dsc-chips">
+          {verticalChoices
+            .filter(([id]) => /^V/.test(id) && id !== e.primaryVertical)
+            .map(([id, nome]) => {
+              const on = e.secondaryVerticals.includes(id);
+              const cheio = !on && e.secondaryVerticals.length >= 2;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  className={`dsc-chip ${on ? 'on' : ''}`}
+                  disabled={somenteLeitura || cheio}
+                  title={nome}
+                  onClick={() => mudar({ secondaryVerticals: on ? e.secondaryVerticals.filter((v) => v !== id) : [...e.secondaryVerticals, id] })}
+                >
+                  {id}
+                </button>
+              );
+            })}
+          {e.secondaryVerticals.length > 0 && <span className="n2hint">{e.secondaryVerticals.map(nomeVertical).join(' · ')}</span>}
+        </div>
+      </div>
+      <div className="fld2" style={{ marginTop: 12 }}>
+        <div className="lb">
+          <label>Motivo do enquadramento</label>
+          <span className={`bd ${e.verticalReason.trim() ? 'op' : 'rq'}`}>{e.verticalReason.trim() ? 'Preenchido' : 'Obrigatório'}</span>
+        </div>
+        <textarea disabled={somenteLeitura} rows={2} placeholder="Por que a solução se encaixa nesta vertical (pela descrição, na triagem de mesa)" value={e.verticalReason} onChange={(ev) => mudar({ verticalReason: ev.target.value })} />
+      </div>
+      <CartoesVerticais
+        principal={e.primaryVertical}
+        secundarias={e.secondaryVerticals}
+        somenteLeitura={somenteLeitura}
+        escolher={(id) => mudar({ primaryVertical: id, secondaryVerticals: e.secondaryVerticals.filter((v) => v !== id) })}
+      />
+    </Grp>
+  );
+}
+
+export function CartaoCriterio({
+  c,
+  s,
+  metodo,
+  mudar,
+  sugestaoB1,
+  somenteLeitura = false,
+  formulario = [],
+}: {
+  formulario?: readonly RespostaFormulario[];
+  c: CriterioDisec;
+  s: NotaCriterio | undefined;
+  metodo: MetodoDisec;
+  mudar: (p: Partial<NotaCriterio>) => void;
+  sugestaoB1?: { score: number; label: string } | null;
+  somenteLeitura?: boolean;
+}): ReactElement {
+  const v = s?.value ?? null;
+  const perguntas = c.questions ?? [];
+  const resposta = (id: string) => s?.answers?.find((a) => a.id === id)?.text ?? '';
+  const responder = (id: string, text: string) => {
+    const outras = (s?.answers ?? []).filter((a) => a.id !== id);
+    // Só respostas com texto são gravadas; em branco não vira resposta.
+    mudar({ answers: text.trim() ? [...outras, { id, text: text.slice(0, 1000) }].sort((a, b) => perguntas.findIndex((x) => x.id === a.id) - perguntas.findIndex((x) => x.id === b.id)) : outras });
+  };
+  const respondidas = perguntas.filter((x) => resposta(x.id).trim()).length;
+  const exigeEvid = v != null && v > metodo.evidenceAboveScore;
+  const niveis = metodo.scale.map((x) => x.value);
+  return (
+    <div className={`n2qc dsc-c ${respostaCompleta(metodo, s) ? 'ok' : ''}`} data-crit={c.id}>
+      {/* dsc-top/dsc-info: na N1 viram duas colunas (o que é | perguntas); fora dela, display: contents. */}
+      <div className="dsc-top">
+      <div className="dsc-info">
+      <div className="n2qh">
+        <span className="n2qn">{c.code}</span>
+        <p title={c.guidance}>
+          {c.name}
+          <small className="dsc-pts">
+            {fm1(criterionPoints(metodo, c))} pts · {c.required ? 'obrigatório' : 'em branco fica fora da conta'}
+          </small>
+          <span className="dsc-q">{c.question}</span>
+          {c.guidance && <span className="dsc-guia">{c.guidance}</span>}
+        </p>
+        <span className="n2ql" style={v != null ? cor(CORES_ESCALA[v] ?? '#14574b') : undefined}>
+          {v != null ? `${v} · ${ROTULOS_ESCALA[v] ?? ''}` : 'em branco'}
+        </span>
+      </div>
+      <div className="dsc-anc">
+        {Object.entries(c.anchors).map(([k, t]) => (
+          <span key={k}>
+            <b>{k}</b> {t}
+          </span>
+        ))}
+      </div>
+      {(() => {
+        const ligadas = (FORMULARIO_POR_CRITERIO[c.id] ?? []).map((i) => formulario.find((r) => r.indice === i)).filter((r): r is RespostaFormulario => !!r);
+        return ligadas.length ? (
+          <div className="dsc-form" aria-label={`Formulário · ${c.code}`}>
+            <div className="dsc-perg-h">No formulário do Diagnóstico (declarado pela startup)</div>
+            {ligadas.map((r) => (
+              <div key={r.indice}>
+                <span>{r.pergunta}</span> <b>{textoRespostaFormulario(r)}</b>
+              </div>
+            ))}
+          </div>
+        ) : null;
+      })()}
+      </div>
+      {perguntas.length > 0 && (
+        <div className="dsc-perg" aria-label={`Perguntas · ${c.code}`}>
+          <div className="dsc-perg-h">
+            Perguntas de apoio <span>{respondidas}/{perguntas.length} respondidas</span>
+          </div>
+          {perguntas.map((x, i) => (
+            <label key={x.id} className="dsc-perg-i">
+              <span>
+                {c.code}.{i + 1} {x.text ?? x.label}
+              </span>
+              <textarea
+                rows={2}
+                disabled={somenteLeitura}
+                maxLength={1000}
+                aria-label={`${c.code}.${i + 1} ${x.text ?? x.label ?? ''}`}
+                placeholder="Resposta (o que a pesquisa ou a entrevista mostrou)"
+                value={resposta(x.id)}
+                onChange={(ev) => responder(x.id, ev.target.value)}
+              />
+            </label>
+          ))}
+        </div>
+      )}
+      </div>
+      {sugestaoB1 !== undefined && (
+        <div className="dsc-sug">
+          {sugestaoB1 ? (
+            <>
+              <span>
+                Régua do B1: <b>nota {sugestaoB1.score}</b> · {sugestaoB1.label}
+              </span>
+              {!somenteLeitura && v !== sugestaoB1.score && (
+                <button type="button" className="btn" onClick={() => mudar({ value: sugestaoB1.score, filledBy: s?.filledBy ?? 'analyst' })}>
+                  Usar a nota sugerida
+                </button>
+              )}
+            </>
+          ) : (
+            <span>Régua do B1 sem sugestão para este enquadramento: o analista dá a nota.</span>
+          )}
+        </div>
+      )}
+      {s?.suggested && <SugestaoNota s={s} somenteLeitura={somenteLeitura} confirmar={() => mudar({ filledBy: 'analyst' })} />}
+      <div className="n2sg dsc-sg">
+        {niveis.map((x) => (
+          <button key={x} type="button" disabled={somenteLeitura} className={v === x ? 'on' : ''} style={cor(CORES_ESCALA[x] ?? '#14574b')} title={c.anchors[String(x)] ? `${x} · ${c.anchors[String(x)]}` : metodo.scale.find((e) => e.value === x)?.label} aria-description={c.anchors[String(x)] ?? undefined} onClick={() => mudar({ value: x, filledBy: s?.suggested ? 'analyst' : s?.filledBy ?? 'analyst' })}>
+            <b>{x}</b>
+            <small>{ROTULOS_ESCALA[x] ?? ''}</small>
+            {v === x && c.anchors[String(x)] && <small className="dsc-anc-on" style={{ display: 'block', fontWeight: 400, whiteSpace: 'normal' }}>{c.anchors[String(x)]}</small>}
+          </button>
+        ))}
+        <button type="button" disabled={somenteLeitura} className={v == null ? 'on' : ''} style={cor('#7a8f88')} title="Em branco: não entra no numerador nem no denominador" onClick={() => mudar({ value: null })}>
+          <b>—</b>
+          <small>Em branco</small>
+        </button>
+      </div>
+      <div className="dsc-row">
+        <div className="dsc-seg" role="group" aria-label={`Quem preencheu · ${c.code}`}>
+          <span>Preenchido por</span>
+          {fillers.map(([id, nome]) => (
+            <button key={id} type="button" disabled={somenteLeitura || v == null} className={s?.filledBy === id ? 'on' : ''} onClick={() => mudar({ filledBy: id })}>
+              {nome}
+            </button>
+          ))}
+        </div>
+        <input
+          aria-label={`Evidência · ${c.name}`}
+          disabled={somenteLeitura}
+          className={exigeEvid && !s?.evidence.trim() ? 'bad' : ''}
+          placeholder={exigeEvid ? `Evidência obrigatória (nota acima de ${metodo.evidenceAboveScore}): link ou anotação` : 'Evidência (link ou anotação) · opcional até a nota 3'}
+          value={s?.evidence ?? ''}
+          onChange={(ev) => mudar({ evidence: ev.target.value })}
+        />
+      </div>
+      <input aria-label={`Observação · ${c.name}`} disabled={somenteLeitura} placeholder="Observação do analista (opcional)" value={s?.justification ?? ''} onChange={(ev) => mudar({ justification: ev.target.value })} />
+    </div>
+  );
+}
+
+/**
+ * Nota sugerida automaticamente (regra versionada): pede confirmação do analista e, depois, mostra
+ * "Sugerida X → confirmada Y". Mudança de mais de 1 ponto exige justificativa própria.
+ */
+export function SugestaoNota({ s, confirmar, somenteLeitura = false }: { s: NotaCriterio; confirmar: () => void; somenteLeitura?: boolean }): ReactElement | null {
+  const sug = s.suggested;
+  if (!sug) return null;
+  const pendente = s.filledBy === 'startup';
+  const diverge = s.value != null && Math.abs(s.value - sug.value) > DIFERENCA_MAXIMA_SEM_JUSTIFICATIVA;
+  const faltaJustificativa = !pendente && diverge && !temJustificativaPropria(s);
+  return (
+    <div className={`dsc-sug ${pendente || faltaJustificativa ? 'pend' : 'ok'}`} style={pendente || faltaJustificativa ? { background: '#fff7e6', borderColor: '#f0c36d', color: '#7a4f00' } : undefined} data-sugestao={pendente ? 'pendente' : 'confirmada'} title={`Regra ${sug.rule} · versão ${sug.version} · ${sug.source}`}>
+      {pendente ? (
+        <>
+          <span>
+            Nota <b>{sug.value}</b> sugerida pelo formulário (autodeclarada): confirme ou escolha outra nota.
+          </span>
+          {!somenteLeitura && (
+            <button type="button" className="btn" onClick={confirmar}>
+              Confirmar
+            </button>
+          )}
+        </>
+      ) : (
+        <span>
+          Sugerida {sug.value} → confirmada {s.value ?? 'em branco'}
+          {faltaJustificativa && <b> · escreva a justificativa na observação (mudou mais de {DIFERENCA_MAXIMA_SEM_JUSTIFICATIVA} ponto)</b>}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Lista de critérios; o B1 recebe a sugestão da régua a partir do enquadramento. */
+export function ListaCriterios({
+  metodo,
+  criterios,
+  notas,
+  mudarNota,
+  enquadramento,
+  somenteLeitura = false,
+  formulario = [],
+}: {
+  formulario?: readonly RespostaFormulario[];
+  metodo: MetodoDisec;
+  criterios: readonly CriterioDisec[];
+  notas: readonly NotaCriterio[];
+  mudarNota: (id: string, p: Partial<NotaCriterio>) => void;
+  enquadramento: Enquadramento;
+  somenteLeitura?: boolean;
+}): ReactElement {
+  const sug = b1FromVertical(enquadramento.primaryVertical, enquadramento.verticalFit, metodo);
+  return (
+    <div className="n2q3">
+      {criterios.map((c) => (
+        <CartaoCriterio
+          key={c.id}
+          c={c}
+          s={notas.find((x) => x.id === c.id)}
+          metodo={metodo}
+          mudar={(p) => mudarNota(c.id, p)}
+          sugestaoB1={c.id === 'vertical' ? sug : undefined}
+          somenteLeitura={somenteLeitura}
+          formulario={formulario}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** Notas vazias de todos os critérios, completando as já gravadas. */
+export function notasIniciais(metodo: MetodoDisec, gravadas: readonly NotaCriterio[] = []): NotaCriterio[] {
+  return metodo.criteria.map((c) => {
+    const s = gravadas.find((x) => x.id === c.id);
+    return { id: c.id, value: s?.value ?? null, filledBy: s?.filledBy ?? null, justification: s?.justification ?? '', evidence: s?.evidence ?? '', ...(s?.answers ? { answers: s.answers } : {}), ...(s?.suggested ? { suggested: s.suggested } : {}) };
+  });
+}

@@ -10,6 +10,7 @@ work/
 
 .env.docker
 /backups/
+services/analytics-go/bin/
 
 # Segredos locais; modelos de configuração continuam publicáveis.
 .env
@@ -31,3 +32,9 @@ work/
 /docs/reconstrucao-*/
 /docs/ADTIS-2.0-*.json
 /docs/ADTIS-2.0-*.png
+
+# Caches do Python e arquivos vazios criados por redirecionamento acidental no shell.
+__pycache__/
+*.pyc
+/node
+/*@[0-9]*

@@ -1,6 +1,8 @@
+import {sharedPublicationFixture} from './shared-publication-fixture.mjs';
 import { artifactPath } from "./artifacts.mjs";
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { finishSyntheticMfa } from './mfa-fixtures.mjs';
+import { createHash, randomUUID } from "node:crypto";
 import { mkdtemp, rm, mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { testRuntime } from "./v2-test-runtime.mjs";
@@ -38,7 +40,7 @@ const rootGrant = (
   )
 ).rows[0].id;
 const password = "Synthetic-only-journey-password-12345";
-async function accept(login) {
+async function accept(login,{registrationReview=false}={}) {
   const secret = (
     await root.query(
       "SELECT t.purpose,t.digest,s.ciphertext,s.verification_ciphertext \"verificationCiphertext\" FROM identity.access_token t JOIN identity.delivery_secret s ON s.digest=t.digest WHERE t.login=$1 AND t.consumed_at IS NULL AND t.revoked_at IS NULL ORDER BY t.created_at DESC LIMIT 1",
@@ -57,20 +59,25 @@ async function accept(login) {
   }
   const accepted = await req("/identity/accept", {
     method: "POST",
-    body: { token, password, name: "Conta de teste " + login.split("@")[0] },
+    body: { token, password, name: "Conta de teste " + login.split("@")[0],...(registrationReview?{termsAccepted:true,privacyAcknowledged:true}:{}) },
     expected: 201,
   });
   await req("/identity/accept", {
     method: "POST",
-    body: { token, password },
+    body: { token, password,...(registrationReview?{termsAccepted:true,privacyAcknowledged:true}:{}) },
     expected: 409,
   });
+  if(registrationReview){
+    const registration=(await root.query('SELECT id,revision FROM identity.registration WHERE user_id=$1',[accepted.json.id])).rows[0];
+    await req('/identity/registrations/'+registration.id+'/review',{cookie:rootSession.cookie,method:'POST',body:{decision:'APPROVED',revision:registration.revision,reason:'Cadastro institucional de captação conferido na jornada sintética'},expected:200});
+  }
   const loginResponse = await req("/auth/login", {
     method: "POST",
     body: { username: login, password },
     expected: 200,
   });
   const cookie = loginResponse.response.headers.get("set-cookie").split(";")[0];
+  await finishSyntheticMfa(ctx,loginResponse,login);
   let snapshot = (await req("/session", { cookie, expected: 200 })).json;
   const context =
     snapshot.contexts.find((c) => c.type === "INTERNAL") ||
@@ -92,6 +99,7 @@ async function invite(
   actions,
   startupId = null,
   parentId = rootGrant,
+  supervisorGrantId = undefined,
 ) {
   await req("/identity/invitations", {
     cookie: issuer.cookie,
@@ -103,12 +111,16 @@ async function invite(
       startupId,
       parentId,
       context: startupId ? "ENTERPRISE" : "INTERNAL",
+      ...(supervisorGrantId ? { supervisorGrantId } : {}),
     },
     expected: 202,
   });
   return accept(login);
 }
-let admin,
+let runtimeClosed=false,
+  manualJourney,
+  newerEvaluationId,
+  admin,
   analyst,
   manager,
   collaborator,
@@ -120,7 +132,7 @@ let admin,
 try {
 
   await check("ACTIVATION_PHRASE_FLOW_SYNTHETIC", async () => {
-    const login = "phrase-" + randomUUID() + "@example.invalid";
+    const login = "phrase." + randomUUID().replaceAll("-", "") + "@adtis.org.br";
     const phrase = "Palavra chave sintetica ADTIS 2026";
     const expires = new Date(Date.now() + 3600000).toISOString();
 
@@ -216,7 +228,7 @@ try {
 
 
   await check("ACTIVATION_PHRASE_LOCKOUT", async () => {
-    const login = "lockout-" + randomUUID() + "@example.invalid";
+    const login = "lockout." + randomUUID().replaceAll("-", "") + "@adtis.org.br";
     const phrase = "Segredo sintetico protegido 2026";
 
     await req("/identity/invitations", {
@@ -293,7 +305,7 @@ try {
   await check(
     "INVITATION_EXPIRATION_PHRASE_REPLACEMENT_REVOCATION_AND_SAFE_LIST",
     async () => {
-      const login = "phrase-admin-" + randomUUID() + "@example.invalid";
+      const login = "phrase.admin." + randomUUID().replaceAll("-", "") + "@adtis.org.br";
       const originalPhrase = "Segredo sintetico administrativo inicial";
       const replacementPhrase = "Segredo sintetico administrativo substituto";
       await req("/identity/invitations", {
@@ -447,7 +459,7 @@ try {
         )
       ).rows[0];
     };
-    const login = "verified-" + randomUUID() + "@example.invalid";
+    const login = "verified." + randomUUID().replaceAll("-", "") + "@adtis.org.br";
     const item = await makeInvitation(login);
     const token = revealSecret(
       { ...item, purpose: "INVITE" },
@@ -486,7 +498,7 @@ try {
       expected: 422,
     });
 
-    const lockedLogin = "locked-" + randomUUID() + "@example.invalid";
+    const lockedLogin = "locked." + randomUUID().replaceAll("-", "") + "@adtis.org.br";
     const lockedItem = await makeInvitation(lockedLogin);
     const lockedToken = revealSecret(
       { ...lockedItem, purpose: "INVITE" },
@@ -506,7 +518,7 @@ try {
       expected: 429,
     });
 
-    const resendLogin = "resend-" + randomUUID() + "@example.invalid";
+    const resendLogin = "resend." + randomUUID().replaceAll("-", "") + "@adtis.org.br";
     const oldItem = await makeInvitation(resendLogin);
     const oldToken = revealSecret(
       { ...oldItem, purpose: "INVITE" },
@@ -551,7 +563,7 @@ try {
       .map((p) => p.action);
     admin = await invite(
       rootSession,
-      "admin-" + randomUUID() + "@example.invalid",
+      "gestor." + randomUUID().replaceAll("-", "") + "@adtis.org.br",
       "ADMIN_DELEGADO",
       rights,
     );
@@ -578,12 +590,28 @@ try {
         })
       ).json.items.some((g) => g.id === group.id),
     );
+    // Pessoas da equipe interna só são adicionadas pelo Superadmin: o admin delegado recebe 403.
+    const blocked = await req("/identity/invitations", {
+      cookie: admin.cookie,
+      method: "POST",
+      body: {
+        login: "blocked." + randomUUID().replaceAll("-", "") + "@adtis.org.br",
+        role: "ANALISTA",
+        actions: roleActions.ANALISTA,
+        parentId: parent,
+        context: "INTERNAL",
+      },
+      expected: 403,
+    });
+    assert.equal(blocked.json.code, "SUPERADMIN_REQUIRED");
+    // O Superadmin adiciona o analista e indica o admin delegado como supervisor (db/093).
     analyst = await invite(
-      admin,
-      "analyst-" + randomUUID() + "@example.invalid",
+      rootSession,
+      "analyst." + randomUUID().replaceAll("-", "") + "@adtis.org.br",
       "ANALISTA",
       roleActions.ANALISTA,
       null,
+      rootGrant,
       parent,
     );
     const page = await req("/identity/accounts", {
@@ -645,7 +673,7 @@ try {
         expected: 201,
       })
     ).json;
-    const login = "lifecycle-" + randomUUID() + "@example.invalid";
+    const login = "lifecycle." + randomUUID().replaceAll("-", "") + "@adtis.org.br";
     const expiresAt = new Date(Date.now() + 2 * 86400000).toISOString();
     await req("/identity/invitations", {
       cookie: rootSession.cookie,
@@ -756,9 +784,9 @@ try {
       "Vigência reduzida após revisão administrativa sintética.",
     );
   });
-  let draft, publicSlug, prospect;
+  let draft, publicSlug, prospect, completedInterviewRevision;
   await check(
-    "CAMPAIGN_PROSPECT_ASSIGNMENT_COMPLEMENT_INTERVIEW_DECISION_AND_ADMISSION",
+    "SHARED_PROSPECT_ASSIGNMENT_COMPLEMENT_INTERVIEW_DECISION_AND_ADMISSION",
     async () => {
       const definition = {
         title: "Jornada integrada sintética",
@@ -772,48 +800,15 @@ try {
           },
         ],
       };
-      const form = (
-        await req("/captacao/questionnaires", {
-          cookie: rootSession.cookie,
-          method: "POST",
-          body: { definition },
-          expected: 201,
-        })
-      ).json;
-      await req("/captacao/versions/" + form.versionId + "/review", {
-        cookie: rootSession.cookie,
-        method: "POST",
-        body: { revision: 1 },
-        expected: 200,
-      });
-      await req("/captacao/versions/" + form.versionId + "/publish", {
-        cookie: rootSession.cookie,
-        method: "POST",
-        body: { revision: 2 },
-        expected: 201,
-      });
-      const campaign = (
-        await req("/v2/campaigns", {
-          cookie: rootSession.cookie,
-          method: "POST",
-          body: {
-            versionId: form.versionId,
-            name: "Campanha de teste integrada",
-            objective: "Validar admissão, acompanhamento e mentoria",
-            responsibleId: rootSession.id || "lsnADMIN",
-            access: "PUBLIC",
-          },
-          expected: 201,
-        })
-      ).json;
-      publicSlug = campaign.slug;
-      const login = "prospect-" + randomUUID() + "@example.invalid";
+      const publication=await sharedPublicationFixture(ctx,definition);
+      publicSlug = publication.slug;
+      const login = "prospect." + randomUUID().replaceAll("-", "") + "@adtis.org.br";
       await req("/captacao/register", {
         method: "POST",
-        body: { slug: publicSlug, email: login },
+        body: { slug: publicSlug, email: login, name:'Solicitante sintético de captação',phone:'85999990000',organization:'Instituição sintética',purpose:'Participar da campanha institucional' },
         expected: 202,
       });
-      prospect = await accept(login);
+      prospect = await accept(login,{registrationReview:true});
       draft = (
         await req("/captacao/forms/" + publicSlug + "/draft", {
           cookie: prospect.cookie,
@@ -859,16 +854,8 @@ try {
         expected: 200,
       });
       const base = "/journey/submissions/" + draft.id;
-      await req(base + "/advance", {
-        cookie: analyst.cookie,
-        method: "POST",
-        body: {
-          revision: 2,
-          stage: "IN_TRIAGE",
-          reason: "Triagem documental inicial iniciada",
-        },
-        expected: 200,
-      });
+      // Shared journey remains operable without a standalone capture dashboard.
+      await req(base + '/advance',{cookie:analyst.cookie,method:'POST',body:{revision:2,stage:'IN_TRIAGE',reason:'Triagem documental inicial iniciada'},expected:200});
       await req(base + "/advance", {
         cookie: analyst.cookie,
         method: "POST",
@@ -947,53 +934,81 @@ try {
         },
         expected: 200,
       });
-      const interview = (
-        await req(base + "/interviews", {
-          cookie: analyst.cookie,
-          method: "POST",
-          body: {
-            revision: 6,
-            startsAt: new Date().toISOString(),
-            participants: "Analista e gestor sintéticos",
-            agenda: "Levantamento DISEC de tecnologia e alinhamento",
-          },
-          expected: 200,
-        })
-      ).json;
-      const survey = Object.fromEntries(
-        [
-          "technology",
-          "traction",
-          "team",
-          "capital",
-          "regulatory",
-          "ip",
-          "vertical",
-          "synergy",
-          "susImpact",
-          "persona",
-          "territory",
-          "intention",
-          "agenda",
-          "decisionMaker",
-        ].map((k) => [k, "Evidência sintética para " + k]),
-      );
-      await req("/journey/interviews/" + interview.id + "/complete", {
-        cookie: analyst.cookie,
-        method: "POST",
-        body: {
-          revision: 7,
-          minutes: "Ata sintética de levantamento e validação das evidências",
-          opinion: "Parecer técnico sintético favorável à admissão",
-          survey,
-        },
-        expected: 200,
-      });
+      {
+       const appointmentPath=base+'/interviews';
+       await req(appointmentPath,{cookie:analyst.cookie,method:'POST',body:{revision:6,startsAt:'2026-12-02T17:30:00.000Z',participants:'Analista e gestor sintéticos',agenda:'Levantamento DISEC de tecnologia e alinhamento'},expected:200});
+       const initialBooking=(await req(base,{cookie:analyst.cookie,expected:200})).json;
+       const initialInterview=initialBooking.interviews.find(row=>row.booking_state==='SCHEDULED');
+       await req(appointmentPath,{cookie:analyst.cookie,method:'POST',body:{action:'confirm',interviewId:initialInterview.id,revision:initialBooking.process.revision,reason:'Agendamento confirmado na jornada sintética.'},expected:200});
+       const confirmedBooking=(await req(base,{cookie:analyst.cookie,expected:200})).json;
+       await req(appointmentPath,{cookie:analyst.cookie,method:'POST',body:{action:'reschedule',interviewId:initialInterview.id,revision:confirmedBooking.process.revision,startsAt:'2026-12-02T18:30:00.000Z',reason:'Reagendamento conferido na jornada sintética.'},expected:200});
+       const booking = (await req(base, { cookie: analyst.cookie, expected: 200 })).json;
+       assert.equal(booking.interviews.find(row => row.booking_state === 'RESCHEDULED').starts_at, '2026-12-02T17:30:00.000Z');
+       const activeInterview = booking.interviews.find(row => row.booking_state === 'SCHEDULED');
+       assert.equal(activeInterview.starts_at, '2026-12-02T18:30:00.000Z');
+       await req(base + '/interviews', {
+         cookie: prospect.cookie, method: 'POST', expected: 403,
+         body: { action: 'cancel', interviewId: activeInterview.id, revision: booking.process.revision, reason: 'Solicitação sem autorização.' },
+       });
+       const change = (body, key, expected = 200) => req(base + '/interviews', {
+         cookie: analyst.cookie, method: 'POST', body, key, expected,
+       });
+       const cancellation = { action: 'cancel', interviewId: activeInterview.id, revision: booking.process.revision, reason: 'Entrevistado solicitou cancelamento.' };
+       const cancellationKey = randomUUID();
+       const eventStream = await fetch(ctx.origin + '/api/events/stream', {
+         headers: { cookie: rootSession.cookie },
+         signal: AbortSignal.timeout(10_000),
+       });
+       assert.equal(eventStream.status, 200);
+       const reader = eventStream.body.getReader();
+       try {
+         const cancelled = await change(cancellation, cancellationKey);
+         const eventId = 'act_' + cancelled.response.headers.get('x-request-id');
+         let frames = '';
+         const decoder = new TextDecoder();
+         while (!frames.includes(eventId)) {
+           const chunk = await reader.read();
+           assert.equal(chunk.done, false, 'a outra sessão recebeu a invalidação');
+           frames += decoder.decode(chunk.value, { stream: true });
+         }
+         const frame = frames.split('\n\n').find(value => value.includes(eventId));
+         assert.match(frame, /"eventName":"capture_journey_updated"/);
+         assert.ok(!frame.includes(activeInterview.id));
+         const reread = (await req(base, { cookie: rootSession.cookie, expected: 200 })).json;
+         assert.equal(reread.interviews.find(row => row.id === activeInterview.id).booking_state, 'CANCELLED');
+         console.log('PASS_CAPTURE_REALTIME: outra sessão recebeu a invalidação e releu o estado confirmado');
+       } finally {
+         await reader.cancel().catch(() => {});
+       }
+       const repeated = await change(cancellation, cancellationKey);
+       assert.equal(repeated.response.headers.get('idempotency-replayed'), 'true');
+       await change(cancellation, randomUUID(), 409);
+       const appointment = {
+         participants: 'Analista e gestor sintéticos',
+         agenda: 'Levantamento DISEC após cancelamento',
+         startsAt: new Date(Date.now() - 86_400_000).toISOString(),
+       };
+       const replacement = (await change({ ...appointment, revision: booking.process.revision + 1 })).json;
+       await change({ action: 'noShow', interviewId: replacement.id, revision: booking.process.revision + 2, reason: 'Ausência confirmada pelo entrevistador.' });
+       await change({ ...appointment, revision: booking.process.revision + 3 });
+       const pending=(await req(base,{cookie:analyst.cookie,expected:200})).json;
+       const interview=pending.interviews.find(row=>!row.completed_at&&['SCHEDULED','CONFIRMED'].includes(row.booking_state));
+       const survey=Object.fromEntries(['technology','traction','team','capital','regulatory','ip','vertical','synergy','susImpact','persona','territory','intention','agenda','decisionMaker'].map(key=>[key,'Evidência sintética para '+key]));
+       await req('/journey/interviews/'+interview.id+'/complete',{cookie:analyst.cookie,method:'POST',body:{revision:pending.process.revision,minutes:'Ata sintética de levantamento e validação das evidências',survey,opinion:'Parecer técnico sintético favorável à admissão'},expected:200});
+       const observed=(await req(base,{cookie:analyst.cookie,expected:200})).json;
+       assert.equal(observed.process.stage,'INTERVIEW_DONE');
+       completedInterviewRevision = observed.process.revision;
+       assert.equal(completedInterviewRevision, booking.process.revision + 5);
+       assert.ok(observed.interviews.some(row => row.booking_state === 'CANCELLED'));
+       assert.ok(observed.interviews.some(row => row.booking_state === 'NO_SHOW'));
+       assert.equal(Object.keys(observed.interviews.find(row => row.completed_at).survey).length,14);
+       console.log('PASS_SHARED_JOURNEY_INTERVIEW: schedule, confirm, reschedule, cancel, no-show and complete persisted');
+      }
       await req(base + "/advance", {
         cookie: analyst.cookie,
         method: "POST",
         body: {
-          revision: 8,
+          revision: completedInterviewRevision,
           stage: "AWAITING_DECISION",
           reason: "Parecer técnico encaminhado à decisão administrativa",
         },
@@ -1003,7 +1018,7 @@ try {
         cookie: analyst.cookie,
         method: "POST",
         body: {
-          revision: 9,
+          revision: completedInterviewRevision + 1,
           outcome: "ADMIT",
           reason: "Analista não deve decidir a própria admissão",
         },
@@ -1013,7 +1028,7 @@ try {
         cookie: admin.cookie,
         method: "POST",
         body: {
-          revision: 9,
+          revision: completedInterviewRevision + 1,
           outcome: "ADMIT",
           reason:
             "Decisão institucional fundamentada nas evidências da entrevista",
@@ -1040,6 +1055,13 @@ try {
           expected: 201,
         })
       ).json;
+      // Admission grants a critical enterprise capability. The prior password-only
+      // session must be replaced by a real login and MFA enrollment.
+      await req('/session',{cookie:prospect.cookie,expected:401});
+      const promotedLogin=await req('/auth/login',{method:'POST',body:{username:prospect.login,password},expected:200});
+      assert.equal(promotedLogin.json.mfaRequired,true);
+      await finishSyntheticMfa(ctx,promotedLogin,prospect.login);
+      prospect.cookie=promotedLogin.response.headers.get('set-cookie').split(';')[0];
       await req("/identity/context", {
         cookie: prospect.cookie,
         method: "POST",
@@ -1052,6 +1074,11 @@ try {
           await req("/session", { cookie: prospect.cookie, expected: 200 })
         ).json,
       };
+      const deniedStream = await fetch(ctx.origin + '/api/events/stream', {
+        headers: { cookie: manager.cookie }, signal: AbortSignal.timeout(5_000),
+      });
+      assert.equal(deniedStream.status, 403);
+      await deniedStream.body?.cancel();
       const portal = await req("/portal", {
         cookie: manager.cookie,
         expected: 200,
@@ -1087,7 +1114,7 @@ try {
       ).id;
       collaborator = await invite(
         manager,
-        "collaborator-" + randomUUID() + "@example.invalid",
+        "collaborator." + randomUUID().replaceAll("-", "") + "@adtis.org.br",
         "COLABORADOR",
         roleActions.COLABORADOR,
         company.startupId,
@@ -1368,18 +1395,26 @@ try {
         ...evaluation.payload,
         scores: evaluation.payload.scores.map((s) => ({
           ...s,
-          value: 3,
+          value: 4,
+          filledBy: "analyst",
           justification:
             "Critério validado com as evidências sintéticas da entrevista.",
           evidence:
             "Documento sintético e levantamento registrados na jornada.",
         })),
         primaryVertical: "V4",
+        verticalFit: "direct",
         secondaryVerticals: [],
         verticalReason: "Solução de saúde com impacto na atenção primária.",
         interviewDate: "2026-11-12",
         participants: "Analista e decisor sintéticos",
       };
+      await req(path, {
+        cookie: analyst.cookie,
+        method: "POST",
+        body: { action: "complete", id: evaluation.id, revision: evaluation.revision, payload: evaluation.payload },
+        expected: 422,
+      });
       evaluation = (
         await req(path, {
           cookie: analyst.cookie,
@@ -1417,6 +1452,12 @@ try {
         },
         expected: 201,
       });
+      const awaitingPublication = (await req("/analytics/evaluation/workbench", {
+        cookie: rootSession.cookie,
+        expected: 200,
+      })).json.startups.find((row) => row.id === company.startupId);
+      assert.equal(awaitingPublication.overall, null);
+      assert.equal(awaitingPublication.pillars, null);
       await req("/disec/evaluations/" + evaluation.id + "/publish", {
         cookie: admin.cookie,
         method: "POST",
@@ -1428,7 +1469,42 @@ try {
         expected: 200,
       });
       assert.equal(portal.json.results[0].snapshot.evaluationId, evaluation.id);
-      assert.equal(portal.json.results[0].snapshot.score, 60);
+      // Meta 4: nota 4 em 1..5 → 75 em todos os pilares.
+      assert.equal(portal.json.results[0].snapshot.score, 75);
+      const workbench = (await req("/analytics/evaluation/workbench", {
+        cookie: rootSession.cookie,
+        expected: 200,
+      })).json;
+      const publishedCompany = workbench.startups.find((row) => row.id === company.startupId);
+      assert.equal(publishedCompany.overall, 75, "o painel usa o resultado DISEC publicado");
+      assert.equal(publishedCompany.track, portal.json.results[0].snapshot.route);
+      assert.deepEqual(publishedCompany.pillars, portal.json.results[0].snapshot.pillars);
+      const proposal = structuredClone(method.config || defaultMethod);
+      // Mudança de cálculo (limite de evidência) + corte: força o recálculo pelos critérios.
+      proposal.evidenceAboveScore = proposal.evidenceAboveScore === 4 ? 3 : 4;
+      proposal.thresholds.maturity = 80;
+      const simulation = {
+        baseVersion: method.version, config: proposal, reason: "Comparação sintética de ponderação e corte",
+      };
+      await req("/disec/simulate-portfolio", {
+        cookie: manager.cookie, method: "POST", body: simulation, expected: 403,
+      });
+      const {response, json:impact} = await req("/disec/simulate-portfolio", {
+        cookie: rootSession.cookie, method: "POST", body: simulation, expected: 200,
+      });
+      const change = impact.mudancas.find(item => item.id === evaluation.id);
+      assert.equal(impact.modo, "SIMULACAO_COM_RECALCULO");
+      assert.equal(change?.nota_atual, 75);
+      assert.equal(change?.nota_simulada, 75);
+      assert.notEqual(change.trilha_atual, change.trilha_simulada);
+      assert.ok(impact.grupos.vertical.some(group => group.nome === "V4"));
+      assert.match(impact.exportacao.csv, /Transição/);
+      assert.deepEqual((await root.query(
+        "SELECT payload,result,completed_at FROM adtis.disec_evaluation WHERE id=$1", [evaluation.id],
+      )).rows[0], immutable);
+      assert.equal((await root.query("SELECT after_data->>'reason' reason FROM adtis.audit_event WHERE request_id=$1 AND action='DISEC_PORTFOLIO_SIMULATED'",
+        [response.headers.get("x-request-id")])).rows[0]?.reason, simulation.reason);
+      console.log("PASS_DISEC_PORTFOLIO_RECALCULATION");
       const revision = (
         await req("/workflow/startups/" + company.startupId + "/revisions", {
           cookie: analyst.cookie,
@@ -1555,11 +1631,21 @@ try {
       assert.ok(
         dashboard.evolution.some((e) => e.startupId === company.startupId),
       );
-      assert.ok(ranking.json.items.some((r) => r.evaluationId === updated.id));
-      assert.equal(
-        ranking.json.items.find((r) => r.evaluationId === updated.id).route,
-        "Converter",
-      );
+      const beforePublication = ranking.json.items.find(r => r.startupId === company.startupId);
+      assert.equal(beforePublication?.evaluationId,evaluation.id);
+      assert.equal(beforePublication.currentEvaluationId,updated.id);
+      await req("/disec/evaluations/" + updated.id + "/publish", {
+        cookie: admin.cookie, method:"POST",body:{},expected:201,
+      });
+      newerEvaluationId=updated.id;
+      const currentRank = (await req("/v2/ranking?route=Converter", {cookie:admin.cookie,expected:200})).json.items
+        .find(r => r.startupId === company.startupId);
+      assert.equal(currentRank?.evaluationId,updated.id);
+      assert.equal(currentRank.route,"Converter");
+      assert.ok(currentRank.position>0);
+      assert.equal(currentRank.scoreDelta,0);
+      const resultHistory=(await req("/portal",{cookie:manager.cookie,expected:200})).json.results;
+      assert.deepEqual(resultHistory.slice(0,2).map(r=>r.snapshot.evaluationId),[updated.id,evaluation.id]);
     },
   );
   await check(
@@ -1693,19 +1779,37 @@ try {
         )
       ).rows;
       assert.deepEqual(unsafe, []);
-      assert.equal(
+      assert.deepEqual(
         (
           await root.query(
-            "SELECT count(*)::int n FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('adtis','identity','captacao','workflow') AND has_function_privilege('app_auth',p.oid,'EXECUTE')",
+            "SELECT n.nspname||'.'||p.proname AS fn FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('adtis','identity','captacao','workflow') AND has_function_privilege('app_auth',p.oid,'EXECUTE') ORDER BY 1",
           )
-        ).rows[0].n,
-        7,
+        ).rows.map((r) => r.fn),
+        [
+          "adtis.auth_change_own_password",
+          "adtis.auth_confirm_recent_session",
+          "adtis.auth_create_session",
+          "adtis.auth_credential",
+          "adtis.auth_login_gate",
+          "adtis.auth_own_sessions",
+          "adtis.auth_record_login_result",
+          "adtis.auth_revoke_other_sessions",
+          "adtis.auth_revoke_session",
+          "adtis.auth_session",
+          "identity.mfa_begin",
+          "identity.mfa_context",
+          "identity.mfa_failure",
+          "identity.mfa_finish",
+          "identity.mfa_password_confirm",
+          "identity.mfa_recover",
+        ],
       );
     },
   );
   await check(
     "BROWSER_ALL_FIVE_PROFILES_CONNECTED_PANELS_AND_RESPONSIVE_LAYOUT",
     async () => {
+      process.env.ADTIS_TEST_LEGACY_NAVIGATION="false";
       browser = await chromium.launch({ headless: true });
       const profiles = [
         { name: "superadmin", cookie: rootSession.cookie },
@@ -1753,6 +1857,7 @@ try {
         const page = await context.newPage(),
           errors = [],
           httpErrors = [];
+        let gestao = null;
         page.on("response", async (r) => {
           if (r.url().includes("/api/") && r.status() >= 400)
             httpErrors.push({
@@ -1763,131 +1868,109 @@ try {
         });
         page.on("pageerror", (e) => errors.push(e.stack || e.message));
         await page.goto(ctx.origin);
-        await page.waitForLoadState("networkidle");
+        await page.waitForLoadState("domcontentloaded");
         if (["superadmin", "administrador", "analista"].includes(p.name)) {
           assert.equal(
             await page.getByText("Gestão ADTIS 2.0", { exact: true }).count(),
             0,
             p.name + " must use the original unified shell",
           );
-          try {
-            await page
-              .getByRole("button", {
-                name: "Startups",
-                exact: true,
-              })
-              .click({ timeout: 10000 });
-          } catch (error) {
-            await page.screenshot({
-              path: artifactPath(p.name + "-navigation-failure.png"),
-              fullPage: true,
-            });
-            throw Error(
-              `${p.name}: unified navigation unavailable; page errors=${JSON.stringify(errors)}; API errors=${JSON.stringify(httpErrors)}; ${error.message}`,
-            );
+          await page.waitForFunction(()=>window.ADTIS_BRIDGE_STATUS==='ready');
+          if(p.name==='superadmin'){
+            // Visão Geral atual: o resultado publicado aparece na tabela de destaques do ranking.
+            await page.getByRole('heading',{name:'Destaques do ranking'}).waitFor();
+            await page.getByRole('table',{name:'Destaques do ranking'}).getByRole('row').filter({hasText:'Empresa da jornada sintética'}).waitFor();
+            await page.screenshot({path:artifactPath('visao-geral-publicada-desktop.png'),fullPage:true,animations:'disabled'});
+            for(const [path,artifact] of [
+              ['/pages/analises.html','central-de-analises'],
+              ['/pages/ranking-geral.html','ranking-geral'],
+              ['/pages/administracao-avancada.html','administracao-avancada'],
+            ]){
+              const panelPage=await context.newPage();
+              try {
+                await panelPage.goto(ctx.origin+path);
+                if(artifact==='administracao-avancada'){
+                  // Página aposentada (cd5eb5a): links e favoritos antigos convergem para a Metodologia DISEC no shell.
+                  await panelPage.waitForURL(url=>url.pathname==='/'&&url.hash==='#metodologia-disec');
+                  await panelPage.waitForFunction(()=>window.ADTIS_BRIDGE_STATUS==='ready');
+                } else {
+                  await panelPage.waitForFunction(()=>window.ADTIS_BRIDGE_STATUS==='ready');
+                }
+                await panelPage.screenshot({path:artifactPath(artifact+'-desktop.png'),fullPage:true,animations:'disabled'});
+              } finally {await panelPage.close();}
+            }
           }
-          await page
-            .getByRole("heading", {
-              name: "Startups",
-              exact: true,
-            })
-            .waitFor();
-          await page.waitForLoadState("networkidle");
-          try {
-            await page
-              .getByLabel("Startup", { exact: true })
-              .selectOption(company.startupId, { timeout: 10000 });
-          } catch (e) {
-            await page.screenshot({
-              path: artifactPath("browser-failure.png"),
-              fullPage: true,
-            });
-            throw Error(
-              p.name + ": " + JSON.stringify(httpErrors) + " " + e.message,
-            );
-          }
-          await page.waitForLoadState("networkidle");
+          // Acompanhamento 360° virou módulo independente; a gestão completa (página protegida, inalterada)
+          // continua em /pages/acompanhamento-360.html, aberta pelo link "Gestão completa" do módulo.
+          // Perfis aprovados (frontend/src/access/profiles.js; tests/access-profiles.test.mjs): só o superadmin tem
+          // o Acompanhamento; analista e administrador delegado não o recebem no menu.
+          const acompanhamentoMenu=page.getByRole('link',{name:'Acompanhamento Empresarial 360°',exact:true});
+          if(p.name==='superadmin'){
+            await acompanhamentoMenu.click();
+            await page.frameLocator('iframe[src*="module=acompanhamento"]').getByRole('heading',{name:'Acompanhamento de Empresas',level:1}).waitFor();
+            gestao=await context.newPage();
+            gestao.on("pageerror", (e) => errors.push(e.stack || e.message));
+            await gestao.goto(ctx.origin+'/pages/acompanhamento-360.html');
+            const frame=gestao;
+            try {
+              await frame.locator('[data-open-company="CAD-'+company.startupId+'"]').first().waitFor({state:'visible'});
+            } catch(error) {
+              await gestao.screenshot({path:artifactPath(p.name+'-portfolio-failure.png'),fullPage:true});
+              throw Error(p.name+' portfolio failed: '+error.message+'; HTTP '+JSON.stringify(httpErrors.map(({url,status})=>({url,status})))+'; panel '+(await frame.locator('body').innerText()).slice(0,3000),{cause:error});
+            }
+            await frame.locator('[data-open-company="CAD-'+company.startupId+'"]').first().click();
+            await frame.getByRole('button',{name:'Voltar à carteira de empresas',exact:true}).waitFor();
+            await frame.getByRole('heading',{name:'Resumo do acompanhamento',exact:true}).waitFor();
+            await gestao.screenshot({path:artifactPath('acompanhamento-360-publicado-desktop.png'),fullPage:true,animations:'disabled'});
+          } else assert.equal(await acompanhamentoMenu.count(),0,p.name+' não tem o Acompanhamento no menu');
         } else {
-          await page
-            .getByRole("heading", { name: "Acompanhamento", exact: true })
-            .waitFor();
+          await page.waitForURL('**/pages/portal-empresa.html');
+          assert.equal(browserSession.activeContext.type,'ENTERPRISE',p.name+' context');
+          assert.equal(browserSession.activeContext.startupId,company.startupId,p.name+' startup');
+          try {
+            await page.waitForFunction(()=>['ready','error','context'].includes(document.body.dataset.portalState));
+            assert.equal(await page.locator('body').getAttribute('data-portal-state'),'ready',p.name+' portal state');
+            const canReadProfile=browserSession.capabilities.some(c=>c.action==='enterprise.profile.read'&&c.scope.id===company.startupId);
+            assert.equal(await page.locator('#company').innerText(),canReadProfile?'Empresa da jornada sintética':'Minha empresa',p.name+' company (permission-aware)');
+          } catch (error) {
+            throw Error(p.name+' portal failed: '+error.message+'; HTTP '+JSON.stringify(httpErrors.map(({url,status})=>({url,status})))+'; page errors '+JSON.stringify(errors),{cause:error});
+          }
+          await page.getByRole('button',{name:'Desenvolvimento',exact:true}).waitFor();
         }
         ctx.tick();
-        if (p.name === "superadmin") {
-          await page
-            .getByRole("button", { name: "Gestão de pessoas", exact: true })
-            .click();
-          await page
-            .getByRole("heading", { name: "Contas, equipes e permissões" })
-            .waitFor();
-          await page.waitForLoadState("networkidle");
-          const email = "browser-" + randomUUID() + "@example.invalid";
-          await page
-            .getByLabel("Nome completo", { exact: true })
-            .fill("Usuário provisionado pelo navegador");
-          await page.getByLabel("E-mail", { exact: true }).fill(email);
-          await page.screenshot({
-            path: artifactPath("superadmin-provisionamento-conta.png"),
-            fullPage: true,
-          });
-          await page
-            .getByRole("button", {
-              name: "Criar usuário / Conceder acesso",
-              exact: true,
-            })
-            .click();
-          await page
-            .getByRole("status")
-            .filter({ hasText: "Convite criado e e-mail na fila." })
-            .waitFor();
-          assert.equal(
-            (
-              await root.query(
-                "SELECT count(*)::int n FROM identity.access_token WHERE login=$1",
-                [email],
-              )
-            ).rows[0].n,
-            1,
-          );
-          await page
-            .getByRole("button", {
-              name: "Startups",
-              exact: true,
-            })
-            .click();
-          await page.waitForLoadState("networkidle");
+        if (p.name === 'superadmin') {
+          await page.getByRole('link',{name:'Gestão de Pessoas',exact:true}).click();
+          const people=page.frameLocator('#adtis-superadmin-frame');
+          await people.locator('#makeInvite').waitFor({state:'visible'});
+          await people.locator('#makeInvite').click();
+          const dlg=people.getByRole('dialog',{name:'Adicionar pessoa',exact:true});
+          await dlg.waitFor();
+          const email='browser.' + randomUUID().replaceAll("-", "") + '@adtis.org.br';
+          await dlg.locator('[name=fullName]').fill('Usuário provisionado pelo navegador');
+          await dlg.locator('[name=login]').fill(email);
+          await dlg.locator('[name=role]').selectOption('ANALISTA');
+          await dlg.locator('[name=startupId]').selectOption('');
+          await dlg.locator('[name=expiresAt]').fill(new Date(Date.now()+30*86400000).toISOString().slice(0,10));
+          await dlg.locator('[name=actions][value="startup.read"]').check();
+          await dlg.locator('[name=reason]').fill('Convite sintético para homologação');
+          await dlg.locator('[name=password]').fill('Synthetic-only-password-12345');
+          await dlg.getByRole('button',{name:'Adicionar pessoa',exact:true}).click();
+          await dlg.waitFor({state:'hidden'});
+          assert.equal((await root.query("SELECT count(*)::int n FROM identity.access_token WHERE login=$1",[email])).rows[0].n,1);
         }
-        if (p.name === "analista") {
-          const details = page.locator("details").filter({
-            has: page.getByText("Criar atividade e entregável", {
-              exact: true,
-            }),
-          });
-          await details.locator("summary").click();
-          await details
-            .getByLabel("Título", { exact: true })
-            .fill("Atividade criada pelo navegador");
-          await details
-            .getByLabel("Descrição e entregável", { exact: true })
-            .fill("Entregável sintético registrado pela interface.");
-          await details
-            .getByLabel("Responsável pela atividade", { exact: true })
-            .selectOption(analyst.id);
-          await details
-            .getByRole("button", { name: "Criar atividade", exact: true })
-            .click();
-          await page
-            .getByRole("status")
-            .filter({ hasText: "Registro salvo." })
-            .waitFor();
-          assert.equal(
-            (
-              await root.query(
-                "SELECT count(*)::int n FROM workflow.task WHERE title='Atividade criada pelo navegador'",
-              )
-            ).rows[0].n,
-            1,
-          );
+        // A criação de atividade pelo analista na gestão 360 saiu daqui: o perfil aprovado do analista não inclui o
+        // Acompanhamento. Tarefas continuam cobertas pela API em COLLABORATOR_INVITATION_TASK_PRIVATE_EVIDENCE_REVIEW_AND_REVOKED_SESSION.
+        if (p.name === 'analista' && gestao) {
+          const frame=gestao;
+          await frame.locator('[data-tab="jornada"]').first().click();
+          await frame.getByRole('button',{name:'Criar atividade',exact:true}).click();
+          const dlg=frame.getByRole('dialog',{name:'Criar atividade',exact:true});
+          await dlg.locator('[name=title]').fill('Atividade criada pelo navegador');
+          await dlg.locator('[name=description]').fill('Entregável sintético registrado pela interface.');
+          await dlg.locator('[name=assignedTo]').selectOption(analyst.id);
+          await dlg.getByRole('button',{name:'Confirmar no servidor',exact:true}).click();
+          await dlg.waitFor({state:'hidden'});
+          assert.equal((await root.query("SELECT count(*)::int n FROM workflow.task WHERE title='Atividade criada pelo navegador'")).rows[0].n,1);
         }
         await page.screenshot({
           path: artifactPath(p.name + "-desktop.png"),
@@ -1915,11 +1998,12 @@ try {
     "PORTFOLIO_TRANSFER_PRESERVES_ASSESSMENTS_AND_REMOVES_OLD_ACCESS",
     async () => {
       const second = await invite(
-        admin,
-        "portfolio-" + randomUUID() + "@example.invalid",
+        rootSession,
+        "portfolio." + randomUUID().replaceAll("-", "") + "@adtis.org.br",
         "ANALISTA",
         roleActions.ANALISTA,
         null,
+        rootGrant,
         admin.snapshot.assignments.find((a) => a.role === "ADMIN_DELEGADO").id,
       );
       const before = (
@@ -1970,9 +2054,202 @@ try {
     ).rows[0],
     credentialBefore,
   );
+  await check("MANUAL_REGISTRATION_TO_PUBLISHED_PORTAL_WITHOUT_CAPTURE", async()=>{
+    const rootCookie=rootSession.cookie;
+    const registered=(await req("/startups",{
+      cookie:rootCookie,method:"POST",expected:201,
+      body:{
+        name:"Empresa manual da homologação",sector:"Saúde digital",city:"Fortaleza",
+        documentType:"CPF",document:"52998224725",
+        profile:{contactName:"Representante sintético",email:"manual-journey@example.invalid",stage:"Validação",summaryMode:"OMITTED",verticals:"V4"},
+      },
+    })).json;
+    const companyId=registered.id;
+    const analysis="/analyses/"+registered.analysisId;
+    const evaluationPath="/disec"+analysis;
+    const draftPortfolio=(await req("/startups",{cookie:rootCookie,expected:200})).json.items;
+    assert.equal(draftPortfolio.find(row=>row.id===companyId)?.currentAnalysisState,"EM_TRIAGEM");
+    const unranked=(await req("/v2/ranking",{cookie:rootCookie,expected:200})).json.items
+      .find(row=>row.startupId===companyId);
+    assert.equal(unranked?.position,null);
+    assert.equal(unranked.score,null);
+    const rankHistory='/v2/ranking/history?startupId='+companyId;
+    assert.deepEqual((await req(rankHistory,{cookie:rootCookie,expected:200})).json.items,[]);
+    assert.equal((await req("/metrics",{cookie:rootCookie,expected:200})).json.startups,draftPortfolio.length);
+
+    const representative=await invite(rootSession,"manual." + randomUUID().replaceAll("-", "") + "@adtis.org.br","GESTOR_STARTUP",
+      ["enterprise.profile.read","enterprise.results.read","enterprise.document.read"],companyId);
+    const portal=async(expectedStage, expectedScore=null)=>{
+      const view=(await req("/portal",{cookie:representative.cookie,expected:200})).json;
+      assert.equal(view.company.id,companyId);
+      assert.equal(view.evaluationStage,expectedStage);
+      assert.equal(view.results[0]?.snapshot.score??null,expectedScore);
+      assert.equal(JSON.stringify(view).includes("Evidência interna sintética"),false);
+      return view;
+    };
+    await portal("IN_TRIAGE");
+    await req(rankHistory,{cookie:representative.cookie,expected:403});
+    const foreignDigest=createHash("sha256").update(manager.cookie.split("=")[1]).digest("hex");
+    await assert.rejects(ctx.sql(manager.id,foreignDigest,c=>c.query(
+      "SELECT workflow.enterprise_evaluation_stage($1)",[companyId]
+    )),{code:"42501"});
+
+    await req("/auth/reauthenticate",{
+      cookie:rootCookie,method:"POST",body:{password:"Synthetic-only-password-12345"},expected:200,
+    });
+    await req("/identity"+analysis+"/assign",{
+      cookie:rootCookie,method:"POST",body:{userId:analyst.id,reason:"Distribuição autorizada da análise manual",revision:(await req(analysis,{cookie:rootCookie,expected:200})).json.revision},expected:200,
+    });
+    const triage=(await req(analysis,{cookie:analyst.cookie,expected:200})).json;
+    await req(analysis+"/transition",{
+      cookie:analyst.cookie,method:"POST",expected:200,
+      body:{revision:triage.revision,state:"EM_AUDITORIA",justification:"Triagem manual verificada no ambiente isolado",
+        triage:{companyStatus:"ATIVA",legalName:"Empresa manual da homologação",cnae:"Desenvolvimento de software"}},
+    });
+    await portal("IN_EVALUATION");
+    const document=(await req("/workflow/startups/"+companyId+"/documents",{
+      cookie:analyst.cookie,method:"POST",expected:201,
+      body:{analysisId:registered.analysisId,title:"Esclarecimento técnico",reason:"Descreva a tecnologia utilizada e anexe a evidência disponível."},
+    })).json;
+    assert.ok((await portal("IN_EVALUATION")).documents.some(row=>row.id===document.id&&row.state==="REQUESTED"));
+    const method=(await req(evaluationPath,{cookie:analyst.cookie,expected:200})).json.methods[0];
+    const draft=(await req(evaluationPath,{cookie:analyst.cookie,method:"POST",body:{action:"create",methodVersion:method.version},expected:200})).json.items[0];
+    const partial={...draft.payload,scores:draft.payload.scores.map((criterion,i)=>i===0?{
+      ...criterion,value:3,filledBy:"analyst",justification:"Primeiro critério documentado",evidence:"Evidência interna sintética",
+    }:criterion)};
+    await req(evaluationPath,{
+      cookie:analyst.cookie,method:"POST",body:{action:"save",id:draft.id,revision:draft.revision,payload:partial},expected:200,
+    });
+    const saved=(await req(evaluationPath,{cookie:analyst.cookie,expected:200})).json.items[0];
+    assert.equal(saved.payload.scores[0].value,3);
+    assert.equal(saved.result.complete,false);
+    assert.equal(saved.result.final,null);
+    await portal("IN_EVALUATION");
+    const complete={...saved.payload,
+      scores:saved.payload.scores.map(criterion=>({...criterion,value:4,filledBy:"analyst",justification:"Critério validado na jornada manual",evidence:"Evidência interna sintética"})),
+      primaryVertical:"V4",verticalFit:"direct",verticalReason:"Solução digital verificada na entrevista da empresa.",
+      interviewDate:"2026-11-12",participants:"Analista e representante sintéticos",
+    };
+    const reviewed=(await req(evaluationPath,{
+      cookie:analyst.cookie,method:"POST",body:{action:"complete",id:saved.id,revision:saved.revision,payload:complete},expected:200,
+    })).json.items[0];
+    assert.equal(reviewed.result.final,75);
+    await portal("IN_REVIEW");
+    const official="/disec/evaluations/"+reviewed.id;
+    await req(official+"/approve",{
+      cookie:rootCookie,method:"POST",body:{revision:reviewed.revision,justification:"Revisão institucional do cadastro manual"},expected:201,
+    });
+    await portal("AWAITING_PUBLICATION");
+    await req(official+"/publish",{cookie:rootCookie,method:"POST",body:{},expected:201});
+    const released=await portal("PUBLISHED",75);
+    assert.equal(released.results[0].snapshot.route,"Converter");
+    const ranked=(await req("/v2/ranking",{cookie:rootCookie,expected:200})).json.items.find(r=>r.startupId===companyId);
+    assert.equal(ranked?.evaluationId,reviewed.id);
+    assert.ok(ranked.position>0);
+
+    const revision=(await req("/workflow/startups/"+companyId+"/revisions",{
+      cookie:analyst.cookie,method:"POST",expected:201,
+      body:{originalId:reviewed.id,reason:"Nova entrevista e evidências da empresa manual"},
+    })).json;
+    const replacement=(await req("/workflow/revisions/"+revision.id+"/transition",{
+      cookie:rootCookie,method:"POST",expected:200,
+      body:{state:"AUTHORIZED",revision:1,reason:"Reavaliação da empresa manual autorizada"},
+    })).json;
+    await portal("IN_TRIAGE",75);
+    const newAnalysis="/analyses/"+replacement.analysisId;
+    const newEvaluation="/disec"+newAnalysis;
+    const newTriage=(await req(newAnalysis,{cookie:analyst.cookie,expected:200})).json;
+    await req(newAnalysis+"/transition",{
+      cookie:analyst.cookie,method:"POST",expected:200,
+      body:{revision:newTriage.revision,state:"EM_AUDITORIA",justification:"Triagem da reavaliação manual confirmada",
+        triage:{companyStatus:"ATIVA",legalName:"Empresa manual da homologação",cnae:"Desenvolvimento de software"}},
+    });
+    await portal("IN_EVALUATION",75);
+    const newDraft=(await req(newEvaluation,{cookie:analyst.cookie,expected:200})).json.items
+      .find(row=>row.id===replacement.replacementId);
+    const updated=(await req(newEvaluation,{
+      cookie:analyst.cookie,method:"POST",expected:200,
+      body:{action:"complete",id:newDraft.id,revision:newDraft.revision,
+        payload:{...complete,scores:complete.scores.map(criterion=>({...criterion,value:5}))}},
+    })).json.items.find(row=>row.id===newDraft.id);
+    assert.equal(updated.result.final,100);
+    const updatedOfficial="/disec/evaluations/"+updated.id;
+    await req(updatedOfficial+"/approve",{
+      cookie:rootCookie,method:"POST",expected:201,
+      body:{revision:updated.revision,justification:"Segunda avaliação da empresa manual revisada"},
+    });
+    await portal("AWAITING_PUBLICATION",75);
+    await req("/workflow/revisions/"+revision.id+"/transition",{
+      cookie:rootCookie,method:"POST",expected:200,
+      body:{state:"COMPLETED",revision:2,reason:"Reavaliação concluída com histórico preservado"},
+    });
+    await req(updatedOfficial+"/publish",{cookie:rootCookie,method:"POST",body:{},expected:201});
+    const history=(await portal("PUBLISHED",100)).results;
+    assert.deepEqual(history.map(record=>record.snapshot.evaluationId),[updated.id,reviewed.id]);
+    const current=(await req("/v2/ranking",{cookie:rootCookie,expected:200})).json.items.find(r=>r.startupId===companyId);
+    assert.equal(current?.evaluationId,updated.id);
+    assert.equal(current.scoreDelta,25);
+    const rankRows=(await req(rankHistory,{cookie:rootCookie,expected:200})).json;
+    assert.equal(rankRows.source,'CURRENT_AUTHORIZED_PORTFOLIO');
+    assert.equal(rankRows.items[0].position,current.position);
+    assert.deepEqual(rankRows.items.map(row=>row.evaluationId),[updated.id,reviewed.id]);
+    const browser=await chromium.launch({headless:true});
+    try {
+      const page=await browser.newPage({viewport:{width:1280,height:900}});
+      await page.context().addCookies([{name:'adtis_session',value:rootCookie.split('=')[1],url:ctx.origin}]);
+      await page.goto(ctx.origin+'/pages/ranking-geral.html');
+      await page.waitForFunction(()=>window.ADTIS_BRIDGE_STATUS==='ready');
+      await page.getByRole('row').filter({hasText:'Empresa manual da homologação'}).locator('[data-open]').first().click();
+      await page.locator('[data-dtab=history]').click();
+      const positionRegion=page.locator('[data-position-history]');
+      await positionRegion.getByText('80 pontos',{exact:false}).waitFor();
+      await positionRegion.getByText('60 pontos',{exact:false}).waitFor();
+      await page.goto(ctx.origin+'/pages/acompanhamento-360.html#empresa/'+companyId);
+      await page.waitForFunction(()=>window.ADTIS_BRIDGE_STATUS==='ready');
+      await page.getByRole('heading',{name:'Resumo do acompanhamento'}).waitFor();
+      await page.locator('.neo-stat-disec[data-tab=avaliacoes]').click();
+      await page.getByRole('heading',{name:'Evolução por critério',exact:true}).waitFor();
+      await page.getByRole('heading',{name:'Histórico de posições',exact:true}).waitFor();
+      await page.getByRole('row').filter({hasText:'Tecnologia e produto'}).filter({hasText:'+1 pts'}).waitFor();
+      await page.screenshot({path:artifactPath('acompanhamento-360-evolucao.png'),animations:'disabled',fullPage:true});
+      const representativePage=await browser.newPage({viewport:{width:390,height:844}});
+      await representativePage.context().addCookies([{name:'adtis_session',value:representative.cookie.split('=')[1],url:ctx.origin}]);
+      await representativePage.goto(ctx.origin+'/pages/portal-empresa.html');
+      await representativePage.waitForFunction(()=>document.body.dataset.portalState==='ready');
+      await representativePage.getByRole('button',{name:'Resultados DISEC',exact:true}).click();
+      const recommendation=history[0].snapshot.recommendation;
+      assert.ok(recommendation);
+      await representativePage.getByText(recommendation,{exact:true}).first().waitFor();
+      await representativePage.screenshot({path:artifactPath('portal-recomendacao-publicada.png'),animations:'disabled',fullPage:true});
+    } finally {await browser.close();}
+    manualJourney={companyId,representativeId:representative.id,evaluations:[updated.id,reviewed.id]};
+  });
+  await check("PUBLISHED_SNAPSHOTS_AND_COMPANY_PERSIST_AFTER_APPLICATION_RESTART",async()=>{
+    await ctx.close();
+    runtimeClosed=true;
+    const reopened=await testRuntime(process.argv[2],{storage});
+    try {
+      const adminSession=await reopened.session("lsnADMIN");
+      const portfolio=(await reopened.request("/startups",{cookie:adminSession.cookie,expected:200})).json.items;
+      assert.equal(portfolio.find(row=>row.id===company.startupId)?.disecPublished?.evaluationId,newerEvaluationId);
+      const ranking=(await reopened.request("/v2/ranking",{cookie:adminSession.cookie,expected:200})).json.items;
+      assert.equal(ranking.find(row=>row.startupId===company.startupId)?.evaluationId,newerEvaluationId);
+      const overview=(await reopened.request("/metrics",{cookie:adminSession.cookie,expected:200})).json;
+      assert.equal(overview.startups,portfolio.length);
+      assert.ok(overview.published>0);
+      assert.ok(overview.publishedMonths.some(month=>month.total>=4&&month.media>=60));
+      const enterprise=await reopened.session(manager.id,"ENTERPRISE",company.startupId);
+      const portal=(await reopened.request("/portal",{cookie:enterprise.cookie,expected:200})).json;
+      assert.deepEqual(portal.results.slice(0,2).map(row=>row.snapshot.evaluationId),[newerEvaluationId,evaluation.id]);
+      const manualSession=await reopened.session(manualJourney.representativeId,"ENTERPRISE",manualJourney.companyId);
+      const manualPortal=(await reopened.request("/portal",{cookie:manualSession.cookie,expected:200})).json;
+      assert.equal(manualPortal.evaluationStage,"PUBLISHED");
+      assert.deepEqual(manualPortal.results.map(row=>row.snapshot.evaluationId),manualJourney.evaluations);
+    } finally {await reopened.close();}
+  });
 } finally {
   if (browser) await browser.close();
-  await ctx.close();
+  if(!runtimeClosed)await ctx.close();
   await rm(directory, { recursive: true, force: true });
   await writeFile(
     artifactPath("jornada-completa.json"),

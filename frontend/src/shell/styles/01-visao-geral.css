@@ -43,6 +43,7 @@ button:hover{transform:translateY(-1px)}
 .adtis-sidebar-toggle:hover{background:#e9f5ef;color:#174f43;transform:none}
 .adtis-sidebar-toggle:focus-visible,.adtis-nav-item:focus-visible{outline:3px solid #54ab94;outline-offset:3px}
 .adtis-sidebar-toggle svg{width:16px;height:16px;display:block;transition:transform .25s ease}
+.adtis-navigation [data-adtis-view][hidden],.adtis-workspace [data-adtis-panel-denied]{display:none!important}
 .adtis-navigation{display:flex;flex-direction:column;gap:7px;margin-top:7px}
 .adtis-nav-item{width:100%;display:flex;align-items:center;gap:12px;min-height:48px;padding:0 13px;box-sizing:border-box;border-radius:12px;color:#37534c;text-decoration:none;font-size:14px;font-weight:750;white-space:nowrap;transition:background .2s ease,color .2s ease}
 .adtis-nav-item:hover{background:#edf5f1;color:#124c40}
@@ -1137,3 +1138,21 @@ button:hover{transform:translateY(-1px)}
  .adtis-heat-simple{flex-basis:100%!important}
  section[aria-labelledby="atividade"]{flex-basis:100%!important}
 }
+
+/* Paridade de altura dos indicadores na prévia e na sessão autenticada.
+   Sem apresentar gráficos ou tendências sintéticos como resultados oficiais. */
+.adtis-kpi-spark-empty{
+  box-sizing:border-box;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:100%;
+  height:40px;
+  min-height:40px;
+  color:#647d73;
+  font-size:12px;
+  font-weight:600;
+  line-height:1.25;
+  text-align:center;
+}
+@media(max-width:600px){.adtis-kpi-spark-empty{font-size:11px}}

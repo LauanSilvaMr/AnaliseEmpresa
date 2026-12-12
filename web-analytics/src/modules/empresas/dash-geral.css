@@ -1,0 +1,81 @@
+/* Dash Geral de Empresas — complementos do sistema visual .dg5 (mesmas cores, raios e tipografia). */
+.dg5 .dx{display:flex;flex-direction:column;gap:20px}
+.dg5 .cks6{grid-template-columns:repeat(6,minmax(0,1fr))}
+@media (max-width:1200px){.dg5 .cks6,.dg5 .cks5{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:640px){.dg5 .cks6,.dg5 .cks5{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* O que precisa de você */
+.dg5 .dx-todo{display:flex;flex-direction:column;gap:8px}
+.dg5 .dx-todo-i{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:12px;align-items:center;border:1px solid var(--line);border-left:4px solid var(--k);border-radius:10px;padding:10px 12px;background:#fff}
+.dg5 .dx-todo-i strong{font-size:26px;font-weight:700;color:var(--k);text-align:center;font-variant-numeric:tabular-nums}
+.dg5 .dx-todo-i span{font-weight:600}
+.dg5 .dx-todo-i a.btn{display:inline-flex;align-items:center;text-decoration:none}
+
+/* Cartões de cadastro */
+.dg5 .dx-list{display:flex;flex-direction:column;gap:8px}
+.dg5 .dx-reg{grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) auto minmax(0,1fr) minmax(0,1.2fr)}
+.dg5 .dx-reg b,.dg5 .dx-reg .c-id>span:not(.av),.dg5 .dx-reg .dx-who>div>span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dg5 .dx-who{display:flex;flex-direction:row;gap:10px;align-items:center;min-width:0}
+.dg5 .dx-who>div{display:flex;flex-direction:column;min-width:0}
+.dg5 .dx-who .av{width:38px;height:38px;font-size:13px}
+.dg5 .dx-act{display:flex;flex-direction:column;gap:6px;align-items:flex-end;text-align:right}
+@media (max-width:1100px){.dg5 .dx-reg{grid-template-columns:1fr 1fr}.dg5 .dx-act{align-items:flex-start;text-align:left}}
+.dg5 .tbl td a.btn{display:inline-flex;align-items:center;text-decoration:none;white-space:nowrap}
+
+/* Modal de liberação */
+.dg5 .dx-modal{width:min(1100px,100%)}
+.dg5 .dx-modal .ov-body{display:flex}
+.dg5 .dx-kv{display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px;font-size:14px;padding:4px 0;border-top:1px solid var(--line2)}
+.dg5 .dx-kv span{color:var(--muted)}
+.dg5 .dx-kv b{font-weight:600;overflow-wrap:anywhere}
+.dg5 .dx-comp{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-top:1px solid var(--line2)}
+.dg5 .btn-lead.dx-neg{background:var(--red-ink)}
+.dg5 .btn-lead.dx-neg:hover:not(:disabled){background:#7F2F2F}
+
+/* Estados de dados e chips */
+.dg5 dd.falta{color:var(--red-ink)}
+.dg5 dd.aviso{color:var(--amber-ink)}
+.dg5 dd.ok{color:var(--v-green)}
+
+.dg5 .chipb .sw{margin-right:4px}
+
+.dg5 .note.r{background:var(--red-bg);border:1px solid var(--red-line);color:var(--red-ink)}
+
+/* Comprovante de protocolo (v4/modais.tsx e v4/EmpresaDetalhe.tsx) */
+.dg5 .dx-resumo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 18px;padding:12px 14px;background:var(--soft);border:1px solid var(--line2);border-radius:12px}
+.dg5 .dx-resumo>div{display:flex;flex-direction:column;min-width:0}
+.dg5 .dx-resumo span{font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.dg5 .dx-resumo b{overflow-wrap:anywhere}
+.dg5 .dx-resumo small{font-size:12.5px;color:var(--muted)}
+.dg5 .dx-comprovante{display:flex;flex-direction:column;gap:12px}
+.dg5 .dx-comp-num{display:flex;flex-direction:column;align-items:center;gap:2px;padding:16px;border:2px dashed var(--g500);border-radius:14px;background:var(--green-bg)}
+.dg5 .dx-comp-num span{font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--g700)}
+.dg5 .dx-comp-num strong{font-size:26px;font-variant-numeric:tabular-nums;color:var(--g900);letter-spacing:.02em}
+.dg5 .dx-comp-motivo span{font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.dg5 .dx-comp-motivo p{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Impressão do comprovante: só o protocolo escolhido vai para o papel. */
+@media print{
+  body *{visibility:hidden!important}
+  .dg5 .dx-print,.dg5 .dx-print *{visibility:visible!important}
+  .dg5 .dx-print{position:absolute;left:0;top:0;width:100%;padding:24px;box-sizing:border-box}
+}
+
+/* Gráfico de colunas */
+.dg5 .dx-bars{position:absolute;inset:0;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));align-items:end}
+.dg5 .dx-bar{height:100%;display:flex;align-items:flex-end;justify-content:center;padding:0 1px;cursor:default}
+.dg5 .dx-bar span{display:block;width:min(70%,28px);border-radius:4px 4px 0 0;transition:filter .12s}
+.dg5 .dx-bar.on{background:rgba(13,41,37,.05)}
+.dg5 .dx-bar.on span{filter:brightness(.88)}
+.dg5 .dx-bars-x{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));font-size:12px;color:var(--muted)}
+.dg5 .dx-bars-x span{white-space:nowrap;justify-self:center}
+.dg5 .lc-tip .mut{color:rgba(255,255,255,.75)}
+
+/* Onde as empresas estão agora */
+.dg5 .dx-dist{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:10px;align-items:end}
+.dg5 .dx-dist li{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;text-align:center}
+.dg5 .dx-dist strong{font-size:22px;font-weight:800;color:var(--c);font-variant-numeric:tabular-nums}
+.dg5 .dx-dist-col{width:100%;max-width:56px;height:120px;display:flex;align-items:flex-end;background:var(--soft);border-radius:6px}
+.dg5 .dx-dist-col span{display:block;width:100%;background:var(--c);border-radius:4px 4px 0 0}
+.dg5 .dx-dist b{font-size:12.5px;font-weight:600;color:var(--ink,#0D2925)}
+@media (max-width:900px){.dg5 .dx-dist{grid-template-columns:repeat(4,minmax(0,1fr))}}

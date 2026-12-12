@@ -1,0 +1,227 @@
+/**
+ * Chamadas ao servidor da Central de Análises, sempre pelo cliente de live.js (window.adtisApiReal):
+ * mesma sessão, conta selecionada e chave de idempotência.
+ *
+ *  - registro do fluxo: GET /api/analysis-flow, POST /api/analysis-flow/{analysisId};
+ *  - operações oficiais reaproveitadas: análise (GET /api/analyses/{id}, POST …/transition),
+ *    documento (POST /api/startups/{id}/identity), avaliação DISEC (GET/POST /api/disec/analyses/{id}),
+ *    aprovação e publicação (POST /api/disec/evaluations/{id}/approve|publish) e reautenticação.
+ */
+import type { AcaoFluxo } from '../../../../shared/analysis-flow.mjs';
+import type { MetodoDisec, PayloadDisec, ResultadoDisec } from '../../../../shared/disec-method.mjs';
+import type { ConfigPrazos } from '../../../../shared/prazos.mjs';
+import type { Analista, EtapaId, RegistroFluxo } from './types';
+
+export class ErroApi extends Error {
+  constructor(message: string, readonly code?: string) {
+    super(message);
+  }
+}
+
+function cliente() {
+  const api = window.adtisApiReal;
+  if (!api || typeof api.request !== 'function') throw new ErroApi('As etapas são registradas pelo servidor. Na prévia local a fila é só de consulta.', 'PREVIEW');
+  return api;
+}
+async function pedir<T>(path: string, body?: unknown): Promise<T> {
+  try {
+    return await cliente().request<T>(path, body === undefined ? undefined : { method: 'POST', body });
+  } catch (e) {
+    if (e instanceof ErroApi) throw e;
+    const x = e as { message?: string; code?: string };
+    throw new ErroApi(x?.message || 'Falha ao falar com o servidor.', x?.code);
+  }
+}
+
+/* ------------------------------------------------------- Registro do fluxo */
+
+interface FluxoServidor {
+  analysisId: string;
+  startupId: string;
+  stage: number;
+  analysts: string[];
+  data: RegistroFluxo['data'];
+  stageLog: RegistroFluxo['stageLog'];
+  revision: number;
+  updatedAt: string;
+}
+const etapaValida = (n: number): EtapaId => (n >= 1 && n <= 8 ? (n as EtapaId) : 1);
+const converter = (r: FluxoServidor): RegistroFluxo => ({ ...r, stage: etapaValida(r.stage) });
+
+export async function carregarFluxos(): Promise<{ registros: RegistroFluxo[]; analistas: Analista[]; ator: string }> {
+  const r = await pedir<{ items: FluxoServidor[]; analysts: Array<{ id: string; name: string; role: string }>; actorId: string }>('/api/analysis-flow');
+  return {
+    registros: r.items.map(converter),
+    analistas: r.analysts.map((p) => ({ id: p.id, nome: p.name, papel: p.role === 'ADMIN' ? 'ADMIN' : 'ANALISTA' })),
+    ator: r.actorId,
+  };
+}
+
+/** Confirma a senha da sessão atual (autenticação recente exigida pelo banco para dar acesso). */
+export async function reautenticar(senha: string): Promise<void> {
+  await pedir('/api/auth/reauthenticate', { password: senha });
+}
+
+export async function enviarAcao(f: RegistroFluxo, action: AcaoFluxo, corpo: Record<string, unknown> = {}): Promise<RegistroFluxo> {
+  return converter(await pedir<FluxoServidor>(`/api/analysis-flow/${encodeURIComponent(f.analysisId)}`, { action, revision: f.revision, ...corpo }));
+}
+
+/* ------------------------------------------------------- Análise oficial */
+
+export interface AnaliseOficial {
+  id: string;
+  startup_id: string;
+  state: string;
+  revision: number;
+  assigned_to: string;
+  created_at: string;
+  name: string;
+  sector: string;
+  city: string | null;
+  legalIdentity: { registered: boolean };
+  onboarding: {
+    legalName?: string;
+    contactName?: string;
+    email?: string;
+    phone?: string;
+    postalCode?: string;
+    address?: string;
+    state?: string;
+    foundationDate?: string;
+    registry?: {
+      status?: string; legalName?: string; cnae?: string; foundationDate?: string; postalCode?: string;
+      streetType?: string; street?: string; streetNumber?: string; neighborhood?: string; city?: string; state?: string; queriedAt?: string;
+      companySize?: string; legalNature?: string;
+    } | null;
+    /** Diagnóstico de origem (Sistema Filho), só para quem pode ler a captação. */
+    childOrigin?: { respostas?: RespostaFormulario[]; resultado?: { percentual?: number; nivel?: string }; perfil?: { setor?: string } } | null;
+    /** Segmento escolhido no cadastro "Adicionar startup". */
+    businessModel?: string;
+  };
+  triage?: { companyStatus?: string; legalName?: string; cnae?: string } | null;
+}
+/** Resposta do formulário do Diagnóstico Empresarial copiada no encaminhamento. */
+export interface RespostaFormulario { indice: number; etapa: number; dimensao: string; pergunta: string; tipo: string; valores: string[] }
+export const lerAnalise = (id: string) => pedir<AnaliseOficial>(`/api/analyses/${encodeURIComponent(id)}`);
+
+/** Dados: reconsulta a Receita pelo CNPJ registrado (rota oficial da triagem) e devolve a análise atualizada. */
+export async function reconfirmarReceita(id: string): Promise<AnaliseOficial> {
+  const a = await lerAnalise(id);
+  await pedir(`/api/analyses/${encodeURIComponent(id)}/triage-refresh`, { revision: a.revision });
+  return lerAnalise(id);
+}
+
+/** N1: registra o CNPJ (quando ainda falta) e aprova a triagem com os dados conferidos. */
+export async function aprovarTriagem(id: string, d: { cnpj: string; situacao: string; razao: string; cnae: string; justificativa: string }): Promise<void> {
+  let a = await lerAnalise(id);
+  if (a.state !== 'EM_TRIAGEM') return;
+  if (!a.legalIdentity.registered) {
+    await pedir(`/api/startups/${encodeURIComponent(a.startup_id)}/identity`, { documentType: 'CNPJ', document: d.cnpj.replace(/\D/g, '') });
+    a = await lerAnalise(id);
+  }
+  await pedir(`/api/analyses/${encodeURIComponent(id)}/transition`, {
+    revision: a.revision,
+    state: 'EM_AUDITORIA',
+    justification: d.justificativa,
+    triage: { companyStatus: d.situacao.toUpperCase(), legalName: d.razao, cnae: d.cnae },
+  });
+}
+
+/* -------------------------------------------------------- Avaliação DISEC */
+
+export interface AvaliacaoDisec {
+  id: string;
+  revision: number;
+  evaluator: string;
+  payload: PayloadDisec;
+  result: ResultadoDisec;
+  completed_at: string | null;
+  approved_at: string | null;
+  published_at: string | null;
+  method_version: number;
+  /** Configuração da metodologia usada nesta avaliação. */
+  method?: MetodoDisec;
+}
+export interface HistoricoDisec {
+  items: AvaliacaoDisec[];
+  methods: Array<{ version: number; config: MetodoDisec }>;
+  canCreate: boolean;
+}
+const caminhoDisec = (id: string) => `/api/disec/analyses/${encodeURIComponent(id)}`;
+export const lerDisec = (id: string) => pedir<HistoricoDisec>(caminhoDisec(id));
+
+/** Avaliação em andamento da análise; cria o rascunho quando ainda não existe. */
+export async function rascunhoDisec(id: string): Promise<{ avaliacao: AvaliacaoDisec; metodo: MetodoDisec }> {
+  let h = await lerDisec(id);
+  let atual = h.items[0];
+  if (!atual) {
+    const m = h.methods[0];
+    if (!m) throw new ErroApi('O administrador precisa ativar a metodologia DISEC.');
+    h = await pedir<HistoricoDisec>(caminhoDisec(id), { action: 'create', methodVersion: m.version });
+    atual = h.items[0];
+  }
+  if (!atual) throw new ErroApi('Avaliação DISEC não encontrada.');
+  const versao = atual.method_version;
+  const metodo = atual.method ?? h.methods.find((m) => m.version === versao)?.config ?? h.methods[0]?.config;
+  if (!metodo) throw new ErroApi('Metodologia DISEC indisponível.');
+  return { avaliacao: atual, metodo };
+}
+
+export async function salvarDisec(id: string, av: AvaliacaoDisec, payload: PayloadDisec, concluir: boolean): Promise<AvaliacaoDisec> {
+  const h = await pedir<HistoricoDisec>(caminhoDisec(id), { action: concluir ? 'complete' : 'save', id: av.id, revision: av.revision, payload });
+  const novo = h.items.find((x) => x.id === av.id);
+  if (!novo) throw new ErroApi('Avaliação DISEC não encontrada após salvar.');
+  return novo;
+}
+
+/** Confirmação: reautentica, aprova (quando ainda não aprovada) e publica a avaliação concluída. */
+export async function aprovarEPublicar(id: string, senha: string, justificativa: string): Promise<void> {
+  const h = await lerDisec(id);
+  const av = h.items[0];
+  if (!av?.completed_at) throw new ErroApi('Conclua a avaliação DISEC antes de aprovar.');
+  if (!av.published_at) await pedir('/api/auth/reauthenticate', { password: senha });
+  if (!av.approved_at) await pedir(`/api/disec/evaluations/${encodeURIComponent(av.id)}/approve`, { revision: av.revision, justification: justificativa });
+  if (!av.published_at) await pedir(`/api/disec/evaluations/${encodeURIComponent(av.id)}/publish`, {});
+}
+
+export interface EvidenciaPublica {
+  id: string;
+  startup_id: string;
+  source: 'ANVISA' | 'PNCP';
+  source_name: string;
+  identifier: string;
+  title: string;
+  summary: string;
+  criteria: string[];
+  data_date: string | null;
+  consulted_at: string;
+  source_url: string;
+  rule_name: string;
+  rule_version: string;
+  state: 'SUGERIDA' | 'CONFIRMADA' | 'DESCARTADA';
+  decision_note: string | null;
+}
+
+export async function lerEvidenciasPublicas(startupId: string): Promise<EvidenciaPublica[]> {
+  const r = await pedir<{ items: EvidenciaPublica[] }>(`/api/startups/${encodeURIComponent(startupId)}/public-evidences`);
+  return r.items ?? [];
+}
+
+export async function decidirEvidenciaPublica(id: string, state: 'CONFIRMADA' | 'DESCARTADA', note = ''): Promise<EvidenciaPublica> {
+  const r = await pedir<{ item: EvidenciaPublica }>(`/api/public-evidences/${encodeURIComponent(id)}/decide`, { state, note: note || null });
+  return r.item;
+}
+
+export interface ConfigPrazosResposta {
+  config: ConfigPrazos;
+  pendingEvidencesByStartup: Record<string, number>;
+}
+
+export async function lerConfigPrazos(): Promise<ConfigPrazosResposta> {
+  return pedir<ConfigPrazosResposta>('/api/analysis-flow/sla-config');
+}
+
+export async function salvarConfigPrazos(config: ConfigPrazos): Promise<ConfigPrazos> {
+  const r = await cliente().request<{ config: ConfigPrazos }>('/api/analysis-flow/sla-config', { method: 'PUT', body: config });
+  return r.config;
+}

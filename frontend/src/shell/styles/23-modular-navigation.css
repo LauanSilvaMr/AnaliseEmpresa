@@ -1,0 +1,41 @@
+/* Scoped global sidebar changes; dashboard interiors are intentionally excluded. */
+.adtis-sidebar .adtis-navigation::before{content:"Painéis"}
+#adtis-menu{overflow-y:auto;min-height:0;scrollbar-width:thin;scrollbar-color:#b7cdc4 transparent;padding-bottom:12px}
+#adtis-menu .adtis-nav-category{margin:0 0 14px;border:0;min-width:0}
+#adtis-menu .adtis-nav-heading{margin:0;padding:8px 8px 6px;color:#4a6560;font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;line-height:1.45}
+#adtis-menu a:focus-visible{outline:2px solid #2f9b83;outline-offset:2px}
+#adtis-menu .adtis-nav-item{height:auto!important;min-height:40px;white-space:normal!important;gap:8px;padding:8px 10px!important;line-height:1.35}
+#adtis-menu .adtis-nav-category>.adtis-nav-item+.adtis-nav-item{margin-top:6px}
+#adtis-menu .adtis-nav-text{overflow:visible!important;text-overflow:clip!important;white-space:normal!important;word-break:normal;min-width:0}
+#adtis-menu .adtis-nav-item svg{width:20px;height:20px;flex:0 0 20px}
+.adtis-workspace:not(.adtis-is-collapsed) .adtis-sidebar :is(.adtis-nav-empresas-icon,.adtis-nav-ranking-icon){display:none!important}
+.adtis-workspace.adtis-is-collapsed #adtis-menu .adtis-nav-item svg{display:block!important;width:22px!important;height:22px!important;flex:0 0 22px!important;stroke:currentColor!important}
+#adtis-menu .adtis-nav-category[hidden],#adtis-menu [data-adtis-view][hidden]{display:none!important}
+.adtis-workspace.adtis-is-collapsed #adtis-menu .adtis-nav-heading{font-size:0;padding:6px 0;border-bottom:1px solid #e1eae6}
+.adtis-workspace.adtis-is-collapsed #adtis-menu .adtis-nav-heading::before{content:none}
+.adtis-workspace.adtis-is-collapsed #adtis-menu .adtis-nav-text{display:none!important}
+.adtis-workspace.adtis-is-collapsed #adtis-menu [data-dashboard-new]::before{content:attr(data-compact);font-size:11px;font-weight:800;letter-spacing:.02em}
+#institutional-module-view{flex:1 1 0;min-width:0;width:100%;max-width:100%;height:100dvh;overflow:hidden;background:#f1f5f3}
+#institutional-module-view[hidden]{display:none!important}
+#adtis-module-frame{display:block;border:0;width:100%;height:100%;min-height:420px;background:#f1f5f3}
+#adtis-route-status{margin:24px;padding:20px;background:#fff;border:1px solid #e1eae6;border-radius:12px;color:#0d2925}
+#adtis-command-palette{width:min(560px,94vw);border:1px solid #e1eae6;border-radius:14px;padding:20px;color:#0d2925;font:14px 'Plus Jakarta Sans',system-ui}
+#adtis-command-palette::backdrop{background:#0d292577}
+#adtis-command-palette input{box-sizing:border-box;width:100%;padding:10px;border:1px solid #b7cdc4;border-radius:8px;font:inherit}
+#adtis-command-palette button{font:inherit;cursor:pointer;padding:8px 10px;color:#14574b;background:#fff;border:1px solid #e1eae6;border-radius:6px}
+.adtis-command-list{display:grid;gap:4px;max-height:50dvh;overflow:auto;margin:12px 0}.adtis-command-list button{text-align:left}
+
+/* Em telas estreitas, manter a mesma leitura compacta do menu recolhido. */
+@media(max-width:760px){
+  #adtis-menu .adtis-nav-heading{font-size:0;padding:6px 0 12px;border-bottom:1px solid #e1eae6}
+  #adtis-menu .adtis-nav-heading::before{content:none}
+  #adtis-menu .adtis-nav-text{display:none!important}
+  #adtis-menu .adtis-nav-item{justify-content:center!important;padding:0!important}
+  #adtis-menu .adtis-nav-item svg{display:block!important;width:22px!important;height:22px!important;flex:0 0 22px!important;stroke:currentColor!important}
+  #adtis-menu [data-dashboard-new]::before{
+    content:attr(data-compact)!important;display:block!important;position:static!important;inset:auto!important;
+    width:auto!important;height:auto!important;transform:none!important;opacity:1!important;
+    background:none!important;box-shadow:none!important;color:inherit!important;
+    font:800 11px/1 'Plus Jakarta Sans',system-ui,sans-serif!important;letter-spacing:.02em
+  }
+}

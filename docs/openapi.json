@@ -3,14 +3,487 @@
   "info": {
     "title": "ADTIS API de desenvolvimento",
     "version": "0.1.0",
-    "description": "Contrato parcial de rotas. Login demo não deve ser publicado em produção. Payloads documentados em API.md; schemas detalhados pendentes. Nesta etapa somente ADMIN está habilitado."
+    "description": "Contrato parcial de rotas institucionais e de desenvolvimento. Autenticação real com PostgreSQL e MFA; modo demonstrativo somente quando explicitamente habilitado. Demais payloads documentados em API.md."
   },
   "servers": [
     {
       "url": "/api"
     }
   ],
+  "externalDocs": {
+    "description": "Integração ADTIS Pai–Filho",
+    "url": "openapi-child.json"
+  },
   "paths": {
+    "/filho/analitica": {
+      "get": {
+        "summary": "Consultar a Analítica do Sistema Filho",
+        "description": "Requer contexto interno e permissão global captacao.read. Retorna agregados, funil, perfil paginado, ou o CSV filtrado sem identificação.",
+        "parameters": [
+          {
+            "name": "inicio",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "fim",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "instancia",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 40
+            }
+          },
+          {
+            "name": "versao",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 40
+            }
+          },
+          {
+            "name": "setor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 180
+            }
+          },
+          {
+            "name": "porte",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          },
+          {
+            "name": "origem",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 60
+            }
+          },
+          {
+            "name": "campanha",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 60
+            }
+          },
+          {
+            "name": "etapa",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5
+            }
+          },
+          {
+            "name": "dispositivo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "celular",
+                "computador"
+              ]
+            }
+          },
+          {
+            "name": "nivel",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "Inicial",
+                "Em desenvolvimento",
+                "Estruturada",
+                "Avançada"
+              ]
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 260
+            }
+          },
+          {
+            "name": "formato",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "csv",
+                "ao-vivo"
+              ]
+            }
+          },
+          {
+            "name": "oportunidade",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "IDENTIFIED",
+                "TRIAGE",
+                "CONTACT",
+                "ANALYSIS",
+                "CONVERTED",
+                "DISCARDED"
+              ]
+            }
+          },
+          {
+            "name": "responsavel",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Analítica, presença recente ou CSV em JSON"
+          },
+          "400": {
+            "description": "Filtro ou período inválido"
+          },
+          "401": {
+            "description": "Sessão obrigatória"
+          },
+          "403": {
+            "description": "Permissão insuficiente"
+          }
+        }
+      }
+    },
+    "/filho/oportunidades/{instancia}/{id}": {
+      "get": {
+        "summary": "Consultar oportunidade do diagnóstico externo",
+        "parameters": [
+          {
+            "name": "instancia",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 40
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Estado, prioridade, vínculos e histórico autorizados"
+          },
+          "403": {
+            "description": "Permissão insuficiente"
+          }
+        }
+      },
+      "post": {
+        "summary": "Registrar encaminhamento da oportunidade",
+        "description": "Requer captacao.assign e reautenticação. Conversão e descarte exigem captacao.decide. O vínculo exige workflow.manage para a empresa.",
+        "parameters": [
+          {
+            "name": "instancia",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 40
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "revision",
+                  "reason"
+                ],
+                "properties": {
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 1000
+                  },
+                  "state": {
+                    "enum": [
+                      "IDENTIFIED",
+                      "TRIAGE",
+                      "CONTACT",
+                      "ANALYSIS",
+                      "CONVERTED",
+                      "DISCARDED"
+                    ]
+                  },
+                  "ownerId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "companyId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "nextAction": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "dueOn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "interested": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "contactChannel": {
+                    "enum": [
+                      "EMAIL",
+                      "PHONE",
+                      "WHATSAPP",
+                      "MEETING",
+                      "OTHER",
+                      null
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Encaminhamento registrado"
+          },
+          "403": {
+            "description": "Permissão insuficiente ou reautenticação necessária"
+          },
+          "409": {
+            "description": "Revisão ou transição incompatível"
+          }
+        }
+      }
+    },
+    "/filho/diagnosticos/{instancia}/{id}": {
+      "get": {
+        "summary": "Consultar um diagnóstico externo autorizado",
+        "description": "Requer contexto interno e permissão global captacao.read. A leitura é auditada.",
+        "parameters": [
+          {
+            "name": "instancia",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 40
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Diagnóstico, resultado, respostas, sessões e contatos"
+          },
+          "401": {
+            "description": "Sessão obrigatória"
+          },
+          "403": {
+            "description": "Permissão insuficiente"
+          },
+          "404": {
+            "description": "Diagnóstico indisponível"
+          }
+        }
+      }
+    },
+    "/webhooks/resend": {
+      "post": {
+        "summary": "Receber confirmação de entrega do Resend",
+        "description": "Valida assinatura Svix sobre bytes brutos antes de interpretar JSON. Deduplica por svix-id e SHA256; outro corpo com o mesmo ID retorna 409. Eventos anteriores ao aceite ficam pendentes e convergem quando o worker registra a mensagem. Histórico mínimo retido por 30 dias; entrega não implica leitura ou ativação.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "svix-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "svix-timestamp",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "svix-signature",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "type",
+                  "created_at",
+                  "data"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string"
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "data": {
+                    "type": "object",
+                    "properties": {
+                      "email_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "tags": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Evento persistido, replay reconhecido ou evento fora do escopo ignorado"
+          },
+          "400": {
+            "description": "Evento assinado com dados inválidos"
+          },
+          "401": {
+            "description": "Assinatura ausente, inválida ou fora da janela"
+          },
+          "413": {
+            "description": "Corpo acima de 128 KiB"
+          },
+          "415": {
+            "description": "Formato de corpo incompatível"
+          },
+          "429": {
+            "description": "Limite de requisições"
+          },
+          "503": {
+            "description": "Persistência temporariamente indisponível"
+          },
+          "409": {
+            "description": "Mesmo ID de evento com outro corpo"
+          }
+        }
+      }
+    },
     "/startups": {
       "get": {
         "summary": "GET /startups",
@@ -699,6 +1172,72 @@
         }
       }
     },
+    "/readiness": {
+      "get": {
+        "summary": "Verificar prontidão para tráfego de escrita",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "PostgreSQL disponível para escrita",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ready"
+                  ],
+                  "properties": {
+                    "ready": {
+                      "const": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PostgreSQL indisponível para escrita",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ready"
+                  ],
+                  "properties": {
+                    "ready": {
+                      "const": false
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/environment/operations": {
+      "get": {
+        "summary": "Consultar saúde operacional por instância",
+        "description": "Requer environment.read. Inclui requisições, latência e recursos do processo, além dos contadores agregados do PostgreSQL e do worker de e-mail.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Métricas agregadas de operação"
+          },
+          "401": {
+            "description": "Sessão necessária"
+          },
+          "403": {
+            "description": "Permissão insuficiente"
+          }
+        }
+      }
+    },
     "/environment/database": {
       "get": {
         "summary": "Diagnóstico administrativo da conexão e do isolamento",
@@ -966,10 +1505,2037 @@
           }
         }
       }
+    },
+    "/disec/simulate-portfolio": {
+      "post": {
+        "summary": "Simular impacto DISEC sobre a carteira autorizada",
+        "description": "Exige sessão institucional e permissões globais methodology.simulate, methodology.read e reports.read. Usa a publicação oficial mais recente de cada empresa e filtra datas em UTC. Informe reason para executar a análise detalhada auditada, com recálculo quando houver equivalência e evidências suficientes. Avaliações oficiais permanecem preservadas.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "baseVersion",
+                  "config"
+                ],
+                "properties": {
+                  "baseVersion": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "config": {
+                    "type": "object",
+                    "description": "Proposta de metodologia validada pelo servidor, com pesos 40/40/20."
+                  },
+                  "cutoffsOnly": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 2000,
+                    "description": "Justificativa para o relatório detalhado auditado, limitado a 500 empresas."
+                  },
+                  "filters": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "q": {
+                        "type": "string",
+                        "maxLength": 120
+                      },
+                      "sector": {
+                        "type": "string",
+                        "maxLength": 120
+                      },
+                      "since": {
+                        "type": "string",
+                        "description": "Data inicial inclusiva, YYYY-MM-DD ou vazio."
+                      },
+                      "until": {
+                        "type": "string",
+                        "description": "Data final inclusiva, YYYY-MM-DD ou vazio."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Contagens reconciliadas, exclusões e matriz de transição. A análise detalhada inclui grupos, variações, sensibilidade e CSV."
+          },
+          "401": {
+            "description": "Sessão obrigatória."
+          },
+          "403": {
+            "description": "Permissão insuficiente."
+          },
+          "404": {
+            "description": "Versão de referência não encontrada."
+          },
+          "422": {
+            "description": "Proposta ou filtros inválidos, limite excedido ou cálculo incompatível."
+          },
+          "429": {
+            "description": "Limite de concorrência atingido."
+          },
+          "503": {
+            "description": "Fonte ou executor indisponível."
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "summary": "Entrar no ADTIS ID",
+        "description": "Origin obrigatório. X-ADTIS-Account seleciona um cookie HttpOnly. Se mfaRequired=true, actor é nulo e a sessão permanece restrita.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "username": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "password": {
+                    "type": "string",
+                    "format": "password"
+                  }
+                },
+                "required": [
+                  "username",
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Cookie de sessão e flags mfaRequired/setupRequired"
+          },
+          "401": {
+            "description": "Sessão ausente, restrita ou expirada"
+          },
+          "403": {
+            "description": "Confirmação de senha, MFA ou autorização necessária"
+          },
+          "422": {
+            "description": "Código inválido ou já utilizado"
+          },
+          "429": {
+            "description": "Limite de tentativas"
+          },
+          "503": {
+            "description": "Chave de criptografia MFA não configurada"
+          }
+        }
+      }
+    },
+    "/auth/mfa/status": {
+      "get": {
+        "summary": "Consultar segurança da própria conta",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Flags MFA e contagem de backups, sem segredos"
+          },
+          "401": {
+            "description": "Sessão ausente, restrita ou expirada"
+          },
+          "403": {
+            "description": "Confirmação de senha, MFA ou autorização necessária"
+          },
+          "422": {
+            "description": "Código inválido ou já utilizado"
+          },
+          "429": {
+            "description": "Limite de tentativas"
+          },
+          "503": {
+            "description": "Chave de criptografia MFA não configurada"
+          }
+        }
+      }
+    },
+    "/auth/mfa/setup": {
+      "post": {
+        "summary": "Cadastrar autenticador próprio",
+        "description": "Origin e senha recente obrigatórios; dispositivo ainda não confirmado.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {},
+                "required": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Chave e otpauth para matrícula, sem armazenamento no cliente"
+          },
+          "401": {
+            "description": "Sessão ausente, restrita ou expirada"
+          },
+          "403": {
+            "description": "Confirmação de senha, MFA ou autorização necessária"
+          },
+          "422": {
+            "description": "Código inválido ou já utilizado"
+          },
+          "429": {
+            "description": "Limite de tentativas"
+          },
+          "503": {
+            "description": "Chave de criptografia MFA não configurada"
+          }
+        }
+      }
+    },
+    "/auth/mfa/verify": {
+      "post": {
+        "summary": "Verificar segundo fator",
+        "description": "Exatamente um de code/recoveryCode. Sessão já verificada exige password atual. Cinco falhas bloqueiam a conta. Origin obrigatório.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "pattern": "^[0-9]{6}$"
+                  },
+                  "recoveryCode": {
+                    "type": "string",
+                    "pattern": "^[a-fA-F0-9]{20}$"
+                  },
+                  "password": {
+                    "type": "string",
+                    "format": "password"
+                  },
+                  "regenerateRecovery": {
+                    "const": true
+                  }
+                },
+                "required": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Segundo fator confirmado; dez recoveryCodes somente na primeira emissão ou renovação"
+          },
+          "401": {
+            "description": "Sessão ausente, restrita ou expirada"
+          },
+          "403": {
+            "description": "Confirmação de senha, MFA ou autorização necessária"
+          },
+          "422": {
+            "description": "Código inválido ou já utilizado"
+          },
+          "429": {
+            "description": "Limite de tentativas"
+          },
+          "503": {
+            "description": "Chave de criptografia MFA não configurada"
+          }
+        }
+      }
+    },
+    "/identity/accounts/{id}/mfa-reset": {
+      "post": {
+        "summary": "Redefinir autenticador sob autoridade administrativa",
+        "description": "Origin, Idempotency-Key, account.recovery.request, escopo, senha e MFA recentes. lsnADMIN e o próprio ator são protegidos.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 12,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "reason"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Dispositivo removido e sessões do alvo revogadas"
+          },
+          "401": {
+            "description": "Sessão ausente, restrita ou expirada"
+          },
+          "403": {
+            "description": "Confirmação de senha, MFA ou autorização necessária"
+          },
+          "422": {
+            "description": "Código inválido ou já utilizado"
+          },
+          "429": {
+            "description": "Limite de tentativas"
+          },
+          "503": {
+            "description": "Chave de criptografia MFA não configurada"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/captacao/register": {
+      "post": {
+        "summary": "Iniciar cadastro institucional vinculado à captação",
+        "description": "Chamada pública aberta. Reutiliza OTP de oito dígitos, consentimento e revisão administrativa. Não cria acesso ativo nem concede papel.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "slug",
+                  "email",
+                  "name",
+                  "phone",
+                  "organization",
+                  "purpose"
+                ],
+                "properties": {
+                  "slug": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "email": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "phone": {
+                    "type": "string"
+                  },
+                  "organization": {
+                    "type": "string"
+                  },
+                  "purpose": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Continuação opaca recebida; envio e ativação não confirmados"
+          },
+          "404": {
+            "description": "Chamada pública indisponível"
+          },
+          "422": {
+            "description": "Identidade institucional ou perfil inválido/incompleto"
+          },
+          "429": {
+            "description": "Limite de solicitações de identidade"
+          }
+        }
+      }
+    },
+    "/identity/registration-metrics": {
+      "get": {
+        "summary": "Indicadores agregados de cadastro institucional",
+        "description": "Exige environment.read, account.read e superadmin.manage no contexto interno. Coorte pela primeira solicitação em7/30/90 dias; snapshot atual. Contas são totais globais. Não devolve dados individuais.",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "enum": [
+                7,
+                30,
+                90
+              ],
+              "default": 30
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Indicadores reais; taxas sem denominador e tempos sem aprovações consistentes são null.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "requests",
+                    "emailVerified",
+                    "securityCompleted",
+                    "pendingEmail",
+                    "pendingSecurity",
+                    "pendingReview",
+                    "approved",
+                    "rejected",
+                    "periodDays",
+                    "asOf",
+                    "since",
+                    "completionPercent",
+                    "averageApprovalHours",
+                    "accounts"
+                  ],
+                  "properties": {
+                    "requests": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "emailVerified": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "securityCompleted": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "pendingEmail": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "pendingSecurity": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "pendingReview": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "approved": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "rejected": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "periodDays": {
+                      "type": "integer",
+                      "enum": [
+                        7,
+                        30,
+                        90
+                      ]
+                    },
+                    "asOf": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "since": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "completionPercent": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    "averageApprovalHours": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "minimum": 0
+                    },
+                    "accounts": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "active",
+                        "suspended",
+                        "disabled"
+                      ],
+                      "properties": {
+                        "active": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "suspended": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "disabled": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida"
+          },
+          "403": {
+            "description": "Permissões insuficientes"
+          },
+          "422": {
+            "description": "Período inválido ou parâmetro desconhecido/duplicado"
+          }
+        }
+      }
+    },
+    "/identity/registrations": {
+      "get": {
+        "summary": "Consultar cadastros para revisão administrativa",
+        "description": "Contexto interno, account.read e superadmin.manage. Até100 registros, filtro persistido; Segurança pendente é apresentação de EMAIL_PENDING com prova VERIFIED. Inclui perfil declarado, prova/entrega e consentimento; omite códigos e segredos. verified_at é conclusão do cadastro; emailVerification.verifiedAt é verificação do OTP. ACCEPTED confirma transporte e DELIVERED o servidor destinatário, sem comprovar leitura.",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "EMAIL_PENDING",
+                "PENDING_REVIEW",
+                "APPROVED",
+                "REJECTED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista autorizada; sem registro de prova retorna NOT_RECORDED e metadados nulos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "maxItems": 100,
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "login": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "full_name": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "user_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "reviewed_by": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "reason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "termsVersion": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "privacyVersion": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "EMAIL_PENDING",
+                              "PENDING_REVIEW",
+                              "APPROVED",
+                              "REJECTED"
+                            ]
+                          },
+                          "source": {
+                            "type": "string",
+                            "enum": [
+                              "SELF",
+                              "CAPTURE",
+                              "INVITATION"
+                            ]
+                          },
+                          "revision": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "protocol": {
+                            "type": "string"
+                          },
+                          "declaredProfile": {
+                            "type": "object",
+                            "description": "Dados declarados; pode ser vazio em solicitação legada.",
+                            "properties": {
+                              "phone": {
+                                "type": "string"
+                              },
+                              "organization": {
+                                "type": "string"
+                              },
+                              "purpose": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "consentAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "requested_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "verified_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "reviewed_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "emailVerification": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "state",
+                              "verifiedAt",
+                              "expiresAt",
+                              "deliveryState",
+                              "lastFailureAt"
+                            ],
+                            "properties": {
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "NOT_RECORDED",
+                                  "PENDING",
+                                  "VERIFIED",
+                                  "CONSUMED",
+                                  "EXPIRED",
+                                  "REVOKED"
+                                ]
+                              },
+                              "verifiedAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              },
+                              "expiresAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              },
+                              "deliveryState": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "enum": [
+                                  null,
+                                  "QUEUED",
+                                  "SENDING",
+                                  "RETRYING",
+                                  "ACCEPTED",
+                                  "DEFERRED",
+                                  "DELIVERED",
+                                  "BOUNCED",
+                                  "COMPLAINED",
+                                  "SUPPRESSED",
+                                  "FAILED",
+                                  "EXPIRED",
+                                  "REVOKED"
+                                ]
+                              },
+                              "lastFailureAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessão ausente ou inválida"
+          },
+          "403": {
+            "description": "Permissões insuficientes"
+          },
+          "422": {
+            "description": "Filtro inválido"
+          }
+        }
+      }
+    },
+    "/identity/registration/status": {
+      "post": {
+        "summary": "Acompanhar a própria solicitação concluída",
+        "description": "Consulta somente leitura por continuação privada, sem sessão ou concessão de acesso. Exige cadastro inline concluído, consentimento e prova de e-mail consumida, com vínculos completos. Validade original da continuação (até48h); prova OTP validada historicamente. Não aceita protocolo/e-mail como credencial e não retorna PII, justificativa interna, conta, sessão ou permissões. Origem e limites gerais existentes aplicam-se.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "token"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$",
+                    "minLength": 64,
+                    "maxLength": 64
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Estado administrativo da solicitação vinculada; resposta sem cache. Aprovação não confirma ativação/permissões.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "protocol",
+                    "state",
+                    "requestedAt",
+                    "verifiedAt",
+                    "reviewedAt",
+                    "expiresAt"
+                  ],
+                  "properties": {
+                    "protocol": {
+                      "type": "string",
+                      "pattern": "^ADTIS-[a-f0-9]{32}$"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "PENDING_REVIEW",
+                        "COMPLEMENT_REQUIRED",
+                        "APPROVED",
+                        "REJECTED"
+                      ]
+                    },
+                    "requestedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "verifiedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "reviewedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "expiresAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Origem não autorizada."
+          },
+          "422": {
+            "description": "INVALID_TOKEN uniforme para continuação inválida, não concluída, decoy, desconhecida, expirada ou revogada; corpo inválido também rejeitado."
+          },
+          "429": {
+            "description": "Limite de requisições excedido."
+          }
+        }
+      }
+    },
+    "/identity/registration/complement": {
+      "post": {
+        "summary": "Consultar os próprios complementos",
+        "description": "Requer a mesma prova integral de acompanhamento. Retorna state, revision cadastral, expiresAt, canReply e items(id,message,requestedAt,response,respondedAt,cancelledAt). Até dez rodadas; sem autor, justificativas internas ou segredos. Aceita a continuação original válida ou um grant separado de48h obtido por nova prova OTP em tracking/renew.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "token"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$",
+                    "minLength": 64,
+                    "maxLength": 64
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operação confirmada pelo servidor; resposta sem cache."
+          },
+          "403": {
+            "description": "Origem ou autoridade negada."
+          },
+          "409": {
+            "description": "Revisão desatualizada, rodada encerrada ou prova vencida no pedido administrativo."
+          },
+          "422": {
+            "description": "Corpo inválido; nos endpoints públicos, continuação inválida/expirada/revogada ou rodada incompatível."
+          },
+          "429": {
+            "description": "Limite geral de requisições excedido."
+          }
+        },
+        "security": []
+      }
+    },
+    "/identity/registration/complement/reply": {
+      "post": {
+        "summary": "Responder a um complemento próprio",
+        "description": "Resposta de12–2000 caracteres. COMPLEMENT_REQUIRED volta a PENDING_REVIEW; conta continua suspensa. Resposta idêntica repetida retorna ok sem novo evento/notificação; resposta diferente após conclusão falha. Notificação interna REGISTRATION aos superadministradores atuais, deduplicada e atômica com a resposta. Sem envio externo.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "token",
+                  "complementId",
+                  "revision",
+                  "response"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$",
+                    "minLength": 64,
+                    "maxLength": 64
+                  },
+                  "complementId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "response": {
+                    "type": "string",
+                    "minLength": 12,
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operação confirmada pelo servidor; resposta sem cache."
+          },
+          "403": {
+            "description": "Origem ou autoridade negada."
+          },
+          "409": {
+            "description": "Revisão desatualizada, rodada encerrada ou prova vencida no pedido administrativo."
+          },
+          "422": {
+            "description": "Corpo inválido; nos endpoints públicos, continuação inválida/expirada/revogada ou rodada incompatível."
+          },
+          "429": {
+            "description": "Limite geral de requisições excedido."
+          }
+        },
+        "security": []
+      }
+    },
+    "/identity/registrations/{registrationId}/complements": {
+      "post": {
+        "summary": "Solicitar complemento cadastral",
+        "description": "Exige account.review, superadmin.manage, reautenticação, revisão atual e Idempotency-Key. Somente SELF/CAPTURE concluído e prova de acompanhamento vigente; até dez rodadas. Mensagem explícita ao solicitante, separada da razão interna. Não ativa conta ou concede permissão.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "revision",
+                  "message"
+                ],
+                "properties": {
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 12,
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operação confirmada pelo servidor; resposta sem cache."
+          },
+          "403": {
+            "description": "Origem ou autoridade negada."
+          },
+          "409": {
+            "description": "Revisão desatualizada, rodada encerrada ou prova vencida no pedido administrativo."
+          },
+          "422": {
+            "description": "Corpo inválido; nos endpoints públicos, continuação inválida/expirada/revogada ou rodada incompatível."
+          },
+          "429": {
+            "description": "Limite geral de requisições excedido."
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "registrationId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ]
+    },
+    "/identity/registrations/{registrationId}/complements/cancel": {
+      "post": {
+        "summary": "Encerrar pedido de complemento",
+        "description": "Exige account.review, superadmin.manage, reautenticação, revisão atual e Idempotency-Key. Encerramento independe de link vigente, guarda razão interna e devolve à análise sem aprovar.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "revision",
+                  "reason"
+                ],
+                "properties": {
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 12,
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operação confirmada pelo servidor; resposta sem cache."
+          },
+          "403": {
+            "description": "Origem ou autoridade negada."
+          },
+          "409": {
+            "description": "Revisão desatualizada, rodada encerrada ou prova vencida no pedido administrativo."
+          },
+          "422": {
+            "description": "Corpo inválido; nos endpoints públicos, continuação inválida/expirada/revogada ou rodada incompatível."
+          },
+          "429": {
+            "description": "Limite geral de requisições excedido."
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "registrationId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ]
+    },
+    "/identity/registration/tracking/renew": {
+      "post": {
+        "summary": "Renovar acompanhamento por nova prova",
+        "description": "OTP próprio de8dígitos por10min,5tentativas,60s entre envios e3por15min. Retorna queued,challengeToken,expiresInSeconds e resendAfterSeconds também em decoys. Nenhuma consulta ou ativação por protocolo/e-mail.",
+        "security": [],
+        "responses": {
+          "202": {
+            "description": "Operação confirmada; resposta sem cache."
+          },
+          "401": {
+            "description": "Sessão ausente, expirada ou revogada."
+          },
+          "403": {
+            "description": "Origem ou autoridade negada; reautenticação/MFA podem ser exigidos."
+          },
+          "409": {
+            "description": "Conflito de revisão, autoridade ou idempotência."
+          },
+          "422": {
+            "description": "Dados ou prova inválidos. Desafios públicos não revelam existência."
+          },
+          "429": {
+            "description": "Limite de tentativas ou solicitações."
+          },
+          "503": {
+            "description": "Dependência transacional indisponível."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "email",
+                  "protocol"
+                ],
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "maxLength": 100
+                  },
+                  "protocol": {
+                    "type": "string",
+                    "pattern": "^ADTIS-[a-f0-9]{32}$"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/identity/registration/tracking/renew/confirm": {
+      "post": {
+        "summary": "Confirmar renovação do acompanhamento",
+        "description": "Consumo único da prova. Retorna verified,trackingToken e expiresInSeconds172800. Novo grant separado; o token original e seus prazos não são alterados. Não cria sessão nem concede acesso.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada; resposta sem cache."
+          },
+          "401": {
+            "description": "Sessão ausente, expirada ou revogada."
+          },
+          "403": {
+            "description": "Origem ou autoridade negada; reautenticação/MFA podem ser exigidos."
+          },
+          "409": {
+            "description": "Conflito de revisão, autoridade ou idempotência."
+          },
+          "422": {
+            "description": "Dados ou prova inválidos. Desafios públicos não revelam existência."
+          },
+          "429": {
+            "description": "Limite de tentativas ou solicitações."
+          },
+          "503": {
+            "description": "Dependência transacional indisponível."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "challengeToken",
+                  "email",
+                  "protocol",
+                  "code"
+                ],
+                "properties": {
+                  "challengeToken": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$",
+                    "minLength": 64,
+                    "maxLength": 64
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "maxLength": 100
+                  },
+                  "protocol": {
+                    "type": "string",
+                    "pattern": "^ADTIS-[a-f0-9]{32}$"
+                  },
+                  "code": {
+                    "type": "string",
+                    "pattern": "^[0-9]{8}$"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/identity/principal/transition": {
+      "post": {
+        "summary": "Iniciar transição da própria identidade legada",
+        "description": "Somente titular autenticado com senha atual e MFA fresco quando exigido. Exclui lsnADMIN. Retorna desafio opaco de10min vinculado à sessão, credencial e nova caixa institucional.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Operação confirmada; resposta sem cache."
+          },
+          "401": {
+            "description": "Sessão ausente, expirada ou revogada."
+          },
+          "403": {
+            "description": "Origem ou autoridade negada; reautenticação/MFA podem ser exigidos."
+          },
+          "409": {
+            "description": "Conflito de revisão, autoridade ou idempotência."
+          },
+          "422": {
+            "description": "Dados ou prova inválidos. Desafios públicos não revelam existência."
+          },
+          "429": {
+            "description": "Limite de tentativas ou solicitações."
+          },
+          "503": {
+            "description": "Dependência transacional indisponível."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "newLogin",
+                  "password"
+                ],
+                "properties": {
+                  "newLogin": {
+                    "type": "string",
+                    "format": "email",
+                    "maxLength": 100
+                  },
+                  "password": {
+                    "type": "string",
+                    "maxLength": 1024
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/identity/principal/transition/confirm": {
+      "post": {
+        "summary": "Confirmar identidade institucional própria",
+        "description": "Revalida senha/MFA recentes, sessão original, credencial e unicidade. Preserva user_id, senha, MFA e vínculos; audita e revoga sessões, materiais anteriores e grants de acompanhamento. Retorna changed/signInRequired; limpa somente o cookie selecionado.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada; resposta sem cache."
+          },
+          "401": {
+            "description": "Sessão ausente, expirada ou revogada."
+          },
+          "403": {
+            "description": "Origem ou autoridade negada; reautenticação/MFA podem ser exigidos."
+          },
+          "409": {
+            "description": "Conflito de revisão, autoridade ou idempotência."
+          },
+          "422": {
+            "description": "Dados ou prova inválidos. Desafios públicos não revelam existência."
+          },
+          "429": {
+            "description": "Limite de tentativas ou solicitações."
+          },
+          "503": {
+            "description": "Dependência transacional indisponível."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "challengeToken",
+                  "newLogin",
+                  "code"
+                ],
+                "properties": {
+                  "challengeToken": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$",
+                    "minLength": 64,
+                    "maxLength": 64
+                  },
+                  "newLogin": {
+                    "type": "string",
+                    "format": "email",
+                    "maxLength": 100
+                  },
+                  "code": {
+                    "type": "string",
+                    "pattern": "^[0-9]{8}$"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/identity/mailbox-request/prepare": {
+      "post": {
+        "summary": "Preparar pedido operacional de caixa",
+        "description": "Retorna token aleatório por30min; não coleta PII, não cria conta e não envia mensagem.",
+        "security": [],
+        "responses": {
+          "202": {
+            "description": "Operação confirmada; resposta sem cache."
+          },
+          "401": {
+            "description": "Sessão ausente, expirada ou revogada."
+          },
+          "403": {
+            "description": "Origem ou autoridade negada; reautenticação/MFA podem ser exigidos."
+          },
+          "409": {
+            "description": "Conflito de revisão, autoridade ou idempotência."
+          },
+          "422": {
+            "description": "Dados ou prova inválidos. Desafios públicos não revelam existência."
+          },
+          "429": {
+            "description": "Limite de tentativas ou solicitações."
+          },
+          "503": {
+            "description": "Dependência transacional indisponível."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/identity/mailbox-request/submit": {
+      "post": {
+        "summary": "Registrar pedido operacional de caixa",
+        "description": "Consentimento específico obrigatório; contato externo opcional, não verificado e com consentimento separado. Retorna protocolo próprio e prazo de acompanhamento30dias. Reenvio idêntico pelo mesmo token é idempotente; dados diferentes conflitam. Não provisiona caixa/identidade/acesso.",
+        "security": [],
+        "responses": {
+          "202": {
+            "description": "Operação confirmada; resposta sem cache."
+          },
+          "401": {
+            "description": "Sessão ausente, expirada ou revogada."
+          },
+          "403": {
+            "description": "Origem ou autoridade negada; reautenticação/MFA podem ser exigidos."
+          },
+          "409": {
+            "description": "Conflito de revisão, autoridade ou idempotência."
+          },
+          "422": {
+            "description": "Dados ou prova inválidos. Desafios públicos não revelam existência."
+          },
+          "429": {
+            "description": "Limite de tentativas ou solicitações."
+          },
+          "503": {
+            "description": "Dependência transacional indisponível."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "token",
+                  "name",
+                  "organization",
+                  "purpose",
+                  "requestedIdentity",
+                  "externalContact",
+                  "requestConsent",
+                  "contactConsent",
+                  "noticeVersion"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$",
+                    "minLength": 64,
+                    "maxLength": 64
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "organization": {
+                    "type": "string",
+                    "maxLength": 150
+                  },
+                  "purpose": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "requestedIdentity": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 100
+                  },
+                  "externalContact": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 254
+                  },
+                  "requestConsent": {
+                    "const": true
+                  },
+                  "contactConsent": {
+                    "type": "boolean"
+                  },
+                  "noticeVersion": {
+                    "const": "2026-11-27"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/identity/mailbox-request/status": {
+      "post": {
+        "summary": "Consultar o próprio pedido de caixa",
+        "description": "Token privado em corpo; retorna apenas mensagens públicas explícitas, estados e complementos próprios. Nunca retorna contato externo, notas internas, responsável ou identidade autenticada.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada; resposta sem cache."
+          },
+          "401": {
+            "description": "Sessão ausente, expirada ou revogada."
+          },
+          "403": {
+            "description": "Origem ou autoridade negada; reautenticação/MFA podem ser exigidos."
+          },
+          "409": {
+            "description": "Conflito de revisão, autoridade ou idempotência."
+          },
+          "422": {
+            "description": "Dados ou prova inválidos. Desafios públicos não revelam existência."
+          },
+          "429": {
+            "description": "Limite de tentativas ou solicitações."
+          },
+          "503": {
+            "description": "Dependência transacional indisponível."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "token"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$",
+                    "minLength": 64,
+                    "maxLength": 64
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/identity/mailbox-request/reply": {
+      "post": {
+        "summary": "Responder complemento operacional",
+        "description": "Uma rodada aberta, até10rodadas; revisão otimista. Resposta idêntica é idempotente. Não concede acesso.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada; resposta sem cache."
+          },
+          "401": {
+            "description": "Sessão ausente, expirada ou revogada."
+          },
+          "403": {
+            "description": "Origem ou autoridade negada; reautenticação/MFA podem ser exigidos."
+          },
+          "409": {
+            "description": "Conflito de revisão, autoridade ou idempotência."
+          },
+          "422": {
+            "description": "Dados ou prova inválidos. Desafios públicos não revelam existência."
+          },
+          "429": {
+            "description": "Limite de tentativas ou solicitações."
+          },
+          "503": {
+            "description": "Dependência transacional indisponível."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "token",
+                  "complementId",
+                  "revision",
+                  "response"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$",
+                    "minLength": 64,
+                    "maxLength": 64
+                  },
+                  "complementId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "response": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/identity/mailbox-request/withdraw": {
+      "post": {
+        "summary": "Retirar o próprio pedido operacional",
+        "description": "Somente pedido não terminal. Encerra mutações; leitura mínima permanece até o prazo original.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada; resposta sem cache."
+          },
+          "401": {
+            "description": "Sessão ausente, expirada ou revogada."
+          },
+          "403": {
+            "description": "Origem ou autoridade negada; reautenticação/MFA podem ser exigidos."
+          },
+          "409": {
+            "description": "Conflito de revisão, autoridade ou idempotência."
+          },
+          "422": {
+            "description": "Dados ou prova inválidos. Desafios públicos não revelam existência."
+          },
+          "429": {
+            "description": "Limite de tentativas ou solicitações."
+          },
+          "503": {
+            "description": "Dependência transacional indisponível."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "token",
+                  "revision"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$",
+                    "minLength": 64,
+                    "maxLength": 64
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/identity/mailbox-requests": {
+      "get": {
+        "summary": "Listar pedidos institucionais de caixa",
+        "description": "account.read+superadmin.manage globais internos. Filtros state/limit1..100 e cursor JSON opaco; ordenação estável. Contato externo declarado nunca significa caixa verificada.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada; resposta sem cache."
+          },
+          "401": {
+            "description": "Sessão ausente, expirada ou revogada."
+          },
+          "403": {
+            "description": "Origem ou autoridade negada; reautenticação/MFA podem ser exigidos."
+          },
+          "409": {
+            "description": "Conflito de revisão, autoridade ou idempotência."
+          },
+          "422": {
+            "description": "Dados ou prova inválidos. Desafios públicos não revelam existência."
+          },
+          "429": {
+            "description": "Limite de tentativas ou solicitações."
+          },
+          "503": {
+            "description": "Dependência transacional indisponível."
+          }
+        }
+      }
+    },
+    "/identity/mailbox-requests/{id}": {
+      "get": {
+        "summary": "Examinar pedido institucional de caixa",
+        "description": "Mesmas permissões globais da lista. Projeção administrativa com histórico público/interno e possível repetição declarada.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada; resposta sem cache."
+          },
+          "401": {
+            "description": "Sessão ausente, expirada ou revogada."
+          },
+          "403": {
+            "description": "Origem ou autoridade negada; reautenticação/MFA podem ser exigidos."
+          },
+          "409": {
+            "description": "Conflito de revisão, autoridade ou idempotência."
+          },
+          "422": {
+            "description": "Dados ou prova inválidos. Desafios públicos não revelam existência."
+          },
+          "429": {
+            "description": "Limite de tentativas ou solicitações."
+          },
+          "503": {
+            "description": "Dependência transacional indisponível."
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/identity/mailbox-requests/{id}/action": {
+      "post": {
+        "summary": "Governar pedido operacional de caixa",
+        "description": "account.review+superadmin.manage e reautenticação recente. Idempotency-Key obrigatório; revisão e autoridade atuais revalidadas. Ações START_REVIEW,REQUEST_COMPLEMENT,CANCEL_COMPLEMENT,FORWARD,RECORD_EXTERNAL_REPORT,CLOSE. Retorno externo é evidência manual, sem teste de entrega ou concessão de acesso.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada; resposta sem cache."
+          },
+          "401": {
+            "description": "Sessão ausente, expirada ou revogada."
+          },
+          "403": {
+            "description": "Origem ou autoridade negada; reautenticação/MFA podem ser exigidos."
+          },
+          "409": {
+            "description": "Conflito de revisão, autoridade ou idempotência."
+          },
+          "422": {
+            "description": "Dados ou prova inválidos. Desafios públicos não revelam existência."
+          },
+          "429": {
+            "description": "Limite de tentativas ou solicitações."
+          },
+          "503": {
+            "description": "Dependência transacional indisponível."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "revision",
+                  "action"
+                ],
+                "properties": {
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "action": {
+                    "enum": [
+                      "START_REVIEW",
+                      "REQUEST_COMPLEMENT",
+                      "CANCEL_COMPLEMENT",
+                      "FORWARD",
+                      "RECORD_EXTERNAL_REPORT",
+                      "CLOSE"
+                    ]
+                  },
+                  "message": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "internalNote": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "publicMessage": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "responsibleId": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "occurredAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "reference": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/communication/preferences": {
+      "get": {
+        "summary": "Consultar preferências próprias",
+        "description": "Somente titular da sessão atual. Retorna revision e items(category,email,inbox,required). SECURITY obrigatório; negócios/DISEC/oportunidades/admin sem e-mail por padrão.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada; resposta sem cache."
+          },
+          "401": {
+            "description": "Sessão ausente, expirada ou revogada."
+          },
+          "403": {
+            "description": "Origem ou autoridade negada; reautenticação/MFA podem ser exigidos."
+          },
+          "409": {
+            "description": "Conflito de revisão, autoridade ou idempotência."
+          },
+          "422": {
+            "description": "Dados ou prova inválidos. Desafios públicos não revelam existência."
+          },
+          "429": {
+            "description": "Limite de tentativas ou solicitações."
+          },
+          "503": {
+            "description": "Dependência transacional indisponível."
+          }
+        }
+      },
+      "post": {
+        "summary": "Atualizar preferências próprias",
+        "description": "Idempotency-Key obrigatório, revisão otimista e contexto atual. Segurança não pode ser desativada. Preferências são revalidadas no claim e na leitura das notificações opcionais.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada; resposta sem cache."
+          },
+          "401": {
+            "description": "Sessão ausente, expirada ou revogada."
+          },
+          "403": {
+            "description": "Origem ou autoridade negada; reautenticação/MFA podem ser exigidos."
+          },
+          "409": {
+            "description": "Conflito de revisão, autoridade ou idempotência."
+          },
+          "422": {
+            "description": "Dados ou prova inválidos. Desafios públicos não revelam existência."
+          },
+          "429": {
+            "description": "Limite de tentativas ou solicitações."
+          },
+          "503": {
+            "description": "Dependência transacional indisponível."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "category",
+                  "email",
+                  "inbox",
+                  "revision"
+                ],
+                "properties": {
+                  "category": {
+                    "enum": [
+                      "REGISTRATION",
+                      "BUSINESS",
+                      "DISEC",
+                      "OPPORTUNITIES",
+                      "ADMINISTRATION"
+                    ]
+                  },
+                  "email": {
+                    "type": "boolean"
+                  },
+                  "inbox": {
+                    "type": "boolean"
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/communication/catalog": {
+      "get": {
+        "summary": "Consultar catálogo transacional versionado",
+        "description": "Lista fechada de eventos com categoria, título, version1 e criticidade. Sem destinatários ou segredos.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada; resposta sem cache."
+          },
+          "401": {
+            "description": "Sessão ausente, expirada ou revogada."
+          },
+          "403": {
+            "description": "Origem ou autoridade negada; reautenticação/MFA podem ser exigidos."
+          },
+          "409": {
+            "description": "Conflito de revisão, autoridade ou idempotência."
+          },
+          "422": {
+            "description": "Dados ou prova inválidos. Desafios públicos não revelam existência."
+          },
+          "429": {
+            "description": "Limite de tentativas ou solicitações."
+          },
+          "503": {
+            "description": "Dependência transacional indisponível."
+          }
+        }
+      }
+    },
+    "/communication/operations": {
+      "get": {
+        "summary": "Consultar operação de comunicações",
+        "description": "account.read+environment.read+superadmin.manage globais. Agregação por kind/state dos últimos30dias, retenção90dias; sem destinatário, OTP, payload ou token.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação confirmada; resposta sem cache."
+          },
+          "401": {
+            "description": "Sessão ausente, expirada ou revogada."
+          },
+          "403": {
+            "description": "Origem ou autoridade negada; reautenticação/MFA podem ser exigidos."
+          },
+          "409": {
+            "description": "Conflito de revisão, autoridade ou idempotência."
+          },
+          "422": {
+            "description": "Dados ou prova inválidos. Desafios públicos não revelam existência."
+          },
+          "429": {
+            "description": "Limite de tentativas ou solicitações."
+          },
+          "503": {
+            "description": "Dependência transacional indisponível."
+          }
+        }
+      }
     }
   },
   "components": {
     "securitySchemes": {
+      "sessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "adtis_session"
+      },
       "demoCookie": {
         "type": "apiKey",
         "in": "cookie",

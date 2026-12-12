@@ -43,10 +43,11 @@ export async function transaction(
   { authorizationWrite = false } = {},
 ) {
   const c = await pool.connect();
+  let broken = false;
   try {
     await c.query("BEGIN");
     await c.query("SELECT set_config('adtis.actor_id',$1,true)", [actor.id]);
-    if (actor.v2) {
+    if (actor.v2 || actor.mfaAuthenticated) {
       await c.query(
         authorizationWrite
           ? "SELECT pg_advisory_xact_lock(hashtext('adtis:authorization'))"
@@ -67,10 +68,14 @@ export async function transaction(
     await c.query("COMMIT");
     return result;
   } catch (e) {
-    await c.query("ROLLBACK");
+    try {
+      await c.query("ROLLBACK");
+    } catch {
+      broken = true;
+    }
     throw e;
   } finally {
-    c.release();
+    c.release(broken);
   }
 }
 // Registra quem fez a ação e os resumos anterior/posterior. Não enviar senhas, documentos completos ou
@@ -171,9 +176,17 @@ export async function mutation(actor, route, key, body, requestId, fn) {
     {
       authorizationWrite:
         / \/api\/enterprise\/.*(?:delegations)/.test(route) ||
-        / \/api\/identity\/(?:registrations|grants|accounts|memberships|teams|analyses|startups)/.test(route) || / \/api\/captacao\/submissions\/[a-f0-9-]{36}\/convert$/.test(route) || / \/api\/portal\/startups\/[^/]+\/collaborators\//.test(route) || / \/api\/journey\/submissions\/[^/]+\/assign$/.test(route),
+        / \/api\/identity\/(?:registrations|mailbox-requests|grants|accounts|memberships|teams|analyses|startups)/.test(route) || / \/api\/captacao\/submissions\/[a-f0-9-]{36}\/convert$/.test(route) || / \/api\/portal\/startups\/[^/]+\/collaborators\//.test(route) || / \/api\/journey\/submissions\/[^/]+\/assign$/.test(route),
     },
   );
+}
+// Documento para listagens: CNPJ formatado (dado público da empresa); CPF mascarado.
+export function displayDocument(type, value) {
+  const d = String(value || "").replace(/\D/g, "");
+  if (type === "CNPJ" && d.length === 14)
+    return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}`;
+  if (type === "CPF" && d.length === 11) return `***.***.***-${d.slice(-2)}`;
+  return null;
 }
 // Grava auditoria e evento operacional na mesma transação. A outbox registra intenção; não significa que
 // já exista entrega de notificações.
@@ -202,7 +215,11 @@ export const currentVaultSQL = `NOT EXISTS (
  AND (startup_vault_date(newer),newer.id) > (startup_vault_date(s),s.id))`;
 // Lista empresas por estado de armazenamento. O Baú disponibiliza só a versão atual por documento; a
 // lista ativa alimenta os indicadores.
-export async function startups(c, state = "ACTIVE") {
+/**
+ * Empresas no estado pedido. Com central=true, só as liberadas para a triagem (protocolo TRIAGEM em
+ * startup_stage_entry): toda empresa, do cadastro interno ou do formulário, começa só no Dash Empresas.
+ */
+export async function startups(c, state = "ACTIVE", { central = false } = {}) {
   const r = await c.query(
     `SELECT
       s.*,
@@ -220,6 +237,11 @@ export async function startups(c, state = "ACTIVE") {
       a.updated_at AS analysis_updated_at,
       li.profile AS onboarding_private,
       li.document_type AS identity_type,
+      li.startup_id AS identity_startup_id,
+      li.document_value AS identity_document,
+      li.created_at AS identity_created_at,
+      identity_creator.name AS identity_created_by_name,
+      stage_entries.items AS stage_entries,
 
       (
         SELECT count(*)::int
@@ -240,6 +262,7 @@ export async function startups(c, state = "ACTIVE") {
       published_disec.analysis_id AS disec_published_analysis_id,
       published_disec.result AS disec_published_result,
       published_disec.method_version AS disec_published_method_version,
+      published_disec.vertical AS disec_published_vertical,
       published_disec.published_at AS disec_published_at,
       capture.campaign_name,
       capture.capture_stage,
@@ -260,7 +283,8 @@ export async function startups(c, state = "ACTIVE") {
       latest_disec.evaluation_id AS latest_disec_id,
       latest_disec.completed_at AS latest_disec_completed_at,
       latest_disec.approved_at AS latest_disec_approved_at,
-      latest_disec.published_at AS latest_disec_published_at
+      latest_disec.published_at AS latest_disec_published_at,
+      stage.history AS stage_history
 
     FROM startup s
 
@@ -276,11 +300,31 @@ export async function startups(c, state = "ACTIVE") {
       LIMIT 1
     ) a ON true
 
+    -- Datas reais de entrada em cada estado da análise atual (db/089_analysis_stage_history.sql).
+    LEFT JOIN LATERAL (
+      SELECT jsonb_agg(jsonb_build_object('state', h.state, 'at', h.entered_at) ORDER BY h.entered_at, h.id) AS history
+      FROM analysis_stage_history h
+      WHERE h.analysis_id = a.id
+    ) stage ON true
+
     LEFT JOIN app_user assigned_user
       ON assigned_user.id = a.assigned_to
 
     LEFT JOIN startup_legal_identity li
       ON li.startup_id = s.id
+
+    LEFT JOIN app_user identity_creator
+      ON identity_creator.id = li.created_by
+
+    -- Protocolos de passagem de etapa do Dash Geral (db/091_startup_stage_protocol.sql).
+    LEFT JOIN LATERAL (
+      SELECT jsonb_agg(jsonb_build_object('stage', e.stage, 'protocol', e.protocol, 'reason', e.reason,
+        'createdAt', e.created_at, 'createdBy', e.created_by, 'createdByName', creator.name, 'snapshot', e.snapshot)
+        ORDER BY e.created_at, e.id) AS items
+      FROM startup_stage_entry e
+      LEFT JOIN app_user creator ON creator.id = e.created_by
+      WHERE e.startup_id = s.id
+    ) stage_entries ON true
 
     LEFT JOIN LATERAL (
       SELECT
@@ -305,7 +349,7 @@ export async function startups(c, state = "ACTIVE") {
     ) approved_disec ON true
 
     LEFT JOIN LATERAL (
-      SELECT e.id,e.analysis_id,e.result,e.method_version,max(release.published_at) AS published_at
+      SELECT e.id,e.analysis_id,e.result,e.method_version,e.payload->>'primaryVertical' AS vertical,max(release.published_at) AS published_at
       FROM disec_evaluation e JOIN disec_approval approval ON approval.evaluation_id=e.id
       JOIN workflow.result_release release ON release.evaluation_id=e.id
       WHERE e.startup_id=s.id AND e.completed_at IS NOT NULL AND e.result->>'complete'='true'
@@ -327,7 +371,7 @@ export async function startups(c, state = "ACTIVE") {
       LEFT JOIN LATERAL (
         SELECT starts_at, completed_at
         FROM captacao.interview
-        WHERE submission_id = submission.id
+        WHERE submission_id = submission.id AND booking_state IN ('SCHEDULED','CONFIRMED')
         ORDER BY starts_at DESC, id DESC
         LIMIT 1
       ) interview ON true
@@ -375,13 +419,15 @@ export async function startups(c, state = "ACTIVE") {
         $1 NOT IN ('TRASH', 'VAULT')
         OR ${currentVaultSQL}
       )
+      AND (NOT $2::boolean OR EXISTS (
+        SELECT 1 FROM startup_stage_entry triage WHERE triage.startup_id = s.id AND triage.stage = 'TRIAGEM'))
 
     ORDER BY
       (s.payload->>'state' = 'PUBLICADA') DESC,
       (s.payload->>'index')::integer DESC NULLS LAST,
       s.created_at,
       s.id`,
-    [state],
+    [state, central === true],
   );
 
   return r.rows.map((row) => {
@@ -407,6 +453,7 @@ export async function startups(c, state = "ACTIVE") {
         responsible: options.responsible || owner,
         responsibleId: options.responsibleId || ownerId,
         dueAt: options.dueAt || null,
+        ...(options.createdAt ? { createdAt: options.createdAt } : {}),
         route: options.route || "supervision",
       });
     if (
@@ -441,6 +488,7 @@ export async function startups(c, state = "ACTIVE") {
     if (row.latest_disec_completed_at && !row.latest_disec_approved_at)
       addPending("APPROVAL", "Avaliação concluída aguardando aprovação", {
         blocking: true,
+        createdAt: row.latest_disec_completed_at,
       });
     if (row.latest_disec_approved_at && !row.latest_disec_published_at)
       addPending("PUBLICATION", "Resultado aprovado aguardando liberação", {
@@ -494,12 +542,21 @@ export async function startups(c, state = "ACTIVE") {
     date:
       row.payload.date ||
       new Date(row.analysis_updated_at || row.created_at).toISOString().slice(0, 10),
+    createdAt: row.created_at,
     responsible: owner,
     responsibleId: ownerId,
+    activePlans: row.active_plans ?? 0,
+    vertical: [row.disec_published_vertical,row.onboarding_private?.verticals,row.payload.vertical]
+      .find(value => typeof value === "string" && /^V[1-6]$/.test(value)) ?? null,
     campaignOrigin: row.campaign_name || null,
     evaluationLabel: !row.analysis_id ? "Sem avaliação DISEC" : row.latest_disec_published_at ? "DISEC atual publicado" : row.latest_disec_approved_at ? "DISEC atual aprovado — aguardando publicação" : row.latest_disec_completed_at ? "DISEC atual concluído — aguardando aprovação" : row.analysis_state === "EM_TRIAGEM" ? "Triagem da análise atual" : row.latest_disec_id ? "DISEC atual em preenchimento" : "DISEC da análise atual ainda não iniciado",
     currentEvaluationId: row.latest_disec_id || null,
     currentAnalysisState: row.analysis_state || null,
+    stageHistory: Array.isArray(row.stage_history) ? row.stage_history : [],
+    currentPublishedAt: row.latest_disec_published_at || null,
+    // Etapas DISEC da análise atual (Dash Geral): avaliação concluída e confirmação (aprovação).
+    currentEvaluationCompletedAt: row.latest_disec_completed_at || null,
+    currentEvaluationApprovedAt: row.latest_disec_approved_at || null,
     independentReviewPending: row.analysis_state === "EM_REVISAO",
     evaluationStatus: row.analysis_id
       ? row.analysis_state
@@ -549,7 +606,7 @@ export async function startups(c, state = "ACTIVE") {
       row.result?.dimensions?.map((d) => d.index) ?? row.payload.dimensions,
     flags: row.analysis_id ? row.analysis_flags : row.payload.flags,
     triageSummary:
-      row.identity_type && row.analysis_state === "EM_TRIAGEM"
+      row.identity_startup_id && row.analysis_state === "EM_TRIAGEM"
         ? (() => {
             const t = evaluateTriage(
               row.identity_type,
@@ -564,9 +621,23 @@ export async function startups(c, state = "ACTIVE") {
             };
           })()
         : null,
+    // Dash Geral: documento, origem e contatos principais do cadastro. A identidade legal só é lida com
+    // evaluation.read (RLS); sem ela, todos estes campos ficam nulos. CNPJ é dado público da empresa e vai
+    // formatado; CPF de pessoa física continua mascarado. O restante do cadastro fica no perfil autorizado.
+    documentType: row.identity_type || null,
+    document: row.identity_type ? displayDocument(row.identity_type, row.identity_document) : null,
+    // Origem e contatos vêm do registro de identidade, que existe mesmo sem documento (formulário, db/094).
+    intakeOrigin: row.identity_startup_id ? (row.onboarding_private?.intakeOrigin || null) : null,
+    contactName: row.identity_startup_id ? (row.onboarding_private?.contactName || null) : null,
+    contactEmail: row.identity_startup_id ? (row.onboarding_private?.email || null) : null,
+    contactPhone: row.identity_startup_id ? (row.onboarding_private?.phone || null) : null,
+    registeredAt: row.identity_created_at || null,
+    registeredByName: row.identity_created_by_name || null,
+    stageEntries: row.stage_entries || [],
     analysisId: row.analysis_id,
     revision: row.revision,
     assignedTo: row.assigned_to,
+    assignedName: row.assigned_name || null,
     archivedAt: row.archived_at,
     vaultAt: row.vault_at,
     storageState: row.storage_state,
@@ -617,6 +688,18 @@ export async function getAnalysis(c, id, lock = false) {
       [a.startup_id],
     )
   ).rows[0];
+  // Diagnóstico de origem (Sistema Filho): traz respostas, telemetria e contatos da captação; só sai para quem
+  // também pode ler a captação, a mesma regra do formulário de origem (captacao.read em contexto interno).
+  if (identity?.profile?.childOrigin) {
+    const capture = (await c.query(
+      "SELECT CASE WHEN coalesce(current_setting('adtis.session_hash',true),'')<>'' THEN identity.context()='INTERNAL' AND identity.can('captacao.read') ELSE false END AS allowed",
+    )).rows[0]?.allowed;
+    if (!capture) {
+      const rest = { ...identity.profile };
+      delete rest.childOrigin;
+      identity.profile = rest;
+    }
+  }
   const scores = await c.query(
     "SELECT criterion,value,evidence,origin FROM score WHERE analysis_id=$1 ORDER BY criterion",
     [id],
@@ -714,22 +797,27 @@ export function text(value, name, max = 2000, min = 1) {
 // Separate transaction: business rollback must not erase the denial record.
 export async function recordDeniedRequest(actor, target, requestId) {
   const c = await pool.connect();
+  let broken = false;
   try {
     await c.query("BEGIN");
     await c.query(
       "SELECT set_config('adtis.actor_id',$1,true),set_config('adtis.session_hash',$2,true)",
       [actor.id, actor.sessionHash],
     );
-    await c.query("SELECT identity.security_event($1,$2,$3)", [
+    await c.query("SELECT identity.record_api_event($1,$2,$3)", [
       "REQUEST_DENIED",
       target,
       requestId,
     ]);
     await c.query("COMMIT");
   } catch (e) {
-    await c.query("ROLLBACK");
+    try {
+      await c.query("ROLLBACK");
+    } catch {
+      broken = true;
+    }
     throw e;
   } finally {
-    c.release();
+    c.release(broken);
   }
 }

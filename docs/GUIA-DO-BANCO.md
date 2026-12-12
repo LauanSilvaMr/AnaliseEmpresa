@@ -4,6 +4,8 @@ Este guia explica o SQL publicado sem editar os arquivos já aplicados. Uma muda
 
 ## 1. Arquivos de instalação
 
+Alvo atual: 001–065 (`065_child_opportunities.sql`), conforme `scripts/migration-catalog.mjs`, `db/self-hosted/alvo-migracoes.sql` e `db/self-hosted/10-aplicar-schema.sql`. A seção histórica abaixo explica as primeiras migrações, não representa o catálogo integral. Use o instalador correspondente e o [guia de operação](HOSPEDAGEM-INTEGRADA.md) para atualizar um banco existente.
+
 | Arquivo | O que faz | Como manter |
 |---|---|---|
 | `db/instalar-postgres.sql` | Coordena criação, conexão e instalação com psql | É um ponto de entrada operacional; não contém senha nem carrega empresas fictícias |

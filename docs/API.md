@@ -4,7 +4,51 @@ Base: `/api`. Requisições da interface passam pelo proxy Vite. A API escuta em
 
 ## Sessão e identidade
 
-`POST /demo/session`, com `{ "profile": "ADMIN" }`, cria sessão aleatória em cookie HttpOnly, SameSite=Strict, Path=/api, com expiração de 15 minutos. Somente `ADMIN` está disponível; outros perfis retornam 403 ADMIN_ONLY. Não se aceitam papéis ou identidade em cabeçalhos de mutações. A sessão de administrador é demonstrativa e aberta nesta demonstração e deverá ser substituída por OIDC/MFA.
+### Acompanhamento próprio (migração074)
+
+`POST /identity/registration/status` recebe somente `{token}`, a continuação privada de64caracteres hexadecimais. Permite leitura após o cadastro inline SELF/CAPTURE concluir OTP, senha e consentimento; não autentica a pessoa nem concede acesso. O SQL verifica token/registro/principal/destinatário/prova, consumo dentro da validade OTP original, ausência de revogação e validade atual do token. A validade curta da prova consumida pode já ter terminado; não é estendida a continuação original de até48h. Reabertura depois disso exige novo fluxo de comprovação, ainda pendente.
+
+Resposta sem cache: somente `protocol`, `state` (PENDING_REVIEW/APPROVED/REJECTED), `requestedAt`, `verifiedAt`, `reviewedAt` e `expiresAt`. Não contém PII, justificativa/revisor, estado de conta, sessão ou permissão. Continuação ausente, inválida, não concluída, desconhecida, decoy, expirada ou revogada retorna422 INVALID_TOKEN; origem estrangeira403 e excesso de requisições429. Shape rejeita parâmetros para escolher outra solicitação. Protocolo e e-mail não autorizam consulta.
+
+A página de acesso oferece link privado `?mode=status#solicitacao/TOKEN` após a conclusão. Fragmento removido antes do POST; segredo não é gravado em storage nem enviado na URL da API. Modo status aceita o link completo ou código. Pagehide limpa campos/links/dados e invalida respostas em curso de cadastro, verificação, reenvio e acompanhamento; página restaurada orienta reabrir o link. Aprovação exibida não afirma ativação ou permissões. Nenhum e-mail novo é enviado por esta consulta.
+
+`POST /demo/session`, com `{ "profile": "ADMIN" }`, só funciona no modo demonstrativo explícito. A operação institucional usa `AUTH_MODE=admin`, credencial validada no PostgreSQL e MFA conforme a política abaixo. Não se aceitam papéis ou identidade em cabeçalhos de mutações.
+
+### ADTIS ID e MFA (migrações 066–069)
+
+`POST /auth/login` recebe apenas `username` e `password`. Responde `mfaRequired` e `setupRequired`; quando MFA é obrigatório, `actor` é nulo e o cookie criado fica restrito. A consulta `/session` e todas as operações protegidas recusam esse cookie até a verificação. O cabeçalho `X-ADTIS-Account` seleciona exclusivamente um cookie HttpOnly da conta; o seletor aleatório não é uma credencial. Cancelar o MFA revoga somente a sessão pendente.
+
+| Método e rota | Contrato |
+| --- | --- |
+| GET `/auth/mfa/status` | Própria sessão por senha; flags de exigência, inscrição e verificação, quantidade de backups restantes e validade da confirmação de senha. Nunca retorna segredo ou códigos. |
+| POST `/auth/mfa/setup` | Corpo vazio; própria senha confirmada nos últimos cinco minutos e dispositivo ainda não confirmado. Retorna chave base32 e URI otpauth somente para matrícula. |
+| POST `/auth/mfa/verify` | Exatamente um de `code` (seis dígitos) ou `recoveryCode` (20 caracteres hexadecimais). Sessão restrita exige senha recente; sessão já verificada exige `password` atual. `regenerateRecovery:true` substitui todos os backups atomicamente. |
+| POST `/auth/reauthenticate` | `password` atual; exige também MFA confirmado nos últimos cinco minutos quando requerido. `MFA_REAUTH_REQUIRED` orienta nova verificação e repetição. |
+| POST `/identity/accounts/{id}/mfa-reset` | `account.recovery.request`, escopo de gestão, senha e MFA recentes; justificativa de 12–500 caracteres e Idempotency-Key. Protege lsnADMIN e o próprio ator. Revoga todas as sessões do alvo e exige nova matrícula. |
+
+A primeira confirmação ou renovação retorna dez `recoveryCodes`, exibidos uma vez. Eles não usam localStorage nem cache de idempotência. Contadores TOTP e consumo de backups são protegidos por lock no banco. Cinco falhas em quinze minutos bloqueiam novas tentativas. Confirmar a matrícula revoga as outras sessões da identidade. A recuperação de senha não remove MFA.
+
+Novas concessões Superadmin/Administrador e concessões de qualquer ação marcada como crítica exigem MFA, inclusive em perfil Analista. A regra também acompanha alterações das ações de uma concessão. Contas privilegiadas anteriores conservam transição explícita, e lsnADMIN preserva acesso original até adesão pelo titular. O painel de pessoas distingue exigência e dispositivo confirmado. Essa compatibilidade não equivale à homologação do MFA real dos titulares.
+
+O HTTP precisa de `ADTIS_MFA_KEY` ou `ADTIS_MFA_KEY_PATH`, independente da chave de entrega de e-mail. `npm run mfa:key` gera uma chave local privada com CSPRNG e preserva arquivos existentes. Em produção, o caminho é explícito; ausência/configuração inválida retorna 503 MFA_UNAVAILABLE. Incluir a chave em backup seguro junto ao banco; sua perda impede decifrar os autenticadores. Modelo sem credenciais em `.env.mfa-http.example`.
+
+TOTP segue [RFC 6238](https://www.rfc-editor.org/rfc/rfc6238), com SHA1, seis dígitos e passo de 30 segundos, janela de um passo. Passkeys e múltiplos dispositivos por pessoa permanecem pendentes. A substituição do autenticador existente depende do reset administrativo controlado.
+
+### Recibos Resend (migração 070)
+
+`POST /webhooks/resend` recebe bytes JSON brutos assinados por Svix. Exige `svix-id`, `svix-timestamp` dentro de cinco minutos e `svix-signature` válida com `RESEND_WEBHOOK_SECRET`; não usa sessão de navegador. Eventos de entrega reconhecidos precisam da tag `adtis_transactional: "1"`, UUID da mensagem e data nos últimos 30 dias. Eventos irrelevantes são reconhecidos sem registro; assinaturas inválidas retornam 401.
+
+Eventos relevantes retornam 200 somente após persistência. O histórico conserva ID, hash SHA256, mensagem, estado, horários e resultado, sem destinatário ou corpo. Replay do mesmo ID/corpo não duplica efeitos; outro corpo com o mesmo ID retorna 409. Recibo anterior ao aceite fica PENDING e converge atomicamente quando o worker registra a mensagem. APPLIED/IGNORED distinguem avanço e evento sem alteração de estado. A precedência de reclamação/supressão/devolução sobre entrega e desta sobre falha/atraso/aceite vale também para eventos fora de ordem. Entrega não confirma leitura, aprovação ou ativação de conta.
+
+`GET /environment/integrations` mantém `environment.read` e retorna em `management.delivery.webhookHistory` apenas contagens `pending`, `applied`, `ignored`, `lastReceivedAt` e `retentionDays`. Retenção de 30 dias, limpeza limitada a 200 eventos por sinal do worker. Instalação da função anterior de recibo não concede execução ao app_api após a migração. Homologação pública depende do domínio autorizado, endpoint HTTPS e segredo operacional.
+
+### Identidade pela captação (migração 071)
+
+`POST /captacao/register` recebe `slug` UUID de uma chamada pública aberta, `email` institucional, `name`, `phone`, `organization` e `purpose`. Reutiliza o cadastro institucional: 202 com `queued`, `continuationToken`, `expiresInSeconds` e `resendAfterSeconds`. Solicitações somente com slug/e-mail retornam 422. Campanhas privadas, fechadas ou inexistentes retornam 404. O mesmo limite público de solicitações de identidade inclui esta rota.
+
+Use `/pages/acesso.html?mode=register&publication={slug}` para a jornada no formulário existente. OTP, reenvio, senha, consentimento e protocolo usam os endpoints institucionais. A confirmação cria conta inativa e participante sem papel/permissão; aprovação administrativa explícita ativa a conta. Rejeição mantém acesso bloqueado. Aprovação não concede ações internas ou empresariais.
+
+Token histórico de captação não cria principal novo por link sem OTP. `/identity/access-info` informa `requiresInstitutionalRegistration` e o contexto público para reiniciar o cadastro. Convite histórico a principal já existente continua exigindo sua senha atual, preservando as regras anteriores. O caminho SQL antigo recusa novos principals, inclusive se chamado diretamente. Nenhuma conta legada é desativada ou renomeada em lote.
 
 Toda mutação exige `Origin` exatamente igual a `APP_ORIGIN` (padrão local `http://localhost:5173`). Exceto a criação de sessão, mutações exigem `Idempotency-Key` UUID e `Content-Type: application/json`. Mesma chave e conteúdo retornam a resposta original; outro conteúdo com a mesma chave retorna 409. Os registros de idempotência são conservados nesta versão, sem rotina de expiração.
 
@@ -151,3 +195,56 @@ O campo `sector` no cadastro agora aceita o catálogo amplo de `shared/sectors.m
 A lista interna de startups inclui `triageSummary` somente em EM_TRIAGEM: status, priority, pendingCount e completion. A análise interna contém o detalhamento, próximas ações e tarefas humanas. O acesso a dados privados continua sujeito ao RLS.
 
 Situações cadastrais são normalizadas pelos códigos da fonte: 1=NULA, 2=ATIVA, 3=SUSPENSA, 4=INAPTA, 8=BAIXADA. Código desconhecido permanece não identificado, sem aprovação automática. CNAEs numéricos preservam sete dígitos com zero inicial quando necessário. Datas impossíveis são rejeitadas.
+
+
+### Indicadores de cadastro institucional (migração072)
+
+GET /api/identity/registration-metrics?days=30 exige environment.read, account.read e superadmin.manage, no contexto INTERNAL. days aceita7/30/90; inválido, repetido ou parâmetro desconhecido recebe422. Snapshot somente agregado de cadastros inline SELF/CAPTURE com primeira requested_at na janela; convites administrativos, decoys e solicitações legadas sem perfil inline excluídos. Não representa série histórica.
+
+requests é o denominador; emailVerified requer conta concluída ou prova atual válida/verificada/não revogada. securityCompleted exige conta e consentimento; pendingEmail/pendingSecurity são preliminares e pendingReview/approved/rejected refletem revisão administrativa. completionPercent=100*securityCompleted/requests (null quando vazio). averageApprovalHours mede verified_at→reviewed_at de aprovações com intervalo consistente, null quando ausente. accounts contém totais globais active/suspended/disabled do estado persistido, separados da coorte. Sem nomes, identidades, protocolos ou justificativas. UI usa seção na área Integrações existente; disponibilidade depende da migração e permissões, sem valores inventados em erro.
+
+
+### Revisão administrativa de cadastro (migração073)
+
+GET `/api/identity/registrations?state=PENDING_REVIEW` conserva contexto interno, `account.read` e `superadmin.manage`, inclusive pelo SQL. Retorna `{items:[...]}` com no máximo100 registros; `state` opcional aceita EMAIL_PENDING/PENDING_REVIEW/APPROVED/REJECTED. Sem paginação neste contrato; a consulta de detalhe da UI atualiza essa mesma lista, recusando abertura se o registro saiu da janela autorizada.
+
+Cada item preserva identidade, UUID, protocolo, origem, revisão, datas e decisão, além de `declaredProfile` (phone/organization/purpose) e `consentAt`. A073 acrescenta `termsVersion`, `privacyVersion` e `emailVerification`: state, verifiedAt, expiresAt, deliveryState e lastFailureAt. Ausência de prova é NOT_RECORDED; precedência: CONSUMED, REVOKED, EXPIRED, VERIFIED, PENDING. `verified_at` no item indica conclusão do cadastro; `emailVerification.verifiedAt` indica verificação do código. Não retorna digest, token, código, segredo de entrega ou verificador. Dados declarados não comprovam vínculo; aprovação não concede permissões.
+
+A UI apresenta Segurança pendente para EMAIL_PENDING com prova VERIFIED, aguardando senha/consentimento; não cria novo estado persistido. A decisão permanece indisponível até PENDING_REVIEW e exige justificativa, revisão e reautenticação existentes. Detalhes em qualquer fase consultam novamente a API e descartam resposta atrasada se mudou aba, solicitação, sessão ou slot de conta. Textos não confiáveis são escapados.
+
+ACCEPTED é aceite pelo transporte; DEFERRED é adiamento, DELIVERED confirma servidor destinatário, BOUNCED devolução, COMPLAINED reclamação e SUPPRESSED supressão. Nenhum desses estados comprova leitura na caixa postal. Integração externa continua dependente do domínio/infraestrutura autorizados.
+
+### Complementos cadastrais (migração075)
+
+O estado `COMPLEMENT_REQUIRED` indica esclarecimentos pendentes e integra o contador `pendingReview` de análise ou complemento. A aprovação/rejeição continua restrita a `PENDING_REVIEW`; ativação direta não contorna a pendência.
+
+- `POST /api/identity/registrations/:id/complements`: `{revision,message}`, mensagem pública de12–2000 caracteres, até dez rodadas. Exige `account.review`, `superadmin.manage`, reautenticação e `Idempotency-Key`, cadastro SELF/CAPTURE concluído e link de acompanhamento ainda válido.
+- `POST /api/identity/registrations/:id/complements/cancel`: `{revision,reason}`, motivo interno de12–500 caracteres e mesmas autoridades. Encerra a rodada, preserva histórico e retorna à análise. Pode ser executado após expiração do link; não renova credencial nem aprova cadastro.
+- `POST /api/identity/registration/complement`: `{token}`; envelope `{state,revision,expiresAt,canReply,items}`. Cada item tem somente `id,message,requestedAt,response,respondedAt,cancelledAt`. Mesmas provas e validade original do acompanhamento074; não expõe autores ou razões internas.
+- `POST /api/identity/registration/complement/reply`: `{token,complementId,revision,response}`; texto de12–2000 caracteres. Responder retorna à análise, sem sessão, ativação ou perfil. Reenvio idêntico é idempotente; alteração posterior falha409. Estado/revisão/rodada incompatível, token inválido, escopo indevido e expiração são recusados.
+
+A resposta e a notificação interna REGISTRATION aos superadministradores vigentes são atômicas e deduplicadas. Nenhum e-mail externo é disparado por este avanço. A listagem administrativa conserva metadados anteriores e acrescenta `complements` com autor e razão de encerramento internos, `trackingExpiresAt` e `canRequestComplement`. Público só lê o texto explicitamente destinado ao titular.
+
+O link continua válido por até48h desde a solicitação original. Renovação com nova prova de posse permanece pendente; não estender a validade administrativamente. Após expirar uma rodada aberta, usar encerramento justificado e prosseguir na análise administrativa.
+
+### Continuidade de identidade (migração076)
+
+`POST /api/identity/registration/tracking/renew {email,protocol}` inicia nova prova de caixa, com resposta opaca uniforme `{queued,challengeToken,expiresInSeconds:600,resendAfterSeconds:60}`. OTP8dígitos,5tentativas,60s entre envios e3admissões por15min, persistentes no banco. `POST .../renew/confirm {challengeToken,email,protocol,code}` consome uma única prova e retorna `{verified,trackingToken,expiresInSeconds:172800}`. O grant aceita os endpoints existentes de status/complemento; a continuação original conserva seu prazo e permanece inválida após expirar. Nada é ativado pela renovação.
+
+`POST /api/identity/principal/transition {newLogin,password}` e `.../confirm {challengeToken,newLogin,code}` são exclusivos do titular legado autenticado. Excluem lsnADMIN. Exigem senha e MFA frescos quando aplicável, com vínculo à sessão e fingerprint da credencial revalidado no início, na fila e na confirmação. A nova caixa deve ser exatamente @adtis.org.br e livre. Preservam identificador, senha, MFA e vínculos; registram histórico e revogam sessões/materiais antigos do titular. O cookie selecionado é limpo, preservando outros slots. Página: `/pages/identity-continuity.html?mode=renew|transition`; desafios por fragmento, removidos da URL e mantidos apenas em memória.
+
+### Solicitação operacional de caixas (migração077)
+
+Página `/pages/caixa-institucional.html`. `POST /api/identity/mailbox-request/prepare {}` entrega capacidade de30min para preparar o formulário. `submit` recebe `{token,name,organization,purpose,requestedIdentity,externalContact,requestConsent:true,contactConsent,noticeVersion:"2026-11-27"}`. Identidade sugerida/contato são opcionais (`null`); contato externo exige consentimento separado e permanece não verificado. O envio entrega protocolo ADTIS-CAIXA e acompanhamento próprio por30dias. Mesmo token/corpo retorna o próprio recibo; corpo diferente conflita. Pedidos independentes nunca compartilham capacidade.
+
+`status {token}`, `reply {token,complementId,revision,response}` e `withdraw {token,revision}` são POST. A consulta mostra somente estados/mensagens públicas, sem contato, notas internas ou responsável. Até10rodadas de complemento, uma aberta, resposta idêntica idempotente. Retirada encerra mutações e mantém leitura mínima até o vencimento original. Capacidade inválida/expirada tem erro uniforme422. Limites públicos: prepare/submit5por minuto e20por hora porIP; leitura/resposta30por minuto;500rascunhos por hora no banco.
+
+`GET /api/identity/mailbox-requests?state=&limit=50&cursor=JSON` e `GET .../:id` exigem account.read+superadmin.manage internos globais. `POST .../:id/action` requer account.review+superadmin.manage, senha/MFA recentes, Idempotency-Key e revisão. Ações: START_REVIEW; REQUEST_COMPLEMENT(message,internalNote opcional); CANCEL_COMPLEMENT(internalNote); FORWARD(responsibleId,internalNote,publicMessage); RECORD_EXTERNAL_REPORT(occurredAt,reference,internalNote,publicMessage); CLOSE(internalNote,publicMessage). Estados terminais: CLOSED_WITH_EXTERNAL_RECORD, CLOSED_NOT_PROCEEDED e WITHDRAWN. Registro externo é manual e não comprova que uma caixa funciona. Nenhuma dessas operações cria principal, credencial, convite, registro de acesso ou envio ao contato externo. Administração: `/pages/administracao-avancada.html?area=caixas`.
+
+### Comunicações centrais (migração078)
+
+`GET /api/communication/preferences` retorna revisão e canais próprios por categoria. `POST` recebe exatamente `{category,email,inbox,revision}`, com Idempotency-Key. SECURITY é obrigatório; REGISTRATION começa com e-mail ativo; BUSINESS,DISEC,OPPORTUNITIES eADMINISTRATION exigem opt-in. Preferências na plataforma começam ativas. `GET /api/communication/catalog` lista eventos e templatesversion1. `GET /api/communication/operations` exige account.read+environment.read+superadmin.manage e retorna agregados por estado/categoria, sem destinatários ou segredos.
+
+Outbox privada e transportes compartilhados com convite/recuperação. Emissão transacional por eventos fechados de cadastro, credencial, identidade, segurança, documentos, acompanhamento, oportunidade e DISEC. Cada envio revalida destinatário, prova, preferência e escopo atuais. Avisos críticos não dependem de conta ainda ativa; nunca levam documentos, notas internas ou avaliações por e-mail. OTP/link privado em envelopeAES256GCM com AAD(kind,dedupe). Não há endpoint genérico de enqueue. Resend/Brevo usam HTML+texto; SMTP multipart/alternative. Aceite do provedor difere de entrega: recibosResend assinados, deduplicados e monotônicos, inclusive anteriores ao settlement.
+
+Worker único alterna as filas, com SKIPLOCKED, lease120s,8tentativas, backoff+jitter/Retry-After e janela23h. Mudança de provedor após tentativa ou aceite incertoSMTP/Brevo impede reenvio automático. Falhas4xxpermanentes terminam a entrega;429/5xxseguem política. Segredos são descartados em aceite/expiração/falha terminal. Retenção: comunicações90dias, webhooks30dias, desafios expirados7dias sem destruir provas auditadas; pedidos de caixa fechados têm PII suprimida após90dias, rascunhos após24h, em lotes limitados no heartbeat. A aplicação sem worker não envia e-mails; configure e verifique a operação antes de ativá-lo.

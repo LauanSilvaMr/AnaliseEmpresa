@@ -26,7 +26,8 @@ async function asActor(uid,digest,fn){
 async function session(uid,context='INTERNAL'){
   const token=randomBytes(32).toString('hex'), digest=createHash('sha256').update(token).digest('hex');
   await root.query("INSERT INTO adtis.admin_session(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '15 minutes')",[digest,uid]);
-  await root.query('INSERT INTO identity.session_security(token_hash,active_context,recent_auth_at) VALUES($1,$2,now())',[digest,context]);
+  // Fully authenticated synthetic sessions isolate authorization/projection checks from MFA admission.
+  await root.query('INSERT INTO identity.session_security(token_hash,active_context,recent_auth_at,password_verified_at,factor_level,mfa_verified_at) VALUES($1,$2,now(),now(),CASE WHEN identity.mfa_needed($3) THEN 2 ELSE 1 END,CASE WHEN identity.mfa_needed($3) THEN now() END)',[digest,context,uid]);
   return {cookie:'adtis_session='+token,digest};
 }
 try {
@@ -48,7 +49,7 @@ try {
   const rootSession=await session('lsnADMIN');
   const uid='u_'+randomUUID();
   await root.query("INSERT INTO adtis.app_user(id,name,role,active) VALUES($1,'Audit projection fixture','USUARIO',true)",[uid]);
-  await root.query('INSERT INTO identity.principal(user_id,login) VALUES($1,$2)',[uid,'projection-'+randomUUID()+'@example.invalid']);
+  await root.query('INSERT INTO identity.principal(user_id,login) VALUES($1,$2)',[uid,'projection.'+randomUUID().replaceAll('-','')+'@adtis.org.br']);
   const grant=async(role,actions,parent=sa)=>(await asActor('lsnADMIN',rootSession.digest,c=>c.query("SELECT identity.grant_role($1,$2,$3,'INTERNAL',NULL,$4,'infinity',$5) id",[uid,role,actions,parent,randomUUID()]))).rows[0].id;
   const firstSA=await grant('SUPERADMIN',['superadmin.manage']);
   await grant('ANALISTA',['startup.read','evaluation.read']);

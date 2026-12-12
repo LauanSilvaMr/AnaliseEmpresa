@@ -1,0 +1,12 @@
+{
+  "image": "sha256:8a9121572b3890c988b15aa661825ba882047767f78bf08d651fed08b9b59dcb",
+  "dockerHealth": "healthy",
+  "network": "none (namespace compartilhado apenas com o PostgreSQL descartável)",
+  "health": "ok",
+  "tlsVerified": true,
+  "database": "PostgreSQL 18.7",
+  "realLoginAndSecureSession": true,
+  "userId": 1000,
+  "privateStorageMode": "0700",
+  "scanner": "ClamAV 1.4.6"
+}
