@@ -1,6 +1,6 @@
-// Acompanhamento de Empresas (React .jsx) no navegador. O App real é empacotado e servido localmente;
-// TODAS as APIs são fixtures interceptadas no formato real de GET /api/startups e
-// /api/workflow/startups/{id}/(plans|documents|timeline). Não equivale à homologação do backend.
+// O App real mantém Acompanhamento bloqueado; a exportação AcompanhamentoCompleto é exercitada
+// separadamente por um harness explícito, sem alterar a liberação do produto. APIs são fixtures
+// nos contratos reais. Esta cobertura não equivale à homologação do backend.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -44,9 +44,17 @@ const relatorio = { [id(1)]: [
 ] };
 const timeline = { [id(1)]: [{ id: 1, kind: 'task', next_state: 'DONE', reason: 'Termo assinado pelas partes.', created_at: dias(-9) }, { id: 2, kind: 'document', next_state: 'APPROVED', reason: 'Contrato conferido.', created_at: dias(-12) }] };
 
-test('Acompanhamento de Empresas: indicadores, ordem por atenção, filtros, detalhe, permissões e layout', { timeout: 120000 }, async (t) => {
+test('Acompanhamento bloqueado no App; componente completo preservado: indicadores, ordem por atenção, filtros, detalhe, permissões e layout', { timeout: 120000 }, async (t) => {
   const bundle = await build({
-    stdin: { contents: `import React from 'react'; import {createRoot} from 'react-dom/client'; import App from './web-analytics/src/App'; createRoot(document.getElementById('root')).render(<App/>);`, loader: 'tsx', resolveDir: process.cwd() },
+    stdin: { contents: `import React from 'react'; import {createRoot} from 'react-dom/client'; import App from './web-analytics/src/App';
+      import {AcompanhamentoCompleto} from './web-analytics/src/modules/acompanhamento';
+      // Harness explícito do componente não liberado; a rota real continua testada pelo App.
+      function CompletoHarness() {
+        const [session, setSession] = React.useState(null);
+        React.useEffect(() => { fetch('/api/session').then(r => r.json()).then(setSession); }, []);
+        return session ? <AcompanhamentoCompleto session={session} reportCompanyId={new URLSearchParams(location.search).get('empresa')} onClearReportCompany={() => { const url = new URL(location.href); url.searchParams.delete('empresa'); history.replaceState(null, '', url); }}/> : null;
+      }
+      createRoot(document.getElementById('root')).render(new URLSearchParams(location.search).has('test-completo') ? <CompletoHarness/> : <App/>);`, loader: 'tsx', resolveDir: process.cwd() },
     bundle: true, splitting: true, format: 'esm', platform: 'browser', jsx: 'automatic', outdir: '/tmp/adtis-acompanhamento-test', write: false, logLevel: 'silent',
   });
   const files = new Map(bundle.outputFiles.map((f) => [f.path.split('/').at(-1), f.text]));
@@ -71,6 +79,7 @@ test('Acompanhamento de Empresas: indicadores, ordem por atenção, filtros, det
   const calls = [];
   await page.route('**/api/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
+    if (path === '/api/events/stream') { await route.fulfill({ status: 204 }); return; }
     calls.push(path);
     if (path === '/api/startups' && falharStartups) { await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ code: 'UNAVAILABLE', detail: 'Banco indisponível.' }) }); return; }
     let body = { items: [] };
@@ -83,107 +92,124 @@ test('Acompanhamento de Empresas: indicadores, ordem por atenção, filtros, det
   });
   const origin = `http://127.0.0.1:${server.address().port}`;
   const semRolagemHorizontal = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
-  await page.goto(origin + '/web-analytics/index.html?module=acompanhamento');
-  await page.getByRole('heading', { name: 'Acompanhamento de Empresas', level: 1 }).waitFor();
-  await page.getByText(/Atualizado às \d\d:\d\d/).waitFor();
-  assert.equal(await page.locator('header.border-b').count(), 0, 'sem o cabeçalho genérico do host');
+  await t.test('rota real permanece bloqueada e sem consultas operacionais', async () => {
+    await page.goto(origin + '/web-analytics/index.html?module=acompanhamento');
+    await page.getByRole('heading', { name: 'Em desenvolvimento', level: 1 }).waitFor();
+    assert.equal(await page.locator('[data-acompanhamento-bloqueado]').count(), 1);
+    assert.equal(await page.getByRole('link', { name: 'Painel de Empresas' }).getAttribute('href'), '/#dash-geral');
+    assert.equal(await page.getByRole('link', { name: 'Central de Análises' }).getAttribute('href'), '/#central-analise');
+    assert.equal(calls.filter(path => path.startsWith('/api/workflow/') || path === '/api/startups' || path === '/api/v2/reports').length, 0, 'módulo bloqueado não consulta dados operacionais');
+    assert.equal(await page.locator('.kpi, .grade, .det').count(), 0);
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 1000 });
+      assert.ok(await semRolagemHorizontal());
+    }
+  });
 
-  // Indicadores: 3 em acompanhamento (Cardume está pronta, Lumen fora); tarefas abertas 3 (1 atrasada); 1 documento pendente; 1 reunião em 30 dias.
-  const kpi = async (rotulo) => (await page.locator('.kpi', { hasText: rotulo }).locator('b').textContent()).trim();
-  assert.equal(await kpi('Em acompanhamento'), '3');
-  assert.equal(await kpi('Tarefas abertas'), '3');
-  assert.match(await page.locator('.kpi', { hasText: 'Tarefas abertas' }).textContent(), /1 atrasada/);
-  assert.equal(await kpi('Documentos pendentes'), '1');
-  assert.equal(await kpi('Reuniões em 30 dias'), '1');
-  assert.match(await page.locator('.kpi', { hasText: 'Em acompanhamento' }).textContent(), /1 pronta\(s\) para entrar/);
+  await t.test('exportação completa preservada em harness explícito', async () => {
+    // A cobertura abaixo exercita somente a exportação preservada, sem liberar o produto.
+    await page.goto(origin + '/web-analytics/index.html?module=acompanhamento&test-completo');
+    await page.getByRole('heading', { name: 'Acompanhamento de Empresas', level: 1 }).waitFor();
+    await page.getByText(/Atualizado às \d\d:\d\d/).waitFor();
+    assert.equal(await page.locator('header.border-b').count(), 0, 'sem o cabeçalho genérico do host');
 
-  // Ordem por atenção: atraso → sem plano → em dia; Lumen não aparece; Cardume só em "Prontas".
-  const nomes = async () => page.locator('.grade .emp h3').allTextContents();
-  assert.deepEqual(await nomes(), ['Verdana Agrotech', 'Recicla Já', 'Pulsar Saúde Digital']);
-  const verdana = page.locator('.emp', { hasText: 'Verdana Agrotech' });
-  assert.match(await verdana.locator('.sit').textContent(), /1 tarefa atrasada/);
-  assert.match(await verdana.locator('.emp-ml').textContent(), /Plano de escala regional.*75%/);
-  assert.match(await verdana.locator('.emp-dl').textContent(), /2 aberta\(s\) · 1 atrasada\(s\).*Mentoria|2 aberta\(s\) · 1 atrasada\(s\)/);
-  assert.match(await verdana.locator('.emp-dl').textContent(), /1 pendente\(s\)/);
-  assert.equal(await verdana.locator('.tag').textContent(), 'Converter');
-  assert.match(await page.locator('.emp', { hasText: 'Recicla Já' }).locator('.sit').textContent(), /Sem plano ativo/);
-  assert.match(await page.locator('.emp', { hasText: 'Pulsar Saúde Digital' }).locator('.sit').textContent(), /Em dia/);
-  const pronta = page.locator('.prontas li', { hasText: 'Cardume Aquicultura' });
-  assert.equal(await pronta.getByRole('link', { name: /Enviar Cardume Aquicultura/ }).getAttribute('href'), '/#dash-geral?empresa=' + id(4));
-  assert.equal(await page.getByText('Lumen Energia Solar').count(), 0);
-  assert.ok(await semRolagemHorizontal());
-  await page.screenshot({ path: artifactPath('acompanhamento-lista.png'), fullPage: true });
+    // Indicadores: 3 em acompanhamento (Cardume está pronta, Lumen fora); tarefas abertas 3 (1 atrasada); 1 documento pendente; 1 reunião em 30 dias.
+    const kpi = async (rotulo) => (await page.locator('.kpi', { hasText: rotulo }).locator('b').textContent()).trim();
+    assert.equal(await kpi('Em acompanhamento'), '3');
+    assert.equal(await kpi('Tarefas abertas'), '3');
+    assert.match(await page.locator('.kpi', { hasText: 'Tarefas abertas' }).textContent(), /1 atrasada/);
+    assert.equal(await kpi('Documentos pendentes'), '1');
+    assert.equal(await kpi('Reuniões em 30 dias'), '1');
+    assert.match(await page.locator('.kpi', { hasText: 'Em acompanhamento' }).textContent(), /1 pronta\(s\) para entrar/);
 
-  // Filtros com contagens e busca.
-  assert.equal((await page.locator('[data-filtro="atraso"] b').textContent()).trim(), '1');
-  await page.locator('[data-filtro="atraso"]').click();
-  assert.deepEqual(await nomes(), ['Verdana Agrotech']);
-  await page.locator('[data-filtro="todas"]').click();
-  await page.getByLabel('Buscar empresa').fill('reciclagem');
-  assert.deepEqual(await nomes(), ['Recicla Já']);
-  await page.getByLabel('Buscar empresa').fill('');
+    // Ordem por atenção: atraso → sem plano → em dia; Lumen não aparece; Cardume só em "Prontas".
+    const nomes = async () => page.locator('.grade .emp h3').allTextContents();
+    assert.deepEqual(await nomes(), ['Verdana Agrotech', 'Recicla Já', 'Pulsar Saúde Digital']);
+    const verdana = page.locator('.emp', { hasText: 'Verdana Agrotech' });
+    assert.match(await verdana.locator('.sit').textContent(), /1 tarefa atrasada/);
+    assert.match(await verdana.locator('.emp-ml').textContent(), /Plano de escala regional.*75%/);
+    assert.match(await verdana.locator('.emp-dl').textContent(), /2 aberta\(s\) · 1 atrasada\(s\).*Mentoria|2 aberta\(s\) · 1 atrasada\(s\)/);
+    assert.match(await verdana.locator('.emp-dl').textContent(), /1 pendente\(s\)/);
+    assert.equal(await verdana.locator('.tag').textContent(), 'Converter');
+    assert.match(await page.locator('.emp', { hasText: 'Recicla Já' }).locator('.sit').textContent(), /Sem plano ativo/);
+    assert.match(await page.locator('.emp', { hasText: 'Pulsar Saúde Digital' }).locator('.sit').textContent(), /Em dia/);
+    const pronta = page.locator('.prontas li', { hasText: 'Cardume Aquicultura' });
+    assert.equal(await pronta.getByRole('link', { name: /Enviar Cardume Aquicultura/ }).getAttribute('href'), '/#dash-geral?empresa=' + id(4));
+    assert.equal(await page.getByText('Lumen Energia Solar').count(), 0);
+    assert.ok(await semRolagemHorizontal());
+    await page.screenshot({ path: artifactPath('acompanhamento-lista.png'), fullPage: true });
 
-  // Detalhe: foco no título, metas, tarefas (atrasada marcada), reuniões, documentos e linha do tempo; Voltar devolve o foco.
-  const abrir = page.getByRole('button', { name: 'Abrir acompanhamento de Verdana Agrotech' });
-  await abrir.click();
-  const titulo = page.getByRole('heading', { name: 'Verdana Agrotech', level: 2 });
-  await titulo.waitFor();
-  assert.equal(await titulo.evaluate((el) => el === document.activeElement), true);
-  assert.match(await page.locator('.det-nota').textContent(), /88,8/);
-  assert.equal(await page.locator('.metas li').count(), 2);
-  assert.match(await page.locator('.metas li').first().textContent(), /Produtores atendidos.*50%/);
-  assert.match(await page.locator('.itens li.atr').textContent(), /Enviar relatório de impacto.*atrasada/);
-  await page.locator('.tl li', { hasText: 'Termo assinado pelas partes.' }).waitFor();
-  assert.ok(await page.locator('.tl li', { hasText: 'Plano criado' }).count() === 1);
-  assert.equal(await page.getByRole('link', { name: /Gestão completa/ }).getAttribute('href'), '/pages/acompanhamento-360.html#empresa/CAD-' + id(1));
-  // Evolução: v1 79,5 → 88,8 (▲ +9,3); a avaliação v2 não é comparada com a v1.
-  const evo = page.locator('table.evo tbody tr');
-  await evo.first().waitFor();
-  assert.equal(await evo.count(), 3);
-  assert.match(await evo.nth(0).textContent(), /v2.*70,0.*primeira desta versão/);
-  assert.match(await evo.nth(1).textContent(), /v1.*88,8.*▲ \+9,3/);
-  // Links contextuais para a mesma empresa nos outros módulos.
-  assert.equal(await page.getByRole('link', { name: /Perfil da empresa/ }).getAttribute('href'), '/#dash-geral?empresa=' + id(1));
-  assert.equal(await page.getByRole('link', { name: /Análise na Central/ }).getAttribute('href'), '/#central-analise?empresa=' + id(1));
-  assert.ok(calls.includes(`/api/workflow/startups/${id(1)}/timeline`));
-  assert.ok(!calls.includes(`/api/workflow/startups/${id(2)}/timeline`), 'linha do tempo só da empresa aberta');
-  assert.ok(await semRolagemHorizontal());
-  await page.screenshot({ path: artifactPath('acompanhamento-detalhe.png'), fullPage: true });
-  await page.getByRole('button', { name: /Voltar para empresas/ }).click();
-  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Abrir acompanhamento de Verdana Agrotech');
+    // Filtros com contagens e busca.
+    assert.equal((await page.locator('[data-filtro="atraso"] b').textContent()).trim(), '1');
+    await page.locator('[data-filtro="atraso"]').click();
+    assert.deepEqual(await nomes(), ['Verdana Agrotech']);
+    await page.locator('[data-filtro="todas"]').click();
+    await page.getByLabel('Buscar empresa').fill('reciclagem');
+    assert.deepEqual(await nomes(), ['Recicla Já']);
+    await page.getByLabel('Buscar empresa').fill('');
 
-  // Link direto (?empresa=) abre o detalhe da empresa; empresa fora do acompanhamento mostra aviso.
-  await page.goto(origin + '/web-analytics/index.html?module=acompanhamento&empresa=' + id(2));
-  await page.getByRole('heading', { name: 'Pulsar Saúde Digital', level: 2 }).waitFor();
-  await page.goto(origin + '/web-analytics/index.html?module=acompanhamento&empresa=' + id(5));
-  await page.getByRole('alert').filter({ hasText: 'não está em acompanhamento' }).waitFor();
-  await page.getByRole('button', { name: 'Ver empresas em acompanhamento' }).click();
-  await page.locator('.grade .emp').first().waitFor();
+    // Detalhe: foco no título, metas, tarefas (atrasada marcada), reuniões, documentos e linha do tempo; Voltar devolve o foco.
+    const abrir = page.getByRole('button', { name: 'Abrir acompanhamento de Verdana Agrotech' });
+    await abrir.click();
+    const titulo = page.getByRole('heading', { name: 'Verdana Agrotech', level: 2 });
+    await titulo.waitFor();
+    assert.equal(await titulo.evaluate((el) => el === document.activeElement), true);
+    assert.match(await page.locator('.det-nota').textContent(), /88,8/);
+    assert.equal(await page.locator('.metas li').count(), 2);
+    assert.match(await page.locator('.metas li').first().textContent(), /Produtores atendidos.*50%/);
+    assert.match(await page.locator('.itens li.atr').textContent(), /Enviar relatório de impacto.*atrasada/);
+    await page.locator('.tl li', { hasText: 'Termo assinado pelas partes.' }).waitFor();
+    assert.ok(await page.locator('.tl li', { hasText: 'Plano criado' }).count() === 1);
+    assert.equal(await page.getByRole('link', { name: /Gestão completa/ }).getAttribute('href'), '/pages/acompanhamento-360.html#empresa/CAD-' + id(1));
+    // Evolução: v1 79,5 → 88,8 (▲ +9,3); a avaliação v2 não é comparada com a v1.
+    const evo = page.locator('table.evo tbody tr');
+    await evo.first().waitFor();
+    assert.equal(await evo.count(), 3);
+    assert.match(await evo.nth(0).textContent(), /v2.*70,0.*primeira desta versão/);
+    assert.match(await evo.nth(1).textContent(), /v1.*88,8.*▲ \+9,3/);
+    // Links contextuais para a mesma empresa nos outros módulos.
+    assert.equal(await page.getByRole('link', { name: /Perfil da empresa/ }).getAttribute('href'), '/#dash-geral?empresa=' + id(1));
+    assert.equal(await page.getByRole('link', { name: /Análise na Central/ }).getAttribute('href'), '/#central-analise?empresa=' + id(1));
+    assert.ok(calls.includes(`/api/workflow/startups/${id(1)}/timeline`));
+    assert.ok(!calls.includes(`/api/workflow/startups/${id(2)}/timeline`), 'linha do tempo só da empresa aberta');
+    assert.ok(await semRolagemHorizontal());
+    await page.screenshot({ path: artifactPath('acompanhamento-detalhe.png'), fullPage: true });
+    await page.getByRole('button', { name: /Voltar para empresas/ }).click();
+    await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Abrir acompanhamento de Verdana Agrotech');
 
-  // Tela estreita sem rolagem horizontal.
-  await page.setViewportSize({ width: 390, height: 900 });
-  assert.ok(await semRolagemHorizontal());
-  await page.screenshot({ path: artifactPath('acompanhamento-estreito.png'), fullPage: true });
-  await page.setViewportSize({ width: 1440, height: 1000 });
+    // Link direto (?empresa=) abre o detalhe da empresa; empresa fora do acompanhamento mostra aviso.
+    await page.goto(origin + '/web-analytics/index.html?module=acompanhamento&test-completo&empresa=' + id(2));
+    await page.getByRole('heading', { name: 'Pulsar Saúde Digital', level: 2 }).waitFor();
+    await page.goto(origin + '/web-analytics/index.html?module=acompanhamento&test-completo&empresa=' + id(5));
+    await page.getByRole('alert').filter({ hasText: 'não está em acompanhamento' }).waitFor();
+    await page.getByRole('button', { name: 'Ver empresas em acompanhamento' }).click();
+    await page.locator('.grade .emp').first().waitFor();
 
-  // Sem workflow.read nem document.read: nenhuma chamada de workflow, indicadores "—" e aviso no cartão.
-  session = sessao(['startup.read']);
-  calls.length = 0;
-  await page.reload();
-  await page.getByText(/Atualizado às/).waitFor();
-  assert.equal(calls.filter((p) => p.startsWith('/api/workflow/')).length, 0);
-  assert.equal(await kpi('Tarefas abertas'), '—');
-  assert.equal(await kpi('Documentos pendentes'), '—');
-  assert.equal(await page.locator('.emp-sem').count(), 3);
+    // Tela estreita sem rolagem horizontal.
+    await page.setViewportSize({ width: 390, height: 900 });
+    assert.ok(await semRolagemHorizontal());
+    await page.screenshot({ path: artifactPath('acompanhamento-estreito.png'), fullPage: true });
+    await page.setViewportSize({ width: 1440, height: 1000 });
 
-  // Erro da API: alerta com "Tentar de novo", sem dados inventados.
-  falharStartups = true;
-  await page.reload();
-  await page.getByRole('alert').filter({ hasText: 'Banco indisponível.' }).waitFor();
-  assert.equal(await page.locator('.emp').count(), 0);
-  falharStartups = false;
-  await page.getByRole('button', { name: 'Tentar de novo' }).click();
-  await page.locator('.emp').first().waitFor();
+    // Sem workflow.read nem document.read: nenhuma chamada de workflow, indicadores "—" e aviso no cartão.
+    session = sessao(['startup.read']);
+    calls.length = 0;
+    await page.reload();
+    await page.getByText(/Atualizado às/).waitFor();
+    assert.equal(calls.filter((p) => p.startsWith('/api/workflow/')).length, 0);
+    assert.equal(await kpi('Tarefas abertas'), '—');
+    assert.equal(await kpi('Documentos pendentes'), '—');
+    assert.equal(await page.locator('.emp-sem').count(), 3);
 
-  assert.deepEqual(errors.filter((e) => !/503/.test(e)), []);
+    // Erro da API: alerta com "Tentar de novo", sem dados inventados.
+    falharStartups = true;
+    await page.reload();
+    await page.getByRole('alert').filter({ hasText: 'Banco indisponível.' }).waitFor();
+    assert.equal(await page.locator('.emp').count(), 0);
+    falharStartups = false;
+    await page.getByRole('button', { name: 'Tentar de novo' }).click();
+    await page.locator('.emp').first().waitFor();
+
+    assert.deepEqual(errors.filter((e) => !/503/.test(e)), []);
+  });
 });

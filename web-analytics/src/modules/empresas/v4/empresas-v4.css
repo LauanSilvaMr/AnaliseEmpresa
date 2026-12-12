@@ -60,7 +60,7 @@
 .dg5 .ev4 .stg .t>b{font-size:15.5px;color:var(--c);letter-spacing:-.2px}
 .dg5 .ev4 .stg .t span{font-size:13px;color:#33524A;white-space:nowrap}
 .dg5 .ev4 .stg .t span b{color:inherit;font-size:inherit}
-.dg5 .ev4 .stg p{margin:0;font-size:13.5px;color:#33524A;display:flex;justify-content:space-between;gap:10px}
+.dg5 .ev4 .stg p{min-height:2.9em;margin:0;font-size:13.5px;color:#33524A;display:flex;justify-content:space-between;gap:10px}
 .dg5 .ev4 .stg p em{font-style:normal;font-weight:800;color:var(--c);white-space:nowrap}
 /* Stepper em círculos */
 .dg5 .ev4 .stp{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:14px 0 12px;padding:0;list-style:none}

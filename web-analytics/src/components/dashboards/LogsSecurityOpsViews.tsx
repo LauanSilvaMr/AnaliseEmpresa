@@ -209,8 +209,15 @@ export function SecurityCenterView({
 
   useEffect(() => {
     analyticsFetch('/api/analytics/security')
-      .then((r) => r.json())
-      .then((d) => setSecData(d))
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d) return;
+        setSecData({
+          ...d,
+          active_sessions: Array.isArray(d.active_sessions) ? d.active_sessions : [],
+          denied_attempts: Array.isArray(d.denied_attempts) ? d.denied_attempts : [],
+        });
+      })
       .catch(() => {});
   }, [authToken]);
 
@@ -233,7 +240,7 @@ export function SecurityCenterView({
             <p className="text-xs text-[#4A6560]">Carregando sessões...</p>
           ) : (
             <div className="divide-y divide-[#E1EAE6] border border-[#E1EAE6] rounded-md">
-              {secData.active_sessions.map((s, idx) => (
+              {(secData.active_sessions ?? []).map((s, idx) => (
                 <div key={idx} className="p-3 text-xs space-y-1">
                   <div className="flex justify-between font-medium text-[#0D2925]">
                     <span>{s.email} (MFA verificado)</span>
@@ -250,13 +257,13 @@ export function SecurityCenterView({
 
         <section className="bg-white border border-[#E1EAE6] rounded-lg p-5 space-y-3">
           <h3 className="text-sm font-bold text-[#0D2925]">Tentativas Negadas / Violações RBAC</h3>
-          {!secData || secData.denied_attempts.length === 0 ? (
+          {!(secData?.denied_attempts?.length) ? (
             <div className="p-6 bg-[#F1F5F3] border border-[#E1EAE6] rounded-md text-xs text-[#4A6560] text-center">
               Nenhuma tentativa negada registrada nesta sessão. Teste perfis não-Super-Admin na tela de login para auditar o bloqueio 403.
             </div>
           ) : (
             <div className="divide-y divide-[#E1EAE6] border border-[#E1EAE6] rounded-md max-h-[260px] overflow-y-auto">
-              {secData.denied_attempts.map((d) => (
+              {(secData?.denied_attempts ?? []).map((d) => (
                 <div key={d.audit_id} className="p-3 text-xs space-y-1">
                   <div className="flex justify-between">
                     <span className="font-semibold text-[#B91C1C]">

@@ -188,7 +188,15 @@ export function UnifiedDashboard16({
     securityRequest.current = controller;
     analyticsFetch('/api/analytics/security', { signal: controller.signal })
       .then(r => { if (!r.ok) throw new Error('Monitoramento de segurança indisponível.'); return r.json(); })
-      .then(data => { if (!controller.signal.aborted) setSecData(data); })
+      .then(data => {
+        if (!controller.signal.aborted) {
+          setSecData({
+            ...data,
+            active_sessions: Array.isArray(data?.active_sessions) ? data.active_sessions : [],
+            denied_attempts: Array.isArray(data?.denied_attempts) ? data.denied_attempts : [],
+          });
+        }
+      })
       .catch(error => { if (!controller.signal.aborted && error.name !== 'AbortError') setSecActionMsg(error.message); });
   }, [analyticsFetch]);
 
@@ -2384,7 +2392,7 @@ export function UnifiedDashboard16({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 font-bold text-[#14574B]">
                   <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-                  <span>Sessões Super Admin Ativas ({secData?.active_sessions.length ?? 0})</span>
+                  <span>Sessões Super Admin Ativas ({secData?.active_sessions?.length ?? 0})</span>
                 </div>
                 <button
                   type="button"
@@ -2396,7 +2404,7 @@ export function UnifiedDashboard16({
               </div>
               {secActionMsg && <div className="p-2 bg-[#F1F5F3] border border-[#14574B] rounded text-[11px]">{secActionMsg}</div>}
 
-              {secData?.active_sessions.map((s, idx) => (
+              {(secData?.active_sessions ?? []).map((s, idx) => (
                 <div key={idx} className="p-2.5 bg-[#F1F5F3] border border-[#E1EAE6] rounded flex justify-between items-center">
                   <span>{s.email} (MFA)</span>
                   <span className="font-mono text-[#14574B]">{s.token_preview}</span>
@@ -2404,13 +2412,13 @@ export function UnifiedDashboard16({
               ))}
 
               <div className="font-bold text-[#0D2925] pt-1">Tentativas Negadas (HTTP 403)</div>
-              {!secData || secData.denied_attempts.length === 0 ? (
+              {!(secData?.denied_attempts?.length) ? (
                 <div className="p-2.5 bg-[#F1F5F3] border border-[#E1EAE6] rounded text-[#4A6560]">
                   Nenhum bloqueio RBAC registrado nesta sessão.
                 </div>
               ) : (
                 <div className="divide-y divide-[#E1EAE6] border border-[#E1EAE6] rounded max-h-[110px] overflow-y-auto">
-                  {secData.denied_attempts.slice(0, 4).map((d) => (
+                  {(secData?.denied_attempts ?? []).slice(0, 4).map((d) => (
                     <div key={d.audit_id} className="p-2 space-y-0.5">
                       <div className="font-semibold text-[#B91C1C]">{d.action} · {d.actor_role}</div>
                       <div className="text-[11px] text-[#4A6560]">{d.sanitized_detail}</div>
@@ -3035,7 +3043,7 @@ export function UnifiedDashboard16({
               { id: 'sec-09', code: '09', name: 'Infra & Dados', metric: `${snapshot.infra.host_memory_rss_mb} MB`, accent: 'text-[#0D9488]' },
               { id: 'sec-10', code: '10', name: 'Incidentes', metric: `${kpis.open_incidents} abertos`, accent: kpis.open_incidents > 0 ? 'text-[#B91C1C]' : 'text-[#14574B]' },
               { id: 'sec-11', code: '11', name: 'Logs Globais', metric: `${snapshot.recent_events.length} eventos`, accent: 'text-[#0D2925]' },
-              { id: 'sec-12', code: '12', name: 'Segurança', metric: `${secData?.denied_attempts.length ?? 0} bloqueios`, accent: 'text-[#D97706]' },
+              { id: 'sec-12', code: '12', name: 'Segurança', metric: `${secData?.denied_attempts?.length ?? 0} bloqueios`, accent: 'text-[#D97706]' },
               { id: 'sec-13', code: '13', name: 'Operações', metric: 'Controles', accent: 'text-[#14574B]' },
               { id: 'sec-14', code: '14', name: 'Relatórios', metric: `${snapshot.reports.length} gerados`, accent: 'text-[#0284C7]' },
               { id: 'sec-15', code: '15', name: 'Layout/Regras', metric: `${widgets.filter((w) => w.visible).length}/16 ativos`, accent: 'text-[#4A6560]' },

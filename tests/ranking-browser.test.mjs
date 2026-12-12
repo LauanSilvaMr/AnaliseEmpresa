@@ -68,6 +68,7 @@ test('Ranking Geral V4: pódio, tabela, paginação, caminho, filtros, panorama,
   const calls = [];
   await page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url()), path = url.pathname;
+    if (path === '/api/events/stream') { await route.fulfill({ status: 204 }); return; }
     calls.push({ path, query: Object.fromEntries(url.searchParams) });
     let body = { items: [] };
     if (path === '/api/session') body = session;
@@ -139,17 +140,20 @@ test('Ranking Geral V4: pódio, tabela, paginação, caminho, filtros, panorama,
   assert.match(await page.locator('.pgr').textContent(), /Mostrando 1–2 de 2/, 'filtro volta para a página 1');
   await page.locator('[data-trilha="Todas"]').click();
 
-  // 3. A caminho do ranking: etapas Aval. → N1 → N2 → Ranking e a etiqueta do que falta (N1 = dados; N2 = DISEC).
+  // 3. A caminho do ranking: oito etapas aprovadas, etapa atual e pendências sem prévia de nota.
   const cards = page.locator('.path .pc');
   assert.deepEqual(await cards.locator('.emp b').allTextContents(), ['Integra Saúde', 'CicloVida Tecnologia', 'Nova Ideia']);
+  for (const card of await cards.all()) {
+    assert.deepEqual(await card.locator('.stp [role=listitem]').evaluateAll((items) => items.map((item) => item.title)), ['Dados', 'N1', 'Agenda', 'N2 · DISEC', 'Revisão', 'Validação', 'Confirmação', 'Publicação']);
+  }
   const passos = await cards.evaluateAll((cs) => cs.map((c) => ({
     f: [...c.querySelectorAll('.stp > div.f')].map((x) => x.textContent), c: c.querySelector('.stp > div.c')?.textContent ?? null,
     falta: c.querySelector('.falta').textContent, pend: c.querySelector('.pnd').textContent,
   })));
   assert.deepEqual(passos, [
-    { f: ['Aval.', 'N1'], c: 'N2', falta: 'Falta concluir N2 do DISEC', pend: 'Sem pendências' },
-    { f: ['Aval.'], c: 'N1', falta: 'Falta concluir N1 (dados)', pend: '1 pendência(s)' },
-    { f: [], c: null, falta: 'Falta concluir N1 (dados)', pend: 'Sem pendências' },
+    { f: ['Dados', 'N1', 'Agenda', 'N2 · DISEC', 'Revisão', 'Validação'], c: 'Confirmação', falta: 'Etapa 7 de 8 · falta concluir Confirmação (confirmação da nota)', pend: 'Sem pendências' },
+    { f: [], c: 'Dados', falta: 'Etapa 1 de 8 · falta concluir Dados (cadastro e documentos)', pend: 'Com pendências' },
+    { f: [], c: 'Dados', falta: 'Etapa 1 de 8 · falta concluir Dados (cadastro e documentos)', pend: 'Sem pendências' },
   ]);
   assert.equal(await cards.locator('.nota, .track').count(), 0, 'sem prévia de nota');
   await page.screenshot({ path: artifactPath('ranking-v4-lista.png'), fullPage: true });

@@ -90,7 +90,7 @@
 .dg5 .hero .v{font-size:52px;font-weight:800;line-height:1}
 .dg5 .hero .m{color:#B9D3CB;font-size:12px}
 .dg5 .track{height:10px;background:var(--bg);border-radius:3px;overflow:hidden}
-.dg5 .fill{height:100%;border-radius:3px;transition:width .2s ease}
+.dg5 .fill{height:100%;border-radius:3px}
 .dg5 .stack{display:flex;height:26px;border-radius:6px;overflow:hidden;gap:2px;font-size:12px;font-weight:700}
 .dg5 .stack span{display:flex;align-items:center;justify-content:center;color:#fff;transition:flex .2s ease;min-width:0;overflow:hidden;white-space:nowrap}
 .dg5 .hbar{display:grid;grid-template-columns:var(--lw,120px) minmax(0,1fr) var(--rw,70px);gap:10px;align-items:center;font-size:13px}
@@ -98,10 +98,10 @@
 .dg5 .sw{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:-1px;margin-right:6px}
 .dg5 .vbars{position:relative;display:flex;align-items:flex-end;gap:14px;border-bottom:1px solid var(--line)}
 .dg5 .vbar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%}
-.dg5 .vbar i{display:block;width:64%;border-radius:4px 4px 0 0;transition:height .2s ease}
+.dg5 .vbar i{display:block;width:64%;border-radius:4px 4px 0 0}
 .dg5 .fn{display:grid;grid-template-columns:170px minmax(0,1fr) 92px;gap:14px;align-items:center}
 .dg5 .fn .bar{height:34px;background:var(--bg);border-radius:6px;overflow:hidden;display:flex}
-.dg5 .fn .bar div{height:100%;background:var(--v-green);display:flex;align-items:center;justify-content:flex-end;padding-right:10px;color:#fff;font-weight:700;font-size:13px;transition:width .2s ease;white-space:nowrap}
+.dg5 .fn .bar div{height:100%;background:var(--v-green);display:flex;align-items:center;justify-content:flex-end;padding-right:10px;color:#fff;font-weight:700;font-size:13px;white-space:nowrap}
 .dg5 .tbl-wrap{overflow-x:auto}
 .dg5 table.tbl{width:100%;border-collapse:collapse;font-size:13px}
 .dg5 .tbl th{text-align:left;color:var(--muted);font-size:11px;letter-spacing:.06em;font-weight:700;padding:9px 10px;background:var(--soft)}
@@ -158,7 +158,7 @@
 .dg5 .feed li{display:grid;grid-template-columns:14px minmax(0,1fr);gap:10px;padding:9px 0;border-top:1px solid var(--line2);animation:dg5-tin .2s ease}
 .dg5 .feed li:first-child{border-top:0}
 .dg5 .feed-dot{width:10px;height:10px;border-radius:3px;margin-top:4px}
-.dg5 .wf-browser{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#0B1F1C;margin:0 auto;width:100%;transition:max-width .2s ease}
+.dg5 .wf-browser{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#0B1F1C;margin:0 auto;width:100%}
 .dg5 .wf-browser.m{max-width:400px;border-radius:28px;border:8px solid #0D2925}
 .dg5 .wf-bar{display:flex;align-items:center;gap:12px;background:#F6F9F8;border-bottom:1px solid var(--line);padding:8px 12px}
 .dg5 .wf-browser.m .wf-bar{display:none}
@@ -192,7 +192,7 @@
 .dg5 .wf-badge{align-self:flex-start;background:#5A3B12;color:#F6C77B;font-size:11px;font-weight:800;letter-spacing:.12em;padding:6px 12px;border-radius:999px}
 .dg5 .wf .wf-title{margin:0;font-size:40px;font-weight:800;letter-spacing:-.01em;line-height:1.1}
 .dg5 .wf-prog{height:4px;background:rgba(255,255,255,.22);border-radius:2px;overflow:hidden}
-.dg5 .wf-prog i{display:block;height:100%;background:#EDE6D6;transition:width .3s ease}
+.dg5 .wf-prog i{display:block;height:100%;background:#EDE6D6}
 .dg5 .wf-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 20px}
 .dg5 .wf-grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .dg5 .wf-l{display:flex;flex-direction:column;gap:8px;font-size:12.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#fff}
@@ -495,7 +495,7 @@
 .dg5 .fnx-l b{display:block;font-size:16px;font-weight:600}
 .dg5 .fnx-l small{font-size:13px;color:var(--muted)}
 .dg5 .fnx-lane{display:flex;justify-content:center;background:var(--bg);border-radius:12px;height:46px}
-.dg5 .fnx-bar{height:100%;border-radius:12px;background:linear-gradient(90deg,var(--c),color-mix(in srgb,var(--c) 78%,#fff));display:flex;align-items:center;justify-content:center;gap:10px;color:#fff;font-size:15px;white-space:nowrap;transition:width .2s ease}
+.dg5 .fnx-bar{height:100%;border-radius:12px;background:linear-gradient(90deg,var(--c),color-mix(in srgb,var(--c) 78%,#fff));display:flex;align-items:center;justify-content:center;gap:10px;color:#fff;font-size:15px;white-space:nowrap}
 .dg5 .fnx-bar span{font-weight:700}
 .dg5 .fnx-bar em{font-style:normal;opacity:.9;font-weight:500}
 .dg5 .fnx-r{display:flex;flex-direction:column;gap:2px;align-items:flex-start}
