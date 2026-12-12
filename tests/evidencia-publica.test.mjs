@@ -85,3 +85,32 @@ test("falha de uma fonte não derruba a conferência; limite de 1/s e espera cre
   const erro400 = criarBuscador({ fetcher: async () => ({ ok: false, status: 404, text: async () => "" }), dormir, relogio: () => t });
   await assert.rejects(erro400("PNCP", "https://pncp.gov.br/x"), (e) => e.code === "SOURCE_HTTP");
 });
+
+test("contrato real ANVISA e PNCP (cabecalho oficial e janela YYYYMMDD)", async () => {
+  const realCsv = [
+    "NUMERO_REGISTRO_CADASTRO;NUMERO_PROCESSO;NOME_TECNICO;CLASSE_RISCO;NOME_COMERCIAL;CNPJ_DETENTOR_REGISTRO_CADASTRO;DETENTOR_REGISTRO_CADASTRO;NOME_FABRICANTE;NOME_PAIS_FABRIC;DT_PUB_REGISTRO_CADASTRO;VALIDADE_REGISTRO_CADASTRO;DT_ATUALIZACAO_DADO",
+    `"80000000099";"25351";"Aparelho";II;"Monitor Real";"${CNPJ}";"ACME";;"BR";"11/03/2025";"VIGENTE";"01/12/2026"`,
+    `"80000000100";"25352";"Aparelho";II;"Monitor Vencido";"${CNPJ}";"ACME";;"BR";"11/03/2024";"VENCIDO";"01/12/2026"`,
+  ].join("\n");
+  const rows = registrosAnvisa(realCsv, CNPJ);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].registro, "80000000099");
+  assert.equal(rows[0].dataDoDado, "2025-03-11");
+
+  const urls = [];
+  const agora = new Date("2026-12-11T06:00:00Z");
+  await conferirEvidencias({
+    cnpjs: [CNPJ],
+    env: ATIVA,
+    agora,
+    anvisaCsv: "",
+    buscar: async (fonte, url) => {
+      urls.push({ fonte, url });
+      return "{}";
+    },
+  });
+  const pncpUrl = urls.find((x) => x.fonte === "PNCP")?.url || "";
+  assert.match(pncpUrl, /dataInicial=20251211/);
+  assert.match(pncpUrl, /dataFinal=20261211/);
+  assert.match(pncpUrl, new RegExp(`niFornecedor=${CNPJ}`));
+});

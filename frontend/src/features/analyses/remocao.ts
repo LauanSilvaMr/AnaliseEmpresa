@@ -55,8 +55,14 @@ interface Confirmacao {
   nome: string;
   motivo: string;
   revisao: number;
+  exitReason?: { motivo: string; texto?: string } | null;
 }
-const corpo = (c: Confirmacao) => ({ confirmation: c.nome, reason: c.motivo, revision: c.revisao });
+const corpo = (c: Confirmacao) => ({
+  confirmation: c.nome,
+  reason: c.motivo,
+  revision: c.revisao,
+  ...(c.exitReason ? { exitReason: c.exitReason } : {}),
+});
 const rota = (id: string, acao: string) => `/api/startups/${encodeURIComponent(id)}/${acao}`;
 
 export async function arquivar(id: string, c: Confirmacao): Promise<number> {

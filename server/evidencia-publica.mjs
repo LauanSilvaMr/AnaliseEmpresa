@@ -19,7 +19,15 @@ import { createHash } from "node:crypto";
 export const EVIDENCIA_PUBLICA_VERSAO = "2026.12.1";
 export const evidenciaPublicaAtiva = (env = process.env) => env.EVIDENCIA_PUBLICA_ATIVA === "true";
 
-// Endereços conferidos antes de ligar a flag em produção; os testes não acessam a rede.
+const formatoPncpData = (d) => new Date(d).toISOString().slice(0, 10).replace(/-/g, "");
+const janelaPncp = (agora = new Date()) => {
+  const fim = new Date(agora);
+  const inicio = new Date(fim);
+  inicio.setUTCFullYear(inicio.getUTCFullYear() - 1);
+  return { dataInicial: formatoPncpData(inicio), dataFinal: formatoPncpData(fim) };
+};
+
+// Endereços conferidos contra as APIs reais; os testes unitários não acessam a rede.
 export const FONTES = Object.freeze({
   ANVISA: {
     nome: "ANVISA · dados abertos de registro de produtos para saúde",
@@ -28,29 +36,66 @@ export const FONTES = Object.freeze({
   },
   PNCP: {
     nome: "PNCP · contratos por fornecedor",
-    url: (cnpj, pagina = 1) => `https://pncp.gov.br/api/consulta/v1/contratos?niFornecedor=${cnpj}&pagina=${pagina}&tamanhoPagina=50`,
+    url: (cnpj, pagina = 1, agora = new Date()) => {
+      const { dataInicial, dataFinal } = janelaPncp(agora);
+      return `https://pncp.gov.br/api/consulta/v1/contratos?dataInicial=${dataInicial}&dataFinal=${dataFinal}&niFornecedor=${cnpj}&pagina=${pagina}&tamanhoPagina=50`;
+    },
     criterios: ["traction", "team", "sus"],
   },
 });
 
 const soDigitos = (v) => String(v ?? "").replace(/\D/g, "");
-const curto = (v, n = 200) => String(v ?? "").trim().slice(0, n);
+const curto = (v, n = 200) => String(v ?? "").trim().replace(/^"|"$/g, "").slice(0, n);
+const normalizaDataAnvisa = (v) => {
+  const s = curto(v, 24);
+  if (!s) return null;
+  const br = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+  if (br) return `${br[3]}-${br[2]}-${br[1]}`;
+  return s.slice(0, 10) || null;
+};
 const chave = (...partes) => createHash("sha256").update(partes.join("|")).digest("hex");
 
-/** Lê o CSV da ANVISA (separador ";", com cabeçalho) e devolve os registros válidos do CNPJ. */
+function splitCsvSemi(line) {
+  const out = [];
+  let cur = "", inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') { inQ = !inQ; continue; }
+    if (ch === ";" && !inQ) { out.push(cur); cur = ""; continue; }
+    cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+
+/** Lê o CSV da ANVISA (separador ";", com cabeçalho oficial ou de fixture) e devolve os registros válidos do CNPJ. */
 export function registrosAnvisa(csv, cnpj) {
   const linhas = String(csv).replace(/^\uFEFF/, "").split(/\r?\n/).filter((l) => l.trim());
   if (!linhas.length) return [];
-  const cab = linhas[0].split(";").map((c) => c.trim().toUpperCase());
-  const col = (nome) => cab.indexOf(nome);
-  const iCnpj = col("CNPJ_DETENTOR_REGISTRO"), iReg = col("NUMERO_REGISTRO_CADASTRO"), iNome = col("NOME_COMERCIAL");
-  const iTec = col("NOME_TECNICO"), iData = col("DATA_PUBLICACAO"), iSit = col("SITUACAO");
+  const cab = splitCsvSemi(linhas[0]).map((c) => c.trim().toUpperCase());
+  const col = (...nomes) => {
+    for (const n of nomes) {
+      const idx = cab.indexOf(n);
+      if (idx >= 0) return idx;
+    }
+    return -1;
+  };
+  const iCnpj = col("CNPJ_DETENTOR_REGISTRO_CADASTRO", "CNPJ_DETENTOR_REGISTRO");
+  const iReg = col("NUMERO_REGISTRO_CADASTRO");
+  const iNome = col("NOME_COMERCIAL");
+  const iTec = col("NOME_TECNICO");
+  const iData = col("DT_PUB_REGISTRO_CADASTRO", "DATA_PUBLICACAO", "DT_ATUALIZACAO_DADO");
+  const iSit = col("VALIDADE_REGISTRO_CADASTRO", "SITUACAO");
   if ([iCnpj, iReg].some((i) => i < 0)) throw Object.assign(new Error("CSV da ANVISA sem as colunas esperadas."), { code: "ANVISA_FORMAT" });
   return linhas
     .slice(1)
-    .map((l) => l.split(";"))
+    .map(splitCsvSemi)
     .filter((c) => soDigitos(c[iCnpj]) === cnpj && !/cancel|vencid|caduc/i.test(c[iSit] ?? ""))
-    .map((c) => ({ registro: curto(c[iReg], 40), produto: curto(c[iNome] || c[iTec]), dataDoDado: curto(c[iData], 10) || null }));
+    .map((c) => ({
+      registro: curto(c[iReg], 40),
+      produto: curto(c[iNome] || c[iTec]),
+      dataDoDado: normalizaDataAnvisa(c[iData]),
+    }));
 }
 
 /** Lê a resposta do PNCP e devolve os contratos do fornecedor. */
@@ -125,7 +170,7 @@ export async function conferirEvidencias({ cnpjs, env = process.env, buscar = cr
       }
     }
     try {
-      const url = FONTES.PNCP.url(cnpj);
+      const url = FONTES.PNCP.url(cnpj, 1, agora);
       for (const c of contratosPncp(JSON.parse(await buscar("PNCP", url)), cnpj))
         sugestoes.push({
           cnpj, fonte: "PNCP", fonteNome: FONTES.PNCP.nome, identificador: c.controle, url: `https://pncp.gov.br/app/contratos/${encodeURIComponent(c.controle)}`,

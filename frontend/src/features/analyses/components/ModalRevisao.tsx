@@ -7,6 +7,8 @@ import { useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { BLOCOS_REVISAO, BLOCOS_VALIDACAO, COLETA, blocoOk, blocosCompletos, descontoColeta, duracaoMin, formatarDuracao, mediaParticipantes, notaParticipante, pontosItemColeta, totalColeta, type ChaveCampo } from '../../../../../shared/analysis-flow.mjs';
 import { BLOCOS_REVISAO_NOMES, BLOCOS_VALIDACAO_NOMES, CORES_ESCALA, CORTE, DIMENSOES, ROTULOS, ROTULOS_ESCALA, VERTICAIS } from '../config';
 import { verticalChoices, verticalFits, fillers } from '../../../../../shared/disec-method.mjs';
+import { alertasCoerencia } from '../../../../../shared/disec-coherence.mjs';
+import { DIFERENCA_MAXIMA_SEM_JUSTIFICATIVA } from '../../../../../shared/disec-suggestion.mjs';
 import { composicao, criteriosDe, diaCurto, fm1, iniciais, nomeAnalista, notaFinal, notaPilar } from '../lib';
 import { fecharModal, salvarRevisao, salvarValidacao, useCentral } from '../store';
 import type { Blocos, LinhaFila, RevisaoRegistro, ValidacaoRegistro } from '../types';
@@ -257,8 +259,35 @@ export function ModalRevisao({ l, validacao }: { l: LinhaFila; validacao: boolea
     },
     () => {
       if (!metodo || !notas.length) return leitura.erro ? <div className="empty">{leitura.erro}</div> : vazio;
+      const alertas = leitura.payload ? alertasCoerencia(leitura.payload, metodo, { uf: f.data.dados?.campos?.uf }) : [];
+      const bloqueiosCoe = alertas.filter((a) => a.level === 'bloqueio');
       return (
         <>
+          {alertas.length > 0 && (
+            <div
+              className="coe-faixa"
+              role="status"
+              aria-label="Alertas de coerência"
+              style={{
+                margin: '0 0 12px',
+                padding: '10px 14px',
+                borderRadius: 10,
+                border: `1px solid ${bloqueiosCoe.length ? '#e9a5a0' : '#f0c36d'}`,
+                background: bloqueiosCoe.length ? '#fdf0ef' : '#fff7e6',
+                color: '#3d2a00',
+                fontSize: 14,
+              }}
+            >
+              <b>Faixa de coerência DISEC</b>
+              <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+                {alertas.map((a) => (
+                  <li key={a.code} data-coerencia={a.code}>
+                    <b>{a.level === 'bloqueio' ? 'Bloqueia' : 'Aviso'}</b> · {a.criterion}: {a.message}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {DIMENSOES.map(([k, rot]) => {
             const av = notaPilar(metodo, notas, k);
             return (
@@ -268,11 +297,22 @@ export function ModalRevisao({ l, validacao }: { l: LinhaFila; validacao: boolea
                     const s = notas.find((x) => x.id === c.id);
                     const v = s?.value ?? null;
                     const quem = fillers.find(([id]) => id === s?.filledBy)?.[1];
+                    const sug = s?.suggested ?? null;
+                    const divergente = sug != null && v != null && Math.abs(v - sug.value) > DIFERENCA_MAXIMA_SEM_JUSTIFICATIVA;
                     return (
                       <div key={c.id} className="rvqr">
                         <span className="n2qn">{c.code}</span>
                         <p>
                           {c.name}
+                          {sug && (
+                            <small
+                              data-sugestao-comparativo={c.id}
+                              style={{ display: 'block', color: divergente ? '#b42318' : '#0f766e', fontWeight: 600 }}
+                            >
+                              Sugerida {sug.value} → confirmada {v ?? '—'}
+                              {divergente ? ` (diferença > ${DIFERENCA_MAXIMA_SEM_JUSTIFICATIVA} ponto)` : ''} · {sug.source}
+                            </small>
+                          )}
                           <small style={{ display: 'block', color: '#5d746d' }}>
                             {v == null ? 'em branco · fora da conta' : `preenchido por: ${quem ?? '—'}`}
                             {s?.evidence ? ` · evidência: ${s.evidence}` : ''}

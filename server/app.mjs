@@ -93,6 +93,7 @@ import {
   assertTransition,
   DEMO_RULES,
 } from "./domain.mjs";
+import { validarMotivoSaida } from "../shared/motivos-saida.mjs";
 import { databaseStatus } from "./database-status.mjs";
 import { validateLegalIdentity } from "./legal-identity.mjs";
 
@@ -2165,7 +2166,9 @@ export function createApp({
                       "revision",
                       "permanentConfirmation",
                     ]
-                  : ["confirmation", "reason", "revision"],
+                  : archiveMatch[2] === "archive"
+                    ? ["confirmation", "reason", "revision", "exitReason"]
+                    : ["confirmation", "reason", "revision"],
               );
               const id = uuid(archiveMatch[1]);
               const lockIdentity = (
@@ -2211,6 +2214,14 @@ export function createApp({
               );
               const action = archiveMatch[2];
               const archived = action === "archive" || action === "delete";
+              let exitReason = null;
+              if (action === "archive" && body.exitReason !== undefined && body.exitReason !== null) {
+                try {
+                  exitReason = validarMotivoSaida(body.exitReason);
+                } catch (err) {
+                  throw new DomainError(422, err.code || "EXIT_REASON_REQUIRED", err.message);
+                }
+              }
               const state = row.storage_state;
               insist(
                 !["TRASH", "VAULT"].includes(state) || row.current_vault,
@@ -2296,8 +2307,27 @@ export function createApp({
                 }
               }
               await c.query(
-                "UPDATE startup SET archived_at=CASE WHEN $2 THEN coalesce(archived_at,now()) ELSE NULL END,archived_by=CASE WHEN $2 THEN $3 ELSE NULL END,deleted_at=CASE WHEN $5 THEN now() ELSE NULL END,deleted_by=CASE WHEN $5 THEN $3 ELSE NULL END,archive_reason=$4,archive_revision=archive_revision+1 WHERE id=$1",
-                [id, archived, actor.id, reason, action === "delete"],
+                `UPDATE startup
+                 SET archived_at=CASE WHEN $2 THEN coalesce(archived_at,now()) ELSE NULL END,
+                     archived_by=CASE WHEN $2 THEN $3 ELSE NULL END,
+                     deleted_at=CASE WHEN $5 THEN now() ELSE NULL END,
+                     deleted_by=CASE WHEN $5 THEN $3 ELSE NULL END,
+                     archive_reason=$4,
+                     archive_revision=archive_revision+1,
+                     exit_reason_code=CASE WHEN $2 THEN coalesce($6, exit_reason_code) ELSE NULL END,
+                     exit_reason_note=CASE WHEN $2 THEN coalesce($7, exit_reason_note) ELSE NULL END,
+                     exit_reason_version=CASE WHEN $2 THEN coalesce($8, exit_reason_version) ELSE NULL END
+                 WHERE id=$1`,
+                [
+                  id,
+                  archived,
+                  actor.id,
+                  reason,
+                  action === "delete",
+                  exitReason?.motivo ?? null,
+                  exitReason?.texto ?? null,
+                  exitReason?.versao ?? null,
+                ],
               );
               await event(
                 c,
@@ -2314,7 +2344,7 @@ export function createApp({
                 id,
                 requestId,
                 { storageState: state },
-                { archived, reason },
+                { archived, reason, ...(exitReason ? { exitReasonCode: exitReason.motivo, exitReasonVersion: exitReason.versao } : {}) },
               );
               return {
                 status: 200,

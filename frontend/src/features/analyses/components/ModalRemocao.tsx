@@ -3,6 +3,7 @@
  * Arquivadas, Lixeira e Baú (restaurar ou apagar de vez). As regras ficam no servidor.
  */
 import { useCallback, useEffect, useState, type CSSProperties, type ReactElement } from 'react';
+import { MOTIVOS_SAIDA, type MotivoSaidaCodigo } from '../../../../../shared/motivos-saida.mjs';
 import {
   FRASE_DEFINITIVA,
   apagarDefinitivamente,
@@ -86,6 +87,7 @@ export function ModalRemover({ alvo, aoFechar, avisar }: { alvo: AlvoRemocao; ao
   const p = permissoesRetencao();
   const disponiveis = OPCOES.filter((o) => (o.id === 'arquivar' ? p.arquivar : o.id === 'lixeira' ? p.lixeira : p.apagar && p.lixeira));
   const [acao, setAcao] = useState<Acao>(disponiveis[0]?.id ?? 'arquivar');
+  const [motivoSaida, setMotivoSaida] = useState<'' | MotivoSaidaCodigo>('');
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState('');
   const definitiva = acao === 'apagar';
@@ -94,7 +96,12 @@ export function ModalRemover({ alvo, aoFechar, avisar }: { alvo: AlvoRemocao; ao
   const executar = async () => {
     setOcupado(true);
     setErro('');
-    const conf = { nome: alvo.nome, motivo: c.motivo, revisao: alvo.revisao };
+    const conf = {
+      nome: alvo.nome,
+      motivo: c.motivo,
+      revisao: alvo.revisao,
+      ...(acao === 'arquivar' && motivoSaida ? { exitReason: { motivo: motivoSaida, texto: c.motivo.slice(0, 280) } } : {}),
+    };
     try {
       if (acao === 'arquivar') await arquivar(alvo.startupId, conf);
       else if (acao === 'lixeira') await moverParaLixeira(alvo.startupId, conf);
@@ -140,6 +147,21 @@ export function ModalRemover({ alvo, aoFechar, avisar }: { alvo: AlvoRemocao; ao
                 );
               })}
             </div>
+            {acao === 'arquivar' && (
+              <>
+                <label style={rotulo} htmlFor="rm-exit-reason">
+                  Categoria de saída (opcional · estatística anonimizada)
+                </label>
+                <select id="rm-exit-reason" style={campo} value={motivoSaida} onChange={(ev) => setMotivoSaida(ev.target.value as '' | MotivoSaidaCodigo)}>
+                  <option value="">Não classificado</option>
+                  {(Object.entries(MOTIVOS_SAIDA) as Array<[MotivoSaidaCodigo, string]>).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
             {c.campos('rm')}
             <Erro texto={erro} />
           </>

@@ -193,6 +193,8 @@ try {
   assert.equal(report.funil.find(row => row.etapa === 5).conclusoes, 1);
   assert.equal(report.perguntas.length, 16);
   assert.equal(report.diagnosticos.items[0].id, person);
+  assert.equal(report.diagnosticos.items[0].empresaId, null, 'diagnóstico sem vínculo mantém empresaId nulo');
+  assert.equal(report.diagnosticos.items[0].empresaNome, null);
   const filtered = (await ctx.request("/filho/analitica?origem=outro", { cookie: admin.cookie, expected: 200 })).json;
   assert.equal(filtered.metricas.concluidos, 0);
   const detail = (await ctx.request("/filho/diagnosticos/" + instance + "/" + person, {
@@ -305,6 +307,8 @@ try {
     cookie: admin.cookie, expected: 200,
   })).json;
   assert.equal(converted.metricas.oportunidades, 1);
+  assert.equal(converted.diagnosticos.items[0].empresaId, company, 'lista deve incluir vínculo autorizado sem consulta individual');
+  assert.equal(converted.diagnosticos.items[0].empresaNome, listed.name);
   assert.equal(converted.metricas.sessoes, 1);
   const notConverted = (await ctx.request("/filho/analitica?oportunidade=TRIAGE", {
     cookie: admin.cookie, expected: 200,
@@ -346,6 +350,9 @@ try {
   const captureSession=await ctx.session(captureOnly);
   const candidateRows=await ctx.sql(captureOnly,captureSession.digest,async c=>(await c.query('SELECT captacao.child_conversion_candidates() items')).rows[0].items);
   assert.equal(candidateRows.find(r=>r.person_id===person).company_id,null,'capture-only projection must redact inaccessible company linkage');
+  const restrictedPage = (await ctx.request('/filho/analitica?oportunidade=CONVERTED', {cookie:captureSession.cookie,expected:200})).json.diagnosticos.items;
+  assert.equal(restrictedPage.find(row=>row.id===person).empresaId, null, 'listagem não revela vínculo sem workflow.read');
+  assert.equal(restrictedPage.find(row=>row.id===person).empresaNome, null);
   const restrictedEvidence = await ctx.sql(captureOnly, captureSession.digest, async c =>
     (await c.query("SELECT captacao.disec_child_evidence($1) AS items", [created.analysisId])).rows[0].items,
   );

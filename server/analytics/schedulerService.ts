@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
-import { contarPrazos, PRAZOS_VERSAO } from '../../shared/prazos.mjs';
+import { contarPrazos, PRAZOS_PADRAO, PRAZOS_VERSAO, validarPrazos } from '../../shared/prazos.mjs';
+import { conferirEvidencias, evidenciaPublicaAtiva } from '../evidencia-publica.mjs';
 import type { PgPoolLike } from './pgRealtimeBridge.ts';
 import type { AnalyticsStore } from './analyticsStore.ts';
 import type { ChildAlertsService } from './childAlertsService.ts';
@@ -114,6 +115,47 @@ const DEFAULT_JOBS: ScheduledJobRecord[] = [
     updated_at: new Date().toISOString(),
   },
 ];
+
+export async function runPublicEvidenceScan(pool?: PgPoolLike) {
+  if (!evidenciaPublicaAtiva()) {
+    return { ativa: false, candidates: 0, suggestions: 0, inserted: 0, failures: 0 };
+  }
+  if (!pool) {
+    return { ativa: true, candidates: 0, suggestions: 0, inserted: 0, failures: 0 };
+  }
+  const candRes = await pool.query('SELECT startup_id, document_value FROM adtis.scheduler_public_evidence_candidates()');
+  const byCnpj = new Map<string, string[]>();
+  for (const row of candRes.rows as Array<{ startup_id: string; document_value: string }>) {
+    const clean = String(row.document_value || '').replace(/\D/g, '');
+    if (/^\d{14}$/.test(clean)) {
+      const ids = byCnpj.get(clean) ?? [];
+      ids.push(row.startup_id);
+      byCnpj.set(clean, ids);
+    }
+  }
+  const resEv = await conferirEvidencias({ cnpjs: [...byCnpj.keys()] });
+  const byStartup = new Map<string, unknown[]>();
+  for (const sug of resEv.sugestoes) {
+    const ids = byCnpj.get(sug.cnpj) ?? [];
+    for (const sid of ids) {
+      const arr = byStartup.get(sid) ?? [];
+      arr.push(sug);
+      byStartup.set(sid, arr);
+    }
+  }
+  let inserted = 0;
+  for (const [sid, items] of byStartup.entries()) {
+    const synced = await pool.query('SELECT adtis.scheduler_sync_public_evidence($1, $2::jsonb) AS n', [sid, JSON.stringify(items)]);
+    inserted += Number(synced.rows[0]?.n || 0);
+  }
+  return {
+    ativa: true,
+    candidates: byCnpj.size,
+    suggestions: resEv.sugestoes.length,
+    inserted,
+    failures: resEv.falhas.length,
+  };
+}
 
 function isMissingSchema(err: any): boolean {
   return err?.code === '42P01' || err?.code === '3F000' || err?.code === '42883';
@@ -506,30 +548,46 @@ export class HourlySchedulerService {
     if (jobKey === 'hourly_sla_scan') {
       let openCount = 0;
       let overSlaCount = 0;
-      if (pool) {
-        try {
-          const r = await pool.query(`
-            SELECT count(*)::integer AS total_open,
-                   count(*) FILTER (WHERE updated_at < now() - interval '7 days')::integer AS over_sla
-              FROM adtis.analysis
-             WHERE state IN ('EM_TRIAGEM', 'EM_AUDITORIA', 'EM_REVISAO')
-          `);
-          openCount = Number(r.rows[0]?.total_open || 0);
-          overSlaCount = Number(r.rows[0]?.over_sla || 0);
-        } catch {}
-      }
+      let prazosConfig = PRAZOS_PADRAO;
       // Prazos por etapa (shared/prazos.mjs): entrada na etapa pelo registro do fluxo da Central.
       let prazos = { atrasada: 0, 'vence-hoje': 0, 'vence-em-breve': 0, 'no-prazo': 0 };
       if (pool) {
+        let usedSnapshot = false;
         try {
-          const r = await pool.query(`
-            SELECT f.stage, f.stage_log, f.created_at
-              FROM adtis.analysis_flow f
-              JOIN adtis.analysis a ON a.id = f.analysis_id
-             WHERE a.state IN ('EM_TRIAGEM', 'EM_AUDITORIA', 'EM_REVISAO')
-          `);
-          prazos = contarPrazos(r.rows, new Date());
+          const snapRes = await pool.query('SELECT adtis.scheduler_sla_snapshot() AS snap');
+          const snap = snapRes.rows[0]?.snap;
+          if (snap && typeof snap === 'object') {
+            usedSnapshot = true;
+            openCount = Number(snap.openCount || 0);
+            overSlaCount = Number(snap.overSlaCount || 0);
+            try {
+              if (snap.config) prazosConfig = validarPrazos(snap.config);
+            } catch {}
+            const rows = Array.isArray(snap.rows) ? snap.rows : [];
+            prazos = contarPrazos(rows, new Date(), prazosConfig);
+          }
         } catch {}
+        if (!usedSnapshot) {
+          try {
+            const r = await pool.query(`
+              SELECT count(*)::integer AS total_open,
+                     count(*) FILTER (WHERE updated_at < now() - interval '7 days')::integer AS over_sla
+                FROM adtis.analysis
+               WHERE state IN ('EM_TRIAGEM', 'EM_AUDITORIA', 'EM_REVISAO')
+            `);
+            openCount = Number(r.rows[0]?.total_open || 0);
+            overSlaCount = Number(r.rows[0]?.over_sla || 0);
+          } catch {}
+          try {
+            const r = await pool.query(`
+              SELECT f.stage, f.stage_log, f.created_at
+                FROM adtis.analysis_flow f
+                JOIN adtis.analysis a ON a.id = f.analysis_id
+               WHERE a.state IN ('EM_TRIAGEM', 'EM_AUDITORIA', 'EM_REVISAO')
+            `);
+            prazos = contarPrazos(r.rows, new Date(), prazosConfig);
+          } catch {}
+        }
       }
       const lateCount = prazos.atrasada;
       const dueSoonCount = prazos['vence-hoje'] + prazos['vence-em-breve'];
@@ -593,7 +651,14 @@ export class HourlySchedulerService {
       };
     }
 
-    // daily_health_digest
+    // daily_health_digest (+ varredura diária de evidências públicas quando EVIDENCIA_PUBLICA_ATIVA=true)
+    const publicEvidence = await runPublicEvidenceScan(pool).catch(() => ({
+      ativa: evidenciaPublicaAtiva(),
+      candidates: 0,
+      suggestions: 0,
+      inserted: 0,
+      failures: 1,
+    }));
     const [alertsList, approvalsList, templatesList] = await Promise.all([
       this.deps.childAlerts ? this.deps.childAlerts.listAlerts({}) : Promise.resolve([]),
       this.deps.approvals ? this.deps.approvals.list() : Promise.resolve([]),
@@ -608,17 +673,22 @@ export class HourlySchedulerService {
         child_alerts_total: alertsList.length,
         pending_approvals: pendingApprovals,
         active_email_templates: templatesList.filter((t) => t.active).length,
+        public_evidence: publicEvidence,
         generated_at: new Date().toISOString(),
       });
     }
 
     return {
-      summary: `Resumo diário: ${eventsCount} evento(s), ${alertsList.length} alerta(s), ${pendingApprovals} aprovação(ões) pendente(s), ${templatesList.length} template(s) de e-mail.`,
+      summary: `Resumo diário: ${eventsCount} evento(s), ${alertsList.length} alerta(s), ${pendingApprovals} aprovação(ões) pendente(s), ${templatesList.length} template(s) de e-mail; evidências públicas: ${publicEvidence.ativa ? `${publicEvidence.inserted} nova(s)` : 'desligadas'}.`,
       metrics: {
         events_in_window: eventsCount,
         child_alerts_total: alertsList.length,
         pending_approvals: pendingApprovals,
         email_templates: templatesList.length,
+        public_evidence_active: publicEvidence.ativa,
+        public_evidence_candidates: publicEvidence.candidates,
+        public_evidence_inserted: publicEvidence.inserted,
+        public_evidence_failures: publicEvidence.failures,
       },
     };
   }

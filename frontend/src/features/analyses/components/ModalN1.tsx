@@ -6,7 +6,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { calculatePreliminary, isMeta4, phaseCriteria, type MetodoDisec, type NotaCriterio, type PayloadDisec } from '../../../../../shared/disec-method.mjs';
-import { lerAnalise, lerDisec, type AvaliacaoDisec, type RespostaFormulario } from '../api';
+import { lerAnalise, lerDisec, lerEvidenciasPublicas, decidirEvidenciaPublica, type AvaliacaoDisec, type EvidenciaPublica, type RespostaFormulario } from '../api';
 import { sugestaoN1 } from '../../../../../shared/diagnostico-plano.mjs';
 import { SUGESTAO_FORMULARIO, bloqueioSugestoes, registroSugestao } from '../../../../../shared/disec-suggestion.mjs';
 import { sugestaoB5PorMunicipio, verticaisPorCnae } from '../../../../../shared/cnae-saude.mjs';
@@ -39,9 +39,16 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
   const [visitou, setVisitou] = useState(false);
   const corpo = useRef<HTMLDivElement>(null);
   const [sugestao, setSugestao] = useState<'aguardando' | 'aplicada' | 'nenhuma'>('aguardando');
+  const [evidenciasPub, setEvidenciasPub] = useState<EvidenciaPublica[]>([]);
+  const [salvandoEv, setSalvandoEv] = useState('');
 
   useEffect(() => {
     let vivo = true;
+    if (l.e.realId) {
+      lerEvidenciasPublicas(l.e.realId)
+        .then((items) => { if (vivo) setEvidenciasPub(items); })
+        .catch(() => undefined);
+    }
     // Respostas do formulário de origem (quando a empresa veio do Diagnóstico e a sessão pode ler a captação).
     lerAnalise(l.id)
       .then((a) => {
@@ -211,6 +218,77 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
                   {notas.some((n) => n.suggested?.rule === 'b5-municipio-ibge') && 'O B5 veio do município da sede no cadastro CNPJ. '}
                   Confira cada nota sugerida e confirme ou ajuste antes de concluir.
                 </p>
+              </div>
+            )}
+            {fase === 2 && evidenciasPub.length > 0 && (
+              <div className="dnote" data-evidencias-publicas style={{ margin: '0 0 12px' }}>
+                <span className="tg" style={cor('#0f766e')}>Evidências públicas (ANVISA / PNCP)</span>
+                <p style={{ margin: '6px 0 8px' }}>
+                  Sugestões coletadas por CNPJ não mudam a nota automaticamente. Confirme o que for válido para a empresa ou descarte o que não se aplicar.
+                </p>
+                <div style={{ display: 'grid', gap: 8 }}>
+                  {evidenciasPub.map((ev) => (
+                    <div
+                      key={ev.id}
+                      data-evidencia-id={ev.id}
+                      style={{
+                        display: 'flex',
+                        gap: 10,
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        padding: '8px 10px',
+                        borderRadius: 8,
+                        border: '1px solid #d6e3de',
+                        background: '#fff',
+                      }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: 13, fontWeight: 700, color: '#1f3d37' }}>
+                          {ev.source} · {ev.identifier} ·{' '}
+                          <span style={{ color: ev.state === 'CONFIRMADA' ? '#15803d' : ev.state === 'DESCARTADA' ? '#b42318' : '#0f766e' }}>
+                            {ev.state}
+                          </span>
+                        </div>
+                        <div style={{ fontSize: 13, color: '#475569' }}>
+                          {ev.summary} {ev.data_date ? `(${ev.data_date})` : ''}
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                        <button
+                          type="button"
+                          className="btn"
+                          data-evidencia-acao="CONFIRMADA"
+                          disabled={ocupado || salvandoEv === ev.id || ev.state === 'CONFIRMADA'}
+                          onClick={() => {
+                            setSalvandoEv(ev.id);
+                            void decidirEvidenciaPublica(ev.id, 'CONFIRMADA')
+                              .then((up) => setEvidenciasPub((xs) => xs.map((x) => (x.id === up.id ? up : x))))
+                              .catch((e: Error) => setErro(e.message))
+                              .finally(() => setSalvandoEv(''));
+                          }}
+                        >
+                          Confirmar
+                        </button>
+                        <button
+                          type="button"
+                          className="btn"
+                          data-evidencia-acao="DESCARTADA"
+                          disabled={ocupado || salvandoEv === ev.id || ev.state === 'DESCARTADA'}
+                          style={{ color: '#b42318', borderColor: '#f1c4bf' }}
+                          onClick={() => {
+                            setSalvandoEv(ev.id);
+                            void decidirEvidenciaPublica(ev.id, 'DESCARTADA')
+                              .then((up) => setEvidenciasPub((xs) => xs.map((x) => (x.id === up.id ? up : x))))
+                              .catch((e: Error) => setErro(e.message))
+                              .finally(() => setSalvandoEv(''));
+                          }}
+                        >
+                          Descartar
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
             {fase === 2 && (

@@ -48,7 +48,7 @@ const cadastros = [
   { id: '10000000-0000-4000-8000-000000000004', login: 'rui@org.example', full_name: 'Rui Complemento', source: 'SELF', state: 'COMPLEMENT_REQUIRED', revision: 4, requested_at: '2026-12-01T10:00:00Z', declaredProfile: { organization: 'Org Rui' }, complements: [{ id: 'c1', message: 'Envie o CNPJ da organização.', requestedAt: '2026-12-02T10:00:00Z' }] },
   { id: '10000000-0000-4000-8000-000000000003', login: 'lia@org.example', full_name: 'Lia Liberada', source: 'SELF', state: 'APPROVED', revision: 3, requested_at: '2026-11-20T10:00:00Z', reviewed_at: '2026-11-21T10:00:00Z' },
 ];
-const convertida = { instancia: 'principal', id: '20000000-0000-4000-8000-000000000001', organizacao: 'Gama Agro (formulário)', setor: 'Agro', etapa: 5, versao: '1.0', nivel: 'Inicial', atualizado_em: '2026-12-04T12:00:00Z' };
+const convertida = { empresaId: empresas[2].id, empresaNome: 'Gama Agro', instancia: 'principal', id: '20000000-0000-4000-8000-000000000001', organizacao: 'Gama Agro (formulário)', setor: 'Agro', etapa: 5, versao: '1.0', nivel: 'Inicial', atualizado_em: '2026-12-04T12:00:00Z' };
 
 test('Dash Geral: jornada única, liberação com senha, encaminhadas e todas as empresas', { timeout: 90000 }, async (t) => {
   const bundle = await build({
@@ -76,6 +76,7 @@ test('Dash Geral: jornada única, liberação com senha, encaminhadas e todas as
   const calls = [];
   await page.route('**/api/**', async (route) => {
     const req = route.request(), url = new URL(req.url()), path = url.pathname;
+    if (path === '/api/events/stream') { await route.fulfill({ status: 204 }); return; }
     calls.push({ path, query: Object.fromEntries(url.searchParams), method: req.method(), body: req.postDataJSON(), headers: req.headers() });
     let body = { items: [] };
     if (path === '/api/session') body = session;
@@ -121,7 +122,7 @@ test('Dash Geral: jornada única, liberação com senha, encaminhadas e todas as
   // KPIs da aba (dados reais da lista).
   const kpiE = async (rotulo) => (await page.locator('.ev4 .kpi', { hasText: rotulo }).locator('b').textContent()).trim();
   assert.equal(await kpiE('Todas as empresas'), '5');
-  assert.equal(await kpiE('Aguardando decisão'), '2');
+  assert.equal(await kpiE('Aguardando liberação'), '2');
   assert.equal(await kpiE('Na DISEC'), '1');
   // Ordem interna: nome, etapa (stepper de 7 círculos), protocolo | dados, N1 | DISEC, pendências, resultado, rodapé.
   const ordem = await card('Delta Inovação').locator('.cb').evaluate((c) => [...c.children].map((x) => x.className.split(' ')[0]));
@@ -182,7 +183,7 @@ test('Dash Geral: jornada única, liberação com senha, encaminhadas e todas as
   await card('Delta Inovação').getByRole('button', { name: /^Liberar para a triagem/ }).click();
   let modal = page.getByRole('dialog', { name: 'Liberar para a triagem' });
   await modal.waitFor();
-  assert.match(await modal.locator('.flow').textContent(), /Cadastrada.*→.*Em triagem/);
+  assert.match(await modal.locator('.flow').textContent(), /Aguardando liberação.*→.*Em triagem/);
   assert.equal(await modal.getByRole('tab', { name: 'Devolver' }).isDisabled(), true, 'devolução pendente de backend');
   const confirmar = modal.getByRole('button', { name: 'Confirmar liberação' });
   assert.equal(await confirmar.isDisabled(), true);
@@ -200,31 +201,21 @@ test('Dash Geral: jornada única, liberação com senha, encaminhadas e todas as
   assert.equal(await confirmar.isDisabled(), true, 'descrição pendente bloqueia');
   await modal.getByRole('radiogroup', { name: 'Filtro Decisor' }).getByRole('radio', { name: 'Passa', exact: true }).click();
   await confirmar.click();
-  modal = page.getByRole('dialog', { name: 'Protocolo emitido' });
-  await modal.locator('.dx-comp-num', { hasText: 'ADTIS-TRI-2026-000003' }).waitFor();
-  assert.match(await modal.textContent(), /Operadora Sintética.*Origem.*Sistema interno.*CNPJ ativo e cadastro conferido/);
+  await page.waitForURL(origin + '/#central-analise?empresa=' + delta.id);
   const post = calls.find((c) => c.path.endsWith('/stage-entries') && c.method === 'POST');
   assert.deepEqual(post.body.stage, 'TRIAGEM');
   assert.deepEqual(post.body.reason, 'CNPJ ativo e cadastro conferido pela equipe.');
   assert.deepEqual(Object.values(post.body.filters).map((f) => f.status), ['pass', 'pass', 'pass', 'pass']);
   assert.match(post.headers['idempotency-key'], /^[0-9a-f-]{36}$/);
-  await page.screenshot({ path: artifactPath('empresas-v4-protocolo.png') });
-  await modal.getByRole('button', { name: 'Concluir' }).click();
-  await page.locator('.toast', { hasText: 'protocolo ADTIS-TRI-2026-000003 registrado' }).waitFor();
+  await page.goto(origin + '/web-analytics/index.html?module=empresas');
   await card('Delta Inovação').locator('.stg', { hasText: 'Em triagem' }).waitFor();
   assert.match(await card('Delta Inovação').locator('.prot').textContent(), /ADTIS-TRI-2026-000003/);
 
-  // Em triagem → "Preencher dados": as conferências reais da N1 (servidor), resolvidas na Central.
+  // Em triagem → "Preencher dados" abre diretamente a empresa na Central.
   await card('Delta Inovação').getByRole('button', { name: /^Preencher dados/ }).click();
-  modal = page.getByRole('dialog', { name: 'Preencher dados da triagem' });
-  await modal.locator('.rq li').first().waitFor();
-  assert.equal(await modal.locator('.rq li').count(), triagem.delta.checks.length);
-  assert.match(await modal.textContent(), new RegExp(`${triagem.delta.passed} de ${triagem.delta.checks.length} conferências`));
-  assert.equal(await modal.getByRole('link', { name: /Conferir na Central/ }).getAttribute('href'), '/#central-analise?empresa=' + delta.id);
-  assert.equal(await modal.getByRole('button', { name: 'Devolver para Cadastrada' }).isDisabled(), true);
-  await page.screenshot({ path: artifactPath('empresas-v4-triagem.png') });
-  await page.keyboard.press('Escape');
-  await modal.waitFor({ state: 'detached' });
+  await page.waitForURL(origin + '/#central-analise?empresa=' + delta.id);
+  await page.goto(origin + '/web-analytics/index.html?module=empresas');
+  await card('Alfa Soluções').waitFor();
 
   // Avaliação DISEC → "Liberar avaliação": a avaliação é concluída na Central (o modal leva até lá).
   await card('Alfa Soluções').getByRole('button', { name: /^Liberar avaliação/ }).click();
@@ -325,7 +316,7 @@ test('Dash Geral: jornada única, liberação com senha, encaminhadas e todas as
   const tempo = page.locator('.card', { hasText: 'Quanto tempo leva cada etapa' });
   assert.equal(await tempo.locator('svg polyline').count(), 2);
   assert.deepEqual(await page.locator('.dx-dist li').evaluateAll((li) => li.map((x) => [x.querySelector('b').textContent, x.querySelector('strong').textContent])).then((v) => Object.fromEntries(v)),
-    { Cadastrada: '1', 'Em triagem': '1', 'Avaliação DISEC': '1', 'Aguardando confirmação': '0', 'Aguardando publicação': '0', Publicada: '1', Acompanhamento: '1', Reprovada: '0' });
+    { 'Aguardando liberação': '1', 'Em triagem': '1', 'Avaliação DISEC': '1', 'Aguardando confirmação': '0', 'Aguardando publicação': '0', Publicada: '1', Acompanhamento: '1', Reprovada: '0' });
   await page.screenshot({ path: artifactPath('dash-geral-visao.png'), fullPage: true });
 
   // Liberações: decisão exige justificativa, senha e confirmação; a senha é reconfirmada antes do envio.

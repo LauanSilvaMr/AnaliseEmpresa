@@ -12,6 +12,16 @@ export function routeContract(route, body = {}) {
   if (/^\/api\/analytics\/child-questions(?:\/[^/]+)?$/.test(path)) return {action:method==='GET'?'questionnaire.read':'questionnaire.manage'};
   if(path==='/api/analytics/child-questions/versions'&&method==='GET')return {action:'questionnaire.read',global:true};
   if(path==='/api/analytics/child-questions/reset'&&method==='POST')return {action:'questionnaire.manage',global:true};
+  if (path === "/api/analytics/exit-reasons" && method === "GET") return { action: "reports.read", any: true };
+  if (path === "/api/analytics/meta4-targets" && method === "GET") return { action: "reports.read", any: true };
+  if (path === "/api/analytics/meta4-targets" && (method === "PUT" || method === "POST")) return { action: "superadmin.manage", global: true };
+  if (path === "/api/analysis-flow/sla-config" && method === "GET") return { action: "evaluation.read", any: true };
+  if (path === "/api/analysis-flow/sla-config" && (method === "PUT" || method === "POST")) return { action: "superadmin.manage", global: true };
+  if ((m = path.match(/^\/api\/startups\/([a-f0-9-]{36})\/public-evidences$/)) && method === "GET") return { action: "evaluation.read", startupId: m[1] };
+  if ((m = path.match(/^\/api\/public-evidences\/([a-f0-9-]{36})\/decide$/)) && method === "POST") return { action: "evaluation.triage", any: true };
+  if ((m = path.match(/^\/api\/analyses\/([a-f0-9-]{36})\/devolutiva$/)) && method === "GET") return { action: "evaluation.read", analysisId: m[1] };
+  if ((m = path.match(/^\/api\/analyses\/([a-f0-9-]{36})\/devolutiva$/)) && method === "POST") return { action: "evaluation.disec.edit", alternatives: ["evaluation.approve", "superadmin.manage"], analysisId: m[1] };
+  if ((m = path.match(/^\/api\/analyses\/([a-f0-9-]{36})\/devolutiva\/approve$/)) && method === "POST") return { action: "evaluation.approve", alternatives: ["superadmin.manage"], analysisId: m[1] };
   // Global dashboard access never grants account administration or infrastructure operations.
   if ((method==='GET' && /^\/api\/analytics\/(?:overview|stream|ws|realtime-status|metrics-definitions|views|config|incidents|alerts|reports(?:\/[^/]+\/download)?)$/.test(path)) ||
       (['POST','PUT','PATCH','DELETE'].includes(method) && /^\/api\/analytics\/(?:views|config|incidents\/[^/]+(?:\/status)?|alerts\/[^/]+(?:\/mute)?|reports(?:\/schedule(?:\/[^/]+)?)?)$/.test(path))) {

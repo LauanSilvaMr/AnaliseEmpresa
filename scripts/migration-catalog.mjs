@@ -101,5 +101,8 @@ export const migrationNames = [
   "100_superadmin_mfa_only",
   "101_superadmin_broadcast",
   "102_child_form_2026_11_2",
+  "103_grant_team_analista_role",
+  "104_child_company_projection",
+  "105_melhorias_operacionais",
 ];
 export const latestMigration = migrationNames.length;

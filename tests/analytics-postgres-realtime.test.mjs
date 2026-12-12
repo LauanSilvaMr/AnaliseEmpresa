@@ -234,3 +234,34 @@ test("Live PostgreSQL 16: persistência durável, NOTIFY cross-instance para SSE
     await pool.end();
   }
 });
+
+test("AnalyticsStore limita seenEventIds (<= 20000) e sessions (<= 2000) sem vazar memória", async () => {
+  const analytics = createAnalyticsHandler();
+  try {
+    for (let i = 0; i < 20_500; i += 1) {
+      analytics.store.ingestEvent({
+        event_id: `evt-cap-${i}`,
+        event_name: "page_view",
+        system: "adtis_principal",
+        session_id: `sess-cap-${i % 2_300}`,
+        page_id: "/home",
+        origin: "real_telemetry",
+      });
+    }
+    assert.ok(analytics.store.seenEventIds.size <= 20_000, `seenEventIds=${analytics.store.seenEventIds.size}`);
+    assert.ok(analytics.store.sessions.size <= 2_000, `sessions=${analytics.store.sessions.size}`);
+
+    // Deduplicação recente continua ativa
+    const dup = analytics.store.ingestEvent({
+      event_id: "evt-cap-20499",
+      event_name: "page_view",
+      system: "adtis_principal",
+      session_id: "sess-cap-check",
+      page_id: "/home",
+      origin: "real_telemetry",
+    });
+    assert.equal(dup.deduplicated, true);
+  } finally {
+    await analytics.close();
+  }
+});

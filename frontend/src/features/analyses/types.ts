@@ -178,8 +178,8 @@ export interface Usuario {
   papel: 'sa' | 'analista' | 'leitor';
 }
 
-export type Ordem = 'atencao' | 'tempo' | 'etapa' | 'nome';
-export type Atalho = 'atencao' | 'semAnalista';
+export type Ordem = 'atencao' | 'prazo' | 'tempo' | 'etapa' | 'nome';
+export type Atalho = 'atencao' | 'semAnalista' | 'minhaFila';
 
 export interface Filtros {
   /** 0 = todas. */

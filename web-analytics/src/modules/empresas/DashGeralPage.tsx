@@ -96,17 +96,7 @@ export default function DashGeralPage({ session, reportCompanyId }: { session: a
         podeCaptacao ? ler(`/api/filho/analitica?${qRoll}`, (d) => (d?.oportunidades && typeof d.oportunidades === 'object' ? d.oportunidades : {}) as Record<string, number>) : Promise.resolve(vazio<Record<string, number>>()),
         podeCaptacao ? ler(`/api/filho/analitica?${qConv}`, (d) => (Array.isArray(d?.diagnosticos?.items) ? d.diagnosticos.items : []) as Encaminhada[]) : Promise.resolve(vazio<Encaminhada[]>()),
       ]);
-      // Vincula cada encaminhamento à empresa criada (no máximo 30 consultas, só para os convertidos).
-      if (conv.dados?.length) {
-        conv.dados = await Promise.all(conv.dados.map(async (it, i) => {
-          if (i >= 30) return it;
-          try {
-            const r = await api(`/api/filho/oportunidades/${encodeURIComponent(it.instancia)}/${encodeURIComponent(it.id)}`);
-            const d = await lerJson(r);
-            return r.ok ? { ...it, empresaId: d?.companyId ?? null, empresaNome: d?.companyName ?? null } : it;
-          } catch (e: any) { if (e?.name === 'AbortError') throw e; return it; }
-        }));
-      }
+      // The paginated API includes the authorized company link (migration 104).
       setEmpresas(emp); setCadastros(cad); setOportunidades(roll); setEncaminhadas(conv);
       setAtualizadoEm(new Date());
     } catch (e: any) {

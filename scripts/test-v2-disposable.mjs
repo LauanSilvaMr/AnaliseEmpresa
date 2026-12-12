@@ -160,6 +160,8 @@ try {
     ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-inline-registration.mjs", id]]
     : process.argv.includes("--identity-only")
     ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-institutional-identity.mjs", id]]
+    : process.argv.includes("--melhorias-105-only")
+    ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-melhorias-105-browser.mjs", id]]
     : process.argv.includes("--n1-sugestao-only")
     ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-n1-sugestao-browser.mjs", id]]
     : process.argv.includes("--ranking-etapas-only")

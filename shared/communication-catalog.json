@@ -338,5 +338,15 @@
     "secret": false,
     "version": 1,
     "path": "/"
+  },
+  {
+    "kind": "DEVOLUTIVA_RESULTADO",
+    "category": "DISEC",
+    "title": "Devolutiva de resultado DISEC",
+    "description": "O relatório de devolutiva da avaliação DISEC foi aprovado e está disponível na plataforma.",
+    "critical": false,
+    "secret": false,
+    "version": 1,
+    "path": "/pages/portal-empresa.html"
   }
 ]

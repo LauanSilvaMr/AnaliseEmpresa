@@ -274,10 +274,19 @@ export function createAnalyticsHandler(
     if (broadcastTimeout || sseClients.size === 0) return;
     broadcastTimeout = setTimeout(() => {
       broadcastTimeout = null;
+      // Reuse only within this broadcast: later rounds and HTTP requests stay fresh.
+      // All consumers have already passed the Analytics authorization boundary;
+      // snapshots depend on the normalized filters, never on the individual actor.
+      const snapshots = new Map<string, ReturnType<typeof buildSnapshotWithTransport>>();
       for (const [cid, client] of sseClients.entries()) {
         if (client.lastCursor === store.cursorCounter) continue;
         try {
-          const snap = buildSnapshotWithTransport(client.filters);
+          const key = JSON.stringify(client.filters);
+          let snap = snapshots.get(key);
+          if (!snap) {
+            snap = buildSnapshotWithTransport(client.filters);
+            snapshots.set(key, snap);
+          }
           client.lastCursor = snap.cursor;
           client.res.write(`id: ${snap.cursor}\n`);
           client.res.write(`event: snapshot\n`);

@@ -1,7 +1,8 @@
 /** Fila de análises: abas por etapa, filtros, tabela paginada e legenda. A linha só tem a ação da etapa. */
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
+import { PRAZOS_PADRAO, ordenarFila, resumoFila, type ConfigPrazos } from '../../../../../shared/prazos.mjs';
 import { ETAPAS, PRAZO_DIAS } from '../config';
-import { COR, acaoDaLinha, diaCurto, duracao, etapa, filtrar, iniciais, isoDia, liberaEm, n2Liberada, paginar, pad, pct, situacao } from '../lib';
+import { COR, acaoDaLinha, diaCurto, duracao, entradaFluxo, etapa, filtrar, iniciais, isoDia, liberaEm, n2Liberada, paginar, pad, pct, prazoDaLinha, situacao } from '../lib';
 import { abrirModal, acionarLinha } from '../store';
 import type { Analista, Atalho, Filtros, LinhaFila } from '../types';
 import { AnBtn } from './Comum';
@@ -17,6 +18,11 @@ interface Props {
   somenteLeitura?: boolean;
   /** Abre a janela de remover (só para quem tem permissão de retenção). */
   aoRemover?: (l: LinhaFila) => void;
+  usuarioId?: string;
+  configPrazos?: ConfigPrazos;
+  evidenciasPendentes?: Readonly<Record<string, number>>;
+  podeEditarPrazos?: boolean;
+  aoSalvarPrazos?: (cfg: ConfigPrazos) => Promise<void>;
 }
 
 function Progresso({ l }: { l: LinhaFila }): ReactElement {
@@ -64,9 +70,10 @@ function Falta({ l, agora }: { l: LinhaFila; agora: Date }): ReactElement {
   );
 }
 
-function Tempo({ l }: { l: LinhaFila }): ReactElement {
+function Tempo({ l, agora, prazos }: { l: LinhaFila; agora: Date; prazos: ConfigPrazos }): ReactElement {
   const nome = etapa(l.etapa).nome;
-  if (l.horas === null)
+  const prazo = prazoDaLinha(l, agora, prazos);
+  if (l.horas === null && !prazo)
     return (
       <div className="tm">
         <b>{nome}</b>
@@ -76,28 +83,72 @@ function Tempo({ l }: { l: LinhaFila }): ReactElement {
   return (
     <div className="tm">
       <b>
-        {nome} há {duracao(l.horas)}
+        {nome} {l.horas !== null ? `há ${duracao(l.horas)}` : ''}
       </b>
       {l.etapa === 8 ? (
         <small>Resultado publicado</small>
+      ) : prazo?.status === 'atrasada' ? (
+        <small className="al">Atrasada · venceu {diaCurto(prazo.vence)} ({prazo.prazoDias} d úteis)</small>
+      ) : prazo?.status === 'vence-hoje' ? (
+        <small className="al">Vence hoje · limite {prazo.prazoDias} d úteis</small>
+      ) : prazo?.status === 'vence-em-breve' ? (
+        <small>Vence em {prazo.diasRestantes} d útil(eis) · {diaCurto(prazo.vence)}</small>
+      ) : prazo ? (
+        <small>No prazo · {prazo.diasRestantes} d úteis ({diaCurto(prazo.vence)})</small>
       ) : l.atencao ? (
         <small className="al">Atrasada · acima do prazo</small>
       ) : (
-        <small>Prazo: faltam {Math.max(0, Math.floor(PRAZO_DIAS - l.horas / 24))} d</small>
+        <small>Prazo: faltam {Math.max(0, Math.floor(PRAZO_DIAS - (l.horas ?? 0) / 24))} d</small>
       )}
     </div>
   );
 }
 
-export function Fila({ todas, filtros, mudar, pessoas, carregado, agora, ocupado, somenteLeitura = false, aoRemover }: Props): ReactElement {
+export function Fila({
+  todas,
+  filtros,
+  mudar,
+  pessoas,
+  carregado,
+  agora,
+  ocupado,
+  somenteLeitura = false,
+  aoRemover,
+  usuarioId = '',
+  configPrazos = PRAZOS_PADRAO,
+  evidenciasPendentes = {},
+  podeEditarPrazos = false,
+  aoSalvarPrazos,
+}: Props): ReactElement {
+  const prazosAtivos = configPrazos ?? PRAZOS_PADRAO;
+  const [editandoPrazos, setEditandoPrazos] = useState(false);
+  const [rascunhoDias, setRascunhoDias] = useState(prazosAtivos.dias);
+  const [salvandoPrazos, setSalvandoPrazos] = useState(false);
+  const [erroPrazos, setErroPrazos] = useState('');
   const total = todas.length;
-  const lista = filtrar(todas, filtros);
+  const minhas = usuarioId && usuarioId !== 'pendente' ? todas.filter((l) => l.fluxo.analysts.includes(usuarioId)) : [];
+  const minhaOrdenada = ordenarFila(
+    minhas.map((l) => ({
+      id: l.id,
+      etapa: l.etapa,
+      entrada: entradaFluxo(l),
+      trilhaProvavel: l.fluxo.data.n2?.rota ?? null,
+      prioridade: null,
+      evidenciasAConferir: l.e.realId ? (evidenciasPendentes[l.e.realId] ?? 0) : 0,
+    })),
+    agora,
+    prazosAtivos,
+  );
+  const resumoMinha = resumoFila(minhaOrdenada);
+  const lista = filtrar(todas, filtros, { usuarioId, prazos: prazosAtivos, hoje: agora });
   const pagina = paginar(lista, filtros.porPagina, filtros.pagina);
   const setores = [...new Set(todas.map((l) => l.e.s))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   const conta = (id: number) => todas.filter((l) => l.etapa === id).length;
   const atalho = (k: Atalho, rotulo: string, cor: string, n: number) => (
     <button
       type="button"
+      data-atalho={k}
+      data-minha-fila={k === 'minhaFila' ? '' : undefined}
       className={`ch ${filtros.atalhos.includes(k) ? 'on' : ''}`}
       style={{ ['--c' as string]: cor }}
       aria-pressed={filtros.atalhos.includes(k)}
@@ -172,12 +223,74 @@ export function Fila({ todas, filtros, mudar, pessoas, carregado, agora, ocupado
           value={filtros.busca}
           onChange={(ev) => mudar({ busca: ev.target.value, pagina: 1 })}
         />
+        {atalho('minhaFila', 'Minha fila', COR.primaria, minhas.length)}
         {atalho('atencao', 'Precisam de atenção', COR.atencao, todas.filter((l) => l.atencao).length)}
         {atalho('semAnalista', 'Sem analista', COR.neutra, todas.filter((l) => l.semAnalista).length)}
+        {podeEditarPrazos && aoSalvarPrazos && (
+          <button
+            type="button"
+            className={`ch ${editandoPrazos ? 'on' : ''}`}
+            data-config-prazos
+            onClick={() => {
+              setRascunhoDias({ ...prazosAtivos.dias });
+              setErroPrazos('');
+              setEditandoPrazos((v) => !v);
+            }}
+          >
+            Prazos (dias úteis)
+          </button>
+        )}
         <button type="button" className="ch clr" onClick={() => mudar({ busca: '', atalhos: [], setor: '', responsavel: '', etapa: 0, pagina: 1 })}>
           ✕ Limpar filtros
         </button>
       </div>
+      {filtros.atalhos.includes('minhaFila') && (
+        <div className="dnote" data-minha-fila-resumo style={{ margin: '0 0 10px' }}>
+          <span className="tg" style={{ ['--c' as string]: COR.primaria }}>Minha fila · resumo do dia</span>
+          <p>
+            Vence hoje: <b>{resumoMinha.venceHoje.length}</b> · Atrasadas: <b>{resumoMinha.atrasadas.length}</b> · Vencem em até 2 dias úteis:{' '}
+            <b>{resumoMinha.venceEmBreve.length}</b> · Com evidências públicas a conferir: <b>{resumoMinha.evidenciasAConferir.length}</b>
+          </p>
+        </div>
+      )}
+      {editandoPrazos && podeEditarPrazos && aoSalvarPrazos && (
+        <div className="dnote" data-prazos-editor style={{ margin: '0 0 12px' }}>
+          <span className="tg" style={{ ['--c' as string]: COR.escura }}>Prazos por etapa (Superadmin)</span>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end', marginTop: 8 }}>
+            {(['DADOS', 'N1', 'N2', 'PUBLICACAO'] as const).map((g) => (
+              <label key={g} style={{ display: 'grid', gap: 4, fontSize: 13 }}>
+                <span>{g}</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={120}
+                  data-prazo-grupo={g}
+                  value={rascunhoDias[g]}
+                  onChange={(ev) => setRascunhoDias((d) => ({ ...d, [g]: Math.max(1, Math.min(120, Number(ev.target.value) || 1)) }))}
+                  style={{ width: 76, padding: '6px 8px', borderRadius: 8, border: '1px solid #d6e3de' }}
+                />
+              </label>
+            ))}
+            <button
+              type="button"
+              className="btn dk"
+              data-salvar-prazos
+              disabled={salvandoPrazos}
+              onClick={() => {
+                setSalvandoPrazos(true);
+                setErroPrazos('');
+                void aoSalvarPrazos({ versao: (prazosAtivos.versao || 1) + 1, dias: rascunhoDias })
+                  .then(() => setEditandoPrazos(false))
+                  .catch((e: Error) => setErroPrazos(e.message))
+                  .finally(() => setSalvandoPrazos(false));
+              }}
+            >
+              {salvandoPrazos ? 'Salvando…' : 'Salvar prazos'}
+            </button>
+          </div>
+          {erroPrazos && <p style={{ color: COR.atencao, marginTop: 6 }}>{erroPrazos}</p>}
+        </div>
+      )}
       <div className="fl" style={{ marginTop: 0 }}>
         <select aria-label="Setor" value={filtros.setor} onChange={(ev) => mudar({ setor: ev.target.value, pagina: 1 })}>
           <option value="">Todos os setores</option>
@@ -198,6 +311,7 @@ export function Fila({ todas, filtros, mudar, pessoas, carregado, agora, ocupado
         </select>
         <select aria-label="Ordenação" value={filtros.ordem} onChange={(ev) => mudar({ ordem: ev.target.value as Filtros['ordem'] })}>
           <option value="atencao">Prioridade (atenção primeiro)</option>
+          <option value="prazo">Prazo (vencimento e trilha)</option>
           <option value="tempo">Maior tempo na etapa</option>
           <option value="etapa">Etapa do fluxo</option>
           <option value="nome">Nome (A–Z)</option>
@@ -249,7 +363,7 @@ export function Fila({ todas, filtros, mudar, pessoas, carregado, agora, ocupado
                 <div className="rs" role="cell">
                   {l.e.analysisId ? <AnBtn l={l} /> : <span className="rsn-vazio">Sem análise registrada</span>}
                 </div>
-                <div role="cell">{l.etapa === 3 && l.fluxo.data.reuniao ? <Falta l={l} agora={agora} /> : <Tempo l={l} />}</div>
+                <div role="cell">{l.etapa === 3 && l.fluxo.data.reuniao ? <Falta l={l} agora={agora} /> : <Tempo l={l} agora={agora} prazos={prazosAtivos} />}</div>
                 <div className="ac" role="cell">
                   {somenteLeitura ? (
                     l.fluxo.data.n2 ? (

@@ -18,6 +18,8 @@ import type {
 } from '../../shared/analyticsTypes.ts';
 
 const SENSITIVE_KEY_PATTERN = /(password|senha|token|secret|cpf|cnpj|authorization|cookie|credit_card|api_key|raw_body|typed_value)/i;
+const MAX_SEEN_EVENT_IDS = 20_000;
+const MAX_SESSIONS = 2_000;
 
 const ALLOWED_PROPERTY_KEYS = new Set([
   'feature',
@@ -332,7 +334,7 @@ export class AnalyticsStore {
       properties: this.sanitizeProperties(input.properties as Record<string, unknown> | undefined),
     };
 
-    this.seenEventIds.add(eventId);
+    this.rememberEventId(eventId);
     this.events.unshift(event);
     if (this.events.length > 4000) {
       this.events.length = 4000;
@@ -413,6 +415,7 @@ export class AnalyticsStore {
         ],
       };
       this.sessions.set(event.session_id, session);
+      this.pruneSessionsIfNeeded();
       return;
     }
 
@@ -628,11 +631,35 @@ export class AnalyticsStore {
     }
   }
 
+  private rememberEventId(eventId: string): void {
+    this.seenEventIds.add(eventId);
+    while (this.seenEventIds.size > MAX_SEEN_EVENT_IDS) {
+      const oldest = this.seenEventIds.values().next().value;
+      if (oldest === undefined) break;
+      this.seenEventIds.delete(oldest);
+    }
+  }
+
+  private pruneSessionsIfNeeded(): void {
+    if (this.sessions.size <= MAX_SESSIONS) return;
+    const candidates = Array.from(this.sessions.entries()).sort(([, a], [, b]) => {
+      const endedA = a.status === 'encerrada' ? 0 : 1;
+      const endedB = b.status === 'encerrada' ? 0 : 1;
+      if (endedA !== endedB) return endedA - endedB;
+      return (Date.parse(a.last_activity_at) || 0) - (Date.parse(b.last_activity_at) || 0);
+    });
+    const targetSize = Math.floor(MAX_SESSIONS * 0.9);
+    const excess = this.sessions.size - targetSize;
+    for (let i = 0; i < excess && i < candidates.length; i += 1) {
+      this.sessions.delete(candidates[i][0]);
+    }
+  }
+
   public hydrateEvent(event: AnalyticsEventEnvelope, options: { notify?: boolean } = {}): boolean {
     if (!event?.event_id || this.seenEventIds.has(event.event_id)) {
       return false;
     }
-    this.seenEventIds.add(event.event_id);
+    this.rememberEventId(event.event_id);
     this.events.unshift(event);
     if (this.events.length > 4000) {
       this.events.length = 4000;

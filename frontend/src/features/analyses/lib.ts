@@ -18,6 +18,7 @@ import {
   totalParticipantes,
 } from '../../../../shared/analysis-flow.mjs';
 import { classify, pillarNotes, type CriterioDisec, type MetodoDisec, type NotaCriterio, type Pilar } from '../../../../shared/disec-method.mjs';
+import { PRAZOS_PADRAO, entradaNaEtapa, ordenarFila, statusPrazo, type ConfigPrazos, type Prazo } from '../../../../shared/prazos.mjs';
 import { BLOCOS_REVISAO_NOMES, BLOCOS_VALIDACAO_NOMES, CORTE, ETAPAS, PASSOS_N2, PRAZO_DIAS } from './config';
 import type { AcaoLinha, Analista, Empresa, EtapaFluxo, EtapaId, Filtros, LinhaFila, N2Registro, OrigemId, RegistroFluxo } from './types';
 
@@ -206,7 +207,22 @@ export const FILTROS_PADRAO: Filtros = { etapa: 0, busca: '', atalhos: [], setor
 
 const normalizar = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('pt-BR');
 
-export function filtrar(todas: LinhaFila[], f: Filtros): LinhaFila[] {
+export function entradaFluxo(l: LinhaFila): string | null {
+  const log = l.fluxo.stageLog as Record<string, string> | undefined;
+  const raw = entradaNaEtapa(l.etapa, log, l.e.desde ?? l.fluxo.updatedAt ?? null);
+  return typeof raw === 'string' ? raw : null;
+}
+
+export function prazoDaLinha(l: LinhaFila, agora: Date, prazos: ConfigPrazos = PRAZOS_PADRAO): Prazo | null {
+  const entrada = entradaFluxo(l);
+  return entrada ? statusPrazo({ etapa: l.etapa, entrada }, agora, prazos) : null;
+}
+
+export function filtrar(
+  todas: LinhaFila[],
+  f: Filtros,
+  opcoes: { usuarioId?: string; prazos?: ConfigPrazos; hoje?: Date } = {},
+): LinhaFila[] {
   const busca = normalizar(f.busca.trim());
   const r = todas.filter(
     (l) =>
@@ -215,11 +231,27 @@ export function filtrar(todas: LinhaFila[], f: Filtros): LinhaFila[] {
       (!f.setor || l.e.s === f.setor) &&
       (!f.responsavel || (f.responsavel === '__sem' ? l.fluxo.analysts.length === 0 : l.fluxo.analysts.includes(f.responsavel))) &&
       (!f.atalhos.includes('atencao') || l.atencao) &&
-      (!f.atalhos.includes('semAnalista') || l.semAnalista),
+      (!f.atalhos.includes('semAnalista') || l.semAnalista) &&
+      (!f.atalhos.includes('minhaFila') || (!!opcoes.usuarioId && opcoes.usuarioId !== 'pendente' && l.fluxo.analysts.includes(opcoes.usuarioId))),
   );
+  if (f.ordem === 'prazo' || f.atalhos.includes('minhaFila')) {
+    const porId = new Map(r.map((l) => [l.id, l]));
+    const ordenados = ordenarFila(
+      r.map((l) => ({
+        id: l.id,
+        etapa: l.etapa,
+        entrada: entradaFluxo(l),
+        trilhaProvavel: l.fluxo.data.n2?.rota ?? null,
+        prioridade: null,
+      })),
+      opcoes.hoje ?? new Date(),
+      opcoes.prazos ?? PRAZOS_PADRAO,
+    );
+    return ordenados.map((x) => porId.get(x.id)!).filter(Boolean);
+  }
   const horas = (l: LinhaFila) => l.horas ?? -1;
   const nome = (a: LinhaFila, b: LinhaFila) => a.e.n.localeCompare(b.e.n, 'pt-BR');
-  const ordens: Record<Filtros['ordem'], (a: LinhaFila, b: LinhaFila) => number> = {
+  const ordens: Record<Exclude<Filtros['ordem'], 'prazo'>, (a: LinhaFila, b: LinhaFila) => number> = {
     atencao: (a, b) => Number(b.atencao) - Number(a.atencao) || horas(b) - horas(a) || nome(a, b),
     tempo: (a, b) => horas(b) - horas(a) || nome(a, b),
     etapa: (a, b) => a.etapa - b.etapa || nome(a, b),

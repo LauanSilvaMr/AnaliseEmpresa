@@ -5,6 +5,8 @@ import { gzipSync } from "node:zlib";
 // server/analytics/analyticsStore.ts
 import crypto from "node:crypto";
 var SENSITIVE_KEY_PATTERN = /(password|senha|token|secret|cpf|cnpj|authorization|cookie|credit_card|api_key|raw_body|typed_value)/i;
+var MAX_SEEN_EVENT_IDS = 2e4;
+var MAX_SESSIONS = 2e3;
 var ALLOWED_PROPERTY_KEYS = /* @__PURE__ */ new Set([
   "feature",
   "button_id",
@@ -270,7 +272,7 @@ var AnalyticsStore = class {
       origin,
       properties: this.sanitizeProperties(input.properties)
     };
-    this.seenEventIds.add(eventId);
+    this.rememberEventId(eventId);
     this.events.unshift(event);
     if (this.events.length > 4e3) {
       this.events.length = 4e3;
@@ -333,6 +335,7 @@ var AnalyticsStore = class {
         ]
       };
       this.sessions.set(event.session_id, session);
+      this.pruneSessionsIfNeeded();
       return;
     }
     if (event.page_id !== existing.current_page) {
@@ -507,11 +510,33 @@ var AnalyticsStore = class {
       }
     }
   }
+  rememberEventId(eventId) {
+    this.seenEventIds.add(eventId);
+    while (this.seenEventIds.size > MAX_SEEN_EVENT_IDS) {
+      const oldest = this.seenEventIds.values().next().value;
+      if (oldest === void 0) break;
+      this.seenEventIds.delete(oldest);
+    }
+  }
+  pruneSessionsIfNeeded() {
+    if (this.sessions.size <= MAX_SESSIONS) return;
+    const candidates = Array.from(this.sessions.entries()).sort(([, a], [, b]) => {
+      const endedA = a.status === "encerrada" ? 0 : 1;
+      const endedB = b.status === "encerrada" ? 0 : 1;
+      if (endedA !== endedB) return endedA - endedB;
+      return (Date.parse(a.last_activity_at) || 0) - (Date.parse(b.last_activity_at) || 0);
+    });
+    const targetSize = Math.floor(MAX_SESSIONS * 0.9);
+    const excess = this.sessions.size - targetSize;
+    for (let i = 0; i < excess && i < candidates.length; i += 1) {
+      this.sessions.delete(candidates[i][0]);
+    }
+  }
   hydrateEvent(event, options = {}) {
     if (!event?.event_id || this.seenEventIds.has(event.event_id)) {
       return false;
     }
-    this.seenEventIds.add(event.event_id);
+    this.rememberEventId(event.event_id);
     this.events.unshift(event);
     if (this.events.length > 4e3) {
       this.events.length = 4e3;
@@ -3041,6 +3066,13 @@ function statusPrazo({ etapa, entrada }, hoje, prazos = PRAZOS_PADRAO) {
   const status = isoDia(hoje) > vence ? "atrasada" : isoDia(hoje) === vence ? "vence-hoje" : diasRestantes <= AVISO_DIAS ? "vence-em-breve" : "no-prazo";
   return { grupo, prazoDias, vence, diasRestantes, status, versao: PRAZOS_VERSAO };
 }
+function validarPrazos(cfg) {
+  const grupos = Object.keys(PRAZOS_PADRAO.dias);
+  if (!cfg || typeof cfg !== "object" || !Number.isInteger(cfg.versao) || cfg.versao < 1) throw new TypeError("Vers\xE3o de prazos inv\xE1lida.");
+  if (!cfg.dias || Object.keys(cfg.dias).sort().join() !== [...grupos].sort().join()) throw new TypeError("Informe os prazos de Dados, N1, N2 e publica\xE7\xE3o.");
+  for (const g of grupos) if (!Number.isInteger(cfg.dias[g]) || cfg.dias[g] < 1 || cfg.dias[g] > 120) throw new TypeError(`Prazo de ${g} deve ficar entre 1 e 120 dias \xFAteis.`);
+  return { versao: cfg.versao, dias: { ...cfg.dias } };
+}
 function entradaNaEtapa(etapa, stageLog, criadoEm) {
   const grupo = GRUPO_DA_ETAPA[etapa];
   if (!grupo) return null;
@@ -3055,6 +3087,177 @@ function contarPrazos(linhas, hoje, prazos = PRAZOS_PADRAO) {
     if (p) total[p.status]++;
   }
   return total;
+}
+
+// server/evidencia-publica.mjs
+import { createHash } from "node:crypto";
+var EVIDENCIA_PUBLICA_VERSAO = "2026.12.1";
+var evidenciaPublicaAtiva = (env = process.env) => env.EVIDENCIA_PUBLICA_ATIVA === "true";
+var formatoPncpData = (d) => new Date(d).toISOString().slice(0, 10).replace(/-/g, "");
+var janelaPncp = (agora = /* @__PURE__ */ new Date()) => {
+  const fim = new Date(agora);
+  const inicio = new Date(fim);
+  inicio.setUTCFullYear(inicio.getUTCFullYear() - 1);
+  return { dataInicial: formatoPncpData(inicio), dataFinal: formatoPncpData(fim) };
+};
+var FONTES = Object.freeze({
+  ANVISA: {
+    nome: "ANVISA \xB7 dados abertos de registro de produtos para sa\xFAde",
+    url: "https://dados.anvisa.gov.br/dados/TA_PRODUTO_SAUDE_SITE.csv",
+    criterios: ["regulatory"]
+  },
+  PNCP: {
+    nome: "PNCP \xB7 contratos por fornecedor",
+    url: (cnpj, pagina = 1, agora = /* @__PURE__ */ new Date()) => {
+      const { dataInicial, dataFinal } = janelaPncp(agora);
+      return `https://pncp.gov.br/api/consulta/v1/contratos?dataInicial=${dataInicial}&dataFinal=${dataFinal}&niFornecedor=${cnpj}&pagina=${pagina}&tamanhoPagina=50`;
+    },
+    criterios: ["traction", "team", "sus"]
+  }
+});
+var soDigitos = (v) => String(v ?? "").replace(/\D/g, "");
+var curto = (v, n = 200) => String(v ?? "").trim().replace(/^"|"$/g, "").slice(0, n);
+var normalizaDataAnvisa = (v) => {
+  const s = curto(v, 24);
+  if (!s) return null;
+  const br = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+  if (br) return `${br[3]}-${br[2]}-${br[1]}`;
+  return s.slice(0, 10) || null;
+};
+var chave = (...partes) => createHash("sha256").update(partes.join("|")).digest("hex");
+function splitCsvSemi(line) {
+  const out = [];
+  let cur = "", inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      inQ = !inQ;
+      continue;
+    }
+    if (ch === ";" && !inQ) {
+      out.push(cur);
+      cur = "";
+      continue;
+    }
+    cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+function registrosAnvisa(csv, cnpj) {
+  const linhas = String(csv).replace(/^\uFEFF/, "").split(/\r?\n/).filter((l) => l.trim());
+  if (!linhas.length) return [];
+  const cab = splitCsvSemi(linhas[0]).map((c) => c.trim().toUpperCase());
+  const col = (...nomes) => {
+    for (const n of nomes) {
+      const idx = cab.indexOf(n);
+      if (idx >= 0) return idx;
+    }
+    return -1;
+  };
+  const iCnpj = col("CNPJ_DETENTOR_REGISTRO_CADASTRO", "CNPJ_DETENTOR_REGISTRO");
+  const iReg = col("NUMERO_REGISTRO_CADASTRO");
+  const iNome = col("NOME_COMERCIAL");
+  const iTec = col("NOME_TECNICO");
+  const iData = col("DT_PUB_REGISTRO_CADASTRO", "DATA_PUBLICACAO", "DT_ATUALIZACAO_DADO");
+  const iSit = col("VALIDADE_REGISTRO_CADASTRO", "SITUACAO");
+  if ([iCnpj, iReg].some((i) => i < 0)) throw Object.assign(new Error("CSV da ANVISA sem as colunas esperadas."), { code: "ANVISA_FORMAT" });
+  return linhas.slice(1).map(splitCsvSemi).filter((c) => soDigitos(c[iCnpj]) === cnpj && !/cancel|vencid|caduc/i.test(c[iSit] ?? "")).map((c) => ({
+    registro: curto(c[iReg], 40),
+    produto: curto(c[iNome] || c[iTec]),
+    dataDoDado: normalizaDataAnvisa(c[iData])
+  }));
+}
+function contratosPncp(json, cnpj) {
+  const dados = Array.isArray(json?.data) ? json.data : [];
+  return dados.filter((d) => soDigitos(d?.niFornecedor) === cnpj).map((d) => ({
+    controle: curto(d.numeroControlePNCP, 80),
+    orgao: curto(d.orgaoEntidade?.razaoSocial, 160),
+    objeto: curto(d.objetoContrato, 300),
+    valor: Number.isFinite(Number(d.valorGlobal)) ? Number(d.valorGlobal) : null,
+    dataDoDado: curto(d.dataAssinatura || d.dataPublicacaoPncp, 10) || null
+  }));
+}
+function criarBuscador({ fetcher = globalThis.fetch, dormir = (ms) => new Promise((r) => setTimeout(r, ms)), relogio = () => Date.now(), tentativas = 3, intervaloMs = 1e3 } = {}) {
+  const ultima = /* @__PURE__ */ new Map();
+  return async function buscar(fonte, url) {
+    let erro;
+    for (let t = 0; t < tentativas; t++) {
+      const espera = (ultima.get(fonte) ?? -Infinity) + intervaloMs - relogio();
+      if (espera > 0) await dormir(espera);
+      ultima.set(fonte, relogio());
+      try {
+        const r = await fetcher(url, { redirect: "error", headers: { "User-Agent": "ADTIS-Evidencias/1.0", Accept: "*/*" } });
+        if (r.ok) return await r.text();
+        erro = Object.assign(new Error(`HTTP ${r.status}`), { code: "SOURCE_HTTP" });
+        if (r.status < 500 && r.status !== 429) break;
+      } catch (e) {
+        erro = e;
+      }
+      if (t < tentativas - 1) await dormir(intervaloMs * 2 ** t);
+    }
+    throw erro;
+  };
+}
+async function conferirEvidencias({ cnpjs, env = process.env, buscar = criarBuscador(), agora = /* @__PURE__ */ new Date(), anvisaCsv = null }) {
+  if (!evidenciaPublicaAtiva(env)) return { ativa: false, sugestoes: [], falhas: [] };
+  const consultadoEm = new Date(agora).toISOString();
+  const sugestoes = [], falhas = [];
+  const alvos = [...new Set((cnpjs || []).map(soDigitos).filter((c) => /^\d{14}$/.test(c)))];
+  let csv = anvisaCsv;
+  if (alvos.length && csv === null) {
+    try {
+      csv = await buscar("ANVISA", FONTES.ANVISA.url);
+    } catch (e) {
+      falhas.push({ fonte: "ANVISA", erro: curto(e?.message, 120) });
+    }
+  }
+  for (const cnpj of alvos) {
+    if (csv !== null) {
+      try {
+        for (const r of registrosAnvisa(csv, cnpj))
+          sugestoes.push({
+            cnpj,
+            fonte: "ANVISA",
+            fonteNome: FONTES.ANVISA.nome,
+            identificador: `registro ${r.registro}`,
+            url: FONTES.ANVISA.url,
+            criterios: FONTES.ANVISA.criterios,
+            resumo: `Registro ANVISA ${r.registro}: ${r.produto}`,
+            dataDoDado: r.dataDoDado,
+            consultadoEm,
+            regra: "evidencia-publica-anvisa",
+            versao: EVIDENCIA_PUBLICA_VERSAO,
+            estado: "SUGERIDA",
+            chave: chave("ANVISA", cnpj, r.registro)
+          });
+      } catch (e) {
+        falhas.push({ fonte: "ANVISA", cnpj, erro: curto(e?.message, 120) });
+      }
+    }
+    try {
+      const url = FONTES.PNCP.url(cnpj, 1, agora);
+      for (const c of contratosPncp(JSON.parse(await buscar("PNCP", url)), cnpj))
+        sugestoes.push({
+          cnpj,
+          fonte: "PNCP",
+          fonteNome: FONTES.PNCP.nome,
+          identificador: c.controle,
+          url: `https://pncp.gov.br/app/contratos/${encodeURIComponent(c.controle)}`,
+          criterios: FONTES.PNCP.criterios,
+          resumo: `Contrato com ${c.orgao}: ${c.objeto}`,
+          dataDoDado: c.dataDoDado,
+          consultadoEm,
+          regra: "evidencia-publica-pncp",
+          versao: EVIDENCIA_PUBLICA_VERSAO,
+          estado: "SUGERIDA",
+          chave: chave("PNCP", cnpj, c.controle)
+        });
+    } catch (e) {
+      falhas.push({ fonte: "PNCP", cnpj, erro: curto(e?.message, 120) });
+    }
+  }
+  return { ativa: true, sugestoes, falhas };
 }
 
 // server/analytics/schedulerService.ts
@@ -3130,6 +3333,46 @@ var DEFAULT_JOBS = [
     updated_at: (/* @__PURE__ */ new Date()).toISOString()
   }
 ];
+async function runPublicEvidenceScan(pool) {
+  if (!evidenciaPublicaAtiva()) {
+    return { ativa: false, candidates: 0, suggestions: 0, inserted: 0, failures: 0 };
+  }
+  if (!pool) {
+    return { ativa: true, candidates: 0, suggestions: 0, inserted: 0, failures: 0 };
+  }
+  const candRes = await pool.query("SELECT startup_id, document_value FROM adtis.scheduler_public_evidence_candidates()");
+  const byCnpj = /* @__PURE__ */ new Map();
+  for (const row of candRes.rows) {
+    const clean = String(row.document_value || "").replace(/\D/g, "");
+    if (/^\d{14}$/.test(clean)) {
+      const ids = byCnpj.get(clean) ?? [];
+      ids.push(row.startup_id);
+      byCnpj.set(clean, ids);
+    }
+  }
+  const resEv = await conferirEvidencias({ cnpjs: [...byCnpj.keys()] });
+  const byStartup = /* @__PURE__ */ new Map();
+  for (const sug of resEv.sugestoes) {
+    const ids = byCnpj.get(sug.cnpj) ?? [];
+    for (const sid of ids) {
+      const arr = byStartup.get(sid) ?? [];
+      arr.push(sug);
+      byStartup.set(sid, arr);
+    }
+  }
+  let inserted = 0;
+  for (const [sid, items] of byStartup.entries()) {
+    const synced = await pool.query("SELECT adtis.scheduler_sync_public_evidence($1, $2::jsonb) AS n", [sid, JSON.stringify(items)]);
+    inserted += Number(synced.rows[0]?.n || 0);
+  }
+  return {
+    ativa: true,
+    candidates: byCnpj.size,
+    suggestions: resEv.sugestoes.length,
+    inserted,
+    failures: resEv.falhas.length
+  };
+}
 var HourlySchedulerService = class {
   constructor(deps = {}) {
     this.memJobs = DEFAULT_JOBS.map((j) => ({ ...j }));
@@ -3445,30 +3688,48 @@ var HourlySchedulerService = class {
     if (jobKey === "hourly_sla_scan") {
       let openCount = 0;
       let overSlaCount = 0;
-      if (pool) {
-        try {
-          const r = await pool.query(`
-            SELECT count(*)::integer AS total_open,
-                   count(*) FILTER (WHERE updated_at < now() - interval '7 days')::integer AS over_sla
-              FROM adtis.analysis
-             WHERE state IN ('EM_TRIAGEM', 'EM_AUDITORIA', 'EM_REVISAO')
-          `);
-          openCount = Number(r.rows[0]?.total_open || 0);
-          overSlaCount = Number(r.rows[0]?.over_sla || 0);
-        } catch {
-        }
-      }
+      let prazosConfig = PRAZOS_PADRAO;
       let prazos = { atrasada: 0, "vence-hoje": 0, "vence-em-breve": 0, "no-prazo": 0 };
       if (pool) {
+        let usedSnapshot = false;
         try {
-          const r = await pool.query(`
-            SELECT f.stage, f.stage_log, f.created_at
-              FROM adtis.analysis_flow f
-              JOIN adtis.analysis a ON a.id = f.analysis_id
-             WHERE a.state IN ('EM_TRIAGEM', 'EM_AUDITORIA', 'EM_REVISAO')
-          `);
-          prazos = contarPrazos(r.rows, /* @__PURE__ */ new Date());
+          const snapRes = await pool.query("SELECT adtis.scheduler_sla_snapshot() AS snap");
+          const snap = snapRes.rows[0]?.snap;
+          if (snap && typeof snap === "object") {
+            usedSnapshot = true;
+            openCount = Number(snap.openCount || 0);
+            overSlaCount = Number(snap.overSlaCount || 0);
+            try {
+              if (snap.config) prazosConfig = validarPrazos(snap.config);
+            } catch {
+            }
+            const rows = Array.isArray(snap.rows) ? snap.rows : [];
+            prazos = contarPrazos(rows, /* @__PURE__ */ new Date(), prazosConfig);
+          }
         } catch {
+        }
+        if (!usedSnapshot) {
+          try {
+            const r = await pool.query(`
+              SELECT count(*)::integer AS total_open,
+                     count(*) FILTER (WHERE updated_at < now() - interval '7 days')::integer AS over_sla
+                FROM adtis.analysis
+               WHERE state IN ('EM_TRIAGEM', 'EM_AUDITORIA', 'EM_REVISAO')
+            `);
+            openCount = Number(r.rows[0]?.total_open || 0);
+            overSlaCount = Number(r.rows[0]?.over_sla || 0);
+          } catch {
+          }
+          try {
+            const r = await pool.query(`
+              SELECT f.stage, f.stage_log, f.created_at
+                FROM adtis.analysis_flow f
+                JOIN adtis.analysis a ON a.id = f.analysis_id
+               WHERE a.state IN ('EM_TRIAGEM', 'EM_AUDITORIA', 'EM_REVISAO')
+            `);
+            prazos = contarPrazos(r.rows, /* @__PURE__ */ new Date(), prazosConfig);
+          } catch {
+          }
         }
       }
       const lateCount = prazos.atrasada;
@@ -3531,6 +3792,13 @@ var HourlySchedulerService = class {
         }
       };
     }
+    const publicEvidence = await runPublicEvidenceScan(pool).catch(() => ({
+      ativa: evidenciaPublicaAtiva(),
+      candidates: 0,
+      suggestions: 0,
+      inserted: 0,
+      failures: 1
+    }));
     const [alertsList, approvalsList, templatesList] = await Promise.all([
       this.deps.childAlerts ? this.deps.childAlerts.listAlerts({}) : Promise.resolve([]),
       this.deps.approvals ? this.deps.approvals.list() : Promise.resolve([]),
@@ -3544,16 +3812,21 @@ var HourlySchedulerService = class {
         child_alerts_total: alertsList.length,
         pending_approvals: pendingApprovals,
         active_email_templates: templatesList.filter((t) => t.active).length,
+        public_evidence: publicEvidence,
         generated_at: (/* @__PURE__ */ new Date()).toISOString()
       });
     }
     return {
-      summary: `Resumo di\xE1rio: ${eventsCount} evento(s), ${alertsList.length} alerta(s), ${pendingApprovals} aprova\xE7\xE3o(\xF5es) pendente(s), ${templatesList.length} template(s) de e-mail.`,
+      summary: `Resumo di\xE1rio: ${eventsCount} evento(s), ${alertsList.length} alerta(s), ${pendingApprovals} aprova\xE7\xE3o(\xF5es) pendente(s), ${templatesList.length} template(s) de e-mail; evid\xEAncias p\xFAblicas: ${publicEvidence.ativa ? `${publicEvidence.inserted} nova(s)` : "desligadas"}.`,
       metrics: {
         events_in_window: eventsCount,
         child_alerts_total: alertsList.length,
         pending_approvals: pendingApprovals,
-        email_templates: templatesList.length
+        email_templates: templatesList.length,
+        public_evidence_active: publicEvidence.ativa,
+        public_evidence_candidates: publicEvidence.candidates,
+        public_evidence_inserted: publicEvidence.inserted,
+        public_evidence_failures: publicEvidence.failures
       }
     };
   }
@@ -4607,7 +4880,7 @@ var ClientPortalService = class {
 
 // server/analytics/domainRealtimeStream.ts
 import crypto8 from "node:crypto";
-var MAX_SEEN_EVENT_IDS = 500;
+var MAX_SEEN_EVENT_IDS2 = 500;
 function domainsForEventName(eventName) {
   switch (eventName) {
     case "disec_evaluation_updated":
@@ -4692,7 +4965,7 @@ var DomainRealtimeStream = class {
     if (!input.eventId || this.seenSet.has(input.eventId)) return false;
     this.seenSet.add(input.eventId);
     this.seenOrder.push(input.eventId);
-    if (this.seenOrder.length > MAX_SEEN_EVENT_IDS) {
+    if (this.seenOrder.length > MAX_SEEN_EVENT_IDS2) {
       const oldest = this.seenOrder.shift();
       if (oldest) this.seenSet.delete(oldest);
     }
@@ -6078,10 +6351,16 @@ function createAnalyticsHandler(options = {}) {
     if (broadcastTimeout || sseClients.size === 0) return;
     broadcastTimeout = setTimeout(() => {
       broadcastTimeout = null;
+      const snapshots = /* @__PURE__ */ new Map();
       for (const [cid, client] of sseClients.entries()) {
         if (client.lastCursor === store.cursorCounter) continue;
         try {
-          const snap = buildSnapshotWithTransport(client.filters);
+          const key = JSON.stringify(client.filters);
+          let snap = snapshots.get(key);
+          if (!snap) {
+            snap = buildSnapshotWithTransport(client.filters);
+            snapshots.set(key, snap);
+          }
           client.lastCursor = snap.cursor;
           client.res.write(`id: ${snap.cursor}
 `);

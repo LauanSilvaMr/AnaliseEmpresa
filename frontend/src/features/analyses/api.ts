@@ -9,6 +9,7 @@
  */
 import type { AcaoFluxo } from '../../../../shared/analysis-flow.mjs';
 import type { MetodoDisec, PayloadDisec, ResultadoDisec } from '../../../../shared/disec-method.mjs';
+import type { ConfigPrazos } from '../../../../shared/prazos.mjs';
 import type { Analista, EtapaId, RegistroFluxo } from './types';
 
 export class ErroApi extends Error {
@@ -181,4 +182,46 @@ export async function aprovarEPublicar(id: string, senha: string, justificativa:
   if (!av.published_at) await pedir('/api/auth/reauthenticate', { password: senha });
   if (!av.approved_at) await pedir(`/api/disec/evaluations/${encodeURIComponent(av.id)}/approve`, { revision: av.revision, justification: justificativa });
   if (!av.published_at) await pedir(`/api/disec/evaluations/${encodeURIComponent(av.id)}/publish`, {});
+}
+
+export interface EvidenciaPublica {
+  id: string;
+  startup_id: string;
+  source: 'ANVISA' | 'PNCP';
+  source_name: string;
+  identifier: string;
+  title: string;
+  summary: string;
+  criteria: string[];
+  data_date: string | null;
+  consulted_at: string;
+  source_url: string;
+  rule_name: string;
+  rule_version: string;
+  state: 'SUGERIDA' | 'CONFIRMADA' | 'DESCARTADA';
+  decision_note: string | null;
+}
+
+export async function lerEvidenciasPublicas(startupId: string): Promise<EvidenciaPublica[]> {
+  const r = await pedir<{ items: EvidenciaPublica[] }>(`/api/startups/${encodeURIComponent(startupId)}/public-evidences`);
+  return r.items ?? [];
+}
+
+export async function decidirEvidenciaPublica(id: string, state: 'CONFIRMADA' | 'DESCARTADA', note = ''): Promise<EvidenciaPublica> {
+  const r = await pedir<{ item: EvidenciaPublica }>(`/api/public-evidences/${encodeURIComponent(id)}/decide`, { state, note: note || null });
+  return r.item;
+}
+
+export interface ConfigPrazosResposta {
+  config: ConfigPrazos;
+  pendingEvidencesByStartup: Record<string, number>;
+}
+
+export async function lerConfigPrazos(): Promise<ConfigPrazosResposta> {
+  return pedir<ConfigPrazosResposta>('/api/analysis-flow/sla-config');
+}
+
+export async function salvarConfigPrazos(config: ConfigPrazos): Promise<ConfigPrazos> {
+  const r = await cliente().request<{ config: ConfigPrazos }>('/api/analysis-flow/sla-config', { method: 'PUT', body: config });
+  return r.config;
 }
