@@ -830,3 +830,10 @@
 .dg5 .lcard2{width:100%;min-width:0;overflow:hidden}
 .dg5 .lcard2 .lc2-n,.dg5 .lcard2 .lc2-s{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dg5 .lcard2 .lc2-ct span{min-width:0;overflow-wrap:anywhere}
+
+/* Trilha provável: contorno tracejado na cor da trilha (a regra geral de .trl força texto branco). */
+.dg5 .trl.prov{background:#fff!important;color:var(--c,#14574B)!important;border:1px dashed var(--c,#14574B)!important;white-space:normal}
+/* Maturidade do formulário: o selo do nível cabe na coluna (quebra em vez de invadir a Pontuação). */
+.dg5 .dgr .c-d{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.dg5 .dgr .c-d .trl{max-width:100%;white-space:normal;line-height:1.2;font-size:12.5px;padding:3px 10px;text-align:left}
+.dg5 .dgr .c-d .mbar{align-self:stretch}

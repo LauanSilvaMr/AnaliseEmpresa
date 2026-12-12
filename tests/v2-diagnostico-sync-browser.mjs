@@ -156,13 +156,13 @@ try {
     await dash.waitForTimeout(1500);
   }
   const textoCard = await card.textContent();
-  assert.match(textoCard, /Provável: (Converter ou Conectar|Desenvolver ou Nutrir)/, "card mostra a trilha provável: " + textoCard);
+  assert.match(textoCard, /N1 pendente: (Converter ou Conectar|Desenvolver ou Nutrir)/, "card mostra a trilha provável: " + textoCard);
   await card.click();
   const lead = hub.getByRole("dialog", { name: /Organização sintética de saúde/ });
   await lead.getByText("Plano de ação do diagnóstico").waitFor({ timeout: 20000 });
   assert.match(await lead.textContent(), /Práticas implantadas\s*\d+ de 31/);
   assert.match(await lead.textContent(), /O que fazer agora/);
-  assert.match(await lead.textContent(), /Trilha provável \(até a N1\)/);
+  assert.match(await lead.textContent(), /Possibilidades após encaminhamento e N1/);
   // Encaminhar ao sistema: a trilha vem do diagnóstico (não é digitada).
   await lead.getByRole("button", { name: "Fechar lead" }).click();
   let aberto = false;
@@ -174,9 +174,12 @@ try {
   assert.ok(aberto, "botão Encaminhar encontrado em alguma aba");
   const enc = hub.locator('[role=dialog][aria-labelledby="ovTitle"]');
   await enc.waitFor({ timeout: 20000 });
-  await enc.getByText(/Provável: (Converter ou Conectar|Desenvolver ou Nutrir)/).waitFor({ timeout: 20000 });
+  await enc.getByText(/N1 pendente: (Converter ou Conectar|Desenvolver ou Nutrir)/).waitFor({ timeout: 20000 });
+  // Selo da trilha provável visível (texto na cor da trilha, não branco sobre branco).
+  const corSelo = await enc.locator(".trl.prov").first().evaluate((e) => getComputedStyle(e).color);
+  assert.notEqual(corSelo, "rgb(255, 255, 255)", "selo da trilha provável legível");
   assert.match(await enc.textContent(), /Puxada do diagnóstico \(\d+% [<≥] 60\)/);
-  if (process.env.ADTIS_SHOT) await enc.getByText(/Provável:/).scrollIntoViewIfNeeded();
+  if (process.env.ADTIS_SHOT) await enc.getByText(/N1 pendente:/).scrollIntoViewIfNeeded();
   console.log("PASS ENCAMINHAR_COM_TRILHA_DO_DIAGNOSTICO");
   // Encaminha sem CNPJ e completa o cadastro legal no Painel de Empresas (janela em 3 passos).
   await enc.locator("textarea").first().fill("Encaminhamento sintético para o teste do cadastro.");

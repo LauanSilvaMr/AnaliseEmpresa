@@ -26,7 +26,7 @@ export function respostasDoDetalhe(det: any): RespostaDiagnostico[] {
 export function TrilhaProvavel({ percentual, trilha }: { percentual: number | string | null | undefined; trilha?: Trilha | null }): ReactElement | null {
   if (trilha) {
     return (
-      <span className="trl" style={{ background: '#fff', color: TR_C[trilha], border: `1px dashed ${TR_C[trilha]}` }}
+      <span className="trl prov" style={{ '--c': TR_C[trilha] } as CSSProperties}
         title="Trilha provável: Maturidade do formulário + Alinhamento da N1. A trilha oficial vem só das notas da avaliação DISEC.">
         Provável: {trilha}
       </span>
@@ -36,8 +36,8 @@ export function TrilhaProvavel({ percentual, trilha }: { percentual: number | st
   if (!par) return null;
   return (
     <span
-      className="trl"
-      style={{ background: '#fff', color: TR_C[par[0] as Trilha], border: `1px dashed ${TR_C[par[0] as Trilha]}` }}
+      className="trl prov"
+      style={{ '--c': TR_C[par[0] as Trilha] } as CSSProperties}
       title={`Estimativa pelo formulário: Maturidade ${percentual}% (${Number(percentual ?? 0) >= 60 ? '≥' : '<'} 60). O formulário define a Maturidade antes do encaminhamento. Depois, o Alinhamento da N1 define a trilha.`}
     >
       N1 pendente: {par[0]} ou {par[1]}
