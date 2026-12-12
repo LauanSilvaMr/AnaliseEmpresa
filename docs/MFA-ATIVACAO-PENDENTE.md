@@ -46,3 +46,8 @@ node scripts/test-v2-disposable.mjs --mfa-policy-only
 O segundo comando cria e remove um PostgreSQL descartável. O teste usa somente
 contas sintéticas. A política da migração 100 exige MFA para `SUPERADMIN` ou
 `superadmin.manage`, preservando acesso por senha para analistas comuns.
+
+A migração 107 (decisão de 2026-12-12) amplia a exigência para quem tem
+`evaluation.disec.edit`, sempre com a exceção da conta original. Quem precisa
+cadastrar o autenticador: `SELECT * FROM identity.mfa_enrollment_pending();`
+(somente identificador e login, nenhum segredo).
