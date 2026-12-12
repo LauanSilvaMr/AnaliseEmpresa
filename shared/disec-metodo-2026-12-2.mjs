@@ -5,18 +5,40 @@
  *   (POST /api/disec/methods) por scripts/ativar-metodo-2026-12-2.mjs, com justificativa.
  * Regras: pesos, escala 1–5, corte 60 e a regra de evidência acima de 3 não mudam. Avaliações concluídas
  *   continuam com a versão delas; versões anteriores não têm os campos novos e calculam como antes.
- * Itens: 2.1 minCoverage (cobertura mínima por pilar).
+ * Itens: 2.1 minCoverage (cobertura mínima por pilar); 2.2 régua do B1 sem buracos (regras confirmadas pelo
+ *   responsável em 2026-12-12).
  */
 export const METODO_VERSAO = "2026.12.2";
 export const NOME_METODO_2026_12_2 = "DISEC — metodologia Meta 4 · versão 2026.12.2";
 export const MIN_COVERAGE_PADRAO = 0.7;
 
 export const MOTIVO_2026_12_2 =
-  "Versão 2026.12.2: cobertura mínima de 70% do peso por pilar para gerar trilha. Pesos, escala 1 a 5, corte 60 e evidência acima de 3 não mudam.";
+  "Versão 2026.12.2: cobertura mínima de 70% do peso por pilar para gerar trilha; régua do B1 sem buracos (V1 direto 5, V1 complementar 4, V2 e V6 complementar 4). Pesos, escala 1 a 5, corte 60 e evidência acima de 3 não mudam.";
+
+/** 2.2 · Regras que fecham os buracos da régua do B1 (confirmadas pelo responsável em 2026-12-12). */
+export const B1_REGRAS_NOVAS = Object.freeze([
+  { verticals: ["V1"], fits: ["direct"], score: 5, label: "V1 com encaixe direto" },
+  { verticals: ["V1"], fits: ["complementary"], score: 4, label: "V1 com encaixe complementar" },
+  { verticals: ["V2", "V6"], fits: ["complementary"], score: 4, label: "V2 ou V6 com encaixe complementar" },
+]);
+/** Combinações vertical × encaixe em que o analista decide sem sugestão da régua (nenhuma nesta versão). */
+export const B1_ANALISTA_DECIDE = Object.freeze([]);
+/** Âncoras do B1 coerentes com a régua completa. */
+export const B1_ANCORAS_2026_12_2 = Object.freeze({
+  1: "Fora das verticais",
+  2: "Saúde adjacente ou encaixe só adjacente",
+  3: "V4 ou V5 com encaixe claro",
+  4: "V3 (dispositivo), V4 com função clínica, ou V1, V2 e V6 com encaixe complementar",
+  5: "V1, V2 ou V6 com encaixe direto",
+});
 
 /** Indica se a configuração já é a 2026.12.2 (todas as mudanças do BLOCO 2 presentes). */
 export function temVersao2026122(config) {
-  return config?.release === METODO_VERSAO && config?.minCoverage !== undefined;
+  return (
+    config?.release === METODO_VERSAO &&
+    config?.minCoverage !== undefined &&
+    B1_REGRAS_NOVAS.every((n) => (config.b1Ruler || []).some((r) => r.label === n.label && r.score === n.score))
+  );
 }
 
 /** Nova configuração a partir da ativa, sem alterar pesos, escala, cortes nem critérios. */
@@ -25,5 +47,9 @@ export function metodoVersao2026122(base) {
   config.name = NOME_METODO_2026_12_2;
   config.release = METODO_VERSAO;
   config.minCoverage = MIN_COVERAGE_PADRAO;
+  const existentes = new Set((config.b1Ruler || []).map((r) => r.label));
+  config.b1Ruler = [...(config.b1Ruler || []), ...B1_REGRAS_NOVAS.filter((r) => !existentes.has(r.label)).map((r) => structuredClone(r))];
+  const b1 = config.criteria.find((c) => c.id === "vertical");
+  if (b1) b1.anchors = { ...B1_ANCORAS_2026_12_2 };
   return config;
 }

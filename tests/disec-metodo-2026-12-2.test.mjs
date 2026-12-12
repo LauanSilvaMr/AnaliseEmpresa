@@ -100,3 +100,26 @@ test("script de ativação: cria a versão pela rota oficial com justificativa e
   const semAncoras = async (path, body) => (body ? assert.fail("não pode gravar") : { status: 200, json: { items: [{ version: 1, config: defaultMethod }] } });
   await assert.rejects(ativarMetodo2026122(semAncoras), /âncoras de 1 a 5/);
 });
+
+test("2.2 · régua do B1: toda combinação vertical × encaixe tem regra (exceto 'o analista decide')", async () => {
+  const { b1FromVertical, verticalChoices, verticalFits } = await import("../shared/disec-method.mjs");
+  const { B1_ANALISTA_DECIDE } = await import("../shared/disec-metodo-2026-12-2.mjs");
+  const semRegra = [];
+  for (const [v] of verticalChoices)
+    for (const [f] of verticalFits) {
+      if (B1_ANALISTA_DECIDE.some((x) => x.vertical === v && x.fit === f)) continue;
+      if (!b1FromVertical(v, f, nova)) semRegra.push(`${v}/${f}`);
+    }
+  assert.deepEqual(semRegra, []);
+  // Tabela confirmada pelo responsável.
+  assert.equal(b1FromVertical("V1", "direct", nova).score, 5);
+  assert.equal(b1FromVertical("V1", "complementary", nova).score, 4);
+  assert.equal(b1FromVertical("V2", "complementary", nova).score, 4);
+  assert.equal(b1FromVertical("V6", "complementary", nova).score, 4);
+  // Regras antigas não mudam.
+  for (const [v, f, n] of [["V2", "direct", 5], ["V3", "direct", 4], ["V4", "complementary", 3], ["V5", "direct", 3], ["OUT", "direct", 1], ["ADJ", "adjacent", 2], ["V1", "adjacent", 2]])
+    assert.equal(b1FromVertical(v, f, nova).score, n, `${v}/${f}`);
+  // A versão anterior continua com os buracos (avaliações concluídas ficam com a versão delas).
+  assert.equal(b1FromVertical("V1", "direct", defaultMethod), null);
+  assert.match(nova.criteria.find((c) => c.id === "vertical").anchors[5], /V1, V2 ou V6/);
+});
