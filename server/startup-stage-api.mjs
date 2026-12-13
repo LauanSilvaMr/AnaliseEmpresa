@@ -179,9 +179,11 @@ export async function handleStartupStages({ path, req, res, actor, reply, bodyOf
       // nova), com o responsável da análise como analista — o mesmo que a Central já propõe —, para que o
       // botão da etapa abra direto. Responsável fora da lista de analistas: fica sem analista, como antes.
       await c.query(
-        `INSERT INTO adtis.analysis_flow(analysis_id,startup_id,stage,analysts,updated_by)
+        // 5.6 · O fluxo grava o prazo com que a análise entrou (mudanças posteriores valem só para quem entrar depois).
+        `INSERT INTO adtis.analysis_flow(analysis_id,startup_id,stage,analysts,data,updated_by)
          SELECT a.id,a.startup_id,$2,
            CASE WHEN a.assigned_to IN (SELECT id FROM adtis.analysis_flow_analysts()) THEN ARRAY[a.assigned_to] ELSE '{}'::text[] END,
+           coalesce((SELECT jsonb_build_object('prazos', jsonb_build_object('versao', cfg.versao, 'dias', cfg.dias)) FROM adtis.stage_sla_config cfg WHERE cfg.id=1), '{}'::jsonb),
            identity.actor()
          FROM adtis.analysis a WHERE a.id=$1
          ON CONFLICT (analysis_id) DO NOTHING`,

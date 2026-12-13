@@ -18,7 +18,7 @@ import {
   totalParticipantes,
 } from '../../../../shared/analysis-flow.mjs';
 import { classify, pillarNotes, type CriterioDisec, type MetodoDisec, type NotaCriterio, type Pilar } from '../../../../shared/disec-method.mjs';
-import { PRAZOS_PADRAO, entradaNaEtapa, ordenarFila, statusPrazo, type ConfigPrazos, type Prazo } from '../../../../shared/prazos.mjs';
+import { PRAZOS_PADRAO, entradaNaEtapa, ordenarFila, prazosDoFluxo, statusPrazo, type ConfigPrazos, type Prazo } from '../../../../shared/prazos.mjs';
 import { prazoN1ComReuniao } from '../../../../shared/fluxo-enxuto.mjs';
 import { BLOCOS_REVISAO_NOMES, BLOCOS_VALIDACAO_NOMES, CORTE, ETAPAS, PASSOS_N2, PRAZO_DIAS } from './config';
 import type { AcaoLinha, Analista, Empresa, EtapaFluxo, EtapaId, Filtros, LinhaFila, N2Registro, OrigemId, RegistroFluxo } from './types';
@@ -220,7 +220,9 @@ export function entradaFluxo(l: LinhaFila): string | null {
 export function prazoDaLinha(l: LinhaFila, agora: Date, prazos: ConfigPrazos = PRAZOS_PADRAO): Prazo | null {
   const entrada = entradaFluxo(l);
   // 5.2 · Com a reunião marcada, a N1 vence até 2 dias antes dela.
-  return entrada ? (prazoN1ComReuniao(statusPrazo({ etapa: l.etapa, entrada }, agora, prazos), l.fluxo.data.reuniao, agora) as Prazo) : null;
+  // 5.6 · Prazo com que a análise entrou (ou o anterior) e +5 dias úteis na N2 quando há N2b.
+  const cfg = prazosDoFluxo(l.fluxo.data.prazos, prazos);
+  return entrada ? (prazoN1ComReuniao(statusPrazo({ etapa: l.etapa, entrada, n2b: l.fluxo.data.n2b?.necessaria === true }, agora, cfg), l.fluxo.data.reuniao, agora) as Prazo) : null;
 }
 
 export function filtrar(
@@ -246,6 +248,8 @@ export function filtrar(
         id: l.id,
         etapa: l.etapa,
         entrada: entradaFluxo(l),
+        config: prazosDoFluxo(l.fluxo.data.prazos, opcoes.prazos ?? PRAZOS_PADRAO),
+        n2b: l.fluxo.data.n2b?.necessaria === true,
         trilhaProvavel: l.fluxo.data.n2?.rota ?? null,
         prioridade: null,
       })),

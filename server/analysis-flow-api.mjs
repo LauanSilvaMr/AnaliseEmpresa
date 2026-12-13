@@ -529,6 +529,11 @@ export async function handleAnalysisFlow({ path, req, res, actor, reply, bodyOf,
     const evaluation = await latestEvaluation(c, a.id);
     const formulario = ["n1", "n2a"].includes(body.action) ? await contextoFormulario(c, a, evaluation) : undefined;
     const next = applyFlowAction(current, { analysis: a, evaluation, people, actorId: actor.id, formulario }, body);
+    // 5.6 · Fluxo criado agora: grava o prazo com que a análise entrou.
+    if (!row && !next.data.prazos) {
+      const cfg = (await c.query("SELECT versao, dias FROM adtis.stage_sla_config WHERE id=1")).rows[0];
+      if (cfg) next.data.prazos = { versao: Number(cfg.versao), dias: cfg.dias };
+    }
     if (body.action === "analistas") await syncEvaluator(c, a, next.analysts, people, requestId);
     const saved = (
       await c.query(

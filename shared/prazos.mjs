@@ -4,15 +4,24 @@
  * - Dias úteis: segunda a sexta, menos os feriados nacionais de data fixa (Lei 662/1949, Lei 6.802/1980 e
  *   Lei 14.759/2023). Feriados móveis (Carnaval, Sexta-feira Santa, Corpus Christi) e locais não entram:
  *   o prazo é uma referência de gestão, não prazo legal.
- * - Prazos padrão (dias úteis): Dados 5, N1 10, N2 15 (agenda + entrevista), publicação 5 (revisão até a
- *   publicação). Contam da entrada no grupo de etapas.
+ * - Prazos padrão (dias úteis, 5.6 · fluxo enxuto): Dados 3, N1 5, N2 10 (agenda + N2a), publicação 3
+ *   (revisão até a publicação). Contam da entrada no grupo de etapas. Com N2b marcada, o prazo da N2 ganha
+ *   +5 dias úteis, com o motivo registrado.
+ * - Cada análise guarda o prazo com que entrou (`data.prazos` do fluxo): mudanças de padrão ou edições do
+ *   Superadmin valem para quem entrar depois. Fluxos sem esse registro entraram antes da 2026.12.2 e seguem
+ *   a configuração anterior (`anterior` em adtis.stage_sla_config, gravada pela migração 112).
  * - Status: "atrasada" (passou do vencimento), "vence-hoje", "vence-em-breve" (até 2 dias úteis) e "no-prazo".
  * - Fila: ordena por vencimento, depois trilha provável (Converter, Desenvolver, Conectar, Nutrir) e depois
  *   prioridade (alta, média, baixa).
  */
-export const PRAZOS_VERSAO = "2026.12.1";
+export const PRAZOS_VERSAO = "2026.12.2";
 
-export const PRAZOS_PADRAO = Object.freeze({ versao: 1, dias: Object.freeze({ DADOS: 5, N1: 10, N2: 15, PUBLICACAO: 5 }) });
+export const PRAZOS_PADRAO = Object.freeze({ versao: 2, dias: Object.freeze({ DADOS: 3, N1: 5, N2: 10, PUBLICACAO: 3 }) });
+/** Padrões anteriores à 2026.12.2 (referência; os fluxos antigos usam o `anterior` gravado no banco). */
+export const PRAZOS_ANTERIORES = Object.freeze({ versao: 1, dias: Object.freeze({ DADOS: 5, N1: 10, N2: 15, PUBLICACAO: 5 }) });
+/** 5.6 · Acréscimo ao prazo da N2 quando há N2b. */
+export const ACRESCIMO_N2B = 5;
+export const MOTIVO_ACRESCIMO_N2B = "N2b marcada: +5 dias úteis no prazo da N2.";
 
 /** Etapa do fluxo (1 a 8) → grupo de prazo. A etapa 8 (publicado) não tem prazo. */
 export const GRUPO_DA_ETAPA = Object.freeze({ 1: "DADOS", 2: "N1", 3: "N2", 4: "N2", 5: "PUBLICACAO", 6: "PUBLICACAO", 7: "PUBLICACAO" });
@@ -64,14 +73,27 @@ export function diasUteisEntre(de, ate) {
  * Prazo de quem está na etapa `etapa` desde `entrada`.
  * → `{ grupo, prazoDias, vence, diasRestantes, status }` ou null (etapa sem prazo).
  */
-export function statusPrazo({ etapa, entrada }, hoje, prazos = PRAZOS_PADRAO) {
+export function statusPrazo({ etapa, entrada, n2b = false }, hoje, prazos = PRAZOS_PADRAO) {
   const grupo = GRUPO_DA_ETAPA[etapa];
   if (!grupo || !entrada) return null;
-  const prazoDias = prazos.dias[grupo];
+  const acrescimo = grupo === "N2" && n2b ? ACRESCIMO_N2B : 0;
+  const prazoDias = prazos.dias[grupo] + acrescimo;
   const vence = somarDiasUteis(entrada, prazoDias);
   const diasRestantes = diasUteisEntre(hoje, vence);
   const status = isoDia(hoje) > vence ? "atrasada" : isoDia(hoje) === vence ? "vence-hoje" : diasRestantes <= AVISO_DIAS ? "vence-em-breve" : "no-prazo";
-  return { grupo, prazoDias, vence, diasRestantes, status, versao: PRAZOS_VERSAO };
+  return { grupo, prazoDias, vence, diasRestantes, status, versao: PRAZOS_VERSAO, ...(acrescimo ? { acrescimo, motivo: MOTIVO_ACRESCIMO_N2B } : {}) };
+}
+
+/**
+ * Configuração de prazos de uma análise: a gravada na entrada (`data.prazos`); sem ela (entrou antes da
+ * 2026.12.2), a configuração anterior gravada no banco (`config.anterior`), se houver; senão, a vigente.
+ */
+export function prazosDoFluxo(prazosGravados, config = PRAZOS_PADRAO) {
+  for (const c of [prazosGravados, config?.anterior]) {
+    if (!c) continue;
+    try { return validarPrazos(c); } catch { /* registro inválido: tenta o próximo */ }
+  }
+  return config;
 }
 
 const ORDEM_TRILHA = ["converter", "desenvolver", "conectar", "nutrir"];
@@ -88,7 +110,8 @@ const pos = (lista, v) => {
  */
 export function ordenarFila(itens, hoje, prazos = PRAZOS_PADRAO) {
   return itens
-    .map((i) => ({ ...i, prazo: statusPrazo(i, hoje, prazos) }))
+    // 5.6 · `config` (opcional) é o prazo com que o item entrou; `n2b` soma o acréscimo da N2.
+    .map((i) => ({ ...i, prazo: statusPrazo(i, hoje, i.config ?? prazos) }))
     .sort(
       (a, b) =>
         (a.prazo?.vence ?? "9999-12-31").localeCompare(b.prazo?.vence ?? "9999-12-31") ||
@@ -135,7 +158,9 @@ export function contarPrazos(linhas, hoje, prazos = PRAZOS_PADRAO) {
   const total = { atrasada: 0, "vence-hoje": 0, "vence-em-breve": 0, "no-prazo": 0 };
   for (const l of linhas) {
     const entrada = entradaNaEtapa(Number(l.stage), l.stage_log, l.created_at);
-    const p = entrada ? statusPrazo({ etapa: Number(l.stage), entrada }, hoje, prazos) : null;
+    // 5.6 · Cada linha usa o prazo com que entrou (ou o anterior) e o acréscimo da N2b.
+    const cfg = l.prazos !== undefined || prazos?.anterior ? prazosDoFluxo(l.prazos, prazos) : prazos;
+    const p = entrada ? statusPrazo({ etapa: Number(l.stage), entrada, n2b: l.n2b === true }, hoje, cfg) : null;
     if (p) total[p.status]++;
   }
   return total;

@@ -1,6 +1,6 @@
 /** Fila de análises: abas por etapa, filtros, tabela paginada e legenda. A linha só tem a ação da etapa. */
 import { useState, type ReactElement } from 'react';
-import { PRAZOS_PADRAO, ordenarFila, resumoFila, type ConfigPrazos } from '../../../../../shared/prazos.mjs';
+import { PRAZOS_PADRAO, ordenarFila, prazosDoFluxo, resumoFila, type ConfigPrazos } from '../../../../../shared/prazos.mjs';
 import { alertaReuniaoN1 } from '../../../../../shared/fluxo-enxuto.mjs';
 import { ETAPAS, PRAZO_DIAS } from '../config';
 import { COR, acaoDaLinha, diaCurto, duracao, entradaFluxo, etapa, filtrar, iniciais, isoDia, liberaEm, n2Liberada, paginar, pad, pct, prazoDaLinha, situacao } from '../lib';
@@ -146,6 +146,8 @@ export function Fila({
       id: l.id,
       etapa: l.etapa,
       entrada: entradaFluxo(l),
+      config: prazosDoFluxo(l.fluxo.data.prazos, prazosAtivos),
+      n2b: l.fluxo.data.n2b?.necessaria === true,
       trilhaProvavel: l.fluxo.data.n2?.rota ?? null,
       prioridade: null,
       evidenciasAConferir: l.e.realId ? (evidenciasPendentes[l.e.realId] ?? 0) : 0,

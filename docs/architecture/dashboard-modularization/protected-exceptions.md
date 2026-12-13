@@ -303,3 +303,9 @@ os arquivos cujo hash foi atualizado no manifesto (conteúdo do commit do item).
 
 - `ModalRevisao.tsx`: no último passo da Revisão, motivos do segundo olhar obrigatório ou a opção de pedi-lo. O hash agora também cobre edições anteriores de outra sessão (`1d86b56`), se houver.
 - `store.ts`: `salvarRevisao` envia `segundoOlhar` ao concluir e avisa quando segue direto para a Confirmação.
+
+### 5.6 · Prazos do fluxo enxuto
+
+- `lib.ts`: `prazoDaLinha` e a ordenação usam o prazo com que a análise entrou (`prazosDoFluxo`) e o acréscimo de +5 dias úteis da N2b.
+- `Fila.tsx`: a ordenação de "Minha fila" usa o prazo de cada análise.
+- `types.ts`: `DadosFluxo.prazos`.

@@ -1,7 +1,10 @@
 // Item 4.2: dias úteis com feriados nacionais fixos, status do prazo e ordem da "Minha fila".
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { diaUtil, diasUteisEntre, ordenarFila, PRAZOS_PADRAO, resumoFila, somarDiasUteis, statusPrazo, validarPrazos } from "../shared/prazos.mjs";
+import { diaUtil, diasUteisEntre, ordenarFila, PRAZOS_ANTERIORES, PRAZOS_PADRAO, resumoFila, somarDiasUteis, statusPrazo as statusPadrao, validarPrazos } from "../shared/prazos.mjs";
+// Estes casos foram escritos com os prazos anteriores à 2026.12.2 (Dados 5, N1 10, N2 15, publicação 5);
+// os padrões do fluxo enxuto (5.6) estão em tests/prazos-fluxo-enxuto.test.mjs.
+const statusPrazo = (item, hoje, prazos = PRAZOS_ANTERIORES) => statusPadrao(item, hoje, prazos);
 
 test("dias úteis pulam fim de semana e feriados nacionais fixos", () => {
   assert.equal(diaUtil("2026-12-11"), true, "sexta");
@@ -34,7 +37,7 @@ test("status do prazo: no prazo, vence em breve, vence hoje e atrasada", () => {
   assert.equal(statusPrazo({ etapa: 4, entrada: "2026-12-01" }, "2026-12-01").grupo, "N2");
   assert.equal(statusPrazo({ etapa: 6, entrada: "2026-12-01" }, "2026-12-01").grupo, "PUBLICACAO");
   assert.equal(statusPrazo({ etapa: 8, entrada: "2026-12-01" }, "2026-12-01"), null, "publicado não tem prazo");
-  const curto = validarPrazos({ versao: 2, dias: { ...PRAZOS_PADRAO.dias, N1: 3 } });
+  const curto = validarPrazos({ versao: 2, dias: { ...PRAZOS_ANTERIORES.dias, N1: 3 } });
   assert.equal(statusPrazo(n1, "2026-12-07", curto).status, "atrasada", "prazo editado vale");
 });
 
@@ -46,7 +49,7 @@ test("fila ordena por vencimento, trilha provável e prioridade", () => {
     { id: "converter-baixa", etapa: 2, entrada: "2026-12-01", trilhaProvavel: "Converter", prioridade: "baixa" },
     { id: "converter-alta", etapa: 2, entrada: "2026-12-01", trilhaProvavel: "Converter", prioridade: "Alta" },
     { id: "atrasada", etapa: 1, entrada: "2026-11-25", prioridade: "baixa", evidenciasAConferir: 2 },
-  ], hoje);
+  ], hoje, PRAZOS_ANTERIORES);
   assert.deepEqual(fila.map((i) => i.id), ["atrasada", "converter-alta", "converter-baixa", "nutrir", "sem-prazo"]);
   const r = resumoFila(fila);
   assert.deepEqual(r.atrasadas.map((i) => i.id), ["atrasada"]);
@@ -69,6 +72,6 @@ test("entrada na etapa vem do registro do fluxo e a contagem usa os prazos por e
     { stage: 2, stage_log: log, created_at: "2026-11-30T10:00:00Z" }, // N1 desde 01/12 → vence 15/12
     { stage: 4, stage_log: log, created_at: "2026-11-30T10:00:00Z" }, // N2 desde 03/12 → vence 24/12
     { stage: 8, stage_log: log, created_at: "2026-11-30T10:00:00Z" },
-  ], "2026-12-11");
+  ], "2026-12-11", PRAZOS_ANTERIORES);
   assert.deepEqual(total, { atrasada: 1, "vence-hoje": 0, "vence-em-breve": 1, "no-prazo": 1 });
 });

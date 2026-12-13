@@ -142,6 +142,8 @@ export interface DadosFluxo {
   n2?: N2Registro;
   /** 5.4 · N2b condicional: gatilhos, dispensas, pedido e registro da segunda reunião. */
   n2b?: RegistroN2b;
+  /** 5.6 · Prazo com que a análise entrou (versão e dias úteis por grupo). */
+  prazos?: { versao: number; dias: { DADOS: number; N1: number; N2: number; PUBLICACAO: number } };
   revisao?: RevisaoRegistro;
   validacao?: ValidacaoRegistro;
   confirmacao?: Decisao;

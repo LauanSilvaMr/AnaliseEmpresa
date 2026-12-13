@@ -110,5 +110,6 @@ export const migrationNames = [
   "109_disec_concordancia",
   "110_startup_milestone",
   "111_child_form_2026_12_1",
+  "112_prazos_fluxo_enxuto",
 ];
 export const latestMigration = migrationNames.length;

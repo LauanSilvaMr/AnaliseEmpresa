@@ -58,6 +58,19 @@ try {
   assert.equal(f.stage, 2);
   pass('FILTROS_E_DADOS');
 
+  // 5.6 · Prazos do fluxo enxuto: a migração 112 trocou os padrões (a configuração original da 105 virou a
+  // "anterior") e o fluxo novo gravou o prazo com que entrou; o agendador lê o prazo por linha.
+  const sla = (await ctx.root.query("SELECT dias, anterior FROM adtis.stage_sla_config WHERE id=1")).rows[0];
+  assert.deepEqual(sla.dias, { DADOS: 3, N1: 5, N2: 10, PUBLICACAO: 3 });
+  assert.deepEqual(sla.anterior.dias, { DADOS: 5, N1: 10, N2: 15, PUBLICACAO: 5 });
+  assert.deepEqual(f.data.prazos?.dias, { DADOS: 3, N1: 5, N2: 10, PUBLICACAO: 3 }, JSON.stringify(f.data));
+  const cfgApi = (await ctx.request('/analysis-flow/sla-config', { cookie, expected: 200 })).json;
+  assert.deepEqual(cfgApi.config.anterior?.dias, sla.anterior.dias, 'a API entrega o prazo anterior');
+  const snap = (await ctx.root.query("SELECT adtis.scheduler_sla_snapshot() AS s")).rows[0].s;
+  const linha = snap.rows.find((r) => r.prazos?.dias?.N1 === 5);
+  assert.ok(linha && linha.n2b === false, JSON.stringify(snap.rows.slice(0, 2)));
+  pass('PRAZOS_GRAVADOS_NA_ENTRADA');
+
   browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ viewport: { width: 1600, height: 1100 } });
   await context.addCookies([{ name: 'adtis_session', value: cookie.split('=')[1], url: ctx.origin }]);

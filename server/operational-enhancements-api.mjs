@@ -215,10 +215,14 @@ export async function handleOperationalEnhancements({ path, req, res, actor, req
       200,
       await transaction(actor, async (c) => {
         await authorizeRoute(c, `GET ${path}`, {});
-        const row = (await c.query("SELECT versao, dias, updated_by, updated_at FROM adtis.stage_sla_config WHERE id=1")).rows[0];
+        const row = (await c.query("SELECT versao, dias, updated_by, updated_at, to_jsonb(cfg)->'anterior' AS anterior FROM adtis.stage_sla_config cfg WHERE id=1")).rows[0];
         let config = PRAZOS_PADRAO;
         try {
           if (row) config = validarPrazos({ versao: Number(row.versao), dias: row.dias });
+        } catch {}
+        // 5.6 · Prazo anterior (fluxos sem data.prazos entraram antes da 2026.12.2 e mantêm esse prazo).
+        try {
+          if (row?.anterior) config = { ...config, anterior: validarPrazos(row.anterior) };
         } catch {}
         let pendingEvidencesByStartup = {};
         try {

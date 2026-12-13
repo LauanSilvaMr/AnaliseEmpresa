@@ -3020,8 +3020,11 @@ var EmailCenterService = class {
 import crypto6 from "node:crypto";
 
 // shared/prazos.mjs
-var PRAZOS_VERSAO = "2026.12.1";
-var PRAZOS_PADRAO = Object.freeze({ versao: 1, dias: Object.freeze({ DADOS: 5, N1: 10, N2: 15, PUBLICACAO: 5 }) });
+var PRAZOS_VERSAO = "2026.12.2";
+var PRAZOS_PADRAO = Object.freeze({ versao: 2, dias: Object.freeze({ DADOS: 3, N1: 5, N2: 10, PUBLICACAO: 3 }) });
+var PRAZOS_ANTERIORES = Object.freeze({ versao: 1, dias: Object.freeze({ DADOS: 5, N1: 10, N2: 15, PUBLICACAO: 5 }) });
+var ACRESCIMO_N2B = 5;
+var MOTIVO_ACRESCIMO_N2B = "N2b marcada: +5 dias \xFAteis no prazo da N2.";
 var GRUPO_DA_ETAPA = Object.freeze({ 1: "DADOS", 2: "N1", 3: "N2", 4: "N2", 5: "PUBLICACAO", 6: "PUBLICACAO", 7: "PUBLICACAO" });
 var PRIMEIRA_ETAPA_DO_GRUPO = Object.freeze({ DADOS: 1, N1: 2, N2: 3, PUBLICACAO: 5 });
 var FERIADOS_FIXOS = Object.freeze(["01-01", "04-21", "05-01", "09-07", "10-12", "11-02", "11-15", "11-20", "12-25"]);
@@ -3057,14 +3060,25 @@ function diasUteisEntre(de, ate) {
   }
   return n * sinal;
 }
-function statusPrazo({ etapa, entrada }, hoje, prazos = PRAZOS_PADRAO) {
+function statusPrazo({ etapa, entrada, n2b = false }, hoje, prazos = PRAZOS_PADRAO) {
   const grupo = GRUPO_DA_ETAPA[etapa];
   if (!grupo || !entrada) return null;
-  const prazoDias = prazos.dias[grupo];
+  const acrescimo = grupo === "N2" && n2b ? ACRESCIMO_N2B : 0;
+  const prazoDias = prazos.dias[grupo] + acrescimo;
   const vence = somarDiasUteis(entrada, prazoDias);
   const diasRestantes = diasUteisEntre(hoje, vence);
   const status = isoDia(hoje) > vence ? "atrasada" : isoDia(hoje) === vence ? "vence-hoje" : diasRestantes <= AVISO_DIAS ? "vence-em-breve" : "no-prazo";
-  return { grupo, prazoDias, vence, diasRestantes, status, versao: PRAZOS_VERSAO };
+  return { grupo, prazoDias, vence, diasRestantes, status, versao: PRAZOS_VERSAO, ...acrescimo ? { acrescimo, motivo: MOTIVO_ACRESCIMO_N2B } : {} };
+}
+function prazosDoFluxo(prazosGravados, config = PRAZOS_PADRAO) {
+  for (const c of [prazosGravados, config?.anterior]) {
+    if (!c) continue;
+    try {
+      return validarPrazos(c);
+    } catch {
+    }
+  }
+  return config;
 }
 function validarPrazos(cfg) {
   const grupos = Object.keys(PRAZOS_PADRAO.dias);
@@ -3083,7 +3097,8 @@ function contarPrazos(linhas, hoje, prazos = PRAZOS_PADRAO) {
   const total = { atrasada: 0, "vence-hoje": 0, "vence-em-breve": 0, "no-prazo": 0 };
   for (const l of linhas) {
     const entrada = entradaNaEtapa(Number(l.stage), l.stage_log, l.created_at);
-    const p = entrada ? statusPrazo({ etapa: Number(l.stage), entrada }, hoje, prazos) : null;
+    const cfg = l.prazos !== void 0 || prazos?.anterior ? prazosDoFluxo(l.prazos, prazos) : prazos;
+    const p = entrada ? statusPrazo({ etapa: Number(l.stage), entrada, n2b: l.n2b === true }, hoje, cfg) : null;
     if (p) total[p.status]++;
   }
   return total;
