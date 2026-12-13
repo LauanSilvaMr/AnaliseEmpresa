@@ -13,6 +13,7 @@
  */
 import { PERGUNTAS_APOIO, PERGUNTAS_CHAVE } from "./disec-perguntas-2026-12-2.mjs";
 import { ROTEIRO_PADRAO } from "./n2-roteiro.mjs";
+import { DOCUMENTOS_PADRAO } from "./fluxo-enxuto.mjs";
 
 export const METODO_VERSAO = "2026.12.2";
 export const NOME_METODO_2026_12_2 = "DISEC — metodologia Meta 4 · versão 2026.12.2";
@@ -62,6 +63,7 @@ export function metodoVersao2026122(base) {
   config.reviewBand = [...REVIEW_BAND_PADRAO];
   config.validityMonths = VALIDADE_MESES_PADRAO;
   config.meetingScript = structuredClone(ROTEIRO_PADRAO);
+  config.documentList = structuredClone(DOCUMENTOS_PADRAO);
   const existentes = new Set((config.b1Ruler || []).map((r) => r.label));
   config.b1Ruler = [...(config.b1Ruler || []), ...B1_REGRAS_NOVAS.filter((r) => !existentes.has(r.label)).map((r) => structuredClone(r))];
   for (const c of config.criteria) {

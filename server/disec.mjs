@@ -16,6 +16,7 @@ import { bloqueioSugestoes, sugestaoValida } from "../shared/disec-suggestion.mj
 import { alertasCoerencia, mensagemBloqueio } from "../shared/disec-coherence.mjs";
 import { consultasValidas } from "../shared/kit-pesquisa.mjs";
 import { roteiroValido } from "../shared/n2-roteiro.mjs";
+import { documentosValidos } from "../shared/fluxo-enxuto.mjs";
 import { explicarResultado } from "../shared/disec-explanation.mjs";
 
 import {
@@ -387,6 +388,8 @@ export async function handleDisec({
         );
         // 3.5 · Roteiro da N2 configurável no método (partes, minutos e critérios sem repetição).
         insist(roteiroValido(config.meetingScript, config), 422, "INVALID_METHOD", "Roteiro da reunião inválido: partes com título, minutos e critérios do método, sem repetição.");
+        // 5.1 · Lista curta de documentos opcionais da coleta em paralelo.
+        insist(documentosValidos(config.documentList, config), 422, "INVALID_METHOD", "Lista de documentos inválida: até 8 itens com título, motivo e critérios do método.");
 
         const reason = text(
           body.reason,

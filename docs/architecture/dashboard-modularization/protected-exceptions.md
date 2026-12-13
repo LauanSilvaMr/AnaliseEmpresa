@@ -280,3 +280,8 @@ os arquivos cujo hash foi atualizado no manifesto (conteúdo do commit do item).
 
 - `ModalN2.tsx`: critérios da reunião (B4, C1, C2, C3) em branco recebem a resposta fechada do formulário 2026.12.1 como sugestão autodeclarada (teto de 3). O hash registrado agora também cobre a edição feita em `1d86b56` por outra sessão de trabalho, que não atualizou o manifesto.
 - `ModalN1.tsx` (fora do manifesto): sugestões dos critérios de mesa e enquadramento vindos do bloco DISEC.
+
+### 5.1 · Coleta em paralelo
+
+- `api.ts`: `lerPedidosDocumento` (leitura dos pedidos de documento da startup, rota existente `/api/workflow/startups/:id/documents`).
+- `ModalN1.tsx` (fora do manifesto): quadro "Documentos a receber" na F2.

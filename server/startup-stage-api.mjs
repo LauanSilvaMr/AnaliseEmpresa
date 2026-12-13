@@ -10,6 +10,7 @@
  * embasaram a decisão. O protocolo não altera a análise na Central de Análise.
  */
 import { transaction, mutation, shape, text, event } from "./repository.mjs";
+import { documentosDoMetodo, pedidosACriar } from "../shared/fluxo-enxuto.mjs";
 import { insist } from "./domain.mjs";
 import { evaluateTriage, checkTriageFilters } from "../shared/triage.mjs";
 import { etapaInicial } from "../shared/analysis-flow.mjs";
@@ -186,6 +187,17 @@ export async function handleStartupStages({ path, req, res, actor, reply, bodyOf
          ON CONFLICT (analysis_id) DO NOTHING`,
         [company.analysisId, etapaInicial(company.analysisState, Boolean(company.publishedAt))],
       );
+      // 5.1 · Coleta em paralelo: a lista curta de documentos opcionais do método é pedida de uma vez
+      // (workflow.document_request), sem prazo: podem chegar depois da N1, até a N2.
+      const metodo = (await c.query("SELECT config FROM adtis.disec_method ORDER BY version DESC LIMIT 1")).rows[0]?.config;
+      const existentes = (await c.query("SELECT title FROM workflow.document_request WHERE startup_id=$1", [startupId])).rows;
+      for (const d of pedidosACriar(documentosDoMetodo(metodo), existentes)) {
+        const r = await c.query(
+          "INSERT INTO workflow.document_request(startup_id,startup_reference,analysis_id,analysis_reference,title,reason,due_at,requested_by) VALUES($1,$1,$2,$2,$3,$4,NULL,$5) RETURNING id",
+          [startupId, company.analysisId, d.title, d.reason, actor.id],
+        );
+        await event(c, actor, "DOCUMENT_REQUESTED", r.rows[0].id, requestId);
+      }
     }
     const data = { id: row.id, startupId, startupName: company.name, stage: body.stage, protocol, reason, snapshot, createdAt: row.created_at, analysisId: company.analysisId };
     await event(c, actor, body.stage === "TRIAGEM" ? "STARTUP_SENT_TO_TRIAGE" : "STARTUP_SENT_TO_FOLLOWUP", startupId, requestId, null, { protocol, stage: body.stage });

@@ -1,4 +1,4 @@
-// 3.3 · Kit de pesquisa da N1 no navegador real (banco descartável): o link sai com o CNPJ e a fonte marcada
+// 3.3 · Kit de pesquisa da N1 (e 5.1 · documentos a receber) no navegador real (banco descartável): o link sai com o CNPJ e a fonte marcada
 // fica gravada na nota do critério. Os links só abrem a busca; nada é acessado pelo sistema.
 // (Montagem igual à de v2-central-n1-n2-browser.mjs.)
 //  - a Meta 4 é ativada pela rota oficial (scripts/ativar-metodologia-meta4.mjs);
@@ -83,6 +83,16 @@ try {
   assert.equal(await kit.locator('[data-kit="pncp"]').getAttribute('href'), 'https://pncp.gov.br/app/contratos?q=11222333000181');
   assert.equal(await kit.locator('[data-kit="anvisa"]').getAttribute('target'), '_blank');
   pass('KIT_LINK_COM_CNPJ');
+
+  // 5.1 · Coleta em paralelo: a entrada na triagem pediu de uma vez os 4 documentos opcionais (sem prazo);
+  // a N1 abre com o formulário e mostra os documentos a receber.
+  const pedidos = (await ctx.root.query("SELECT title, state, due_at FROM workflow.document_request WHERE startup_id=$1 ORDER BY title", [manual.id])).rows;
+  assert.equal(pedidos.length, 4, JSON.stringify(pedidos));
+  assert.ok(pedidos.every((p) => p.title.startsWith('Coleta inicial · ') && p.state === 'REQUESTED' && p.due_at === null));
+  const docs = n1.locator('[data-documentos]');
+  await docs.waitFor({ timeout: 15000 });
+  assert.match(await docs.textContent(), /Documentos a receber \(4\)/);
+  pass('COLETA_DOCUMENTOS_A_RECEBER');
 
   const a4 = n1.locator('[data-crit="regulatory"]');
   await a4.getByRole('button', { name: /^3/ }).click();

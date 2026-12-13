@@ -6,12 +6,13 @@
  */
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { calculatePreliminary, isMeta4, phaseCriteria, type MetodoDisec, type NotaCriterio, type PayloadDisec } from '../../../../../shared/disec-method.mjs';
-import { lerAnalise, lerDisec, lerEvidenciasPublicas, decidirEvidenciaPublica, type AvaliacaoDisec, type EvidenciaPublica, type RespostaFormulario } from '../api';
+import { lerAnalise, lerDisec, lerEvidenciasPublicas, lerPedidosDocumento, decidirEvidenciaPublica, type AvaliacaoDisec, type EvidenciaPublica, type RespostaFormulario } from '../api';
 import { sugestaoN1 } from '../../../../../shared/diagnostico-plano.mjs';
 import { sugestoesFormulario, type RespostaDisec } from '../../../../../shared/formulario-2026-12-1.mjs';
 import { SUGESTAO_FORMULARIO, bloqueioSugestoes, registroSugestao } from '../../../../../shared/disec-suggestion.mjs';
 import { sugestaoB5PorMunicipio, verticaisPorCnae } from '../../../../../shared/cnae-saude.mjs';
 import { linksDePesquisa } from '../../../../../shared/kit-pesquisa.mjs';
+import { situacaoDocumentos } from '../../../../../shared/fluxo-enxuto.mjs';
 import { alertasCoerencia } from '../../../../../shared/disec-coherence.mjs';
 import { CORTE, FORMULARIO_POR_CRITERIO } from '../config';
 import { respostaCompleta } from '../lib';
@@ -48,12 +49,17 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
   const [sugestao, setSugestao] = useState<'aguardando' | 'aplicada' | 'nenhuma'>('aguardando');
   const [evidenciasPub, setEvidenciasPub] = useState<EvidenciaPublica[]>([]);
   const [salvandoEv, setSalvandoEv] = useState('');
+  // 5.1 · Coleta em paralelo: a N1 abre com o formulário recebido; os documentos podem chegar até a N2.
+  const [documentos, setDocumentos] = useState<{ recebidos: string[]; aReceber: string[] } | null>(null);
 
   useEffect(() => {
     let vivo = true;
     if (l.e.realId) {
       lerEvidenciasPublicas(l.e.realId)
         .then((items) => { if (vivo) setEvidenciasPub(items); })
+        .catch(() => undefined);
+      lerPedidosDocumento(l.e.realId)
+        .then((items) => { if (vivo) setDocumentos(situacaoDocumentos(items)); })
         .catch(() => undefined);
     }
     // Respostas do formulário de origem (quando a empresa veio do Diagnóstico e a sessão pode ler a captação).
@@ -237,6 +243,18 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
                   {formulario.length > 0 && 'As notas de Maturidade (A1 a A5) e a vertical principal vieram das respostas do Diagnóstico Empresarial, que são autodeclaradas e ficam no máximo em 3. '}
                   {notas.some((n) => n.suggested?.rule === 'b5-municipio-ibge') && 'O B5 veio do município da sede no cadastro CNPJ. '}
                   Confira cada nota sugerida e confirme ou ajuste antes de concluir.
+                </p>
+              </div>
+            )}
+            {fase === 2 && documentos && documentos.recebidos.length + documentos.aReceber.length > 0 && (
+              <div className="dnote" data-documentos style={{ margin: '0 0 12px' }}>
+                <span className="tg" style={cor(documentos.aReceber.length ? '#b45309' : '#0f766e')}>
+                  {documentos.aReceber.length ? `Documentos a receber (${documentos.aReceber.length})` : 'Documentos recebidos'}
+                </span>
+                <p style={{ margin: '6px 0 0' }}>
+                  {documentos.aReceber.length > 0 && <>A receber, até a N2: {documentos.aReceber.join(' · ')}. </>}
+                  {documentos.recebidos.length > 0 && <>Recebidos: {documentos.recebidos.join(' · ')}. </>}
+                  São opcionais: a N1 segue com o formulário e a pesquisa de mesa.
                 </p>
               </div>
             )}

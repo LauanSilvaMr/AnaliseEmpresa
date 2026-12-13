@@ -8,7 +8,7 @@
     "frontend/pages/ranking-geral.html": "b74968b167cb54cddfa93e0dcae6bf71cd71ee3a80bcafc64b567c5329f4a5dc",
     "frontend/src/admin/methodology-model.js": "08aa6fad457598c3dacf4796c82b8c271a27fc3739a7957d71af7065550a387e",
     "frontend/src/features/analyses/CentralAnalises.tsx": "c4cc598bd2883f2dd98d84f5be8193a9486330e2d566bd36657089f00cf73ac8",
-    "frontend/src/features/analyses/api.ts": "13619ec0fa1612aae6fd71191c024d022139f5a656258ed7baeac54e13cab8be",
+    "frontend/src/features/analyses/api.ts": "a3698e36b73a5e979d8103017fa405a5c1e216124601e0d8793bb3f2346bdd0f",
     "frontend/src/features/analyses/components/Agenda.tsx": "d49a69e233b28470202fce0996d0b9016971a3888068496b0efdc0f029583c6b",
     "frontend/src/features/analyses/components/Comum.tsx": "adcacb3d719b3f5b158fa4eb77260bdd369a001e24420befe225557e100f8504",
     "frontend/src/features/analyses/components/Fila.tsx": "72f93ff87bfe9fe62c9852ca45c870b748dd46700dc2709e1c3bd903f324dac6",

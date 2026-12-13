@@ -202,6 +202,12 @@ export interface EvidenciaPublica {
   decision_note: string | null;
 }
 
+/** 5.1 · Pedidos de documento da startup (título e situação), para a lista "documentos a receber". */
+export async function lerPedidosDocumento(startupId: string): Promise<Array<{ title: string; state: string }>> {
+  const r = await pedir<{ items: Array<{ title: string; state: string }> }>(`/api/workflow/startups/${encodeURIComponent(startupId)}/documents`);
+  return (r.items ?? []).map((x) => ({ title: x.title, state: x.state }));
+}
+
 export async function lerEvidenciasPublicas(startupId: string): Promise<EvidenciaPublica[]> {
   const r = await pedir<{ items: EvidenciaPublica[] }>(`/api/startups/${encodeURIComponent(startupId)}/public-evidences`);
   return r.items ?? [];
