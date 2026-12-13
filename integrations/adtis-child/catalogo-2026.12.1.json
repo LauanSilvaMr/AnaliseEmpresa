@@ -149,7 +149,7 @@
   "disec": [
     {
       "id": "B1_vertical",
-      "bloco": "Solução e vertical",
+      "bloco": "Sua solução",
       "criterio": "B1",
       "tipo": "escolha",
       "texto": "Em que área da saúde sua solução atua?",
@@ -190,7 +190,7 @@
     },
     {
       "id": "B1_encaixe",
-      "bloco": "Solução e vertical",
+      "bloco": "Sua solução",
       "criterio": "B1",
       "tipo": "escolha",
       "texto": "Como ela se encaixa nessa área?",
@@ -211,7 +211,7 @@
     },
     {
       "id": "A1",
-      "bloco": "Solução e vertical",
+      "bloco": "Sua solução",
       "criterio": "A1",
       "tipo": "ancora",
       "texto": "Em que estágio está a sua solução?",

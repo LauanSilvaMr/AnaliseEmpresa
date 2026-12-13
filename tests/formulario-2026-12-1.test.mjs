@@ -122,3 +122,27 @@ test("conclusão da N1: alertas do formulário entram na lista de pontos a confi
   const f = applyFlowAction({ stage: 2, analysts: ["a1"], data: {}, stageLog: {} }, ctx, { action: "n1", revision: 1, perguntas: Object.fromEntries(defaultMethod.criteria.flatMap((c) => { const q = perguntasAprofundamento(c.id, "desk"); return q.length ? [[c.id, q.map(() => "Conclusão sintética com fonte ou limitação.")]] : []; })) });
   assert.ok(f.data.n1.pontos.some((p) => p.id === "coerencia:COH-A4-FONTE:A4"));
 });
+
+// BLOCO 6 · aceite: linguagem da startup, sem jargão do método.
+import { readFileSync } from "node:fs";
+test("6.4/6.5 · nenhum texto do formulário usa âncora, persona, vertical nem códigos de critério", () => {
+  const catalogo = JSON.parse(readFileSync(new URL("../integrations/adtis-child/catalogo-2026.12.1.json", import.meta.url), "utf8"));
+  const textos = [
+    ...PERGUNTAS_DISEC.flatMap((q) => [q.texto, q.bloco, ...q.opcoes.map(([, t]) => t)]),
+    ...catalogo.perguntas.flatMap((q) => [q.texto, q.dimensao, q.nota, q.bloco].filter(Boolean)),
+    ...catalogo.disec.flatMap((q) => [q.texto, q.bloco, ...q.opcoes.map(([, t]) => t)]),
+  ];
+  const proibido = /âncora|ancora|persona|vertical|\b[AB][1-5]\b|\bC[1-3]\b/i;
+  for (const t of textos) assert.ok(!proibido.test(t), t);
+  // 6.5 · Gestão no fim, marcada como plano de ação, textos até 15 palavras e até 6 opções nas de marcar.
+  for (const q of catalogo.perguntas) {
+    assert.match(q.nota, /plano de ação/);
+    assert.ok(q.texto.split(/\s+/).length <= 15, q.texto);
+  }
+  // Toda pergunta-chave do formulário: 5 opções mais "Não sei", e "Não sei" deixa o critério em branco.
+  for (const q of PERGUNTAS_DISEC.filter((x) => x.tipo === "ancora")) {
+    assert.deepEqual(q.opcoes.map(([c]) => c), ["1", "2", "3", "4", "5", "ns"]);
+    assert.equal(q.opcoes[5][1], "Não sei");
+    assert.deepEqual(sugestoesFormulario([{ id: q.id, valores: ["ns"] }], defaultMethod).notas, [], q.id);
+  }
+});

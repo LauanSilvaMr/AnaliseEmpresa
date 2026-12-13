@@ -26,11 +26,11 @@ const opcoes = (lista) => lista.map((x) => (Array.isArray(x) ? x : [x.normalize(
 /** Bloco DISEC do formulário 2026.12.1 (ordem de exibição). `criterio` é o código do critério DISEC. */
 export const PERGUNTAS_DISEC = Object.freeze([
   // Solução e vertical (B1, A1)
-  { id: "B1_vertical", bloco: "Solução e vertical", criterio: "B1", tipo: "escolha", texto: "Em que área da saúde sua solução atua?",
+  { id: "B1_vertical", bloco: "Sua solução", criterio: "B1", tipo: "escolha", texto: "Em que área da saúde sua solução atua?",
     opcoes: [["V1", "Insumos farmacêuticos ativos (princípios ativos de remédios)"], ["V2", "Reagentes e kits de diagnóstico"], ["V3", "Equipamentos, dispositivos e materiais médico-hospitalares"], ["V4", "Soluções digitais para a saúde"], ["V5", "Inovação social em saúde"], ["V6", "Ciência de fronteira em saúde"], ["ADJ", "Outra área ligada à saúde"], ["OUT", "Fora da saúde"]] },
-  { id: "B1_encaixe", bloco: "Solução e vertical", criterio: "B1", tipo: "escolha", texto: "Como ela se encaixa nessa área?",
+  { id: "B1_encaixe", bloco: "Sua solução", criterio: "B1", tipo: "escolha", texto: "Como ela se encaixa nessa área?",
     opcoes: [["direct", "É a função principal (direto)"], ["complementary", "Apoia essa área (complementar)"], ["adjacent", "É ligada à saúde, mas não é cuidado nem diagnóstico (adjacente)"]] },
-  { id: "A1", bloco: "Solução e vertical", criterio: "A1", tipo: "ancora", texto: "Em que estágio está a sua solução?",
+  { id: "A1", bloco: "Sua solução", criterio: "A1", tipo: "ancora", texto: "Em que estágio está a sua solução?",
     opcoes: ancora(["Ainda é uma ideia", "Temos um protótipo testado só pela equipe", "Já testamos com usuários de fora", "Está funcionando em piloto real com usuários da saúde", "Está em operação contínua"]) },
   // Saúde e SUS (B3)
   { id: "B3", bloco: "Saúde e SUS", criterio: "B3", tipo: "ancora", texto: "Como sua solução ajuda o SUS?",
