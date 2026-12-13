@@ -50,3 +50,12 @@ test('elegibilidade enviada pelo painel é validada e limitada', () => {
   assert.throws(() => cleanEligibility({ filtros: ['a'.repeat(9000)] }), /Resumo de elegibilidade inválido/);
   assert.equal(cleanEligibility({ filtros: Array(30).fill({ filtro: 'F1' }) }).filtros.length, 10);
 });
+
+test('2026.12.1: o bloco DISEC da etapa 1 entra no diagnóstico de origem só com códigos', () => {
+  const detail = { instancia: 'i1', id: 'p1', form_versao: '2026.12.1', versao: 1, atualizado_em: '2026-12-08T00:00:00.000Z',
+    etapas: { 1: { dados: { organizacao: 'Org' }, disec: [{ id: 'A1', valores: ['4'] }, { id: 'B1_vertical', valores: ['V2'] }, { id: 'x; drop', valores: ['1'] }] } }, catalogo: [] };
+  const o = buildChildOrigin({ detail, opportunity: null, scored: null, verticals: [], eligibility: null, reason: 'Justificativa sintética', actor: { id: 'u1', name: 'Admin' }, now: Date.parse('2026-12-08T02:00:00.000Z') });
+  assert.deepEqual(o.disec, [{ id: 'A1', valores: ['4'] }, { id: 'B1_vertical', valores: ['V2'] }]);
+  const antigo = buildChildOrigin({ detail: { ...detail, form_versao: '2026.11.2', etapas: { 1: { dados: {} } } }, opportunity: null, scored: null, verticals: [], eligibility: null, reason: 'Justificativa sintética', actor: { id: 'u1', name: 'Admin' }, now: Date.parse('2026-12-08T02:00:00.000Z') });
+  assert.equal(antigo.disec, undefined);
+});

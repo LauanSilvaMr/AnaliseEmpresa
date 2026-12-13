@@ -59,6 +59,12 @@ function answers(detail) {
   }));
 }
 
+/** Respostas do bloco DISEC (formulário 2026.12.1): id e códigos das opções. */
+function disecAnswers(lista) {
+  return list(lista, 40).filter((r) => r && typeof r.id === "string" && /^[A-C][0-9](_[a-z]+)?$/.test(r.id))
+    .map((r) => ({ id: r.id, valores: list(r.valores, 10).map((v) => str(v, 40)) }));
+}
+
 export function buildChildOrigin({ detail, opportunity, scored, verticals, eligibility, reason, actor, now }) {
   const s1 = { ...(detail?.etapas?.[1]?.dados || {}) };
   delete s1.aceite_termo; delete s1.declaracao_veracidade;
@@ -73,6 +79,8 @@ export function buildChildOrigin({ detail, opportunity, scored, verticals, eligi
     perfil: Object.fromEntries(Object.entries(s1).map(([k, v]) => [k, str(v, 300)])),
     resultado: detail.resultado ?? null,
     respostas: answers(detail),
+    // 2026.12.1: bloco DISEC (perguntas fechadas) da etapa 1, só códigos de opção, sem dado pessoal.
+    ...(Array.isArray(detail?.etapas?.[1]?.disec) ? { disec: disecAnswers(detail.etapas[1].disec) } : {}),
     pontuacao: scored ? {
       leadScore: scored.lead_score, fatores: scored.score_breakdown, prioridade: scored.priority,
       trilha: trackLabel(scored.projected_track), trilhaCodigo: scored.projected_track,

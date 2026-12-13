@@ -13,7 +13,7 @@ import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
 
-from catalog import CATALOG, FORM_VERSION, TERM_VERSION, calculate, contact_email, normalize_answers, normalize_profile
+from catalog import CATALOG, DISEC, FORM_VERSION, TERM_VERSION, calculate, contact_email, normalize_answers, normalize_disec, normalize_profile
 
 DAY = 86400
 TOKEN_PATTERN = re.compile(r"[A-Za-z0-9_-]{43}")
@@ -247,7 +247,10 @@ class ChildStore:
         if version != FORM_VERSION or type(stage) is not int or not 1 <= stage <= 5 or type(expected) is not int:
             raise ChildError(422, "INVALID_STAGE", "Etapa ou versão inválida.")
         try:
+            disec = None
             if stage == 1:
+                # 2026.12.1: o bloco DISEC chega junto com a organização e fica em etapas[1].disec.
+                disec = normalize_disec(data.get("disec") if isinstance(data, dict) else None) if DISEC else None
                 data = normalize_profile(data)
             elif stage < 5:
                 data = normalize_answers(data, stage)
@@ -279,6 +282,8 @@ class ChildStore:
             previous = stages.get(str(stage))
             completed_at = previous["concluida_em"] if previous else now
             stages[str(stage)] = {"concluida_em": completed_at, **({"dados": data} if stage < 5 else {})}
+            if disec is not None:
+                stages["1"]["disec"] = disec
             if stage == 1 and verified_at and verified_at > completed_at:
                 # An updated address can be verified after initial completion.
                 stages["1"]["email_atualizado_em"] = verified_at

@@ -12,7 +12,8 @@
  * acrescenta o índice 16 (vertical declarada, não pontua), que o plano e a sugestão da N1 ignoram.
  * Fonte única para o servidor (server/child-payload.mjs) e a interface.
  */
-export const FORM_VERSOES_PONTUADAS = Object.freeze(["2026.11.1", "2026.11.2"]);
+/** 2026.12.1 (BLOCO 4) repete as 16 perguntas de Gestão e acrescenta o bloco DISEC (shared/formulario-2026-12-1.mjs). */
+export const FORM_VERSOES_PONTUADAS = Object.freeze(["2026.11.1", "2026.11.2", "2026.12.1"]);
 export const FORM_VERSAO_PLANO = FORM_VERSOES_PONTUADAS[0];
 export const versaoComPlano = (versao) => FORM_VERSOES_PONTUADAS.includes(versao);
 export const DIMENSOES_DIAGNOSTICO = [

@@ -7,13 +7,16 @@ from pathlib import Path
 
 # Flag: ADTIS_CHILD_FORM_VERSION=2026.11.2 ativa o catálogo com a pergunta de vertical DISEC (tipo "vt").
 # A pergunta é declaratória: não pontua no formulário e não define o B1 (o analista confirma na N1).
-FORM_VERSIONS = ("2026.11.1", "2026.11.2")
+# Flag: ADTIS_CHILD_FORM_VERSION=2026.12.1 ativa o bloco DISEC de perguntas fechadas (catalogo["disec"],
+# gravado em etapas[1].disec). As 16 perguntas de Gestão são as mesmas e só alimentam o plano de ação.
+FORM_VERSIONS = ("2026.11.1", "2026.11.2", "2026.12.1")
 FORM_VERSION = os.environ.get("ADTIS_CHILD_FORM_VERSION", "2026.11.1")
 if FORM_VERSION not in FORM_VERSIONS:
     raise RuntimeError("ADTIS_CHILD_FORM_VERSION inválida: use " + " ou ".join(FORM_VERSIONS) + ".")
 TERM_VERSION = "2026.11.1"
 CATALOG = json.loads(Path(__file__).with_name("catalogo-" + FORM_VERSION + ".json").read_text(encoding="utf-8"))
 QUESTIONS = CATALOG["perguntas"]
+DISEC = CATALOG.get("disec", [])
 DIMENSIONS = list(dict.fromkeys(question["dimensao"] for question in QUESTIONS if question.get("pontua", True)))
 LEVELS = [(0, "Inicial"), (35, "Em desenvolvimento"), (60, "Estruturada"), (80, "Avançada")]
 
@@ -75,6 +78,37 @@ def normalize_answers(data, stage, partial=False):
     if not partial and any(q["tipo"] == "sn" and i not in answers for i, q in questions.items()):
         raise ValueError("Responda a todas as perguntas obrigatórias.")
     return [{"indice": i, "valores": answers.get(i, [])} for i in sorted(questions) if i in answers or not partial]
+
+
+def normalize_disec(data):
+    """Bloco DISEC (2026.12.1): mesmas regras de shared/formulario-2026-12-1.mjs (validarRespostasDisec)."""
+    if not DISEC:
+        if data not in (None, []):
+            raise ValueError("Esta versão do formulário não tem o bloco DISEC.")
+        return None
+    questions = {q["id"]: q for q in DISEC}
+    if not isinstance(data, list) or len(data) > len(DISEC):
+        raise ValueError("Lista de respostas do bloco DISEC inválida.")
+    seen = {}
+    for answer in data:
+        if (not isinstance(answer, dict) or set(answer) != {"id", "valores"} or answer["id"] not in questions
+                or answer["id"] in seen or not isinstance(answer["valores"], list)):
+            raise ValueError("Resposta do bloco DISEC desconhecida ou repetida.")
+        q = questions[answer["id"]]
+        allowed = [code for code, _ in q["opcoes"]]
+        values = answer["valores"]
+        if (any(v not in allowed for v in values) or len(set(values)) != len(values)
+                or (q["tipo"] != "marcar" and len(values) != 1)):
+            raise ValueError("Resposta incompatível com a pergunta " + q["id"] + ".")
+        seen[q["id"]] = list(values)
+    for q in DISEC:
+        skip = q.get("pulaSe")
+        skipped = bool(skip) and seen.get(skip["id"], [None])[0] == skip["valor"]
+        if skipped and q["id"] in seen:
+            raise ValueError("A pergunta " + q["id"] + " é pulada nesta resposta.")
+        if not skipped and q["tipo"] == "ancora" and q["id"] not in seen:
+            raise ValueError("Responda a pergunta " + q["id"] + " (vale \"Não sei\").")
+    return [{"id": q["id"], "valores": seen[q["id"]]} for q in DISEC if q["id"] in seen]
 
 
 def calculate(stages):

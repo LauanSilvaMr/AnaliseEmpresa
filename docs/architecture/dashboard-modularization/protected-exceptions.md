@@ -275,3 +275,8 @@ os arquivos cujo hash foi atualizado no manifesto (conteúdo do commit do item).
 - `ModalN2.tsx`: lista "Confirmar na reunião" no topo da Inicialização e da primeira parte das Perguntas (marcar confirmado ou ajustado); decisor presente marcado no início; com `meetingScript` no método (2026.12.2), as abas das Perguntas são as partes do roteiro (5.3) com o tempo sugerido. Métodos sem roteiro mantêm as duas abas.
 - `types.ts`: `N1Registro.pontos`, `N2Registro.pontos` e `N2Registro.decisor`.
 - `shared/disec-method.mjs` **não** foi alterado: o roteiro é validado em `server/disec.mjs` (`roteiroValido`).
+
+### 4.1 e 4.2 · Formulário 2026.12.1
+
+- `ModalN2.tsx`: critérios da reunião (B4, C1, C2, C3) em branco recebem a resposta fechada do formulário 2026.12.1 como sugestão autodeclarada (teto de 3). O hash registrado agora também cobre a edição feita em `1d86b56` por outra sessão de trabalho, que não atualizou o manifesto.
+- `ModalN1.tsx` (fora do manifesto): sugestões dos critérios de mesa e enquadramento vindos do bloco DISEC.

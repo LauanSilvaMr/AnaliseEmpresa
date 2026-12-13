@@ -32,6 +32,7 @@ import { AnRow, Av, Barra, Grp, Insights, Modal, cor } from './Comum';
 import { EnquadramentoVertical, ListaCriterios, notasIniciais, type Enquadramento } from './CriteriosDisec';
 import { pontosPendentes, roteiroDaReuniao, type PontoConfirmar } from '../../../../../shared/n2-roteiro.mjs';
 import { CONFIRMAR_NA_REUNIAO } from '../../../../../shared/disec-perguntas-2026-12-2.mjs';
+import { sugestoesFormulario, type RespostaDisec } from '../../../../../shared/formulario-2026-12-1.mjs';
 import { progressoAprofundamento } from '../../../../../shared/disec-aprofundamento.mjs';
 
 interface Calculo {
@@ -72,14 +73,22 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
 
   useEffect(() => {
     let vivo = true;
-    lerAnalise(l.id)
-      .then((a) => vivo && setFormulario(a.onboarding?.childOrigin?.respostas ?? []))
-      .catch(() => undefined);
+    const analise = lerAnalise(l.id).catch(() => null);
+    void analise.then((a) => vivo && a && setFormulario(a.onboarding?.childOrigin?.respostas ?? []));
     rascunhoDisec(l.id)
-      .then(({ avaliacao, metodo }) => {
+      .then(async ({ avaliacao, metodo }) => {
         if (!vivo) return;
         setDisec({ av: avaliacao, metodo });
-        setNotas(notasIniciais(metodo, avaliacao.payload.scores));
+        // 2026.12.1 (BLOCO 4): critérios da reunião em branco recebem a resposta fechada do formulário como
+        // sugestão autodeclarada (teto de 3), que o analista confirma ou troca ao ouvir a startup.
+        const disecForm = ((await analise)?.onboarding?.childOrigin as { disec?: RespostaDisec[] } | null | undefined)?.disec ?? [];
+        const sug = disecForm.length && !avaliacao.completed_at ? sugestoesFormulario(disecForm, metodo, { fases: ['interview'] }).notas : [];
+        if (!vivo) return;
+        setNotas(notasIniciais(metodo, avaliacao.payload.scores).map((s) => {
+          const g = sug.find((x) => x.id === s.id);
+          return g && s.value == null ? { ...s, value: g.value, filledBy: g.filledBy, justification: g.justification, suggested: g.suggested } : s;
+        }));
+        if (sug.length) notasMudaram.current = true;
         const p = avaliacao.payload;
         setEnq({ primaryVertical: p.primaryVertical ?? '', secondaryVerticals: p.secondaryVerticals ?? [], verticalFit: p.verticalFit ?? '', verticalReason: p.verticalReason ?? '' });
         setPrio((p.priority as '' | 'A' | 'B' | 'C') ?? '');

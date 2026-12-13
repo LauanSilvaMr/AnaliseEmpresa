@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { insist } from "./domain.mjs";
 import { FORM_VERSOES_PONTUADAS } from "../shared/diagnostico-plano.mjs";
+import { FORM_VERSAO_DISEC, PERGUNTAS_DISEC, validarRespostasDisec } from "../shared/formulario-2026-12-1.mjs";
 
 export const childUuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 export const childVersion = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,39}$/;
@@ -18,6 +19,8 @@ const verticalQuestion = 16;
 const verticalVersion = "2026.11.2";
 export const childVerticalOptions = Object.freeze(["V1", "V2", "V3", "V4", "V5", "V6", "ADJ", "OUT"]);
 const hasVertical = (id) => id === verticalVersion;
+/** 2026.12.1: bloco DISEC de perguntas fechadas, gravado em etapas[1].disec. */
+const hasDisec = (id) => id === FORM_VERSAO_DISEC;
 const dimensions = [
   "Estratégia e gestão", "Solução e tecnologia", "Processos e operação",
   "Público e relacionamento", "Finanças e captação de recursos",
@@ -80,6 +83,14 @@ function catalog(body, id) {
       q.tipo === (multiple.has(i) ? "ck" : "sn")) &&
       (!hasVertical(id) || perguntas.some((q) => q.tipo === "vt")), "Catálogo incompatível com a versão de pontuação.");
   }
+  if (hasDisec(id)) {
+    // O bloco DISEC do catálogo é o da regra versionada (mesmo id, critério, tipo e opções).
+    requireInput(Array.isArray(body.disec) && body.disec.length === PERGUNTAS_DISEC.length && body.disec.every((q, i) =>
+      object(q) && q.id === PERGUNTAS_DISEC[i].id && q.criterio === PERGUNTAS_DISEC[i].criterio && q.tipo === PERGUNTAS_DISEC[i].tipo &&
+      isDeepStrictEqual(q.opcoes, PERGUNTAS_DISEC[i].opcoes.map((o) => [...o]))), "Bloco DISEC incompatível com a versão 2026.12.1.");
+    return { form_versao: id, perguntas, disec: PERGUNTAS_DISEC.map((q) => ({ id: q.id, bloco: q.bloco, criterio: q.criterio, tipo: q.tipo, texto: q.texto, opcoes: q.opcoes.map((o) => [...o]) })) };
+  }
+  requireInput(body.disec === undefined, "Esta versão do formulário não tem o bloco DISEC.");
   return { form_versao: id, perguntas };
 }
 
@@ -196,6 +207,11 @@ function diagnostic(body, id, now) {
     previous = completed;
     const data = n === 1 ? (organization = profile(entry.dados)) : n < 5 ? normalizeAnswers(entry.dados, n, formVersion) : undefined;
     stages[n] = data === undefined ? { concluida_em: completed } : { concluida_em: completed, dados: data };
+    if (n === 1 && hasDisec(formVersion)) {
+      const disec = validarRespostasDisec(entry.disec);
+      requireInput(disec.ok, disec.erro);
+      stages[1].disec = disec.respostas;
+    } else if (n === 1) requireInput(entry.disec === undefined, "Esta versão do formulário não tem o bloco DISEC.");
   }
   let verifiedAt = null;
   if (organization.email) {

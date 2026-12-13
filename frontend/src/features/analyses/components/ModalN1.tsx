@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { calculatePreliminary, isMeta4, phaseCriteria, type MetodoDisec, type NotaCriterio, type PayloadDisec } from '../../../../../shared/disec-method.mjs';
 import { lerAnalise, lerDisec, lerEvidenciasPublicas, decidirEvidenciaPublica, type AvaliacaoDisec, type EvidenciaPublica, type RespostaFormulario } from '../api';
 import { sugestaoN1 } from '../../../../../shared/diagnostico-plano.mjs';
+import { sugestoesFormulario, type RespostaDisec } from '../../../../../shared/formulario-2026-12-1.mjs';
 import { SUGESTAO_FORMULARIO, bloqueioSugestoes, registroSugestao } from '../../../../../shared/disec-suggestion.mjs';
 import { sugestaoB5PorMunicipio, verticaisPorCnae } from '../../../../../shared/cnae-saude.mjs';
 import { linksDePesquisa } from '../../../../../shared/kit-pesquisa.mjs';
@@ -33,6 +34,8 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
   const [enq, setEnq] = useState<Enquadramento>({ primaryVertical: '', secondaryVerticals: [], verticalFit: '', verticalReason: '' });
   const [erro, setErro] = useState('');
   const [formulario, setFormulario] = useState<RespostaFormulario[]>([]);
+  // Formulário 2026.12.1: bloco DISEC de perguntas fechadas (BLOCO 4).
+  const [formDisec, setFormDisec] = useState<RespostaDisec[]>([]);
   const [verticalSugerida, setVerticalSugerida] = useState('');
   // Cadastro CNPJ (só CNAEs e município IBGE interessam aqui): dica de vertical e sugestão de B5.
   const [registro, setRegistro] = useState<{ cnae?: string; cnaesSecundarios?: Array<{ codigo?: string; descricao?: string }>; municipioIbge?: string; queriedAt?: string } | null>(null);
@@ -57,8 +60,9 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
     lerAnalise(l.id)
       .then((a) => {
         if (!vivo) return;
-        const origem = a.onboarding?.childOrigin as { respostas?: RespostaFormulario[]; pontuacao?: { vertical?: { codigo?: string } | null } } | null | undefined;
+        const origem = a.onboarding?.childOrigin as { respostas?: RespostaFormulario[]; disec?: RespostaDisec[]; pontuacao?: { vertical?: { codigo?: string } | null } } | null | undefined;
         setFormulario(origem?.respostas ?? []);
+        setFormDisec(origem?.disec ?? []);
         setVerticalSugerida(origem?.pontuacao?.vertical?.codigo ?? '');
         setRegistro(a.onboarding?.registry ?? null);
         setSetorDeclarado([a.onboarding?.childOrigin?.perfil?.setor, a.onboarding?.businessModel].filter(Boolean).join(' '));
@@ -116,21 +120,31 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
     if (sugestao !== 'aguardando' || !metodo) return;
     if (base) return setSugestao('nenhuma');
     if (!analiseLida) return;
-    const sugeridas = formulario.length ? sugestaoN1(formulario, FORMULARIO_POR_CRITERIO) : [];
-    const vertical = /^V[1-6]$/.test(verticalSugerida) ? verticalSugerida : '';
+    // 2026.12.1: cada resposta fechada vira a sugestão do critério (teto de 3, autodeclarada); versões
+    // anteriores seguem com a sugestão pelas práticas do Diagnóstico.
+    const doBloco = formDisec.length ? sugestoesFormulario(formDisec, metodo, { fases: ['desk'] }) : null;
+    const sugeridas: Array<{ id: string; value: number; justification: string; suggested?: NonNullable<NotaCriterio['suggested']> }> = doBloco
+      ? doBloco.notas
+      : formulario.length
+        ? sugestaoN1(formulario, FORMULARIO_POR_CRITERIO)
+        : [];
+    const enqForm = doBloco?.enquadramento && /^(V[1-6]|ADJ|OUT)$/.test(doBloco.enquadramento.primaryVertical) ? doBloco.enquadramento : null;
+    const vertical = enqForm ? '' : /^V[1-6]$/.test(verticalSugerida) ? verticalSugerida : '';
     // B5 pelo município IBGE da sede (Fortaleza 4, outro do CE 3, fora do CE nada).
     const b5 = sugestaoB5PorMunicipio(registro?.municipioIbge, registro?.queriedAt);
-    if (!sugeridas.length && !vertical && !b5) return setSugestao('nenhuma');
+    if (!sugeridas.length && !vertical && !b5 && !enqForm) return setSugestao('nenhuma');
     setNotas((ns) => ns.map((s) => {
       const g = sugeridas.find((x) => x.id === s.id);
       // Sugestões automáticas: ficam como 'startup' + suggested até o analista confirmar ou trocar (LGPD art. 20).
-      if (g && s.value === null) return { ...s, value: g.value, filledBy: 'startup', justification: g.justification, suggested: registroSugestao(g.value, SUGESTAO_FORMULARIO) };
+      // B5 pelo município (fonte oficial) tem precedência sobre o B5 declarado no formulário.
       if (b5 && s.id === 'territory' && s.value === null) return { ...s, value: b5.value, filledBy: 'startup', justification: b5.justification, suggested: b5.suggested };
+      if (g && s.value === null) return { ...s, value: g.value, filledBy: 'startup', justification: g.justification, suggested: g.suggested ?? registroSugestao(g.value, SUGESTAO_FORMULARIO) };
       return s;
     }));
     if (vertical) setEnq((e) => (e.primaryVertical ? e : { ...e, primaryVertical: vertical }));
+    if (enqForm) setEnq((e) => (e.primaryVertical ? e : { ...e, primaryVertical: enqForm.primaryVertical, verticalFit: (enqForm.verticalFit || e.verticalFit) as Enquadramento['verticalFit'] }));
     setSugestao('aplicada');
-  }, [sugestao, metodo, base, formulario, verticalSugerida, analiseLida, registro]);
+  }, [sugestao, metodo, base, formulario, formDisec, verticalSugerida, analiseLida, registro]);
 
   const cnae = verticaisPorCnae(registro, { setor: setorDeclarado });
   const mudarNota = (id: string, p: Partial<NotaCriterio>) => setNotas((ns) => ns.map((s) => (s.id === id ? { ...s, ...p } : s)));
