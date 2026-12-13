@@ -77,7 +77,8 @@ export function decidirN2b(gatilhos, anterior = {}, { method, agora = new Date()
   const pendentes = gatilhos.filter((g) => !dispensados.has(g.code));
   const pedido = anterior.pedido || null;
   const necessaria = pendentes.length > 0 || Boolean(pedido);
-  const base = { necessaria, gatilhos, pendentes, dispensas, pedido, calculadoEm: agora, versao: N2B_VERSAO };
+  // `n2a`: nota e trilha calculadas ao fim da N2a (5.7 mede se a nota mudou depois da N2b).
+  const base = { necessaria, gatilhos, pendentes, dispensas, pedido, calculadoEm: agora, versao: N2B_VERSAO, ...(anterior.n2a ? { n2a: anterior.n2a } : {}) };
   if (!necessaria) return { ...base, registro: gatilhos.length ? "N2b dispensada com justificativa" : "N2b não necessária" };
   const motivos = pedido ? [...pendentes, { code: "N2B-PEDIDA", motivo: `Pedida pelo analista: ${pedido.justificativa}` }] : pendentes;
   return { ...base, registro: "N2b marcada", roteiro: roteiroN2b(motivos, method), ...(anterior.realizada ? { realizada: anterior.realizada } : {}) };

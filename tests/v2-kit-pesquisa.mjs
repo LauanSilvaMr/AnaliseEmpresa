@@ -71,6 +71,13 @@ try {
   assert.ok(linha && linha.n2b === false, JSON.stringify(snap.rows.slice(0, 2)));
   pass('PRAZOS_GRAVADOS_NA_ENTRADA');
 
+  // 5.7 · Saúde do fluxo pela rota (banco real): poucos casos aparecem como "menos de 5".
+  const saude = (await ctx.request('/analytics/flow-health', { cookie, expected: 200 })).json;
+  assert.equal(saude.versao, '2026.12.2');
+  assert.deepEqual(saude.n2b.faixa, [10, 30]);
+  assert.ok(['menos de 5', 0].includes(saude.tempos.entradaAtePublicacao.n), JSON.stringify(saude.tempos));
+  pass('SAUDE_DO_FLUXO_ROTA');
+
   browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ viewport: { width: 1600, height: 1100 } });
   await context.addCookies([{ name: 'adtis_session', value: cookie.split('=')[1], url: ctx.origin }]);
@@ -85,6 +92,10 @@ try {
     return d;
   };
   const n1 = await abrir(/^N1 · /, /Triagem de mesa/);
+  // 5.7 · O quadro "Saúde do fluxo" aparece no painel da Central.
+  await central.locator('[data-saude-fluxo]').waitFor({ state: 'attached', timeout: 20000 });
+  assert.match(await central.locator('[data-saude-fluxo]').textContent(), /Saúde do fluxo.*Com N2b \(referência 10% a 30%\)/s);
+  pass('SAUDE_DO_FLUXO_QUADRO');
   await n1.waitFor({ timeout: 30000 });
 
   const fase = (n) => n1.getByRole('tab', { name: new RegExp(`^F${n}`) });

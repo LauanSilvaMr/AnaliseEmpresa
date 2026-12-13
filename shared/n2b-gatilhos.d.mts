@@ -10,6 +10,7 @@ export interface RegistroN2b {
   versao: string;
   roteiro?: { minutos: number; pontos: Array<{ code: string; motivo: string; ponto: string }> };
   realizada?: { resumo: string; por: string; em: string };
+  n2a?: { final: number | null; status: string | null };
 }
 export declare const N2B_VERSAO: string;
 export declare const N2B_MINUTOS_PADRAO: number;

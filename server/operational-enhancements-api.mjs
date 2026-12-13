@@ -2,6 +2,7 @@ import { transaction, mutation, shape, text, event } from "./repository.mjs";
 import { authorizeRoute } from "./authorization.mjs";
 import { insist, DomainError } from "./domain.mjs";
 import { PRAZOS_PADRAO, validarPrazos } from "../shared/prazos.mjs";
+import { FAIXA_N2B_PADRAO, saudeDoFluxo } from "../shared/saude-fluxo.mjs";
 import { montarDevolutiva } from "../shared/devolutiva.mjs";
 import { agregadoMotivos } from "../shared/motivos-saida.mjs";
 import { montarPrevisaoMeta4 } from "../shared/meta4-previsao.mjs";
@@ -24,6 +25,7 @@ const AGREEMENT_ITEM_RX = /^\/api\/analytics\/disec-agreement\/([a-f0-9-]{36})$/
 const QUARTER_RE = /^\d{4}-T[1-4]$/;
 const MILESTONES_RX = /^\/api\/startups\/([a-f0-9-]{36})\/milestones$/;
 const OUTCOMES_PATH = "/api/analytics/disec-outcomes";
+const FLOW_HEALTH_PATH = "/api/analytics/flow-health";
 const DATA_ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Notas da segunda avaliação: { criterionId: 1..5 | null }, só critérios do método e dentro da escala. */
@@ -537,6 +539,30 @@ export async function handleOperationalEnhancements({ path, req, res, actor, req
     reply(res, result.status, result.data, result.replayed ? { "Idempotency-Replayed": "true" } : {});
     return true;
   }
+  // 5.7 · Saúde do fluxo: só contagens e médias; grupos com menos de 5 aparecem como "menos de 5".
+  if (path === FLOW_HEALTH_PATH && req.method === "GET") {
+    reply(
+      res,
+      200,
+      await transaction(actor, async (c) => {
+        await authorizeRoute(c, `GET ${path}`, {});
+        const linhas = (await c.query(
+          `SELECT f.stage, f.stage_log, f.created_at, f.data, (s.archived_at IS NOT NULL) AS arquivada
+             FROM adtis.analysis_flow f JOIN adtis.startup s ON s.id=f.startup_id
+            WHERE s.deleted_at IS NULL`,
+        )).rows.map((r) => ({ stage: Number(r.stage), stage_log: r.stage_log, created_at: new Date(r.created_at).toISOString(), data: r.data, arquivada: r.arquivada }));
+        const cfg = (await c.query("SELECT versao, dias, to_jsonb(cfg)->'anterior' AS anterior FROM adtis.stage_sla_config cfg WHERE id=1")).rows[0];
+        let prazos = PRAZOS_PADRAO;
+        try { if (cfg) prazos = { ...validarPrazos({ versao: Number(cfg.versao), dias: cfg.dias }), ...(cfg.anterior ? { anterior: validarPrazos(cfg.anterior) } : {}) }; } catch {}
+        // Faixa de referência da N2b: configurável no método vigente (`n2bReferenceBand`), padrão 10% a 30%.
+        const metodo = (await c.query("SELECT config FROM adtis.disec_method ORDER BY version DESC LIMIT 1")).rows[0]?.config;
+        const faixa = Array.isArray(metodo?.n2bReferenceBand) && metodo.n2bReferenceBand.length === 2 && metodo.n2bReferenceBand.every((x) => Number.isFinite(x) && x >= 0 && x <= 100) ? metodo.n2bReferenceBand : FAIXA_N2B_PADRAO;
+        return saudeDoFluxo(linhas, { hoje: new Date(), prazos, faixaN2b: faixa });
+      }),
+    );
+    return true;
+  }
+
   if (path === OUTCOMES_PATH && req.method === "GET") {
     reply(
       res,

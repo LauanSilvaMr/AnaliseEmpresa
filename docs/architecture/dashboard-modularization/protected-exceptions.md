@@ -309,3 +309,8 @@ os arquivos cujo hash foi atualizado no manifesto (conteúdo do commit do item).
 - `lib.ts`: `prazoDaLinha` e a ordenação usam o prazo com que a análise entrou (`prazosDoFluxo`) e o acréscimo de +5 dias úteis da N2b.
 - `Fila.tsx`: a ordenação de "Minha fila" usa o prazo de cada análise.
 - `types.ts`: `DadosFluxo.prazos`.
+
+### 5.7 · Saúde do fluxo
+
+- `CentralAnalises.tsx`: o quadro novo `components/SaudeFluxoPainel.tsx` (fora do manifesto) abaixo do quadro da concordância. Só essas duas linhas; o hash registrado é o desta versão (edições em andamento de outra sessão no mesmo arquivo não entram).
+- `api.ts`: `lerSaudeFluxo`.

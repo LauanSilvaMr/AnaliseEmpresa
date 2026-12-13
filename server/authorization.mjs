@@ -17,6 +17,7 @@ export function routeContract(route, body = {}) {
   if (path === "/api/analytics/meta4-forecast" && method === "GET") return { action: "reports.read", any: true };
   if (path === "/api/analytics/disec-agreement" && method === "GET") return { action: "superadmin.manage", global: true };
   if (path === "/api/analytics/disec-outcomes" && method === "GET") return { action: "reports.read", any: true };
+  if (path === "/api/analytics/flow-health" && method === "GET") return { action: "reports.read", any: true };
   if ((m = path.match(/^\/api\/startups\/([a-f0-9-]{36})\/milestones$/)) && method === "GET") return { action: "evaluation.read", startupId: m[1] };
   if ((m = path.match(/^\/api\/startups\/([a-f0-9-]{36})\/milestones$/)) && method === "POST") return { action: "evaluation.triage", startupId: m[1] };
   if (path === "/api/analytics/disec-agreement/sample" && method === "POST") return { action: "superadmin.manage", global: true };

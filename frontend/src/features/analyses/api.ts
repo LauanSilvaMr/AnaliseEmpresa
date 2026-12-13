@@ -311,5 +311,8 @@ export interface AcompanhamentoDisec {
   equidade: Record<'vertical' | 'municipio' | 'porte', Array<{ grupo: string; total: number | null; rotulo: string; notaMedia: number | null; porTrilha: Record<string, number> | null }>>;
 }
 export const lerAcompanhamento = () => pedir<AcompanhamentoDisec>('/api/analytics/disec-outcomes');
+
+/** 5.7 · Saúde do fluxo (só contagens; grupos com menos de 5 como "menos de 5"). */
+export const lerSaudeFluxo = () => pedir<import('../../../../shared/saude-fluxo.mjs').SaudeFluxo>('/api/analytics/flow-health');
 export const registrarMarco = (startupId: string, m: { kind: string; occurredOn: string; source: string }) =>
   pedir<{ id: string }>(`/api/startups/${encodeURIComponent(startupId)}/milestones`, m);

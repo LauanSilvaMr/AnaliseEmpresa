@@ -380,7 +380,7 @@ export function applyFlowAction(current, ctx, body) {
       try { resultado = calculateAssessment(ev.payload, ev.method); } catch (e) { insist(false, 422, "N2_INCOMPLETE", e.message); }
       const alertas = alertasCoerencia(ev.payload, ev.method, { uf: f.data.dados?.campos?.uf, ...(ctx.formulario || {}) });
       const gatilhos = gatilhosN2b({ resultado, method: ev.method, alertas, decisor: f.data.n2?.decisor });
-      f.data.n2b = decidirN2b(gatilhos, f.data.n2b || {}, { method: ev.method, agora: agora.toISOString() });
+      f.data.n2b = decidirN2b(gatilhos, { ...(f.data.n2b || {}), n2a: { final: resultado.final ?? null, status: resultado.complete ? resultado.status : null } }, { method: ev.method, agora: agora.toISOString() });
       break;
     }
     case "n2b": {
