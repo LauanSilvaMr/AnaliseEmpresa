@@ -1,7 +1,11 @@
 /* Save and synchronize the approved diagnostic form through the external service. */
 (() => {
   "use strict";
-  const formVersion = "2026.11.1";
+  // Versão do catálogo ativo, informada pelo serviço (/progresso); 2026.11.1 até a primeira resposta.
+  let formVersion = "2026.11.1";
+  // 2026.12.1 · bloco DISEC: uma seção por tela na etapa 1, com progresso, tempo estimado e rascunho automático.
+  let blocoDisec = null;
+  let secao = -1;
   let consent = false;
   let revision = 0;
   let session = crypto.randomUUID();
@@ -81,6 +85,90 @@
     ...Object.fromEntries(Object.entries(fields).map(([id, name]) => [name, $(id).value.trim()])),
     aceite_termo: $("aceite").checked, declaracao_veracidade: $("veraz").checked,
   });
+  /* ------------------------------------------------ bloco DISEC (formulário 2026.12.1) */
+  const disecRaiz = document.createElement("section");
+  disecRaiz.id = "disecSecoes";
+  disecRaiz.hidden = true;
+  disecRaiz.setAttribute("aria-label", "Perguntas sobre a solução");
+  const secoes = () => (blocoDisec ? [...new Set(blocoDisec.map((q) => q.bloco))] : []);
+  const pulada = (q) => q.pulaSe && document.querySelector(`input[name="d_${q.pulaSe.id}"]:checked`)?.value === q.pulaSe.valor;
+  function disecAnswers() {
+    if (!blocoDisec) return [];
+    return blocoDisec.flatMap((q) => {
+      if (pulada(q)) return [];
+      const valores = Array.from(document.querySelectorAll(`input[name="d_${q.id}"]:checked`), (i) => i.value);
+      return valores.length ? [{ id: q.id, valores }] : [];
+    });
+  }
+  const faltando = (nome) => blocoDisec.filter((q) => q.bloco === nome && q.tipo === "ancora" && !pulada(q) &&
+    !document.querySelector(`input[name="d_${q.id}"]:checked`));
+  function atualizarPuladas() {
+    for (const q of blocoDisec || []) {
+      const el = disecRaiz.querySelector(`[data-pergunta="${q.id}"]`);
+      if (!el) continue;
+      el.hidden = Boolean(pulada(q));
+      mostrar(el, !el.hidden);
+      if (el.hidden) el.querySelectorAll("input").forEach((i) => { i.checked = false; });
+    }
+  }
+  function montarDisec(bloco) {
+    blocoDisec = bloco;
+    const nomes = secoes();
+    const total = nomes.length;
+    disecRaiz.innerHTML = "";
+    const topo = document.createElement("div");
+    topo.className = "mcnote";
+    topo.innerHTML = '<div><b>Sobre a sua solução · cerca de 15 minutos no total</b><p data-disec-progresso></p>' +
+      '<div role="progressbar" aria-label="Progresso do bloco sobre a solução" aria-valuemin="0" aria-valuemax="' + total + '" style="height:6px;background:#ffffff33;border-radius:4px"><i style="display:block;height:6px;border-radius:4px;background:#f4a340;width:0"></i></div>' +
+      '<p class="hint">Suas respostas são salvas sozinhas a cada clique. Pode parar e voltar depois.</p></div>';
+    disecRaiz.append(topo);
+    nomes.forEach((nome, i) => {
+      const fs = document.createElement("fieldset");
+      fs.dataset.secao = String(i);
+      fs.hidden = true;
+      fs.innerHTML = `<legend class="kicker">${esc(nome)}</legend>` + bloco.filter((q) => q.bloco === nome).map((q) => {
+        const multipla = q.tipo === "marcar";
+        const opcoes = q.opcoes.map(([v, t]) => `<label><input type="${multipla ? "checkbox" : "radio"}" name="d_${q.id}" value="${esc(v)}"><span>${esc(t)}</span></label>`).join("");
+        return `<div class="q" data-pergunta="${q.id}"><p>${esc(q.texto)}${multipla ? ' <span class="mcb">Marque todas que se aplicam</span>' : ""}</p><div class="ctl${multipla ? " ck" : ""}">${opcoes}</div></div>`;
+      }).join("");
+      disecRaiz.append(fs);
+    });
+    const nav = document.createElement("div");
+    nav.className = "adtis-sync-actions";
+    nav.append(action("← Seção anterior", () => irSecao(secao - 1)));
+    disecRaiz.append(nav);
+    disecRaiz.addEventListener("change", atualizarPuladas);
+    document.querySelector('.step[data-step="0"]').append(disecRaiz);
+  }
+  function irSecao(n) {
+    const passo0 = document.querySelector('.step[data-step="0"]');
+    secao = Math.max(-1, Math.min(n, secoes().length - 1));
+    // O CSS da página pode sobrepor `hidden`: o bloco e a organização se alternam por `display`.
+    for (const el of passo0.children) if (el !== disecRaiz) mostrar(el, secao < 0);
+    disecRaiz.hidden = secao < 0;
+    mostrar(disecRaiz, secao >= 0);
+    disecRaiz.querySelectorAll("fieldset").forEach((fs) => { fs.hidden = Number(fs.dataset.secao) !== secao; mostrar(fs, !fs.hidden); });
+    const total = secoes().length;
+    const barra = disecRaiz.querySelector("[role=progressbar]");
+    if (barra) {
+      barra.setAttribute("aria-valuenow", String(secao + 1));
+      barra.querySelector("i").style.width = `${((secao + 1) / total) * 100}%`;
+    }
+    const texto = disecRaiz.querySelector("[data-disec-progresso]");
+    if (texto) texto.textContent = secao >= 0 ? `Seção ${secao + 1} de ${total}: ${secoes()[secao]}` : "";
+    atualizarPuladas();
+    scrollTo({ top: 0, behavior: "smooth" });
+  }
+  function restaurarDisec(lista) {
+    if (!blocoDisec) return;
+    const marcas = new Map((lista || []).map((r) => [r.id, r.valores]));
+    for (const input of disecRaiz.querySelectorAll("input[name^=d_]")) input.checked = marcas.get(input.name.slice(2))?.includes(input.value) ?? false;
+    atualizarPuladas();
+  }
+  /** Mostra ou esconde vencendo regras `!important` do CSS da página. */
+  const mostrar = (el, visivel) => (visivel ? el.style.removeProperty("display") : el.style.setProperty("display", "none", "important"));
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
   function answers(stage) {
     return Q.flatMap((_, indice) => {
       if (stage && !PG[stage - 2].every((boundary, i) => i === 0 ? indice >= boundary : indice < boundary)) return [];
@@ -202,7 +290,16 @@
     }
     step = Math.min(data.etapa_concluida || 0, 4);
     cong = data.etapa_concluida === 5;
+    if (data.form_versao) formVersion = data.form_versao;
+    if (data.bloco_disec && !blocoDisec) montarDisec(data.bloco_disec);
+    restaurarDisec(data.rascunho?.disec ?? saved[1]?.disec);
     window.show();
+    // Retomada no meio do bloco DISEC: volta na primeira seção com pergunta em aberto.
+    if (blocoDisec && step === 0 && data.rascunho?.disec?.length) {
+      const nomes = secoes();
+      const aberta = nomes.findIndex((nome) => faltando(nome).length > 0);
+      irSecao(aberta < 0 ? nomes.length - 1 : aberta);
+    } else if (blocoDisec) irSecao(-1);
   }
 
   let authorization = Promise.resolve();
@@ -260,7 +357,7 @@
     draftTimer = setTimeout(async () => {
       try {
         await authorization;
-        if (consent && !completing) await request("/rascunho", { perfil: readProfile(), respostas: answers() }, "PUT");
+        if (consent && !completing) await request("/rascunho", { perfil: readProfile(), respostas: answers(), ...(blocoDisec ? { disec: disecAnswers() } : {}) }, "PUT");
       } catch {}
     }, 800);
   }
@@ -330,11 +427,29 @@
       event("validacao_falhou");
       return;
     }
+    // 2026.12.1 · Etapa 1 com o bloco DISEC: depois da organização, uma seção por tela.
+    if (blocoDisec && currentStage() === 1) {
+      const nomes = secoes();
+      if (secao >= 0) {
+        const falta = faltando(nomes[secao]);
+        if (falta.length) {
+          $("err").textContent = `Responda as perguntas desta seção (vale "Não sei"). Faltam ${falta.length}.`;
+          event("validacao_falhou");
+          return;
+        }
+      }
+      if (secao < nomes.length - 1) {
+        $("err").textContent = "";
+        irSecao(secao + 1);
+        draft();
+        return;
+      }
+    }
     completing = true;
     $("next").disabled = true;
     clearTimeout(draftTimer);
     const stage = currentStage();
-    const data = stage === 1 ? readProfile() : answers(stage);
+    const data = stage === 1 ? { ...readProfile(), ...(blocoDisec ? { disec: disecAnswers() } : {}) } : answers(stage);
     try {
       try {
         await saveStage(stage, data);
@@ -343,6 +458,7 @@
         await saveStage(stage, data);
       }
       step++;
+      if (blocoDisec && stage === 1) irSecao(-1);
       window.show();
       announce("");
     } catch (error) {

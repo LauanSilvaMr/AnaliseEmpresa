@@ -80,8 +80,9 @@ def normalize_answers(data, stage, partial=False):
     return [{"indice": i, "valores": answers.get(i, [])} for i in sorted(questions) if i in answers or not partial]
 
 
-def normalize_disec(data):
-    """Bloco DISEC (2026.12.1): mesmas regras de shared/formulario-2026-12-1.mjs (validarRespostasDisec)."""
+def normalize_disec(data, partial=False):
+    """Bloco DISEC (2026.12.1): mesmas regras de shared/formulario-2026-12-1.mjs (validarRespostasDisec).
+    partial=True (rascunho salvo a cada resposta): aceita perguntas ainda sem resposta."""
     if not DISEC:
         if data not in (None, []):
             raise ValueError("Esta versão do formulário não tem o bloco DISEC.")
@@ -106,7 +107,7 @@ def normalize_disec(data):
         skipped = bool(skip) and seen.get(skip["id"], [None])[0] == skip["valor"]
         if skipped and q["id"] in seen:
             raise ValueError("A pergunta " + q["id"] + " é pulada nesta resposta.")
-        if not skipped and q["tipo"] == "ancora" and q["id"] not in seen:
+        if not partial and not skipped and q["tipo"] == "ancora" and q["id"] not in seen:
             raise ValueError("Responda a pergunta " + q["id"] + " (vale \"Não sei\").")
     return [{"id": q["id"], "valores": seen[q["id"]]} for q in DISEC if q["id"] in seen]
 

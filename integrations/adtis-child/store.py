@@ -153,7 +153,8 @@ class ChildStore:
         with self._lock:
             row = self.browser(token, consent=False, required=False)
             if not row or row["revoked_at"]:
-                return {"consentimento": False, "etapa_concluida": 0, "versao": 0, "tem_registros": row is not None}
+                return {"consentimento": False, "etapa_concluida": 0, "versao": 0, "tem_registros": row is not None,
+                        "form_versao": FORM_VERSION, "bloco_disec": DISEC or None}
             saved = self.snapshot(row)
             return {
                 "consentimento": True,
@@ -162,6 +163,9 @@ class ChildStore:
                 "etapas": saved["etapas"] if saved else {},
                 "resultado": saved["resultado"] if saved else None,
                 "rascunho": json.loads(row["draft"]) if row["draft"] else None,
+                # Versão do catálogo ativo (a página envia a mesma) e, na 2026.12.1, o bloco DISEC.
+                "form_versao": FORM_VERSION,
+                "bloco_disec": DISEC or None,
             }
 
     def save_draft(self, token, draft):
@@ -176,12 +180,15 @@ class ChildStore:
         profile["declaracao_veracidade"] = raw_profile.get("declaracao_veracidade") is True
         try:
             answers = normalize_answers(draft.get("respostas", []), None, partial=True)
+            # 2026.12.1: respostas do bloco DISEC salvas a cada resposta (parciais).
+            disec = normalize_disec(draft.get("disec") or [], partial=True) if DISEC else None
         except ValueError as error:
             raise ChildError(422, "INVALID_DRAFT", str(error)) from None
+        saved = {"perfil": profile, "respostas": answers, **({"disec": disec} if disec else {})}
         with self.transaction():
             row = self.browser(token)
             self.db.execute("UPDATE browsers SET draft=? WHERE token_hash=?",
-                            (encode({"perfil": profile, "respostas": answers}), row["token_hash"]))
+                            (encode(saved), row["token_hash"]))
 
     def address_hash(self, email):
         return hmac.new(self._key, ("adtis-child-address:" + email).encode("utf-8"), hashlib.sha256).hexdigest()
