@@ -11,6 +11,7 @@ import { ativarMeta4 } from '../scripts/ativar-metodologia-meta4.mjs';
 import { ativarAncorasCompletas } from '../scripts/ativar-ancoras-completas.mjs';
 import { ativarMetodo2026122 } from '../scripts/ativar-metodo-2026-12-2.mjs';
 import { COLETA, SITUACOES } from '../shared/analysis-flow.mjs';
+import { perguntasAprofundamento } from '../shared/disec-aprofundamento.mjs';
 
 const pass = (m) => console.log('PASS', m);
 const ctx = await testRuntime(process.argv[2], {}, { realtime: true });
@@ -69,7 +70,12 @@ try {
   };
   h = (await api(disec, { action: 'save', id: av.id, revision: av.revision, payload })).json;
   assert.ok(h.items, JSON.stringify(h));
-  await acao({ action: 'n1' });
+  // Respostas obrigatórias do roteiro (regra do fluxo): conclusão sintética com fonte ou limitação.
+  const roteiroRespostas = (fase) => Object.fromEntries(metodo.criteria.flatMap((c) => {
+    const q = perguntasAprofundamento(c.id, fase);
+    return q.length ? [[c.id, q.map(() => 'Conclusão sintética com fonte ou limitação.')]] : [];
+  }));
+  await acao({ action: 'n1', perguntas: roteiroRespostas('desk') });
   assert.equal(f.stage, 3);
   const pontos = f.data.n1.pontos;
   assert.ok(pontos.some((p) => p.id === 'declarada:A1'), JSON.stringify(pontos));
@@ -82,7 +88,7 @@ try {
   f = (await ctx.request('/analysis-flow', { cookie, expected: 200 })).json.items.find((i) => i.analysisId === aid);
   await acao({ action: 'iniciar-n2' });
   const coleta = Object.fromEntries(COLETA.map(([k]) => [k, { st: 'ok', tags: [], obs: '' }]));
-  const n2 = { passo: 3, convidados: ['lsnADMIN'], time: 'Time sintético', inicio: '09:00', termino: '', coleta, notas: {}, justificativa: '', enquadramento: '', vertical: '' };
+  const n2 = { passo: 3, convidados: ['lsnADMIN'], time: 'Time sintético', inicio: '09:00', termino: '', coleta, notas: {}, justificativa: '', enquadramento: '', vertical: '', perguntas: roteiroRespostas('interview') };
   await acao({ action: 'n2', n2, concluir: false });
   // Sem marcar os pontos e o decisor, o servidor não conclui a N2.
   const recusa = await acao({ action: 'n2', n2: { ...n2, termino: '10:00', notas: { lsnADMIN: 8 }, justificativa: 'Justificativa sintética com mais de vinte caracteres.' }, concluir: true }, 422);
