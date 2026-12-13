@@ -3834,6 +3834,11 @@ var HourlySchedulerService = class {
 
 // shared/disec-method.mjs
 var METHOD_MODEL = "meta4";
+var pillars = [
+  ["maturity", "Maturidade"],
+  ["alignment", "Alinhamento ao DISEC"],
+  ["readiness", "Prontid\xE3o"]
+];
 var verticals = [
   [
     "V1",
@@ -4166,6 +4171,7 @@ function classify(maturity, alignment, thresholds = defaultMethod.thresholds) {
   const mature = maturity >= thresholds.maturity, aligned = alignment >= thresholds.alignment;
   return aligned ? mature ? "Converter" : "Desenvolver" : mature ? "Conectar" : "Nutrir";
 }
+var pillarLabel = Object.fromEntries(pillars);
 
 // server/analytics/evaluationInnovationService.ts
 var DISEC_TRACKS = ["CONVERTER", "DESENVOLVER", "CONECTAR", "NUTRIR"];
