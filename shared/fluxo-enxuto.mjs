@@ -56,3 +56,57 @@ export function situacaoDocumentos(pedidos = []) {
     aReceber: da.filter((p) => !RECEBIDO.has(p.state)).map(nome),
   };
 }
+
+/* ------------------------------------------------------------------ 5.2 · reunião agendada no início da N1 */
+
+/** Sugestão padrão da data da N2: 10 dias corridos depois da abertura da N1 (configurável no método). */
+export const DIAS_ATE_N2_PADRAO = 10;
+/** Alerta na fila quando a N1 não está concluída a 2 dias (corridos) da reunião. */
+export const ALERTA_N1_DIAS = 2;
+
+const diaUTC = (iso) => new Date(iso + "T12:00:00Z");
+const isoUTC = (d) => d.toISOString().slice(0, 10);
+
+/** Data sugerida da N2 (AAAA-MM-DD): `hoje` + dias corridos (método `meetingLeadDays`), adiada para dia útil. */
+export function sugestaoDataN2(hoje, method) {
+  const dias = Number.isInteger(method?.meetingLeadDays) && method.meetingLeadDays >= 1 && method.meetingLeadDays <= 60 ? method.meetingLeadDays : DIAS_ATE_N2_PADRAO;
+  const d = diaUTC(typeof hoje === "string" ? hoje.slice(0, 10) : isoUTC(new Date(hoje)));
+  d.setUTCDate(d.getUTCDate() + dias);
+  while ([0, 6].includes(d.getUTCDay())) d.setUTCDate(d.getUTCDate() + 1);
+  return isoUTC(d);
+}
+
+/** Dias corridos de `hoje` até a reunião (negativo se já passou). */
+export function diasAteReuniao(reuniao, hoje) {
+  if (!reuniao?.data || !/^\d{4}-\d{2}-\d{2}$/.test(reuniao.data)) return null;
+  const h = typeof hoje === "string" ? hoje.slice(0, 10) : isoUTC(new Date(hoje));
+  return Math.round((diaUTC(reuniao.data) - diaUTC(h)) / 86400000);
+}
+
+/**
+ * Alerta da fila: N1 (etapa 2) ainda não concluída a até 2 dias da reunião marcada.
+ * → `{ code: 'N1_PERTO_DA_REUNIAO', dias, texto }` ou null.
+ */
+export function alertaReuniaoN1({ etapa, reuniao }, hoje) {
+  if (Number(etapa) !== 2) return null;
+  const dias = diasAteReuniao(reuniao, hoje);
+  if (dias === null || dias > ALERTA_N1_DIAS) return null;
+  const quando = dias < 0 ? `a reunião era há ${-dias} dia(s)` : dias === 0 ? "a reunião é hoje" : `a reunião é em ${dias} dia(s)`;
+  return { code: "N1_PERTO_DA_REUNIAO", dias, texto: `N1 não concluída e ${quando}.` };
+}
+
+/**
+ * 5.2 · A reunião entra no cálculo de prazo da N1: o vencimento não passa de 2 dias antes da reunião.
+ * Recebe o prazo de shared/prazos.mjs (statusPrazo) e devolve o ajustado (mesma forma) com `motivo`.
+ */
+export function prazoN1ComReuniao(prazo, reuniao, hoje) {
+  if (!prazo || prazo.grupo !== "N1" || !reuniao?.data) return prazo;
+  const limite = diaUTC(reuniao.data);
+  limite.setUTCDate(limite.getUTCDate() - ALERTA_N1_DIAS);
+  const lim = isoUTC(limite);
+  if (lim >= prazo.vence) return prazo;
+  const h = typeof hoje === "string" ? hoje.slice(0, 10) : isoUTC(new Date(hoje));
+  const diasRestantes = Math.round((diaUTC(lim) - diaUTC(h)) / 86400000);
+  const status = h > lim ? "atrasada" : h === lim ? "vence-hoje" : diasRestantes <= ALERTA_N1_DIAS ? "vence-em-breve" : "no-prazo";
+  return { ...prazo, vence: lim, diasRestantes, status, motivo: `Reunião da N2 em ${reuniao.data}: a N1 fecha 2 dias antes.` };
+}

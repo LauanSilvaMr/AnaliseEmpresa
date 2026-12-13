@@ -1,6 +1,7 @@
 /** Fila de análises: abas por etapa, filtros, tabela paginada e legenda. A linha só tem a ação da etapa. */
 import { useState, type ReactElement } from 'react';
 import { PRAZOS_PADRAO, ordenarFila, resumoFila, type ConfigPrazos } from '../../../../../shared/prazos.mjs';
+import { alertaReuniaoN1 } from '../../../../../shared/fluxo-enxuto.mjs';
 import { ETAPAS, PRAZO_DIAS } from '../config';
 import { COR, acaoDaLinha, diaCurto, duracao, entradaFluxo, etapa, filtrar, iniciais, isoDia, liberaEm, n2Liberada, paginar, pad, pct, prazoDaLinha, situacao } from '../lib';
 import { abrirModal, acionarLinha } from '../store';
@@ -75,6 +76,9 @@ function Falta({ l, agora }: { l: LinhaFila; agora: Date }): ReactElement {
 function Tempo({ l, agora, prazos }: { l: LinhaFila; agora: Date; prazos: ConfigPrazos }): ReactElement {
   const nome = etapa(l.etapa).nome;
   const prazo = prazoDaLinha(l, agora, prazos);
+  // 5.2 · Reunião marcada na abertura da N1: aparece na fila; alerta se a N1 não fechar 2 dias antes.
+  const reuniao = l.etapa === 2 ? l.fluxo.data.reuniao : undefined;
+  const alerta = alertaReuniaoN1({ etapa: l.etapa, reuniao }, agora);
   if (l.horas === null && !prazo)
     return (
       <div className="tm">
@@ -87,6 +91,12 @@ function Tempo({ l, agora, prazos }: { l: LinhaFila; agora: Date; prazos: Config
       <b>
         {nome} {l.horas !== null ? `há ${duracao(l.horas)}` : ''}
       </b>
+      {alerta && (
+        <small className="al" data-alerta-reuniao>
+          {alerta.texto}
+        </small>
+      )}
+      {reuniao && !alerta && <small data-reuniao>N2 marcada para {diaCurto(reuniao.data)} às {reuniao.hora}</small>}
       {l.etapa === 8 ? (
         <small>Resultado publicado</small>
       ) : prazo?.status === 'atrasada' ? (

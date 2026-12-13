@@ -285,3 +285,10 @@ os arquivos cujo hash foi atualizado no manifesto (conteúdo do commit do item).
 
 - `api.ts`: `lerPedidosDocumento` (leitura dos pedidos de documento da startup, rota existente `/api/workflow/startups/:id/documents`).
 - `ModalN1.tsx` (fora do manifesto): quadro "Documentos a receber" na F2.
+
+### 5.2 · Reunião agendada no início da N1
+
+- `lib.ts`: `prazoDaLinha` aplica `prazoN1ComReuniao` (com a reunião marcada, a N1 vence até 2 dias antes).
+- `Fila.tsx`: data da N2 marcada e alerta "N1 não concluída…" a 2 dias da reunião. O hash agora também cobre a edição de `1d86b56` (outra sessão), que não atualizou o manifesto.
+- `store.ts`: `marcarReuniaoN1` (ação `agenda` já na etapa 2). O hash agora também cobre a edição de `1d86b56` (outra sessão).
+- `ModalN1.tsx` (fora do manifesto): campo "Marque a N2" com a sugestão de 10 dias corridos.

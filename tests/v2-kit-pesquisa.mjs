@@ -94,6 +94,18 @@ try {
   assert.match(await docs.textContent(), /Documentos a receber \(4\)/);
   pass('COLETA_DOCUMENTOS_A_RECEBER');
 
+  // 5.2 · A N1 pede a data da N2 (sugestão de 10 dias corridos) e grava no fluxo, ainda na etapa 2.
+  const marcar = n1.locator('[data-marcar-n2]');
+  await marcar.waitFor({ timeout: 10000 });
+  const sugerida = await marcar.getByLabel('Data da N2').inputValue();
+  assert.match(sugerida, /^\d{4}-\d{2}-\d{2}$/);
+  await marcar.getByRole('button', { name: 'Marcar a N2' }).click();
+  await marcar.getByText(/Marcada para/).waitFor({ timeout: 15000 });
+  const fluxoN1 = (await ctx.request('/analysis-flow', { cookie, expected: 200 })).json.items.find((i) => i.analysisId === aid);
+  assert.equal(fluxoN1.stage, 2);
+  assert.deepEqual(fluxoN1.data.reuniao, { data: sugerida, hora: '10:00' });
+  pass('N2_MARCADA_NA_ABERTURA_DA_N1');
+
   const a4 = n1.locator('[data-crit="regulatory"]');
   await a4.getByRole('button', { name: /^3/ }).click();
   await a4.getByLabel(/^Evidência · /).fill('Protocolo sintético 25351.000000/2026-00');

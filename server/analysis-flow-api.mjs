@@ -305,12 +305,13 @@ export function applyFlowAction(current, ctx, body) {
         em: agora.toISOString(),
       };
       avancar(3);
-      delete f.data.reuniao;
+      // 5.2 · A reunião marcada na abertura da N1 continua valendo na Agenda.
       break;
     }
     case "agenda": {
       shape(body, ["action", "revision", "data", "hora"]);
-      exigeEtapa(3);
+      // 5.2 · A data da N2 é marcada já na abertura da N1 (etapa 2) e pode ser ajustada na Agenda (etapa 3).
+      exigeEtapa(2, 3);
       exigeAnalista();
       insist(DIA.test(body.data) && HORA.test(body.hora), 422, "INVALID_SCHEDULE", "Informe dia e horário válidos.");
       const dia = new Date(body.data + "T12:00:00Z");

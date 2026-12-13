@@ -19,6 +19,7 @@ import {
 } from '../../../../shared/analysis-flow.mjs';
 import { classify, pillarNotes, type CriterioDisec, type MetodoDisec, type NotaCriterio, type Pilar } from '../../../../shared/disec-method.mjs';
 import { PRAZOS_PADRAO, entradaNaEtapa, ordenarFila, statusPrazo, type ConfigPrazos, type Prazo } from '../../../../shared/prazos.mjs';
+import { prazoN1ComReuniao } from '../../../../shared/fluxo-enxuto.mjs';
 import { BLOCOS_REVISAO_NOMES, BLOCOS_VALIDACAO_NOMES, CORTE, ETAPAS, PASSOS_N2, PRAZO_DIAS } from './config';
 import type { AcaoLinha, Analista, Empresa, EtapaFluxo, EtapaId, Filtros, LinhaFila, N2Registro, OrigemId, RegistroFluxo } from './types';
 
@@ -218,7 +219,8 @@ export function entradaFluxo(l: LinhaFila): string | null {
 
 export function prazoDaLinha(l: LinhaFila, agora: Date, prazos: ConfigPrazos = PRAZOS_PADRAO): Prazo | null {
   const entrada = entradaFluxo(l);
-  return entrada ? statusPrazo({ etapa: l.etapa, entrada }, agora, prazos) : null;
+  // 5.2 · Com a reunião marcada, a N1 vence até 2 dias antes dela.
+  return entrada ? (prazoN1ComReuniao(statusPrazo({ etapa: l.etapa, entrada }, agora, prazos), l.fluxo.data.reuniao, agora) as Prazo) : null;
 }
 
 export function filtrar(

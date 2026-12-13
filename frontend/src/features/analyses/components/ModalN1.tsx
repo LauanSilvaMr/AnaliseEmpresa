@@ -12,11 +12,11 @@ import { sugestoesFormulario, type RespostaDisec } from '../../../../../shared/f
 import { SUGESTAO_FORMULARIO, bloqueioSugestoes, registroSugestao } from '../../../../../shared/disec-suggestion.mjs';
 import { sugestaoB5PorMunicipio, verticaisPorCnae } from '../../../../../shared/cnae-saude.mjs';
 import { linksDePesquisa } from '../../../../../shared/kit-pesquisa.mjs';
-import { situacaoDocumentos } from '../../../../../shared/fluxo-enxuto.mjs';
+import { situacaoDocumentos, sugestaoDataN2 } from '../../../../../shared/fluxo-enxuto.mjs';
 import { alertasCoerencia } from '../../../../../shared/disec-coherence.mjs';
 import { CORTE, FORMULARIO_POR_CRITERIO } from '../config';
 import { respostaCompleta } from '../lib';
-import { fecharModal, salvarN1, useCentral } from '../store';
+import { fecharModal, marcarReuniaoN1, salvarN1, useCentral } from '../store';
 import type { LinhaFila } from '../types';
 import { AnRow, Grp, Modal, cor } from './Comum';
 import { EnquadramentoVertical, ListaCriterios, notasIniciais, type Enquadramento } from './CriteriosDisec';
@@ -229,6 +229,7 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
                 />
               )}
             </FasesN1>
+            <MarcarN2 l={l} metodo={metodo} ocupado={ocupado} />
             {fase === 1 && (
               <>
                 <GuiaTriagem />
@@ -426,5 +427,38 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
         )}
       </div>
     </Modal>
+  );
+}
+
+/** 5.2 · Ao abrir a N1, a tela pede a data da N2 (sugestão: 10 dias corridos, configurável no método). */
+function MarcarN2({ l, metodo, ocupado }: { l: LinhaFila; metodo: MetodoDisec | null; ocupado: boolean }): ReactElement {
+  const reuniao = l.fluxo.data.reuniao;
+  const [data, setData] = useState(() => reuniao?.data ?? sugestaoDataN2(new Date(), metodo));
+  const [hora, setHora] = useState(reuniao?.hora ?? '10:00');
+  const [editar, setEditar] = useState(false);
+  if (reuniao && !editar)
+    return (
+      <div className="dnote" data-marcar-n2 style={{ margin: '0 0 12px' }}>
+        <span className="tg" style={cor('#0f766e')}>Reunião da N2</span> Marcada para {reuniao.data.split('-').reverse().join('/')} às {reuniao.hora}. A N1 precisa fechar até 2 dias antes.{' '}
+        <button type="button" className="btn" onClick={() => setEditar(true)}>
+          Mudar a data
+        </button>
+      </div>
+    );
+  return (
+    <div className="dnote" data-marcar-n2 style={{ margin: '0 0 12px', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+      <span className="tg" style={cor('#b45309')}>Marque a N2</span>
+      <span>A reunião com a startup é marcada já agora; a N1 corre até 2 dias antes dela.</span>
+      <input type="date" aria-label="Data da N2" value={data} onChange={(e) => setData(e.target.value)} />
+      <input type="time" aria-label="Hora da N2" value={hora} onChange={(e) => setHora(e.target.value)} />
+      <button
+        type="button"
+        className="btn dk"
+        disabled={ocupado || !data || !hora}
+        onClick={() => void marcarReuniaoN1(l, data, hora).then((ok) => ok && setEditar(false))}
+      >
+        Marcar a N2
+      </button>
+    </div>
   );
 }

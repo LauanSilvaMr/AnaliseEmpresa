@@ -281,6 +281,15 @@ export async function salvarN1(l: LinhaFila, payload: PayloadDisec, concluir: bo
   return true;
 }
 
+/** 5.2 · Marca a data da N2 já na abertura da N1 (o modal continua aberto). */
+export async function marcarReuniaoN1(l: LinhaFila, data: string, hora: string): Promise<boolean> {
+  const r = await executar(() => servidor.enviarAcao(l.fluxo, 'agenda', { data, hora }));
+  if (!r) return false;
+  aplicar(r);
+  avisar(`${nomeDe(l)}: N2 marcada para ${data.split('-').reverse().slice(0, 2).join('/')} às ${hora}`);
+  return true;
+}
+
 export async function agendar(l: LinhaFila, data: string, hora: string): Promise<boolean> {
   const r = await executar(() => servidor.enviarAcao(l.fluxo, 'agenda', { data, hora }));
   if (!r) return false;
