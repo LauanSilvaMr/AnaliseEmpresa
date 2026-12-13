@@ -147,6 +147,27 @@ try {
   const cfm = central.getByRole('dialog').filter({ hasText: 'Confirmar e enviar para Revisão' });
   await cfm.locator('input[type="checkbox"]').check();
   await cfm.getByRole('button', { name: 'Confirmar e enviar para Revisão' }).click();
+  // 5.4 · Ao fim da N2a o servidor calcula os gatilhos. Com gatilho, a N2b é marcada (a N2 não conclui);
+  // o analista registra a N2b realizada e conclui de novo. Sem gatilho, segue direto para a Revisão.
+  const painelN2b = d.locator('[data-n2b]');
+  let estado = '';
+  for (let i = 0; i < 40 && !['marcada', 'nao-necessaria'].includes(estado); i += 1) {
+    await page.waitForTimeout(500);
+    const atual = (await ctx.request('/analysis-flow', { cookie, expected: 200 })).json.items.find((x) => x.analysisId === aid);
+    if (atual.stage === 5) { estado = 'nao-necessaria'; break; }
+    estado = atual.data.n2b ? (atual.data.n2b.necessaria ? 'marcada' : 'nao-necessaria') : '';
+  }
+  if (estado === 'marcada') {
+    await painelN2b.locator('[data-motivo]').first().waitFor({ timeout: 15000 });
+    console.log('N2b marcada:', await painelN2b.locator('[data-motivo]').allTextContents());
+    await painelN2b.getByLabel('Resumo da N2b realizada').fill('Segunda conversa sintética: pontos dos motivos revistos com evidência.');
+    await painelN2b.getByRole('button', { name: 'Registrar N2b realizada' }).click();
+    await d.locator('[data-n2b="realizada"]').waitFor({ timeout: 15000 });
+    pass('N2B_MARCADA_E_REGISTRADA');
+    await d.getByRole('button', { name: 'Concluir N2 → Revisão' }).click();
+    await cfm.locator('input[type="checkbox"]').check();
+    await cfm.getByRole('button', { name: 'Confirmar e enviar para Revisão' }).click();
+  }
   let final;
   for (let i = 0; i < 40 && final?.stage !== 5; i += 1) {
     await page.waitForTimeout(500);

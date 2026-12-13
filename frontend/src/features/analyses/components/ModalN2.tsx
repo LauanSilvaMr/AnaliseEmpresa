@@ -26,7 +26,7 @@ import { calculateAssessment, phaseCriteria, type MetodoDisec, type NotaCriterio
 import { lerAnalise, rascunhoDisec, salvarDisec, type AvaliacaoDisec, type RespostaFormulario } from '../api';
 import { CORES_ESCALA, CORTE, DIMENSOES, PASSOS_CALCULO, PASSOS_N2, VERTICAIS } from '../config';
 import { composicao, diaCurto, fm1, horaAgora, iniciais, isoDia, n2Padrao, nomeAnalista, notaFinal, notaPilar, papelRotulo, perguntasRespondidas, pontosDeAtencao, respostaCompleta, trilhaDe } from '../lib';
-import { avisar, concluirN2, exigirAnalista, fecharModal, salvarN2, useCentral } from '../store';
+import { acaoN2b, avisar, concluirN2, exigirAnalista, fecharModal, salvarN2, useCentral } from '../store';
 import type { LinhaFila, N2Registro, PassoN2 } from '../types';
 import { AnRow, Av, Barra, Grp, Insights, Modal, cor } from './Comum';
 import { EnquadramentoVertical, ListaCriterios, notasIniciais, type Enquadramento } from './CriteriosDisec';
@@ -243,7 +243,15 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
     const final = { ...n, termino: n.termino || horaAgora(), passo: 3 as PassoN2 };
     setN(final);
     setCfm(false);
-    await concluirN2(l, final, disec.av, payload());
+    if (await concluirN2(l, final, disec.av, payload())) return;
+    // 5.4 · N2b marcada (ou erro): a avaliação segue em rascunho; recarrega a revisão atual dela.
+    try {
+      const r = await rascunhoDisec(l.id);
+      setDisec({ av: r.avaliacao, metodo: r.metodo });
+      notasMudaram.current = false;
+    } catch {
+      /* mantém o estado; o próximo salvamento mostra o erro */
+    }
   };
 
   /* ---------------------------------------------------------- telas */
@@ -601,6 +609,7 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
     };
     return (
       <>
+        {temPontos && <PainelN2b l={l} />}
         <div className="n2mt">
           <div>
             <small>Time da reunião</small>
@@ -1096,6 +1105,66 @@ function PontosConfirmar({
           </li>
         ))}
       </ul>
+    </Grp>
+  );
+}
+
+/** 5.4 · N2b condicional: motivos, roteiro só dos pontos dos motivos, dispensa e pedido com justificativa. */
+function PainelN2b({ l }: { l: LinhaFila }): ReactElement {
+  const n2b = l.fluxo.data.n2b;
+  const [texto, setTexto] = useState<Record<string, string>>({});
+  const { ocupado } = useCentral();
+  const campo = (k: string, rotulo: string) => (
+    <textarea aria-label={rotulo} placeholder={rotulo} rows={2} style={{ width: '100%' }} value={texto[k] ?? ''} onChange={(e) => setTexto({ ...texto, [k]: e.target.value })} />
+  );
+  const ok = (k: string) => (texto[k] ?? '').trim().length >= 20;
+  return (
+    <Grp titulo="Segunda reunião (N2b)" sub={n2b ? n2b.registro : 'os gatilhos são calculados ao concluir a N2a'}>
+      <div data-n2b={n2b ? (n2b.necessaria ? (n2b.realizada ? 'realizada' : 'marcada') : 'nao-necessaria') : 'pendente'} style={{ display: 'grid', gap: 8 }}>
+        {n2b?.necessaria && n2b.roteiro && (
+          <div>
+            <b>Roteiro da N2b · {n2b.roteiro.minutos} min (só os pontos dos motivos)</b>
+            <ul style={{ margin: '4px 0 0 18px' }}>
+              {n2b.roteiro.pontos.map((p) => (
+                <li key={p.code} data-motivo={p.code}>
+                  <b>{p.code}</b> · {p.motivo} {p.ponto}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {n2b?.necessaria && !n2b.realizada &&
+          n2b.pendentes.map((g) => (
+            <div key={g.code} data-dispensar={g.code}>
+              {campo(`d:${g.code}`, `Justificativa para dispensar ${g.code}`)}
+              <button type="button" className="btn" disabled={ocupado || !ok(`d:${g.code}`)} onClick={() => void acaoN2b(l, { dispensar: { code: g.code, justificativa: texto[`d:${g.code}`] } })}>
+                Dispensar {g.code}
+              </button>
+            </div>
+          ))}
+        {n2b?.necessaria && !n2b.realizada && (
+          <div data-registrar-n2b>
+            {campo('r', 'Resumo da N2b realizada')}
+            <button type="button" className="btn dk" disabled={ocupado || !ok('r')} onClick={() => void acaoN2b(l, { realizada: { resumo: texto.r } })}>
+              Registrar N2b realizada
+            </button>
+          </div>
+        )}
+        {n2b?.realizada && <span className="tg okl">N2b realizada em {n2b.realizada.em.slice(0, 10).split('-').reverse().join('/')} · conclua a N2</span>}
+        {n2b?.dispensas.map((d) => (
+          <small key={d.code}>
+            {d.code} dispensado: {d.justificativa}
+          </small>
+        ))}
+        {!n2b?.necessaria && (
+          <div data-pedir-n2b>
+            {campo('p', 'Justificativa para pedir uma N2b sem gatilho')}
+            <button type="button" className="btn" disabled={ocupado || !ok('p')} onClick={() => void acaoN2b(l, { pedir: texto.p })}>
+              Pedir N2b
+            </button>
+          </div>
+        )}
+      </div>
     </Grp>
   );
 }

@@ -128,6 +128,9 @@ test('fluxo completo: Dados → N1 → Agenda → N2 → Revisão → Validaçã
   falha(() => applyFlowAction(f, ctx(), { action: 'n2', revision: 5, n2: n2({ notas: { a1: 8 } }), concluir: true }), 'N2_INCOMPLETE');
   falha(() => applyFlowAction(f, ctx(), { action: 'n2', revision: 5, n2: n2({ notas: { a1: 11, a2: 7 } }), concluir: false }), 'INVALID_N2');
   const marcas = Object.fromEntries(f.data.n1.pontos.map((p, i) => [p.id, i ? 'confirmado' : 'ajustado']));
+  // 5.4 · Fluxo da versão nova: a N2 só conclui com a N2b decidida (gatilhos em tests/n2b-gatilhos.test.mjs).
+  falha(() => applyFlowAction(f, ctx({ analysis: { state: 'EM_AUDITORIA' }, evaluation: { id: 'ev0', completed_at: null } }), { action: 'n2', revision: 5, n2: n2({ pontos: marcas, decisor: false }), concluir: true }), 'N2B_PENDING');
+  f = { ...f, data: { ...f.data, n2b: { necessaria: false, gatilhos: [], pendentes: [], dispensas: [], pedido: null, registro: 'N2b não necessária' } } };
   falha(() => applyFlowAction(f, ctx({ analysis: { state: 'EM_AUDITORIA' }, evaluation: { id: 'ev0', completed_at: null } }), { action: 'n2', revision: 5, n2: n2({ pontos: marcas, decisor: true }), concluir: true }), 'DISEC_REQUIRED');
   const avaliacao = { id: 'ev1', completed_at: '2026-12-08T13:20:00Z', result: { final: 64.2, status: 'Desenvolver' }, approved_at: null, published: false };
   // A análise segue em EM_AUDITORIA: EM_REVISAO/CONCLUIDA são da nota por critérios legada.

@@ -210,6 +210,9 @@ export const FLOW_ACTIONS = {
   agenda: "evaluation.triage",
   "iniciar-n2": "evaluation.disec.edit",
   n2: "evaluation.disec.edit",
+  // 5.4 · N2b condicional: cálculo dos gatilhos ao fim da N2a e dispensa/pedido/registro da N2b.
+  n2a: "evaluation.disec.edit",
+  n2b: "evaluation.disec.edit",
   revisao: "evaluation.review",
   validacao: "evaluation.review",
   confirmar: "evaluation.approve",

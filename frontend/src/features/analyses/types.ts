@@ -4,6 +4,7 @@
  * o registro de cada etapa vem de GET /api/analysis-flow (db/095_analysis_flow.sql).
  */
 import type { EstadoPonto, PontoConfirmar } from '../../../../shared/n2-roteiro.mjs';
+import type { RegistroN2b } from '../../../../shared/n2b-gatilhos.mjs';
 import type { Bloco, ChaveCampo, Campos, Coleta, Reuniao } from '../../../../shared/analysis-flow.mjs';
 
 /** 1 Dados · 2 N1 · 3 Agenda · 4 N2 (DISEC) · 5 Revisão · 6 Validação · 7 Confirmação · 8 Publicação. */
@@ -139,6 +140,8 @@ export interface DadosFluxo {
   n1?: N1Registro;
   reuniao?: Reuniao;
   n2?: N2Registro;
+  /** 5.4 · N2b condicional: gatilhos, dispensas, pedido e registro da segunda reunião. */
+  n2b?: RegistroN2b;
   revisao?: RevisaoRegistro;
   validacao?: ValidacaoRegistro;
   confirmacao?: Decisao;

@@ -31,7 +31,8 @@ import {
   FLOW_ACTIONS,
   VERTICAIS,
 } from "../shared/analysis-flow.mjs";
-import { calculatePreliminary, isMeta4 } from "../shared/disec-method.mjs";
+import { calculateAssessment, calculatePreliminary, isMeta4 } from "../shared/disec-method.mjs";
+import { decidirN2b, dispensarGatilho, gatilhosN2b, n2bResolvida, pedirN2b } from "../shared/n2b-gatilhos.mjs";
 import { bloqueioSugestoes } from "../shared/disec-suggestion.mjs";
 import { alertasCoerencia, mensagemBloqueio } from "../shared/disec-coherence.mjs";
 import { marcasValidas, pontosAConfirmar, pontosPendentes } from "../shared/n2-roteiro.mjs";
@@ -209,7 +210,7 @@ async function contextoFormulario(c, a, evaluation) {
     const row = (await c.query(
       `SELECT li.profile->'childOrigin'->'disec' AS disec, li.profile->'registry'->>'cnae' AS cnae,
               EXISTS(SELECT 1 FROM adtis.public_evidence pe WHERE pe.startup_id=$1 AND pe.source='ANVISA' AND pe.state<>'DESCARTADA') AS anvisa
-         FROM adtis.startup s LEFT JOIN startup_legal_identity li ON li.startup_id=s.id WHERE s.id=$1`,
+         FROM adtis.startup s LEFT JOIN adtis.startup_legal_identity li ON li.startup_id=s.id WHERE s.id=$1`,
       [a.startup_id],
     )).rows[0];
     await c.query("RELEASE SAVEPOINT contexto_formulario");
@@ -352,6 +353,11 @@ export function applyFlowAction(current, ctx, body) {
           insist(!faltam.length, 422, "N2_INCOMPLETE", `Marque os pontos a confirmar da N1 (${faltam.length} sem marca).`);
           insist(typeof f.data.n2.decisor === "boolean", 422, "N2_INCOMPLETE", "Informe no início se o decisor está presente.");
         }
+        // 5.4 · Fluxos da versão nova: a N2b precisa estar decidida (e, se necessária, realizada).
+        if (Array.isArray(f.data.n1?.pontos))
+          insist(n2bResolvida(f.data.n2b), 409, "N2B_PENDING", f.data.n2b?.necessaria
+            ? "Registre a N2b (ou dispense os gatilhos com justificativa) antes de concluir a N2."
+            : "Calcule os gatilhos da N2b ao fim da N2a antes de concluir a N2.");
         insist(ctx.evaluation?.completed_at, 409, "DISEC_REQUIRED", "Conclua a avaliação DISEC antes de concluir a N2.");
         const perguntas = progressoAprofundamento(f.data.n2.perguntas, 'interview', ctx.evaluation.method?.criteria.map(c => c.id));
         insist(perguntas.completo, 422, 'N2_QUESTIONS_INCOMPLETE', `Responda as perguntas obrigatórias da N2 (${perguntas.pendentes.length} pendentes). Registre a resposta ou a limitação identificada na reunião.`);
@@ -360,6 +366,43 @@ export function applyFlowAction(current, ctx, body) {
         f.data.n2.avaliacao = ctx.evaluation.id;
         avancar(5);
       }
+      break;
+    }
+    case "n2a": {
+      // 5.4 · Fim da N2a: calcula os gatilhos da N2b sobre a avaliação DISEC (rascunho ou concluída).
+      shape(body, ["action", "revision"]);
+      exigeEtapa(4);
+      exigeAnalista();
+      const ev = ctx.evaluation;
+      insist(ev && isMeta4(ev.method), 409, "DISEC_REQUIRED", "Abra a avaliação DISEC da N2 antes de calcular a N2b.");
+      let resultado;
+      try { resultado = calculateAssessment(ev.payload, ev.method); } catch (e) { insist(false, 422, "N2_INCOMPLETE", e.message); }
+      const alertas = alertasCoerencia(ev.payload, ev.method, { uf: f.data.dados?.campos?.uf, ...(ctx.formulario || {}) });
+      const gatilhos = gatilhosN2b({ resultado, method: ev.method, alertas, decisor: f.data.n2?.decisor });
+      f.data.n2b = decidirN2b(gatilhos, f.data.n2b || {}, { method: ev.method, agora: agora.toISOString() });
+      break;
+    }
+    case "n2b": {
+      shape(body, ["action", "revision", "dispensar", "pedir", "realizada"]);
+      exigeEtapa(4);
+      exigeAnalista();
+      const atual = f.data.n2b;
+      const erro = (fn) => { try { return fn(); } catch (e) { insist(false, 422, "INVALID_N2B", e.message); } };
+      let n2b = atual || { gatilhos: [], dispensas: [] };
+      if (body.dispensar !== undefined) {
+        insist(atual, 409, "N2B_NOT_CALCULATED", "Calcule os gatilhos da N2b antes de dispensar.");
+        insist(body.dispensar && typeof body.dispensar === "object", 422, "INVALID_N2B", "Informe o gatilho e a justificativa.");
+        n2b = erro(() => dispensarGatilho(n2b, body.dispensar.code, body.dispensar.justificativa, ctx.actorId, agora.toISOString()));
+      }
+      if (body.pedir !== undefined) n2b = erro(() => pedirN2b(n2b, body.pedir, ctx.actorId, agora.toISOString()));
+      n2b = decidirN2b(n2b.gatilhos || [], n2b, { method: ctx.evaluation?.method, agora: agora.toISOString() });
+      if (body.realizada !== undefined) {
+        insist(n2b.necessaria, 409, "N2B_NOT_NEEDED", "Não há N2b marcada para registrar.");
+        insist(body.realizada && typeof body.realizada.resumo === "string" && body.realizada.resumo.trim().length >= 20 && body.realizada.resumo.length <= 4000,
+          422, "INVALID_N2B", "Resuma a N2b em pelo menos 20 caracteres.");
+        n2b.realizada = { resumo: body.realizada.resumo.trim(), por: ctx.actorId, em: agora.toISOString() };
+      }
+      f.data.n2b = n2b;
       break;
     }
     case "revisao": {
@@ -471,7 +514,7 @@ export async function handleAnalysisFlow({ path, req, res, actor, reply, bodyOf,
         "Só os analistas atribuídos a esta startup e o Superadmin podem operar esta etapa.");
     }
     const evaluation = await latestEvaluation(c, a.id);
-    const formulario = body.action === "n1" ? await contextoFormulario(c, a, evaluation) : undefined;
+    const formulario = ["n1", "n2a"].includes(body.action) ? await contextoFormulario(c, a, evaluation) : undefined;
     const next = applyFlowAction(current, { analysis: a, evaluation, people, actorId: actor.id, formulario }, body);
     if (body.action === "analistas") await syncEvaluator(c, a, next.analysts, people, requestId);
     const saved = (

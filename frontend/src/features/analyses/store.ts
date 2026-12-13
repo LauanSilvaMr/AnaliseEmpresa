@@ -12,6 +12,7 @@
 import { useSyncExternalStore } from 'react';
 import type { ChaveCampo, Campos } from '../../../../shared/analysis-flow.mjs';
 import type { PayloadDisec } from '../../../../shared/disec-method.mjs';
+import { n2bResolvida } from '../../../../shared/n2b-gatilhos.mjs';
 import * as servidor from './api';
 import { acaoDaLinha, ehAdmin, etapa, textoLiberacao } from './lib';
 import type { Analista, Analistas, AnalisesApi, Empresa, LinhaFila, ModalAberto, N2Registro, RegistroFluxo, RevisaoRegistro, Usuario, ValidacaoRegistro } from './types';
@@ -337,15 +338,37 @@ export async function salvarN2(l: LinhaFila, n2: N2Registro, silencioso = false)
 export async function concluirN2(l: LinhaFila, n2: N2Registro, av: servidor.AvaliacaoDisec, payload: PayloadDisec): Promise<boolean> {
   const corpo = corpoN2(n2);
   const r = await executar(async () => {
-    const salvo = await servidor.enviarAcao(l.fluxo, 'n2', { n2: corpo, concluir: false });
-    if (!av.completed_at) await servidor.salvarDisec(l.id, av, payload, true);
+    let salvo = await servidor.enviarAcao(l.fluxo, 'n2', { n2: corpo, concluir: false });
+    let atual = av;
+    // 5.4 · Fim da N2a: com a avaliação ainda em rascunho, o servidor calcula os gatilhos da N2b. Com
+    // gatilho pendente, a N2 não conclui: a N2b é marcada e a avaliação segue aberta para a segunda reunião.
+    if (Array.isArray(salvo.data.n1?.pontos) && !n2bResolvida(salvo.data.n2b)) {
+      if (!atual.completed_at) atual = await servidor.salvarDisec(l.id, atual, payload, false);
+      salvo = await servidor.enviarAcao(salvo, 'n2a');
+      if (!n2bResolvida(salvo.data.n2b)) return { pendente: salvo };
+    }
+    if (!atual.completed_at) await servidor.salvarDisec(l.id, atual, payload, true);
     return servidor.enviarAcao(salvo, 'n2', { n2: corpo, concluir: true });
   });
   if (!r) return false;
+  if ('pendente' in r) {
+    aplicar(r.pendente);
+    avisar(`${nomeDe(l)}: N2b marcada · ${(r.pendente.data.n2b?.pendentes ?? []).map((g) => g.code).join(', ') || 'pedida pelo analista'}`);
+    return false;
+  }
   aplicar(r);
   atualizarSistema();
   avisar(`${nomeDe(l)}: N2 concluída · nota ${r.data.n2?.nota == null ? '—' : String(Math.round(r.data.n2.nota * 10) / 10).replace('.', ',')} · enviada para Revisão`);
   abrirModal({ tipo: 'registro', id: l.id });
+  return true;
+}
+
+/** 5.4 · Dispensa de gatilho, pedido de N2b ou registro da N2b realizada (sempre com texto escrito). */
+export async function acaoN2b(l: LinhaFila, corpo: { dispensar?: { code: string; justificativa: string }; pedir?: string; realizada?: { resumo: string } }): Promise<boolean> {
+  const r = await executar(() => servidor.enviarAcao(l.fluxo, 'n2b', corpo));
+  if (!r) return false;
+  aplicar(r);
+  avisar(`${nomeDe(l)}: ${r.data.n2b?.registro ?? 'N2b atualizada'}`);
   return true;
 }
 

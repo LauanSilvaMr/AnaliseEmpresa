@@ -292,3 +292,9 @@ os arquivos cujo hash foi atualizado no manifesto (conteúdo do commit do item).
 - `Fila.tsx`: data da N2 marcada e alerta "N1 não concluída…" a 2 dias da reunião. O hash agora também cobre a edição de `1d86b56` (outra sessão), que não atualizou o manifesto.
 - `store.ts`: `marcarReuniaoN1` (ação `agenda` já na etapa 2). O hash agora também cobre a edição de `1d86b56` (outra sessão).
 - `ModalN1.tsx` (fora do manifesto): campo "Marque a N2" com a sugestão de 10 dias corridos.
+
+### 5.4 · N2b condicional
+
+- `ModalN2.tsx`: quadro "Segunda reunião (N2b)" na etapa Dados (motivos, roteiro só dos pontos dos motivos, dispensa e pedido com justificativa, registro da N2b realizada); recarrega o rascunho DISEC quando a N2b é marcada.
+- `store.ts`: `concluirN2` calcula os gatilhos (`n2a`) antes de concluir a avaliação; `acaoN2b`.
+- `types.ts`: `DadosFluxo.n2b`. O hash agora também cobre a edição de `1d86b56` (outra sessão).
