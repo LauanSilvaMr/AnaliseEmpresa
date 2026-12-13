@@ -165,7 +165,7 @@ try {
   await ctx.root.query("UPDATE identity.assignment SET revoked_at=now() WHERE user_id=$1 AND role='ADMIN_DELEGADO'", [analista.id]);
   const an = await ctx.session(analista.id);
   await ctx.request("/auth/reauthenticate", { cookie: an.cookie, method: "POST", body: { password: SENHA }, expected: 200 });
-  for (const [path, method, body] of [["/communication/broadcasts", "GET"], ["/communication/broadcasts/audience?audience=ALL", "GET"], ["/communication/broadcasts", "POST", corpo]]) {
+  for (const [path, method, body] of [["/communication/broadcasts", "GET"], ["/communication/broadcasts/audience?audience=ALL", "GET"], ["/communication/broadcasts", "POST", corpo], ["/communication/broadcast-templates", "GET"], ["/communication/broadcast-templates", "POST", { name: "Teste", description: "", audience: "ALL", subject: "Assunto", body: "Corpo com mais de dez letras.", design: {} }]]) {
     const r = await ctx.request(path, { cookie: an.cookie, method, body });
     assert.equal(r.response.status, 403, `${method} ${path} → ${r.response.status}`);
   }
@@ -185,10 +185,74 @@ try {
     const nossos = enviados.filter((m) => m.subject === `${ASSUNTO} · ADTIS`);
     assert.equal(nossos.length, internos, "um e-mail por destinatário");
     assert.equal(nossos[0].communication.broadcast.body, "Olá, equipe.\n\nEste é um <b>teste isolado</b> do e-mail global.");
+    assert.ok(nossos[0].communication.broadcast.recipient && typeof nossos[0].communication.broadcast.recipient.name === "string" && nossos[0].communication.broadcast.recipient.name.length > 0, "worker recebe nome real do destinatário");
     const estados = (await ctx.root.query("SELECT state,count(*)::int n FROM identity.communication WHERE reference_id=$1 GROUP BY state", [b.id])).rows;
     assert.deepEqual(estados, [{ state: "ACCEPTED", n: internos }]);
   } finally { await worker.end(); }
   pass("WORKER_MONTA_COMUNICADO_COM_TRANSPORTE_FALSO");
+
+  // ---- Criação, edição, visualização ao vivo e exclusão de template manipulável no navegador
+  await em.locator("#em-tab-novo").click();
+  await em.locator('[data-tema="azul-executivo"]').click();
+  await em.locator('[data-layout="banner"]').click();
+  await em.locator('[data-fonte="georgia"]').click();
+  await em.locator('[data-cor="#1d4ed8"]').click();
+  await em.locator("[data-toggle-logo]").check();
+  await em.locator('[data-header-badge="evento"]').click();
+  await em.locator("#em-eyebrow").fill("COMUNICADO 2027");
+  await em.locator("#em-brand").fill("ADTIS · Ciclos");
+  await em.locator("#em-subtitle").fill("Abertura oficial do novo ciclo");
+  await em.locator("#em-sig-name").fill("Coordenação DISEC");
+  await em.locator("#em-assunto").fill("Modelo personalizado 2027");
+  await em.locator("#em-texto").fill("Olá, {{primeiro_nome}},\n\nEste template foi criado e manipulado no editor visual.");
+  await em.locator("#em-preview-nome").fill("Lucas Almeida");
+  await em.locator('[data-add-bloco="callout"]').click();
+  await em.locator('[data-add-bloco="stats"]').click();
+  await em.locator('[data-add-bloco="steps"]').click();
+  await em.locator('[data-add-bloco="keyvalue"]').click();
+  await em.locator('[data-add-bloco="button"]').click();
+  await em.locator('[data-bloco-index="1"] [data-bloco-up]').click();
+  await em.locator("#em-footer-text").fill("Rodapé editável do template");
+  await em.locator("#em-contact-email").fill("comunicacao@adtis.org.br");
+  assert.equal(await em.locator("[data-previa]").getAttribute("data-layout-preview"), "banner");
+  assert.match(await em.locator("[data-previa]").innerText(), /COMUNICADO 2027[\s\S]*ADTIS · Ciclos[\s\S]*Modelo personalizado 2027[\s\S]*Olá, Lucas,[\s\S]*Primeiro passo[\s\S]*Equipe ADTIS[\s\S]*Coordenação DISEC[\s\S]*comunicacao@adtis\.org\.br/);
+  await em.locator("[data-undo]").click();
+  assert.equal(await em.locator("#em-contact-email").inputValue(), "");
+  await em.locator("[data-redo]").click();
+  assert.equal(await em.locator("#em-contact-email").inputValue(), "comunicacao@adtis.org.br");
+  await em.locator('[data-previa-formato="text"]').click();
+  assert.match(await em.locator("[data-previa]").innerText(), /Prazo: 5 dias úteis/);
+  await em.locator('[data-previa-formato="html"]').click();
+  await em.locator("[data-abrir-salvar-template]").click();
+  await em.locator("#em-tpl-nome").fill("Convite Ciclo 2027");
+  await em.locator("[data-confirmar-salvar-template]").click();
+  const tplRow = await esperar(async () => (await ctx.root.query("SELECT id,name,design FROM identity.broadcast_template WHERE name='Convite Ciclo 2027'")).rows[0], "template não foi salvo");
+  assert.equal(tplRow.design.layout, "banner");
+  assert.equal(tplRow.design.accentColor, "#1d4ed8");
+  assert.equal(tplRow.design.fontFamily, "georgia");
+  assert.equal(tplRow.design.showLogo, true);
+  assert.equal(tplRow.design.headerBadge, "evento");
+  assert.equal(tplRow.design.contactEmail, "comunicacao@adtis.org.br");
+  assert.equal(tplRow.design.blocks[0].type, "stats", "reordenação de blocos salva");
+  assert.equal(tplRow.design.blocks[1].type, "callout");
+  assert.equal(tplRow.design.blocks[2].type, "steps");
+  assert.equal(tplRow.design.blocks[3].type, "keyvalue");
+  assert.equal(tplRow.design.blocks[4].type, "button");
+  await em.locator("#em-tab-templates").click();
+  await em.locator("#em-tpl-busca").fill("Convite Ciclo 2027");
+  await em.locator(`[data-template-id="${tplRow.id}"]`).waitFor({ timeout: 10000 });
+  await em.locator("#em-tpl-busca").fill("");
+  await em.locator(`[data-editar-template="${tplRow.id}"]`).click();
+  await em.locator("#em-assunto").fill("Modelo editado 2027");
+  await em.locator("[data-atualizar-template]").click();
+  await em.locator("#em-tpl-nome").fill("Convite Ciclo 2027 v2");
+  await em.locator("[data-confirmar-salvar-template]").click();
+  await esperar(async () => (await ctx.root.query("SELECT name FROM identity.broadcast_template WHERE id=$1", [tplRow.id])).rows[0]?.name === "Convite Ciclo 2027 v2", "edição do template não salvou");
+  await em.locator("#em-tab-templates").click();
+  await em.locator(`[data-excluir-template="${tplRow.id}"]`).click();
+  await em.locator("[data-confirmar-excluir-template]").click();
+  await esperar(async () => !(await ctx.root.query("SELECT 1 FROM identity.broadcast_template WHERE id=$1", [tplRow.id])).rowCount, "exclusão do template falhou");
+  pass("TEMPLATES_EMAIL_GLOBAL_CRIADOS_EDITADOS_E_EXCLUIDOS");
 
   assert.deepEqual(erros, [], "sem erros de página");
   console.log("Áreas do Superadmin verificadas no banco descartável (sem envio real de e-mail).");

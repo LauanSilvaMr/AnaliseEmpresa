@@ -104,5 +104,10 @@ export const migrationNames = [
   "103_grant_team_analista_role",
   "104_child_company_projection",
   "105_melhorias_operacionais",
+  "106_broadcast_templates",
+  "107_mfa_disec_edit",
+  "108_broadcast_template_studio",
+  "109_disec_concordancia",
+  "110_startup_milestone",
 ];
 export const latestMigration = migrationNames.length;

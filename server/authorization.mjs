@@ -53,6 +53,8 @@ export function routeContract(route, body = {}) {
   if(route==="GET /api/communication/operations")return {action:"environment.read"};
   // E-mail global: somente o Superadmin (o banco reconfere superadmin.manage e a senha recente no envio).
   if(/^\/api\/communication\/broadcasts(?:\/audience)?$/.test(path)&&(method==='GET'||(method==='POST'&&path==='/api/communication/broadcasts')))return {action:'superadmin.manage',global:true};
+  if(path==='/api/communication/broadcast-templates'&&(method==='GET'||method==='POST'))return {action:'superadmin.manage',global:true};
+  if(/^\/api\/communication\/broadcast-templates\/[a-f0-9-]{36}$/.test(path)&&(method==='PUT'||method==='DELETE'))return {action:'superadmin.manage',global:true};
   if (method === "GET" && /^\/api\/filho\/(?:empresas|responsaveis)$/.test(path)) return { action:"captacao.read" };
   if (/^\/api\/filho\/oportunidades\/[^/]+\/[^/]+$/.test(path) && ["GET","POST"].includes(method))
     return { action: method==="GET" ? "captacao.read" : "captacao.assign" };
