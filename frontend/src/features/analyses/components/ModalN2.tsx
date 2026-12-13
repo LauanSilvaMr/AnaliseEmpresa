@@ -70,6 +70,9 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
   const corpo = useRef<HTMLDivElement>(null);
   const timer = useRef(0);
   const [formulario, setFormulario] = useState<RespostaFormulario[]>([]);
+  // 6.7 · Modo reunião: cronômetro discreto por parte do roteiro (início de cada parte nesta sessão).
+  const [inicioParte, setInicioParte] = useState<Record<string, number>>({});
+  const [agoraReuniao, setAgoraReuniao] = useState(() => Date.now());
 
   useEffect(() => {
     let vivo = true;
@@ -103,6 +106,14 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
   }, []);
 
   const metodo = disec?.metodo ?? null;
+  useEffect(() => {
+    if (vs !== 2 || !metodo?.meetingScript) return;
+    const partes = roteiroDaReuniao(metodo).partes;
+    const id = partes[Math.min(qd, partes.length - 1)]?.id;
+    if (id) setInicioParte((x) => (x[id] ? x : { ...x, [id]: Date.now() }));
+    const t = window.setInterval(() => setAgoraReuniao(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, [vs, qd, metodo]);
   const v1 = enq.primaryVertical;
   const v2 = enq.secondaryVerticals[0] ?? '';
   const preN1 = f.data.n1?.preliminar ?? null;
@@ -499,8 +510,17 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
     const tot = metodo.criteria.length;
     const an = perguntasRespondidas(metodo, notas);
     const completos = (cs: typeof mesa) => cs.filter((c) => respostaCompleta(metodo, notas.find((s) => s.id === c.id))).length;
+    const parte = roteiro ? roteiro.partes[Math.min(qd, ultima)] : null;
+    const decorrido = parte && inicioParte[parte.id] ? Math.max(0, Math.floor((agoraReuniao - inicioParte[parte.id]) / 1000)) : 0;
+    const pendentesN1 = pontosPendentes(pontosN1, n.pontos);
     return (
-      <>
+      <div data-modo-reuniao={roteiro ? 'on' : undefined} style={roteiro ? { fontSize: '1.08rem' } : undefined}>
+        {roteiro && temPontos && (
+          <div data-pontos-fixos style={{ position: 'sticky', top: 0, zIndex: 3, background: '#fff', border: '1px solid #d6e4df', borderRadius: 8, padding: '6px 10px', margin: '0 0 8px', fontSize: 14 }}>
+            <b>Pontos a confirmar:</b> {pontosN1.length - pendentesN1.length} de {pontosN1.length} marcados
+            {pendentesN1.length > 0 && <span> · em aberto: {pendentesN1.map((p) => p.criterio ?? p.tipo).join(', ')}</span>}
+          </div>
+        )}
         <div className="n2sum">
           <div className="n2big">
             <b>{an}</b>
@@ -549,6 +569,11 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
             </ul>
           </div>
         )}
+        {parte && (
+          <small data-cronometro style={{ display: 'block', textAlign: 'right', color: decorrido > parte.minutos * 60 ? '#b45309' : '#64748b', margin: '4px 0' }}>
+            {parte.titulo}: {String(Math.floor(decorrido / 60)).padStart(2, '0')}:{String(decorrido % 60).padStart(2, '0')} de {parte.minutos} min
+          </small>
+        )}
         <ListaCriterios metodo={metodo} criterios={aba.cs} notas={notas} mudarNota={mudarNota} enquadramento={enq} formulario={formulario} fase="interview" perguntas={n.perguntas} mudarPerguntas={(id, respostas) => mudar({ perguntas: { ...n.perguntas, [id]: respostas } })} />
         <div className="n2nd">
           <span>
@@ -569,7 +594,7 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
             <span className="n2hint">Ao corrigir uma nota da N1 com a startup, marque "Startup" em preenchido por.</span>
           )}
         </div>
-      </>
+      </div>
     );
   };
 

@@ -159,6 +159,53 @@ export function CartaoCriterio({
   const exigeEvid = v != null && v > metodo.evidenceAboveScore;
   const forcaAuto = s ? forcaDerivada(s) : null;
   const niveis = metodo.scale.map((x) => x.value);
+  // 6.7 · N1 (mesa): pergunta-chave no topo do critério, as perguntas de apoio logo abaixo e a fonte consultada ao lado.
+  const topoMesa = fase === 'desk' && !!c.keyQuestion;
+  const chave = c.keyQuestion ? (<div className="dsc-chave" data-chave={c.id} role="radiogroup" aria-label={`Pergunta-chave · ${c.code}`}>
+          <b title={c.keyQuestion.why}>{c.keyQuestion.text}</b>
+          {opcoesPerguntaChave(c, metodo).map((o) => (
+            <label key={String(o.value)} style={{ display: 'block' }}>
+              <input
+                type="radio"
+                name={`chave-${c.id}`}
+                disabled={somenteLeitura}
+                checked={v === o.value}
+                onChange={() => mudar(o.value == null ? { value: null } : { value: o.value, filledBy: s?.suggested ? 'analyst' : s?.filledBy ?? 'analyst' })}
+              />{' '}
+              {o.value != null && <b>{o.value}</b>} {o.label}
+            </label>
+          ))}
+          <small>Fontes: {c.keyQuestion.sources.join(' · ')}</small>
+        </div>) : null;
+  const consultasUI = metodo.phases.desk.includes(c.id) ? (<div className="dsc-consultas" role="group" aria-label={`Fontes consultadas · ${c.code}`} style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 12px', fontSize: 12 }}>
+          <span>Consultei:</span>
+          {(c.keyQuestion?.sources ?? FONTES_PADRAO).map((f) => (
+            <label key={f}>
+              <input type="checkbox" disabled={somenteLeitura} data-consulta={f} checked={(s?.consultas ?? []).some((x) => x.fonte === f)} onChange={() => mudar({ consultas: alternarConsulta(s?.consultas ?? [], f) })} /> {f}
+            </label>
+          ))}
+        </div>) : null;
+  const apoio = perguntas.length > 0 ? (<>
+              <div className="dsc-perg-h">
+                Perguntas de apoio <span>{respondidas}/{perguntas.length} respondidas</span>
+              </div>
+              {perguntas.map((x, i) => (
+                <label key={x.id} className="dsc-perg-i">
+                  <span>
+                    {c.code}.{i + 1} {x.text ?? x.label}
+                  </span>
+                  <textarea
+                    rows={2}
+                    disabled={somenteLeitura}
+                    maxLength={1000}
+                    aria-label={`${c.code}.${i + 1} ${x.text ?? x.label ?? ''}`}
+                    placeholder="Resposta (o que a pesquisa ou a entrevista mostrou)"
+                    value={resposta(x.id)}
+                    onChange={(ev) => responder(x.id, ev.target.value)}
+                  />
+                </label>
+              ))}
+            </>) : null;
   return (
     <div className={`n2qc dsc-c ${respostaCompleta(metodo, s) ? 'ok' : ''}`} data-crit={c.id}>
       {/* dsc-top/dsc-info: na N1 viram duas colunas (o que é | perguntas); fora dela, display: contents. */}
@@ -178,34 +225,17 @@ export function CartaoCriterio({
           {v != null ? `${v} · ${ROTULOS_ESCALA[v] ?? ''}` : 'em branco'}
         </span>
       </div>
-      {c.keyQuestion && (
-        <div className="dsc-chave" data-chave={c.id} role="radiogroup" aria-label={`Pergunta-chave · ${c.code}`}>
-          <b title={c.keyQuestion.why}>{c.keyQuestion.text}</b>
-          {opcoesPerguntaChave(c, metodo).map((o) => (
-            <label key={String(o.value)} style={{ display: 'block' }}>
-              <input
-                type="radio"
-                name={`chave-${c.id}`}
-                disabled={somenteLeitura}
-                checked={v === o.value}
-                onChange={() => mudar(o.value == null ? { value: null } : { value: o.value, filledBy: s?.suggested ? 'analyst' : s?.filledBy ?? 'analyst' })}
-              />{' '}
-              {o.value != null && <b>{o.value}</b>} {o.label}
-            </label>
-          ))}
-          <small>Fontes: {c.keyQuestion.sources.join(' · ')}</small>
+      {topoMesa && (
+        <div className="dsc-mesa" data-mesa={c.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(160px, 1fr)', gap: 12, alignItems: 'start', marginBottom: 10 }}>
+          <div>
+            {chave}
+            {apoio && <div className="dsc-perg dsc-perg-topo">{apoio}</div>}
+          </div>
+          <div aria-label={`Fonte consultada · ${c.code}`}>{consultasUI}</div>
         </div>
       )}
-      {metodo.phases.desk.includes(c.id) && (
-        <div className="dsc-consultas" role="group" aria-label={`Fontes consultadas · ${c.code}`} style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 12px', fontSize: 12 }}>
-          <span>Consultei:</span>
-          {(c.keyQuestion?.sources ?? FONTES_PADRAO).map((f) => (
-            <label key={f}>
-              <input type="checkbox" disabled={somenteLeitura} data-consulta={f} checked={(s?.consultas ?? []).some((x) => x.fonte === f)} onChange={() => mudar({ consultas: alternarConsulta(s?.consultas ?? [], f) })} /> {f}
-            </label>
-          ))}
-        </div>
-      )}
+      {!topoMesa && chave}
+      {!topoMesa && consultasUI}
       <div className="dsc-anc">
         {Object.entries(c.anchors).map(([k, t]) => (
           <span key={k}>
@@ -227,31 +257,9 @@ export function CartaoCriterio({
         ) : null;
       })()}
       </div>
-      {(perguntas.length > 0 || extras.length > 0) && (
+      {((!topoMesa && perguntas.length > 0) || extras.length > 0) && (
         <div className="dsc-perg" aria-label={`Perguntas · ${c.code}`}>
-          {perguntas.length > 0 && (
-            <>
-              <div className="dsc-perg-h">
-                Perguntas de apoio <span>{respondidas}/{perguntas.length} respondidas</span>
-              </div>
-              {perguntas.map((x, i) => (
-                <label key={x.id} className="dsc-perg-i">
-                  <span>
-                    {c.code}.{i + 1} {x.text ?? x.label}
-                  </span>
-                  <textarea
-                    rows={2}
-                    disabled={somenteLeitura}
-                    maxLength={1000}
-                    aria-label={`${c.code}.${i + 1} ${x.text ?? x.label ?? ''}`}
-                    placeholder="Resposta (o que a pesquisa ou a entrevista mostrou)"
-                    value={resposta(x.id)}
-                    onChange={(ev) => responder(x.id, ev.target.value)}
-                  />
-                </label>
-              ))}
-            </>
-          )}
+          {!topoMesa && apoio}
           {extras.length > 0 && (
             <div className="dsc-apf" data-aprofundamento={c.id}>
               <div className="dsc-perg-h">Perguntas obrigatórias de {fase === 'desk' ? 'pesquisa' : 'entrevista'} <span>{extras.filter((_, i) => respostasExtras[i]?.trim()).length}/{extras.length} respondidas</span></div>

@@ -314,3 +314,8 @@ os arquivos cujo hash foi atualizado no manifesto (conteúdo do commit do item).
 
 - `CentralAnalises.tsx`: o quadro novo `components/SaudeFluxoPainel.tsx` (fora do manifesto) abaixo do quadro da concordância. Só essas duas linhas; o hash registrado é o desta versão (edições em andamento de outra sessão no mesmo arquivo não entram).
 - `api.ts`: `lerSaudeFluxo`.
+
+### 6.7 · Modo reunião na N2
+
+- `ModalN2.tsx`: com roteiro no método, as Perguntas viram modo reunião (letras maiores, cronômetro discreto por parte, lista "pontos a confirmar" fixa no topo).
+- `CriteriosDisec.tsx` e `ModalN1.tsx` (fora do manifesto): na N1 da 2026.12.2, pergunta-chave no topo do critério, apoio logo abaixo e fonte consultada ao lado; ajustes de layout dos quadros "Onde pesquisar" e "Marque a N2".

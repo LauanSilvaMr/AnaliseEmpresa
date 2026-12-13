@@ -267,13 +267,15 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
                 return links.length ? (
                   <div className="dnote" data-kit-pesquisa style={{ margin: '0 0 12px' }}>
                     <span className="tg" style={cor('#0f766e')}>Onde pesquisar</span>
-                    <p style={{ margin: '6px 0 8px' }}>Os links abrem a busca já preenchida no seu navegador. Marque em cada critério as fontes que consultou e cole o link da evidência.</p>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                      {links.map((k) => (
-                        <a key={k.id} className="btn" data-kit={k.id} href={k.url} target="_blank" rel="noopener noreferrer" title={k.dica}>
-                          {k.rotulo}
-                        </a>
-                      ))}
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <p style={{ margin: '0 0 8px' }}>Os links abrem a busca já preenchida no seu navegador. Marque em cada critério as fontes que consultou e cole o link da evidência.</p>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                        {links.map((k) => (
+                          <a key={k.id} className="btn" data-kit={k.id} href={k.url} target="_blank" rel="noopener noreferrer" title={k.dica}>
+                            {k.rotulo}
+                          </a>
+                        ))}
+                      </div>
                     </div>
                   </div>
                 ) : null;
@@ -448,9 +450,9 @@ function MarcarN2({ l, metodo, ocupado }: { l: LinhaFila; metodo: MetodoDisec | 
   return (
     <div className="dnote" data-marcar-n2 style={{ margin: '0 0 12px', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
       <span className="tg" style={cor('#b45309')}>Marque a N2</span>
-      <span>A reunião com a startup é marcada já agora; a N1 corre até 2 dias antes dela.</span>
-      <input type="date" aria-label="Data da N2" value={data} onChange={(e) => setData(e.target.value)} />
-      <input type="time" aria-label="Hora da N2" value={hora} onChange={(e) => setHora(e.target.value)} />
+      <span style={{ flex: '1 1 260px' }}>A reunião com a startup é marcada já agora; a N1 corre até 2 dias antes dela.</span>
+      <input type="date" aria-label="Data da N2" value={data} onChange={(e) => setData(e.target.value)} style={{ width: 'auto', flex: '0 0 auto' }} />
+      <input type="time" aria-label="Hora da N2" value={hora} onChange={(e) => setHora(e.target.value)} style={{ width: 'auto', flex: '0 0 auto' }} />
       <button
         type="button"
         className="btn dk"

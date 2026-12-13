@@ -57,6 +57,28 @@ try {
   await ctx.request(`/analyses/${aid}/transition`, { cookie, method: 'POST', expected: 200, body: {
     revision: analise.revision, state: 'EM_AUDITORIA', justification: 'Dados conferidos na Central de Análises (sintético).',
     triage: { companyStatus: 'ATIVA', legalName: campos.razao, cnae: campos.segmento } } });
+  // 6.7 · N1 da versão 2026.12.2: pergunta-chave no topo do critério, apoio logo abaixo e fonte consultada ao lado.
+  browser = await chromium.launch({ headless: true });
+  {
+    const ctxN1 = await browser.newContext({ viewport: { width: 1600, height: 1100 } });
+    await ctxN1.addCookies([{ name: 'adtis_session', value: cookie.split('=')[1], url: ctx.origin }]);
+    const pN1 = await ctxN1.newPage();
+    await pN1.goto(ctx.origin + '/#central-analise?empresa=' + manual.id, { waitUntil: 'domcontentloaded' });
+    const cN1 = pN1.frameLocator('#adtis-analises-frame');
+    const dN1 = cN1.getByRole('dialog', { name: /^N1 · / });
+    try { await dN1.waitFor({ timeout: 15000 }); } catch { await cN1.getByRole('button', { name: /Triagem de mesa/ }).first().click({ timeout: 30000 }); }
+    await dN1.getByRole('tab', { name: /^F2/ }).click();
+    const mesa = dN1.locator('[data-mesa="regulatory"]');
+    await mesa.waitFor({ timeout: 20000 });
+    const ordem = await mesa.evaluate((el) => [...el.querySelectorAll('[data-chave], .dsc-perg-topo, [data-consulta]')].map((x) => x.matches('[data-chave]') ? 'chave' : x.matches('.dsc-perg-topo') ? 'apoio' : 'fonte'));
+    assert.deepEqual([...new Set(ordem)], ['chave', 'apoio', 'fonte'], 'chave no topo, apoio abaixo, fonte ao lado');
+    const [colunaChave, colunaFonte] = await mesa.evaluate((el) => [...el.children].map((x) => x.getBoundingClientRect().left));
+    assert.ok(colunaFonte > colunaChave, 'fonte consultada ao lado');
+    await pN1.screenshot({ path: artifactPath('v2-n1-paineis.png') });
+    await dN1.locator('[data-crit="regulatory"]').screenshot({ path: artifactPath('v2-n1-chave-no-topo.png') });
+    await ctxN1.close();
+    pass('N1_CHAVE_NO_TOPO_APOIO_E_FONTE_AO_LADO');
+  }
   const disec = `/disec/analyses/${aid}`;
   let h = (await api(disec, { action: 'create', methodVersion: versao })).json;
   let av = h.items[0];
@@ -95,7 +117,6 @@ try {
   assert.equal(recusa.code, 'N2_INCOMPLETE');
   f = (await ctx.request('/analysis-flow', { cookie, expected: 200 })).json.items.find((i) => i.analysisId === aid);
 
-  browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ viewport: { width: 1600, height: 1100 } });
   await context.addCookies([{ name: 'adtis_session', value: cookie.split('=')[1], url: ctx.origin }]);
   const page = await context.newPage();
@@ -137,6 +158,11 @@ try {
   await d.locator('[data-parte="fechamento"]').click();
   await marcarChave('decision', 3);
   await page.screenshot({ path: artifactPath('v2-n2-roteiro-fechamento.png') });
+  // 6.7 · Modo reunião: letras maiores, cronômetro discreto por parte e a lista de pontos fixa no topo.
+  assert.equal(await d.locator('[data-modo-reuniao="on"]').count(), 1);
+  assert.match(await d.locator('[data-pontos-fixos]').textContent(), /Pontos a confirmar: \d+ de \d+ marcados/);
+  assert.match(await d.locator('[data-cronometro]').textContent(), /^Fechamento: \d{2}:\d{2} de 5 min$/);
+  pass('MODO_REUNIAO');
   pass('ROTEIRO_PERCORRIDO_E_CHAVES_MARCADAS');
 
   await d.getByRole('button', { name: 'Continuar →' }).click();
