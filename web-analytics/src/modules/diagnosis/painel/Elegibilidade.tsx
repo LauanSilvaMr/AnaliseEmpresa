@@ -3,7 +3,8 @@
  * filtragem", botão "Encaminhar ao sistema", modal "Ver por que" e modal de encaminhamento.
  * O encaminhamento é uma ação só: leva a oportunidade a "Em análise" (exigência do servidor) e cria a
  * startup na Central de Análise. Dentro dos critérios basta a confirmação; fora deles (exceção) exige
- * justificativa e senha. O descarte é uma ação separada, com justificativa no histórico.
+ * justificativa e senha. Sessão sem confirmação recente solicita a senha antes de retomar o envio.
+ * O descarte é uma ação separada, com justificativa no histórico.
  */
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { cnpjValido, mascaraCnpj, soDigitos } from './cnpj';
@@ -275,6 +276,7 @@ export function EncaminharModal({ c, alvo, fechar }: { c: ContextoDiag; alvo: { 
   const [ok, setOk] = useState(false);
   const [just, setJust] = useState('');
   const [senha, setSenha] = useState('');
+  const [precisaReautenticar, setPrecisaReautenticar] = useState(false);
   const [descartando, setDescartando] = useState(false);
   // Empresas do formulário não usam CPF; o CNPJ é opcional e pode ser informado depois, na triagem.
   // Cidade e estágio não são digitados: o servidor usa os dados do formulário (estágio pelo tempo de atuação).
@@ -288,6 +290,7 @@ export function EncaminharModal({ c, alvo, fechar }: { c: ContextoDiag; alvo: { 
 
   const convertida = opp?.state === 'CONVERTED' || Boolean(opp?.companyId);
   const excecao = av.motivos.length > 0;
+  const exigeSenha = excecao || precisaReautenticar;
   const minJust = excecao ? 30 : 8;
   const motivoEnvio = just.trim() || `Encaminhamento autorizado do diagnóstico ${perfil.org}.`;
   const pacote = {
@@ -306,7 +309,7 @@ export function EncaminharModal({ c, alvo, fechar }: { c: ContextoDiag; alvo: { 
       body: JSON.stringify({ revision, state, reason }),
     });
     const d = await lerJson(r);
-    if (!r.ok) throw new Error(d?.detail || d?.message || 'Não foi possível atualizar a oportunidade.');
+    if (!r.ok) throw Object.assign(new Error(d?.detail || d?.message || 'Não foi possível atualizar a oportunidade.'), { code: d?.code });
     setOpp(d);
     return d;
   };
@@ -320,12 +323,12 @@ export function EncaminharModal({ c, alvo, fechar }: { c: ContextoDiag; alvo: { 
     if (!conv.email.trim()) { setAviso({ t: 'Informe o e-mail da empresa.', erro: true }); return; }
     if (!cnpjOk) { setAviso({ t: 'CNPJ inválido. Confira os números ou deixe em branco para informar depois.', erro: true }); return; }
     if (excecao && just.trim().length < minJust) { setAviso({ t: `A exceção exige justificativa de pelo menos ${minJust} caracteres.`, erro: true }); return; }
-    if (excecao && !senha) { setAviso({ t: 'Confirme sua senha para o encaminhamento excepcional.', erro: true }); return; }
+    if (exigeSenha && !senha) { setAviso({ t: 'Confirme sua senha para continuar o encaminhamento.', erro: true }); return; }
     if (!ok) { setAviso({ t: 'Confirme a revisão antes de encaminhar.', erro: true }); return; }
     setOcupado(true); setAviso(null);
     const motivo = (excecao ? '[Exceção aos filtros] ' : '') + motivoEnvio;
     try {
-      if (excecao) await reauthenticate(senha);
+      if (exigeSenha) await reauthenticate(senha);
       // O banco só aceita a sequência Identificada → Triagem → Contato → Em análise; cada passo fica no histórico.
       let atual = opp;
       for (const proximo of CAMINHO_ATE_ANALISE[atual.state] ?? []) atual = await transicionar(proximo, motivo, Number(atual.revision));
@@ -335,11 +338,18 @@ export function EncaminharModal({ c, alvo, fechar }: { c: ContextoDiag; alvo: { 
         body: JSON.stringify({ instanceId: alvo.instancia, personId: alvo.id, revision: atual.revision, reason: motivo, name: perfil.org, sector: perfil.setor || 'Tecnologia', documentType: conv.doc.trim() ? 'CNPJ' : '', document: soDigitos(conv.doc), contactName: perfil.resp || perfil.org, email: conv.email.trim(), analise: pacote.captacao }),
       });
       const d = await lerJson(r);
-      if (!r.ok) { setAviso({ t: d?.detail || d?.message || 'Não foi possível encaminhar.', erro: true }); c.recarregar(); return; }
+      if (!r.ok) throw Object.assign(new Error(d?.detail || d?.message || 'Não foi possível encaminhar.'), { code: d?.code });
       setOpp(d?.opportunity ?? atual); setOk(false); setJust('');
       setAviso({ t: `${perfil.org} encaminhada: empresa criada na Central de Análise e vinculada à oportunidade.` });
       c.recarregar();
-    } catch (e) { setAviso({ t: (e instanceof Error && e.message) || 'Erro de rede ao encaminhar.', erro: true }); }
+    } catch (e) {
+      if (e instanceof Error && 'code' in e && e.code === 'REAUTH_REQUIRED') {
+        setPrecisaReautenticar(true);
+        setAviso({ t: 'Por segurança, confirme sua senha e clique novamente em encaminhar. Os dados preenchidos foram mantidos.', erro: true });
+      } else {
+        setAviso({ t: (e instanceof Error && e.message) || 'Erro de rede ao encaminhar.', erro: true });
+      }
+    }
     finally { setSenha(''); setOcupado(false); }
   };
 
@@ -380,7 +390,7 @@ export function EncaminharModal({ c, alvo, fechar }: { c: ContextoDiag; alvo: { 
 
   let acao: ReactNode = null;
   if (detalhe && opp && !convertida && opp.state !== 'DISCARDED') {
-    const pronto = canConvert && ok && cnpjOk && conv.email.trim() && (!excecao || (just.trim().length >= minJust && senha));
+    const pronto = canConvert && ok && cnpjOk && conv.email.trim() && (!excecao || just.trim().length >= minJust) && (!exigeSenha || senha);
     acao = (
       <section className={`confirm${excecao ? ' exc' : ''} span3`} aria-labelledby="cfTitle">
         <div className="cf-head"><span className="cf-ic">{excecao ? '!' : '✓'}</span><div>
@@ -394,7 +404,7 @@ export function EncaminharModal({ c, alvo, fechar }: { c: ContextoDiag; alvo: { 
             <label className="f">E-mail da empresa<input className="in" type="email" value={conv.email} disabled={ocupado} onChange={(e) => setConv({ ...conv, email: e.target.value })} /></label>
             <div className="f">Trilha<div className="in ro" aria-readonly="true" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>{linha?.trilha ? <span className="trl" style={{ background: TR_C[linha.trilha] }}>{linha.trilha}</span> : linha?.provavel || res?.percentual != null ? <><MaturidadePill nivel={res?.nivel ?? null} /><TrilhaProvavel percentual={res?.percentual} trilha={linha?.provavel} /></> : <span className="mut">Sem trilha calculada</span>}</div><small className="sub">{linha?.trilha ? 'Trilha oficial do resultado DISEC publicado.' : linha?.provavel ? 'Provável: Maturidade do formulário + Alinhamento da N1. A oficial vem das notas DISEC.' : res?.percentual == null ? 'Maturidade do formulário + alinhamento da N1.' : `Puxada do diagnóstico (${res.percentual}% ${res.percentual >= 60 ? '≥' : '<'} 60). Depois do encaminhamento, a N1 define entre as duas pelo Alinhamento.`} O estágio entra pelo tempo de atuação informado ({s1.tempo || 'não informado'}).</small></div>
             <div className="f">Vertical<div className="in ro" aria-readonly="true" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>{p?.suggested_vertical ? <><span className="vtag" style={{ background: VERT_C[p.suggested_vertical] ?? '#8593A6' }}>{VERT_S[p.suggested_vertical] ?? p.suggested_vertical}</span></> : <span className="mut">Sem vertical calculada</span>}</div><small className="sub">Sugerida a partir do formulário (setor, nome e tipo){p?.vertical_candidates && p.vertical_candidates.length > 1 ? ` · candidatas ${p.vertical_candidates.join(', ')}: confirmar na N1` : ''}{p?.vertical_rule_version ? ` · régua ${p.vertical_rule_version}` : ''}.</small></div>
-            {excecao && <label className="f">Confirme sua senha<input className="in" type="password" autoComplete="current-password" value={senha} disabled={!canConvert || ocupado} onChange={(e) => setSenha(e.target.value)} /></label>}
+            {exigeSenha && <label className="f">Confirme sua senha<input className="in" type="password" autoComplete="current-password" value={senha} disabled={!canConvert || ocupado} onChange={(e) => setSenha(e.target.value)} /></label>}
           </div>
           {campoJust}
           {confirma(excecao ? <><b>Assumo o encaminhamento excepcional.</b> Sei que os filtros serão ignorados e que a justificativa fica registrada.</> : <><b>Confirmo o encaminhamento autorizado.</b> Revisei o perfil, o diagnóstico, a pontuação e o motivo de a empresa ser encaminhável.</>, !canConvert)}
