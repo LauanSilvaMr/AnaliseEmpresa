@@ -14,6 +14,7 @@ import { ModalAgendar } from './components/ModalAgendar';
 import { ModalConfirmacao } from './components/ModalConfirmacao';
 import { ModalDevolutiva } from './components/ModalDevolutiva';
 import { ModalDados } from './components/ModalDados';
+import { ModalExplorarFase } from './components/ModalExplorarFase';
 import { ModalN1 } from './components/ModalN1';
 import { ModalN2 } from './components/ModalN2';
 import { ModalRegistro } from './components/ModalRegistro';
@@ -28,8 +29,8 @@ import { PRAZOS_PADRAO, type ConfigPrazos } from '../../../../shared/prazos.mjs'
 import { lerConfigPrazos, salvarConfigPrazos } from './api';
 import { FILTROS_PADRAO, linha, resumir } from './lib';
 import { permissoesRetencao } from './remocao';
-import { avisar, fecharPopover, podeOperar, useCentral } from './store';
-import type { Filtros, LinhaFila, ModalAberto } from './types';
+import { avisar, acionarLinha, fecharPopover, podeOperar, useCentral } from './store';
+import type { EtapaId, Filtros, LinhaFila, ModalAberto } from './types';
 
 /** Relógio da fila: avança a cada 30 s para o tempo nas etapas e a liberação da N2 correrem sozinhos. */
 function useAgora(intervalo = 30_000): Date {
@@ -93,6 +94,7 @@ export function CentralAnalises(): ReactElement {
   const mudar = (parcial: Partial<Filtros>) => setFiltros((f) => ({ ...f, ...parcial }));
   const [remover, setRemover] = useState<AlvoRemocao | null>(null);
   const [guardadas, setGuardadas] = useState(false);
+  const [faseInspecao, setFaseInspecao] = useState<EtapaId | null>(null);
   const [configPrazos, setConfigPrazos] = useState<ConfigPrazos>(PRAZOS_PADRAO);
   const [evidenciasPendentes, setEvidenciasPendentes] = useState<Record<string, number>>({});
   useEffect(() => {
@@ -164,6 +166,7 @@ export function CentralAnalises(): ReactElement {
   };
 
   const pendente = s.usuario.id === 'pendente';
+  const ehSuperadmin = s.usuario.papel === 'sa';
   const selo = pendente ? 'Verificando sessão…' : s.previa ? 'Prévia local · sem servidor' : s.usuario.papel === 'sa' ? 'Superadmin · nível 1' : s.usuario.papel === 'analista' ? 'Analista' : 'Consulta';
 
   return (
@@ -174,6 +177,11 @@ export function CentralAnalises(): ReactElement {
           <p>Dados, N1, agenda, N2 (DISEC), revisão, validação, confirmação e publicação em um único fluxo.</p>
         </div>
         <div className="r">
+          {ehSuperadmin && (
+            <button type="button" className="btn w" data-explorar-fases onClick={() => setFaseInspecao(filtros.etapa === 0 ? 1 : filtros.etapa)}>
+              Explorar fases
+            </button>
+          )}
           {ret?.ler && (
             <button type="button" className="btn w" data-abrir-guardadas onClick={() => setGuardadas(true)}>
               Arquivadas e Lixeira
@@ -217,8 +225,9 @@ export function CentralAnalises(): ReactElement {
         usuarioId={s.usuario.id}
         configPrazos={configPrazos}
         evidenciasPendentes={evidenciasPendentes}
-        podeEditarPrazos={!s.previa && s.usuario.papel === 'sa'}
+        podeEditarPrazos={!s.previa && ehSuperadmin}
         aoSalvarPrazos={aoSalvarPrazos}
+        aoExplorarFase={ehSuperadmin ? (et) => setFaseInspecao(et) : undefined}
       />
 
       <section id="an" className="pilha" aria-label="Agenda e panorama analítico" hidden={!mostrarPanorama}>
@@ -241,6 +250,16 @@ export function CentralAnalises(): ReactElement {
       {s.popover && lp && <PopoverAnalistas pop={s.popover} l={lp} />}
       {remover && <ModalRemover alvo={remover} aoFechar={() => setRemover(null)} avisar={avisar} />}
       {guardadas && <ModalGuardadas aoFechar={() => setGuardadas(false)} avisar={avisar} />}
+      {faseInspecao !== null && ehSuperadmin && (
+        <ModalExplorarFase
+          etapaInicial={faseInspecao}
+          todas={todas}
+          agora={agora}
+          configPrazos={configPrazos}
+          aoFechar={() => setFaseInspecao(null)}
+          aoAbrirReal={(l) => void acionarLinha(l, agora)}
+        />
+      )}
       <div id="tip" ref={dica} role="tooltip" />
       {s.toast && <Aviso key={s.toast.id} texto={s.toast.texto} />}
     </div>

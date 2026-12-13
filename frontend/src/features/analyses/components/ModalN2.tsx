@@ -32,6 +32,7 @@ import { AnRow, Av, Barra, Grp, Insights, Modal, cor } from './Comum';
 import { EnquadramentoVertical, ListaCriterios, notasIniciais, type Enquadramento } from './CriteriosDisec';
 import { pontosPendentes, roteiroDaReuniao, type PontoConfirmar } from '../../../../../shared/n2-roteiro.mjs';
 import { CONFIRMAR_NA_REUNIAO } from '../../../../../shared/disec-perguntas-2026-12-2.mjs';
+import { progressoAprofundamento } from '../../../../../shared/disec-aprofundamento.mjs';
 
 interface Calculo {
   estado: 'run' | 'done';
@@ -153,8 +154,10 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
   const okInicio = n.convidados.length > 0 && !!n.inicio && n.time.trim().length >= 2 && (!temPontos || typeof n.decisor === 'boolean');
   const okColeta = coletaCompleta(n.coleta);
   const okEnq = !!enq.primaryVertical && !!enq.verticalReason.trim() && (!/^V[1-6]$/.test(enq.primaryVertical) || !!enq.verticalFit);
+  const progressoPerguntas = progressoAprofundamento(n.perguntas, 'interview', metodo?.criteria.map(c => c.id));
   const okPerguntas =
     !!metodo &&
+    progressoPerguntas.completo &&
     okEnq &&
     metodo.criteria.every((c) => {
       const s = notas.find((x) => x.id === c.id);
@@ -178,8 +181,7 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
     corpo.current?.scrollTo(0, 0);
   };
   const fechar = async () => {
-    await gravar(n.passo);
-    fecharModal();
+    if (await gravar(n.passo)) fecharModal();
   };
 
   const calcular = () => {
@@ -495,6 +497,7 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
             <Barra a={an} b={tot} />
           </div>
         </div>
+        <p className="n2hint" role="status">Perguntas obrigatórias da N2: <b>{progressoPerguntas.respondidas} de {progressoPerguntas.total}</b> respondidas. Salve o rascunho para continuar depois; responda todas para concluir.</p>
         <div className="n2dt dsc-tabs">
           {abas.map((a, i) => {
             const k = completos(a.cs);
@@ -529,7 +532,7 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
             </ul>
           </div>
         )}
-        <ListaCriterios metodo={metodo} criterios={aba.cs} notas={notas} mudarNota={mudarNota} enquadramento={enq} formulario={formulario} />
+        <ListaCriterios metodo={metodo} criterios={aba.cs} notas={notas} mudarNota={mudarNota} enquadramento={enq} formulario={formulario} fase="interview" perguntas={n.perguntas} mudarPerguntas={(id, respostas) => mudar({ perguntas: { ...n.perguntas, [id]: respostas } })} />
         <div className="n2nd">
           <span>
             {aba.rot}: <b>{completos(aba.cs)}</b> de {aba.cs.length} completos

@@ -21,12 +21,15 @@ import { EnquadramentoVertical, ListaCriterios, notasIniciais, type Enquadrament
 import { ComoAvaliamos, Dica, FasesN1, GuiaTriagem, IndiceCriterios, MapaCriterios, type FaseN1 } from './GuiaN1';
 import { ResultadoN1 } from './ResultadoN1';
 import { PorQueResultado } from './PorQueResultado';
+import { progressoAprofundamento } from '../../../../../shared/disec-aprofundamento.mjs';
 
 export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
   const { ocupado } = useCentral();
   const [metodo, setMetodo] = useState<MetodoDisec | null>(null);
   const [base, setBase] = useState<AvaliacaoDisec | null>(null);
   const [notas, setNotas] = useState<NotaCriterio[]>([]);
+  const [perguntas, setPerguntas] = useState<Record<string, string[]>>(() => structuredClone(l.fluxo.data.perguntasN1 ?? {}));
+  const mudarPerguntas = (id: string, respostas: string[]) => setPerguntas(atual => ({ ...atual, [id]: respostas }));
   const [enq, setEnq] = useState<Enquadramento>({ primaryVertical: '', secondaryVerticals: [], verticalFit: '', verticalReason: '' });
   const [erro, setErro] = useState('');
   const [formulario, setFormulario] = useState<RespostaFormulario[]>([]);
@@ -139,18 +142,20 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
   // Alertas de coerência (avisos e bloqueios); COH-SUG-DIF já aparece pela regra da sugestão.
   const alertas = metodo ? alertasCoerencia(payload(), metodo, { uf: l.fluxo.data.dados?.campos?.uf, concluindoN1: true }).filter((a) => a.code !== 'COH-SUG-DIF') : [];
   const bloqueiosCoe = alertas.filter((a) => a.level === 'bloqueio');
-  const pronta = !!previa?.r?.complete && !previa.erro && !bloqueioSug && !bloqueiosCoe.length;
+  const progressoPerguntas = progressoAprofundamento(perguntas, 'desk', mesa.map(c => c.id));
+  const pronta = !!previa?.r?.complete && !previa.erro && !bloqueioSug && !bloqueiosCoe.length && progressoPerguntas.completo;
   const faltas = [
     ...(previa?.r ? [...previa.r.pending.map((id) => metodo?.criteria.find((c) => c.id === id)?.code ?? id), ...previa.r.missingContext] : []),
     ...(bloqueioSug ? [bloqueioSug.code === 'UNCONFIRMED_SUGGESTION' ? `confirmar ${bloqueioSug.criteria.join(', ')}` : `justificar ${bloqueioSug.criteria.join(', ')}`] : []),
     ...bloqueiosCoe.map((a) => `${a.code} (${a.criterion})`),
+    ...(!progressoPerguntas.completo ? [`responder ${progressoPerguntas.pendentes.length} perguntas obrigatórias`] : []),
   ];
-  const salvar = (concluir: boolean) => void salvarN1(l, payload(), concluir);
+  const salvar = (concluir: boolean) => void salvarN1(l, payload(), concluir, perguntas);
   const pre = previa?.r;
   // Fases da tela (só organização; a regra de conclusão é a mesma): F1 informativo, F2 perguntas, F3 verticais.
   const alinhamentoF2 = alinhamento.filter((c) => c.id !== 'vertical');
   const verticalF3 = mesa.filter((c) => c.id === 'vertical');
-  const pendentes = (lista: readonly { id: string; code: string }[]) => lista.filter((c) => pre?.pending.includes(c.id)).map((c) => c.code);
+  const pendentes = (lista: readonly { id: string; code: string }[]) => lista.filter((c) => pre?.pending.includes(c.id) || progressoPerguntas.pendentes.some(p => p.criterio === c.id)).map((c) => c.code);
   const falta2 = pendentes([...alinhamentoF2, ...maturidade]);
   const falta3 = [...pendentes(verticalF3), ...(pre?.missingContext ?? []).map((t) => (/encaixe/i.test(t) ? 'encaixe' : 'enquadramento'))];
   const fases: FaseN1[] = [
@@ -317,13 +322,13 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
                   <Dica titulo="Alinhamento mede o quanto a empresa conversa com o Distrito.">
                     B3 (impacto no SUS) e B5 (território) são obrigatórios na N1. Responda as perguntas de apoio com o que a pesquisa mostrou e só então marque a nota. Na dúvida entre duas notas, fique com a menor e anote o motivo. O B1 (verticais) fica na F3.
                   </Dica>
-                  <ListaCriterios metodo={metodo} criterios={alinhamentoF2} notas={notas} mudarNota={mudarNota} enquadramento={enq} formulario={formulario} />
+                  <ListaCriterios metodo={metodo} criterios={alinhamentoF2} notas={notas} mudarNota={mudarNota} enquadramento={enq} formulario={formulario} fase="desk" perguntas={perguntas} mudarPerguntas={mudarPerguntas} />
                 </Grp>
                 <Grp titulo="Maturidade · o que a mesa permitir" sub="o que não souber fica em branco (não vale zero)">
                   <Dica titulo="Maturidade mede o quanto a empresa já está pronta (produto, mercado, equipe, regulação e capital).">
                     O bloco azul mostra o que a startup declarou no formulário. Use como pista, não como prova: confira no site e nos documentos. Sem informação, deixe em branco; a entrevista (N2) completa.
                   </Dica>
-                  <ListaCriterios metodo={metodo} criterios={maturidade} notas={notas} mudarNota={mudarNota} enquadramento={enq} formulario={formulario} />
+                  <ListaCriterios metodo={metodo} criterios={maturidade} notas={notas} mudarNota={mudarNota} enquadramento={enq} formulario={formulario} fase="desk" perguntas={perguntas} mudarPerguntas={mudarPerguntas} />
                 </Grp>
               </>
             )}
@@ -344,7 +349,7 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
                 )}
                 <EnquadramentoVertical e={enq} mudar={(p) => setEnq((x) => ({ ...x, ...p }))} metodo={metodo} />
                 <Grp titulo="B1 · Aderência às verticais" sub="obrigatório na N1">
-                  <ListaCriterios metodo={metodo} criterios={verticalF3} notas={notas} mudarNota={mudarNota} enquadramento={enq} formulario={formulario} />
+                  <ListaCriterios metodo={metodo} criterios={verticalF3} notas={notas} mudarNota={mudarNota} enquadramento={enq} formulario={formulario} fase="desk" perguntas={perguntas} mudarPerguntas={mudarPerguntas} />
                 </Grp>
               </>
             )}

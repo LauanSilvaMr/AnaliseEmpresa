@@ -4,6 +4,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { applyFlowAction } from '../server/analysis-flow-api.mjs';
 import { defaultMethod } from '../shared/disec-method.mjs';
+import { perguntasAprofundamento } from '../shared/disec-aprofundamento.mjs';
+const respostasRoteiro = fase => Object.fromEntries(defaultMethod.criteria.flatMap(c => {
+  const perguntas = perguntasAprofundamento(c.id, fase);
+  return perguntas.length ? [[c.id, perguntas.map(() => 'Conclusão sintética com fonte ou limitação.')]] : [];
+}));
 import {
   SITUACOES, VERTICAIS, COLETA, BLOCOS_REVISAO, BLOCOS_VALIDACAO, progressoDados, campoValido,
   liberacaoN2, etapaInicial, FLOW_ACTIONS, coletaCompleta, blocosCompletos, totalColeta,
@@ -30,6 +35,7 @@ const camposValidos = {
 const coletaOk = Object.fromEntries(COLETA.map(([k]) => [k, { st: 'ok', tags: [], obs: '' }]));
 const blocos = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => [i, { st: 'ok', obs: '' }]));
 const n2 = (extra = {}) => ({
+  perguntas: respostasRoteiro('interview'),
   passo: 3, convidados: ['a1', 'a2'], time: 'Ana, Bruno', inicio: '09:00', termino: '10:10', coleta: coletaOk,
   notas: { a1: 8, a2: 7.5 }, justificativa: 'Justificativa final da N2 com detalhes.', enquadramento: 'Enquadrada na vertical.', vertical: '', ...extra,
 });
@@ -97,7 +103,7 @@ test('fluxo completo: Dados → N1 → Agenda → N2 → Revisão → Validaçã
     },
   });
   falha(() => applyFlowAction(f, ctx({ analysis: { state: 'EM_AUDITORIA' }, evaluation: mesa({ B1: 5, B3: 4 }) }), { action: 'n1', revision: 1 }), 'DESK_TRIAGE_INCOMPLETE');
-  passo({ analysis: { state: 'EM_AUDITORIA' }, evaluation: mesa({ B1: 5, B3: 4, B5: 3 }) }, { action: 'n1', revision: 1 });
+  passo({ analysis: { state: 'EM_AUDITORIA' }, evaluation: mesa({ B1: 5, B3: 4, B5: 3 }) }, { action: 'n1', revision: 1, perguntas: respostasRoteiro('desk') });
   assert.equal(f.stage, 3);
   assert.equal(f.data.n1.avaliacao, 'ev-n1');
   assert.equal(f.data.n1.preliminar.maturidade, null, 'sem A1–A5 a maturidade preliminar fica em branco');

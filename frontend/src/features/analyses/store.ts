@@ -256,7 +256,7 @@ export async function salvarDados(l: LinhaFila, campos: Campos, recebidos: Chave
  * (quando ainda não aprovada), cria o rascunho da avaliação DISEC, grava os critérios de mesa (B1, B3, B5
  * e o que der de A1 a A5) e, ao concluir, passa para a Agenda com a nota preliminar registrada.
  */
-export async function salvarN1(l: LinhaFila, payload: PayloadDisec, concluir: boolean): Promise<boolean> {
+export async function salvarN1(l: LinhaFila, payload: PayloadDisec, concluir: boolean, perguntas: Record<string, string[]> = {}): Promise<boolean> {
   if (concluir && exigirAnalista(l)) return false;
   const c = l.fluxo.data.dados?.campos ?? {};
   const r = await executar(async () => {
@@ -269,11 +269,11 @@ export async function salvarN1(l: LinhaFila, payload: PayloadDisec, concluir: bo
     });
     const { avaliacao } = await servidor.rascunhoDisec(l.id);
     await servidor.salvarDisec(l.id, avaliacao, { ...payload, phase: 'desk' }, false);
-    return concluir ? servidor.enviarAcao(l.fluxo, 'n1') : true;
+    return servidor.enviarAcao(l.fluxo, 'n1', { concluir, perguntas });
   });
   if (!r) return false;
-  if (r !== true) {
-    aplicar(r);
+  aplicar(r);
+  if (concluir) {
     fecharModal();
     atualizarSistema();
     avisar(`${nomeDe(l)}: triagem de mesa concluída · nota preliminar registrada · segue para a ${etapa(3).nome}`);

@@ -5,6 +5,11 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {testRuntime} from './v2-test-runtime.mjs';
 import {defaultMethod} from '../shared/disec-method.mjs';
+import {perguntasAprofundamento} from '../shared/disec-aprofundamento.mjs';
+const respostasRoteiro=fase=>Object.fromEntries(defaultMethod.criteria.flatMap(c=>{
+ const perguntas=perguntasAprofundamento(c.id,fase);
+ return perguntas.length?[[c.id,perguntas.map(()=> 'Conclusão sintética com fonte ou limitação.')]]:[];
+}));
 import {roleActions} from '../shared/permissions.mjs';
 import {COLETA, SITUACOES, VERTICAIS} from '../shared/analysis-flow.mjs';
 const ctx=await testRuntime(process.argv[2]);
@@ -88,7 +93,11 @@ try {
  av=(await ctx.request(dpath,{cookie:sev.cookie,method:'POST',body:{action:'save',id:av.id,revision:av.revision,payload:{...desk,scores:desk.scores.map(s=>defaultMethod.criteria.find(c=>c.id===s.id).code==='B5'?{...s,value:null,filledBy:null}:s)}},expected:200})).json.items[0];
  assert.equal((await flow(sev,{action:'n1'},422)).code,'DESK_TRIAGE_INCOMPLETE');
  av=(await ctx.request(dpath,{cookie:sev.cookie,method:'POST',body:{action:'save',id:av.id,revision:av.revision,payload:desk},expected:200})).json.items[0];
- await flow(sev,{action:'n1'});
+ assert.equal((await flow(sev,{action:'n1'},422)).code,'N1_QUESTIONS_INCOMPLETE');
+ await flow(sev,{action:'n1',concluir:false,perguntas:{technology:['Pesquisa parcial salva.']}});
+ assert.equal(f.stage,2);
+ assert.deepEqual((await list(sev)).items.find(i=>i.analysisId===aid).data.perguntasN1,{technology:['Pesquisa parcial salva.']});
+ await flow(sev,{action:'n1',perguntas:respostasRoteiro('desk')});
  assert.equal(f.stage,3);
  assert.equal(f.data.n1.avaliacao,av.id);
  assert.equal(f.data.n1.preliminar.maturidade,null,'sem A1–A5 a maturidade preliminar fica em branco');
@@ -109,6 +118,7 @@ try {
  // 4 N2: concluir exige a avaliação DISEC oficial concluída (a análise segue em EM_AUDITORIA).
  const coleta=Object.fromEntries(COLETA.map(([k])=>[k,{st:'ok',tags:[],obs:''}]));
  const n2={passo:3,convidados:[ev],time:'Time sintético',inicio:'09:00',termino:'10:00',coleta,notas:{[ev]:8},justificativa:'Justificativa sintética da N2 completa.',enquadramento:'Enquadramento sintético.',vertical:''};
+ n2.pontos=Object.fromEntries(f.data.n1.pontos.map(p=>[p.id,'confirmado']));n2.decisor=true;
  await flow(srd,{action:'n2',n2,concluir:false},403);
  await flow(sev,{action:'n2',n2,concluir:false});
  assert.equal((await flow(sev,{action:'n2',n2,concluir:true},409)).code,'DISEC_REQUIRED');
@@ -116,6 +126,10 @@ try {
  const payload={...av.payload,phase:'interview',scores:av.payload.scores.map(s=>({...s,value:s.value??3,filledBy:s.filledBy??'startup',justification:'Critério sintético justificado.',evidence:'Evidência sintética registrada.'})),
   interviewDate:'2026-12-01',participants:'Analista sintético'};
  av=(await ctx.request(dpath,{cookie:sev.cookie,method:'POST',body:{action:'complete',id:av.id,revision:av.revision,payload},expected:200})).json.items[0];
+ assert.equal((await flow(sev,{action:'n2',n2,concluir:true},422)).code,'N2_QUESTIONS_INCOMPLETE');
+ n2.perguntas=respostasRoteiro('interview');
+ await flow(sev,{action:'n2',n2,concluir:false});
+ assert.deepEqual((await list(sev)).items.find(i=>i.analysisId===aid).data.n2.perguntas,n2.perguntas);
  await flow(sev,{action:'n2',n2,concluir:true});
  assert.equal(f.stage,5);
  assert.equal(f.data.n2.avaliacao,av.id);

@@ -35,6 +35,7 @@ import { calculatePreliminary, isMeta4 } from "../shared/disec-method.mjs";
 import { bloqueioSugestoes } from "../shared/disec-suggestion.mjs";
 import { alertasCoerencia, mensagemBloqueio } from "../shared/disec-coherence.mjs";
 import { marcasValidas, pontosAConfirmar, pontosPendentes } from "../shared/n2-roteiro.mjs";
+import { progressoAprofundamento, respostasAprofundamentoValidas } from "../shared/disec-aprofundamento.mjs";
 
 const LIST = "/api/analysis-flow";
 const ITEM = /^\/api\/analysis-flow\/([a-f0-9-]{36})$/;
@@ -91,7 +92,8 @@ function lerColeta(coleta) {
   return out;
 }
 function lerN2(n2, pessoas, pontos = []) {
-  shape(n2, ["passo", "convidados", "time", "inicio", "termino", "coleta", "notas", "justificativa", "enquadramento", "vertical", "pontos", "decisor"]);
+  shape(n2, ["passo", "convidados", "time", "inicio", "termino", "coleta", "notas", "justificativa", "enquadramento", "vertical", "pontos", "decisor", "perguntas"]);
+  insist(respostasAprofundamentoValidas(n2.perguntas, 'interview'), 422, 'INVALID_QUESTIONS', 'Respostas da N2 inválidas: use os critérios do roteiro e até 1.000 caracteres por resposta.');
   // 3.4 · Marcas dos pontos a confirmar (confirmado ou ajustado) e 5.3 · decisor presente, marcado no início.
   insist(marcasValidas(n2.pontos, pontos), 422, "INVALID_N2", "Marque cada ponto a confirmar como confirmado ou ajustado.");
   insist(n2.decisor === undefined || n2.decisor === null || typeof n2.decisor === "boolean", 422, "INVALID_N2", "Informe se o decisor está presente.");
@@ -119,6 +121,7 @@ function lerN2(n2, pessoas, pontos = []) {
     vertical: n2.vertical || "",
     ...(n2.pontos !== undefined ? { pontos: { ...n2.pontos } } : {}),
     ...(typeof n2.decisor === "boolean" ? { decisor: n2.decisor } : {}),
+    ...(n2.perguntas !== undefined ? { perguntas: structuredClone(n2.perguntas) } : {}),
   };
 }
 function lerBlocos(blocos, n) {
@@ -244,8 +247,12 @@ export function applyFlowAction(current, ctx, body) {
       break;
     }
     case "n1": {
-      shape(body, ["action", "revision"]);
+      shape(body, ["action", "revision", "concluir", "perguntas"]);
       exigeEtapa(2);
+      insist(body.concluir === undefined || typeof body.concluir === 'boolean', 422, 'INVALID_BODY', 'Informe se a N1 deve ser concluída.');
+      insist(respostasAprofundamentoValidas(body.perguntas, 'desk'), 422, 'INVALID_QUESTIONS', 'Respostas da N1 inválidas: use os critérios do roteiro e até 1.000 caracteres por resposta.');
+      if (body.perguntas !== undefined) f.data.perguntasN1 = structuredClone(body.perguntas);
+      if (body.concluir === false) break;
       exigeAnalista();
       insist(!["EM_TRIAGEM", "REPROVADA_TRIAGEM"].includes(ctx.analysis.state), 409, "TRIAGE_REQUIRED", "Aprove a triagem (N1) antes de seguir para a Agenda.");
       // N1 = triagem de mesa da metodologia Meta 4: exige B1, B3 e B5 e o enquadramento na vertical.
@@ -260,6 +267,8 @@ export function applyFlowAction(current, ctx, body) {
       const bloqueio = mensagemBloqueio(alertas);
       insist(!bloqueio, 422, "COHERENCE_BLOCK", bloqueio);
       insist(pre.complete, 422, "DESK_TRIAGE_INCOMPLETE", `Triagem de mesa incompleta: ${[...pre.pending.map((id) => ev.method.criteria.find((c) => c.id === id)?.code ?? id), ...pre.missingContext].join(", ")}.`);
+      const perguntas = progressoAprofundamento(f.data.perguntasN1, 'desk', ev.method.criteria.map(c => c.id));
+      insist(perguntas.completo, 422, 'N1_QUESTIONS_INCOMPLETE', `Responda as perguntas obrigatórias da N1 (${perguntas.pendentes.length} pendentes). Se não houver informação, registre o que foi pesquisado e a limitação.`);
       f.data.n1 = {
         avaliacao: ev.id,
         preliminar: { maturidade: pre.notes.maturity, alinhamento: pre.notes.alignment, trilha: pre.route },
@@ -315,6 +324,8 @@ export function applyFlowAction(current, ctx, body) {
           insist(typeof f.data.n2.decisor === "boolean", 422, "N2_INCOMPLETE", "Informe no início se o decisor está presente.");
         }
         insist(ctx.evaluation?.completed_at, 409, "DISEC_REQUIRED", "Conclua a avaliação DISEC antes de concluir a N2.");
+        const perguntas = progressoAprofundamento(f.data.n2.perguntas, 'interview', ctx.evaluation.method?.criteria.map(c => c.id));
+        insist(perguntas.completo, 422, 'N2_QUESTIONS_INCOMPLETE', `Responda as perguntas obrigatórias da N2 (${perguntas.pendentes.length} pendentes). Registre a resposta ou a limitação identificada na reunião.`);
         f.data.n2.nota = ctx.evaluation.result?.final ?? null;
         f.data.n2.rota = ctx.evaluation.result?.status ?? null;
         f.data.n2.avaliacao = ctx.evaluation.id;

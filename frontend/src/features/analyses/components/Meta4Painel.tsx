@@ -41,12 +41,12 @@ export function Meta4Painel({ podeEditar }: { podeEditar: boolean }): ReactEleme
       setErro((e as Error).message);
     }
   };
-  if (erro) return <section className="cd meta4" aria-label="Meta 4"><h3>Meta 4</h3><p className="mut">{erro}</p></section>;
+  if (erro) return <section className="analysis-report meta4" aria-label="Meta 4"><h3>Meta 4</h3><p className="mut">{erro}</p></section>;
   if (!p) return null;
   const v = p.previsao;
   const cel: React.CSSProperties = { padding: '6px 10px', borderBottom: '1px solid #eef1f4', textAlign: 'center' };
   return (
-    <section className="cd meta4" aria-label="Meta 4" data-meta4={p.metaDefinida ? 'definida' : 'sem-meta'} style={{ background: '#fff', border: '1px solid #d0d7de', borderRadius: 12, padding: '14px 18px' }}>
+    <section className="analysis-report meta4" aria-label="Meta 4" data-meta4={p.metaDefinida ? 'definida' : 'sem-meta'}>
       <h3 style={{ margin: '0 0 4px' }}>Meta 4 · previsão e mapa de lacunas</h3>
       <p className="meta4-frase" style={{ margin: '0 0 10px', fontSize: 15 }}>
         {p.metaDefinida ? (
@@ -71,7 +71,7 @@ export function Meta4Painel({ podeEditar }: { podeEditar: boolean }): ReactEleme
           ))}
         </ul>
       </details>
-      <div style={{ overflowX: 'auto' }}>
+      <div className="analysis-report-table" role="region" aria-label="Lacunas por vertical e etapa" tabIndex={0}>
         <table className="meta4-quadro" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
           <thead>
             <tr>
@@ -107,11 +107,11 @@ export function Meta4Painel({ podeEditar }: { podeEditar: boolean }): ReactEleme
           {!editar ? (
             <button type="button" className="btn" onClick={() => setEditar(true)}>Editar metas</button>
           ) : (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' }}>
+            <div className="analysis-report-form meta4-form">
               {(['global', ...Object.keys(NOMES)] as const).map((k) => (
-                <label key={k} style={{ display: 'flex', flexDirection: 'column', fontSize: 13, gap: 2 }}>
+                <label key={k} className="analysis-report-field">
                   {k === 'global' ? 'Meta total (admissões)' : `Meta ${k}`}
-                  <input className="in" data-meta-chave={k} inputMode="numeric" style={{ width: 110 }} value={metas[k] ?? ''} onChange={(e) => setMetas((m) => ({ ...m, [k]: e.target.value }))} />
+                  <input className="in" data-meta-chave={k} inputMode="numeric" value={metas[k] ?? ''} onChange={(e) => setMetas((m) => ({ ...m, [k]: e.target.value }))} />
                 </label>
               ))}
               <button type="button" className="btn dk" data-salvar-metas onClick={() => void salvar()}>Salvar metas</button>

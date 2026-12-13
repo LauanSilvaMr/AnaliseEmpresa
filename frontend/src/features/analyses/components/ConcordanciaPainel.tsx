@@ -87,7 +87,7 @@ export function ConcordanciaPainel({ superadmin, pessoas }: { superadmin: boolea
     }
   };
   return (
-    <section className="cnc" aria-label="Concordância entre analistas" style={{ border: '1px solid #e1eae6', borderRadius: 12, padding: 14, margin: '14px 0', background: '#fff' }}>
+    <section className="analysis-report cnc" aria-label="Concordância entre analistas">
       <h3 style={{ margin: '0 0 8px' }}>Concordância entre analistas</h3>
       {minhas.length > 0 && (
         <div className="cnc-minhas">
@@ -105,19 +105,19 @@ export function ConcordanciaPainel({ superadmin, pessoas }: { superadmin: boolea
       {superadmin && (
         <div className="cnc-sa">
           <p className="cnc-aviso" style={{ color: '#4b5f58', fontSize: 13, margin: '4px 0 8px' }}>Amostra trimestral só para melhorar âncoras e treinamento: nenhuma nota publicada muda.</p>
-          <div className="cnc-sorteio" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end' }}>
-            <label>
+          <div className="analysis-report-form cnc-sorteio">
+            <label className="analysis-report-field">
               Tamanho da amostra
-              <input type="number" min={1} max={50} value={tamanho} onChange={(e) => setTamanho(e.target.value)} />
+              <input className="in" type="number" min={1} max={50} value={tamanho} onChange={(e) => setTamanho(e.target.value)} />
             </label>
             <fieldset>
               <legend>Segundos analistas</legend>
-              {pessoas.map((p) => (
+              <div className="cnc-revisores">{pessoas.map((p) => (
                 <label key={p.id}>
                   <input type="checkbox" checked={revisores.includes(p.id)} onChange={() => setRevisores((x) => (x.includes(p.id) ? x.filter((y) => y !== p.id) : [...x, p.id]))} />
                   {p.nome}
                 </label>
-              ))}
+              ))}</div>
             </fieldset>
             <button type="button" className="btn dk" data-sortear disabled={!revisores.length || !/^\d+$/.test(tamanho)} onClick={() => void sortear()}>
               Sortear amostra do trimestre
@@ -129,7 +129,8 @@ export function ConcordanciaPainel({ superadmin, pessoas }: { superadmin: boolea
                 {rel.quarter}: {rel.enviadas} de {rel.total} segundas avaliações enviadas · diferença média geral {rel.relatorio.diferencaMediaGeral ?? '—'}
                 {rel.relatorio.maisDivergentes.length > 0 && <> · mais divergentes: <b>{rel.relatorio.maisDivergentes.join(', ')}</b></>}
               </p>
-              <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 8, fontSize: 13 }}>
+              <div className="analysis-report-table" role="region" aria-label="Concordância por critério" tabIndex={0}>
+              <table>
                 <thead>
                   <tr>
                     <th>Critério</th>
@@ -151,6 +152,7 @@ export function ConcordanciaPainel({ superadmin, pessoas }: { superadmin: boolea
                   ))}
                 </tbody>
               </table>
+              </div>
             </div>
           )}
         </div>

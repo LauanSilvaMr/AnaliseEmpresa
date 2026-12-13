@@ -16,7 +16,7 @@ const dir=await mkdtemp(resolve(work,'central-'));
 test.after(()=>rm(dir,{recursive:true,force:true}));
 const outfile=resolve(dir,'central.mjs');
 await build({
- stdin:{contents:"export * from './store';export * as lib from './lib';export * as config from './config';export {CentralAnalises} from './CentralAnalises';",resolveDir:resolve(import.meta.dirname,'../frontend/src/features/analyses'),loader:'ts'},
+ stdin:{contents:"export * from './store';export * as lib from './lib';export * as config from './config';export {CentralAnalises} from './CentralAnalises';export {ModalExplorarFase} from './components/ModalExplorarFase';",resolveDir:resolve(import.meta.dirname,'../frontend/src/features/analyses'),loader:'ts'},
  outfile,bundle:true,format:'esm',platform:'browser',jsx:'automatic',external:['react','react-dom','react/jsx-runtime'],logLevel:'silent'});
 
 // Janela mínima: o contrato só precisa de listeners e postMessage.
@@ -190,7 +190,42 @@ test('a página da Central monta só o React com a folha nova; o layout antigo s
   assert.equal(existsSync(new URL('../frontend/src/features/analyses/'+antigo,import.meta.url)),false,antigo);
  assert.equal(existsSync(new URL('../frontend/src/panels/analises/styles/css-00.css',import.meta.url)),false);
  // Sem innerHTML nem listeners globais na Central nova.
- const fontes=['CentralAnalises.tsx','store.ts','lib.ts','api.ts','components/Comum.tsx','components/Fila.tsx','components/ModalN2.tsx','components/ModalRevisao.tsx','components/ModalConfirmacao.tsx','components/ModalDados.tsx','components/ModalAgendar.tsx','components/ModalRegistro.tsx','components/Painel.tsx','components/Agenda.tsx']
+ const fontes=['CentralAnalises.tsx','store.ts','lib.ts','api.ts','components/Comum.tsx','components/Fila.tsx','components/ModalExplorarFase.tsx','components/ModalN2.tsx','components/ModalRevisao.tsx','components/ModalConfirmacao.tsx','components/ModalDados.tsx','components/ModalAgendar.tsx','components/ModalRegistro.tsx','components/Painel.tsx','components/Agenda.tsx']
   .map(f=>readFileSync(new URL('../frontend/src/features/analyses/'+f,import.meta.url),'utf8')).join('\n');
  assert.doesNotMatch(fontes,/innerHTML|dangerouslySetInnerHTML|document\.addEventListener|:\s*any\b|as any\b/);
+});
+
+test('explorador interativo de fases (Superadmin): visibilidade restrita por perfil e conteúdo real das 8 fases',()=>{
+ C.reiniciarParaTeste();
+ for(const papel of ['leitor','analista']){
+  window.Analises.definirSessao({id:'u1',nome:'Pessoa',papel});
+  const html=render();
+  assert.doesNotMatch(html,/data-explorar-fases|data-entrar-fase=/,`${papel} não vê o explorador de fases`);
+ }
+ window.Analises.definirSessao({id:'sa1',nome:'Superadmin',papel:'sa'});
+ window.Analises.atualizarEmpresasReais([],{});
+ const htmlSa=render();
+ assert.match(htmlSa,/data-explorar-fases/);
+ for(let et=1;et<=8;et++)assert.match(htmlSa,new RegExp(`data-entrar-fase="${et}"`));
+ const expectedByStage={
+  1:/MODO INSPEÇÃO SUPERADMIN[\s\S]*Fase 1 de 8 · Dados[\s\S]*Identificação[\s\S]*LGPD/,
+  2:/Fase 2 de 8 · N1[\s\S]*data-crit="sus"[\s\S]*Perguntas de apoio[\s\S]*data-aprofundamento="sus"/,
+  3:/Fase 3 de 8 · Agenda[\s\S]*1 hora antes do início/,
+  4:/Fase 4 de 8 · N2 · DISEC[\s\S]*Enquadramento nas verticais[\s\S]*data-crit="anchor"[\s\S]*Perguntas de apoio[\s\S]*data-aprofundamento="anchor"/,
+  5:/Fase 5 de 8 · Revisão[\s\S]*Conferido/,
+  6:/Fase 6 de 8 · Validação[\s\S]*Segregação obrigatória de função/,
+  7:/Fase 7 de 8 · Confirmação[\s\S]*Aprovar e publicar[\s\S]*Não publicar/,
+  8:/Fase 8 de 8 · Publicação[\s\S]*Estrutura padrão da Devolutiva[\s\S]*Como contestar a avaliação/,
+ };
+ for(let et=1;et<=8;et++){
+  const mHtml=renderToStaticMarkup(React.createElement(C.ModalExplorarFase,{
+   etapaInicial:et,
+   todas:[],
+   agora,
+   configPrazos:{versao:1,dias:{DADOS:5,N1:10,N2:15,PUBLICACAO:5}},
+   aoFechar(){},
+  }));
+  assert.match(mHtml,expectedByStage[et],`fase ${et} renderiza conteúdo real esperado`);
+  assert.doesNotMatch(mHtml,/Carlos Lima|Ana Beatriz|Aquarela|Terra Viva|Lumen/,`fase ${et} sem dados fictícios`);
+ }
 });

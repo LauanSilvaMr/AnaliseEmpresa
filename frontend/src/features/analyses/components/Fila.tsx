@@ -4,7 +4,7 @@ import { PRAZOS_PADRAO, ordenarFila, resumoFila, type ConfigPrazos } from '../..
 import { ETAPAS, PRAZO_DIAS } from '../config';
 import { COR, acaoDaLinha, diaCurto, duracao, entradaFluxo, etapa, filtrar, iniciais, isoDia, liberaEm, n2Liberada, paginar, pad, pct, prazoDaLinha, situacao } from '../lib';
 import { abrirModal, acionarLinha } from '../store';
-import type { Analista, Atalho, Filtros, LinhaFila } from '../types';
+import type { Analista, Atalho, EtapaId, Filtros, LinhaFila } from '../types';
 import { AnBtn } from './Comum';
 
 interface Props {
@@ -23,6 +23,8 @@ interface Props {
   evidenciasPendentes?: Readonly<Record<string, number>>;
   podeEditarPrazos?: boolean;
   aoSalvarPrazos?: (cfg: ConfigPrazos) => Promise<void>;
+  /** Abre o explorador interativo da fase selecionada (exclusivo Superadmin). */
+  aoExplorarFase?: (etapa: EtapaId) => void;
 }
 
 function Progresso({ l }: { l: LinhaFila }): ReactElement {
@@ -119,8 +121,10 @@ export function Fila({
   evidenciasPendentes = {},
   podeEditarPrazos = false,
   aoSalvarPrazos,
+  aoExplorarFase,
 }: Props): ReactElement {
   const prazosAtivos = configPrazos ?? PRAZOS_PADRAO;
+  const etapaSelecionada: EtapaId | null = filtros.etapa === 0 ? null : filtros.etapa;
   const [editandoPrazos, setEditandoPrazos] = useState(false);
   const [rascunhoDias, setRascunhoDias] = useState(prazosAtivos.dias);
   const [salvandoPrazos, setSalvandoPrazos] = useState(false);
@@ -184,7 +188,7 @@ export function Fila({
         {ETAPAS.map((s) => {
           const n = conta(s.id);
           const p = Math.round(pct(n, total));
-          return (
+          const card = (
             <button
               type="button"
               role="tab"
@@ -210,6 +214,15 @@ export function Fila({
                 <i style={{ width: `${p}%` }} />
               </div>
             </button>
+          );
+          if (!aoExplorarFase) return card;
+          return (
+            <div key={s.id} className="tb-slot" style={{ ['--c' as string]: s.cor }}>
+              {card}
+              <button type="button" className="tb-enter" data-entrar-fase={s.id} onClick={() => aoExplorarFase(s.id)}>
+                Entrar na fase →
+              </button>
+            </div>
           );
         })}
       </div>
@@ -330,7 +343,16 @@ export function Fila({
         {!carregado ? (
           <div className="empty">Carregando a fila do servidor…</div>
         ) : !pagina.itens.length ? (
-          <div className="empty">{total ? 'Nenhuma startup encontrada com os filtros atuais.' : 'Nenhuma startup no fluxo.'}</div>
+          <div className="empty">
+            <span>{total ? 'Nenhuma startup encontrada com os filtros atuais.' : 'Nenhuma startup no fluxo.'}</span>
+            {aoExplorarFase && etapaSelecionada !== null && (
+              <div style={{ marginTop: 10 }}>
+                <button type="button" className="btn dk" data-entrar-fase-vazia={etapaSelecionada} onClick={() => aoExplorarFase(etapaSelecionada)}>
+                  Entrar na fase {etapa(etapaSelecionada).nome} (inspeção Superadmin)
+                </button>
+              </div>
+            )}
+          </div>
         ) : (
           pagina.itens.map((l) => {
             const s = etapa(l.etapa);

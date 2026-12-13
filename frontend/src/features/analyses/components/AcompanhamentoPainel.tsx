@@ -9,7 +9,6 @@ import { avisar } from '../store';
 
 const TIPOS: Array<[string, string]> = [['PILOTO', 'Piloto'], ['REGISTRO', 'Registro'], ['CONTRATO', 'Contrato'], ['INVESTIMENTO', 'Investimento'], ['ADMISSAO', 'Admissão']];
 const TRILHAS = ['Converter', 'Desenvolver', 'Conectar', 'Nutrir'];
-const tabela = { width: '100%', borderCollapse: 'collapse' as const, fontSize: 13, marginTop: 6 };
 const DIMENSOES: Array<['vertical' | 'municipio' | 'porte', string]> = [['vertical', 'Vertical'], ['municipio', 'Município'], ['porte', 'Porte']];
 
 export function AcompanhamentoPainel({ empresas, podeLancar }: { empresas: Array<{ id: string; nome: string }>; podeLancar: boolean }): ReactElement | null {
@@ -35,12 +34,12 @@ export function AcompanhamentoPainel({ empresas, podeLancar }: { empresas: Array
     }
   };
   return (
-    <section aria-label="Acompanhamento e equidade" data-acompanhamento style={{ border: '1px solid #e1eae6', borderRadius: 12, padding: 14, margin: '14px 0', background: '#fff' }}>
+    <section className="analysis-report acompanhamento" aria-label="Acompanhamento e equidade" data-acompanhamento>
       <h3 style={{ margin: '0 0 6px' }}>Acompanhamento do resultado e equidade</h3>
       <p style={{ color: '#4b5f58', fontSize: 13, margin: '0 0 8px' }}>Só contagens, sem modelo estatístico. Grupos com menos de 5 empresas aparecem como “menos de 5”.</p>
       {podeLancar && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'flex-end', marginBottom: 10 }}>
-          <label>
+        <div className="analysis-report-form acompanhamento-form">
+          <label className="analysis-report-field">
             Empresa
             <select aria-label="Empresa do marco" value={marco.empresa} onChange={(e) => setMarco({ ...marco, empresa: e.target.value })}>
               <option value="">Escolha</option>
@@ -51,7 +50,7 @@ export function AcompanhamentoPainel({ empresas, podeLancar }: { empresas: Array
               ))}
             </select>
           </label>
-          <label>
+          <label className="analysis-report-field">
             Marco
             <select aria-label="Tipo do marco" value={marco.kind} onChange={(e) => setMarco({ ...marco, kind: e.target.value })}>
               {TIPOS.map(([k, n]) => (
@@ -61,13 +60,13 @@ export function AcompanhamentoPainel({ empresas, podeLancar }: { empresas: Array
               ))}
             </select>
           </label>
-          <label>
+          <label className="analysis-report-field">
             Data
-            <input aria-label="Data do marco" type="date" value={marco.occurredOn} onChange={(e) => setMarco({ ...marco, occurredOn: e.target.value })} />
+            <input className="in" aria-label="Data do marco" type="date" value={marco.occurredOn} onChange={(e) => setMarco({ ...marco, occurredOn: e.target.value })} />
           </label>
-          <label style={{ flex: 1, minWidth: 220 }}>
+          <label className="analysis-report-field">
             Fonte (link ou documento)
-            <input aria-label="Fonte do marco" value={marco.source} onChange={(e) => setMarco({ ...marco, source: e.target.value })} />
+            <input className="in" aria-label="Fonte do marco" value={marco.source} onChange={(e) => setMarco({ ...marco, source: e.target.value })} />
           </label>
           <button type="button" className="btn dk" disabled={!marco.empresa || !marco.occurredOn || marco.source.trim().length < 3} onClick={() => void lancar()}>
             Registrar marco
@@ -75,7 +74,8 @@ export function AcompanhamentoPainel({ empresas, podeLancar }: { empresas: Array
         </div>
       )}
       <h4 style={{ margin: '8px 0 0' }}>Trilha DISEC × marcos depois da publicação</h4>
-      <table style={tabela} data-cruzamento>
+      <div className="analysis-report-table" role="region" aria-label="Marcos por trilha DISEC" tabIndex={0}>
+      <table data-cruzamento>
         <thead>
           <tr>
             <th>Trilha</th>
@@ -95,10 +95,12 @@ export function AcompanhamentoPainel({ empresas, podeLancar }: { empresas: Array
           ))}
         </tbody>
       </table>
+      </div>
       {DIMENSOES.map(([k, nome]) => (
         <div key={k}>
           <h4 style={{ margin: '12px 0 0' }}>Equidade por {nome.toLowerCase()}</h4>
-          <table style={tabela} data-equidade={k}>
+          <div className="analysis-report-table" role="region" aria-label={`Equidade por ${nome.toLowerCase()}`} tabIndex={0}>
+          <table data-equidade={k}>
             <thead>
               <tr>
                 <th>{nome}</th>
@@ -127,6 +129,7 @@ export function AcompanhamentoPainel({ empresas, podeLancar }: { empresas: Array
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       ))}
     </section>

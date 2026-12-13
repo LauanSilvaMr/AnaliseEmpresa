@@ -77,6 +77,8 @@ export interface DadosEtapa {
 export type PassoN2 = 0 | 1 | 2 | 3;
 
 export interface N2Registro {
+  /** Respostas obrigatórias do roteiro da entrevista, por critério e ordem da pergunta. */
+  perguntas?: Record<string, string[]>;
   passo: PassoN2;
   convidados: string[];
   time: string;
@@ -131,6 +133,8 @@ export interface N1Registro {
 }
 
 export interface DadosFluxo {
+  /** Rascunho e respostas concluídas da pesquisa de mesa (N1). */
+  perguntasN1?: Record<string, string[]>;
   dados?: DadosEtapa;
   n1?: N1Registro;
   reuniao?: Reuniao;

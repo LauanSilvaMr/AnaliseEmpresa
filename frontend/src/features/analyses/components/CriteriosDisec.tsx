@@ -25,6 +25,7 @@ import { CartoesVerticais } from './GuiaN1';
 import { opcoesPerguntaChave } from '../../../../../shared/disec-perguntas-2026-12-2.mjs';
 import { FONTES_PADRAO, alternarConsulta } from '../../../../../shared/kit-pesquisa.mjs';
 import { FORCAS, forcaDerivada } from '../../../../../shared/disec-evidence-strength.mjs';
+import { perguntasAprofundamento } from '../../../../../shared/disec-aprofundamento.mjs';
 
 export interface Enquadramento {
   primaryVertical: string;
@@ -130,6 +131,9 @@ export function CartaoCriterio({
   sugestaoB1,
   somenteLeitura = false,
   formulario = [],
+  fase,
+  respostasExtras = [],
+  mudarExtras,
 }: {
   formulario?: readonly RespostaFormulario[];
   c: CriterioDisec;
@@ -138,9 +142,13 @@ export function CartaoCriterio({
   mudar: (p: Partial<NotaCriterio>) => void;
   sugestaoB1?: { score: number; label: string } | null;
   somenteLeitura?: boolean;
+  fase?: 'desk' | 'interview';
+  respostasExtras?: readonly string[];
+  mudarExtras?: (respostas: string[]) => void;
 }): ReactElement {
   const v = s?.value ?? null;
   const perguntas = c.questions ?? [];
+  const extras = fase ? perguntasAprofundamento(c.id, fase) : [];
   const resposta = (id: string) => s?.answers?.find((a) => a.id === id)?.text ?? '';
   const responder = (id: string, text: string) => {
     const outras = (s?.answers ?? []).filter((a) => a.id !== id);
@@ -219,27 +227,47 @@ export function CartaoCriterio({
         ) : null;
       })()}
       </div>
-      {perguntas.length > 0 && (
+      {(perguntas.length > 0 || extras.length > 0) && (
         <div className="dsc-perg" aria-label={`Perguntas · ${c.code}`}>
-          <div className="dsc-perg-h">
-            Perguntas de apoio <span>{respondidas}/{perguntas.length} respondidas</span>
-          </div>
-          {perguntas.map((x, i) => (
-            <label key={x.id} className="dsc-perg-i">
-              <span>
-                {c.code}.{i + 1} {x.text ?? x.label}
-              </span>
-              <textarea
-                rows={2}
-                disabled={somenteLeitura}
-                maxLength={1000}
-                aria-label={`${c.code}.${i + 1} ${x.text ?? x.label ?? ''}`}
-                placeholder="Resposta (o que a pesquisa ou a entrevista mostrou)"
-                value={resposta(x.id)}
-                onChange={(ev) => responder(x.id, ev.target.value)}
-              />
-            </label>
-          ))}
+          {perguntas.length > 0 && (
+            <>
+              <div className="dsc-perg-h">
+                Perguntas de apoio <span>{respondidas}/{perguntas.length} respondidas</span>
+              </div>
+              {perguntas.map((x, i) => (
+                <label key={x.id} className="dsc-perg-i">
+                  <span>
+                    {c.code}.{i + 1} {x.text ?? x.label}
+                  </span>
+                  <textarea
+                    rows={2}
+                    disabled={somenteLeitura}
+                    maxLength={1000}
+                    aria-label={`${c.code}.${i + 1} ${x.text ?? x.label ?? ''}`}
+                    placeholder="Resposta (o que a pesquisa ou a entrevista mostrou)"
+                    value={resposta(x.id)}
+                    onChange={(ev) => responder(x.id, ev.target.value)}
+                  />
+                </label>
+              ))}
+            </>
+          )}
+          {extras.length > 0 && (
+            <div className="dsc-apf" data-aprofundamento={c.id}>
+              <div className="dsc-perg-h">Perguntas obrigatórias de {fase === 'desk' ? 'pesquisa' : 'entrevista'} <span>{extras.filter((_, i) => respostasExtras[i]?.trim()).length}/{extras.length} respondidas</span></div>
+              {extras.map((q, indice) => (
+                <label key={q} className="dsc-perg-i">
+                  <span>{c.code} · {indice + 1}. {q} *</span>
+                  <textarea rows={3} required maxLength={1000} disabled={somenteLeitura || !mudarExtras}
+                    aria-label={`${c.code} · ${fase === 'desk' ? 'N1' : 'N2'} · ${indice + 1}. ${q}`}
+                    placeholder={fase === 'desk' ? 'Registre a conclusão e a fonte. Se não encontrou informação, descreva a pesquisa e a limitação.' : 'Registre a resposta e a evidência. Se não foi possível confirmar, explique a limitação.'}
+                    value={respostasExtras[indice] ?? ''}
+                    onChange={(ev) => mudarExtras?.(extras.map((_, i) => i === indice ? ev.target.value : respostasExtras[i] ?? ''))} />
+                </label>
+              ))}
+              <p>Estas respostas são salvas no registro da etapa. Todas precisam estar preenchidas para concluir.</p>
+            </div>
+          )}
         </div>
       )}
       </div>
@@ -355,6 +383,9 @@ export function ListaCriterios({
   enquadramento,
   somenteLeitura = false,
   formulario = [],
+  fase,
+  perguntas,
+  mudarPerguntas,
 }: {
   formulario?: readonly RespostaFormulario[];
   metodo: MetodoDisec;
@@ -363,6 +394,9 @@ export function ListaCriterios({
   mudarNota: (id: string, p: Partial<NotaCriterio>) => void;
   enquadramento: Enquadramento;
   somenteLeitura?: boolean;
+  fase?: 'desk' | 'interview';
+  perguntas?: Record<string, string[]>;
+  mudarPerguntas?: (id: string, respostas: string[]) => void;
 }): ReactElement {
   const sug = b1FromVertical(enquadramento.primaryVertical, enquadramento.verticalFit, metodo);
   return (
@@ -377,6 +411,9 @@ export function ListaCriterios({
           sugestaoB1={c.id === 'vertical' ? sug : undefined}
           somenteLeitura={somenteLeitura}
           formulario={formulario}
+          fase={fase}
+          respostasExtras={perguntas?.[c.id]}
+          mudarExtras={mudarPerguntas ? (respostas) => mudarPerguntas(c.id, respostas) : undefined}
         />
       ))}
     </div>
