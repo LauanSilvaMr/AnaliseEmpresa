@@ -154,7 +154,7 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
   // Notas sugeridas pelo formulário precisam de confirmação (e de justificativa se mudarem mais de 1 ponto).
   const bloqueioSug = metodo ? bloqueioSugestoes(notas, metodo) : null;
   // Alertas de coerência (avisos e bloqueios); COH-SUG-DIF já aparece pela regra da sugestão.
-  const alertas = metodo ? alertasCoerencia(payload(), metodo, { uf: l.fluxo.data.dados?.campos?.uf, concluindoN1: true }).filter((a) => a.code !== 'COH-SUG-DIF') : [];
+  const alertas = metodo ? alertasCoerencia(payload(), metodo, { uf: l.fluxo.data.dados?.campos?.uf, concluindoN1: true, formulario: formDisec, cnae: registro?.cnae }).filter((a) => a.code !== 'COH-SUG-DIF') : [];
   const bloqueiosCoe = alertas.filter((a) => a.level === 'bloqueio');
   const progressoPerguntas = progressoAprofundamento(perguntas, 'desk', mesa.map(c => c.id));
   const pronta = !!previa?.r?.complete && !previa.erro && !bloqueioSug && !bloqueiosCoe.length && progressoPerguntas.completo;

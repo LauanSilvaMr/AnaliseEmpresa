@@ -92,3 +92,33 @@ test("COH-C1C3: quer começar em até 3 meses e não informou quem decide", () =
   assert.deepEqual(alertasFormulario(payload(), defaultMethod, { formulario: r({ C2_inicio: "ate_1m", C3: "1", C3_cargo: "fundador" }) }), []);
   assert.deepEqual(alertasFormulario(payload(), defaultMethod, { formulario: r({ C2_inicio: "mais_6m" }) }), []);
 });
+
+// 4.3 · Os alertas do formulário entram em alertasCoerencia e na conclusão da N1 (pontos a confirmar).
+import { alertasCoerencia } from "../shared/disec-coherence.mjs";
+import { applyFlowAction } from "../server/analysis-flow-api.mjs";
+import { perguntasAprofundamento } from "../shared/disec-aprofundamento.mjs";
+
+test("alertasCoerencia inclui os alertas formulário × N1 só quando há respostas do bloco DISEC", () => {
+  const p = payload({}, { primaryVertical: "V2", verticalFit: "direct" });
+  const f = r({ A1: "5", A2: "1", C2_inicio: "ate_1m", C3: "1" });
+  const com = codigos(alertasCoerencia(p, defaultMethod, { formulario: f, cnae: "5611201" }));
+  for (const c of ["COH-A1A2", "COH-B1-CNAE", "COH-C1C3"]) assert.ok(com.includes(c), c);
+  assert.ok(alertasCoerencia(p, defaultMethod, { formulario: f }).every((a) => a.level === "aviso"));
+  assert.ok(!codigos(alertasCoerencia(p, defaultMethod, {})).some((c) => /COH-(A1A2|B1-CNAE|C1C3|A4-FONTE)/.test(c)));
+  // Justificativa própria no B1 cala o COH-B1-CNAE; a justificativa automática do formulário não.
+  const justificado = { ...p, scores: p.scores.map((s) => (s.id === "vertical" ? { ...s, justification: "Kits vendidos por restaurante-escola parceiro." } : s)) };
+  assert.ok(!codigos(alertasCoerencia(justificado, defaultMethod, { formulario: f, cnae: "5611201" })).includes("COH-B1-CNAE"));
+});
+
+test("conclusão da N1: alertas do formulário entram na lista de pontos a confirmar", () => {
+  const pessoas = [{ id: "a1", role: "ANALISTA" }];
+  const mesa = {
+    id: "ev", completed_at: null, method: defaultMethod,
+    payload: { scores: defaultMethod.criteria.map((c) => ({ id: c.id, value: ({ B1: 5, B3: 4, B5: 3 })[c.code] ?? null, filledBy: ["B1", "B3", "B5"].includes(c.code) ? "analyst" : null, justification: "", evidence: ["B1", "B3"].includes(c.code) ? "Site" : "" })),
+      primaryVertical: "V2", secondaryVerticals: [], verticalFit: "direct", verticalReason: "Kits", interviewDate: "", participants: "", phase: "desk" },
+  };
+  const ctx = { people: pessoas, analysis: { state: "EM_AUDITORIA" }, evaluation: mesa, actorId: "a1", now: Date.parse("2026-12-07T12:00:00Z"),
+    formulario: { formulario: r({ A4_anvisa: "sim", A4: "5" }), cnae: "2063100", anvisaRegistro: false } };
+  const f = applyFlowAction({ stage: 2, analysts: ["a1"], data: {}, stageLog: {} }, ctx, { action: "n1", revision: 1, perguntas: Object.fromEntries(defaultMethod.criteria.flatMap((c) => { const q = perguntasAprofundamento(c.id, "desk"); return q.length ? [[c.id, q.map(() => "Conclusão sintética com fonte ou limitação.")]] : []; })) });
+  assert.ok(f.data.n1.pontos.some((p) => p.id === "coerencia:COH-A4-FONTE:A4"));
+});

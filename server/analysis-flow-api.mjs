@@ -197,6 +197,34 @@ async function latestEvaluation(c, analysisId) {
   ).rows[0];
 }
 
+/**
+ * 4.3 · Contexto dos alertas formulário × N1: respostas do bloco DISEC (formulário 2026.12.1), CNAE principal
+ * e se a ANVISA tem registro para o CNPJ (true: há evidência pública da ANVISA; false: o analista marcou a
+ * ANVISA como consultada no A4 e não há evidência; sem consulta, indefinido). Leituras opcionais: se o perfil ou
+ * as evidências não estiverem acessíveis, os alertas do formulário simplesmente não aparecem.
+ */
+async function contextoFormulario(c, a, evaluation) {
+  try {
+    await c.query("SAVEPOINT contexto_formulario");
+    const row = (await c.query(
+      `SELECT li.profile->'childOrigin'->'disec' AS disec, li.profile->'registry'->>'cnae' AS cnae,
+              EXISTS(SELECT 1 FROM adtis.public_evidence pe WHERE pe.startup_id=$1 AND pe.source='ANVISA' AND pe.state<>'DESCARTADA') AS anvisa
+         FROM adtis.startup s LEFT JOIN startup_legal_identity li ON li.startup_id=s.id WHERE s.id=$1`,
+      [a.startup_id],
+    )).rows[0];
+    await c.query("RELEASE SAVEPOINT contexto_formulario");
+    const consultou = (evaluation?.payload?.scores || []).find((x) => x?.id === "regulatory")?.consultas?.some((x) => /^ANVISA/i.test(String(x?.fonte ?? "")));
+    return {
+      formulario: Array.isArray(row?.disec) ? row.disec : [],
+      cnae: row?.cnae || "",
+      anvisaRegistro: row?.anvisa ? true : consultou ? false : undefined,
+    };
+  } catch {
+    await c.query("ROLLBACK TO SAVEPOINT contexto_formulario");
+    return undefined;
+  }
+}
+
 // ---------- regras de cada ação ----------
 
 /**
@@ -263,7 +291,7 @@ export function applyFlowAction(current, ctx, body) {
       const sugestaoPendente = bloqueioSugestoes(ev.payload?.scores, ev.method);
       insist(!sugestaoPendente, 422, sugestaoPendente?.code, sugestaoPendente?.message);
       // Alertas de coerência (shared/disec-coherence.mjs): avisos não impedem; bloqueios sim.
-      const alertas = alertasCoerencia(ev.payload, ev.method, { uf: f.data.dados?.campos?.uf, concluindoN1: true });
+      const alertas = alertasCoerencia(ev.payload, ev.method, { uf: f.data.dados?.campos?.uf, concluindoN1: true, ...(ctx.formulario || {}) });
       const bloqueio = mensagemBloqueio(alertas);
       insist(!bloqueio, 422, "COHERENCE_BLOCK", bloqueio);
       insist(pre.complete, 422, "DESK_TRIAGE_INCOMPLETE", `Triagem de mesa incompleta: ${[...pre.pending.map((id) => ev.method.criteria.find((c) => c.id === id)?.code ?? id), ...pre.missingContext].join(", ")}.`);
@@ -441,7 +469,9 @@ export async function handleAnalysisFlow({ path, req, res, actor, reply, bodyOf,
       insist(superadmin || current.analysts.includes(actor.id), 403, "NOT_ASSIGNED_ANALYST",
         "Só os analistas atribuídos a esta startup e o Superadmin podem operar esta etapa.");
     }
-    const next = applyFlowAction(current, { analysis: a, evaluation: await latestEvaluation(c, a.id), people, actorId: actor.id }, body);
+    const evaluation = await latestEvaluation(c, a.id);
+    const formulario = body.action === "n1" ? await contextoFormulario(c, a, evaluation) : undefined;
+    const next = applyFlowAction(current, { analysis: a, evaluation, people, actorId: actor.id, formulario }, body);
     if (body.action === "analistas") await syncEvaluator(c, a, next.analysts, people, requestId);
     const saved = (
       await c.query(

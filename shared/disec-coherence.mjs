@@ -6,10 +6,13 @@
  * aponta: quem decide a nota continua sendo o analista.
  *
  * Contexto opcional: `{ uf, concluindoN1 }` — UF da sede (dos Dados da Central) e se é a conclusão da N1.
+ * Formulário 2026.12.1 (4.3): `{ formulario, cnae, anvisaRegistro }` liga os alertas formulário × N1
+ * (COH-A1A2, COH-A4-FONTE, COH-B1-CNAE, COH-C1C3; regras em shared/formulario-2026-12-1.mjs).
  */
 import { b1FromVertical } from "./disec-method.mjs";
 import { divergenciasSemJustificativa, temJustificativaPropria } from "./disec-suggestion.mjs";
 import { forcaDaNota } from "./disec-evidence-strength.mjs";
+import { alertasFormulario } from "./formulario-2026-12-1.mjs";
 
 export const COERENCIA_VERSAO = "2026.12.1";
 
@@ -59,6 +62,10 @@ export function alertasCoerencia(payload, method, ctx = {}) {
 
   if (ctx.concluindoN1 && (!payload?.primaryVertical || payload.primaryVertical === "VERIFICAR"))
     add("COH-VERIF", "vertical", "bloqueio", "Vertical principal ainda a verificar: escolha a vertical antes de concluir a N1.");
+
+  // 4.3 · Formulário × N1 (só avisos), quando há respostas do bloco DISEC do formulário 2026.12.1.
+  if (Array.isArray(ctx.formulario) && ctx.formulario.length)
+    out.push(...alertasFormulario(payload, method, { ...ctx, temJustificativaB1: temJustificativaPropria(b1) }));
 
   return out;
 }
