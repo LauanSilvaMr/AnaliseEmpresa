@@ -69,3 +69,47 @@ test("5.2 · fluxo: a N2 é marcada na etapa da N1 e continua marcada depois de 
   assert.equal(f.stage, 2);
   assert.deepEqual(f.data.reuniao, { data: "2026-12-17", hora: "10:00" });
 });
+
+import { segundoOlharObrigatorio } from "../shared/fluxo-enxuto.mjs";
+import { BLOCOS_REVISAO } from "../shared/analysis-flow.mjs";
+
+test("5.5 · segundo olhar obrigatório só para Converter, zona de revisão e N2b dispensada", () => {
+  assert.deepEqual(segundoOlharObrigatorio({ result: { status: "Desenvolver", reviewBandPillars: [] }, n2b: { dispensas: [] } }), { obrigatorio: false, motivos: [] });
+  assert.deepEqual(segundoOlharObrigatorio({ result: { status: "Converter" } }).motivos, ["Trilha Converter"]);
+  assert.deepEqual(segundoOlharObrigatorio({ result: { status: "Conectar", reviewBandPillars: ["maturity"] } }).motivos, ["Nota na zona de revisão do corte"]);
+  assert.match(segundoOlharObrigatorio({ result: { status: "Nutrir" }, n2b: { dispensas: [{ code: "N2B-DECISOR" }] } }).motivos[0], /N2b dispensada \(N2B-DECISOR\)/);
+});
+
+const blocosOk = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => [i, { st: "ok", obs: "" }]));
+const revisar = (result, n2b, extra = {}) => applyFlowAction(
+  { stage: 5, analysts: ["a1"], data: { n1: { pontos: [] }, n2b }, stageLog: {} },
+  { people: [{ id: "a1", role: "ANALISTA" }], analysis: { state: "EM_AUDITORIA" }, evaluation: { id: "ev", completed_at: "2026-12-08", result, evaluator: "a1" }, actorId: "a1", now: Date.parse("2026-12-09T12:00:00Z") },
+  { action: "revisao", revision: 1, passo: 7, blocos: blocosOk(BLOCOS_REVISAO), parecer: "", concluir: true, ...extra },
+);
+
+test("5.5 · sem revisão obrigatória: publicação segue sem segunda revisão (Revisão → Confirmação)", () => {
+  const f = revisar({ status: "Desenvolver", reviewBandPillars: [] }, { necessaria: false, dispensas: [] });
+  assert.equal(f.stage, 7);
+  assert.equal(f.data.validacao.dispensada, true);
+  assert.match(f.data.validacao.motivo, /Revisão seletiva/);
+  assert.equal(revisar({ status: "Desenvolver", reviewBandPillars: [] }, { necessaria: false, dispensas: [] }, { segundoOlhar: true }).stage, 6, "quem quiser pede o segundo olhar");
+});
+
+test("5.5 · com revisão obrigatória: Converter, zona de revisão ou N2b dispensada vão para a Validação", () => {
+  assert.equal(revisar({ status: "Converter", reviewBandPillars: [] }, { dispensas: [] }).stage, 6);
+  assert.equal(revisar({ status: "Conectar", reviewBandPillars: ["alignment"] }, { dispensas: [] }).stage, 6);
+  const f = revisar({ status: "Nutrir", reviewBandPillars: [] }, { necessaria: false, dispensas: [{ code: "N2B-DECISOR", justificativa: "x", por: "a1", em: "2026-12-08" }] });
+  assert.equal(f.stage, 6);
+  assert.deepEqual(f.data.revisao.segundoOlhar.motivos, ["N2b dispensada (N2B-DECISOR)"]);
+});
+
+test("5.5 · Confirmação: Converter sem validação de outro analista não publica", () => {
+  const conf = (result, validacao) => applyFlowAction(
+    { stage: 7, analysts: ["adm"], data: { n1: { pontos: [] }, n2b: { dispensas: [] }, validacao }, stageLog: {} },
+    { people: [{ id: "adm", role: "ADMIN" }], analysis: { state: "EM_AUDITORIA" }, evaluation: { id: "ev", completed_at: "x", approved_at: "x", published: true, evaluator: "a1", result }, actorId: "adm", now: Date.parse("2026-12-09T12:00:00Z") },
+    { action: "confirmar", revision: 1, ciente: true },
+  );
+  assert.throws(() => conf({ status: "Converter" }, { dispensada: true }), (e) => e.code === "SECOND_REVIEW_REQUIRED");
+  assert.equal(conf({ status: "Converter" }, { concluidaEm: "x", analistas: ["a2"] }).stage, 8);
+  assert.equal(conf({ status: "Desenvolver" }, { dispensada: true }).stage, 8, "sem caso obrigatório, publica sem segunda revisão");
+});

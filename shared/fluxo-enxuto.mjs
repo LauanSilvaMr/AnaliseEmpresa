@@ -110,3 +110,20 @@ export function prazoN1ComReuniao(prazo, reuniao, hoje) {
   const status = h > lim ? "atrasada" : h === lim ? "vence-hoje" : diasRestantes <= ALERTA_N1_DIAS ? "vence-em-breve" : "no-prazo";
   return { ...prazo, vence: lim, diasRestantes, status, motivo: `Reunião da N2 em ${reuniao.data}: a N1 fecha 2 dias antes.` };
 }
+
+/* ------------------------------------------------------------------ 5.5 · revisão seletiva antes da publicação */
+
+/**
+ * O segundo olhar (validação por outro analista, etapa 6) é obrigatório só para: trilha Converter, nota na
+ * zona de revisão (55–65) e avaliações em que a N2b foi dispensada. Nos demais casos a publicação segue sem
+ * segunda revisão (o fluxo de validação continua disponível para quem pedir).
+ * @param {{ result?: { status?: string, reviewBandPillars?: string[] }, n2b?: { dispensas?: Array<{code:string}> } }} e
+ * @returns {{ obrigatorio: boolean, motivos: string[] }}
+ */
+export function segundoOlharObrigatorio({ result, n2b } = {}) {
+  const motivos = [];
+  if (result?.status === "Converter") motivos.push("Trilha Converter");
+  if ((result?.reviewBandPillars || []).length) motivos.push("Nota na zona de revisão do corte");
+  if ((n2b?.dispensas || []).length) motivos.push(`N2b dispensada (${n2b.dispensas.map((d) => d.code).join(", ")})`);
+  return { obrigatorio: motivos.length > 0, motivos };
+}

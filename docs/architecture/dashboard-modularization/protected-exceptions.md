@@ -298,3 +298,8 @@ os arquivos cujo hash foi atualizado no manifesto (conteúdo do commit do item).
 - `ModalN2.tsx`: quadro "Segunda reunião (N2b)" na etapa Dados (motivos, roteiro só dos pontos dos motivos, dispensa e pedido com justificativa, registro da N2b realizada); recarrega o rascunho DISEC quando a N2b é marcada.
 - `store.ts`: `concluirN2` calcula os gatilhos (`n2a`) antes de concluir a avaliação; `acaoN2b`.
 - `types.ts`: `DadosFluxo.n2b`. O hash agora também cobre a edição de `1d86b56` (outra sessão).
+
+### 5.5 · Revisão seletiva
+
+- `ModalRevisao.tsx`: no último passo da Revisão, motivos do segundo olhar obrigatório ou a opção de pedi-lo. O hash agora também cobre edições anteriores de outra sessão (`1d86b56`), se houver.
+- `store.ts`: `salvarRevisao` envia `segundoOlhar` ao concluir e avisa quando segue direto para a Confirmação.

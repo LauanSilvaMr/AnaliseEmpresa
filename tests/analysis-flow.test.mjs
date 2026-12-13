@@ -148,7 +148,8 @@ test('fluxo completo: Dados → N1 → Agenda → N2 → Revisão → Validaçã
 
   // 5 Revisão: 7 blocos; ao concluir, os revisores saem da lista
   falha(() => applyFlowAction(f, ctx(), { action: 'revisao', revision: 6, passo: 7, blocos: blocos(6), parecer: '', concluir: true }), 'REVIEW_INCOMPLETE');
-  passo({}, { action: 'revisao', revision: 6, passo: 7, blocos: blocos(BLOCOS_REVISAO), parecer: '', concluir: true });
+  // 5.5 · Sem caso obrigatório, o segundo olhar é opcional: aqui ele é pedido (fluxo de validação continua disponível).
+  passo({}, { action: 'revisao', revision: 6, passo: 7, blocos: blocos(BLOCOS_REVISAO), parecer: '', concluir: true, segundoOlhar: true });
   assert.equal(f.stage, 6);
   assert.deepEqual(f.data.revisao.analistas, ['a1', 'a2']);
   assert.deepEqual(f.analysts, []);

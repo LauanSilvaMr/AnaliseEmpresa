@@ -372,14 +372,17 @@ export async function acaoN2b(l: LinhaFila, corpo: { dispensar?: { code: string;
   return true;
 }
 
-export async function salvarRevisao(l: LinhaFila, rv: RevisaoRegistro, concluir: boolean): Promise<boolean> {
+export async function salvarRevisao(l: LinhaFila, rv: RevisaoRegistro, concluir: boolean, segundoOlhar?: boolean): Promise<boolean> {
   if (concluir && exigirAnalista(l)) return false;
-  const r = await executar(() => servidor.enviarAcao(l.fluxo, 'revisao', { passo: rv.passo, blocos: rv.blocos, parecer: rv.parecer, concluir }));
+  const r = await executar(() =>
+    servidor.enviarAcao(l.fluxo, 'revisao', { passo: rv.passo, blocos: rv.blocos, parecer: rv.parecer, concluir, ...(concluir && segundoOlhar !== undefined ? { segundoOlhar } : {}) }),
+  );
   if (!r) return false;
   aplicar(r);
   if (concluir) {
     fecharModal();
-    avisar(`${nomeDe(l)}: revisão concluída · segue para Validação (outro analista)`);
+    // 5.5 · Revisão seletiva: sem segundo olhar obrigatório nem pedido, segue direto para a Confirmação.
+    avisar(r.stage === 7 ? `${nomeDe(l)}: revisão concluída · sem segundo olhar obrigatório · segue para a Confirmação` : `${nomeDe(l)}: revisão concluída · segue para Validação (outro analista)`);
   }
   return true;
 }

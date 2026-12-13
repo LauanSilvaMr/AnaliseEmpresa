@@ -11,6 +11,7 @@ import { alertasCoerencia } from '../../../../../shared/disec-coherence.mjs';
 import { DIFERENCA_MAXIMA_SEM_JUSTIFICATIVA } from '../../../../../shared/disec-suggestion.mjs';
 import { composicao, criteriosDe, diaCurto, fm1, iniciais, nomeAnalista, notaFinal, notaPilar } from '../lib';
 import { fecharModal, salvarRevisao, salvarValidacao, useCentral } from '../store';
+import { segundoOlharObrigatorio } from '../../../../../shared/fluxo-enxuto.mjs';
 import type { Blocos, LinhaFila, RevisaoRegistro, ValidacaoRegistro } from '../types';
 import { AnRow, Chips, Grp, LinhaDoTempo, Modal, cor } from './Comum';
 import { Painel, useDisecLeitura } from './Painel';
@@ -47,10 +48,14 @@ export function ModalRevisao({ l, validacao }: { l: LinhaFila; validacao: boolea
   const validadorRevisor = f.analysts.some((id) => revisores.includes(id));
   const vOk = r.parecer.trim().length >= 10 && r.ciente && !validadorRevisor;
 
+  // 5.5 · Revisão seletiva (fluxos da versão nova): o segundo olhar é obrigatório só para Converter, zona de
+  // revisão e N2b dispensada; nos demais casos o analista pode pedir.
+  const seletiva = !V && Array.isArray(f.data.n1?.pontos);
+  const [pedirOlhar, setPedirOlhar] = useState(false);
   const gravar = async (passo: number, concluir: boolean) => {
     const dados: ValidacaoRegistro = { ...r, passo };
     setR(dados);
-    return V ? salvarValidacao(l, dados, concluir) : salvarRevisao(l, dados as RevisaoRegistro, concluir);
+    return V ? salvarValidacao(l, dados, concluir) : salvarRevisao(l, dados as RevisaoRegistro, concluir, seletiva ? pedirOlhar : undefined);
   };
   const irPara = (i: number) => {
     setVs(i);
@@ -652,6 +657,7 @@ export function ModalRevisao({ l, validacao }: { l: LinhaFila; validacao: boolea
           Bloco {vs + 1} de {NB + 1} · {NM[vs]}
           {motivo}
         </span>
+        {seletiva && ultimo && <SegundoOlhar l={l} pedir={pedirOlhar} mudar={setPedirOlhar} />}
         <span style={{ flex: 1 }} />
         <button type="button" className="btn" onClick={() => void fechar()}>
           Fechar
@@ -672,5 +678,26 @@ export function ModalRevisao({ l, validacao }: { l: LinhaFila; validacao: boolea
         )}
       </div>
     </Modal>
+  );
+}
+
+/** 5.5 · Segundo olhar: motivos quando obrigatório; pedido opcional nos demais casos. */
+function SegundoOlhar({ l, pedir, mudar }: { l: LinhaFila; pedir: boolean; mudar: (v: boolean) => void }): ReactElement {
+  const { metodo, notas } = useDisecLeitura(l.id);
+  const f = l.fluxo;
+  const banda = metodo?.reviewBand;
+  const naBorda = banda && metodo ? (['maturity', 'alignment'] as const).filter((p) => {
+    const v = notaPilar(metodo, notas, p);
+    return v != null && v >= banda[0] && v <= banda[1];
+  }) : [];
+  const olhar = segundoOlharObrigatorio({ result: { status: f.data.n2?.rota ?? undefined, reviewBandPillars: [...naBorda] }, n2b: f.data.n2b });
+  return olhar.obrigatorio ? (
+    <span className="dsum" data-segundo-olhar="obrigatorio" title={olhar.motivos.join('; ')}>
+      Segundo olhar obrigatório: {olhar.motivos.join('; ')}
+    </span>
+  ) : (
+    <label className="dsum info" data-segundo-olhar="opcional">
+      <input type="checkbox" checked={pedir} onChange={(e) => mudar(e.target.checked)} /> Pedir segundo olhar (validação por outro analista)
+    </label>
   );
 }

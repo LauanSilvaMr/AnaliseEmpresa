@@ -33,6 +33,7 @@ import {
 } from "../shared/analysis-flow.mjs";
 import { calculateAssessment, calculatePreliminary, isMeta4 } from "../shared/disec-method.mjs";
 import { decidirN2b, dispensarGatilho, gatilhosN2b, n2bResolvida, pedirN2b } from "../shared/n2b-gatilhos.mjs";
+import { segundoOlharObrigatorio } from "../shared/fluxo-enxuto.mjs";
 import { bloqueioSugestoes } from "../shared/disec-suggestion.mjs";
 import { alertasCoerencia, mensagemBloqueio } from "../shared/disec-coherence.mjs";
 import { marcasValidas, pontosAConfirmar, pontosPendentes } from "../shared/n2-roteiro.mjs";
@@ -406,8 +407,9 @@ export function applyFlowAction(current, ctx, body) {
       break;
     }
     case "revisao": {
-      shape(body, ["action", "revision", "passo", "blocos", "parecer", "concluir"]);
+      shape(body, ["action", "revision", "passo", "blocos", "parecer", "concluir", "segundoOlhar"]);
       exigeEtapa(5);
+      insist(body.segundoOlhar === undefined || typeof body.segundoOlhar === "boolean", 422, "INVALID_BLOCKS", "Pedido de segundo olhar inválido.");
       insist(Number.isInteger(body.passo) && body.passo >= 0 && body.passo <= BLOCOS_REVISAO, 422, "INVALID_BLOCKS", "Passo da revisão inválido.");
       insist(str(body.parecer, 4000), 422, "INVALID_BLOCKS", "Parecer longo demais.");
       f.data.revisao = { ...(f.data.revisao || {}), passo: body.passo, blocos: lerBlocos(body.blocos, BLOCOS_REVISAO), parecer: body.parecer };
@@ -418,6 +420,14 @@ export function applyFlowAction(current, ctx, body) {
         f.data.revisao.concluidaEm = agora.toISOString();
         f.analysts = [];
         avancar(6);
+        // 5.5 · Revisão seletiva (fluxos da versão nova): sem caso obrigatório e sem pedido, a validação por
+        // outro analista é dispensada com o motivo registrado e a análise segue para a Confirmação.
+        const olhar = segundoOlharObrigatorio({ result: ctx.evaluation?.result, n2b: f.data.n2b });
+        f.data.revisao.segundoOlhar = { ...olhar, pedido: body.segundoOlhar === true };
+        if (Array.isArray(f.data.n1?.pontos) && !olhar.obrigatorio && body.segundoOlhar !== true) {
+          f.data.validacao = { dispensada: true, motivo: "Revisão seletiva: sem segundo olhar obrigatório (não é Converter, não está na zona de revisão e a N2b não foi dispensada).", em: agora.toISOString() };
+          avancar(7);
+        }
       }
       break;
     }
@@ -447,10 +457,13 @@ export function applyFlowAction(current, ctx, body) {
       insist(f.analysts.every(ehAdmin), 422, "ADMIN_REQUIRED", "A confirmação é feita somente por admin ou superadmin.");
       insist(body.ciente === true, 422, "AWARENESS_REQUIRED", "Confirme que revisou o painel antes de aprovar.");
       insist(ctx.evaluation?.approved_at && ctx.evaluation.published, 409, "PUBLICATION_REQUIRED", "Aprove e publique a avaliação DISEC antes de concluir a confirmação.");
-      // 2.3 · Zona de revisão no corte: a trilha só é publicada depois de um segundo analista confirmar.
-      if ((ctx.evaluation.result?.reviewBandPillars || []).length) {
+      // 2.3 e 5.5 · Segundo olhar obrigatório (zona de revisão; nos fluxos da versão nova também Converter e N2b
+      // dispensada): a trilha só é publicada depois de um segundo analista validar.
+      const olhar = segundoOlharObrigatorio({ result: ctx.evaluation.result, n2b: Array.isArray(f.data.n1?.pontos) ? f.data.n2b : null });
+      const obrigatorio = Array.isArray(f.data.n1?.pontos) ? olhar.obrigatorio : (ctx.evaluation.result?.reviewBandPillars || []).length > 0;
+      if (obrigatorio) {
         const validadores = f.data.validacao?.concluidaEm ? f.data.validacao.analistas || [] : [];
-        insist(validadores.some((id) => id !== ctx.evaluation.evaluator), 409, "SECOND_REVIEW_REQUIRED", "Nota na zona de revisão do corte: a trilha só é publicada depois de um segundo analista validar.");
+        insist(validadores.some((id) => id !== ctx.evaluation.evaluator), 409, "SECOND_REVIEW_REQUIRED", `${olhar.motivos.join("; ") || "Nota na zona de revisão do corte"}: a trilha só é publicada depois de um segundo analista validar.`);
       }
       f.data.confirmacao = { ok: true, por: [...f.analysts], em: agora.toISOString(), autor: ctx.actorId };
       avancar(8);

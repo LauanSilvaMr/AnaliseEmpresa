@@ -14,3 +14,4 @@ export declare function sugestaoDataN2(hoje: string | Date | number, method?: (M
 export declare function diasAteReuniao(reuniao: { data?: string } | null | undefined, hoje: string | Date | number): number | null;
 export declare function alertaReuniaoN1(e: { etapa: number; reuniao?: { data?: string; hora?: string } | null }, hoje: string | Date | number): { code: string; dias: number; texto: string } | null;
 export declare function prazoN1ComReuniao<P extends { grupo: string; vence: string } | null>(prazo: P, reuniao: { data?: string } | null | undefined, hoje: string | Date | number): P;
+export declare function segundoOlharObrigatorio(e?: { result?: { status?: string; reviewBandPillars?: string[] } | null; n2b?: { dispensas?: ReadonlyArray<{ code: string }> } | null }): { obrigatorio: boolean; motivos: string[] };
