@@ -64,6 +64,8 @@ export interface Empresa {
   currentPublishedAt?: string | null;
   /** Protocolos de passagem de etapa emitidos no Dash Geral (db/091_startup_stage_protocol.sql). */
   stageEntries?: ProtocoloEtapa[] | null;
+  /** Protocolos por fase vinculados à empresa (db/113_startup_phase_protocols.sql). */
+  phaseProtocols?: ProtocoloFase[] | null;
   /** Revisão de retenção: exigida para arquivar, mandar à Lixeira ou apagar. */
   archiveRevision?: number;
 }
@@ -76,6 +78,20 @@ export interface ProtocoloEtapa {
   createdBy?: string | null;
   createdByName?: string | null;
   snapshot?: Record<string, any> | null;
+}
+
+export interface ProtocoloFase {
+  id?: string;
+  phase: string;
+  protocol: string;
+  origin: 'AUTOMATIC' | 'MANUAL' | 'STAGE_GATE' | string;
+  summary: string;
+  metadata?: Record<string, any> | null;
+  analysisId?: string | null;
+  createdAt: string;
+  createdBy?: string | null;
+  createdByName?: string | null;
+  source?: 'STAGE_ENTRY' | 'PHASE_PROTOCOL';
 }
 
 export const CADASTRO: Record<string, string> = {

@@ -12,11 +12,12 @@ import {
   CAMPOS_RECEITA, ORIGEM, STATUS, dataCivil, datasEtapas, diasNaEtapa, fone, meioDeEntrada, n1DeTriagem, pendenciasEmpresa,
   protocoloDe, resultadoTriagem, triagemConcluida, type N1,
 } from '../empresa';
-import { Comprovante, ETAPA_ROTULO } from '../ProtocoloModal';
+import { PHASE_PROTOCOLS, type PhaseProtocolKey } from '../../../../../shared/phase-protocols.mjs';
 import { dataCurta } from '../jornada';
 import { BotaoAcao, COR_ETAPA, FaixaOrigem, Protocolo, Ring, StepperCircular, plural } from './componentes';
 import { linkCentral } from './modais';
 import { OrigemDiagnostico, type ChildOrigin } from './OrigemDiagnostico';
+import { ProtocolosEmpresa } from './ProtocolosEmpresa';
 import { ETAPAS_DETALHE, GRUPOS_N1, acaoDaEtapa, etapaDe, historico, pctN1, type AcaoEtapa, type LinhaEmpresa } from './modelo';
 import type { useEmpresas } from './useEmpresas';
 
@@ -44,14 +45,14 @@ function Quadro({ titulo, sub, cor, direita, children, id, estilo }: { titulo: R
   );
 }
 
-export function EmpresaDetalhe({ l, ops, podeAnalise, podeCaptacao, pode, agir, fechar }: {
+export function EmpresaDetalhe({ l, ops, podeAnalise, podeCaptacao, pode, agir, fechar, onAtualizar, avisar }: {
   l: LinhaEmpresa; ops: Ops; podeAnalise: boolean; podeCaptacao: boolean; pode: (permissao: string) => boolean; agir: (a: AcaoEtapa) => void; fechar: () => void;
+  onAtualizar?: () => void; avisar?: (texto: string) => void;
 }) {
   const { e, origem, status } = l;
   const [analise, setAnalise] = useState<any>(null);
   const [form, setForm] = useState<{ det: any; evid: any } | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
-  const [imprimir, setImprimir] = useState<string | null>(null);
 
   useEffect(() => { window.scrollTo?.({ top: 0 }); }, [e.id]);
   useEffect(() => {
@@ -59,11 +60,6 @@ export function EmpresaDetalhe({ l, ops, podeAnalise, podeCaptacao, pode, agir, 
     window.addEventListener('keydown', esc);
     return () => window.removeEventListener('keydown', esc);
   }, [fechar]);
-  useEffect(() => {
-    if (!imprimir) return;
-    const t = window.setTimeout(() => { window.print(); setImprimir(null); }, 50);
-    return () => window.clearTimeout(t);
-  }, [imprimir]);
   useEffect(() => {
     if (!e.analysisId || !podeAnalise) return;
     let vivo = true;
@@ -88,7 +84,9 @@ export function EmpresaDetalhe({ l, ops, podeAnalise, podeCaptacao, pode, agir, 
   const dias = diasNaEtapa(e, status);
   const datas = datasEtapas(e);
   const tri = protocoloDe(e, 'TRIAGEM');
-  const protocolos = e.stageEntries || [];
+  const codigosUnicos = new Set([...(e.stageEntries || []).map((x) => x.protocol), ...(e.phaseProtocols || []).map((x) => x.protocol)]);
+  const fasesUnicas = [...new Set([...(e.stageEntries || []).map((x) => x.stage), ...(e.phaseProtocols || []).map((x) => x.phase)])];
+  const resumoFases = fasesUnicas.map((k) => PHASE_PROTOCOLS[k as PhaseProtocolKey]?.label || k).join(' · ');
   const hist = historico(e);
   const evid: any[] = Array.isArray(perfil.evidence) ? perfil.evidence.filter((x: any) => !x.archivedAt) : [];
   const acao = acaoDaEtapa(l);
@@ -156,7 +154,16 @@ export function EmpresaDetalhe({ l, ops, podeAnalise, podeCaptacao, pode, agir, 
         <div className="kq" style={css({ '--a': '#14574B' })}><small>Conferências</small><b>{okN}<em>/{tot || '—'}</em></b><span>{tot ? `${pc}% concluídas` : 'checklist indisponível'}</span><div className="bar"><i style={{ width: `${pc}%` }} /></div></div>
         <div className="kq" style={css({ '--a': pendC })}><small>Pendências</small><b>{pend.length}</b><span>{pend.length ? pend[0].rotulo : 'nada em aberto'}</span></div>
         <div className="kq" style={css({ '--a': '#2F9B83' })}><small>Etapa atual</small><b>{et.numero}<em>/7</em></b><span>{st.curto}</span></div>
-        <div className="kq" style={css({ '--a': '#1F7A66' })}><small>Protocolos</small><b>{protocolos.length}</b><span>{protocolos.length ? protocolos.map((x) => ETAPA_ROTULO[x.stage] ?? x.stage).join(' · ') : 'a gerar na triagem'}</span></div>
+        <button
+          type="button"
+          className="kq kq-btn"
+          style={css({ '--a': '#1F7A66' })}
+          onClick={() => document.getElementById('ev4-q-protocolos')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+        >
+          <small>Protocolos</small>
+          <b>{codigosUnicos.size}</b>
+          <span>{codigosUnicos.size ? resumoFases : 'a gerar nas fases'}</span>
+        </button>
         <div className="kq" style={css({ '--a': '#0E3A34' })}><small>Resultado DISEC</small><b>{res?.nota ?? '—'}</b><span>{res ? `${res.maturidade ?? '—'} · ${res.trilha || '—'}` : 'Nota · Maturidade · Trilha'}</span></div>
       </div>
 
@@ -176,18 +183,23 @@ export function EmpresaDetalhe({ l, ops, podeAnalise, podeCaptacao, pode, agir, 
             <ul className="nx">{pend.map((x) => <li key={x.rotulo} className={x.bloqueia ? 'bl' : ''}>{x.rotulo}{x.bloqueia ? ' (bloqueante)' : ''}</li>)}{!concluida && status !== 'CADASTRADA' && n1.nextActions.slice(0, 4).map((t) => <li key={t}>{t}</li>)}</ul>
           </> : <div className="okbox">✓ Sem pendências em aberto</div>}
         </Quadro>
-        <Quadro id="ev4-q-res" titulo="Resultado e protocolos" sub="Resultado DISEC e passagens de etapa." cor="#0E3A34">
+        <Quadro id="ev4-q-res" titulo="Resultado e histórico" sub="Resultado DISEC e marcos da análise." cor="#0E3A34"
+          direita={<button type="button" className="btn" onClick={() => document.getElementById('ev4-q-protocolos')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Protocolos ({codigosUnicos.size}) ↓</button>}>
           <div className="rs"><div><small>NOTA</small><b>{res?.nota ?? '—'}</b></div><div><small>MATURIDADE</small><b>{res?.maturidade ?? '—'}</b></div><div><small>TRILHA</small><b className={res?.trilha ? 'txt' : ''}>{res?.trilha || '—'}</b></div></div>
-          {protocolos.length ? protocolos.map((x) => (
-            <details key={x.protocol} className="pr">
-              <summary><b>{x.protocol}</b><span>{ETAPA_ROTULO[x.stage] ?? x.stage} · {dataCurta(x.createdAt)} · {x.createdByName || '—'}</span></summary>
-              <Comprovante p={x} l={l} alvo={imprimir === x.protocol} />
-              <button type="button" className="btn" onClick={() => setImprimir(x.protocol)}>Imprimir comprovante</button>
-            </details>
-          )) : <div className="pr" style={{ color: 'var(--muted)' }}>Nenhum protocolo gerado ainda.</div>}
-          {hist.map((h) => <div key={`${h.tipo}${h.quando}`} className={`lib${h.excecao || /^\[Exceção/.test(h.justificativa) ? ' exc' : ''}`}><b>{h.tipo} · {h.de} → {h.para}{/^\[Exceção/.test(h.justificativa) ? ' (exceção)' : ''}</b><span>{dataCurta(h.quando)} · {h.responsavel}</span><div>{h.justificativa}</div></div>)}
+          {hist.length ? hist.map((h) => <div key={`${h.tipo}${h.quando}`} className={`lib${h.excecao || /^\[Exceção/.test(h.justificativa) ? ' exc' : ''}`}><b>{h.tipo} · {h.de} → {h.para}{/^\[Exceção/.test(h.justificativa) ? ' (exceção)' : ''}</b><span>{dataCurta(h.quando)} · {h.responsavel}</span><div>{h.justificativa}</div></div>)
+            : <div className="pr" style={{ color: 'var(--muted)' }}>Nenhuma movimentação registrada ainda.</div>}
         </Quadro>
       </div>
+
+      <ProtocolosEmpresa
+        l={l}
+        ops={ops}
+        pode={pode}
+        onProtocoloCriado={(prot) => {
+          avisar?.(`${e.name}: protocolo ${prot.protocol} salvo no perfil`);
+          onAtualizar?.();
+        }}
+      />
 
       <Quadro id="ev4-q-check" titulo="Checklist de conferências" sub="Verde = conferido · laranja = pendente." cor="#1F7A66" estilo={{ marginTop: 14 }}
         direita={e.analysisId ? <a className="btn" href={linkCentral(e.id)} target="_top">Conferir na Central ↗</a> : undefined}>

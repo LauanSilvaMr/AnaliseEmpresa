@@ -54,10 +54,19 @@
 .dg5 .dx-comp-motivo span{font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 .dg5 .dx-comp-motivo p{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
 
-/* Impressão do comprovante: só o protocolo escolhido vai para o papel. */
+/* Impressão do comprovante ou dossiê: só o item escolhido vai para o papel. */
+.dg5 .dx-dossie,.dg5 .dx-print-only{display:none}
+.dg5 .dx-dos-h{border-bottom:2px solid #14574B;padding-bottom:10px;margin-bottom:14px}
+.dg5 .dx-dos-h span{font-size:11px;font-weight:800;letter-spacing:.1em;color:#14574B;text-transform:uppercase}
+.dg5 .dx-dos-h h3{margin:4px 0;font-size:22px;color:#0F2B26}
+.dg5 .dx-dos-h p{margin:0;font-size:13px;color:#56706A}
+.dg5 .dx-dos-t{width:100%;border-collapse:collapse;font-size:12.5px}
+.dg5 .dx-dos-t th,.dg5 .dx-dos-t td{border:1px solid #D5E2DC;padding:7px 9px;text-align:left;vertical-align:top}
+.dg5 .dx-dos-t th{background:#EFF6F3;color:#14574B;font-weight:800;font-size:11px;text-transform:uppercase;letter-spacing:.05em}
 @media print{
   body *{visibility:hidden!important}
   .dg5 .dx-print,.dg5 .dx-print *{visibility:visible!important}
+  .dg5 .dx-dossie.dx-print,.dg5 .dx-print-only.dx-print{display:block!important}
   .dg5 .dx-print{position:absolute;left:0;top:0;width:100%;padding:24px;box-sizing:border-box}
 }
 

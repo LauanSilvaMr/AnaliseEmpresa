@@ -303,7 +303,10 @@ export function LinhaDoTempo({ f }: { f: RegistroFluxo }): ReactElement {
         <div key={r.i} className={`tlr ${r.feito ? 'd' : r.ativo ? 'a' : ''}`}>
           <i>{r.feito ? '✓' : r.ativo ? '●' : ''}</i>
           <div>
-            <b>{r.titulo}</b>
+            <b>
+              {r.titulo}
+              {r.protocolo && <code className="tlr-prot">{r.protocolo}</code>}
+            </b>
             <small>{r.sub}</small>
           </div>
           <span>{r.quando}</span>

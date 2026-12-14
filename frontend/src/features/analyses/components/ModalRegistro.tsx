@@ -15,6 +15,7 @@ export function ModalRegistro({ l }: { l: LinhaFila }): ReactElement {
   const nota = n?.nota ?? null;
   const cp = composicao(leitura.metodo, leitura.notas);
   const trilha = n?.rota ?? null;
+  const protN2 = (f.generatedProtocols ?? []).find((p) => p.phase === 'N2') ?? f.generatedProtocols?.[0] ?? null;
   return (
     <Modal aoFechar={fecharModal} className="mc cfm" rotulo={`Registro da N2 · ${l.e.n}`}>
       <div className="mh rgh">
@@ -59,12 +60,25 @@ export function ModalRegistro({ l }: { l: LinhaFila }): ReactElement {
             <p>{n.justificativa}</p>
           </div>
         )}
+        {protN2 && (
+          <div className="cfj">
+            <small>Protocolo vinculado à empresa</small>
+            <p>
+              <strong>{protN2.protocol}</strong>
+            </p>
+          </div>
+        )}
         <div className="cfa">
           <small>Analistas</small>
           <Chips ids={f.analysts} pessoas={pessoas} />
         </div>
       </div>
       <div className="mf">
+        {typeof l.e.realId === 'string' && l.e.realId && (
+          <a className="btn" href={`/#dash-geral?empresa=${encodeURIComponent(l.e.realId)}`} target="_top">
+            Protocolos no perfil ↗
+          </a>
+        )}
         <span style={{ flex: 1 }} />
         <button type="button" className="btn" onClick={fecharModal}>
           Fechar

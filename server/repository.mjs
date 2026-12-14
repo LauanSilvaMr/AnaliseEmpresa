@@ -242,6 +242,7 @@ export async function startups(c, state = "ACTIVE", { central = false } = {}) {
       li.created_at AS identity_created_at,
       identity_creator.name AS identity_created_by_name,
       stage_entries.items AS stage_entries,
+      phase_protocols.items AS phase_protocols,
 
       (
         SELECT count(*)::int
@@ -325,6 +326,19 @@ export async function startups(c, state = "ACTIVE", { central = false } = {}) {
       LEFT JOIN app_user creator ON creator.id = e.created_by
       WHERE e.startup_id = s.id
     ) stage_entries ON true
+
+    -- Protocolos por fase vinculados ao perfil da empresa (db/113_startup_phase_protocols.sql).
+    LEFT JOIN LATERAL (
+      SELECT jsonb_agg(jsonb_build_object(
+        'id', pp.id, 'phase', pp.phase, 'protocol', pp.protocol, 'origin', pp.origin,
+        'summary', pp.summary, 'metadata', pp.metadata, 'analysisId', pp.analysis_reference,
+        'createdAt', pp.created_at, 'createdBy', pp.created_by, 'createdByName', pcreator.name,
+        'source', 'PHASE_PROTOCOL'
+      ) ORDER BY pp.created_at DESC, pp.id DESC) AS items
+      FROM startup_phase_protocol pp
+      LEFT JOIN app_user pcreator ON pcreator.id = pp.created_by
+      WHERE pp.startup_id = s.id
+    ) phase_protocols ON true
 
     LEFT JOIN LATERAL (
       SELECT
@@ -634,6 +648,7 @@ export async function startups(c, state = "ACTIVE", { central = false } = {}) {
     registeredAt: row.identity_created_at || null,
     registeredByName: row.identity_created_by_name || null,
     stageEntries: row.stage_entries || [],
+    phaseProtocols: row.phase_protocols || [],
     analysisId: row.analysis_id,
     revision: row.revision,
     assignedTo: row.assigned_to,

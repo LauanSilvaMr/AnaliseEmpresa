@@ -14,15 +14,53 @@ import { documentosDoMetodo, pedidosACriar } from "../shared/fluxo-enxuto.mjs";
 import { insist } from "./domain.mjs";
 import { evaluateTriage, checkTriageFilters } from "../shared/triage.mjs";
 import { etapaInicial } from "../shared/analysis-flow.mjs";
+import { PHASE_PROTOCOLS, phaseProtocolNumber } from "../shared/phase-protocols.mjs";
 
 export const STAGES = {
   TRIAGEM: { code: "TRI", label: "Triagem" },
   ACOMPANHAMENTO: { code: "ACO", label: "Acompanhamento" },
 };
 const route = /^\/api\/startups\/([a-f0-9-]{36})\/stage-entries$/;
+const phaseRoute = /^\/api\/startups\/([a-f0-9-]{36})\/protocols$/;
 
 export function protocolNumber(stage, year, sequence) {
   return `ADTIS-${STAGES[stage].code}-${year}-${String(sequence).padStart(6, "0")}`;
+}
+
+/**
+ * Emite e registra um protocolo de fase imutável vinculado à empresa (`startup_phase_protocol`).
+ * Deve rodar dentro de uma transação autenticada pelo ator da operação.
+ */
+export async function issuePhaseProtocol(c, { startupId, analysisId = null, phase, origin = "AUTOMATIC", summary, metadata = {}, actor, requestId }) {
+  insist(Object.hasOwn(PHASE_PROTOCOLS, phase), 422, "INVALID_PHASE", "Fase do protocolo inválida.");
+  insist(origin === "AUTOMATIC" || origin === "MANUAL", 422, "INVALID_ORIGIN", "Origem do protocolo inválida.");
+  const cleanSummary = text(summary, "Descrição do protocolo", 2000, 3).trim();
+  const meta = metadata && typeof metadata === "object" && !Array.isArray(metadata) ? metadata : {};
+  const year = Number(new Date().toLocaleString("en-CA", { timeZone: "America/Fortaleza", year: "numeric" }));
+  const seq = (await c.query("SELECT nextval('adtis.startup_phase_protocol_seq') n")).rows[0].n;
+  const protocol = phaseProtocolNumber(phase, year, seq);
+  const row = (await c.query(
+    `INSERT INTO adtis.startup_phase_protocol(startup_id, analysis_reference, phase, protocol, origin, summary, metadata, created_by)
+     VALUES($1, $2, $3, $4, $5, $6, $7, identity.actor())
+     RETURNING id, created_at`,
+    [startupId, analysisId, phase, protocol, origin, cleanSummary, meta],
+  )).rows[0];
+  const createdByName = (await c.query("SELECT name FROM adtis.app_user WHERE id=$1", [actor.id])).rows[0]?.name || actor.id;
+  await event(c, actor, "STARTUP_PHASE_PROTOCOL_ISSUED", startupId, requestId, null, { protocol, phase, origin, analysisId });
+  return {
+    id: row.id,
+    startupId,
+    analysisId,
+    phase,
+    protocol,
+    origin,
+    summary: cleanSummary,
+    metadata: meta,
+    createdAt: row.created_at,
+    createdBy: actor.id,
+    createdByName,
+    source: "PHASE_PROTOCOL",
+  };
 }
 
 /** Regras de passagem. Devolve o retrato que fica guardado junto com o protocolo. */
@@ -141,8 +179,87 @@ const listSql = `SELECT e.id, e.stage, e.protocol, e.reason, e.snapshot, e.creat
   FROM adtis.startup_stage_entry e LEFT JOIN adtis.app_user u ON u.id=e.created_by
   WHERE e.startup_id=$1 ORDER BY e.created_at, e.id`;
 
+const listProtocolsSql = `SELECT id, phase, protocol, origin, summary, metadata, analysisId, createdAt, createdBy, createdByName, source FROM (
+  SELECT e.id, e.stage AS phase, e.protocol, 'STAGE_GATE'::text AS origin, e.reason AS summary, e.snapshot AS metadata,
+         e.analysis_reference AS analysisId, e.created_at AS createdAt, e.created_by AS createdBy, u.name AS createdByName,
+         'STAGE_ENTRY'::text AS source
+    FROM adtis.startup_stage_entry e
+    LEFT JOIN adtis.app_user u ON u.id=e.created_by
+   WHERE e.startup_id=$1
+  UNION ALL
+  SELECT p.id, p.phase, p.protocol, p.origin, p.summary, p.metadata,
+         p.analysis_reference AS analysisId, p.created_at AS createdAt, p.created_by AS createdBy, u.name AS createdByName,
+         'PHASE_PROTOCOL'::text AS source
+    FROM adtis.startup_phase_protocol p
+    LEFT JOIN adtis.app_user u ON u.id=p.created_by
+   WHERE p.startup_id=$1
+) combined
+ORDER BY createdAt DESC, id DESC`;
+
+async function handlePhaseProtocols({ path, req, res, actor, reply, bodyOf, requestId }, startupId) {
+  if (req.method === "GET") {
+    reply(res, 200, await transaction(actor, async (c) => {
+      await c.query("SELECT identity.require_permission('startup.read',$1)", [startupId]);
+      const exists = (await c.query("SELECT id FROM adtis.startup WHERE id=$1 AND deleted_at IS NULL", [startupId])).rowCount;
+      insist(exists, 404, "NOT_FOUND", "Empresa não encontrada.");
+      const rows = (await c.query(listProtocolsSql, [startupId])).rows.map((r) => ({
+        id: r.id,
+        phase: r.phase,
+        protocol: r.protocol,
+        origin: r.origin,
+        summary: r.summary,
+        metadata: r.metadata,
+        analysisId: r.analysisid,
+        createdAt: r.createdat,
+        createdBy: r.createdby,
+        createdByName: r.createdbyname,
+        source: r.source,
+      }));
+      return { items: rows };
+    }));
+    return true;
+  }
+  insist(req.method === "POST", 405, "METHOD_NOT_ALLOWED", "Método não permitido.");
+  const body = await bodyOf(req);
+  const result = await mutation(actor, `POST ${path}`, req.headers["idempotency-key"], body, requestId, async (c) => {
+    shape(body, ["phase", "summary", "reference"]);
+    const def = Object.hasOwn(PHASE_PROTOCOLS, body.phase) ? PHASE_PROTOCOLS[body.phase] : null;
+    insist(def, 422, "INVALID_PHASE", "Fase do protocolo inválida.");
+    insist(def.manualAllowed, 422, "INVALID_PHASE", "O protocolo de Triagem é gerado somente pela liberação oficial da triagem.");
+    const summary = text(body.summary, "Descrição do protocolo", 2000, 10).trim();
+    let reference = "";
+    if (body.reference !== undefined && body.reference !== null && body.reference !== "") {
+      insist(typeof body.reference === "string" && body.reference.trim().length <= 240, 422, "INVALID_REFERENCE", "Referência inválida (máx. 240 caracteres).");
+      reference = body.reference.trim();
+    }
+    const company = (await c.query(
+      `SELECT s.id, s.name,
+         (SELECT a.id FROM adtis.analysis a WHERE a.startup_id=s.id AND a.state NOT IN ('SUBSTITUIDA','REPROVADA_TRIAGEM')
+           ORDER BY a.updated_at DESC, a.id DESC LIMIT 1) AS analysis_id
+         FROM adtis.startup s WHERE s.id=$1 AND s.archived_at IS NULL AND s.deleted_at IS NULL`,
+      [startupId],
+    )).rows[0];
+    insist(company, 404, "NOT_FOUND", "Empresa não encontrada ou arquivada.");
+    const data = await issuePhaseProtocol(c, {
+      startupId,
+      analysisId: company.analysis_id || null,
+      phase: body.phase,
+      origin: "MANUAL",
+      summary,
+      metadata: { ...(reference ? { reference } : {}), companyName: company.name },
+      actor,
+      requestId,
+    });
+    return { status: 201, data };
+  });
+  reply(res, result.status, result.data, result.replayed ? { "Idempotency-Replayed": "true" } : {});
+  return true;
+}
+
 export async function handleStartupStages({ path, req, res, actor, reply, bodyOf, requestId }) {
   if (!actor.v2) return false;
+  const pm = path.match(phaseRoute);
+  if (pm) return handlePhaseProtocols({ path, req, res, actor, reply, bodyOf, requestId }, pm[1]);
   const m = path.match(route);
   if (!m) return false;
   const startupId = m[1];

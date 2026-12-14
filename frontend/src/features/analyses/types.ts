@@ -96,6 +96,8 @@ export interface N2Registro {
   nota?: number | null;
   rota?: string | null;
   avaliacao?: string;
+  /** Maturidade geral: N1 40% + N2 (DISEC) 60%. */
+  notaGeral?: number | null;
   /** Marca de cada ponto a confirmar da N1 (3.4). */
   pontos?: Partial<Record<string, EstadoPonto>>;
   /** Decisor presente na reunião, marcado no início (5.3). */
@@ -126,7 +128,14 @@ export interface Decisao {
 
 /** N1 · triagem de mesa: nota preliminar registrada pelo servidor ao concluir (sempre preliminar). */
 export interface N1Registro {
-  avaliacao: string;
+  /** Avaliação DISEC de mesa (N1 antiga). Na N1 por questionário não existe. */
+  avaliacao?: string;
+  /** N1 por questionário (TRL + metodologia + prontidão): nota própria de 0 a 100 e pilares. */
+  questionario?: boolean;
+  versao?: string;
+  nota?: number | null;
+  pilares?: { maturidade: number | null; alinhamento: number | null; prontidao: number | null };
+  trl?: number | null;
   preliminar: { maturidade: number | null; alinhamento: number | null; trilha: string | null };
   /** Lista "Confirmar na reunião" gerada ao concluir a N1 (3.4). */
   pontos?: PontoConfirmar[];
@@ -140,6 +149,8 @@ export interface DadosFluxo {
   n1?: N1Registro;
   reuniao?: Reuniao;
   n2?: N2Registro;
+  /** Rascunho do questionário da N1 (respostas por pergunta). */
+  n1q?: { respostas: Record<string, string | string[]>; versao: string; atualizadoEm: string };
   /** 5.4 · N2b condicional: gatilhos, dispensas, pedido e registro da segunda reunião. */
   n2b?: RegistroN2b;
   /** 5.6 · Prazo com que a análise entrou (versão e dias úteis por grupo). */
@@ -148,6 +159,16 @@ export interface DadosFluxo {
   validacao?: ValidacaoRegistro;
   confirmacao?: Decisao;
   recusas?: Decisao[];
+}
+
+export interface ProtocoloGerado {
+  phase: string;
+  protocol: string;
+}
+
+export interface ProtocoloResumo {
+  protocol: string;
+  createdAt: string;
 }
 
 export interface RegistroFluxo {
@@ -161,6 +182,10 @@ export interface RegistroFluxo {
   /** null: ainda não há registro no servidor (a etapa vem do estado oficial). */
   revision: number | null;
   updatedAt?: string;
+  /** Último protocolo emitido em cada fase vinculada à empresa. */
+  protocols?: Partial<Record<string, ProtocoloResumo>>;
+  /** Protocolos emitidos automaticamente na última conclusão de fase. */
+  generatedProtocols?: ProtocoloGerado[];
 }
 
 /** Ação do botão de cada linha da fila, por etapa. */

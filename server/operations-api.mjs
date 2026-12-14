@@ -47,7 +47,7 @@ export async function notificationPage(c,cursor){
 }
 
 // Internal search returns only minimal projections of RLS-visible, active records.
-const searchKinds=['all','company','analysis','document','plan','task','goal','meeting','opportunity'];
+const searchKinds=['all','company','analysis','protocol','document','plan','task','goal','meeting','opportunity'];
 export function internalSearchFilters(params){
  const query=(params.get('q')||'').trim(),kind=params.get('kind')||'all',raw=params.get('offset')??'0';
  const terms=query.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().split(/\s+/).filter(Boolean);
@@ -66,6 +66,8 @@ export async function internalSearchPage(c,filters){
  ), records AS (
   SELECT 'company' kind,s.id,s.id startup_id,s.name title,s.name company_name,concat_ws(' ',s.name,s.sector,s.city,s.id::text) searchable FROM companies s
   UNION ALL SELECT 'analysis',a.id,s.id,'Análise · '||a.state,s.name,concat_ws(' ',a.id::text,a.state) FROM adtis.analysis a JOIN companies s ON s.id=a.startup_id WHERE a.state NOT IN ('SUBSTITUIDA','REPROVADA_TRIAGEM')
+  UNION ALL SELECT 'protocol',e.id,s.id,e.protocol||' · '||e.stage,s.name,concat_ws(' ',e.protocol,e.stage,e.reason,s.name) FROM adtis.startup_stage_entry e JOIN companies s ON s.id=e.startup_id
+  UNION ALL SELECT 'protocol',pp.id,s.id,pp.protocol||' · '||pp.phase,s.name,concat_ws(' ',pp.protocol,pp.phase,pp.summary,pp.metadata->>'reference',s.name) FROM adtis.startup_phase_protocol pp JOIN companies s ON s.id=pp.startup_id
   UNION ALL SELECT 'document',d.id,s.id,d.title,s.name,concat_ws(' ',d.title,d.id::text) FROM workflow.document_request d JOIN companies s ON s.id=d.startup_id
   UNION ALL SELECT 'plan',p.id,s.id,p.title,s.name,concat_ws(' ',p.title,p.id::text) FROM workflow.plan p JOIN companies s ON s.id=p.startup_id
   UNION ALL SELECT 'task',t.id,s.id,t.title,s.name,concat_ws(' ',t.title,t.id::text) FROM workflow.task t JOIN workflow.plan p ON p.id=t.plan_id JOIN companies s ON s.id=p.startup_id

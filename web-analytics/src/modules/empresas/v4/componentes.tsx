@@ -114,11 +114,22 @@ export function FaixaOrigem({ l }: { l: LinhaEmpresa }) {
   return <div className="strip" style={css({ '--sc': COR_ORIGEM[l.origem] })} title={ORIGEM[l.origem].como}><b>{ORIGEM[l.origem].rotulo.toUpperCase()}</b><span>{meioDeEntrada(l.e)}</span></div>;
 }
 
-/** Bloco do protocolo atual (acompanhamento tem precedência sobre triagem). */
+/** Bloco do protocolo atual (acompanhamento tem precedência sobre triagem, com contagem de protocolos por fase). */
 export function Protocolo({ l, escuro }: { l: LinhaEmpresa; escuro?: boolean }) {
   const p = protocoloDe(l.e, 'ACOMPANHAMENTO') || protocoloDe(l.e, 'TRIAGEM');
-  if (!p) return <div className={`prot${escuro ? '' : ' none'}`}><small>PROTOCOLO</small><b>Sem protocolo</b><span>{l.e.analysisId ? 'Gerado ao enviar para a triagem' : 'Empresa sem análise aberta'}</span></div>;
-  return <div className="prot" title={`Justificativa: ${p.reason}`}><small>PROTOCOLO · {p.stage === 'TRIAGEM' ? 'TRIAGEM' : 'ACOMPANHAMENTO'}</small><b>{p.protocol}</b><span>{dataCurta(p.createdAt)}{p.createdByName ? ` · ${p.createdByName}` : ''}</span></div>;
+  const fases = l.e.phaseProtocols || [];
+  const ultimoFase = fases[0] || null;
+  if (!p && !ultimoFase) return <div className={`prot${escuro ? '' : ' none'}`}><small>PROTOCOLO</small><b>Sem protocolo</b><span>{l.e.analysisId ? 'Gerado ao enviar para a triagem ou por fase' : 'Empresa sem análise aberta'}</span></div>;
+  if (!p && ultimoFase) {
+    return (
+      <div className="prot" title={ultimoFase.summary}>
+        <small>PROTOCOLO · {ultimoFase.phase}</small>
+        <b>{ultimoFase.protocol}</b>
+        <span>{dataCurta(ultimoFase.createdAt)}{ultimoFase.createdByName ? ` · ${ultimoFase.createdByName}` : ''}{fases.length > 1 ? ` · +${fases.length - 1} fase(s)` : ''}</span>
+      </div>
+    );
+  }
+  return <div className="prot" title={`Justificativa: ${p!.reason}`}><small>PROTOCOLO · {p!.stage === 'TRIAGEM' ? 'TRIAGEM' : 'ACOMPANHAMENTO'}</small><b>{p!.protocol}</b><span>{dataCurta(p!.createdAt)}{p!.createdByName ? ` · ${p!.createdByName}` : ''}{fases.length ? ` · +${fases.length} de fase` : ''}</span></div>;
 }
 
 /** Botão da ação da etapa; sem permissão, mostra o motivo em vez do botão. */

@@ -10,7 +10,7 @@
  */
 import { useCallback } from 'react';
 import { lerJson } from '../../diagnosis/painel/formato';
-import type { ProtocoloEtapa } from '../jornada';
+import type { ProtocoloEtapa, ProtocoloFase } from '../jornada';
 
 type Api = (path: string, init?: RequestInit) => Promise<Response>;
 export type Resultado<T> = { ok: true; dados: T } | { ok: false; erro: string };
@@ -102,5 +102,33 @@ export function useEmpresas(api: Api) {
     }
   }, [api]);
 
-  return { registrarProtocolo, confirmarDisec, lerAnalise, lerFormulario, consultarCnpj, registrarCnpj };
+  const listarProtocolos = useCallback(async (empresaId: string): Promise<Resultado<ProtocoloFase[]>> => {
+    try {
+      const r = await api(`/api/startups/${encodeURIComponent(empresaId)}/protocols`);
+      const d = await lerJson<ErroApi & { items?: ProtocoloFase[] }>(r);
+      if (!r.ok || !Array.isArray(d?.items)) return { ok: false, erro: falha(d, r, 'Não foi possível atualizar os protocolos') };
+      return { ok: true, dados: d.items };
+    } catch (e) {
+      if (abortado(e)) throw e;
+      return { ok: false, erro: 'Erro de rede ao consultar os protocolos.' };
+    }
+  }, [api]);
+
+  const gerarProtocoloFase = useCallback(async (empresaId: string, phase: string, summary: string, reference: string, chave: string): Promise<Resultado<ProtocoloFase>> => {
+    try {
+      const r = await api(`/api/startups/${encodeURIComponent(empresaId)}/protocols`, {
+        method: 'POST',
+        headers: { 'Idempotency-Key': chave, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phase, summary, ...(reference.trim() ? { reference: reference.trim() } : {}) }),
+      });
+      const d = await lerJson<ErroApi & ProtocoloFase>(r);
+      if (!r.ok || !d?.protocol) return { ok: false, erro: falha(d, r, 'Não foi possível gerar o protocolo') };
+      return { ok: true, dados: d };
+    } catch (e) {
+      if (abortado(e)) throw e;
+      return { ok: false, erro: 'Erro de rede. Repita com segurança: a chave de idempotência evita protocolo duplicado.' };
+    }
+  }, [api]);
+
+  return { registrarProtocolo, confirmarDisec, lerAnalise, lerFormulario, consultarCnpj, registrarCnpj, listarProtocolos, gerarProtocoloFase };
 }

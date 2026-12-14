@@ -5,6 +5,7 @@ import { validateLegalIdentity } from "./legal-identity.mjs";
 import { cleanProfile,preTriage,resolveLookup,applyRegistryFoundation } from "./startup-onboarding.mjs";
 import { normalizeSector } from "../shared/sectors.mjs";
 import { validateEvidence } from "../shared/triage-evidence.mjs";
+import { issuePhaseProtocol } from "./startup-stage-api.mjs";
 // formOrigin: conversão do formulário (Sistema Filho). Não aceita CPF; o CNPJ é opcional (db/094).
 export async function createStartup(c,actor,body,requestId,{formOrigin=false,childOrigin=null}={}) {
 
@@ -126,5 +127,34 @@ export async function createStartup(c,actor,body,requestId,{formOrigin=false,chi
                 formatValidated: Boolean(identity.type),
                 ...(onboarding.evidence?.length?{evidenceCount:onboarding.evidence.length}:{}),
               });
-              return { status: 201, data: { id, analysisId: aid } };
+              let cadastroProtocol = null;
+              if (actor.v2) {
+                const resumoCadastro = formOrigin
+                  ? "Empresa cadastrada a partir do Diagnóstico Empresarial"
+                  : onboarding.intakeOrigin === "Importação em Lote"
+                    ? "Empresa cadastrada via importação em lote"
+                    : "Empresa cadastrada no sistema interno";
+                await c.query("SAVEPOINT cadastro_protocol");
+                try {
+                  cadastroProtocol = await issuePhaseProtocol(c, {
+                    startupId: id,
+                    analysisId: aid,
+                    phase: "CADASTRO",
+                    origin: "AUTOMATIC",
+                    summary: resumoCadastro,
+                    metadata: {
+                      intakeOrigin: onboarding.intakeOrigin || (formOrigin ? "Sistema Filho" : "Sistema interno"),
+                      documentType: identity.type || null,
+                      sector,
+                      city,
+                    },
+                    actor,
+                    requestId,
+                  });
+                  await c.query("RELEASE SAVEPOINT cadastro_protocol");
+                } catch {
+                  await c.query("ROLLBACK TO SAVEPOINT cadastro_protocol");
+                }
+              }
+              return { status: 201, data: { id, analysisId: aid, ...(cadastroProtocol ? { protocol: cadastroProtocol.protocol } : {}) } };
 }

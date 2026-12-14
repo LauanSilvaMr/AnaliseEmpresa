@@ -167,6 +167,35 @@ try {
   await assert.rejects(ctx.root.query("UPDATE adtis.startup_stage_entry SET reason='alterada por fora do fluxo' WHERE startup_id=$1", [manual.id]));
   evidence.protocolo = { numero, gravado: gravado.length, auditoria: true };
 
+  // 7b. Protocolo por fase gerado dentro do perfil da empresa e vinculado permanentemente a startup_id.
+  await perfil.locator('details.pr summary', { hasText: /ADTIS-CAD-/ }).waitFor();
+  await perfil.getByRole('button', { name: '+ Gerar protocolo de fase' }).click();
+  await perfil.getByLabel('Fase vinculada').selectOption('DADOS');
+  await perfil.getByLabel('Referência ou documento (opcional)').fill('ATA-DADOS-01');
+  await perfil.getByLabel('Descrição do protocolo').fill('Conferência inicial de dados da empresa registrada no perfil.');
+  await perfil.getByRole('button', { name: 'Emitir e vincular à empresa' }).click();
+  await perfil.locator('details.pr summary', { hasText: /ADTIS-DAD-/ }).waitFor();
+  const gravadoFase = (await ctx.root.query('SELECT phase, protocol, origin, summary, created_by FROM adtis.startup_phase_protocol WHERE startup_id=$1 ORDER BY created_at, id', [manual.id])).rows;
+  assert.deepEqual(gravadoFase.map((r) => [r.phase, r.origin, r.created_by]), [
+    ['CADASTRO', 'AUTOMATIC', 'lsnADMIN'],
+    ['DADOS', 'MANUAL', 'lsnADMIN'],
+  ]);
+  assert.match(gravadoFase[0].protocol, /^ADTIS-CAD-\d{4}-\d{6}$/);
+  assert.match(gravadoFase[1].protocol, /^ADTIS-DAD-\d{4}-\d{6}$/);
+  await assert.rejects(ctx.root.query("UPDATE adtis.startup_phase_protocol SET summary='alterado por fora' WHERE startup_id=$1", [manual.id]));
+  const unificados = (await ctx.request(`/startups/${manual.id}/protocols`, { cookie: admin.cookie, expected: 200 })).json.items;
+  assert.deepEqual(unificados.map((x) => x.phase).sort(), ['CADASTRO', 'DADOS', 'TRIAGEM']);
+  assert.equal((await ctx.request(`/startups/${manual.id}/protocols`, { cookie: admin.cookie, method: 'POST', body: { phase: 'TRIAGEM', summary: 'Tentativa de gerar triagem fora da liberação oficial.' }, expected: 422 })).json.code, 'INVALID_PHASE');
+  linha = await listar();
+  assert.equal(linha.phaseProtocols.length, 2);
+  assert.deepEqual(linha.phaseProtocols.map((p) => p.protocol).sort(), [gravadoFase[0].protocol, gravadoFase[1].protocol].sort());
+  await perfil.getByRole('button', { name: 'Linha do tempo', exact: true }).click();
+  assert.ok((await perfil.locator('.psec-tl-item').count()) >= 3);
+  await perfil.getByRole('button', { name: 'Lista', exact: true }).click();
+  const buscaProt = (await ctx.request('/search?q=' + encodeURIComponent(gravadoFase[1].protocol) + '&kind=protocol', { cookie: admin.cookie, expected: 200 })).json.items;
+  assert.equal(buscaProt.length, 1);
+  assert.equal(buscaProt[0].startup_id, manual.id);
+
   // 8. Ranking Geral (módulo novo) aberto pela navegação do shell, com GET /api/v2/ranking real.
   const rankingApi = (await ctx.request('/v2/ranking', { cookie: admin.cookie, expected: 200 })).json;
   await page.goto(ctx.origin + '/#ranking-geral', { waitUntil: 'domcontentloaded' });

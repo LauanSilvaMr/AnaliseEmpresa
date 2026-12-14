@@ -403,6 +403,16 @@ export function pontosDeAtencao(o: {
 
 /* --------------------------------------------------- Linha do tempo */
 
+const FASE_POR_ETAPA: Record<number, string> = {
+  1: 'DADOS',
+  2: 'N1',
+  3: 'AGENDA',
+  4: 'N2',
+  5: 'REVISAO',
+  6: 'VALIDACAO',
+  7: 'CONFIRMACAO',
+};
+
 export interface LinhaTempo {
   i: number;
   titulo: string;
@@ -410,6 +420,7 @@ export interface LinhaTempo {
   feito: boolean;
   ativo: boolean;
   quando: string;
+  protocolo?: string | null;
 }
 export function linhaDoTempo(f: RegistroFluxo): LinhaTempo[] {
   const ini = f.data.n2?.inicio;
@@ -429,7 +440,8 @@ export function linhaDoTempo(f: RegistroFluxo): LinhaTempo[] {
     const levou = em && antes ? ` · levou ${formatarDuracao(Math.round((Date.parse(em) - Date.parse(antes)) / 60000))}` : '';
     const feito = !!em || f.stage > i;
     const ativo = f.stage === i;
-    return { i, titulo, sub: sub + levou, feito, ativo, quando: em ? carimbo(em) : ativo ? 'em andamento' : feito ? 'sem registro' : '—' };
+    const protocolo = f.protocols?.[FASE_POR_ETAPA[i]]?.protocol ?? null;
+    return { i, titulo, sub: sub + levou, feito, ativo, quando: em ? carimbo(em) : ativo ? 'em andamento' : feito ? 'sem registro' : '—', protocolo };
   });
 }
 

@@ -44,6 +44,8 @@ interface FluxoServidor {
   stageLog: RegistroFluxo['stageLog'];
   revision: number;
   updatedAt: string;
+  protocols?: Record<string, { protocol: string; createdAt: string }>;
+  generatedProtocols?: Array<{ phase: string; protocol: string }>;
 }
 const etapaValida = (n: number): EtapaId => (n >= 1 && n <= 8 ? (n as EtapaId) : 1);
 const converter = (r: FluxoServidor): RegistroFluxo => ({ ...r, stage: etapaValida(r.stage) });

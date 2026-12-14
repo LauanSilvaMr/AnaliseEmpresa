@@ -15,7 +15,7 @@ export function EmpresasPage({ linhas, erro, abrir, agir, pode, remover }: {
   const termo = f.busca.trim().toLocaleLowerCase('pt-BR');
   const digitos = termo.replace(/\D/g, '');
   const vis = linhas.filter((l) => (!f.origem || l.origem === f.origem) && (!f.status || l.status === f.status) && (!f.soCnpj || l.e.documentType === 'CNPJ') && (!f.soPend || l.pend.length > 0)
-    && (!termo || [l.e.name, l.e.sector, l.e.city, l.e.assignedName, l.e.contactEmail, l.e.contactName, ...(l.e.stageEntries || []).map((p) => p.protocol)].some((v) => String(v || '').toLocaleLowerCase('pt-BR').includes(termo))
+    && (!termo || [l.e.name, l.e.sector, l.e.city, l.e.assignedName, l.e.contactEmail, l.e.contactName, ...(l.e.stageEntries || []).map((p) => p.protocol), ...(l.e.phaseProtocols || []).map((p) => p.protocol)].some((v) => String(v || '').toLocaleLowerCase('pt-BR').includes(termo))
       || (digitos.length >= 3 && String(l.e.document || '').replace(/\D/g, '').includes(digitos))));
   const conta = useMemo(() => {
     const c = (k: (l: LinhaEmpresa) => string) => linhas.reduce((m, l) => { m[k(l)] = (m[k(l)] || 0) + 1; return m; }, {} as Record<string, number>);

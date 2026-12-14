@@ -122,10 +122,12 @@ export default function DashGeralPage({ session, reportCompanyId }: { session: a
   const nConv = oportunidades.dados ? Number(oportunidades.dados.CONVERTED) || 0 : null;
 
   const exportarCsv = () => {
+    const url = URL.createObjectURL(new Blob([csvEmpresas(lista)], { type: 'text/csv;charset=utf-8' }));
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([csvEmpresas(lista)], { type: 'text/csv;charset=utf-8' }));
+    a.href = url;
     a.download = 'adtis-dash-geral-empresas.csv';
     document.body.append(a); a.click(); a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const abas: Array<{ id: Aba; rotulo: string; badge?: [string | number, string?] }> = [
@@ -140,7 +142,8 @@ export default function DashGeralPage({ session, reportCompanyId }: { session: a
       {linhaAberta ? (
         <div className="wrap">
           <EmpresaDetalhe key={linhaAberta.e.id} l={linhaAberta} ops={ops} podeAnalise={podeAnalise} podeCaptacao={podeCaptacao}
-            pode={pode} agir={(a) => (a.tipo === 'triagem' ? irParaCentral(linhaAberta.e.id) : setAgindo({ id: linhaAberta.e.id, acao: a }))} fechar={() => setAberta(null)} />
+            pode={pode} agir={(a) => (a.tipo === 'triagem' ? irParaCentral(linhaAberta.e.id) : setAgindo({ id: linhaAberta.e.id, acao: a }))} fechar={() => setAberta(null)}
+            onAtualizar={() => void carregar()} avisar={avisar} />
         </div>
       ) : aberta && empresas.dados ? (
         <div className="wrap"><div className="notice err" role="alert">Empresa não encontrada ou sem permissão. <button type="button" className="btn sm" onClick={() => setAberta(null)}>Voltar ao Dash Geral</button></div></div>
