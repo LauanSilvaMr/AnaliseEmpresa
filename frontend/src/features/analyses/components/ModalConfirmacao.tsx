@@ -3,6 +3,7 @@
  * "Aprovar e publicar" exige a ciência e a senha (a aprovação DISEC exige autenticação recente);
  * "Não publicar" exige o motivo (mín. 10 caracteres) e devolve a startup para a Validação.
  */
+import { TermosDaEtapa } from './TermosDaEtapa';
 import { useState, type ReactElement } from 'react';
 import { CORTE } from '../config';
 import { ehAdmin, fm1 } from '../lib';
@@ -76,6 +77,7 @@ export function ModalConfirmacao({ l }: { l: LinhaFila }): ReactElement {
             <textarea rows={3} className="rvta" placeholder="Motivo para não publicar (mín. 10 caracteres)" value={motivo} onChange={(ev) => setMotivo(ev.target.value)} />
           </Grp>
         </div>
+        {l.fluxo.data.workflow === '2026.12.4' && <TermosDaEtapa analysisId={l.id} stage={7} />}
       </div>
       <div className="mf">
         <span className="dsum" style={{ flex: 1 }}>

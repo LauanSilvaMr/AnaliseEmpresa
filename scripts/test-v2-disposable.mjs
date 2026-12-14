@@ -170,6 +170,10 @@ try {
     ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-concordancia.mjs", id]]
     : process.argv.includes("--acompanhamento-only")
     ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-acompanhamento.mjs", id]]
+    : process.argv.includes("--metodologia-completa-browser")
+    ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-metodologia-completa-browser.mjs", id]]
+    : process.argv.includes("--metodologia-completa-only")
+    ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-metodologia-completa.mjs", id]]
     : process.argv.includes("--kit-pesquisa-only")
     ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-kit-pesquisa.mjs", id]]
     : process.argv.includes("--n2-roteiro-only")

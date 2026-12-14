@@ -136,6 +136,8 @@ export interface N1Registro {
   nota?: number | null;
   pilares?: { maturidade: number | null; alinhamento: number | null; prontidao: number | null };
   trl?: number | null;
+  /** Metodologia completa: retrato da pesquisa congelado ao concluir a N1 (notas, fontes, riscos, confiança, pontos). */
+  pesquisa?: unknown;
   preliminar: { maturidade: number | null; alinhamento: number | null; trilha: string | null };
   /** Lista "Confirmar na reunião" gerada ao concluir a N1 (3.4). */
   pontos?: PontoConfirmar[];
@@ -155,6 +157,8 @@ export interface DadosFluxo {
   n2b?: RegistroN2b;
   /** 5.6 · Prazo com que a análise entrou (versão e dias úteis por grupo). */
   prazos?: { versao: number; dias: { DADOS: number; N1: number; N2: number; PUBLICACAO: number } };
+  /** Versão da metodologia completa gravada na entrada: exige termo assinado em toda passagem de etapa. */
+  workflow?: string;
   revisao?: RevisaoRegistro;
   validacao?: ValidacaoRegistro;
   confirmacao?: Decisao;

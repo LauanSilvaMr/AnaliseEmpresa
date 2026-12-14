@@ -15,7 +15,7 @@ import { ModalConfirmacao } from './components/ModalConfirmacao';
 import { ModalDevolutiva } from './components/ModalDevolutiva';
 import { ModalDados } from './components/ModalDados';
 import { ModalExplorarFase } from './components/ModalExplorarFase';
-import { N1Questionario } from './components/N1Questionario';
+import { N1Roteador } from './components/N1Roteador';
 import { ModalN2 } from './components/ModalN2';
 import { ModalRegistro } from './components/ModalRegistro';
 import { ModalGuardadas, ModalRemover, type AlvoRemocao } from './components/ModalRemocao';
@@ -66,7 +66,7 @@ function JanelaAberta({ m, l, todas, agora }: { m: ModalAberto; l: LinhaFila; to
       return <ModalAgendar key={l.id} l={l} todas={todas} agora={agora} />;
     case 'n1':
       // N1 · pesquisa de mesa por questionário (TRL + metodologia + prontidão); o DISEC fica na N2.
-      return <N1Questionario key={l.id} l={l} />;
+      return <N1Roteador key={l.id} l={l} />;
     case 'n2':
       return <ModalN2 key={l.id} l={l} />;
     case 'registro':

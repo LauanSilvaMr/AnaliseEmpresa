@@ -3,6 +3,7 @@
  * Resumo). Cada bloco é "Conferido" ou "Precisa de ajuste" (ajuste exige comentário). A Validação é feita
  * por outro analista: quem revisou fica travado e o parecer do validador é obrigatório.
  */
+import { TermosDaEtapa } from './TermosDaEtapa';
 import { useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { BLOCOS_REVISAO, BLOCOS_VALIDACAO, COLETA, blocoOk, blocosCompletos, descontoColeta, duracaoMin, formatarDuracao, mediaParticipantes, notaParticipante, pontosItemColeta, totalColeta, type ChaveCampo } from '../../../../../shared/analysis-flow.mjs';
 import { BLOCOS_REVISAO_NOMES, BLOCOS_VALIDACAO_NOMES, CORES_ESCALA, CORTE, DIMENSOES, ROTULOS, ROTULOS_ESCALA, VERTICAIS } from '../config';
@@ -654,6 +655,7 @@ export function ModalRevisao({ l, validacao }: { l: LinhaFila; validacao: boolea
             />
           </div>
         )}
+        {l.fluxo.data.workflow === '2026.12.4' && <TermosDaEtapa analysisId={l.id} stage={validacao ? 6 : 5} />}
       </div>
       <div className="mf">
         <span className="dsum">

@@ -4,6 +4,8 @@
  * preencheu (analista ou startup) e evidência, obrigatória só para nota acima do limite (3).
  * O enquadramento nas verticais alimenta a régua do B1, que sugere a nota; o analista confirma.
  */
+import { isMetodoCompleto } from '../../../../../shared/disec-completo.mjs';
+import { Consultas, type ConsultaPesquisa } from './N1PesquisaCompleta';
 import type { ReactElement } from 'react';
 import {
   b1FromVertical,
@@ -168,6 +170,7 @@ export function CartaoCriterio({
   const forcaAuto = s ? forcaDerivada(s) : null;
   const niveis = metodo.scale.map((x) => x.value);
   // 6.7 · N1 (mesa): pergunta-chave no topo do critério, as perguntas de apoio logo abaixo e a fonte consultada ao lado.
+  const completo = isMetodoCompleto(metodo);
   const topoMesa = fase === 'desk' && !!c.keyQuestion;
   // Pergunta-chave: a nota é dada aqui, uma vez só (opções = âncoras 1 a 5, mais "Não sei" = em branco).
   const chave = c.keyQuestion ? (
@@ -188,7 +191,7 @@ export function CartaoCriterio({
                 name={`chave-${c.id}`}
                 disabled={somenteLeitura}
                 checked={marcado}
-                onChange={() => mudar(o.value == null ? { value: null } : { value: o.value, deskResearch: undefined, filledBy: s?.suggested ? 'analyst' : s?.filledBy ?? 'analyst' })}
+                onChange={() => mudar(o.value == null ? { value: null } : { value: o.value, deskResearch: undefined, filledBy: s?.suggested ? 'analyst' : s?.filledBy ?? 'analyst', ...(completo && !s?.forca ? { forca: 'declarada' as const } : {}) })}
                 style={{ marginTop: 2 }}
               />
               <span>
@@ -399,6 +402,10 @@ export function CartaoCriterio({
         onChange={(ev) => mudar({ incerteza: ev.target.value })}
       />
       </div>
+      {/* Metodologia completa: nota na reunião acima de 3 exige fonte, link público e data da consulta. */}
+      {completo && !metodo.phases.desk.includes(c.id) && (
+        <Consultas codigo={c.code} fontes={c.keyQuestion?.sources ?? []} consultas={(s?.consultas ?? []) as ConsultaPesquisa[]} mudar={(consultas) => mudar({ consultas })} />
+      )}
       {!c.required && (
         <div data-nao-aplica={c.id} style={{ fontSize: 13 }}>
           <label>

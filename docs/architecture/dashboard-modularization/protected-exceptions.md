@@ -350,3 +350,12 @@ os arquivos cujo hash foi atualizado no manifesto (conteúdo do commit do item).
 ### Dados · base mais concreta (autorizado em 13/12/2026)
 
 - `ModalDados.tsx`: data dos dados pelo dia local (antes vinha do UTC e virava "data no futuro", travando a conclusão); origem de cada valor (Receita, Formulário, Cadastro, Analista); conferência compacta ao lado do rótulo; motivo de cada campo inválido e atalhos "Corrija"/"Falta" no rodapé; justificativa por motivo da lista com complemento. O hash agora também cobre edições anteriores de outra sessão (`1d86b56`), se houver.
+
+### Metodologia completa 2026.12.4 (autorizado em 14/12/2026: "refaça tudo e implemente o que o arquivo pede"; "faça" para registrar o manifesto)
+
+- `CentralAnalises.tsx`: a N1 passa por `N1Roteador` (versão completa × anteriores).
+- `ModalDados.tsx`, `ModalAgendar.tsx`, `ModalRevisao.tsx`, `ModalConfirmacao.tsx`: termo da etapa nos fluxos da versão 2026.12.4.
+- `ModalN2.tsx`: reunião única (`ReuniaoCompleta`), sem decisor/N2b/aprofundamento na versão completa; termo da etapa 4.
+- `store.ts`, `types.ts`: `concluirN1Completa`, `concluirN2` sem N2a com reunião única; `DadosFluxo.workflow`, `N1Registro.pesquisa`.
+- `shared/disec-method.mjs`: validação das fases para o método completo.
+- `methodology/main.tsx` e `dashboard-app.js`: bloco de governança (catálogos) ao lado da proposta de método.

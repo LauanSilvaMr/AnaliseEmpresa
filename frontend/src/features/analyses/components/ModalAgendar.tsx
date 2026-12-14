@@ -1,4 +1,5 @@
 /** Janela Agendar/Reagendar a reunião (etapa Agenda). */
+import { TermosDaEtapa } from './TermosDaEtapa';
 import { useState, type KeyboardEvent, type ReactElement } from 'react';
 import { HORARIOS_BASE, MESES, SEMANA_CURTA } from '../config';
 import { diaLongo, feriado, isoDia, pad, plural } from '../lib';
@@ -185,6 +186,7 @@ export function ModalAgendar({ l, todas, agora }: { l: LinhaFila; todas: LinhaFi
             </>
           )}
         </div>
+        {l.fluxo.data.workflow === '2026.12.4' && <TermosDaEtapa analysisId={l.id} stage={3} />}
       </div>
       <div className="mf">
         <button type="button" className="btn" onClick={fecharModal}>

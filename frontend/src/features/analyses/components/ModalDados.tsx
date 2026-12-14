@@ -1,4 +1,5 @@
 /** Janela Dados: conferência do que veio da origem e preenchimento do que falta. */
+import { TermosDaEtapa } from './TermosDaEtapa';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { CAMPOS, LGPD_CONFIRMADO, MOTIVOS_JUSTIFICATIVA, PORTES, SITUACOES, UFS, campoValido, lerJustificativa, motivoInvalido, progressoDados, type ChaveCampo, type Campos, type DefCampo } from '../../../../../shared/analysis-flow.mjs';
 import { lerAnalise, reconfirmarReceita } from '../api';
@@ -413,6 +414,7 @@ export function ModalDados({ l }: { l: LinhaFila }): ReactElement {
             })}
           </>
         )}
+        {l.fluxo.data.workflow === '2026.12.4' && <TermosDaEtapa analysisId={l.id} stage={1} />}
       </div>
       <div className="mf">
         <span className="dsum" data-pendencias-dados style={{ flex: '1 1 auto', minWidth: 0 }}>

@@ -289,6 +289,18 @@ export async function salvarN1(l: LinhaFila, payload: PayloadDisec, concluir: bo
   return true;
 }
 
+/** N1 completa: conclui sobre o rascunho já salvo e assinado (não regrava a avaliação). */
+export async function concluirN1Completa(l: LinhaFila): Promise<boolean> {
+  if (exigirAnalista(l)) return false;
+  const r = await executar(() => servidor.enviarAcao(l.fluxo, 'n1', { concluir: true, perguntas: {} }));
+  if (!r) return false;
+  aplicar(r);
+  fecharModal();
+  atualizarSistema();
+  avisar(`${nomeDe(l)}: N1 concluída · segue para a ${etapa(3).nome}${sufixoProtocolos(r)}`);
+  return true;
+}
+
 /** N1 por questionário: salva o rascunho ou conclui (aprova a triagem antes de concluir). */
 export async function salvarN1Questionario(l: LinhaFila, respostas: Record<string, string | string[]>, concluir: boolean): Promise<boolean> {
   if (concluir && exigirAnalista(l)) return false;
@@ -371,10 +383,12 @@ export async function concluirN2(l: LinhaFila, n2: N2Registro, av: servidor.Aval
   const corpo = corpoN2(n2);
   const r = await executar(async () => {
     let salvo = await servidor.enviarAcao(l.fluxo, 'n2', { n2: corpo, concluir: false });
-    let atual = av;
+    // Relê a avaliação: depois de assinar o termo, a tela pode estar com uma revisão antiga.
+    let atual = (await servidor.rascunhoDisec(l.id)).avaliacao ?? av;
     // 5.4 · Fim da N2a: com a avaliação ainda em rascunho, o servidor calcula os gatilhos da N2b. Com
     // gatilho pendente, a N2 não conclui: a N2b é marcada e a avaliação segue aberta para a segunda reunião.
-    if (Array.isArray(salvo.data.n1?.pontos) && !n2bResolvida(salvo.data.n2b)) {
+    const reuniaoUnica = (atual.method as { workflowPolicy?: { singleMeeting?: boolean } } | undefined)?.workflowPolicy?.singleMeeting === true;
+    if (!reuniaoUnica && Array.isArray(salvo.data.n1?.pontos) && !n2bResolvida(salvo.data.n2b)) {
       if (!atual.completed_at) atual = await servidor.salvarDisec(l.id, atual, payload, false);
       salvo = await servidor.enviarAcao(salvo, 'n2a');
       if (!n2bResolvida(salvo.data.n2b)) return { pendente: salvo };

@@ -36,6 +36,9 @@ import { sugestoesFormulario, type RespostaDisec } from '../../../../../shared/f
 import { MAX_ACOES, planoValido, type AcaoPlano } from '../../../../../shared/parecer-curto.mjs';
 import { progressoAprofundamento } from '../../../../../shared/disec-aprofundamento.mjs';
 import { VerificacaoDecisao } from './VerificacaoDecisao';
+import { isMetodoCompleto } from '../../../../../shared/disec-completo.mjs';
+import { ReuniaoCompleta } from './ReuniaoCompleta';
+import { TermosDaEtapa } from './TermosDaEtapa';
 
 interface Calculo {
   estado: 'run' | 'done';
@@ -74,6 +77,7 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
   const [formulario, setFormulario] = useState<RespostaFormulario[]>([]);
   // Proposta revisada: plano do parecer curto (até 5 ações verificáveis; responsável é função, não nome).
   const [plano, setPlano] = useState<AcaoPlano[]>([]);
+  const [reuniaoC, setReuniaoC] = useState<unknown>(undefined);
   const [decision, setDecision] = useState<PayloadDisec['decision']>();
   const [trl, setTrl] = useState<PayloadDisec['trl']>();
   const [finalidade,setFinalidade] = useState<PayloadDisec['finalidade']>('');
@@ -103,6 +107,7 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
         setEnq({ primaryVertical: p.primaryVertical ?? '', secondaryVerticals: p.secondaryVerticals ?? [], verticalFit: p.verticalFit ?? '', verticalReason: p.verticalReason ?? '' });
         setPrio((p.priority as '' | 'A' | 'B' | 'C') ?? '');
         setPlano(p.plano ?? []);
+        setReuniaoC((p as { reuniao?: unknown }).reuniao);
         setDecision(p.decision);
         setTrl(p.trl);
         setFinalidade(p.finalidade??'');
@@ -130,6 +135,8 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
   const preN1 = f.data.n1?.preliminar ?? null;
   // 3.4 · Pontos a confirmar gerados ao concluir a N1 (ausentes em fluxos anteriores a esta versão).
   const temPontos = Array.isArray(f.data.n1?.pontos);
+  // Metodologia completa (2026.12.4): uma só reunião, sem N2b; ata, catálogos, aceite da data e termo da etapa.
+  const completo = !!metodo && isMetodoCompleto(metodo);
   const pontosN1: PontoConfirmar[] = f.data.n1?.pontos ?? [];
   const mudarEnq = (p: Partial<Enquadramento>) => {
     notasMudaram.current = true;
@@ -149,6 +156,7 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
   const payload = (): PayloadDisec => {
     const base = disec?.av.payload;
     return {
+      ...(completo ? ({ reuniao: reuniaoC ?? {} } as Partial<PayloadDisec>) : {}),
       scores: notas,
       phase: 'interview',
       priority: prio,
@@ -186,7 +194,7 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
   };
 
   /* --------------------------------------------------------- regras */
-  const okInicio = n.convidados.length > 0 && !!n.inicio && n.time.trim().length >= 2 && (!temPontos || typeof n.decisor === 'boolean');
+  const okInicio = n.convidados.length > 0 && !!n.inicio && n.time.trim().length >= 2 && (!temPontos || completo || typeof n.decisor === 'boolean');
   const okColeta = coletaCompleta(n.coleta);
   const okEnq = !!enq.primaryVertical && !!enq.verticalReason.trim() && (!/^V[1-6]$/.test(enq.primaryVertical) || !!enq.verticalFit);
   const progressoPerguntas = progressoAprofundamento(n.perguntas, 'interview', metodo?.criteria.map(c => c.id));
@@ -408,7 +416,7 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
             Selecione os convidados acima para listar os participantes.
           </p>
         )}
-        {temPontos && (
+        {temPontos && !completo && (
           <div className="n2decisor" role="radiogroup" aria-label="Decisor presente na reunião" style={{ display: 'flex', gap: 16, alignItems: 'center', margin: '12px 0' }}>
             <b>Decisor presente na reunião?</b>
             {([true, false] as const).map((v) => (
@@ -659,7 +667,23 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
     };
     return (
       <>
-        {temPontos && <PainelN2b l={l} />}
+        {temPontos && !completo && <PainelN2b l={l} />}
+        {completo && metodo && (
+          <>
+            <ReuniaoCompleta
+              payload={{ ...payload() } as PayloadDisec}
+              method={metodo}
+              n1={f.data.n1?.pesquisa as unknown}
+              startupId={String(l.e.realId ?? '')}
+              onChange={(patch) => {
+                if ('reuniao' in patch) setReuniaoC((patch as { reuniao?: unknown }).reuniao);
+                notasMudaram.current = true;
+                setCalc(null);
+              }}
+            />
+            <TermosDaEtapa analysisId={l.id} stage={4} />
+          </>
+        )}
         {metodo&&<VerificacaoDecisao method={metodo} payload={payload()} onChange={p=>{
           if(Object.hasOwn(p,'decision'))setDecision(p.decision);
           if(Object.hasOwn(p,'trl'))setTrl(p.trl);
