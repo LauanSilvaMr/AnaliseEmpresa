@@ -53,6 +53,66 @@ function dataValida(v, hoje) {
   return t.getDate() === +m[1] && t.getMonth() === +m[2] - 1 && +m[3] >= 1900 && t <= hoje;
 }
 
+/**
+ * Justificativa dos Dados: motivo escolhido em lista + complemento quando o motivo pede, ou texto livre com
+ * palavras de verdade (ao menos 2 palavras com vogal, 10 caracteres e 4 letras diferentes). Barra textos como
+ * "dfsfsdfsfsf". Formato gravado: "<motivo>." ou "<motivo>: <complemento>".
+ */
+export const MOTIVOS_JUSTIFICATIVA = Object.freeze([
+  Object.freeze({ id: "receita", texto: "Dados conferidos na Receita", complemento: false }),
+  Object.freeze({ id: "divergencia", texto: "Divergência corrigida", complemento: true }),
+  Object.freeze({ id: "startup", texto: "Dado informado pela startup, sem fonte pública", complemento: false }),
+  Object.freeze({ id: "outro", texto: "Outro motivo", complemento: true }),
+]);
+/** Texto com palavras reais (não um amontoado de letras). */
+export function textoComPalavras(t, minPalavras = 2) {
+  const v = String(t ?? "").trim();
+  const palavras = v.split(/\s+/).filter((w) => /[a-zà-ú]{2,}/i.test(w) && /[aeiouáéíóúâêôãõà]/i.test(w));
+  const letras = new Set(v.toLowerCase().replace(/[^a-zà-ú]/g, ""));
+  return v.length >= 10 && palavras.length >= minPalavras && letras.size >= 4;
+}
+/** Separa a justificativa gravada em motivo da lista (se houver) e complemento. */
+export function lerJustificativa(v) {
+  const t = String(v ?? "").trim();
+  const m = MOTIVOS_JUSTIFICATIVA.find((x) => t === x.texto + "." || t.startsWith(x.texto + ":"));
+  return m ? { motivo: m.id, complemento: t.startsWith(m.texto + ":") ? t.slice(m.texto.length + 1).trim() : "" } : { motivo: "", complemento: t };
+}
+export function justificativaValida(v) {
+  const { motivo, complemento } = lerJustificativa(v);
+  const m = MOTIVOS_JUSTIFICATIVA.find((x) => x.id === motivo);
+  if (m) return !m.complemento || textoComPalavras(complemento);
+  return textoComPalavras(complemento);
+}
+
+/** Por que o campo está inválido, em uma frase (null se válido). Mostrado ao lado do campo e no rodapé. */
+export function motivoInvalido(k, valor, todos = {}, hoje = new Date()) {
+  if (campoValido(k, valor, todos, hoje)) return null;
+  const v = String(valor ?? "").trim();
+  const f = CAMPOS.find((x) => x.k === k);
+  if (!v) return f?.r ? "Campo obrigatório." : null;
+  if (k === "cnpj") return "CNPJ precisa de 14 dígitos.";
+  if (k === "cep") return "CEP precisa de 8 dígitos.";
+  if (k === "contato") return "Informe um e-mail ou um telefone com DDD.";
+  if (k === "data_abertura" || k === "data_dados") {
+    const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(v);
+    if (!m) return "Use o formato dd/mm/aaaa.";
+    const t = new Date(+m[3], +m[2] - 1, +m[1]);
+    if (t.getDate() !== +m[1] || t.getMonth() !== +m[2] - 1) return "Data inexistente.";
+    const d = (x) => String(x).padStart(2, "0");
+    if (t > hoje) return `Data no futuro: use até ${d(hoje.getDate())}/${d(hoje.getMonth() + 1)}/${hoje.getFullYear()}.`;
+    return "Data inválida.";
+  }
+  if (k === "just") {
+    const { motivo } = lerJustificativa(v);
+    return motivo ? "Complete o motivo com uma frase (o que foi corrigido ou por quê)." : "Escolha um motivo ou escreva uma frase com palavras (ex.: o que foi conferido e onde).";
+  }
+  if (k === "doc") return "Pelo menos 3 caracteres.";
+  if (k === "endereco") return "Endereço incompleto.";
+  if (k === "segmento") return "Escolha um segmento do setor marcado.";
+  if (k === "vert2") return "A secundária não pode ser igual à primária.";
+  return "Escolha uma opção da lista.";
+}
+
 /** Valida um campo de Dados. Vazio só é válido quando o campo é opcional. */
 export function campoValido(k, valor, todos = {}, hoje = new Date()) {
   const v = String(valor ?? "").trim();
@@ -64,7 +124,7 @@ export function campoValido(k, valor, todos = {}, hoje = new Date()) {
   if (k === "contato") return /^\S+@\S+\.\S+$/.test(v) || v.replace(/\D/g, "").length >= 10;
   if (k === "data_abertura" || k === "data_dados") return dataValida(v, hoje);
   if (k === "score") return /^\d{1,3}$/.test(v) && +v >= 0 && +v <= 100;
-  if (k === "just") return v.length >= 10;
+  if (k === "just") return justificativaValida(v);
   if (k === "doc") return v.length >= 3;
   if (k === "endereco") return v.length >= 5;
   if (k === "situacao") return SITUACOES.includes(v);
@@ -207,6 +267,8 @@ export const FLOW_ACTIONS = {
   analistas: "role.grant",
   dados: "evaluation.triage",
   n1: "evaluation.triage",
+  // N1 · questionário de pesquisa de mesa (TRL + nossa metodologia + prontidão), sem reunião.
+  n1q: "evaluation.triage",
   agenda: "evaluation.triage",
   "iniciar-n2": "evaluation.disec.edit",
   n2: "evaluation.disec.edit",

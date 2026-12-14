@@ -1,6 +1,6 @@
 /** Janela Dados: conferência do que veio da origem e preenchimento do que falta. */
 import { useEffect, useRef, useState, type ReactElement } from 'react';
-import { CAMPOS, LGPD_CONFIRMADO, PORTES, SITUACOES, UFS, campoValido, progressoDados, type ChaveCampo, type Campos, type DefCampo } from '../../../../../shared/analysis-flow.mjs';
+import { CAMPOS, LGPD_CONFIRMADO, MOTIVOS_JUSTIFICATIVA, PORTES, SITUACOES, UFS, campoValido, lerJustificativa, motivoInvalido, progressoDados, type ChaveCampo, type Campos, type DefCampo } from '../../../../../shared/analysis-flow.mjs';
 import { lerAnalise, reconfirmarReceita } from '../api';
 import { GRUPOS_DADOS, ORIGENS, ROTULOS, SETORES, VERTICAIS } from '../config';
 import { segmentoDe, segmentosDoSetor, setorDe } from '../../../../../shared/setores-adtis.mjs';
@@ -34,6 +34,17 @@ const dataBR = (v: string | undefined) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v ?? '');
   return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
 };
+/**
+ * Data e hora (ISO com fuso) → dia LOCAL dd/mm/aaaa. Antes a data era cortada do texto em UTC: às 21h52 de
+ * 13/12 em Fortaleza o UTC já é 14/12, e a validação (dia local) via a data como "no futuro" e travava a conclusão.
+ */
+const dataLocalBR = (v: string | undefined) => {
+  const t = v ? new Date(v) : null;
+  if (!t || Number.isNaN(t.getTime())) return dataBR(v);
+  const d = (x: number) => String(x).padStart(2, '0');
+  return `${d(t.getDate())}/${d(t.getMonth() + 1)}/${t.getFullYear()}`;
+};
+type Origem = 'Receita' | 'Formulário' | 'Cadastro' | 'Analista';
 /** Porte da Receita (ex.: "MICRO EMPRESA", "EMPRESA DE PEQUENO PORTE") → opção da tela; "DEMAIS" fica para o analista. */
 const porteDe = (s: string | undefined): string => {
   const t = String(s ?? '').toUpperCase();
@@ -45,12 +56,23 @@ const porteDe = (s: string | undefined): string => {
 const situacaoDe = (s: string | undefined) => SITUACOES.find((x) => x.toUpperCase() === String(s ?? '').toUpperCase()) ?? '';
 
 /** Valores que vieram do cadastro real (origem), para conferir. */
-async function preencher(l: LinhaFila): Promise<Campos> {
+/** De onde veio cada valor preenchido automaticamente (mostrado ao lado do campo). */
+function origens(c: Campos, reg: Record<string, unknown>, perfilSetor: unknown): Partial<Record<ChaveCampo, Origem>> {
+  const out: Partial<Record<ChaveCampo, Origem>> = {};
+  const daReceita: ChaveCampo[] = ['razao', 'situacao', 'porte', 'natureza', 'municipio', 'uf', 'data_abertura'];
+  for (const k of Object.keys(c) as ChaveCampo[]) {
+    if (!String(c[k] ?? '').trim()) continue;
+    out[k] = daReceita.includes(k) && Object.keys(reg).length ? 'Receita' : (k === 'setor' || k === 'segmento') && perfilSetor ? 'Formulário' : 'Cadastro';
+  }
+  return out;
+}
+
+async function preencher(l: LinhaFila): Promise<{ campos: Campos; origem: Partial<Record<ChaveCampo, Origem>> }> {
   const a = await lerAnalise(l.id);
   const o = a.onboarding ?? {};
   const reg = o.registry ?? {};
   const endereco = [o.address, a.city, o.state].filter(Boolean).join(', ');
-  return {
+  const campos: Campos = {
     // A análise devolve o documento mascarado; o CNPJ completo vem da projeção da fila (GET /api/startups).
     cnpj: mascara('cnpj', String(l.e.dados?.cnpj ?? '')),
     // Protocolo da liberação para a triagem (Dash Empresas).
@@ -61,7 +83,7 @@ async function preencher(l: LinhaFila): Promise<Campos> {
     contato: o.email || o.phone || '',
     // Setor e segmento da empresa (formulário do Diagnóstico ou cadastro), nunca o código CNAE.
     setor: setorDe(o.childOrigin?.perfil?.setor) || setorDe(o.businessModel) || setorDe(a.sector),
-    data_dados: dataBR(a.created_at),
+    data_dados: dataLocalBR(a.created_at),
     data_abertura: dataBR(o.foundationDate),
     situacao: situacaoDe(reg.status),
     segmento: segmentoDe(o.childOrigin?.perfil?.setor) || segmentoDe(o.businessModel) || segmentoDe(a.sector),
@@ -72,6 +94,7 @@ async function preencher(l: LinhaFila): Promise<Campos> {
     municipio: reg.city || a.city || '',
     uf: UFS.includes(String(reg.state || o.state || '').toUpperCase()) ? String(reg.state || o.state).toUpperCase() : '',
   };
+  return { campos, origem: origens(campos, reg as Record<string, unknown>, o.childOrigin?.perfil?.setor) };
 }
 
 function Verticais({ v1, v2, mudar }: { v1: string; v2: string; mudar: (v1: string, v2: string, msg: string) => void }): ReactElement {
@@ -139,6 +162,8 @@ export function ModalDados({ l }: { l: LinhaFila }): ReactElement {
   const [conferidos, setConferidos] = useState<ChaveCampo[]>(salvo?.conferidos ?? []);
   const [carregando, setCarregando] = useState(!salvo);
   const [flash, setFlash] = useState('');
+  // Origem de cada valor nesta sessão (Receita, Formulário, Cadastro ou Analista, quando editado à mão).
+  const [origem, setOrigem] = useState<Partial<Record<ChaveCampo, Origem>>>({});
   const [reconf, setReconf] = useState<{ ocupado: boolean; msg: string; erro: boolean }>({ ocupado: false, msg: '', erro: false });
 
   /** Reconsulta a Receita pelo CNPJ registrado e atualiza os campos públicos (nunca o CNPJ). */
@@ -161,6 +186,7 @@ export function ModalDados({ l }: { l: LinhaFila }): ReactElement {
       const norm = (v: unknown) => String(v ?? '').normalize('NFD').replace(/[^a-z0-9]/gi, '').toLowerCase();
       const mudou = (Object.keys(novos) as ChaveCampo[]).filter((k) => String(novos[k] ?? '').trim() && norm(novos[k]) !== norm(campos[k]));
       if (mudou.length) {
+        setOrigem((x) => ({ ...x, ...Object.fromEntries(mudou.map((k) => [k, 'Receita' as Origem])) }));
         setCampos((c) => ({ ...c, ...Object.fromEntries(mudou.map((k) => [k, novos[k]])) }));
         setRecebidos((r) => [...new Set([...r, ...mudou])]);
         setConferidos((c) => c.filter((k) => !mudou.includes(k)));
@@ -179,9 +205,10 @@ export function ModalDados({ l }: { l: LinhaFila }): ReactElement {
     if (salvo) return;
     let vivo = true;
     preencher(l)
-      .catch(() => ({ nome: l.e.n, setor: setorDe(l.e.s), segmento: segmentoDe(l.e.s), data_dados: dataBR(isoDia(new Date())) }) as Campos)
-      .then((c) => {
+      .catch(() => ({ campos: { nome: l.e.n, setor: setorDe(l.e.s), segmento: segmentoDe(l.e.s), data_dados: dataBR(isoDia(new Date())) } as Campos, origem: {} }))
+      .then(({ campos: c, origem: org }) => {
         if (!vivo) return;
+        setOrigem(org);
         const rec = o.recebe.filter((k) => String(c[k] ?? '').trim());
         setCampos(c);
         setRecebidos([...rec]);
@@ -195,7 +222,16 @@ export function ModalDados({ l }: { l: LinhaFila }): ReactElement {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const mudar = (k: ChaveCampo, v: string) => setCampos((c) => ({ ...c, [k]: MASCARAS.includes(k) ? mascara(k, v) : v }));
+  const mudar = (k: ChaveCampo, v: string) => {
+    setOrigem((x) => ({ ...x, [k]: 'Analista' }));
+    setCampos((c) => ({ ...c, [k]: MASCARAS.includes(k) ? mascara(k, v) : v }));
+  };
+  const motivo = (k: ChaveCampo) => motivoInvalido(k, campos[k], campos);
+  const preenchido = (k: ChaveCampo) => !!String(campos[k] ?? '').trim();
+  // Rodapé: "Corrija" (valor inválido) separado de "Falta" (obrigatório vazio).
+  const invalidos = CAMPOS.filter((f) => f.k !== 'vert2' && preenchido(f.k) && motivo(f.k));
+  const faltando = CAMPOS.filter((f) => f.k !== 'vert2' && f.r && !preenchido(f.k));
+  const irPara = (k: ChaveCampo) => document.querySelector<HTMLElement>(`[data-w="${k}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   const conferir = (k: ChaveCampo, on: boolean) => setConferidos((c) => (on ? [...new Set([...c, k])] : c.filter((x) => x !== k)));
   const p = progressoDados(campos, recebidos, conferidos);
   const isR = (k: ChaveCampo) => recebidos.includes(k);
@@ -227,6 +263,37 @@ export function ModalDados({ l }: { l: LinhaFila }): ReactElement {
           A empresa foi informada e confirmou o tratamento dos seus dados para a avaliação DISEC (LGPD).
         </label>
       );
+    if (f.k === 'just') {
+      // Justificativa concreta: motivo da lista + complemento quando o motivo pede (divergência, outro).
+      const j = lerJustificativa(v);
+      const m = MOTIVOS_JUSTIFICATIVA.find((x) => x.id === j.motivo);
+      const compor = (id: string, comp: string) => {
+        const mm = MOTIVOS_JUSTIFICATIVA.find((x) => x.id === id);
+        mudar('just', mm ? (comp.trim() ? `${mm.texto}: ${comp}` : `${mm.texto}.`) : comp);
+      };
+      return (
+        <div style={{ display: 'grid', gap: 6 }}>
+          <select aria-label="Motivo da justificativa" value={j.motivo} onChange={(ev) => compor(ev.target.value, j.complemento)}>
+            <option value="">Texto livre</option>
+            {MOTIVOS_JUSTIFICATIVA.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.texto}
+              </option>
+            ))}
+          </select>
+          {(!m || m.complemento || j.complemento) && (
+            <textarea
+              className={ruim ? 'bad' : ''}
+              rows={2}
+              aria-label={r.l}
+              placeholder={m ? (m.id === 'divergencia' ? 'O que estava diferente e qual valor ficou (ex.: razão social atualizada pela Receita).' : 'Explique em uma frase.') : 'O que foi conferido e onde (ex.: dados conferidos na Receita em 13/12).'}
+              value={j.complemento}
+              onChange={(ev) => compor(j.motivo, ev.target.value)}
+            />
+          )}
+        </div>
+      );
+    }
     if (f.t === 'area') return <textarea className={ruim ? 'bad' : ''} rows={3} placeholder={r.ph} value={v} onChange={(ev) => mudar(f.k, ev.target.value)} aria-label={r.l} />;
     const numerico = f.t === 'date' || f.t === 'cnpj' || f.t === 'cep';
     return (
@@ -253,7 +320,15 @@ export function ModalDados({ l }: { l: LinhaFila }): ReactElement {
       <div key={k} className={`fld2 ${rot.w ? 'w' : ''} ${r ? 'rc' : ''} ${feito(f) ? 'done' : ''}`} data-w={k}>
         <div className="lb">
           <label>{rot.l}</label>
-          <span className={`bd ${r ? 'cf' : f.r ? 'rq' : 'op'}`}>{r ? 'Conferir' : f.r ? 'Preencher' : 'Opcional'}</span>
+          {r ? (
+            // Conferência compacta, ao lado do rótulo (antes era um cartão grande embaixo de cada campo).
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }} title="Marque depois de conferir o valor com a origem">
+              <input type="checkbox" data-c={k} checked={conferidos.includes(k)} onChange={(ev) => conferir(k, ev.target.checked)} style={{ width: 15, height: 15, margin: 0, accentColor: '#15803d' }} />
+              <span className="bd cf" style={conferidos.includes(k) ? { background: '#15803d' } : undefined}>{conferidos.includes(k) ? 'Conferido' : 'Conferir'}</span>
+            </label>
+          ) : (
+            <span className={`bd ${f.r ? 'rq' : 'op'}`}>{f.r ? 'Preencher' : 'Opcional'}</span>
+          )}
         </div>
         {f.t === 'vert' ? (
           <Verticais
@@ -274,11 +349,11 @@ export function ModalDados({ l }: { l: LinhaFila }): ReactElement {
             {flash}
           </div>
         )}
-        {r && (
-          <label className="cfk">
-            <input type="checkbox" data-c={k} checked={conferidos.includes(k)} onChange={(ev) => conferir(k, ev.target.checked)} /> Conferido
-          </label>
-        )}
+        {f.t !== 'vert' && (motivo(k) && String(campos[k] ?? '').trim() ? (
+          <small role="alert" data-invalido={k} style={{ color: '#b42318', fontSize: 12 }}>{motivo(k)}</small>
+        ) : origem[k] ? (
+          <small data-origem={k} style={{ color: '#64748b', fontSize: 11.5 }}>Origem: {origem[k]}</small>
+        ) : null)}
       </div>
     );
   };
@@ -340,11 +415,21 @@ export function ModalDados({ l }: { l: LinhaFila }): ReactElement {
         )}
       </div>
       <div className="mf">
-        <span className="dsum">
+        <span className="dsum" data-pendencias-dados style={{ flex: '1 1 auto', minWidth: 0 }}>
           Conferidos {p.conferidos} de {p.aConferir}
-          {p.invalidos ? ` · ${p.invalidos} campo(s) inválido(s)` : ''}
+          {([['Corrija', invalidos, '#b42318'], ['Falta', faltando, '#b45309']] as const).map(([rot, lista, tom]) =>
+            lista.length > 0 ? (
+              <span key={rot}>
+                {` · ${rot}: `}
+                {lista.map((f, i) => (
+                  <button key={f.k} type="button" onClick={() => irPara(f.k)} title={motivo(f.k) ?? ''} style={{ border: 0, background: 'none', padding: 0, color: tom, textDecoration: 'underline', cursor: 'pointer', font: 'inherit' }}>
+                    {(i ? ', ' : '') + (ROTULOS[f.k]?.l ?? f.k)}
+                  </button>
+                ))}
+              </span>
+            ) : null,
+          )}
         </span>
-        <span style={{ flex: 1 }} />
         <button type="button" className="btn" onClick={fecharModal}>
           Cancelar
         </button>

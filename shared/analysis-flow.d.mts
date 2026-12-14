@@ -23,6 +23,11 @@ export const LGPD_CONFIRMADO: 'sim';
 export const CAMPOS: readonly DefCampo[];
 export const CHAVES_CAMPOS: readonly ChaveCampo[];
 export function campoValido(k: ChaveCampo, valor: string | undefined, todos?: Campos, hoje?: Date): boolean;
+export const MOTIVOS_JUSTIFICATIVA: ReadonlyArray<{ id: string; texto: string; complemento: boolean }>;
+export function textoComPalavras(t: string | undefined, minPalavras?: number): boolean;
+export function lerJustificativa(v: string | undefined): { motivo: string; complemento: string };
+export function justificativaValida(v: string | undefined): boolean;
+export function motivoInvalido(k: ChaveCampo, valor: string | undefined, todos?: Campos, hoje?: Date): string | null;
 export function progressoDados(campos: Campos, recebidos: readonly ChaveCampo[], conferidos: readonly ChaveCampo[], hoje?: Date): {
   feitos: number; total: number; pct: number; invalidos: number; conferidos: number; aConferir: number; concluivel: boolean;
 };
@@ -46,5 +51,5 @@ export function blocoOk(b: Bloco | undefined): boolean;
 export function blocosCompletos(blocos: Partial<Record<number, Bloco>>, n: number): boolean;
 export function liberacaoN2(reuniao: Reuniao | null | undefined): number | null;
 export function etapaInicial(estado: string | null | undefined, publicada?: boolean): 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
-export type AcaoFluxo = 'analistas' | 'dados' | 'n1' | 'agenda' | 'iniciar-n2' | 'n2' | 'n2a' | 'n2b' | 'revisao' | 'validacao' | 'confirmar' | 'nao-publicar';
+export type AcaoFluxo = 'analistas' | 'dados' | 'n1' | 'n1q' | 'agenda' | 'iniciar-n2' | 'n2' | 'n2a' | 'n2b' | 'revisao' | 'validacao' | 'confirmar' | 'nao-publicar';
 export const FLOW_ACTIONS: Readonly<Record<AcaoFluxo, string>>;

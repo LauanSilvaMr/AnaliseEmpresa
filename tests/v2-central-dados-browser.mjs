@@ -48,7 +48,7 @@ try {
   // CNPJ e protocolo de triagem preenchidos, para conferência.
   assert.equal(await janela.locator('input[placeholder="00.000.000/0001-00"]').inputValue(), '11.222.333/0001-81');
   const doc = janela.locator('[data-w="doc"]');
-  assert.equal(await doc.locator('input').first().inputValue(), protocolo);
+  assert.equal(await doc.locator('input:not([type=checkbox])').first().inputValue(), protocolo);
   assert.equal((await doc.locator('.bd').textContent()).trim(), 'Conferir');
   console.log('PASS DADOS_CNPJ_E_PROTOCOLO', protocolo);
 
@@ -61,13 +61,27 @@ try {
   console.log('mensagem:', texto);
   assert.ok(consultas > antes, 'a Receita foi consultada');
   assert.match(texto, /Receita reconsultada/);
-  assert.equal(await janela.locator('[data-w="razao"] input').first().inputValue(), 'Razão Reconfirmada na Receita Ltda');
-  assert.match(await janela.locator('[data-w="endereco"] input').first().inputValue(), /Santos Dumont/);
+  assert.equal(await janela.locator('[data-w="razao"] input:not([type=checkbox])').first().inputValue(), 'Razão Reconfirmada na Receita Ltda');
+  assert.match(await janela.locator('[data-w="endereco"] input:not([type=checkbox])').first().inputValue(), /Santos Dumont/);
   assert.equal(await janela.locator('input[placeholder="00.000.000/0001-00"]').inputValue(), '11.222.333/0001-81');
-  const peso = await janela.locator('[data-w="razao"] input').first().evaluate((n) => getComputedStyle(n).fontWeight);
+  const peso = await janela.locator('[data-w="razao"] input:not([type=checkbox])').first().evaluate((n) => getComputedStyle(n).fontWeight);
   assert.ok(Number(peso) >= 600, 'valores em destaque');
   await page.screenshot({ path: artifactPath('v2-central-dados-reconfirmar.png') });
   console.log('PASS DADOS_RECONFIRMAR_NA_RECEITA');
+  // Base mais concreta: origem de cada valor, conferência compacta, motivo de cada campo inválido e
+  // justificativa por motivo da lista. A data dos dados é o dia local (antes vinha do UTC e virava "futuro").
+  assert.equal(await janela.locator('[data-invalido="data_dados"]').count(), 0, 'data dos dados no dia local');
+  assert.match(await janela.locator('[data-origem="razao"]').textContent(), /Origem: Receita/);
+  assert.equal(await janela.locator('label.cfk').count(), 0, 'sem os cartões grandes de "Conferido"');
+  const just = janela.locator('[data-w="just"]');
+  await just.getByLabel('Motivo da justificativa').selectOption('');
+  await just.locator('textarea').fill('dfsfsdfsfsfsfss');
+  await janela.locator('[data-invalido="just"]').waitFor();
+  assert.match(await janela.locator('[data-pendencias-dados]').textContent(), /Corrija: Justificativa/);
+  await just.getByLabel('Motivo da justificativa').selectOption('receita');
+  await janela.locator('[data-invalido="just"]').waitFor({ state: 'detached' });
+  await page.screenshot({ path: artifactPath('v2-dados-base-concreta.png') });
+  console.log('PASS DADOS_ORIGEM_MOTIVOS_E_JUSTIFICATIVA');
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();
