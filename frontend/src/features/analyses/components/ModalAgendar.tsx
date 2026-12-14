@@ -1,5 +1,7 @@
 /** Janela Agendar/Reagendar a reunião (etapa Agenda). */
 import { TermosDaEtapa } from './TermosDaEtapa';
+import { FichaReuniao, ProvasAlinhamento } from './PosMetodoCompleto';
+import { useDisecLeitura } from './Painel';
 import { useState, type KeyboardEvent, type ReactElement } from 'react';
 import { HORARIOS_BASE, MESES, SEMANA_CURTA } from '../config';
 import { diaLongo, feriado, isoDia, pad, plural } from '../lib';
@@ -12,6 +14,7 @@ const mi = (y: number, m: number) => y * 12 + m;
 
 export function ModalAgendar({ l, todas, agora }: { l: LinhaFila; todas: LinhaFila[]; agora: Date }): ReactElement {
   const { ocupado } = useCentral();
+  const { metodo: metodoFicha } = useDisecLeitura(l.id);
   const hoje = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate());
   const reu = l.fluxo.data.reuniao;
   const miHoje = mi(hoje.getFullYear(), hoje.getMonth());
@@ -186,6 +189,8 @@ export function ModalAgendar({ l, todas, agora }: { l: LinhaFila; todas: LinhaFi
             </>
           )}
         </div>
+        <ProvasAlinhamento l={l} />
+        <FichaReuniao l={l} metodo={metodoFicha} />
         {l.fluxo.data.workflow === '2026.12.4' && <TermosDaEtapa analysisId={l.id} stage={3} />}
       </div>
       <div className="mf">

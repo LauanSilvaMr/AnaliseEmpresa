@@ -138,6 +138,8 @@ export interface N1Registro {
   trl?: number | null;
   /** Metodologia completa: retrato da pesquisa congelado ao concluir a N1 (notas, fontes, riscos, confiança, pontos). */
   pesquisa?: unknown;
+  /** Metodologia completa: entradas da pesquisa (indícios, riscos) congeladas na conclusão da N1. */
+  inputs?: { indicios?: { primaryVertical?: string } };
   preliminar: { maturidade: number | null; alinhamento: number | null; trilha: string | null };
   /** Lista "Confirmar na reunião" gerada ao concluir a N1 (3.4). */
   pontos?: PontoConfirmar[];
@@ -145,6 +147,10 @@ export interface N1Registro {
 }
 
 export interface DadosFluxo {
+  /** Metodologia completa: até três provas de alinhamento pedidas na Agenda. */
+  provas?: Array<{ tipo: 'piloto_ou_contrato_sus' | 'contato_fiocruz_ou_sesa' | 'estudo_de_impacto'; descricao: string; url: string }>;
+  /** Metodologia completa: opinião da startup sobre a reunião, registrada pelo analista. */
+  opiniao?: { claro: 'sim' | 'em parte' | 'nao'; mostrou: 'sim' | 'em parte' | 'nao'; comentario: string; em: string };
   /** Rascunho e respostas concluídas da pesquisa de mesa (N1). */
   perguntasN1?: Record<string, string[]>;
   dados?: DadosEtapa;
@@ -225,7 +231,7 @@ export interface Usuario {
   papel: 'sa' | 'analista' | 'leitor';
 }
 
-export type Ordem = 'atencao' | 'prazo' | 'tempo' | 'etapa' | 'nome';
+export type Ordem = 'atencao' | 'prazo' | 'tempo' | 'etapa' | 'nome' | 'vertical';
 export type Atalho = 'atencao' | 'semAnalista' | 'minhaFila';
 
 export interface Filtros {

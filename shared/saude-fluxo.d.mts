@@ -8,6 +8,8 @@ export interface SaudeFluxo {
   mudaramDepoisDaN2b: Proporcao;
   desistenciasN2: Contagem;
   atrasadasPorGrupo: Record<"DADOS" | "N1" | "N2" | "PUBLICACAO", Contagem>;
+  /** Metodologia completa 2026.12.4 (só aparece quando há fluxos dessa versão). */
+  completa?: { diferencaAlinhamento: Estatistica; prontidaoAltaComRegistro: Proporcao; opiniaoStartup: { claro: Proporcao; mostrou: Proporcao } };
   dica: { tipo: "acima" | "abaixo"; texto: string } | null;
 }
 export declare const SAUDE_VERSAO: string;

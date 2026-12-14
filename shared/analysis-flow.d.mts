@@ -51,5 +51,5 @@ export function blocoOk(b: Bloco | undefined): boolean;
 export function blocosCompletos(blocos: Partial<Record<number, Bloco>>, n: number): boolean;
 export function liberacaoN2(reuniao: Reuniao | null | undefined): number | null;
 export function etapaInicial(estado: string | null | undefined, publicada?: boolean): 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
-export type AcaoFluxo = 'analistas' | 'dados' | 'n1' | 'n1q' | 'agenda' | 'iniciar-n2' | 'n2' | 'n2a' | 'n2b' | 'revisao' | 'validacao' | 'confirmar' | 'nao-publicar';
+export type AcaoFluxo = 'analistas' | 'dados' | 'n1' | 'n1q' | 'opiniao' | 'provas' | 'agenda' | 'iniciar-n2' | 'n2' | 'n2a' | 'n2b' | 'revisao' | 'validacao' | 'confirmar' | 'nao-publicar';
 export const FLOW_ACTIONS: Readonly<Record<AcaoFluxo, string>>;

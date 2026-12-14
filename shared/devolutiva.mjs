@@ -20,6 +20,8 @@ export const MODELOS = Object.freeze({
   forte: "{c}: nota {n} de 5. O que vimos: {a}.",
   medio: "{c}: nota {n} de 5. Hoje: {a}. Para subir: {p}.",
   fraco: "{c}: nota {n} de 5. Hoje: {a}. Próximo passo: {p}.",
+  contestarCompleta:
+    "Se tiver evidência nova, envie em até {d} dias após esta devolutiva, indicando o critério e anexando a prova. A reavaliação é feita por outro analista. O resultado vale por {m} meses, com marcos de acompanhamento em 6 e 12 meses.",
   contestar:
     "Se discordar de alguma nota, responda a esta devolutiva indicando o critério e anexando a evidência. A equipe registra a evidência como contestada e revê a nota antes de uma nova publicação.",
 });
@@ -55,7 +57,7 @@ export function montarDevolutiva({ empresa, metodo, versaoMetodo, payload, resul
     { id: "fortes", titulo: "Pontos fortes", itens: fortes.length ? fortes : ["Nenhum critério com nota 4 ou 5 nesta avaliação."] },
     { id: "falta", titulo: "O que falta para a próxima trilha", itens: falta },
     { id: "plano", titulo: "Plano de 30, 60 e 90 dias", itens: plano306090 },
-    { id: "contestar", titulo: "Como contestar a avaliação", itens: [MODELOS.contestar] },
+    { id: "contestar", titulo: "Como contestar a avaliação", itens: [metodo.workflowPolicy?.contestDays ? preencher(MODELOS.contestarCompleta, { d: metodo.workflowPolicy.contestDays, m: metodo.validityMonths ?? 12 }) : MODELOS.contestar] },
   ];
   const titulo = `Devolutiva DISEC — ${String(empresa || "").trim()}`;
   const texto = [titulo, ...secoes.flatMap((s) => ["", s.titulo, ...s.itens.map((i) => `- ${i}`)])].join("\n");

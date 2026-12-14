@@ -4,6 +4,7 @@
  * por outro analista: quem revisou fica travado e o parecer do validador é obrigatório.
  */
 import { TermosDaEtapa } from './TermosDaEtapa';
+import { FaltaParaConverter } from './PosMetodoCompleto';
 import { useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { BLOCOS_REVISAO, BLOCOS_VALIDACAO, COLETA, blocoOk, blocosCompletos, descontoColeta, duracaoMin, formatarDuracao, mediaParticipantes, notaParticipante, pontosItemColeta, totalColeta, type ChaveCampo } from '../../../../../shared/analysis-flow.mjs';
 import { BLOCOS_REVISAO_NOMES, BLOCOS_VALIDACAO_NOMES, CORES_ESCALA, CORTE, DIMENSOES, ROTULOS, ROTULOS_ESCALA, VERTICAIS } from '../config';
@@ -721,6 +722,7 @@ function ParecerCurto({ l }: { l: LinhaFila }): ReactElement | null {
   const PIL: Record<string, string> = { maturity: 'Maturidade', alignment: 'Alinhamento', readiness: 'Prontidão' };
   return (
     <Grp titulo="Parecer curto" sub="uma página · montado a partir da avaliação">
+      <FaltaParaConverter l={l} metodo={metodo} payload={payload} trilha={p.trilha ?? null} notas={p.notas as Record<string, number | null> | undefined} />
       <div data-parecer style={{ display: 'grid', gap: 6, fontSize: 14 }}>
         <div>
           <b>Finalidade:</b> {p.finalidade} · <b>Trilha:</b> {p.trilha ?? 'em avaliação'}

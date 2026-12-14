@@ -17,8 +17,10 @@ export function stageSnapshot(stage,{data={},evaluation=null}={}) {
  if(!Number.isInteger(stage)||stage<1||stage>8) fail('Etapa inválida.');
  const clean=stable(data);
  // Derived completion bookkeeping is not the content acknowledged by the actor.
+ // A opinião da startup sobre a reunião é registrada depois e não altera o conteúdo assinado.
+ delete clean.opiniao;
  if(stage===2) delete clean.n1;
- if(stage===4 && clean.n2) for(const k of ['nota','notaGeral','rota','avaliacao']) delete clean.n2[k];
+ if(stage===4 && clean.n2) for(const k of ['nota','notaGeral','rota','avaliacao','pilares','prontidaoAlta']) delete clean.n2[k];
  if(stage===5 && clean.revisao) for(const k of ['analistas','concluidaEm','segundoOlhar']) delete clean.revisao[k];
  if(stage===6 && clean.validacao) for(const k of ['analistas','concluidaEm']) delete clean.validacao[k];
  if(stage===7) {delete clean.confirmacao;delete clean.recusas;}

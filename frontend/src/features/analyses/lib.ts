@@ -258,6 +258,7 @@ export function filtrar(
     );
     return ordenados.map((x) => porId.get(x.id)!).filter(Boolean);
   }
+  const pesoVertical = (l: LinhaFila) => { const v = l.fluxo.data.n1?.inputs?.indicios?.primaryVertical; return v === 'V2' || v === 'V6' ? 0 : v ? 1 : 2; };
   const horas = (l: LinhaFila) => l.horas ?? -1;
   const nome = (a: LinhaFila, b: LinhaFila) => a.e.n.localeCompare(b.e.n, 'pt-BR');
   const ordens: Record<Exclude<Filtros['ordem'], 'prazo'>, (a: LinhaFila, b: LinhaFila) => number> = {
@@ -265,6 +266,8 @@ export function filtrar(
     tempo: (a, b) => horas(b) - horas(a) || nome(a, b),
     etapa: (a, b) => a.etapa - b.etapa || nome(a, b),
     nome,
+    // Indício de vertical da N1 completa: V2 e V6 primeiro (a fila só se ordena; não entra na nota).
+    vertical: (a, b) => pesoVertical(a) - pesoVertical(b) || Number(b.atencao) - Number(a.atencao) || horas(b) - horas(a) || nome(a, b),
   };
   return r.sort(ordens[f.ordem]);
 }

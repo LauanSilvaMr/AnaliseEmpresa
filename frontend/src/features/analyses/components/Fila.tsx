@@ -339,6 +339,7 @@ export function Fila({
           <option value="prazo">Prazo (vencimento e trilha)</option>
           <option value="tempo">Maior tempo na etapa</option>
           <option value="etapa">Etapa do fluxo</option>
+          <option value="vertical">Indício de vertical (V2 e V6 primeiro)</option>
           <option value="nome">Nome (A–Z)</option>
         </select>
       </div>

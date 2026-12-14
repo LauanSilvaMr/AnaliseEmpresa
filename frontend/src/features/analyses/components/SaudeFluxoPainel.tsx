@@ -72,6 +72,26 @@ export function SaudeFluxoPainel(): ReactElement | null {
               <td style={celula}>{cont(d.atrasadasPorGrupo[g])}</td>
             </tr>
           ))}
+          {d.completa && (
+            <>
+              <tr>
+                <th style={{ ...celula, textAlign: 'left' }}>Diferença média entre Alinhamento preliminar e oficial</th>
+                <td style={celula} data-dif-alinhamento>{d.completa.diferencaAlinhamento.media == null ? String(d.completa.diferencaAlinhamento.n) : `${String(d.completa.diferencaAlinhamento.media).replace('.', ',')} pontos (${d.completa.diferencaAlinhamento.n})`}</td>
+              </tr>
+              <tr>
+                <th style={{ ...celula, textAlign: 'left' }}>Prontidão 4 e 5 com data aceita ou decisor registrado (meta 100%)</th>
+                <td style={celula} data-prontidao-registro>{prop(d.completa.prontidaoAltaComRegistro)}</td>
+              </tr>
+              <tr>
+                <th style={{ ...celula, textAlign: 'left', fontWeight: 400 }}>Startups que acharam a reunião clara</th>
+                <td style={celula}>{prop(d.completa.opiniaoStartup.claro)}</td>
+              </tr>
+              <tr>
+                <th style={{ ...celula, textAlign: 'left', fontWeight: 400 }}>Startups que puderam mostrar o que importa</th>
+                <td style={celula}>{prop(d.completa.opiniaoStartup.mostrou)}</td>
+              </tr>
+            </>
+          )}
         </tbody>
       </table>
     </section>

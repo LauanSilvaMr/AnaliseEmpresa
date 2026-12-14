@@ -382,6 +382,36 @@ export function applyFlowAction(current, ctx, body) {
       f.data.reuniao = { data: body.data, hora: body.hora };
       break;
     }
+    case "provas": {
+      shape(body, ["action", "revision", "itens"]);
+      exigeEtapa(2, 3);
+      exigeAnalista();
+      insist(f.data.workflow === WORKFLOW_VERSION, 409, "METHOD_NOT_COMPLETE", "As provas de alinhamento existem só na metodologia completa.");
+      insist(Array.isArray(body.itens) && body.itens.length <= 3, 422, "INVALID_PROOFS", "Registre até três provas de alinhamento.");
+      const TIPOS = ["piloto_ou_contrato_sus", "contato_fiocruz_ou_sesa", "estudo_de_impacto"];
+      f.data.provas = body.itens.map((x) => {
+        shape(x, ["tipo", "descricao", "url"]);
+        insist(TIPOS.includes(x.tipo), 422, "INVALID_PROOFS", "Tipo de prova inválido.");
+        insist(typeof x.descricao === "string" && x.descricao.trim().length >= 10 && x.descricao.length <= 500, 422, "INVALID_PROOFS", "Descreva a prova em 10 a 500 caracteres, sem dados pessoais.");
+        let url = "";
+        if (x.url) {
+          try { const u = new URL(x.url); insist(["https:", "http:"].includes(u.protocol), 422, "INVALID_PROOFS", "O link deve ser HTTP(S)."); url = u.toString(); } catch { insist(false, 422, "INVALID_PROOFS", "Link da prova inválido."); }
+        }
+        return { tipo: x.tipo, descricao: x.descricao.trim(), url };
+      });
+      break;
+    }
+    case "opiniao": {
+      shape(body, ["action", "revision", "claro", "mostrou", "comentario"]);
+      exigeEtapa(5, 6, 7, 8);
+      insist(f.data.workflow === WORKFLOW_VERSION, 409, "METHOD_NOT_COMPLETE", "A opinião sobre a reunião existe só na metodologia completa.");
+      const NIVEIS = ["sim", "em parte", "nao"];
+      insist(NIVEIS.includes(body.claro) && NIVEIS.includes(body.mostrou), 422, "INVALID_OPINION", "Responda as duas perguntas: sim, em parte ou não.");
+      const comentario = typeof body.comentario === "string" ? body.comentario.trim() : "";
+      insist(comentario.length <= 500, 422, "INVALID_OPINION", "O comentário aceita até 500 caracteres, sem dados pessoais.");
+      f.data.opiniao = { claro: body.claro, mostrou: body.mostrou, comentario, em: agora.toISOString() };
+      break;
+    }
     case "iniciar-n2": {
       shape(body, ["action", "revision"]);
       exigeEtapa(3);
@@ -427,6 +457,15 @@ export function applyFlowAction(current, ctx, body) {
         if (f.data.n1?.questionario) f.data.n2.notaGeral = notaGeral(f.data.n1.nota, f.data.n2.nota);
         f.data.n2.rota = ctx.evaluation.result?.status ?? null;
         f.data.n2.avaliacao = ctx.evaluation.id;
+        if (isMetodoCompleto(ctx.evaluation.method)) {
+          // Números de acompanhamento da metodologia completa (indicadores): pilares oficiais e prova de Prontidão 4 e 5.
+          const nt = ctx.evaluation.result?.notes ?? {};
+          f.data.n2.pilares = { maturidade: nt.maturity ?? null, alinhamento: nt.alignment ?? null, prontidao: nt.readiness ?? null };
+          const pl = ctx.evaluation.payload ?? {};
+          const nota = (code) => pl.scores?.find((x) => x.id === ctx.evaluation.method.criteria.find((c) => c.code === code)?.id)?.value;
+          const altas = [["C2", Boolean(pl.reuniao?.schedule?.acceptanceId)], ["C3", pl.reuniao?.decisionMaker?.present === true]].filter(([code]) => typeof nota(code) === "number" && nota(code) > 3);
+          f.data.n2.prontidaoAlta = { total: altas.length, comRegistro: altas.filter(([, ok]) => ok).length };
+        }
         avancar(5);
       }
       break;

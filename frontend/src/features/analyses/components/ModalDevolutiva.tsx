@@ -9,6 +9,8 @@ import { aprovarDevolutiva, lerDevolutiva, salvarDevolutiva, type DevolutivaPrev
 import { avisar, fecharModal, useCentral } from '../store';
 import type { LinhaFila } from '../types';
 import { AnRow, Modal } from './Comum';
+import { useDisecLeitura } from './Painel';
+import { MarcosEContestacao, OpiniaoStartup } from './PosMetodoCompleto';
 
 const ESTADO: Record<DevolutivaRascunho['state'], { rotulo: string; cor: string }> = {
   RASCUNHO: { rotulo: 'Rascunho · não enviado', cor: '#926321' },
@@ -27,6 +29,7 @@ export function ModalDevolutiva({ l }: { l: LinhaFila }): ReactElement {
   const [carregado, setCarregado] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const id = l.e.analysisId ?? l.id;
+  const { metodo } = useDisecLeitura(l.id);
 
   useEffect(() => {
     let vivo = true;
@@ -142,6 +145,10 @@ export function ModalDevolutiva({ l }: { l: LinhaFila }): ReactElement {
             </p>
           </>
         )}
+        <div style={{ display: 'grid', gap: 12, marginTop: 14 }}>
+          <MarcosEContestacao l={l} metodo={metodo} />
+          <OpiniaoStartup l={l} />
+        </div>
       </div>
       <div className="mf">
         <span className="dsum" style={{ flex: 1 }}>

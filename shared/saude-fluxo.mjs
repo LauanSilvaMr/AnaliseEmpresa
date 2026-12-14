@@ -97,8 +97,24 @@ export function saudeDoFluxo(linhas, { hoje = new Date(), prazos = PRAZOS_PADRAO
     else if (n2b.pct < min && typeof mudaram.pct === "number" && mudaram.pct < POUCAS_MUDANCAS_PCT)
       dica = { tipo: "abaixo", texto: `N2b em ${n2b.pct}% (abaixo de ${min}%) e notas quase nunca mudam depois dela: os gatilhos podem estar sensíveis demais.` };
   }
+  // Metodologia completa (2026.12.4): indicadores novos. Só contagens e médias; grupos pequenos viram "menos de 5".
+  const completas = linhas.filter((l) => l.data?.workflow === "2026.12.4");
+  const difs = completas.map((l) => {
+    const a = l.data?.n1?.preliminar?.alinhamento, b = l.data?.n2?.pilares?.alinhamento;
+    return typeof a === "number" && typeof b === "number" ? Math.abs(a - b) : null;
+  }).filter((x) => x !== null);
+  const alta = completas.map((l) => l.data?.n2?.prontidaoAlta).filter((x) => x && x.total > 0);
+  const totalAltas = alta.reduce((n, x) => n + x.total, 0);
+  const opinioes = completas.map((l) => l.data?.opiniao).filter(Boolean);
+  const positivas = (campo) => opinioes.filter((o) => o[campo] === "sim").length;
+  const completa = completas.length ? {
+    diferencaAlinhamento: estat(difs.map((x) => Math.round(x * 10) / 10)),
+    prontidaoAltaComRegistro: proporcao(alta.reduce((n, x) => n + x.comRegistro, 0), totalAltas),
+    opiniaoStartup: { claro: proporcao(positivas("claro"), opinioes.length), mostrou: proporcao(positivas("mostrou"), opinioes.length) },
+  } : null;
   return {
     versao: SAUDE_VERSAO,
+    ...(completa ? { completa } : {}),
     tempos: { entradaAtePublicacao: estat(totais), porGrupo: Object.fromEntries(Object.entries(porGrupo).map(([g, v]) => [g, estat(v)])) },
     n2b: { ...n2b, faixa: [min, max], porGatilho },
     mudaramDepoisDaN2b: mudaram,

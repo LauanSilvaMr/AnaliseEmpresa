@@ -289,6 +289,25 @@ export async function salvarN1(l: LinhaFila, payload: PayloadDisec, concluir: bo
   return true;
 }
 
+/** Metodologia completa: registra as provas de alinhamento enviadas pela startup (até três). */
+export async function registrarProvas(l: LinhaFila, itens: Array<{ tipo: string; descricao: string; url: string }>): Promise<boolean> {
+  if (exigirAnalista(l)) return false;
+  const r = await executar(() => servidor.enviarAcao(l.fluxo, 'provas', { itens }));
+  if (!r) return false;
+  aplicar(r);
+  avisar(`${nomeDe(l)}: provas de alinhamento registradas`);
+  return true;
+}
+
+/** Metodologia completa: registra a opinião da startup sobre a reunião (duas perguntas rápidas). */
+export async function registrarOpiniao(l: LinhaFila, opiniao: { claro: string; mostrou: string; comentario: string }): Promise<boolean> {
+  const r = await executar(() => servidor.enviarAcao(l.fluxo, 'opiniao', opiniao));
+  if (!r) return false;
+  aplicar(r);
+  avisar(`${nomeDe(l)}: opinião sobre a reunião registrada`);
+  return true;
+}
+
 /** N1 completa: conclui sobre o rascunho já salvo e assinado (não regrava a avaliação). */
 export async function concluirN1Completa(l: LinhaFila): Promise<boolean> {
   if (exigirAnalista(l)) return false;

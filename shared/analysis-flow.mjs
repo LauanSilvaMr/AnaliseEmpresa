@@ -270,6 +270,10 @@ export const FLOW_ACTIONS = {
   // N1 · questionário de pesquisa de mesa (TRL + nossa metodologia + prontidão), sem reunião.
   n1q: "evaluation.triage",
   agenda: "evaluation.triage",
+  // Metodologia completa: opinião da startup sobre a reunião (duas perguntas rápidas, registrada pelo analista).
+  opiniao: "evaluation.triage",
+  // Metodologia completa: até três provas de alinhamento enviadas pela startup, registradas na Agenda.
+  provas: "evaluation.triage",
   "iniciar-n2": "evaluation.disec.edit",
   n2: "evaluation.disec.edit",
   // 5.4 · N2b condicional: cálculo dos gatilhos ao fim da N2a e dispensa/pedido/registro da N2b.
