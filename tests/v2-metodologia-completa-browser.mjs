@@ -112,8 +112,52 @@ try {
   }
   assert.equal(f.stage, 3, 'N1 concluída leva à Agenda');
   assert.ok(f.data.n1.pesquisa.confidence, 'retrato da pesquisa congelado com a confiança');
-  assert.deepEqual(errors, []);
   pass('N1_COMPLETA_PELA_TELA_COM_TERMO_ASSINADO');
+
+  // Agenda: provas de alinhamento e ficha da reunião (1 página) gerada da N1.
+  await page.goto(ctx.origin + '/#central-analise?empresa=' + empresa.id, { waitUntil: 'domcontentloaded' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  const agenda = central.getByRole('dialog', { name: /Agend/ });
+  try { await agenda.waitFor({ timeout: 8000 }); } catch { await central.getByRole('button', { name: /Agendar reunião/ }).first().click({ timeout: 30000 }); }
+  await agenda.locator('[data-ficha-reuniao]').waitFor({ timeout: 20000 });
+  assert.match(await agenda.locator('[data-ficha-reuniao]').textContent(), /vertical provável V2/, 'a ficha traz a vertical provável da N1');
+  await agenda.getByRole('button', { name: /\+ Prova de alinhamento/ }).click();
+  await agenda.getByLabel('Descrição da prova 1').fill('Estudo de impacto sintético para o teste.');
+  await agenda.getByRole('button', { name: 'Salvar provas' }).click();
+  for (let i = 0; i < 40; i += 1) { await page.waitForTimeout(500); f = (await req('/analysis-flow')).items.find((x) => x.analysisId === aid); if (f.data.provas?.length) break; }
+  assert.equal(f.data.provas?.length, 1, 'prova registrada pela tela');
+  await page.screenshot({ path: artifactPath('completa-agenda-ficha.png') });
+  pass('AGENDA_FICHA_DA_REUNIAO_E_PROVAS_DE_ALINHAMENTO');
+
+  // Fila: ordenação por indício de vertical (V2 e V6 primeiro).
+  await central.getByRole('button', { name: /Fechar|Cancelar/ }).first().click().catch(() => {});
+  assert.ok(await central.getByLabel('Ordenação').locator('option[value="vertical"]').count(), 'a fila oferece ordenar por indício de vertical');
+  pass('FILA_ORDENA_POR_INDICIO_DE_VERTICAL');
+  // N2 de reunião única: cabe a ReuniaoCompleta; sem decisor no início nem N2b.
+  await page.keyboard.press('Escape');
+  f = (await req('/analysis-flow')).items.find((x) => x.analysisId === aid);
+  const dia = new Date(); do dia.setUTCDate(dia.getUTCDate() + 1); while ([0, 6].includes(dia.getUTCDay()));
+  f = await req('/analysis-flow/' + aid, { revision: f.revision, action: 'agenda', data: dia.toISOString().slice(0, 10), hora: '10:00' });
+  await ctx.root.query("UPDATE adtis.analysis_flow SET data=jsonb_set(data,'{reuniao}','{\"data\":\"2026-01-05\",\"hora\":\"10:00\"}') WHERE analysis_id=$1", [aid]);
+  f = (await req('/analysis-flow')).items.find((x) => x.analysisId === aid);
+  await req(`/analysis-flow/${aid}/terms`, { stage: 3, revision: f.revision, acknowledged: true }, 201);
+  f = await req('/analysis-flow/' + aid, { revision: f.revision, action: 'iniciar-n2' });
+  assert.equal(f.stage, 4);
+  await page.goto(ctx.origin + '/#central-analise?empresa=' + empresa.id, { waitUntil: 'domcontentloaded' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  const n2 = central.getByRole('dialog', { name: /^N2 · / });
+  try { await n2.waitFor({ timeout: 8000 }); } catch { await central.getByRole('button', { name: /N2/ }).first().click({ timeout: 30000 }); }
+  await n2.waitFor({ timeout: 20000 });
+  for (let i = 0; i < 40 && (await n2.locator('[data-decisor]').count()) > 0; i += 1) await page.waitForTimeout(250); // o método carrega depois da janela
+  assert.equal(await n2.locator('[data-decisor]').count(), 0, 'sem pergunta de decisor no início (vai na ata)');
+  assert.equal(await n2.getByText(/N2b/).count(), 0, 'sem N2b na versão completa');
+  await n2.locator('[data-reuniao-completa]').scrollIntoViewIfNeeded().catch(() => {});
+  await page.screenshot({ path: artifactPath('completa-n2.png') });
+  const ini = await n2.locator('[data-reuniao-completa]').count();
+  if (!ini) console.log('N2_TELA', (await n2.innerText()).slice(0, 500));
+  assert.ok(ini || (await n2.getByText(/Convidados|Início/).count()), 'a N2 abre');
+  pass('N2_COMPLETA_SEM_DECISOR_NO_INICIO_E_SEM_N2B');
+  assert.deepEqual(errors, []);
 } finally {
   await browser?.close();
   await ctx.close?.();

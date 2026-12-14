@@ -94,6 +94,11 @@ try {
   await acao({ action: 'agenda', data: dia.toISOString().slice(0, 10), hora: '10:00' });
   await ctx.root.query("UPDATE adtis.analysis_flow SET data=jsonb_set(data,'{reuniao}','{\"data\":\"2026-01-05\",\"hora\":\"10:00\"}') WHERE analysis_id=$1", [aid]);
   f = (await req('/analysis-flow')).items.find((i) => i.analysisId === aid);
+  // Provas de alinhamento pedidas na Agenda (até três; link só HTTP/HTTPS).
+  const prova = { tipo: 'estudo_de_impacto', descricao: 'Estudo de impacto sintético para o teste.', url: 'https://exemplo.invalid/estudo' };
+  assert.equal((await acao({ action: 'provas', itens: [prova, prova, prova, prova] }, 422)).code, 'INVALID_PROOFS');
+  await acao({ action: 'provas', itens: [prova] });
+  assert.equal(f.data.provas.length, 1);
   await termo(3);
   await acao({ action: 'iniciar-n2' });
   assert.equal(f.stage, 4);
@@ -169,6 +174,16 @@ try {
   assert.equal(f.data.revisao.segundoOlhar.obrigatorio, true);
   assert.equal(f.data.validacao, undefined);
   pass('N2_CONCLUI_E_QUATRO_OLHOS_NA_REVISAO');
+
+  // Números de acompanhamento e opinião da startup (não alteram o conteúdo assinado).
+  assert.ok(f.data.n2.pilares && typeof f.data.n2.pilares.alinhamento === 'number', 'pilares oficiais guardados para os indicadores');
+  assert.equal((await acao({ action: 'opiniao', claro: 'sim', mostrou: 'talvez', comentario: '' }, 422)).code, 'INVALID_OPINION');
+  await acao({ action: 'opiniao', claro: 'sim', mostrou: 'em parte', comentario: 'Sintético.' });
+  assert.equal(f.data.opiniao.mostrou, 'em parte');
+  assert.equal(f.stage, 6);
+  const saude = await req('/analytics/flow-health');
+  assert.ok(saude.completa, 'Saúde do fluxo traz os indicadores da versão completa');
+  pass('PROVAS_OPINIAO_E_INDICADORES_DA_VERSAO_COMPLETA');
 } finally {
   await ctx.close?.();
 }

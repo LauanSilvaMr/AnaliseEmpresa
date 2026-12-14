@@ -359,3 +359,10 @@ os arquivos cujo hash foi atualizado no manifesto (conteúdo do commit do item).
 - `store.ts`, `types.ts`: `concluirN1Completa`, `concluirN2` sem N2a com reunião única; `DadosFluxo.workflow`, `N1Registro.pesquisa`.
 - `shared/disec-method.mjs`: validação das fases para o método completo.
 - `methodology/main.tsx` e `dashboard-app.js`: bloco de governança (catálogos) ao lado da proposta de método.
+
+### Metodologia completa · itens finais do documento (autorizado em 14/12/2026: "faça tudo que falta")
+
+- `Fila.tsx`, `lib.ts`, `types.ts`: ordenação "Indício de vertical (V2 e V6 primeiro)"; só ordena, não entra em nota.
+- `ModalAgendar.tsx`: provas de alinhamento (até três) e ficha da reunião de 1 página (`PosMetodoCompleto.tsx`, fora do manifesto).
+- `ModalRevisao.tsx`: bloco "O que falta para Converter" e trilha prevista × oficial no parecer curto.
+- `store.ts`: `registrarProvas`, `registrarOpiniao`.
