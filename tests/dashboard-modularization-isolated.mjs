@@ -14,7 +14,7 @@ let browser;
 try{
  const admin=await ctx.session('lsnADMIN');
  const snapshot=(await ctx.request('/session',{cookie:admin.cookie,expected:200})).json;
- assert.equal(DASHBOARDS.filter(d=>d.protected?canOpenPage(snapshot,d.page):canAccessDashboard(snapshot,d.id)).length,9);
+ assert.equal(DASHBOARDS.filter(d=>d.protected?canOpenPage(snapshot,d.page):canAccessDashboard(snapshot,d.id)).length,10);
  browser=await chromium.launch({headless:true});
  const context=await browser.newContext({viewport:{width:1440,height:1000},reducedMotion:'reduce'});
  await context.addCookies([{name:'adtis_session',value:admin.cookie.split('=')[1],url:ctx.origin,httpOnly:true,sameSite:'Strict'}]);
@@ -92,5 +92,5 @@ try{
  await anonymous.goto(ctx.origin+'/web-analytics/index.html?module=audit');await anonymous.getByText('Autenticação necessária.',{exact:true}).waitFor();await anonymous.close();
  assert.deepEqual(errors,[],'real browser page errors');
  await writeFile(artifactPath('modularization-results.json'),JSON.stringify({target:ctx.target.inspect(),results,errors,requests:ctx.evidence},null,2));
- console.log('PASS MODULARIZATION: 9 dashboards atuais, caminhos canônicos, refresh/history, legacy deep links, retired endpoints, 3 restricted role matrices, backend denial and public child retained');
+ console.log('PASS MODULARIZATION: 10 dashboards atuais, caminhos canônicos, refresh/history, legacy deep links, retired endpoints, 3 restricted role matrices, backend denial and public child retained');
 }finally{await browser?.close();await ctx.close();}

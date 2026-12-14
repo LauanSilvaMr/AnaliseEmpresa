@@ -90,7 +90,13 @@ function mostrar(id,updateUrl=false){
   const src=moduleFrameUrl(id,options);
   let frame=document.getElementById('adtis-module-frame');
   if(!frame||frame.getAttribute('src')!==src){
-   clearModule();frame=document.createElement('iframe');frame.id='adtis-module-frame';frame.title=d.title;frame.src=src;frame.setAttribute('aria-label',d.title);panel?.append(frame);
+   clearModule();
+   frame=document.createElement('iframe');
+   frame.id='adtis-module-frame';
+   frame.title=d.title;
+   frame.src=src;
+   frame.setAttribute('aria-label',d.title);
+   panel?.append(frame);
   }
   const notice=document.getElementById('adtis-route-status');if(notice)notice.hidden=true;
  }
@@ -116,15 +122,40 @@ function mostrar(id,updateUrl=false){
  if(currentView!==id){telemetry('page_view',id,{feature:id});currentView=id;}
  window.scrollTo(0,0);window.dispatchEvent(new CustomEvent('adtis:panel-changed',{detail:{view:id}}));
 }
+const prefetchedModules=new Set();
+function prefetchDashboard(viewId){
+ if(!viewId||prefetchedModules.has(viewId))return;
+ const d=getDashboard(viewId);
+ if(!d||d.protected)return;
+ if(authorizedViews&&!authorizedViews.includes(viewId))return;
+ const frame=document.getElementById('adtis-module-frame');
+ if(frame&&frame.dataset.ready==='1'&&frame.contentWindow){
+  prefetchedModules.add(viewId);
+  frame.contentWindow.postMessage({type:'adtis:prefetch-dashboard',module:viewId},location.origin);
+ }
+}
 window.adtisMostrarPainel=mostrar;
-window.adtisRevalidateNavigation=views=>{authorizedViews=views||null;window.ADTIS_ALLOWED_VIEWS=authorizedViews;mostrar(route()?.id||null,false);};
+window.adtisRevalidateNavigation=views=>{prefetchedModules.clear();authorizedViews=views||null;window.ADTIS_ALLOWED_VIEWS=authorizedViews;mostrar(route()?.id||null,false);};
 function start(){
  if(window.ADTIS_ALLOWED_VIEWS)authorizedViews=window.ADTIS_ALLOWED_VIEWS;
  mostrar(route()?.id||null,false);
 }
+document.addEventListener('pointerenter',event=>{
+ const link=event.target?.closest?.('#adtis-menu [data-adtis-view]');
+ if(link)prefetchDashboard(link.dataset.adtisView);
+},true);
+document.addEventListener('focusin',event=>{
+ const link=event.target?.closest?.('#adtis-menu [data-adtis-view]');
+ if(link)prefetchDashboard(link.dataset.adtisView);
+});
 document.addEventListener('click',event=>{
  const link=event.target.closest?.('#adtis-menu [data-adtis-view]');if(!link||event.ctrlKey||event.metaKey)return;
  event.preventDefault();mostrar(link.dataset.adtisView,true);
+});
+window.addEventListener('message',event=>{
+ if(event.origin!==location.origin||event.data?.type!=='adtis:module-host-ready')return;
+ const frame=document.getElementById('adtis-module-frame');
+ if(frame&&event.source===frame.contentWindow)frame.dataset.ready='1';
 });
 window.addEventListener('hashchange',()=>mostrar(route()?.id||null,false));
 window.addEventListener('popstate',()=>mostrar(route()?.id||null,false));
@@ -133,11 +164,17 @@ if(window.adtisShellReady)window.adtisShellReady.then(start);else window.addEven
 function palette(){
  let dialog=document.getElementById('adtis-command-palette');if(dialog){dialog.remove();}
  dialog=document.createElement('dialog');dialog.id='adtis-command-palette';dialog.setAttribute('aria-label','Ir para um módulo');
- const heading=document.createElement('h2');heading.textContent='Ir para um módulo';const search=document.createElement('input');search.type='search';search.placeholder='Buscar módulo';search.setAttribute('aria-label','Buscar módulo');
+ const heading=document.createElement('h2');heading.textContent='Ir para um módulo';const search=document.createElement('input');search.type='search';search.placeholder='Buscar módulo, empresa ou protocolo (ADTIS-…)';search.setAttribute('aria-label','Buscar módulo, empresa ou protocolo');
  const list=document.createElement('div');list.className='adtis-command-list';const close=document.createElement('button');close.textContent='Fechar';close.onclick=()=>dialog.close();dialog.append(heading,search,list,close);document.body.append(dialog);
  let controller,timer;
  const draw=(results=null)=>{list.replaceChildren();const add=(label,run)=>{const button=document.createElement('button');button.textContent=label;button.onclick=()=>{dialog.close();run();};list.append(button);};
   for(const d of DASHBOARDS.filter(d=>(!authorizedViews||authorizedViews.includes(d.id))&&d.title.toLocaleLowerCase('pt-BR').includes(search.value.toLocaleLowerCase('pt-BR'))))add(d.title,()=>mostrar(d.id,true));
+  const podeEmpresas=!authorizedViews||authorizedViews.includes('empresas');
+  const irEmpresa=id=>{const url='/#dash-geral?empresa='+encodeURIComponent(id);if(location.hash!==url.slice(1))history.pushState(null,'',url);mostrar('empresas',false);};
+  for(const item of results?.items||[]){
+   if(item.kind==='protocol'&&podeEmpresas&&item.startup_id)add(`${item.title} — ${item.company_name}`,()=>irEmpresa(item.startup_id));
+   else if(item.kind==='company'&&podeEmpresas&&item.startup_id)add(`Empresa · ${item.title}`,()=>irEmpresa(item.startup_id));
+  }
   for(const item of results?.startups||[])if(authorizedViews?.includes('analises'))add(item.name,()=>mostrar('analises',true));
   for(const item of results?.diagnostics||[])if(authorizedViews?.includes('diagnostico'))add(item.organizacao||'Diagnóstico empresarial',()=>mostrar('diagnostico',true));
  };

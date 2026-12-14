@@ -1,4 +1,4 @@
-import { Component, Suspense, lazy, useEffect, useState, type ComponentType, type ReactNode } from 'react';
+import { Component, Suspense, lazy, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import AccessLoading from './components/AccessLoading';
 import { useDashboardSession, type DashboardSession } from './modules/shared/useDashboardSession';
 import { canAccessDashboard, getDashboard, resolveDashboardRoute } from '../../frontend/src/shell/dashboard-registry.js';
@@ -33,6 +33,8 @@ export default function App() {
   const [route, setRoute] = useState(initialRoute);
   const moduleId = route.id;
   const { session, status, generation, revalidate } = useDashboardSession();
+  const sessionRef = useRef<Session | null>(null);
+  sessionRef.current = session;
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== window.location.origin || event.source !== window.parent) return;
@@ -41,16 +43,24 @@ export default function App() {
         window.dispatchEvent(new CustomEvent('adtis:domain-invalidated', { detail: { domains: message.domains } }));
         return;
       }
+      if (message?.type === 'adtis:prefetch-dashboard' && typeof message.module === 'string') {
+        const curSession = sessionRef.current;
+        if (curSession && Object.hasOwn(PAGE_LOADERS, message.module) && canAccessDashboard(curSession, message.module)) {
+          void PAGE_LOADERS[message.module as keyof typeof PAGE_LOADERS]();
+        }
+        return;
+      }
       if (message?.type === 'adtis:session-changed') { revalidate(); return; }
       const id = message?.type === 'adtis:set-dashboard' ? message.module
         : message?.type === 'adtis:set-hub-tab' ? resolveDashboardRoute('/web-analytics/index.html?tab=' + encodeURIComponent(message.tab))?.id : null;
       if (typeof id === 'string') {
-
         const url = new URL(window.location.href);
         url.searchParams.delete('tab');
         url.searchParams.set('module', id);
-        url.searchParams.delete('empresa');
-        url.searchParams.delete('mailboxRequest');
+        if (typeof message.companyId === 'string' && message.companyId) url.searchParams.set('empresa', message.companyId);
+        else url.searchParams.delete('empresa');
+        if (typeof message.mailboxRequestId === 'string' && message.mailboxRequestId) url.searchParams.set('mailboxRequest', message.mailboxRequestId);
+        else url.searchParams.delete('mailboxRequest');
         history.replaceState(null, '', url);
         revalidate();
         setRoute(initialRoute());
@@ -59,6 +69,9 @@ export default function App() {
     const onPopState = () => { revalidate(); setRoute(initialRoute()); };
     window.addEventListener('message', onMessage);
     window.addEventListener('popstate', onPopState);
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: 'adtis:module-host-ready' }, window.location.origin);
+    }
     return () => { window.removeEventListener('message', onMessage); window.removeEventListener('popstate', onPopState); };
   }, [revalidate]);
   const dashboard = getDashboard(moduleId);

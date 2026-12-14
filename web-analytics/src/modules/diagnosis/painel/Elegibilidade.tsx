@@ -368,10 +368,12 @@ export function EncaminharModal({ c, alvo, fechar }: { c: ContextoDiag; alvo: { 
   };
 
   const exportar = () => {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(pacote, null, 2)], { type: 'application/json' }));
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(pacote, null, 2)], { type: 'application/json' }));
+    a.href = url;
     a.download = `${alvo.instancia}-${alvo.id.slice(0, 8)}-pacote.json`;
     document.body.append(a); a.click(); a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const historico: any[] = Array.isArray(opp?.history) ? opp.history : [];

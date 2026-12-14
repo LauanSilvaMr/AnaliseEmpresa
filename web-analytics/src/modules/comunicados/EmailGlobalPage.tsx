@@ -5,7 +5,7 @@
  * (incluindo passos numerados, tabela chave-valor e botão secundário), Undo/Redo, Exportar/Importar JSON,
  * busca/filtro de templates e prévia ao vivo (caixa de entrada fechada + Visual/Texto + Celular).
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { adminRequest, reauthenticate } from '../admin/shared';
 import { analyticsFetch } from '../../utils/apiClient';
 import { dataHora } from '../usuarios/perfis';
@@ -68,6 +68,7 @@ const MAX_BLOCOS = 8;
 const MAX_DESIGN_BYTES = 15000;
 const MAX_HISTORY = 30;
 const EMAIL_RX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const DEFAULT_DESIGN_JSON = JSON.stringify(DEFAULT_BROADCAST_DESIGN);
 
 const LAYOUTS: Array<{ id: BroadcastLayout; nome: string; desc: string }> = [
   { id: 'classic', nome: 'Clássico', desc: 'Faixa fina no topo' },
@@ -355,7 +356,8 @@ export default function EmailGlobalPage({ session }: { session: any }) {
   const ctaOk = !design.showCta || (design.ctaLabel.trim().length >= 2 && design.ctaLabel.trim().length <= 48);
   const contactEmailTrim = design.contactEmail.trim();
   const contactEmailOk = !contactEmailTrim || (contactEmailTrim.length <= 120 && EMAIL_RX.test(contactEmailTrim));
-  const designBytes = useMemo(() => JSON.stringify(design).length, [design]);
+  const designJson = useMemo(() => JSON.stringify(design), [design]);
+  const designBytes = designJson.length;
   const tamanhoOk = designBytes <= MAX_DESIGN_BYTES;
   const problemas = [
     a.length < 4 && 'Assunto com pelo menos 4 caracteres.',
@@ -369,7 +371,6 @@ export default function EmailGlobalPage({ session }: { session: any }) {
     contagens[publico] === 0 && 'O público escolhido não tem destinatários.',
   ].filter(Boolean) as string[];
   const podeSalvarTemplate = a.length >= 4 && a.length <= MAX_ASSUNTO && t.length >= 10 && t.length <= MAX_TEXTO && brandOk && ctaOk && contactEmailOk && tamanhoOk;
-  const paragrafos = useMemo(() => t.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean), [t]);
   const soma = (c: Comunicado, es: string[]) => es.reduce((n, e) => n + (c.states?.[e] || 0), 0);
   const resumo = useMemo(() => {
     const lista = historico || [];
@@ -493,36 +494,42 @@ export default function EmailGlobalPage({ session }: { session: any }) {
     [previewNome, previewPerfil],
   );
 
+  const assuntoPrev = useDeferredValue(a);
+  const textoPrev = useDeferredValue(t);
+  const designPrev = useDeferredValue(design);
+
   const ac = design.accentColor;
-  const brandView = interp(design.brandLabel.trim() || DEFAULT_BROADCAST_DESIGN.brandLabel);
-  const assuntoView = interp(a || 'Assunto do comunicado');
-  const ctaView = interp(design.ctaLabel.trim() || DEFAULT_BROADCAST_DESIGN.ctaLabel);
-  const footerExtra = interp(design.footerText.trim());
-  const radiusPx = BROADCAST_RADII[design.borderRadius];
-  const padPx = BROADCAST_DENSITIES[design.density];
-  const fontStack = BROADCAST_FONTS[design.fontFamily];
-  const fontSizePx = BROADCAST_FONT_SIZES[design.fontSize];
-  const lineHeightNum = BROADCAST_LINE_HEIGHTS[design.lineHeight];
-  const maxWidthPx = BROADCAST_WIDTHS[design.contentWidth];
-  const alignHeader = design.layout === 'centered' ? 'center' : design.headerAlign;
-  const isCustomDesign = JSON.stringify(design) !== JSON.stringify(DEFAULT_BROADCAST_DESIGN);
-  const logoPx = design.showLogo ? BROADCAST_LOGO_SIZES[design.logoSize] : 0;
-  const badgeObj = design.headerBadge ? BROADCAST_HEADER_BADGES.find((b) => b.id === design.headerBadge) : null;
+  const acPrev = designPrev.accentColor;
+  const brandView = interp(designPrev.brandLabel.trim() || DEFAULT_BROADCAST_DESIGN.brandLabel);
+  const assuntoView = interp(assuntoPrev || 'Assunto do comunicado');
+  const ctaView = interp(designPrev.ctaLabel.trim() || DEFAULT_BROADCAST_DESIGN.ctaLabel);
+  const footerExtra = interp(designPrev.footerText.trim());
+  const radiusPx = BROADCAST_RADII[designPrev.borderRadius];
+  const padPx = BROADCAST_DENSITIES[designPrev.density];
+  const fontStack = BROADCAST_FONTS[designPrev.fontFamily];
+  const fontSizePx = BROADCAST_FONT_SIZES[designPrev.fontSize];
+  const lineHeightNum = BROADCAST_LINE_HEIGHTS[designPrev.lineHeight];
+  const maxWidthPx = BROADCAST_WIDTHS[designPrev.contentWidth];
+  const alignHeader = designPrev.layout === 'centered' ? 'center' : designPrev.headerAlign;
+  const isCustomDesign = designJson !== DEFAULT_DESIGN_JSON;
+  const logoPx = designPrev.showLogo ? BROADCAST_LOGO_SIZES[designPrev.logoSize] : 0;
+  const badgeObj = designPrev.headerBadge ? BROADCAST_HEADER_BADGES.find((b) => b.id === designPrev.headerBadge) : null;
   const cardShadowCss =
-    design.cardShadow === 'none'
+    designPrev.cardShadow === 'none'
       ? { border: 'none', boxShadow: 'none' }
-      : design.cardShadow === 'soft'
+      : designPrev.cardShadow === 'soft'
         ? { border: '1px solid #d5e2dd', boxShadow: '0 8px 24px rgba(15, 23, 42, .08)' }
         : { border: '1px solid #d5e2dd', boxShadow: 'none' };
 
+  const paragrafosPrev = useMemo(() => textoPrev.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean), [textoPrev]);
   const paragrafosInterpolados = useMemo(
-    () => (paragrafos.length ? paragrafos.map((p) => interp(p)) : ['O texto do comunicado aparece aqui.']),
-    [paragrafos, interp],
+    () => (paragrafosPrev.length ? paragrafosPrev.map((p) => interp(p)) : ['O texto do comunicado aparece aqui.']),
+    [paragrafosPrev, interp],
   );
 
   const textoPuroGerado = useMemo(
-    () => textoPuroPrevia(brandView, assuntoView, paragrafosInterpolados, design, interp),
-    [brandView, assuntoView, paragrafosInterpolados, design, interp],
+    () => textoPuroPrevia(brandView, assuntoView, paragrafosInterpolados, designPrev, interp),
+    [brandView, assuntoView, paragrafosInterpolados, designPrev, interp],
   );
 
   const copiarTextoPuro = async () => {
@@ -536,10 +543,10 @@ export default function EmailGlobalPage({ session }: { session: any }) {
   };
 
   const renderPreviewBlocks = () =>
-    design.blocks.map((b, idx) => {
+    designPrev.blocks.map((b, idx) => {
       if (b.type === 'divider') return <hr key={idx} style={{ border: 'none', borderTop: '1px solid #d5e2dd', margin: '14px 0' }} />;
       if (b.type === 'callout') {
-        const tone = b.tone === 'accent' ? { bg: '#eef6f2', bd: ac, fg: '#0d2925' } : (TONES.find((x) => x.id === b.tone) || TONES[1]);
+        const tone = b.tone === 'accent' ? { bg: '#eef6f2', bd: acPrev, fg: '#0d2925' } : (TONES.find((x) => x.id === b.tone) || TONES[1]);
         return (
           <div key={idx} style={{ margin: '12px 0', padding: '10px 14px', borderRadius: 8, borderLeft: `4px solid ${tone.bd}`, background: tone.bg, color: tone.fg, textAlign: 'left' }}>
             {b.title && <b style={{ display: 'block', marginBottom: 4 }}>{interp(b.title)}</b>}
@@ -563,7 +570,7 @@ export default function EmailGlobalPage({ session }: { session: any }) {
             {b.items.map((st, k) => (
               <div key={k} style={{ padding: '8px 10px', border: '1px solid #d5e2dd', borderRadius: 8, textAlign: 'center' }}>
                 <div style={{ fontSize: 11, opacity: 0.78, textTransform: 'uppercase' }}>{interp(st.label)}</div>
-                <b style={{ fontSize: 16, color: ac }}>{interp(st.value)}</b>
+                <b style={{ fontSize: 16, color: acPrev }}>{interp(st.value)}</b>
               </div>
             ))}
           </div>
@@ -576,7 +583,7 @@ export default function EmailGlobalPage({ session }: { session: any }) {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {b.items.map((st, k) => (
                 <div key={k} style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-                  <span style={{ width: 24, height: 24, borderRadius: 999, background: ac, color: design.ctaTextColor, fontWeight: 700, fontSize: 12, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{k + 1}</span>
+                  <span style={{ width: 24, height: 24, borderRadius: 999, background: acPrev, color: designPrev.ctaTextColor, fontWeight: 700, fontSize: 12, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{k + 1}</span>
                   <div>
                     <b style={{ display: 'block', fontSize: 13.5 }}>{interp(st.title)}</b>
                     {st.text && <span style={{ display: 'block', fontSize: 13, opacity: 0.85 }}>{interp(st.text)}</span>}
@@ -611,9 +618,9 @@ export default function EmailGlobalPage({ session }: { session: any }) {
               className="cta"
               style={{
                 display: b.align === 'full' ? 'block' : 'inline-block',
-                background: b.style === 'outline' ? 'transparent' : ac,
-                color: b.style === 'outline' ? ac : design.ctaTextColor,
-                border: b.style === 'outline' ? `2px solid ${ac}` : 'none',
+                background: b.style === 'outline' ? 'transparent' : acPrev,
+                color: b.style === 'outline' ? acPrev : designPrev.ctaTextColor,
+                border: b.style === 'outline' ? `2px solid ${acPrev}` : 'none',
                 borderRadius: b.style === 'pill' ? 999 : 8,
               }}
             >
@@ -623,7 +630,7 @@ export default function EmailGlobalPage({ session }: { session: any }) {
         );
       }
       return (
-        <blockquote key={idx} style={{ margin: '12px 0', padding: '8px 14px', borderLeft: `3px solid ${ac}`, fontStyle: 'italic', opacity: 0.92, textAlign: 'left' }}>
+        <blockquote key={idx} style={{ margin: '12px 0', padding: '8px 14px', borderLeft: `3px solid ${acPrev}`, fontStyle: 'italic', opacity: 0.92, textAlign: 'left' }}>
           <p style={{ margin: 0 }}>“{interp(b.text)}”</p>
           {b.author && <small style={{ display: 'block', fontStyle: 'normal', marginTop: 4, opacity: 0.8 }}>— {interp(b.author)}</small>}
         </blockquote>
@@ -632,8 +639,8 @@ export default function EmailGlobalPage({ session }: { session: any }) {
 
   const previewParagraphs = paragrafosInterpolados.map((p, i) => <p key={i}>{p}</p>);
   const previewBody = (
-    <div style={{ textAlign: design.bodyAlign }}>
-      {design.blocksPosition === 'before' ? (
+    <div style={{ textAlign: designPrev.bodyAlign }}>
+      {designPrev.blocksPosition === 'before' ? (
         <>
           {renderPreviewBlocks()}
           {previewParagraphs}
@@ -647,16 +654,16 @@ export default function EmailGlobalPage({ session }: { session: any }) {
     </div>
   );
 
-  const previewCta = design.showCta && (
-    <div style={{ textAlign: design.ctaAlign === 'full' ? 'center' : design.ctaAlign, margin: '12px 0' }}>
+  const previewCta = designPrev.showCta && (
+    <div style={{ textAlign: designPrev.ctaAlign === 'full' ? 'center' : designPrev.ctaAlign, margin: '12px 0' }}>
       <span
         className="cta"
         style={{
-          display: design.ctaAlign === 'full' ? 'block' : 'inline-block',
-          background: design.ctaStyle === 'outline' ? 'transparent' : ac,
-          color: design.ctaStyle === 'outline' ? ac : design.ctaTextColor,
-          border: design.ctaStyle === 'outline' ? `2px solid ${ac}` : 'none',
-          borderRadius: design.ctaStyle === 'pill' ? 999 : 8,
+          display: designPrev.ctaAlign === 'full' ? 'block' : 'inline-block',
+          background: designPrev.ctaStyle === 'outline' ? 'transparent' : acPrev,
+          color: designPrev.ctaStyle === 'outline' ? acPrev : designPrev.ctaTextColor,
+          border: designPrev.ctaStyle === 'outline' ? `2px solid ${acPrev}` : 'none',
+          borderRadius: designPrev.ctaStyle === 'pill' ? 999 : 8,
         }}
       >
         {ctaView}
@@ -664,18 +671,18 @@ export default function EmailGlobalPage({ session }: { session: any }) {
     </div>
   );
 
-  const previewSignature = (design.signatureName || design.signatureRole) && (
-    <div style={{ marginTop: 14, paddingTop: 10, borderTop: '1px solid #d5e2dd', fontSize: 13.5, textAlign: design.bodyAlign }}>
-      {design.signatureName && <b>{interp(design.signatureName)}</b>}
-      {design.signatureRole && <div style={{ fontSize: 12.5, opacity: 0.8 }}>{interp(design.signatureRole)}</div>}
+  const previewSignature = (designPrev.signatureName || designPrev.signatureRole) && (
+    <div style={{ marginTop: 14, paddingTop: 10, borderTop: '1px solid #d5e2dd', fontSize: 13.5, textAlign: designPrev.bodyAlign }}>
+      {designPrev.signatureName && <b>{interp(designPrev.signatureName)}</b>}
+      {designPrev.signatureRole && <div style={{ fontSize: 12.5, opacity: 0.8 }}>{interp(designPrev.signatureRole)}</div>}
     </div>
   );
 
-  const previewFooterDetails = (footerExtra || contactEmailTrim || design.showDateStamp) && (
+  const previewFooterDetails = (footerExtra || designPrev.contactEmail.trim() || designPrev.showDateStamp) && (
     <div className="ft" style={{ borderTop: '1px solid #d5e2dd', paddingTop: 10, marginTop: 12 }}>
       {footerExtra && <p style={{ margin: '0 0 4px', fontSize: 'inherit' }}>{footerExtra}</p>}
-      {contactEmailTrim && <p style={{ margin: '0 0 2px', fontSize: 'inherit' }}>Contato institucional: {contactEmailTrim}</p>}
-      {design.showDateStamp && <p style={{ margin: 0, fontSize: 'inherit', opacity: 0.8 }}>Enviado em {dataHojePtBr()}</p>}
+      {designPrev.contactEmail.trim() && <p style={{ margin: '0 0 2px', fontSize: 'inherit' }}>Contato institucional: {designPrev.contactEmail.trim()}</p>}
+      {designPrev.showDateStamp && <p style={{ margin: 0, fontSize: 'inherit', opacity: 0.8 }}>Enviado em {dataHojePtBr()}</p>}
     </div>
   );
 
@@ -690,8 +697,8 @@ export default function EmailGlobalPage({ session }: { session: any }) {
               height: logoPx,
               lineHeight: `${logoPx}px`,
               fontSize: Math.round(logoPx * 0.42),
-              background: isBanner ? 'rgba(255,255,255,0.22)' : ac,
-              color: isBanner ? '#ffffff' : design.ctaTextColor,
+              background: isBanner ? 'rgba(255,255,255,0.22)' : acPrev,
+              color: isBanner ? '#ffffff' : designPrev.ctaTextColor,
             }}
           >
             {iniciaisMarca(brandView)}
@@ -1372,7 +1379,7 @@ export default function EmailGlobalPage({ session }: { session: any }) {
                   </div>
                   <div className="em-inbox-subj">{assuntoView} · ADTIS</div>
                   <div className="em-inbox-pre">
-                    {design.preheader ? interp(design.preheader) : (paragrafosInterpolados[0] || '').slice(0, 95)}
+                    {designPrev.preheader ? interp(designPrev.preheader) : (paragrafosInterpolados[0] || '').slice(0, 95)}
                   </div>
                 </div>
 
@@ -1381,41 +1388,41 @@ export default function EmailGlobalPage({ session }: { session: any }) {
                   <dl className="em-meta">
                     <div><dt>De</dt><dd>{brandView} · Comunicado institucional</dd></div>
                     <div><dt>Para</dt><dd>{nomePublico(publico)} · {qtd === undefined ? '…' : `${qtd} ${qtd === 1 ? 'destinatário' : 'destinatários'}`}</dd></div>
-                    <div><dt>Assunto</dt><dd><b>{assuntoView} · ADTIS</b>{design.preheader && <span style={{ color: '#5d746d' }}> — {interp(design.preheader)}</span>}</dd></div>
+                    <div><dt>Assunto</dt><dd><b>{assuntoView} · ADTIS</b>{designPrev.preheader && <span style={{ color: '#5d746d' }}> — {interp(designPrev.preheader)}</span>}</dd></div>
                   </dl>
-                  <div className={`em-prev${previaModo === 'mobile' ? ' mobile' : ''}`} style={{ background: design.canvasBg }}>
+                  <div className={`em-prev${previaModo === 'mobile' ? ' mobile' : ''}`} style={{ background: designPrev.canvasBg }}>
                     {previaFormato === 'text' ? (
                       <pre className="em-pre-txt" data-previa>{textoPuroGerado}</pre>
                     ) : (
                       <div
-                        className={`em-mail layout-${design.layout}`}
+                        className={`em-mail layout-${designPrev.layout}`}
                         data-previa
-                        data-layout-preview={design.layout}
+                        data-layout-preview={designPrev.layout}
                         style={{
-                          ['--ac' as any]: ac,
-                          background: design.cardBg,
-                          color: design.textColor,
+                          ['--ac' as any]: acPrev,
+                          background: designPrev.cardBg,
+                          color: designPrev.textColor,
                           fontFamily: fontStack,
                           fontSize: `${fontSizePx}px`,
                           lineHeight: lineHeightNum,
                           borderRadius: `${radiusPx}px`,
                           maxWidth: previaModo === 'mobile' ? 340 : maxWidthPx,
                           margin: '0 auto',
-                          padding: design.layout === 'banner' ? 0 : `${padPx}px`,
+                          padding: designPrev.layout === 'banner' ? 0 : `${padPx}px`,
                           ...cardShadowCss,
-                          ...(design.layout === 'classic' ? { borderTop: `4px solid ${ac}` } : {}),
-                          ...(design.layout === 'minimal' ? { borderLeft: `4px solid ${ac}` } : {}),
-                          ...(design.layout === 'centered' ? { borderTop: `4px solid ${ac}`, borderBottom: `4px solid ${ac}` } : {}),
+                          ...(designPrev.layout === 'classic' ? { borderTop: `4px solid ${acPrev}` } : {}),
+                          ...(designPrev.layout === 'minimal' ? { borderLeft: `4px solid ${acPrev}` } : {}),
+                          ...(designPrev.layout === 'centered' ? { borderTop: `4px solid ${acPrev}`, borderBottom: `4px solid ${acPrev}` } : {}),
                         }}
                       >
-                        {design.layout === 'banner' ? (
+                        {designPrev.layout === 'banner' ? (
                           <>
-                            <div className="em-mail-head" style={{ background: ac, padding: `${padPx}px`, textAlign: alignHeader }}>
+                            <div className="em-mail-head" style={{ background: acPrev, padding: `${padPx}px`, textAlign: alignHeader }}>
                               {renderLogoAndBadge(true)}
-                              {design.eyebrow && <p style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', margin: '0 0 4px', opacity: 0.92 }}>{interp(design.eyebrow)}</p>}
+                              {designPrev.eyebrow && <p style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', margin: '0 0 4px', opacity: 0.92 }}>{interp(designPrev.eyebrow)}</p>}
                               <p className="b">{brandView}</p>
                               <h4>{assuntoView}</h4>
-                              {design.subtitle && <p style={{ margin: '6px 0 0', fontSize: 13.5, opacity: 0.88 }}>{interp(design.subtitle)}</p>}
+                              {designPrev.subtitle && <p style={{ margin: '6px 0 0', fontSize: 13.5, opacity: 0.88 }}>{interp(designPrev.subtitle)}</p>}
                             </div>
                             <div className="em-mail-body" style={{ padding: `${padPx}px` }}>
                               {previewBody}
@@ -1429,16 +1436,16 @@ export default function EmailGlobalPage({ session }: { session: any }) {
                           <>
                             <div style={{ textAlign: alignHeader, marginBottom: 14 }}>
                               {renderLogoAndBadge(false)}
-                              {design.eyebrow && <p style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: ac, margin: '0 0 4px' }}>{interp(design.eyebrow)}</p>}
-                              <p className="b" style={{ color: ac }}>{brandView}</p>
+                              {designPrev.eyebrow && <p style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: acPrev, margin: '0 0 4px' }}>{interp(designPrev.eyebrow)}</p>}
+                              <p className="b" style={{ color: acPrev }}>{brandView}</p>
                               <h4>{assuntoView}</h4>
-                              {design.subtitle && <p style={{ margin: '6px 0 0', fontSize: 13.5, opacity: 0.85 }}>{interp(design.subtitle)}</p>}
+                              {designPrev.subtitle && <p style={{ margin: '6px 0 0', fontSize: 13.5, opacity: 0.85 }}>{interp(designPrev.subtitle)}</p>}
                             </div>
                             {previewBody}
                             {previewCta}
                             {previewSignature}
                             {previewFooterDetails}
-                            <p className="ft" style={{ marginTop: 12, textAlign: design.layout === 'centered' ? 'center' : 'left' }}>Comunicado enviado pela administração da rede ADTIS. Para deixar de receber comunicados, desligue o e-mail da categoria Administração nas preferências.</p>
+                            <p className="ft" style={{ marginTop: 12, textAlign: designPrev.layout === 'centered' ? 'center' : 'left' }}>Comunicado enviado pela administração da rede ADTIS. Para deixar de receber comunicados, desligue o e-mail da categoria Administração nas preferências.</p>
                           </>
                         )}
                       </div>

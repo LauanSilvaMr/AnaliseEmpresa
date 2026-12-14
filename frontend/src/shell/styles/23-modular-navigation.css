@@ -39,3 +39,12 @@
     font:800 11px/1 'Plus Jakarta Sans',system-ui,sans-serif!important;letter-spacing:.02em
   }
 }
+
+/* Fluidez visual nas trocas de painel e interações do menu */
+@keyframes adtisPanelIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+#adtis-menu .adtis-nav-item{transition:background-color .15s ease,color .15s ease,transform .15s ease}
+.adtis-workspace main>[hidden=false],#institutional-module-view:not([hidden]){animation:adtisPanelIn .14s ease-out}
+@media(prefers-reduced-motion:reduce){
+  #adtis-menu .adtis-nav-item{transition:none}
+  .adtis-workspace main>[hidden=false],#institutional-module-view:not([hidden]){animation:none}
+}
