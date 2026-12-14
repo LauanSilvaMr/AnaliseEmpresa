@@ -34,6 +34,9 @@ import {
 import { calculateAssessment, calculatePreliminary, isMeta4 } from "../shared/disec-method.mjs";
 import { decidirN2b, dispensarGatilho, gatilhosN2b, n2bResolvida, pedirN2b } from "../shared/n2b-gatilhos.mjs";
 import { segundoOlharObrigatorio } from "../shared/fluxo-enxuto.mjs";
+import { WORKFLOW_VERSION, calcularPesquisa, isMetodoCompleto } from "../shared/disec-completo.mjs";
+import { stageSnapshot } from "../shared/disec-governance.mjs";
+import { assertSignedStage } from "./disec-governance-api.mjs";
 import { N1_VERSAO, calcularN1, notaGeral, pendentesN1, pontosDaN1, validarRespostasN1 } from "../shared/n1-questionario.mjs";
 import { bloqueioSugestoes } from "../shared/disec-suggestion.mjs";
 import { alertasCoerencia, mensagemBloqueio } from "../shared/disec-coherence.mjs";
@@ -192,7 +195,7 @@ async function syncEvaluator(c, a, analysts, people, requestId) {
 async function latestEvaluation(c, analysisId) {
   return (
     await c.query(
-      `SELECT e.id,e.evaluator,e.result,e.payload,e.completed_at,ap.approved_at,
+      `SELECT e.id,e.evaluator,e.result,e.payload,e.completed_at,e.method_version,ap.approved_at,
         (SELECT m.config FROM adtis.disec_method m WHERE m.version=e.method_version) AS method,
         EXISTS(SELECT 1 FROM workflow.result_release r WHERE r.evaluation_id=e.id) AS published
        FROM adtis.disec_evaluation e LEFT JOIN adtis.disec_approval ap ON ap.evaluation_id=e.id
@@ -282,6 +285,30 @@ export function applyFlowAction(current, ctx, body) {
     case "n1": {
       shape(body, ["action", "revision", "concluir", "perguntas"]);
       exigeEtapa(2);
+      if (isMetodoCompleto(ctx.evaluation?.method)) {
+        // Metodologia completa (2026.12.4): a N1 mede só a Maturidade (A1 a A5) por pesquisa, sem contato, e leva
+        // os indícios do Alinhamento, os riscos, a confiança e os pontos a confirmar. As notas e fontes ficam
+        // congeladas no registro da N1; a N2 só as altera pelos pontos a confirmar, com justificativa.
+        insist(body.concluir === undefined || typeof body.concluir === "boolean", 422, "INVALID_BODY", "Informe se a N1 deve ser concluída.");
+        if (body.concluir === false) break;
+        exigeAnalista();
+        insist(!["EM_TRIAGEM", "REPROVADA_TRIAGEM"].includes(ctx.analysis.state), 409, "TRIAGE_REQUIRED", "Aprove a triagem antes de concluir a N1.");
+        const evc = ctx.evaluation;
+        insist(evc && !evc.completed_at, 409, "DESK_TRIAGE_REQUIRED", "Registre a pesquisa da N1 antes de concluí-la.");
+        const pesquisa = calcularPesquisa(evc.payload, evc.method);
+        insist(!pesquisa.riscos.blocked, 422, "RESEARCH_RISK_BLOCK", "Risco cadastral ou de sanção bloqueia a N1 até revisão do administrador.");
+        insist(pesquisa.complete, 422, "N1_INCOMPLETE", `Pesquisa incompleta: ${pesquisa.pending.join(" ")}`);
+        f.data.n1 = {
+          avaliacao: evc.id,
+          pesquisa,
+          inputs: structuredClone(evc.payload?.pesquisa ?? {}),
+          preliminar: { maturidade: pesquisa.preliminar.maturidade, alinhamento: pesquisa.preliminar.alinhamento, trilha: pesquisa.preliminar.trilha },
+          pontos: pesquisa.pontos.map((x) => ({ id: x.id, tipo: x.tipo, criterio: x.criterio, texto: x.texto })),
+          em: agora.toISOString(),
+        };
+        avancar(3);
+        break;
+      }
       insist(body.concluir === undefined || typeof body.concluir === 'boolean', 422, 'INVALID_BODY', 'Informe se a N1 deve ser concluída.');
       insist(respostasAprofundamentoValidas(body.perguntas, 'desk'), 422, 'INVALID_QUESTIONS', 'Respostas da N1 inválidas: use os critérios do roteiro e até 1.000 caracteres por resposta.');
       if (body.perguntas !== undefined) f.data.perguntasN1 = structuredClone(body.perguntas);
@@ -383,19 +410,21 @@ export function applyFlowAction(current, ctx, body) {
         if (Array.isArray(f.data.n1?.pontos)) {
           const faltam = pontosPendentes(f.data.n1.pontos, f.data.n2.pontos);
           insist(!faltam.length, 422, "N2_INCOMPLETE", `Marque os pontos a confirmar da N1 (${faltam.length} sem marca).`);
-          insist(typeof f.data.n2.decisor === "boolean", 422, "N2_INCOMPLETE", "Informe no início se o decisor está presente.");
+          // Na versão completa o decisor é registrado na ata (C3), validado pela API da avaliação.
+          if (!isMetodoCompleto(ctx.evaluation?.method))
+            insist(typeof f.data.n2.decisor === "boolean", 422, "N2_INCOMPLETE", "Informe no início se o decisor está presente.");
         }
         // 5.4 · Fluxos da versão nova: a N2b precisa estar decidida (e, se necessária, realizada).
-        if (Array.isArray(f.data.n1?.pontos))
+        if (Array.isArray(f.data.n1?.pontos) && !isMetodoCompleto(ctx.evaluation?.method))
           insist(n2bResolvida(f.data.n2b), 409, "N2B_PENDING", f.data.n2b?.necessaria
             ? "Registre a N2b (ou dispense os gatilhos com justificativa) antes de concluir a N2."
             : "Calcule os gatilhos da N2b ao fim da N2a antes de concluir a N2.");
         insist(ctx.evaluation?.completed_at, 409, "DISEC_REQUIRED", "Conclua a avaliação DISEC antes de concluir a N2.");
-        const perguntas = progressoAprofundamento(f.data.n2.perguntas, 'interview', ctx.evaluation.method?.criteria.map(c => c.id));
+        const perguntas = isMetodoCompleto(ctx.evaluation.method) ? { completo: true, pendentes: [] } : progressoAprofundamento(f.data.n2.perguntas, 'interview', ctx.evaluation.method?.criteria.map(c => c.id));
         insist(perguntas.completo, 422, 'N2_QUESTIONS_INCOMPLETE', `Responda as perguntas obrigatórias da N2 (${perguntas.pendentes.length} pendentes). Registre a resposta ou a limitação identificada na reunião.`);
         f.data.n2.nota = ctx.evaluation.result?.final ?? null;
         // Maturidade geral: N1 (questionário) 40% + N2 (DISEC) 60%.
-        f.data.n2.notaGeral = notaGeral(f.data.n1?.nota, f.data.n2.nota);
+        if (f.data.n1?.questionario) f.data.n2.notaGeral = notaGeral(f.data.n1.nota, f.data.n2.nota);
         f.data.n2.rota = ctx.evaluation.result?.status ?? null;
         f.data.n2.avaliacao = ctx.evaluation.id;
         avancar(5);
@@ -457,7 +486,10 @@ export function applyFlowAction(current, ctx, body) {
         // outro analista é dispensada com o motivo registrado e a análise segue para a Confirmação.
         const olhar = segundoOlharObrigatorio({ result: ctx.evaluation?.result, n2b: f.data.n2b });
         f.data.revisao.segundoOlhar = { ...olhar, pedido: body.segundoOlhar === true };
-        if (Array.isArray(f.data.n1?.pontos) && !olhar.obrigatorio && body.segundoOlhar !== true) {
+        // Quatro olhos: na versão completa a validação por outro analista é sempre obrigatória.
+        const quatroOlhos = ctx.evaluation?.method?.workflowPolicy?.fourEyes === true;
+        if (quatroOlhos) f.data.revisao.segundoOlhar = { obrigatorio: true, motivos: ["Quatro olhos: toda avaliação da versão completa é validada por outra pessoa"], pedido: false };
+        if (Array.isArray(f.data.n1?.pontos) && !olhar.obrigatorio && !quatroOlhos && body.segundoOlhar !== true) {
           f.data.validacao = { dispensada: true, motivo: "Revisão seletiva: sem segundo olhar obrigatório (não é Converter, não está na zona de revisão e a N2b não foi dispensada).", em: agora.toISOString() };
           avancar(7);
         }
@@ -493,7 +525,8 @@ export function applyFlowAction(current, ctx, body) {
       // 2.3 e 5.5 · Segundo olhar obrigatório (zona de revisão; nos fluxos da versão nova também Converter e N2b
       // dispensada): a trilha só é publicada depois de um segundo analista validar.
       const olhar = segundoOlharObrigatorio({ result: ctx.evaluation.result, n2b: Array.isArray(f.data.n1?.pontos) ? f.data.n2b : null });
-      const obrigatorio = Array.isArray(f.data.n1?.pontos) ? olhar.obrigatorio : (ctx.evaluation.result?.reviewBandPillars || []).length > 0;
+      const quatroOlhos = ctx.evaluation.method?.workflowPolicy?.fourEyes === true;
+      const obrigatorio = quatroOlhos || (Array.isArray(f.data.n1?.pontos) ? olhar.obrigatorio : (ctx.evaluation.result?.reviewBandPillars || []).length > 0);
       if (obrigatorio) {
         const validadores = f.data.validacao?.concluidaEm ? f.data.validacao.analistas || [] : [];
         insist(validadores.some((id) => id !== ctx.evaluation.evaluator), 409, "SECOND_REVIEW_REQUIRED", `${olhar.motivos.join("; ") || "Nota na zona de revisão do corte"}: a trilha só é publicada depois de um segundo analista validar.`);
@@ -593,6 +626,12 @@ export async function handleAnalysisFlow({ path, req, res, actor, reply, bodyOf,
     const evaluation = await latestEvaluation(c, a.id);
     const formulario = ["n1", "n2a"].includes(body.action) ? await contextoFormulario(c, a, evaluation) : undefined;
     const next = applyFlowAction(current, { analysis: a, evaluation, people, actorId: actor.id, formulario }, body);
+    // Metodologia completa: toda passagem de etapa exige o termo interno assinado com o retrato atual da fase
+    // (alterações depois da assinatura exigem reabertura com motivo). Só vale para fluxos dessa versão.
+    if ((isMetodoCompleto(evaluation?.method) || current.data?.workflow === WORKFLOW_VERSION) && next.stage > current.stage && current.stage <= 7) {
+      const retrato = stageSnapshot(current.stage, { data: next.data, evaluation: evaluation ? { id: evaluation.id, method_version: evaluation.method_version, payload: evaluation.payload } : null });
+      await assertSignedStage(c, a.id, current.stage, retrato);
+    }
     // 5.6 · Fluxo criado agora: grava o prazo com que a análise entrou.
     if (!row && !next.data.prazos) {
       const cfg = (await c.query("SELECT versao, dias FROM adtis.stage_sla_config WHERE id=1")).rows[0];

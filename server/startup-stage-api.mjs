@@ -11,6 +11,7 @@
  */
 import { transaction, mutation, shape, text, event } from "./repository.mjs";
 import { documentosDoMetodo, pedidosACriar } from "../shared/fluxo-enxuto.mjs";
+import { WORKFLOW_VERSION, isMetodoCompleto } from "../shared/disec-completo.mjs";
 import { insist } from "./domain.mjs";
 import { evaluateTriage, checkTriageFilters } from "../shared/triage.mjs";
 import { etapaInicial } from "../shared/analysis-flow.mjs";
@@ -295,20 +296,24 @@ export async function handleStartupStages({ path, req, res, actor, reply, bodyOf
       // Na mesma transação, a empresa entra no fluxo da Central na etapa em que está (Dados, para uma empresa
       // nova), com o responsável da análise como analista — o mesmo que a Central já propõe —, para que o
       // botão da etapa abra direto. Responsável fora da lista de analistas: fica sem analista, como antes.
+      // A versão da metodologia da análise fica gravada na entrada: fluxos da versão completa (2026.12.4) exigem o
+      // termo assinado em toda passagem de etapa; fluxos anteriores seguem como estavam.
+      const ativo = (await c.query("SELECT config FROM adtis.disec_method ORDER BY version DESC LIMIT 1")).rows[0]?.config;
+      const versaoFluxo = isMetodoCompleto(ativo) ? WORKFLOW_VERSION : null;
       await c.query(
         // 5.6 · O fluxo grava o prazo com que a análise entrou (mudanças posteriores valem só para quem entrar depois).
         `INSERT INTO adtis.analysis_flow(analysis_id,startup_id,stage,analysts,data,updated_by)
          SELECT a.id,a.startup_id,$2,
            CASE WHEN a.assigned_to IN (SELECT id FROM adtis.analysis_flow_analysts()) THEN ARRAY[a.assigned_to] ELSE '{}'::text[] END,
-           coalesce((SELECT jsonb_build_object('prazos', jsonb_build_object('versao', cfg.versao, 'dias', cfg.dias)) FROM adtis.stage_sla_config cfg WHERE cfg.id=1), '{}'::jsonb),
+           coalesce((SELECT jsonb_build_object('prazos', jsonb_build_object('versao', cfg.versao, 'dias', cfg.dias)) FROM adtis.stage_sla_config cfg WHERE cfg.id=1), '{}'::jsonb) || CASE WHEN $3::text IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('workflow', $3::text) END,
            identity.actor()
          FROM adtis.analysis a WHERE a.id=$1
          ON CONFLICT (analysis_id) DO NOTHING`,
-        [company.analysisId, etapaInicial(company.analysisState, Boolean(company.publishedAt))],
+        [company.analysisId, etapaInicial(company.analysisState, Boolean(company.publishedAt)), versaoFluxo],
       );
       // 5.1 · Coleta em paralelo: a lista curta de documentos opcionais do método é pedida de uma vez
       // (workflow.document_request), sem prazo: podem chegar depois da N1, até a N2.
-      const metodo = (await c.query("SELECT config FROM adtis.disec_method ORDER BY version DESC LIMIT 1")).rows[0]?.config;
+      const metodo = ativo;
       const existentes = (await c.query("SELECT title FROM workflow.document_request WHERE startup_id=$1", [startupId])).rows;
       for (const d of pedidosACriar(documentosDoMetodo(metodo), existentes)) {
         const r = await c.query(

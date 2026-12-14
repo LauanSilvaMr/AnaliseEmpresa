@@ -27,6 +27,7 @@ export interface RegraB1 {
   label: string;
 }
 export interface MetodoDisec {
+  workflowPolicy?: { version: '2026.12.4'; [key:string]: unknown };
   release?: string;
   decisionPolicy?: { version: string };
   calibration?: Calibration;
@@ -63,7 +64,7 @@ export interface NotaCriterio {
   /** Força da evidência (2.4): declarada, documento ou fonte oficial. */
   forca?: 'declarada' | 'documento' | 'fonte_oficial' | null;
   /** Fontes consultadas na N1 (3.3), com a data da consulta. */
-  consultas?: Array<{ fonte: string; em: string }>;
+  consultas?: Array<{ fonte: string; url?: string; em: string }>;
   /** O que falta saber e como verificar (até 300 caracteres). */
   incerteza?: string;
   /** "Não se aplica" com justificativa (só critério não obrigatório, sem nota). */
@@ -79,6 +80,8 @@ export interface SugestaoNota {
   at: string;
 }
 export interface PayloadDisec {
+  pesquisa?: PesquisaCompleta;
+  reuniao?: ReuniaoCompletaDados;
   decision?: DecisionDetails;
   trl?: TrlDetails;
   scores: NotaCriterio[];
@@ -96,6 +99,24 @@ export interface PayloadDisec {
   /** Proposta revisada: finalidade declarada e plano do parecer curto (opcionais). */
   finalidade?: '' | 'desenvolvimento' | 'piloto' | 'parceria';
   plano?: Array<{ acao: string; entrega: string; evidencia: string; responsavel: string; prazo: string }>;
+}
+export interface PesquisaCompleta {
+  indicios?: { scores?: NotaCriterio[]; primaryVertical?: string; verticalFit?: string; verticalReason?: string };
+  riscos?: Array<{code:string;status:string;detail?:string;source?:string;url?:string;at?:string}>;
+  snapshot?: unknown;
+  adminReview?: {reviewerId:string;role:string;reason:string;at:string};
+}
+export interface ReuniaoCompletaDados {
+  catalogRefs?: {anchor?:string;persona?:string};
+  intention?: {request?:string;deadline?:string;owner?:string};
+  schedule?: {date?:string;acceptanceId?:string};
+  decisionMaker?: {present?:boolean;name?:string};
+  alignmentReason?: string;
+  minutes?: string;
+  endedAt?: string;
+  pendingDocuments?: Array<{id?:string;description?:string;criterionId?:string;requestedAt?:string;dueAt?:string;receivedAt?:string;evidence?:string}>;
+  catalogs?: Array<{id:string;kind:string;name:string;area?:string;active:boolean}>;
+  [key:string]:unknown;
 }
 export interface Preliminar {
   preliminary: true;

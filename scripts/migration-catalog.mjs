@@ -112,5 +112,6 @@ export const migrationNames = [
   "111_child_form_2026_12_1",
   "112_prazos_fluxo_enxuto",
   "113_startup_phase_protocols",
+  "114_disec_governance",
 ];
 export const latestMigration = migrationNames.length;

@@ -3878,6 +3878,104 @@ var DESK_RESEARCH_GUIDE = Object.freeze({
   territory: { question: "Que sede, opera\xE7\xE3o ou v\xEDnculo territorial aparece nos cadastros e publica\xE7\xF5es?", sources: ["Receita", "Munic\xEDpio IBGE", "Site", "Publica\xE7\xF5es institucionais"], meetingQuestion: "Que atua\xE7\xE3o e compromissos no territ\xF3rio voc\xEAs podem confirmar?" }
 });
 
+// shared/disec-anchors.mjs
+var ANCORAS_COMPLETAS = Object.freeze({
+  // A — Maturidade
+  technology: {
+    1: "S\xF3 a ideia, sem prot\xF3tipo",
+    2: "Prot\xF3tipo de bancada ou conceito testado internamente",
+    3: "Produto inicial ou prot\xF3tipo testado com usu\xE1rios",
+    4: "Produto funcionando em piloto real com usu\xE1rios do setor",
+    5: "Produto validado e em opera\xE7\xE3o cont\xEDnua"
+  },
+  traction: {
+    1: "Nenhum cliente ou piloto",
+    2: "Conversas ou cartas de interesse, sem piloto",
+    3: "Pilotos ou primeiros clientes",
+    4: "Clientes pagantes, ainda sem recorr\xEAncia",
+    5: "Clientes recorrentes ou contrato institucional"
+  },
+  team: {
+    1: "Fundador isolado",
+    2: "Fundadores sem as compet\xEAncias t\xE9cnicas ou de neg\xF3cio essenciais",
+    3: "Equipe parcial, com lacunas identificadas",
+    4: "Equipe com as fun\xE7\xF5es-chave cobertas, experi\xEAncia limitada no setor",
+    5: "Equipe completa e com experi\xEAncia no setor"
+  },
+  regulatory: {
+    1: "Sem regulariza\xE7\xE3o",
+    2: "Exig\xEAncias mapeadas, sem protocolo",
+    3: "Protocolo em andamento na ANVISA ou no INPI",
+    4: "Registro ou patente concedidos para parte do portf\xF3lio",
+    5: "Produto principal registrado ou patenteado"
+  },
+  capital: {
+    1: "Nenhum recurso al\xE9m dos fundadores",
+    2: "Recurso pr\xF3prio ou pr\xEAmio pequeno, sem fomento",
+    3: "Fomento inicial (ex.: Centelha)",
+    4: "Fomento relevante ou investimento-anjo",
+    5: "Rodada ou capital relevante"
+  },
+  // B — Alinhamento ao DISEC
+  vertical: {
+    1: "Fora das verticais",
+    2: "Sa\xFAde adjacente ou encaixe s\xF3 adjacente",
+    3: "V4 ou V5 com encaixe claro",
+    4: "V3 (dispositivo) ou V4 com fun\xE7\xE3o cl\xEDnica",
+    5: "V2 ou V6 com encaixe direto"
+  },
+  anchor: {
+    1: "Nenhuma rela\xE7\xE3o com a \xE2ncora",
+    2: "Rela\xE7\xE3o poss\xEDvel, ainda n\xE3o descrita",
+    3: "Complementar \xE0 \xE2ncora",
+    4: "Uso previsto na \xE2ncora, com interlocutor identificado",
+    5: "Aplica\xE7\xE3o direta na \xE2ncora"
+  },
+  sus: {
+    1: "Sem rela\xE7\xE3o com o SUS",
+    2: "Rela\xE7\xE3o poss\xEDvel com o SUS, n\xE3o descrita",
+    3: "Benef\xEDcio indireto ao SUS",
+    4: "Benef\xEDcio direto ao SUS, ainda sem medida",
+    5: "Impacto direto e mensur\xE1vel no SUS (ex.: aten\xE7\xE3o prim\xE1ria)"
+  },
+  persona: {
+    1: "N\xE3o conhece a persona",
+    2: "Persona descrita de forma gen\xE9rica",
+    3: "Conhece a persona em parte",
+    4: "Persona definida, com contato real com ela",
+    5: "Atende a persona priorit\xE1ria com clareza"
+  },
+  territory: {
+    1: "Sem v\xEDnculo com o territ\xF3rio",
+    2: "V\xEDnculo eventual (evento ou contato pontual)",
+    3: "V\xEDnculo parcial (ex.: Grande Fortaleza ou interior)",
+    4: "Sede ou opera\xE7\xE3o no territ\xF3rio",
+    5: "Sede e opera\xE7\xE3o no territ\xF3rio, com institui\xE7\xE3o local (ex.: universidade)"
+  },
+  // C — Prontidão
+  intention: {
+    1: "Sem interesse",
+    2: "Interesse vago, sem pedido",
+    3: "Interesse gen\xE9rico",
+    4: "Inten\xE7\xE3o expl\xEDcita, sem prazo",
+    5: "Inten\xE7\xE3o expl\xEDcita e prazo"
+  },
+  availability: {
+    1: "Sem disponibilidade",
+    2: "Disponibilidade s\xF3 eventual",
+    3: "Disponibilidade limitada",
+    4: "Disponibilidade regular, sem datas fechadas",
+    5: "Agenda aberta e compromisso de datas"
+  },
+  decision: {
+    1: "Decisor ausente",
+    2: "Decisor identificado, sem contato",
+    3: "Decisor indireto",
+    4: "Decisor presente em parte das conversas",
+    5: "Decisor presente e engajado"
+  }
+});
+
 // shared/disec-method.mjs
 var METHOD_MODEL = "meta4";
 var pillars = [

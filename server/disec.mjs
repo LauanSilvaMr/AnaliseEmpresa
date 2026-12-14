@@ -20,6 +20,7 @@ import { documentosValidos } from "../shared/fluxo-enxuto.mjs";
 import { camposCriterioValidos, finalidadeValida, planoValido } from "../shared/parecer-curto.mjs";
 import { explicarResultado } from "../shared/disec-explanation.mjs";
 import { calibrationError, validateDecisionDetails } from "../shared/disec-decision-policy.mjs";
+import {completeEvaluationContext} from './disec-completo-context.mjs';
 
 import {
   defaultMethod,
@@ -831,7 +832,7 @@ export async function handleDisec({
           "Avaliação alterada. Recarregue para continuar.",
         );
 
-        const p = body.payload;
+        let p = body.payload;
 
         shape(p, [
           "scores",
@@ -851,6 +852,8 @@ export async function handleDisec({
           "plano",
           "decision",
           "trl",
+          "pesquisa",
+          "reuniao",
         ]);
         const decisionError = validateDecisionDetails(p, row.config);
         insist(!decisionError, 422, 'INVALID_DECISION_DETAILS', decisionError);
@@ -897,6 +900,7 @@ export async function handleDisec({
           // Sugestão automática: guarda regra, versão, fonte e data (LGPD art. 20).
           insist(!Object.hasOwn(s,'suggested') || sugestaoValida(s.suggested,row.config),422,"INVALID_SUGGESTION","Sugestão de nota inválida: informe nota, regra, versão, fonte e data.");
         }
+        p=await completeEvaluationContext(c,a,p,row.config,{concluding:body.action==='complete',evaluation:row});
         // Nota sugerida exige confirmação do analista; divergência > 1 ponto exige justificativa.
         const sugestaoPendente = body.action === "complete" ? bloqueioSugestoes(p.scores,row.config) : null;
         insist(!sugestaoPendente,422,sugestaoPendente?.code,sugestaoPendente?.message);

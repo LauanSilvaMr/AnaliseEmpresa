@@ -41,7 +41,8 @@ export function alternarConsulta(consultas = [], fonte, hoje = new Date().toISOS
 export function consultasValidas(consultas) {
   if (consultas === undefined) return true;
   return Array.isArray(consultas) && consultas.length <= 10 && consultas.every((x) =>
-    x && typeof x === "object" && Object.keys(x).length === 2 &&
+    x && typeof x === "object" && Object.keys(x).every(k=>['fonte','em','url'].includes(k)) &&
+    (x.url===undefined||(typeof x.url==='string'&&x.url.length<=2000&&/^https?:\/\//i.test(x.url))) &&
     typeof x.fonte === "string" && x.fonte.trim().length > 0 && x.fonte.length <= 120 &&
     typeof x.em === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x.em));
 }

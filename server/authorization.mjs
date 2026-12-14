@@ -89,6 +89,13 @@ export function routeContract(route, body = {}) {
   if (method === "GET" && /^\/api\/identity\/accounts\/[^/]+\/sessions$/.test(path)) return { action: "account.read" };
   // Fluxo da Central de Análises (db/095): leitura exige avaliação; cada ação exige a permissão da etapa.
   if(method==='GET'&&path==='/api/analysis-flow')return {action:'evaluation.read',any:true};
+  // Metodologia completa: termos de fase (a API confere quem opera a fase), aceite da data pela empresa e acompanhamento.
+  if((m=path.match(/^\/api\/analysis-flow\/([a-f0-9-]{36})\/terms(?:\/(?:reopen|[a-f0-9-]{36}\.pdf))?$/))&&['GET','POST'].includes(method))
+    return {action:'evaluation.read',analysisId:m[1]};
+  if((m=path.match(/^\/api\/startups\/([a-f0-9-]{36})\/disec-schedule-acceptances$/))&&['GET','POST'].includes(method))
+    return {action:method==='POST'?'enterprise.workflow.write':'evaluation.read',alternatives:method==='POST'?[]:['enterprise.workflow.read'],startupId:m[1]};
+  if((m=path.match(/^\/api\/startups\/([a-f0-9-]{36})\/disec-followup$/))&&['GET','POST'].includes(method))
+    return {action:method==='POST'?'evaluation.triage':'evaluation.read',alternatives:method==='POST'?['enterprise.workflow.write']:['enterprise.workflow.read'],startupId:m[1]};
   if(method==='POST'&&(m=path.match(/^\/api\/analysis-flow\/([a-f0-9-]{36})$/)))
     return {action:Object.hasOwn(FLOW_ACTIONS,body?.action)?FLOW_ACTIONS[body.action]:'role.grant',analysisId:m[1]};
   // Protocolos do Dash Geral: entrar na triagem exige quem tria; acompanhamento, quem gere o acompanhamento.
@@ -173,6 +180,8 @@ export function routeContract(route, body = {}) {
     "POST /api/registry/cep": "registry.lookup",
     "POST /api/registry/search": "registry.lookup",
     "GET /api/disec/methods": "methodology.read",
+    "GET /api/disec/catalogs": "methodology.read",
+    "POST /api/disec/catalogs": "methodology.manage",
     "POST /api/disec/methods": "methodology.manage",
     "POST /api/disec/simulate": "methodology.simulate",
     "POST /api/disec/simulate-portfolio": "methodology.simulate",

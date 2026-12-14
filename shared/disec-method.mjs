@@ -16,6 +16,7 @@
  */
 import { DECISION_POLICY_VERSION, decisionPending, decisionRequirements, hasDecisionPolicy, validateDecisionDetails } from './disec-decision-policy.mjs';
 import { deskResearchValid, isDeferredDeskScore } from './disec-desk-research.mjs';
+import { isMetodoCompleto, calcularPesquisa, pendenciasReuniao } from './disec-completo.mjs';
 
 export const METHOD_MODEL = "meta4";
 
@@ -416,8 +417,8 @@ export function validateMethod(input) {
       [...desk, ...interview].every((id) => ids.has(id)) &&
       new Set([...desk, ...interview]).size === ids.size &&
       desk.length + interview.length === ids.size &&
-      desk.includes("vertical"),
-    "As fases (mesa e entrevista) devem dividir todos os critérios, com a vertical na triagem de mesa.",
+      (isMetodoCompleto(m) ? desk.length === 5 && desk.every(id => m.criteria.find(c=>c.id===id)?.pillar==='maturity') : desk.includes("vertical")),
+    "As fases devem dividir todos os critérios; na versão completa, só a Maturidade pertence à N1.",
   );
   requireThat(
     m.criteria.every((c) => !c.keyQuestion || (c.keyQuestion.phase === "desk" ? desk : interview).includes(c.id)),
@@ -633,6 +634,10 @@ function readInput(input, m) {
       s.value === null || s.value <= m.evidenceAboveScore || s.evidence.trim().length > 0,
       `${c.code} (${c.name}): nota acima de ${m.evidenceAboveScore} exige evidência (link ou anotação da entrevista).`,
     );
+    if(isMetodoCompleto(m)&&s.value!==null){
+      requireThat(s.filledBy==='analyst', `${c.code}: a nota precisa ser confirmada pelo analista.`);
+      requireThat(s.value<=3||['documento','fonte_oficial'].includes(s.forca), `${c.code}: declaração não sustenta nota acima de 3; informe documento ou fonte oficial.`);
+    }
   }
   requireThat(
     typeof input.primaryVertical === "string" &&
@@ -693,6 +698,10 @@ const blank = (scores, id) => {
 export function calculatePreliminary(input, method) {
   const m = validateMethod(method);
   const scores = readInput(input, m);
+  if(isMetodoCompleto(m)){
+    const r=calcularPesquisa(input,m);
+    return {preliminary:true,complete:r.complete,pending:r.pending??[],missingContext:r.missingContext??[],incompletePillars:r.notas.maturity===null?['maturity']:[],notes:r.notas,route:r.preliminar.trilha,b1Suggestion:null,research:r};
+  }
   const desk = m.phases.desk;
   const notes = pillarNotes(scores, m, desk);
   const deferred = scores.some(s=>desk.includes(s.id)&&isDeferredDeskScore(s));
@@ -750,6 +759,7 @@ export function calculateAssessment(input, method) {
   );
   for (const i of incomplete) missingContext.push(i.text);
   missingContext.push(...decisionPending(input, m));
+  if(isMetodoCompleto(m))missingContext.push(...pendenciasReuniao(input,m,{n1:input.pesquisa?.snapshot, catalogs:input.reuniao?.catalogs??[],now:input.reuniao?.endedAt}));
   const complete =
     requiredPending.length === 0 &&
     missingContext.length === 0 &&
