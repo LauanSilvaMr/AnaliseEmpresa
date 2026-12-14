@@ -5,7 +5,7 @@ import { build } from 'esbuild';
 import { chromium } from 'playwright';
 import { artifactPath } from './artifacts.mjs';
 
-test('N1 e N2 exibem campos obrigatórios e contador, preservando respostas e notas anteriores', { timeout: 30000 }, async t => {
+test('N1 oferece pesquisa opcional; N2 reúne respostas de entrevista, preservando notas anteriores', { timeout: 30000 }, async t => {
   const bundle = await build({ stdin: { contents: `
     import React,{useState} from 'react';import {createRoot} from 'react-dom/client';
     import {CartaoCriterio} from './frontend/src/features/analyses/components/CriteriosDisec';
@@ -36,16 +36,17 @@ test('N1 e N2 exibem campos obrigatórios e contador, preservando respostas e no
     const section = page.getByRole('region', { name: stage, exact: true });
     const guide = section.locator('[data-aprofundamento="technology"]');
     await guide.waitFor();
-    assert.equal(await guide.locator('textarea[required]').count(), 3);
+    assert.equal(await guide.locator('textarea[required]').count(), stage==='N1'?0:3);
+    if(stage==='N1')await guide.locator('summary').click();
     const text = await guide.innerText();
-    assert.match(text, /obrigatórias/);
-    assert.match(text, /0\/3 respondidas/);
+    assert.match(text, stage==='N1'?/opcional/:/obrigatórias/);
+    assert.match(text, /0\/3 registradas/);
     assert.match(text, stage === 'N1' ? /Confira a data e a versão/ : /Qual funcionalidade vocês conseguem demonstrar/);
     assert.doesNotMatch(text, stage === 'N1' ? /vocês/ : /Confira a data e a versão/);
-    assert.equal(await section.locator('textarea').first().inputValue(), 'Resposta existente');
+    if(stage==='N2')assert.match(await section.innerText(), /Já registrado: Resposta existente/);
     assert.equal(await section.locator('input[aria-label^="Observação"]').inputValue(), 'Nota existente');
     await guide.locator('textarea').first().fill('Conclusão registrada com a fonte ou limitação.');
-    assert.match(await guide.innerText(), /1\/3 respondidas/);
+    assert.match(await guide.innerText(), /1\/3 registradas/);
     assert.equal(await guide.locator('textarea').first().inputValue(), 'Conclusão registrada com a fonte ou limitação.');
   }
   assert.deepEqual(await page.evaluate(() => window.writes), []);

@@ -12,23 +12,29 @@ import { sugestoesFormulario, type RespostaDisec } from '../../../../../shared/f
 import { SUGESTAO_FORMULARIO, bloqueioSugestoes, registroSugestao } from '../../../../../shared/disec-suggestion.mjs';
 import { sugestaoB5PorMunicipio, verticaisPorCnae } from '../../../../../shared/cnae-saude.mjs';
 import { linksDePesquisa } from '../../../../../shared/kit-pesquisa.mjs';
-import { situacaoDocumentos, sugestaoDataN2 } from '../../../../../shared/fluxo-enxuto.mjs';
+import { situacaoDocumentos } from '../../../../../shared/fluxo-enxuto.mjs';
+import { incertezasFaltando } from '../../../../../shared/parecer-curto.mjs';
 import { alertasCoerencia } from '../../../../../shared/disec-coherence.mjs';
 import { CORTE, FORMULARIO_POR_CRITERIO } from '../config';
 import { respostaCompleta } from '../lib';
-import { fecharModal, marcarReuniaoN1, salvarN1, useCentral } from '../store';
+import { fecharModal, salvarN1, useCentral } from '../store';
 import type { LinhaFila } from '../types';
 import { AnRow, Grp, Modal, cor } from './Comum';
 import { EnquadramentoVertical, ListaCriterios, notasIniciais, type Enquadramento } from './CriteriosDisec';
-import { ComoAvaliamos, Dica, FasesN1, GuiaTriagem, IndiceCriterios, MapaCriterios, type FaseN1 } from './GuiaN1';
+import { ComoAvaliamos, Dica, GuiaTriagem, IndiceCriterios, MapaCriterios } from './GuiaN1';
 import { ResultadoN1 } from './ResultadoN1';
 import { PorQueResultado } from './PorQueResultado';
-import { progressoAprofundamento } from '../../../../../shared/disec-aprofundamento.mjs';
+import { deferMissingDeskScores } from '../../../../../shared/disec-desk-research.mjs';
+import { pontosAConfirmar } from '../../../../../shared/n2-roteiro.mjs';
 
 export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
   const { ocupado } = useCentral();
   const [metodo, setMetodo] = useState<MetodoDisec | null>(null);
   const [base, setBase] = useState<AvaliacaoDisec | null>(null);
+  // Proposta revisada: finalidade declarada da avaliação (opcional, não muda a nota).
+  const [finalidade, setFinalidade] = useState<'' | 'desenvolvimento' | 'piloto' | 'parceria'>('');
+  const [decision, setDecision] = useState<PayloadDisec['decision']>();
+  const [trl, setTrl] = useState<PayloadDisec['trl']>();
   const [notas, setNotas] = useState<NotaCriterio[]>([]);
   const [perguntas, setPerguntas] = useState<Record<string, string[]>>(() => structuredClone(l.fluxo.data.perguntasN1 ?? {}));
   const mudarPerguntas = (id: string, respostas: string[]) => setPerguntas(atual => ({ ...atual, [id]: respostas }));
@@ -43,8 +49,6 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
   const [analiseLida, setAnaliseLida] = useState(false);
   const [setorDeclarado, setSetorDeclarado] = useState('');
   // Primeira N1 (sem avaliação gravada): sugere as notas de Maturidade e a vertical a partir do formulário.
-  const [fase, setFase] = useState<1 | 2 | 3 | 4>(1);
-  const [visitou, setVisitou] = useState(false);
   const corpo = useRef<HTMLDivElement>(null);
   const [sugestao, setSugestao] = useState<'aguardando' | 'aplicada' | 'nenhuma'>('aguardando');
   const [evidenciasPub, setEvidenciasPub] = useState<EvidenciaPublica[]>([]);
@@ -89,6 +93,9 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
         const p = atual?.payload;
         setNotas(notasIniciais(m, p?.scores ?? []));
         if (p) setEnq({ primaryVertical: p.primaryVertical ?? '', secondaryVerticals: p.secondaryVerticals ?? [], verticalFit: p.verticalFit ?? '', verticalReason: p.verticalReason ?? '' });
+        setFinalidade(p?.finalidade ?? '');
+        setDecision(p?.decision);
+        setTrl(p?.trl);
       })
       .catch((e: Error) => vivo && setErro(e.message));
     return () => {
@@ -110,6 +117,10 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
     strengths: base?.payload.strengths ?? '',
     limitations: base?.payload.limitations ?? '',
     ...(base?.payload.evidenceValidations ? { evidenceValidations: base.payload.evidenceValidations } : {}),
+    ...(finalidade ? { finalidade } : {}),
+    ...(base?.payload.plano ? { plano: base.payload.plano } : {}),
+    ...(decision ? { decision } : {}),
+    ...(trl ? { trl } : {}),
   });
 
   const previa = useMemo(() => {
@@ -120,7 +131,7 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
       return { r: null, erro: (e as Error).message };
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [metodo, notas, enq]);
+  }, [metodo, notas, enq, finalidade, decision, trl]);
 
   useEffect(() => {
     if (sugestao !== 'aguardando' || !metodo) return;
@@ -132,7 +143,7 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
     const sugeridas: Array<{ id: string; value: number; justification: string; suggested?: NonNullable<NotaCriterio['suggested']> }> = doBloco
       ? doBloco.notas
       : formulario.length
-        ? sugestaoN1(formulario, FORMULARIO_POR_CRITERIO)
+        ? sugestaoN1(formulario, FORMULARIO_POR_CRITERIO).filter(s=>!metodo.decisionPolicy || !['regulatory','capital'].includes(s.id))
         : [];
     const enqForm = doBloco?.enquadramento && /^(V[1-6]|ADJ|OUT)$/.test(doBloco.enquadramento.primaryVertical) ? doBloco.enquadramento : null;
     const vertical = enqForm ? '' : /^V[1-6]$/.test(verticalSugerida) ? verticalSugerida : '';
@@ -159,32 +170,54 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
   const maturidade = mesa.filter((c) => c.pillar === 'maturity');
   // Notas sugeridas pelo formulário precisam de confirmação (e de justificativa se mudarem mais de 1 ponto).
   const bloqueioSug = metodo ? bloqueioSugestoes(notas, metodo) : null;
+  const temAnvisa = evidenciasPub.some((ev) => ev.source === 'ANVISA' && ev.state !== 'DESCARTADA');
+  const consultouAnvisa = notas.find((n) => n.id === 'regulatory')?.consultas?.some((x) => /^ANVISA/i.test(String(x?.fonte ?? '')));
+  const anvisaRegistro = temAnvisa ? true : consultouAnvisa ? false : undefined;
   // Alertas de coerência (avisos e bloqueios); COH-SUG-DIF já aparece pela regra da sugestão.
-  const alertas = metodo ? alertasCoerencia(payload(), metodo, { uf: l.fluxo.data.dados?.campos?.uf, concluindoN1: true, formulario: formDisec, cnae: registro?.cnae }).filter((a) => a.code !== 'COH-SUG-DIF') : [];
+  const alertas = metodo ? alertasCoerencia(payload(), metodo, { uf: l.fluxo.data.dados?.campos?.uf, concluindoN1: true, formulario: formDisec, cnae: registro?.cnae, anvisaRegistro }).filter((a) => a.code !== 'COH-SUG-DIF') : [];
   const bloqueiosCoe = alertas.filter((a) => a.level === 'bloqueio');
-  const progressoPerguntas = progressoAprofundamento(perguntas, 'desk', mesa.map(c => c.id));
-  const pronta = !!previa?.r?.complete && !previa.erro && !bloqueioSug && !bloqueiosCoe.length && progressoPerguntas.completo;
+  const pronta = !!previa?.r?.complete && !previa.erro && !bloqueioSug && !bloqueiosCoe.length;
   const faltas = [
     ...(previa?.r ? [...previa.r.pending.map((id) => metodo?.criteria.find((c) => c.id === id)?.code ?? id), ...previa.r.missingContext] : []),
     ...(bloqueioSug ? [bloqueioSug.code === 'UNCONFIRMED_SUGGESTION' ? `confirmar ${bloqueioSug.criteria.join(', ')}` : `justificar ${bloqueioSug.criteria.join(', ')}`] : []),
     ...bloqueiosCoe.map((a) => `${a.code} (${a.criterion})`),
-    ...(!progressoPerguntas.completo ? [`responder ${progressoPerguntas.pendentes.length} perguntas obrigatórias`] : []),
   ];
   const salvar = (concluir: boolean) => void salvarN1(l, payload(), concluir, perguntas);
+
+  // Com a N1 aberta, a barra lateral do sistema fica recolhida e indisponível (a janela ganha largura, a altura
+  // é a mesma). Ao fechar, volta como estava. O painel roda num iframe da mesma origem.
+  useEffect(() => {
+    let doc: Document | null = null;
+    try {
+      doc = window.parent !== window ? window.parent.document : null;
+    } catch {
+      doc = null;
+    }
+    const ws = doc?.getElementById('adtis-workspace');
+    const barra = doc?.querySelector<HTMLElement>('aside');
+    if (!ws || !barra) return;
+    const estavaRecolhida = ws.classList.contains('adtis-is-collapsed');
+    const antes = { pointerEvents: barra.style.pointerEvents, opacity: barra.style.opacity };
+    ws.classList.add('adtis-is-collapsed');
+    barra.style.pointerEvents = 'none';
+    barra.style.opacity = '0.35';
+    barra.setAttribute('aria-disabled', 'true');
+    barra.setAttribute('inert', '');
+    return () => {
+      if (!estavaRecolhida) ws.classList.remove('adtis-is-collapsed');
+      barra.style.pointerEvents = antes.pointerEvents;
+      barra.style.opacity = antes.opacity;
+      barra.removeAttribute('aria-disabled');
+      barra.removeAttribute('inert');
+    };
+  }, []);
   const pre = previa?.r;
-  // Fases da tela (só organização; a regra de conclusão é a mesma): F1 informativo, F2 perguntas, F3 verticais.
   const alinhamentoF2 = alinhamento.filter((c) => c.id !== 'vertical');
   const verticalF3 = mesa.filter((c) => c.id === 'vertical');
-  const pendentes = (lista: readonly { id: string; code: string }[]) => lista.filter((c) => pre?.pending.includes(c.id) || progressoPerguntas.pendentes.some(p => p.criterio === c.id)).map((c) => c.code);
+  const pendentes = (lista: readonly { id: string; code: string }[]) => lista.filter((c) => pre?.pending.includes(c.id)).map((c) => c.code);
+  const pautaN2 = metodo ? pontosAConfirmar({payload:payload(),method:metodo}).filter(p=>p.criterio!=='B1') : [];
   const falta2 = pendentes([...alinhamentoF2, ...maturidade]);
   const falta3 = [...pendentes(verticalF3), ...(pre?.missingContext ?? []).map((t) => (/encaixe/i.test(t) ? 'encaixe' : 'enquadramento'))];
-  const fases: FaseN1[] = [
-    { n: 1, titulo: 'Triagem de mesa', sub: 'Informativo: como avaliar', status: 'Leitura', ok: visitou },
-    { n: 2, titulo: 'Maturidade e Alinhamento', sub: 'A1 a A5, B3 e B5 · sua pesquisa', status: falta2.length ? `Falta ${falta2.join(', ')}` : 'Pronta', ok: !!pre && !falta2.length },
-    { n: 3, titulo: 'Verticais DISEC', sub: 'Enquadramento e B1', status: falta3.length ? `Falta ${falta3.join(', ')}` : 'Pronta', ok: !!pre && !falta3.length },
-    { n: 4, titulo: 'Resultado', sub: 'Nota e trilha preliminares', status: pronta ? 'Pronto para concluir' : 'Preliminar', ok: pronta },
-  ];
-  const proxima = ['', 'Começar a F2', 'Avançar para a F3', 'Ver o resultado'][fase];
   const itemIndice = (c: (typeof mesa)[number]) => {
     const n = notas.find((x) => x.id === c.id);
     return { id: c.id, code: c.code, nome: c.name, nota: n?.value ?? null, ok: !!metodo && respostaCompleta(metodo, n), pendente: !!pre?.pending.includes(c.id) };
@@ -195,10 +228,11 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
     const caixa = corpo.current;
     if (alvo && caixa) caixa.scrollTo({ top: alvo.getBoundingClientRect().top - caixa.getBoundingClientRect().top + caixa.scrollTop - topo - 12, behavior: 'smooth' });
   };
-  const irFase = (n: 1 | 2 | 3 | 4) => {
-    setFase(n);
-    if (n > 1) setVisitou(true);
-    corpo.current?.scrollTo({ top: 0 });
+  /** Tela única: "ir para" rola até a seção (2 = Alinhamento e Maturidade, 3 = Verticais). */
+  const irSecao = (n: 2 | 3) => {
+    const alvo = corpo.current?.querySelector<HTMLElement>(`[data-secao-n1="${n}"]`);
+    const caixa = corpo.current;
+    if (alvo && caixa) caixa.scrollTo({ top: alvo.getBoundingClientRect().top - caixa.getBoundingClientRect().top + caixa.scrollTop - 12, behavior: 'smooth' });
   };
 
   return (
@@ -218,26 +252,61 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
         )}
         {metodo && (
           <>
-            <FasesN1 fases={fases} atual={fase} ir={irFase}>
-              {fase === 2 && (
-                <IndiceCriterios
-                  grupos={[
-                    { titulo: 'Alinhamento', itens: alinhamentoF2.map(itemIndice) },
-                    { titulo: 'Maturidade', itens: maturidade.map(itemIndice) },
-                  ]}
-                  ir={irCriterio}
-                />
+            {/* N1 em uma tela só, sem reunião: índice fixo dos critérios no topo (antes eram as abas F1 a F4). */}
+            <div className="g1-fases" style={{ position: 'sticky', top: -18, zIndex: 3, background: '#fff', boxShadow: '0 -18px 0 #f3f8f5, 0 4px 10px -8px rgba(0,0,0,.25)' }} data-indice-n1>
+              <IndiceCriterios
+                grupos={[
+                  { titulo: 'Alinhamento', itens: alinhamentoF2.map(itemIndice) },
+                  { titulo: 'Maturidade', itens: maturidade.map(itemIndice) },
+                  { titulo: 'Verticais', itens: verticalF3.map(itemIndice) },
+                ]}
+                ir={irCriterio}
+              />
+            </div>
+            {/* Preparação em um quadro: data da N2, finalidade e documentos (antes eram três faixas). */}
+            <div className="dnote" data-preparacao style={{ margin: '0 0 12px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12, alignItems: 'start' }}>
+              <div data-finalidade style={{ display: 'grid', gap: 4 }}>
+                <b style={{ fontSize: 13 }}>Finalidade</b>
+                <select aria-label="Finalidade da avaliação" value={finalidade} onChange={(e) => setFinalidade(e.target.value as typeof finalidade)}>
+                  <option value="">Não declarada</option>
+                  <option value="desenvolvimento">Desenvolvimento da empresa</option>
+                  <option value="piloto">Seleção para piloto</option>
+                  <option value="parceria">Avanço de parceria</option>
+                </select>
+                <small style={{ color: '#64748b' }}>{metodo.decisionPolicy ? 'Define os requisitos de avanço; obrigatória para concluir a avaliação.' : 'Orienta o parecer; não muda a nota nesta versão.'}</small>
+              </div>
+              {documentos && documentos.recebidos.length + documentos.aReceber.length > 0 && (
+                <div data-documentos style={{ display: 'grid', gap: 4 }}>
+                  <b style={{ fontSize: 13, color: documentos.aReceber.length ? '#b45309' : '#0f766e' }}>
+                    {documentos.aReceber.length ? `Documentos a receber (${documentos.aReceber.length})` : 'Documentos recebidos'}
+                  </b>
+                  <small style={{ color: '#3f544d' }}>
+                    {documentos.aReceber.length > 0 && <>{documentos.aReceber.join(' · ')}. </>}
+                    {documentos.recebidos.length > 0 && <>Recebidos: {documentos.recebidos.join(' · ')}. </>}
+                    Opcionais, até a N2.
+                  </small>
+                </div>
               )}
-            </FasesN1>
-            <MarcarN2 l={l} metodo={metodo} ocupado={ocupado} />
-            {fase === 1 && (
+            </div>
+            <div className="dnote" data-n1-pesquisa style={{display:'grid',gap:8,marginBottom:12}}>
+              <b>N1 · pesquisa com as fontes disponíveis</b>
+              <p>Consulte site, cadastros, publicações e material já recebido. Dê nota apenas ao que puder sustentar. Não é necessário obter respostas, demonstração ou compromissos da startup nesta etapa.</p>
+              <button type="button" className="btn" disabled={ocupado} onClick={()=>setNotas(ns=>deferMissingDeskScores(ns,metodo))}>Levar critérios sem informação para a N2</button>
+              <small>O enquadramento nas verticais (B1) continua obrigatório. Lacunas ficam sem nota e seguem para confirmação na entrevista. Execução, recursos, proteção de dados e TRL são tratados na N2.</small>
+            </div>
+            <details className="dnote" data-pauta-n2 style={{marginBottom:12}}>
+              <summary style={{cursor:'pointer',fontWeight:600}}>Pauta para a N2 · {pautaN2.length} pontos a confirmar</summary>
+              {pautaN2.length?<ul>{pautaN2.map(p=><li key={p.id}>{p.texto}</li>)}</ul>:<p>Nenhuma lacuna registrada na pesquisa.</p>}
+            </details>
+            <details data-guia-n1 style={{ margin: '0 0 12px' }}>
+              <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Como avaliamos na N1 (guia rápido)</summary>
               <>
                 <GuiaTriagem />
                 <ComoAvaliamos />
-                <MapaCriterios metodo={metodo} criterios={mesa} faseDe={(c) => (c.id === 'vertical' ? 'F3 · Verticais' : 'F2 · Perguntas')} />
+                <MapaCriterios metodo={metodo} criterios={mesa} faseDe={(c) => (c.id === 'vertical' ? 'Verticais' : 'Alinhamento e Maturidade')} />
               </>
-            )}
-            {fase === 2 && sugestao === 'aplicada' && (
+            </details>
+            {sugestao === 'aplicada' && (
               <div className="dnote">
                 <span className="tg" style={cor('#0f766e')}>Notas sugeridas</span>
                 <p>
@@ -247,40 +316,38 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
                 </p>
               </div>
             )}
-            {fase === 2 && documentos && documentos.recebidos.length + documentos.aReceber.length > 0 && (
-              <div className="dnote" data-documentos style={{ margin: '0 0 12px' }}>
-                <span className="tg" style={cor(documentos.aReceber.length ? '#b45309' : '#0f766e')}>
-                  {documentos.aReceber.length ? `Documentos a receber (${documentos.aReceber.length})` : 'Documentos recebidos'}
-                </span>
-                <p style={{ margin: '6px 0 0' }}>
-                  {documentos.aReceber.length > 0 && <>A receber, até a N2: {documentos.aReceber.join(' · ')}. </>}
-                  {documentos.recebidos.length > 0 && <>Recebidos: {documentos.recebidos.join(' · ')}. </>}
-                  São opcionais: a N1 segue com o formulário e a pesquisa de mesa.
-                </p>
-              </div>
-            )}
-            {fase === 2 &&
-              (() => {
+            {metodo && (() => {
+              // Proposta revisada: incerteza esperada (nota só declarada, critério em branco, pilar na zona de revisão).
+              // Só aviso: a obrigatoriedade entra depois da calibração.
+              // "Em branco" é o estado normal durante a pesquisa: as pendências aparecem no resultado, no fim da tela.
+              const faltam = incertezasFaltando(payload(), metodo, { notas: previa?.r?.notes ?? {}, fase: 'desk' }).filter((x) => x.motivo !== 'critério em branco');
+              return faltam.length ? (
+                <div className="dnote" data-incertezas-faltando style={{ margin: '0 0 12px' }}>
+                  <span className="tg" style={cor('#b45309')}>Incerteza a registrar</span>
+                  <span style={{ flex: 1 }}>
+                    {/* Agrupado por motivo: só os códigos (antes repetia o motivo em cada critério). */}
+                    {[...new Set(faltam.map((x) => x.motivo))].map((m) => `${faltam.filter((x) => x.motivo === m).map((x) => x.code).join(', ')}: ${m}`).join(' · ')}. Diga o que falta saber e como verificar; vira ponto a confirmar na N2.
+                  </span>
+                </div>
+              ) : null;
+            })()}
+            {(() => {
                 // 3.3 · Kit de pesquisa: só abre a busca no navegador do analista; o sistema não acessa esses sites.
                 const campos = l.fluxo.data.dados?.campos;
                 const links = linksDePesquisa({ cnpj: campos?.cnpj ?? (l.e.dados?.cnpj as string | undefined), nome: l.e.n, cidade: campos?.municipio });
                 return links.length ? (
-                  <div className="dnote" data-kit-pesquisa style={{ margin: '0 0 12px' }}>
-                    <span className="tg" style={cor('#0f766e')}>Onde pesquisar</span>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <p style={{ margin: '0 0 8px' }}>Os links abrem a busca já preenchida no seu navegador. Marque em cada critério as fontes que consultou e cole o link da evidência.</p>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                        {links.map((k) => (
-                          <a key={k.id} className="btn" data-kit={k.id} href={k.url} target="_blank" rel="noopener noreferrer" title={k.dica}>
-                            {k.rotulo}
-                          </a>
-                        ))}
-                      </div>
-                    </div>
+                  <div className="dnote" data-kit-pesquisa style={{ margin: '0 0 12px', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}
+                    title="Os links abrem a busca já preenchida no seu navegador. Marque em cada critério as fontes que consultou e cole o link da evidência.">
+                    <b style={{ fontSize: 13 }}>Onde pesquisar:</b>
+                    {links.map((k) => (
+                      <a key={k.id} className="btn" data-kit={k.id} href={k.url} target="_blank" rel="noopener noreferrer" title={k.dica} style={{ padding: '4px 10px', fontSize: 13 }}>
+                        {k.rotulo}
+                      </a>
+                    ))}
                   </div>
                 ) : null;
               })()}
-            {fase === 2 && evidenciasPub.length > 0 && (
+            {evidenciasPub.length > 0 && (
               <div className="dnote" data-evidencias-publicas style={{ margin: '0 0 12px' }}>
                 <span className="tg" style={cor('#0f766e')}>Evidências públicas (ANVISA / PNCP)</span>
                 <p style={{ margin: '6px 0 8px' }}>
@@ -351,26 +418,26 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
                 </div>
               </div>
             )}
-            {fase === 2 && (
-              <>
-                <Grp titulo="Alinhamento ao DISEC · B3 e B5 na mesa" sub={`corte ${CORTE} · B1 na F3 · B2 e B4 na entrevista`}>
+            {(
+              <div data-secao-n1="2">
+                <Grp titulo="Alinhamento ao DISEC · B3 e B5 na mesa" sub={`corte ${CORTE} · B1 em Verticais · B2 e B4 ficam para a N2`}>
                   <Dica titulo="Alinhamento mede o quanto a empresa conversa com o Distrito.">
-                    B3 (impacto no SUS) e B5 (território) são obrigatórios na N1. Responda as perguntas de apoio com o que a pesquisa mostrou e só então marque a nota. Na dúvida entre duas notas, fique com a menor e anote o motivo. O B1 (verticais) fica na F3.
+                    B3 (impacto no SUS) e B5 (território) são obrigatórios na N1. Pesquise, registre o que encontrou e só então marque a nota. Na dúvida entre duas notas, fique com a menor e anote o motivo. O B1 fica em Verticais, mais abaixo.
                   </Dica>
                   <ListaCriterios metodo={metodo} criterios={alinhamentoF2} notas={notas} mudarNota={mudarNota} enquadramento={enq} formulario={formulario} fase="desk" perguntas={perguntas} mudarPerguntas={mudarPerguntas} />
                 </Grp>
                 <Grp titulo="Maturidade · o que a mesa permitir" sub="o que não souber fica em branco (não vale zero)">
                   <Dica titulo="Maturidade mede o quanto a empresa já está pronta (produto, mercado, equipe, regulação e capital).">
-                    O bloco azul mostra o que a startup declarou no formulário. Use como pista, não como prova: confira no site e nos documentos. Sem informação, deixe em branco; a entrevista (N2) completa.
+                    O bloco azul mostra o que a startup declarou no formulário. Use como pista, não como prova: confira no site e nos documentos. Sem informação, deixe em branco e registre a incerteza; a N2 confirma.
                   </Dica>
                   <ListaCriterios metodo={metodo} criterios={maturidade} notas={notas} mudarNota={mudarNota} enquadramento={enq} formulario={formulario} fase="desk" perguntas={perguntas} mudarPerguntas={mudarPerguntas} />
                 </Grp>
-              </>
+              </div>
             )}
-            {fase === 3 && (
-              <>
+            {(
+              <div data-secao-n1="3">
                 <Dica titulo="Verticais DISEC: onde a solução se encaixa no Distrito.">
-                  Leia os cartões V1 a V6, escolha a vertical principal (clique no cartão), até duas secundárias e o tipo de encaixe, e escreva o motivo. A régua sugere a nota do B1 a partir do enquadramento; confira e confirme. Na entrevista (N2), o enquadramento é revisto com a empresa.
+                  Escolha a vertical principal, até duas secundárias e o tipo de encaixe, e escreva o motivo. A régua sugere a nota do B1 a partir do enquadramento; confira e confirme.
                 </Dica>
                 {cnae.candidatas.length > 0 && (
                   <div className="dnote" data-cnae-dica style={{ margin: '0 0 12px' }}>
@@ -386,9 +453,9 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
                 <Grp titulo="B1 · Aderência às verticais" sub="obrigatório na N1">
                   <ListaCriterios metodo={metodo} criterios={verticalF3} notas={notas} mudarNota={mudarNota} enquadramento={enq} formulario={formulario} fase="desk" perguntas={perguntas} mudarPerguntas={mudarPerguntas} />
                 </Grp>
-              </>
+              </div>
             )}
-            {fase > 1 && alertas.length > 0 && (
+            {alertas.length > 0 && (
               <div className="coe-faixa" role="status" aria-label="Alertas de coerência" style={{ margin: '0 0 12px', padding: '10px 14px', borderRadius: 10, border: `1px solid ${bloqueiosCoe.length ? '#e9a5a0' : '#f0c36d'}`, background: bloqueiosCoe.length ? '#fdf0ef' : '#fff7e6', color: '#3d2a00', fontSize: 14 }}>
                 <b>Alertas de coerência</b>
                 <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
@@ -396,71 +463,44 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
                 </ul>
               </div>
             )}
-            {fase === 4 && <ResultadoN1 metodo={metodo} criterios={mesa} notas={notas} enq={enq} pre={pre ?? undefined} erro={previa?.erro} ir={irFase} />}
-            {fase === 4 && base && <PorQueResultado analysisId={l.id} />}
+            <div data-secao-n1="4">
+              <ResultadoN1 metodo={metodo} criterios={mesa} notas={notas} enq={enq} pre={pre ?? undefined} erro={previa?.erro} ir={irSecao} />
+              {base && <PorQueResultado analysisId={l.id} />}
+            </div>
           </>
         )}
       </div>
       <div className="mf">
         {(() => {
-          const aviso = !metodo ? 'Carregando a metodologia…' : fase === 1 ? 'F1 é só leitura: leia e avance para a F2' : pronta ? 'Triagem de mesa pronta para concluir' : `Falta: ${faltas.join(', ') || 'revisar os critérios'}`;
-          return <span className={`dsum${fase === 1 || pronta ? ' info' : ''}`} title={aviso}>{aviso}</span>;
+          if (!metodo) return <span className="dsum">Carregando a metodologia…</span>;
+          if (pronta) return <span className="dsum info">Triagem de mesa pronta para concluir</span>;
+          // Rodapé curto: códigos dos critérios pendentes (clicáveis, levam ao critério) e um resumo do resto.
+          const codigos = [...new Set(faltas.flatMap((t) => t.match(/\b[ABC][1-5]\b/g) ?? []))];
+          const outros = faltas.filter((t) => !/\b[ABC][1-5]\b/.test(t)).map((t) => t.replace(/^responder /, ''));
+          return (
+            <span className="dsum" data-pendencias-n1 title={faltas.join(' · ')} style={{ flex: '1 1 auto', minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', alignSelf: 'center' }}>
+              Falta:{' '}
+              {codigos.map((code, i) => (
+                <button key={code} type="button" onClick={() => { const c = metodo.criteria.find((x) => x.code === code); if (c) (code === 'B1' ? irSecao(3) : irCriterio(c.id)); }}
+                  style={{ border: 0, background: 'none', padding: 0, color: 'inherit', textDecoration: 'underline', cursor: 'pointer', font: 'inherit', fontWeight: 700 }}>
+                  {(i ? ', ' : '') + code}
+                </button>
+              ))}
+              {outros.length > 0 && <>{codigos.length ? ' · ' : ''}{outros.join(' · ')}</>}
+              {!codigos.length && !outros.length && 'revisar os critérios'}
+            </span>
+          );
         })()}
-        <span style={{ flex: 1 }} />
         <button type="button" className="btn" onClick={fecharModal}>
           Cancelar
         </button>
         <button type="button" className="btn" disabled={!metodo || ocupado || !!previa?.erro} onClick={() => salvar(false)}>
           Salvar rascunho
         </button>
-        {metodo && fase > 1 && (
-          <button type="button" className="btn" onClick={() => irFase((fase - 1) as 1 | 2 | 3)}>
-            ← Voltar
-          </button>
-        )}
-        {fase < 4 ? (
-          <button type="button" className="btn dk" disabled={!metodo} onClick={() => irFase((fase + 1) as 2 | 3 | 4)}>
-            {proxima} →
-          </button>
-        ) : (
-          <button type="button" className="btn dk" disabled={!pronta || ocupado} onClick={() => salvar(true)}>
-            Concluir N1 → Agenda
-          </button>
-        )}
-      </div>
-    </Modal>
-  );
-}
-
-/** 5.2 · Ao abrir a N1, a tela pede a data da N2 (sugestão: 10 dias corridos, configurável no método). */
-function MarcarN2({ l, metodo, ocupado }: { l: LinhaFila; metodo: MetodoDisec | null; ocupado: boolean }): ReactElement {
-  const reuniao = l.fluxo.data.reuniao;
-  const [data, setData] = useState(() => reuniao?.data ?? sugestaoDataN2(new Date(), metodo));
-  const [hora, setHora] = useState(reuniao?.hora ?? '10:00');
-  const [editar, setEditar] = useState(false);
-  if (reuniao && !editar)
-    return (
-      <div className="dnote" data-marcar-n2 style={{ margin: '0 0 12px' }}>
-        <span className="tg" style={cor('#0f766e')}>Reunião da N2</span> Marcada para {reuniao.data.split('-').reverse().join('/')} às {reuniao.hora}. A N1 precisa fechar até 2 dias antes.{' '}
-        <button type="button" className="btn" onClick={() => setEditar(true)}>
-          Mudar a data
+        <button type="button" className="btn dk" disabled={!pronta || ocupado} onClick={() => salvar(true)}>
+          Concluir N1 → Agenda
         </button>
       </div>
-    );
-  return (
-    <div className="dnote" data-marcar-n2 style={{ margin: '0 0 12px', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-      <span className="tg" style={cor('#b45309')}>Marque a N2</span>
-      <span style={{ flex: '1 1 260px' }}>A reunião com a startup é marcada já agora; a N1 corre até 2 dias antes dela.</span>
-      <input type="date" aria-label="Data da N2" value={data} onChange={(e) => setData(e.target.value)} style={{ width: 'auto', flex: '0 0 auto' }} />
-      <input type="time" aria-label="Hora da N2" value={hora} onChange={(e) => setHora(e.target.value)} style={{ width: 'auto', flex: '0 0 auto' }} />
-      <button
-        type="button"
-        className="btn dk"
-        disabled={ocupado || !data || !hora}
-        onClick={() => void marcarReuniaoN1(l, data, hora).then((ok) => ok && setEditar(false))}
-      >
-        Marcar a N2
-      </button>
-    </div>
+    </Modal>
   );
 }

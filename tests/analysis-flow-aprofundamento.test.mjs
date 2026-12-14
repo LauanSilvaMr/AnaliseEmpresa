@@ -17,11 +17,11 @@ const evaluation = {
 };
 const context = { actorId: 'analista', people: [{ id: 'analista', role: 'ANALISTA' }], analysis: { state: 'EM_AUDITORIA' }, evaluation };
 
-test('N1 salva respostas incompletas como rascunho, mas exige todas para avançar', () => {
+test('N1 preserva anotações opcionais e avança sem exigir respostas de entrevista', () => {
   const draft = applyFlowAction(flow(2), context, { action: 'n1', revision: 1, concluir: false, perguntas: { technology: ['Resposta parcial'] } });
   assert.equal(draft.stage, 2);
   assert.deepEqual(draft.data.perguntasN1, { technology: ['Resposta parcial'] });
-  assert.throws(() => applyFlowAction(draft, context, { action: 'n1', revision: 2 }), e => e.code === 'N1_QUESTIONS_INCOMPLETE');
+  assert.equal(applyFlowAction(draft, context, { action: 'n1', revision: 2 }).stage,3);
   const done = applyFlowAction(draft, context, { action: 'n1', revision: 2, perguntas: respostas('desk') });
   assert.equal(done.stage, 3);
   assert.deepEqual(done.data.perguntasN1, respostas('desk'));

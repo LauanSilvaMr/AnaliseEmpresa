@@ -1,6 +1,6 @@
 import type { CriterioDisec, MetodoDisec, PayloadDisec } from "./disec-method.mjs";
 
-export type TipoPonto = "branco" | "declarada" | "coerencia" | "revisao";
+export type TipoPonto = "branco" | "declarada" | "incerteza" | "coerencia" | "revisao";
 export type EstadoPonto = "confirmado" | "ajustado";
 export interface PontoConfirmar { id: string; tipo: TipoPonto; criterio: string | null; texto: string }
 export interface ParteRoteiro { id: string; titulo: string; minutos: number; conteudo?: string; criterios: ReadonlyArray<string>; pontos?: boolean }

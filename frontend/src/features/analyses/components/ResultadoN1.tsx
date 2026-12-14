@@ -63,16 +63,16 @@ export function ResultadoN1({ metodo, criterios, notas, enq, pre, erro, ir }: {
           <b>Falta para concluir</b>
           <ul>
             {faltaCrit.map((c) => (
-              <li key={c.id}><span>{c.code} · {c.name}</span><button type="button" className="btn" onClick={() => ir(faseDe(c))}>Ir para a F{faseDe(c)}</button></li>
+              <li key={c.id}><span>{c.code} · {c.name}</span><button type="button" className="btn" onClick={() => ir(faseDe(c))}>Ir até o critério</button></li>
             ))}
             {faltaCtx.map((t) => (
-              <li key={t}><span>{t}</span><button type="button" className="btn" onClick={() => ir(3)}>Ir para a F3</button></li>
+              <li key={t}><span>{t}</span><button type="button" className="btn" onClick={() => ir(3)}>Ir até Verticais</button></li>
             ))}
             {erro && <li><span>{erro}</span></li>}
           </ul>
         </div>
       )}
-      {completo && <div className="r1-ok">Tudo preenchido. Confira o resumo e conclua a N1: a startup segue para a Agenda da entrevista (N2).</div>}
+      {completo && <div className="r1-ok">Pesquisa pronta para concluir. As informações não localizadas seguem para a N2 sem nota inventada. A startup segue para a Agenda da entrevista.</div>}
 
       <div className="r1-g">
         <div className="r1-box">
@@ -90,7 +90,7 @@ export function ResultadoN1({ metodo, criterios, notas, enq, pre, erro, ir }: {
                   <tr className={c.pillar === 'alignment' ? 'r-ali' : 'r-mat'}>
                     <td><i>{c.code}</i>{c.name}</td>
                     <td>
-                      {v == null ? <span className="r1-vz">em branco</span> : (
+                      {v == null ? <span className="r1-vz">{s?.deskResearch?'Confirmar na N2':'sem informação'}</span> : (
                         <span className="r1-nt" title={`${v} · ${ROTULOS_ESCALA[v]}`}>
                           <span className="r1-dots" aria-hidden="true">{[1, 2, 3, 4, 5].map((d) => <i key={d} className={d <= v ? 'on' : ''} />)}</span>
                           <b>{v}</b> {ROTULOS_ESCALA[v]}

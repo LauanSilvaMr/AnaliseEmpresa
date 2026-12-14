@@ -1,4 +1,5 @@
 import {evidenceCoverage} from "./disec-evidence-coverage.mjs";
+import { decisionPending } from './disec-decision-policy.mjs';
 // References identify the source revision frozen when this evaluation was created.
 export function evidenceSources(context) {
  if(context?.version!==1)return [];
@@ -33,6 +34,7 @@ export function publicEvaluationEvidence(row){
 
 export function pendingAssessmentMessage(payload,method){
  const missing=[];
+ missing.push(...decisionPending(payload,method));
  const coverage=evidenceCoverage(payload,method);
  for(const criterion of method.criteria){
   const score=payload.scores.find(s=>s.id===criterion.id),fields=[];

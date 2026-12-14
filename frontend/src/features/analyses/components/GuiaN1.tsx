@@ -37,9 +37,9 @@ export function GuiaTriagem(): ReactElement {
       </div>
       <ol className="g1-passos">
         <li><b>F1 · Entenda antes de pontuar</b><span>Esta fase é só leitura: como a nota é formada, o que cada critério mede, onde pesquisar e o que observar.</span></li>
-        <li><b>F2 · Maturidade e Alinhamento</b><span>Com a sua pesquisa, responda as perguntas de apoio de A1 a A5, B3 e B5 e marque a nota de 1 a 5.</span></li>
+        <li><b>F2 · Pesquisa e lacunas</b><span>Registre o que encontrou para A1 a A5, B3 e B5. Quando não houver informação, marque “Não localizado na pesquisa” ou “Confirmar na N2”. As anotações detalhadas são opcionais; não invente nota.</span></li>
         <li><b>F3 · Verticais DISEC</b><span>Enquadre a solução numa vertical (V1 a V6), diga o tipo de encaixe e dê a nota do B1.</span></li>
-        <li><b>F4 · Resultado</b><span>Veja a nota e a trilha preliminares, o que falta e conclua. A entrevista (N2) completa B2, B4 e a Prontidão e fecha a nota final.</span></li>
+        <li><b>F4 · Preparar a entrevista</b><span>Confira a pesquisa e a pauta gerada para a N2. Lacunas encaminhadas não impedem concluir a N1. A entrevista confirma a solução, demonstração, recursos, equipe e compromissos antes da nota final.</span></li>
       </ol>
     </section>
   );

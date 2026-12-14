@@ -3847,6 +3847,37 @@ var HourlySchedulerService = class {
   }
 };
 
+// shared/disec-evidence-strength.mjs
+var FORCAS = Object.freeze([
+  ["declarada", "Declarada (a startup disse)"],
+  ["documento", "Documento (comprovante enviado)"],
+  ["fonte_oficial", "Fonte oficial (ANVISA, INPI, PNCP, Receita, edital conferido)"]
+]);
+var FORCA_IDS = Object.freeze(FORCAS.map(([id]) => id));
+
+// shared/disec-decision-policy.mjs
+var CHECK_LABELS = Object.freeze({
+  technology: "Tecnologia demonstrada no uso pretendido",
+  regulatory: "Situa\xE7\xE3o regulat\xF3ria compat\xEDvel com o compromisso",
+  execution: "Respons\xE1vel pela execu\xE7\xE3o e compromissos definidos",
+  funding: "Recursos suficientes para a entrega",
+  dataProtection: "Prote\xE7\xE3o de dados pessoais no escopo avaliado"
+});
+var CHECK_STATUS = Object.freeze({ pending: "Pendente", compatible: "Atendido", incompatible: "N\xE3o atendido", not_applicable: "N\xE3o se aplica" });
+var IP_STATUS = Object.freeze({ unknown: "N\xE3o verificada", none: "Sem prote\xE7\xE3o registrada", filed: "Pedido depositado", granted: "Prote\xE7\xE3o concedida" });
+
+// shared/disec-desk-research.mjs
+var DESK_RESEARCH_GUIDE = Object.freeze({
+  technology: { question: "O que as fontes dispon\xEDveis mostram sobre a solu\xE7\xE3o e seu est\xE1gio?", sources: ["Site", "Documenta\xE7\xE3o p\xFAblica", "Material j\xE1 recebido"], meetingQuestion: "Voc\xEAs podem demonstrar a solu\xE7\xE3o e explicar seus testes e limita\xE7\xF5es?" },
+  traction: { question: "H\xE1 clientes, contratos ou pilotos citados em fontes dispon\xEDveis?", sources: ["Site", "PNCP", "Not\xEDcias", "Material j\xE1 recebido"], meetingQuestion: "Quais clientes e pilotos est\xE3o ativos e quais resultados voc\xEAs conseguem comprovar?" },
+  team: { question: "Quais fun\xE7\xF5es da equipe s\xE3o identific\xE1veis publicamente?", sources: ["Site", "Perfis profissionais p\xFAblicos", "Material j\xE1 recebido"], meetingQuestion: "Quem executar\xE1 a entrega e quais compet\xEAncias ou parceiros ainda s\xE3o necess\xE1rios?" },
+  regulatory: { question: "H\xE1 registros, exig\xEAncias ou informa\xE7\xF5es regulat\xF3rias publicamente verific\xE1veis?", sources: ["ANVISA", "\xD3rg\xE3o regulador aplic\xE1vel", "Site"], meetingQuestion: "Que requisitos se aplicam a este uso e quais documentos demonstram atendimento ou dispensa?" },
+  capital: { question: "H\xE1 informa\xE7\xF5es publicadas sobre recursos ou financiamento da opera\xE7\xE3o?", sources: ["Resultados de editais", "Not\xEDcias", "Material j\xE1 recebido"], meetingQuestion: "Quais custos e prazos da entrega est\xE3o cobertos pelos recursos dispon\xEDveis ou comprometidos?" },
+  vertical: { question: "Qual produto e aplica\xE7\xE3o em sa\xFAde permitem enquadrar a solu\xE7\xE3o na vertical?", sources: ["Site", "Receita", "CNAE", "Material j\xE1 recebido"], meetingQuestion: "Qual caso de uso confirma o enquadramento e o que voc\xEAs entregam diretamente?" },
+  sus: { question: "Qual problema e benef\xEDcio ao SUS s\xE3o descritos nas fontes dispon\xEDveis?", sources: ["Site", "Publica\xE7\xF5es", "PNCP", "Material j\xE1 recebido"], meetingQuestion: "Qual benef\xEDcio ao SUS voc\xEAs conseguem demonstrar e como ser\xE1 medido no piloto?" },
+  territory: { question: "Que sede, opera\xE7\xE3o ou v\xEDnculo territorial aparece nos cadastros e publica\xE7\xF5es?", sources: ["Receita", "Munic\xEDpio IBGE", "Site", "Publica\xE7\xF5es institucionais"], meetingQuestion: "Que atua\xE7\xE3o e compromissos no territ\xF3rio voc\xEAs podem confirmar?" }
+});
+
 // shared/disec-method.mjs
 var METHOD_MODEL = "meta4";
 var pillars = [

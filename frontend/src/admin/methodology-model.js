@@ -54,6 +54,7 @@ export function diffMethod(base, proposal) {
   };
   const required = value => value ? 'Obrigatório' : 'Opcional';
   describe('Nome', base.name, proposal.name);
+  for(const [key,title] of [['minCoverage','Cobertura mínima'],['reviewBand','Zona de revisão'],['validityMonths','Validade em meses'],['decisionPolicy','Requisitos de decisão'],['calibration','Calibração']])describe(title,JSON.stringify(base[key]??null),JSON.stringify(proposal[key]??null));
   for (const key of ['maturity', 'alignment']) {
     describe('Corte de ' + pillars[key], base.thresholds[key], proposal.thresholds[key]);
   }
@@ -78,6 +79,8 @@ export function diffMethod(base, proposal) {
     describe('Orientação de ' + current.name, before.guidance, current.guidance);
     describe('Pergunta guia de ' + current.name, before.question ?? '', current.question ?? '');
     describe('Código de ' + current.name, before.code ?? '', current.code ?? '');
+    describe('Âncoras de ' + current.name, JSON.stringify(before.anchors??{}), JSON.stringify(current.anchors??{}));
+    describe('Pergunta-chave de ' + current.name, JSON.stringify(before.keyQuestion??null), JSON.stringify(current.keyQuestion??null));
     const questions = c => (c.questions || []).map(q=>q.id+' · '+q.text+(q.required?' (obrigatória)':' (opcional)')).join('\n');
     describe('Perguntas de ' + current.name, questions(before), questions(current));
   }

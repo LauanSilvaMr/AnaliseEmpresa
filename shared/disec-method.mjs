@@ -14,6 +14,9 @@
  * antiga não interfira na nova.
  * Mapa completo e limites: docs/GUIA-DO-CODIGO.md.
  */
+import { DECISION_POLICY_VERSION, decisionPending, decisionRequirements, hasDecisionPolicy, validateDecisionDetails } from './disec-decision-policy.mjs';
+import { deskResearchValid, isDeferredDeskScore } from './disec-desk-research.mjs';
+
 export const METHOD_MODEL = "meta4";
 
 export const pillars = [
@@ -304,6 +307,7 @@ export const isMeta4 = (m) => m?.model === METHOD_MODEL;
 export function validateMethod(input) {
   requireThat(input && typeof input === "object", "Informe a metodologia.");
   const m = structuredClone(input);
+  requireThat(m.decisionPolicy === undefined || (m.decisionPolicy && Object.keys(m.decisionPolicy).length === 1 && m.decisionPolicy.version === DECISION_POLICY_VERSION), 'Política de decisão desconhecida.');
   requireThat(
     isMeta4(m),
     "Metodologia anterior à Meta 4 (escala 0 a 5) não é mais aceita. Use a metodologia Meta 4.",
@@ -401,6 +405,11 @@ export function validateMethod(input) {
     );
   }
   requireThat(ids.has("vertical"), "O critério de aderência às verticais (vertical) é obrigatório na Meta 4.");
+  if (hasDecisionPolicy(m)) {
+    requireThat(['technology','regulatory','capital'].every(id=>ids.has(id)), 'A política de decisão exige A1, A4 e A5.');
+    requireThat(m.minCoverage >= .7 && Array.isArray(m.reviewBand) && m.validityMonths >= 1, 'A política de decisão exige cobertura mínima de 70%, zona de revisão e validade.');
+    requireThat(m.criteria.every(c=>m.scale.every(s=>short(c.anchors[String(s.value)],300))), 'A política de decisão exige âncoras para todas as notas.');
+  }
   const desk = m.phases?.desk, interview = m.phases?.interview;
   requireThat(
     Array.isArray(desk) && Array.isArray(interview) &&
@@ -575,6 +584,8 @@ export function reviewBandHits(notes, m) {
 
 // Valida as respostas (escala, evidência acima do limite, quem preencheu) e o contexto da avaliação.
 function readInput(input, m) {
+  const decisionError = input && validateDecisionDetails(input, m);
+  requireThat(!decisionError, decisionError);
   requireThat(
     input &&
       Array.isArray(input.scores) &&
@@ -587,6 +598,7 @@ function readInput(input, m) {
     const c = m.criteria.find((x) => x.id === s?.id);
     requireThat(c && !ids.has(s.id), "Critério desconhecido ou repetido.");
     ids.add(s.id);
+    requireThat(deskResearchValid(s.deskResearch), 'Registro da pesquisa N1 inválido: situação conhecida e observação de até 1.000 caracteres.');
     const questions = c.questions || [];
     const answers = s.answers === undefined ? [] : s.answers;
     requireThat(Array.isArray(answers) && answers.length <= questions.length, 'Respostas manuais inválidas.');
@@ -683,13 +695,17 @@ export function calculatePreliminary(input, method) {
   const scores = readInput(input, m);
   const desk = m.phases.desk;
   const notes = pillarNotes(scores, m, desk);
-  const deskPending = phaseCriteria(m, "desk").filter((c) => c.required && blank(scores, c.id)).map((c) => c.id);
+  const deferred = scores.some(s=>desk.includes(s.id)&&isDeferredDeskScore(s));
+  const deskPending = phaseCriteria(m, "desk").filter((c) => c.required && blank(scores, c.id) && (c.id==='vertical'||!isDeferredDeskScore(scores.find(s=>s.id===c.id)))).map((c) => c.id);
   const missingContext = [];
   if (!input.primaryVertical || !input.verticalReason.trim()) missingContext.push("Enquadramento nas verticais");
   if (/^V[1-6]$/.test(input.primaryVertical) && !input.verticalFit) missingContext.push("Tipo de encaixe na vertical");
   const incomplete = incompletePillars(scores, m, desk);
-  for (const i of incomplete) missingContext.push(i.text);
-  const ready = notes.maturity !== null && notes.alignment !== null && incomplete.length === 0;
+  // Cada lacuna que impede a cobertura deve ser encaminhada; isso conclui só a pesquisa.
+  for (const i of incomplete) {
+    if (!i.missing.every(id => isDeferredDeskScore(scores.find(s => s.id === id)))) missingContext.push(i.text);
+  }
+  const ready = !deferred && notes.maturity !== null && notes.alignment !== null && incomplete.length === 0;
   return {
     preliminary: true,
     complete: deskPending.length === 0 && missingContext.length === 0 && notes.alignment !== null,
@@ -733,6 +749,7 @@ export function calculateAssessment(input, method) {
     m.criteria.filter((c) => !contested(input, c.id)).map((c) => c.id),
   );
   for (const i of incomplete) missingContext.push(i.text);
+  missingContext.push(...decisionPending(input, m));
   const complete =
     requiredPending.length === 0 &&
     missingContext.length === 0 &&
@@ -744,6 +761,7 @@ export function calculateAssessment(input, method) {
     pending,
     requiredPending,
     missingContext,
+    ...(hasDecisionPolicy(m) ? { decisionRequirements: decisionRequirements(input, m), calibrationStatus: m.calibration?.status ?? 'pending' } : {}),
     incompletePillars: incomplete.map((i) => i.pillar),
     reviewBandPillars: complete ? reviewBandHits(notes, m) : [],
     // 2.5 · Validade gravada com o resultado (a trilha passa a "a reavaliar" depois do prazo).

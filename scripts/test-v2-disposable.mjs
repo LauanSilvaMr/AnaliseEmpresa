@@ -68,7 +68,9 @@ try {
   }
   assert.ok(ready, "fresh disposable server did not become ready");
   const focus = process.argv.includes("--focused");
-  const suite = process.argv.includes("--registration-details-only")
+  const suite = process.argv.includes("--methodology-policy-only")
+    ? [["scripts/build.mjs"],["tests/v2-bootstrap.mjs",id],["tests/v2-methodology-policy.mjs",id]]
+    : process.argv.includes("--registration-details-only")
     ? [["scripts/build.mjs"],["tests/v2-bootstrap.mjs",id],["tests/registration-details-browser.mjs",id]]
     : process.argv.includes("--database-catalog-only")
     ? [["tests/v2-bootstrap.mjs",id],["tests/database-catalog-isolated.mjs",id]]

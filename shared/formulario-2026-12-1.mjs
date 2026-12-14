@@ -134,6 +134,8 @@ export function sugestoesFormulario(respostas, method, { oficiais = [], at = new
     if (!v || v === NAO_SEI) continue;
     const c = (method?.criteria || []).find((x) => x.code === q.criterio);
     if (!c || !naFase(c.id)) continue;
+    // As perguntas antigas de patente/captação não medem as âncoras da política nova.
+    if (method.decisionPolicy && ['regulatory','capital'].includes(c.id)) continue;
     const declarado = Number(v);
     const value = oficial.has(c.id) ? declarado : Math.min(declarado, TETO_AUTODECLARADO);
     const teto = value < declarado ? ` Limitada a ${TETO_AUTODECLARADO} até haver evidência conferida em fonte oficial.` : "";

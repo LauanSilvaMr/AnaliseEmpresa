@@ -1,7 +1,7 @@
 /**
- * Perguntas obrigatórias para concluir N1 e N2; rascunhos podem ficar incompletos.
+ * N1: roteiro orientativo de pesquisa. N2: perguntas para aprofundamento na entrevista.
  * As respostas são guardadas no registro de cada etapa, sem alterar os pesos da avaliação DISEC.
- * N1 usa fontes documentais; N2 aprofunda a entrevista, inclusive ao confirmar a N1.
+ * N1 usa fontes públicas ou material já recebido e não exige todas as respostas; N2 confirma as lacunas.
  */
 const MESA = {
   technology: [
@@ -148,5 +148,5 @@ export function progressoAprofundamento(respostas = {}, fase, criterios) {
     const texto = respostas?.[id]?.[indice];
     if (typeof texto !== 'string' || !texto.trim()) pendentes.push({ criterio: id, indice, pergunta });
   }
-  return { total, respondidas: total - pendentes.length, pendentes, completo: pendentes.length === 0 };
+  return { total, respondidas: total - pendentes.length, pendentes, completo: fase === 'desk' || pendentes.length === 0 };
 }

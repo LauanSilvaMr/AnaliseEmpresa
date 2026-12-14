@@ -33,11 +33,11 @@ export function alertasCoerencia(payload, method, ctx = {}) {
   const add = (code, id, level, message) => out.push({ code, criterion: codigo(method, id), level, message });
 
   const a4 = nota(payload, "regulatory");
-  if (valor(a4) >= 4 && !FONTE_REGULATORIA.test(texto(a4)))
+  if (!method.decisionPolicy && valor(a4) >= 4 && !FONTE_REGULATORIA.test(texto(a4)))
     add("COH-A4-EVID", "regulatory", "aviso", "A4 com nota 4 ou 5 sem evidência com fonte ANVISA ou INPI.");
 
   const a5 = nota(payload, "capital");
-  if (valor(a5) >= 4 && !FONTE_CAPITAL.test(texto(a5)))
+  if (!method.decisionPolicy && valor(a5) >= 4 && !FONTE_CAPITAL.test(texto(a5)))
     add("COH-A5-EVID", "capital", "aviso", "A5 com nota 4 ou 5 sem evidência de fomento ou rodada.");
 
   const b5 = nota(payload, "territory");

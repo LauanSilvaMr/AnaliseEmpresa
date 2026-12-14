@@ -7,6 +7,7 @@ import {initialFromMethod,methodFromDraft} from './bridge';
 import {prepareMethod} from '../../admin/methodology-model.js';
 import {isMeta4} from '../../../../shared/disec-method.mjs';
 import type {Method,Session,TechnicalDraft,TechnicalHost} from './types';
+import {MethodologyProposal} from './MethodologyProposal';
 const View=memo(ReferenceView);
 const account=()=>sessionStorage.getItem('adtis-account-tab-v1')||'legacy';
 async function api(path:string,body?:unknown):Promise<any>{
@@ -70,7 +71,19 @@ function Panel(){
   };
   return startTechnicalPanel(root,host);
  },[record]);
- return <><style>{referenceStyles+integrationStyles}</style>{notice&&<p className="host-notice" role="status">{notice}</p>}{record?<div ref={element}><View/></div>:<button onClick={()=>location.reload()}>Atualizar</button>}</>;
+ const proposalEditable=Boolean(record?.session.activeContext?.type==='INTERNAL'&&['methodology.manage','criteria.manage'].every(action=>record.session.capabilities?.some(c=>c.action===action&&c.context==='INTERNAL'&&c.scope?.type==='GLOBAL')));
+ return <><style>{referenceStyles+integrationStyles}</style>{notice&&<p className="host-notice" role="status">{notice}</p>}{record?<><MethodologyProposal key={record.version} base={record.base} version={record.version} editable={proposalEditable} activate={async(config,reason,password)=>{
+   try{await api('/api/auth/reauthenticate',{password});}catch(error:any){
+    if(error.code!=='MFA_REAUTH_REQUIRED')throw error;
+    const {completeMfa}=await import('../../access/mfa-dialog.js');
+    await completeMfa((path:string,options:any={})=>api(path,options.body),{password});
+   }
+   const saved=await api('/api/disec/methods',{config,baseVersion:record.version,reason});
+   currentVersionRef.current=saved.version;
+   setRecord({...record,base:saved.config||config,version:saved.version});
+   setNotice(`Versão ${saved.version} ativada para avaliações novas.`);
+   window.dispatchEvent(new CustomEvent('adtis:domain-invalidated',{detail:{domain:'methodology'}}));
+ }}/><div ref={element}><View/></div></>:<button onClick={()=>location.reload()}>Atualizar</button>}</>;
 }
 let mounted:{element:HTMLElement;root:Root}|null=null;
 function mount(){

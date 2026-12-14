@@ -15,7 +15,7 @@ import { ModalConfirmacao } from './components/ModalConfirmacao';
 import { ModalDevolutiva } from './components/ModalDevolutiva';
 import { ModalDados } from './components/ModalDados';
 import { ModalExplorarFase } from './components/ModalExplorarFase';
-import { ModalN1 } from './components/ModalN1';
+import { N1Questionario } from './components/N1Questionario';
 import { ModalN2 } from './components/ModalN2';
 import { ModalRegistro } from './components/ModalRegistro';
 import { ModalGuardadas, ModalRemover, type AlvoRemocao } from './components/ModalRemocao';
@@ -65,7 +65,8 @@ function JanelaAberta({ m, l, todas, agora }: { m: ModalAberto; l: LinhaFila; to
     case 'agendar':
       return <ModalAgendar key={l.id} l={l} todas={todas} agora={agora} />;
     case 'n1':
-      return <ModalN1 key={l.id} l={l} />;
+      // N1 · pesquisa de mesa por questionário (TRL + metodologia + prontidão); o DISEC fica na N2.
+      return <N1Questionario key={l.id} l={l} />;
     case 'n2':
       return <ModalN2 key={l.id} l={l} />;
     case 'registro':
@@ -88,6 +89,7 @@ export function CentralAnalises(): ReactElement {
   const r = useMemo(() => resumir(todas), [todas]);
   const datas = useDatasPanorama(s);
   const dica = useRef<HTMLDivElement>(null);
+  const dicaInfo = useRef<{ texto: string; largura: number }>({ texto: '', largura: 0 });
   const [filtros, setFiltros] = useState<Filtros>(FILTROS_PADRAO);
   const [ajuste, setAjuste] = useState(false);
   const [compacto, setCompacto] = useState(false);
@@ -136,19 +138,26 @@ export function CentralAnalises(): ReactElement {
   const lm = s.modal ? linhaDe(s.modal.id) : undefined;
   const lp = s.popover ? linhaDe(s.popover.id) : undefined;
 
-  /** Dica dos gráficos e barras (data-tip), sem ouvinte global. */
+  /** Dica dos gráficos e barras (data-tip), sem reflow em cada pixel movido. */
   const mover = (ev: MouseEvent<HTMLDivElement>) => {
     const el = dica.current;
     if (!el) return;
     const alvo = (ev.target as Element).closest?.('[data-tip]');
     const texto = alvo?.getAttribute('data-tip') || '';
     if (!texto) {
-      el.style.display = 'none';
+      if (dicaInfo.current.texto !== '') {
+        dicaInfo.current.texto = '';
+        el.style.display = 'none';
+      }
       return;
     }
-    el.textContent = texto;
-    el.style.display = 'block';
-    const w = el.offsetWidth;
+    if (dicaInfo.current.texto !== texto) {
+      dicaInfo.current.texto = texto;
+      el.textContent = texto;
+      el.style.display = 'block';
+      dicaInfo.current.largura = el.offsetWidth;
+    }
+    const w = dicaInfo.current.largura;
     el.style.left = `${ev.clientX + 14 + w > window.innerWidth ? ev.clientX - w - 14 : ev.clientX + 14}px`;
     el.style.top = `${ev.clientY + 14}px`;
   };

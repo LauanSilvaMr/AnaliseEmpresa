@@ -34,10 +34,13 @@ import {
 import { calculateAssessment, calculatePreliminary, isMeta4 } from "../shared/disec-method.mjs";
 import { decidirN2b, dispensarGatilho, gatilhosN2b, n2bResolvida, pedirN2b } from "../shared/n2b-gatilhos.mjs";
 import { segundoOlharObrigatorio } from "../shared/fluxo-enxuto.mjs";
+import { N1_VERSAO, calcularN1, notaGeral, pendentesN1, pontosDaN1, validarRespostasN1 } from "../shared/n1-questionario.mjs";
 import { bloqueioSugestoes } from "../shared/disec-suggestion.mjs";
 import { alertasCoerencia, mensagemBloqueio } from "../shared/disec-coherence.mjs";
 import { marcasValidas, pontosAConfirmar, pontosPendentes } from "../shared/n2-roteiro.mjs";
 import { progressoAprofundamento, respostasAprofundamentoValidas } from "../shared/disec-aprofundamento.mjs";
+import { protocolSpecsForFlowTransition } from "../shared/phase-protocols.mjs";
+import { issuePhaseProtocol } from "./startup-stage-api.mjs";
 
 const LIST = "/api/analysis-flow";
 const ITEM = /^\/api\/analysis-flow\/([a-f0-9-]{36})$/;
@@ -297,8 +300,7 @@ export function applyFlowAction(current, ctx, body) {
       const bloqueio = mensagemBloqueio(alertas);
       insist(!bloqueio, 422, "COHERENCE_BLOCK", bloqueio);
       insist(pre.complete, 422, "DESK_TRIAGE_INCOMPLETE", `Triagem de mesa incompleta: ${[...pre.pending.map((id) => ev.method.criteria.find((c) => c.id === id)?.code ?? id), ...pre.missingContext].join(", ")}.`);
-      const perguntas = progressoAprofundamento(f.data.perguntasN1, 'desk', ev.method.criteria.map(c => c.id));
-      insist(perguntas.completo, 422, 'N1_QUESTIONS_INCOMPLETE', `Responda as perguntas obrigatórias da N1 (${perguntas.pendentes.length} pendentes). Se não houver informação, registre o que foi pesquisado e a limitação.`);
+      // Roteiro de pesquisa é orientativo: dados não públicos são encaminhados para a N2.
       f.data.n1 = {
         avaliacao: ev.id,
         preliminar: { maturidade: pre.notes.maturity, alinhamento: pre.notes.alignment, trilha: pre.route },
@@ -308,6 +310,35 @@ export function applyFlowAction(current, ctx, body) {
       };
       avancar(3);
       // 5.2 · A reunião marcada na abertura da N1 continua valendo na Agenda.
+      break;
+    }
+    case "n1q": {
+      // N1 · questionário de pesquisa de mesa (sem reunião). Rascunho a cada salvamento; concluir calcula a nota
+      // da N1 (0 a 100) e leva à Agenda. O DISEC inteiro fica para a N2.
+      shape(body, ["action", "revision", "respostas", "concluir"]);
+      exigeEtapa(2);
+      const lidas = validarRespostasN1(body.respostas);
+      insist(lidas.ok, 422, "INVALID_N1", lidas.erro);
+      f.data.n1q = { respostas: lidas.respostas, versao: N1_VERSAO, atualizadoEm: agora.toISOString() };
+      if (body.concluir === true) {
+        exigeAnalista();
+        insist(!["EM_TRIAGEM", "REPROVADA_TRIAGEM"].includes(ctx.analysis.state), 409, "TRIAGE_REQUIRED", "Aprove a triagem antes de concluir a N1.");
+        const faltam = pendentesN1(lidas.respostas);
+        insist(!faltam.length, 422, "N1_INCOMPLETE", `Responda todas as perguntas da N1 (faltam ${faltam.map((p) => p.id).join(", ")}).`);
+        const r = calcularN1(lidas.respostas);
+        f.data.n1 = {
+          questionario: true,
+          versao: N1_VERSAO,
+          nota: r.nota,
+          pilares: r.pilares,
+          trl: r.trl,
+          // Compatível com as telas que mostram a prévia da N1.
+          preliminar: { maturidade: r.pilares.maturidade, alinhamento: r.pilares.alinhamento, trilha: null },
+          pontos: pontosDaN1(lidas.respostas),
+          em: agora.toISOString(),
+        };
+        avancar(3);
+      }
       break;
     }
     case "agenda": {
@@ -363,6 +394,8 @@ export function applyFlowAction(current, ctx, body) {
         const perguntas = progressoAprofundamento(f.data.n2.perguntas, 'interview', ctx.evaluation.method?.criteria.map(c => c.id));
         insist(perguntas.completo, 422, 'N2_QUESTIONS_INCOMPLETE', `Responda as perguntas obrigatórias da N2 (${perguntas.pendentes.length} pendentes). Registre a resposta ou a limitação identificada na reunião.`);
         f.data.n2.nota = ctx.evaluation.result?.final ?? null;
+        // Maturidade geral: N1 (questionário) 40% + N2 (DISEC) 60%.
+        f.data.n2.notaGeral = notaGeral(f.data.n1?.nota, f.data.n2.nota);
         f.data.n2.rota = ctx.evaluation.result?.status ?? null;
         f.data.n2.avaliacao = ctx.evaluation.id;
         avancar(5);
@@ -489,21 +522,52 @@ export function applyFlowAction(current, ctx, body) {
   return f;
 }
 
+async function loadStartupProtocols(c, startupIds) {
+  const ids = [...new Set((startupIds || []).filter(Boolean))];
+  const map = new Map();
+  if (!ids.length) return map;
+  const rows = (await c.query(
+    `SELECT DISTINCT ON (startup_id, phase) startup_id, phase, protocol, created_at
+       FROM (
+         SELECT startup_id, stage AS phase, protocol, created_at
+           FROM adtis.startup_stage_entry WHERE startup_id = ANY($1::uuid[])
+         UNION ALL
+         SELECT startup_id, phase, protocol, created_at
+           FROM adtis.startup_phase_protocol WHERE startup_id = ANY($1::uuid[])
+       ) p
+      ORDER BY startup_id, phase, created_at DESC`,
+    [ids],
+  )).rows;
+  for (const r of rows) {
+    let entry = map.get(r.startup_id);
+    if (!entry) {
+      entry = {};
+      map.set(r.startup_id, entry);
+    }
+    entry[r.phase] = { protocol: r.protocol, createdAt: r.created_at };
+  }
+  return map;
+}
+
 export async function handleAnalysisFlow({ path, req, res, actor, reply, bodyOf, requestId }) {
   if (!actor.v2) return false;
   if (path === LIST && req.method === "GET") {
     reply(
       res,
       200,
-      await transaction(actor, async (c) => ({
-        items: (await c.query(
+      await transaction(actor, async (c) => {
+        const rows = (await c.query(
           `SELECT f.* FROM adtis.analysis_flow f
            WHERE EXISTS(SELECT 1 FROM adtis.startup_stage_entry t WHERE t.startup_id=f.startup_id AND t.stage='TRIAGEM')
            ORDER BY f.updated_at DESC`,
-        )).rows.map(flowItem),
-        analysts: await analysts(c),
-        actorId: actor.id,
-      })),
+        )).rows;
+        const protoMap = await loadStartupProtocols(c, rows.map((r) => r.startup_id));
+        return {
+          items: rows.map((r) => ({ ...flowItem(r), protocols: protoMap.get(r.startup_id) || {} })),
+          analysts: await analysts(c),
+          actorId: actor.id,
+        };
+      }),
     );
     return true;
   }
@@ -545,9 +609,30 @@ export async function handleAnalysisFlow({ path, req, res, actor, reply, bodyOf,
         [a.id, a.startup_id, next.stage, next.analysts, next.data, next.stageLog],
       )
     ).rows[0];
+    const generatedProtocols = [];
+    for (const spec of protocolSpecsForFlowTransition(body.action, current.stage, next, body, { evaluation, actorId: actor.id })) {
+      generatedProtocols.push(await issuePhaseProtocol(c, {
+        startupId: a.startup_id,
+        analysisId: a.id,
+        phase: spec.phase,
+        origin: "AUTOMATIC",
+        summary: spec.summary,
+        metadata: spec.metadata,
+        actor,
+        requestId,
+      }));
+    }
+    const protoMap = await loadStartupProtocols(c, [a.startup_id]);
     await event(c, actor, "ANALYSIS_FLOW_" + body.action.toUpperCase().replace("-", "_"), a.id, requestId,
       { stage: current.stage }, { stage: next.stage, analysts: next.analysts.length });
-    return { status: 200, data: flowItem(saved) };
+    return {
+      status: 200,
+      data: {
+        ...flowItem(saved),
+        protocols: protoMap.get(a.startup_id) || {},
+        ...(generatedProtocols.length ? { generatedProtocols } : {}),
+      },
+    };
   });
   reply(res, result.status, result.data, result.replayed ? { "Idempotency-Replayed": "true" } : {});
   return true;

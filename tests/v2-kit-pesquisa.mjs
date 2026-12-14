@@ -98,9 +98,11 @@ try {
   pass('SAUDE_DO_FLUXO_QUADRO');
   await n1.waitFor({ timeout: 30000 });
 
-  const fase = (n) => n1.getByRole('tab', { name: new RegExp(`^F${n}`) });
-  await fase(1).waitFor({ timeout: 20000 });
-  await fase(2).click();
+  // N1 por questionário (TRL + metodologia + prontidão), em uma tela, sem reunião.
+  await n1.locator('[data-indice-n1]').waitFor({ timeout: 20000 });
+  assert.equal(await n1.locator('[data-pergunta-n1]').count(), 24, '24 perguntas na N1');
+  assert.equal(await n1.locator('[data-apoio-n1]').count(), 24, 'cada pergunta com o apoio separado');
+  assert.equal(await n1.getByRole('tab', { name: /^F\d/ }).count(), 0, 'sem abas de fase');
   const kit = n1.locator('[data-kit-pesquisa]');
   await kit.waitFor({ timeout: 15000 });
   assert.equal(await kit.locator('[data-kit="anvisa"]').getAttribute('href'), 'https://consultas.anvisa.gov.br/#/saude/q/?cnpj=11222333000181');
@@ -118,34 +120,49 @@ try {
   assert.match(await docs.textContent(), /Documentos a receber \(4\)/);
   pass('COLETA_DOCUMENTOS_A_RECEBER');
 
-  // 5.2 · A N1 pede a data da N2 (sugestão de 10 dias corridos) e grava no fluxo, ainda na etapa 2.
-  const marcar = n1.locator('[data-marcar-n2]');
-  await marcar.waitFor({ timeout: 10000 });
-  const sugerida = await marcar.getByLabel('Data da N2').inputValue();
-  assert.match(sugerida, /^\d{4}-\d{2}-\d{2}$/);
-  await marcar.getByRole('button', { name: 'Marcar a N2' }).click();
-  await marcar.getByText(/Marcada para/).waitFor({ timeout: 15000 });
-  const fluxoN1 = (await ctx.request('/analysis-flow', { cookie, expected: 200 })).json.items.find((i) => i.analysisId === aid);
-  assert.equal(fluxoN1.stage, 2);
-  assert.deepEqual(fluxoN1.data.reuniao, { data: sugerida, hora: '10:00' });
-  pass('N2_MARCADA_NA_ABERTURA_DA_N1');
-
-  const a4 = n1.locator('[data-crit="regulatory"]');
-  await a4.getByRole('button', { name: /^3/ }).click();
-  await a4.getByLabel(/^Evidência · /).fill('Protocolo sintético 25351.000000/2026-00');
-  await a4.locator('[data-consulta="ANVISA"]').check();
-  await n1.getByRole('button', { name: 'Salvar rascunho' }).click();
-  let nota;
-  for (let i = 0; i < 40 && nota?.value !== 3; i += 1) {
-    await page.waitForTimeout(500);
-    const ev = (await ctx.root.query('SELECT payload FROM adtis.disec_evaluation WHERE analysis_id=$1 ORDER BY created_at DESC LIMIT 1', [aid])).rows[0];
-    nota = ev?.payload?.scores?.find((x) => x.id === 'regulatory');
+  // N1 sem reunião: nada de marcar a N2 nem "Preenchido por: Startup" aqui (a reunião é marcada na Agenda).
+  assert.equal(await n1.locator('[data-marcar-n2]').count(), 0);
+  assert.equal(await n1.locator('[data-crit]').count(), 0, 'sem critérios DISEC na N1 (ficam na N2)');
+  pass('N1_SEM_REUNIAO_E_TELA_UNICA');
+  // Com a N1 aberta, a barra lateral do sistema fica recolhida e indisponível.
+  assert.equal(await page.locator('aside').first().getAttribute('aria-disabled'), 'true');
+  assert.match(await page.locator('#adtis-workspace').getAttribute('class'), /adtis-is-collapsed/);
+  {
+    const corpo = n1.locator('.mb').first();
+    for (let i = 0; i < 4; i++) {
+      await corpo.evaluate((el, i) => el.scrollTo(0, el.clientHeight * i * 0.85), i);
+      await page.waitForTimeout(250);
+      await page.screenshot({ path: artifactPath(`ui-n1-q-${i}.png`) });
+    }
+    await corpo.evaluate((el) => el.scrollTo(0, 0));
   }
-  assert.equal(nota.value, 3);
-  assert.deepEqual(nota.consultas.map((x) => x.fonte), ['ANVISA']);
-  assert.match(nota.consultas[0].em, /^\d{4}-\d{2}-\d{2}$/);
+  pass('N1_BARRA_LATERAL_INDISPONIVEL');
+
+  // Responde pela tela: primeira opção em cada pergunta, texto nas caixas (sem dados pessoais) e conclui.
+  await n1.locator('[data-pergunta-n1="M12"] textarea').fill('contato fulano@empresa.com');
+  await n1.locator('[data-pergunta-n1="M12"] [role="alert"]').waitFor();
+  assert.equal(await n1.getByRole('button', { name: 'Salvar rascunho' }).isDisabled(), true, 'LGPD bloqueia salvar com e-mail');
+  for (const art of await n1.locator('[data-pergunta-n1]').all()) {
+    const caixa = art.locator('textarea');
+    if (await caixa.count()) await caixa.fill('Site oficial e notícias públicas consultados; conclusão registrada.');
+    else await art.locator('button').first().click();
+  }
+  await n1.getByRole('button', { name: 'Salvar rascunho' }).click();
+  await page.waitForTimeout(1500);
+  let fl = (await ctx.request('/analysis-flow', { cookie, expected: 200 })).json.items.find((i) => i.analysisId === aid);
+  assert.equal(Object.keys(fl.data.n1q.respostas).length, 24, 'rascunho gravado');
+  assert.match(await n1.locator('[data-nota-n1]').textContent(), /Nota da N1: \d/);
+  await page.screenshot({ path: artifactPath('ui-n1-questionario-completo.png') });
+  await n1.getByRole('button', { name: 'Concluir N1 → Agenda' }).click();
+  for (let i = 0; i < 40 && fl.stage !== 3; i += 1) {
+    await page.waitForTimeout(500);
+    fl = (await ctx.request('/analysis-flow', { cookie, expected: 200 })).json.items.find((x) => x.analysisId === aid);
+  }
+  assert.equal(fl.stage, 3, 'N1 concluída leva à Agenda');
+  assert.equal(fl.data.n1.questionario, true);
+  assert.equal(typeof fl.data.n1.nota, 'number');
   assert.deepEqual(errors, []);
-  pass('KIT_FONTE_MARCADA_GRAVADA');
+  pass('N1_QUESTIONARIO_CONCLUIDO');
 } finally {
   await browser?.close();
   await ctx.close?.();

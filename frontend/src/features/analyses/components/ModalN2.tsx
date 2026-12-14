@@ -33,7 +33,9 @@ import { EnquadramentoVertical, ListaCriterios, notasIniciais, type Enquadrament
 import { pontosPendentes, roteiroDaReuniao, type PontoConfirmar } from '../../../../../shared/n2-roteiro.mjs';
 import { CONFIRMAR_NA_REUNIAO } from '../../../../../shared/disec-perguntas-2026-12-2.mjs';
 import { sugestoesFormulario, type RespostaDisec } from '../../../../../shared/formulario-2026-12-1.mjs';
+import { MAX_ACOES, planoValido, type AcaoPlano } from '../../../../../shared/parecer-curto.mjs';
 import { progressoAprofundamento } from '../../../../../shared/disec-aprofundamento.mjs';
+import { VerificacaoDecisao } from './VerificacaoDecisao';
 
 interface Calculo {
   estado: 'run' | 'done';
@@ -70,6 +72,11 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
   const corpo = useRef<HTMLDivElement>(null);
   const timer = useRef(0);
   const [formulario, setFormulario] = useState<RespostaFormulario[]>([]);
+  // Proposta revisada: plano do parecer curto (até 5 ações verificáveis; responsável é função, não nome).
+  const [plano, setPlano] = useState<AcaoPlano[]>([]);
+  const [decision, setDecision] = useState<PayloadDisec['decision']>();
+  const [trl, setTrl] = useState<PayloadDisec['trl']>();
+  const [finalidade,setFinalidade] = useState<PayloadDisec['finalidade']>('');
   // 6.7 · Modo reunião: cronômetro discreto por parte do roteiro (início de cada parte nesta sessão).
   const [inicioParte, setInicioParte] = useState<Record<string, number>>({});
   const [agoraReuniao, setAgoraReuniao] = useState(() => Date.now());
@@ -95,6 +102,10 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
         const p = avaliacao.payload;
         setEnq({ primaryVertical: p.primaryVertical ?? '', secondaryVerticals: p.secondaryVerticals ?? [], verticalFit: p.verticalFit ?? '', verticalReason: p.verticalReason ?? '' });
         setPrio((p.priority as '' | 'A' | 'B' | 'C') ?? '');
+        setPlano(p.plano ?? []);
+        setDecision(p.decision);
+        setTrl(p.trl);
+        setFinalidade(p.finalidade??'');
       })
       .catch((e: Error) => vivo && setErro(e.message));
     return () => {
@@ -150,6 +161,10 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
       strengths: base?.strengths ?? '',
       limitations: base?.limitations ?? '',
       ...(base?.evidenceValidations ? { evidenceValidations: base.evidenceValidations } : {}),
+      ...(finalidade ? { finalidade } : {}),
+      ...(decision ? { decision } : {}),
+      ...(trl ? { trl } : {}),
+      ...(plano.length && planoValido(plano) ? { plano } : {}),
     };
   };
 
@@ -339,14 +354,23 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
           <span className="n2hint">Só quem for selecionado participa da reunião e dá nota no final. Os convidados entram como analistas da startup.</span>
         </div>
       </Grp>
-      <Grp titulo="Verticais da empresa" sub="definidas na triagem de mesa (N1) · confirme ou corrija em Perguntas">
+      <Grp titulo="Verticais da empresa" sub="as verticais são definidas aqui, na reunião (N2), em Perguntas">
         <div className="n2vg">
           {vsum(v1, 'Primária')}
           {vsum(v2, 'Secundária')}
         </div>
         {preN1 && (
           <p className="n2hint" style={{ margin: '12px 0 0' }}>
-            <span className="dsc-badge">PRELIMINAR N1</span> Alinhamento {fm1(preN1.alinhamento)} · Maturidade {fm1(preN1.maturidade)} · trilha {preN1.trilha ?? '—'}
+            {f.data.n1?.questionario ? (
+              <>
+                <span className="dsc-badge">N1 · PESQUISA</span> Nota {fm1(f.data.n1.nota ?? null)} · Maturidade {fm1(f.data.n1.pilares?.maturidade ?? null)} · Alinhamento {fm1(f.data.n1.pilares?.alinhamento ?? null)} · Prontidão {fm1(f.data.n1.pilares?.prontidao ?? null)}
+                {f.data.n1.trl ? ` · TRL ${f.data.n1.trl}` : ''} · vale 40% da maturidade geral
+              </>
+            ) : (
+              <>
+                <span className="dsc-badge">PRELIMINAR N1</span> Alinhamento {fm1(preN1.alinhamento)} · Maturidade {fm1(preN1.maturidade)} · trilha {preN1.trilha ?? '—'}
+              </>
+            )}
           </p>
         )}
       </Grp>
@@ -521,7 +545,8 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
             {pendentesN1.length > 0 && <span> · em aberto: {pendentesN1.map((p) => p.criterio ?? p.tipo).join(', ')}</span>}
           </div>
         )}
-        <div className="n2sum">
+        {/* No modo reunião as abas das partes já mostram o progresso: o quadro grande sai. */}
+        <div className="n2sum" style={roteiro ? { display: 'none' } : undefined}>
           <div className="n2big">
             <b>{an}</b>
             <span>de {tot}</span>
@@ -635,6 +660,43 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
     return (
       <>
         {temPontos && <PainelN2b l={l} />}
+        {metodo&&<VerificacaoDecisao method={metodo} payload={payload()} onChange={p=>{
+          if(Object.hasOwn(p,'decision'))setDecision(p.decision);
+          if(Object.hasOwn(p,'trl'))setTrl(p.trl);
+          if(Object.hasOwn(p,'finalidade'))setFinalidade(p.finalidade);
+          notasMudaram.current=true;
+          setCalc(null);
+        }}/>}
+        <Grp titulo="Plano do parecer" sub={`até ${MAX_ACOES} ações verificáveis · responsável é a função, não o nome`}>
+          <div data-plano style={{ display: 'grid', gap: 6 }}>
+            {plano.map((a, i) => (
+              <div key={i} style={{ display: 'grid', gridTemplateColumns: '2fr 1.5fr 1.5fr 1fr auto auto', gap: 6 }}>
+                {(['acao', 'entrega', 'evidencia', 'responsavel'] as const).map((k) => (
+                  <input
+                    key={k}
+                    aria-label={`${{ acao: 'Ação', entrega: 'Entrega', evidencia: 'Evidência de conclusão', responsavel: 'Responsável (função)' }[k]} ${i + 1}`}
+                    placeholder={{ acao: 'Ação', entrega: 'Entrega esperada', evidencia: 'Evidência de conclusão', responsavel: 'Responsável (função)' }[k]}
+                    value={a[k]}
+                    onChange={(e) => {
+                      setPlano(plano.map((x, j) => (j === i ? { ...x, [k]: e.target.value } : x)));
+                      notasMudaram.current = true;
+                    }}
+                  />
+                ))}
+                <input type="date" aria-label={`Prazo ${i + 1}`} value={a.prazo} onChange={(e) => { setPlano(plano.map((x, j) => (j === i ? { ...x, prazo: e.target.value } : x))); notasMudaram.current = true; }} />
+                <button type="button" className="btn" onClick={() => { setPlano(plano.filter((_, j) => j !== i)); notasMudaram.current = true; }}>
+                  Remover
+                </button>
+              </div>
+            ))}
+            {plano.length < MAX_ACOES && (
+              <button type="button" className="btn" onClick={() => setPlano([...plano, { acao: '', entrega: '', evidencia: '', responsavel: '', prazo: '' }])}>
+                + Ação
+              </button>
+            )}
+            {plano.length > 0 && !planoValido(plano) && <small className="al">Preencha todos os campos de cada ação (prazo em data) antes de salvar.</small>}
+          </div>
+        </Grp>
         <div className="n2mt">
           <div>
             <small>Time da reunião</small>
@@ -1108,7 +1170,7 @@ function PontosConfirmar({
   resumo?: boolean;
 }): ReactElement {
   const faltam = pontosPendentes(pontos, marcas).length;
-  const rotulo = { branco: 'Em branco', declarada: 'Só declarada', coerencia: 'Coerência', revisao: 'Zona de revisão' } as const;
+  const rotulo = { branco: 'Em branco', declarada: 'Só declarada', incerteza: 'Incerteza', coerencia: 'Coerência', revisao: 'Zona de revisão' } as const;
   return (
     <Grp titulo="Confirmar na reunião" sub={pontos.length ? `${pontos.length - faltam} de ${pontos.length} marcados · gerada ao concluir a N1` : 'a N1 não deixou pontos a confirmar'}>
       <ul data-pontos-confirmar style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 6 }}>

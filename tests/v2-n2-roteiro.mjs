@@ -14,6 +14,15 @@ import { COLETA, SITUACOES } from '../shared/analysis-flow.mjs';
 import { perguntasAprofundamento } from '../shared/disec-aprofundamento.mjs';
 
 const pass = (m) => console.log('PASS', m);
+// Capturas de revisão visual: rola o corpo da janela e fotografa cada trecho.
+async function fotografar(page, dialog, nome, trechos = 4) {
+  const corpo = dialog.locator('.mb').first();
+  for (let i = 0; i < trechos; i++) {
+    await corpo.evaluate((el, i) => el.scrollTo(0, el.clientHeight * i * 0.85), i).catch(() => {});
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: artifactPath(`${nome}-${i}.png`) });
+  }
+}
 const ctx = await testRuntime(process.argv[2], {}, { realtime: true });
 let browser;
 try {
@@ -57,7 +66,7 @@ try {
   await ctx.request(`/analyses/${aid}/transition`, { cookie, method: 'POST', expected: 200, body: {
     revision: analise.revision, state: 'EM_AUDITORIA', justification: 'Dados conferidos na Central de Análises (sintético).',
     triage: { companyStatus: 'ATIVA', legalName: campos.razao, cnae: campos.segmento } } });
-  // 6.7 · N1 da versão 2026.12.2: pergunta-chave no topo do critério, apoio logo abaixo e fonte consultada ao lado.
+  // N1 da versão nova: questionário de pesquisa de mesa.
   browser = await chromium.launch({ headless: true });
   {
     const ctxN1 = await browser.newContext({ viewport: { width: 1600, height: 1100 } });
@@ -67,17 +76,13 @@ try {
     const cN1 = pN1.frameLocator('#adtis-analises-frame');
     const dN1 = cN1.getByRole('dialog', { name: /^N1 · / });
     try { await dN1.waitFor({ timeout: 15000 }); } catch { await cN1.getByRole('button', { name: /Triagem de mesa/ }).first().click({ timeout: 30000 }); }
-    await dN1.getByRole('tab', { name: /^F2/ }).click();
-    const mesa = dN1.locator('[data-mesa="regulatory"]');
-    await mesa.waitFor({ timeout: 20000 });
-    const ordem = await mesa.evaluate((el) => [...el.querySelectorAll('[data-chave], .dsc-perg-topo, [data-consulta]')].map((x) => x.matches('[data-chave]') ? 'chave' : x.matches('.dsc-perg-topo') ? 'apoio' : 'fonte'));
-    assert.deepEqual([...new Set(ordem)], ['chave', 'apoio', 'fonte'], 'chave no topo, apoio abaixo, fonte ao lado');
-    const [colunaChave, colunaFonte] = await mesa.evaluate((el) => [...el.children].map((x) => x.getBoundingClientRect().left));
-    assert.ok(colunaFonte > colunaChave, 'fonte consultada ao lado');
-    await pN1.screenshot({ path: artifactPath('v2-n1-paineis.png') });
-    await dN1.locator('[data-crit="regulatory"]').screenshot({ path: artifactPath('v2-n1-chave-no-topo.png') });
+    // N1 por questionário (sem DISEC, sem reunião): pergunta separada do apoio; verticais e SUS ficam na N2.
+    await dN1.locator('[data-pergunta-n1="M1"]').waitFor({ timeout: 20000 });
+    assert.equal(await dN1.locator('[data-crit]').count(), 0);
+    assert.match(await dN1.locator('[data-apoio-n1="M1"]').textContent(), /TRL da NASA/);
+    await fotografar(pN1, dN1, 'ui-n1-q', 4);
     await ctxN1.close();
-    pass('N1_CHAVE_NO_TOPO_APOIO_E_FONTE_AO_LADO');
+    pass('N1_QUESTIONARIO_SEM_DISEC');
   }
   const disec = `/disec/analyses/${aid}`;
   let h = (await api(disec, { action: 'create', methodVersion: versao })).json;
@@ -86,9 +91,10 @@ try {
   const ev = { vertical: 'Site e catálogo do produto', sus: 'https://exemplo.invalid/sus', technology: 'A startup informou no formulário que a demonstração funciona.' };
   const payload = {
     scores: metodo.criteria.map((c) => ({ id: c.id, value: v[c.id] ?? null, filledBy: v[c.id] ? 'analyst' : null, justification: '', evidence: ev[c.id] ?? '',
-      ...(c.id === 'technology' ? { forca: 'declarada' } : {}) })),
+      ...(c.id === 'technology' ? { forca: 'declarada' } : {}),
+      ...(c.id === 'regulatory' ? { incerteza: 'Falta o número do protocolo; conferir na consulta da ANVISA.' } : {}) })),
     primaryVertical: 'V2', secondaryVerticals: [], verticalFit: 'direct', verticalReason: 'Kits de diagnóstico in vitro para a atenção primária.',
-    interviewDate: '', participants: '', strengths: '', limitations: '', phase: 'desk',
+    interviewDate: '', participants: '', strengths: '', limitations: '', phase: 'desk', finalidade: 'piloto',
   };
   h = (await api(disec, { action: 'save', id: av.id, revision: av.revision, payload })).json;
   assert.ok(h.items, JSON.stringify(h));
@@ -101,6 +107,7 @@ try {
   assert.equal(f.stage, 3);
   const pontos = f.data.n1.pontos;
   assert.ok(pontos.some((p) => p.id === 'declarada:A1'), JSON.stringify(pontos));
+  assert.ok(pontos.some((p) => p.id === 'incerteza:A4' && /protocolo/.test(p.texto)), 'incerteza da N1 vira ponto a confirmar');
   pass(`N1_GERA_PONTOS ${pontos.length}`);
 
   const t = new Date();
@@ -133,6 +140,7 @@ try {
   const lista = d.locator('[data-pontos-confirmar]').first();
   await lista.waitFor({ timeout: 20000 });
   assert.equal(await lista.locator('[data-ponto]').count(), pontos.length);
+  await fotografar(page, d, 'ui-n2-inicio', 3);
   await d.locator('[data-decisor="true"]').check();
   pass('N2_LISTA_NO_TOPO_E_DECISOR');
 
@@ -158,6 +166,9 @@ try {
   await d.locator('[data-parte="fechamento"]').click();
   await marcarChave('decision', 3);
   await page.screenshot({ path: artifactPath('v2-n2-roteiro-fechamento.png') });
+  await d.locator('[data-parte="pontos"]').click();
+  await fotografar(page, d, 'ui-n2-pontos', 3);
+  await d.locator('[data-parte="fechamento"]').click();
   // 6.7 · Modo reunião: letras maiores, cronômetro discreto por parte e a lista de pontos fixa no topo.
   assert.equal(await d.locator('[data-modo-reuniao="on"]').count(), 1);
   assert.match(await d.locator('[data-pontos-fixos]').textContent(), /Pontos a confirmar: \d+ de \d+ marcados/);
@@ -166,6 +177,14 @@ try {
   pass('ROTEIRO_PERCORRIDO_E_CHAVES_MARCADAS');
 
   await d.getByRole('button', { name: 'Continuar →' }).click();
+  await fotografar(page, d, 'ui-n2-dados', 4);
+  // Proposta revisada · plano do parecer curto (uma ação verificável; responsável é função).
+  await d.locator('[data-plano]').getByRole('button', { name: '+ Ação' }).click();
+  await d.getByLabel('Ação 1').fill('Protocolar o pedido na ANVISA');
+  await d.getByLabel('Entrega 1').fill('Número do protocolo');
+  await d.getByLabel('Evidência de conclusão 1').fill('Comprovante do protocolo');
+  await d.getByLabel('Responsável (função) 1').fill('Responsável regulatório');
+  await d.getByLabel('Prazo 1').fill('2027-03-31');
   await d.getByLabel(/^Nota de /).first().fill('8');
   await d.getByLabel('Término').fill('10:00');
   await d.locator('textarea[placeholder^="ex.: A startup apresentou"]').fill('Justificativa sintética da N2 com o roteiro completo.');
@@ -204,6 +223,10 @@ try {
   assert.deepEqual(Object.keys(final.data.n2.pontos).sort(), pontos.map((p) => p.id).sort());
   const gravada = (await ctx.root.query('SELECT payload FROM adtis.disec_evaluation WHERE id=$1', [final.data.n2.avaliacao])).rows[0];
   assert.equal(gravada.payload.scores.find((s) => s.id === 'decision').value, 3);
+  assert.equal(gravada.payload.finalidade, 'piloto', 'a finalidade da N1 segue até o fim');
+  assert.deepEqual(gravada.payload.plano, [{ acao: 'Protocolar o pedido na ANVISA', entrega: 'Número do protocolo', evidencia: 'Comprovante do protocolo', responsavel: 'Responsável regulatório', prazo: '2027-03-31' }]);
+  assert.match(gravada.payload.scores.find((s) => s.id === 'regulatory').incerteza, /protocolo/);
+  pass('PARECER_FINALIDADE_PLANO_INCERTEZA_GRAVADOS');
   assert.deepEqual(errors, []);
   pass('N2_CONCLUIDA_COM_ROTEIRO');
 } finally {

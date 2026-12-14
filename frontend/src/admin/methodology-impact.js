@@ -6,6 +6,8 @@ export function reviewMethodImpact(base,proposal){
  const flags=new Set(),affected=new Set();
  const set=(key,condition)=>{if(condition)flags.add(key);};
  set('CALCULATION',pillars.some(p=>base.weights[p]!==proposal.weights[p])||base.evidenceAboveScore!==proposal.evidenceAboveScore||!same(base.scale.map(s=>s.value),proposal.scale.map(s=>s.value))||!same(base.criteria.map(c=>c.id),proposal.criteria.map(c=>c.id)));
+ set('CALCULATION',base.minCoverage!==proposal.minCoverage||!same(base.decisionPolicy,proposal.decisionPolicy));
+ set('EVIDENCE_SEMANTICS',!same(base.decisionPolicy,proposal.decisionPolicy)||!same(base.reviewBand,proposal.reviewBand)||base.validityMonths!==proposal.validityMonths);
  set('CUTOFFS',['maturity','alignment'].some(p=>base.thresholds[p]!==proposal.thresholds[p]));
  set('EVIDENCE_SEMANTICS',!same(base.scale.map(s=>[s.value,s.label]),proposal.scale.map(s=>[s.value,s.label])));
  const old=new Map(base.criteria.map(c=>[c.id,c])),next=new Map(proposal.criteria.map(c=>[c.id,c]));

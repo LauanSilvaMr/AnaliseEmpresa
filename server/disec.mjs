@@ -17,7 +17,9 @@ import { alertasCoerencia, mensagemBloqueio } from "../shared/disec-coherence.mj
 import { consultasValidas } from "../shared/kit-pesquisa.mjs";
 import { roteiroValido } from "../shared/n2-roteiro.mjs";
 import { documentosValidos } from "../shared/fluxo-enxuto.mjs";
+import { camposCriterioValidos, finalidadeValida, planoValido } from "../shared/parecer-curto.mjs";
 import { explicarResultado } from "../shared/disec-explanation.mjs";
+import { calibrationError, validateDecisionDetails } from "../shared/disec-decision-policy.mjs";
 
 import {
   defaultMethod,
@@ -386,6 +388,8 @@ export async function handleDisec({
         const config = checked(() =>
           validateMethod(body.config),
         );
+        const calibrationPending = calibrationError(config);
+        insist(!calibrationPending, 422, 'METHOD_CALIBRATION_REQUIRED', calibrationPending);
         // 3.5 · Roteiro da N2 configurável no método (partes, minutos e critérios sem repetição).
         insist(roteiroValido(config.meetingScript, config), 422, "INVALID_METHOD", "Roteiro da reunião inválido: partes com título, minutos e critérios do método, sem repetição.");
         // 5.1 · Lista curta de documentos opcionais da coleta em paralelo.
@@ -842,7 +846,16 @@ export async function handleDisec({
           "strengths",
           "limitations",
           "evidenceValidations",
+          // Proposta revisada (1ª entrega): finalidade declarada e plano do parecer curto, ambos opcionais.
+          "finalidade",
+          "plano",
+          "decision",
+          "trl",
         ]);
+        const decisionError = validateDecisionDetails(p, row.config);
+        insist(!decisionError, 422, 'INVALID_DECISION_DETAILS', decisionError);
+        insist(finalidadeValida(p.finalidade), 422, "INVALID_FIELD", "Finalidade inválida: desenvolvimento, piloto ou parceria.");
+        insist(planoValido(p.plano), 422, "INVALID_FIELD", "Plano inválido: até 5 ações com entrega, evidência de conclusão, responsável (função) e prazo.");
 
         insist(
           typeof p.strengths === "string" &&
@@ -872,7 +885,13 @@ export async function handleDisec({
             ...(s && Object.hasOwn(s,'suggested')?['suggested']:[]),
             ...(s && Object.hasOwn(s,'forca')?['forca']:[]),
             ...(s && Object.hasOwn(s,'consultas')?['consultas']:[]),
+            ...(s && Object.hasOwn(s,'incerteza')?['incerteza']:[]),
+            ...(s && Object.hasOwn(s,'naoAplica')?['naoAplica']:[]),
+            ...(s && Object.hasOwn(s,'deskResearch')?['deskResearch']:[]),
           ]);
+          // Incerteza por critério e "não se aplica" justificado (só em critério não obrigatório, sem nota).
+          const erroCampos = camposCriterioValidos(s, row.config);
+          insist(!erroCampos, 422, "INVALID_SCORES", erroCampos);
           // 3.3 · Fontes consultadas na pesquisa de mesa: fonte e data da consulta.
           insist(consultasValidas(s?.consultas),422,"INVALID_CONSULTAS","Fontes consultadas inválidas: informe a fonte e a data (AAAA-MM-DD).");
           // Sugestão automática: guarda regra, versão, fonte e data (LGPD art. 20).

@@ -26,6 +26,8 @@ import { opcoesPerguntaChave } from '../../../../../shared/disec-perguntas-2026-
 import { FONTES_PADRAO, alternarConsulta } from '../../../../../shared/kit-pesquisa.mjs';
 import { FORCAS, forcaDerivada } from '../../../../../shared/disec-evidence-strength.mjs';
 import { perguntasAprofundamento } from '../../../../../shared/disec-aprofundamento.mjs';
+import { DESK_RESEARCH_GUIDE } from '../../../../../shared/disec-desk-research.mjs';
+import { PesquisaDesk } from './PesquisaDesk';
 
 export interface Enquadramento {
   primaryVertical: string;
@@ -113,12 +115,16 @@ export function EnquadramentoVertical({ e, mudar, metodo, somenteLeitura = false
         </div>
         <textarea disabled={somenteLeitura} rows={2} placeholder="Por que a solução se encaixa nesta vertical (pela descrição, na triagem de mesa)" value={e.verticalReason} onChange={(ev) => mudar({ verticalReason: ev.target.value })} />
       </div>
-      <CartoesVerticais
-        principal={e.primaryVertical}
-        secundarias={e.secondaryVerticals}
-        somenteLeitura={somenteLeitura}
-        escolher={(id) => mudar({ primaryVertical: id, secondaryVerticals: e.secondaryVerticals.filter((v) => v !== id) })}
-      />
+      {/* Com a vertical já escolhida, a explicação das 6 verticais fica recolhida (abre se precisar). */}
+      <details open={!e.primaryVertical} data-verticais-explicacao>
+        <summary style={{ cursor: 'pointer', fontWeight: 600, margin: '8px 0' }}>O que é cada vertical</summary>
+        <CartoesVerticais
+          principal={e.primaryVertical}
+          secundarias={e.secondaryVerticals}
+          somenteLeitura={somenteLeitura}
+          escolher={(id) => mudar({ primaryVertical: id, secondaryVerticals: e.secondaryVerticals.filter((v) => v !== id) })}
+        />
+      </details>
     </Grp>
   );
 }
@@ -147,7 +153,9 @@ export function CartaoCriterio({
   mudarExtras?: (respostas: string[]) => void;
 }): ReactElement {
   const v = s?.value ?? null;
-  const perguntas = c.questions ?? [];
+  // Perguntas do catálogo podem depender de conversa; N1 apresenta só o roteiro público compartilhado.
+  const perguntas = fase === 'desk' ? [] : c.questions ?? [];
+  const deskGuide = fase === 'desk' ? DESK_RESEARCH_GUIDE[c.id] : undefined;
   const extras = fase ? perguntasAprofundamento(c.id, fase) : [];
   const resposta = (id: string) => s?.answers?.find((a) => a.id === id)?.text ?? '';
   const responder = (id: string, text: string) => {
@@ -161,31 +169,62 @@ export function CartaoCriterio({
   const niveis = metodo.scale.map((x) => x.value);
   // 6.7 · N1 (mesa): pergunta-chave no topo do critério, as perguntas de apoio logo abaixo e a fonte consultada ao lado.
   const topoMesa = fase === 'desk' && !!c.keyQuestion;
-  const chave = c.keyQuestion ? (<div className="dsc-chave" data-chave={c.id} role="radiogroup" aria-label={`Pergunta-chave · ${c.code}`}>
-          <b title={c.keyQuestion.why}>{c.keyQuestion.text}</b>
-          {opcoesPerguntaChave(c, metodo).map((o) => (
-            <label key={String(o.value)} style={{ display: 'block' }}>
+  // Pergunta-chave: a nota é dada aqui, uma vez só (opções = âncoras 1 a 5, mais "Não sei" = em branco).
+  const chave = c.keyQuestion ? (
+    <div className="dsc-chave" data-chave={c.id} role="radiogroup" aria-label={`Pergunta-chave · ${c.code}`} style={{ display: 'grid', gap: 6 }}>
+      <b title={deskGuide ? 'Marque nota apenas quando houver informação suficiente nas fontes disponíveis.' : c.keyQuestion.why} style={{ fontSize: '1.02em' }}>{deskGuide?.question ?? c.keyQuestion.text}</b>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: 6 }}>
+        {opcoesPerguntaChave(c, metodo).map((o) => {
+          const marcado = v === o.value;
+          const tom = o.value != null ? (CORES_ESCALA[o.value] ?? '#14574b') : '#7a8f88';
+          return (
+            <label
+              key={String(o.value)}
+              style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '8px 10px', borderRadius: 10, cursor: somenteLeitura ? 'default' : 'pointer',
+                border: `1.5px solid ${marcado ? tom : '#d6e4df'}`, background: marcado ? `${tom}14` : '#fff', fontSize: 13.5, lineHeight: 1.35 }}
+            >
               <input
                 type="radio"
                 name={`chave-${c.id}`}
                 disabled={somenteLeitura}
-                checked={v === o.value}
-                onChange={() => mudar(o.value == null ? { value: null } : { value: o.value, filledBy: s?.suggested ? 'analyst' : s?.filledBy ?? 'analyst' })}
-              />{' '}
-              {o.value != null && <b>{o.value}</b>} {o.label}
+                checked={marcado}
+                onChange={() => mudar(o.value == null ? { value: null } : { value: o.value, deskResearch: undefined, filledBy: s?.suggested ? 'analyst' : s?.filledBy ?? 'analyst' })}
+                style={{ marginTop: 2 }}
+              />
+              <span>
+                {o.value != null && <b style={{ color: tom, marginRight: 4 }}>{o.value}</b>}
+                {fase==='desk'&&o.value==null?'Sem informação suficiente nesta pesquisa':o.label}
+              </span>
             </label>
-          ))}
-          <small>Fontes: {c.keyQuestion.sources.join(' · ')}</small>
+          );
+        })}
+      </div>
+      <small style={{ color: '#64748b' }}>Fontes: {(deskGuide?.sources??c.keyQuestion.sources).join(' · ')}</small>
+    </div>
+  ) : null;
+  const consultasUI = metodo.phases.desk.includes(c.id) ? (<div className="dsc-consultas" role="group" aria-label={`Fontes consultadas · ${c.code}`} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, fontSize: 13 }}>
+          <b style={{ fontSize: 12.5, color: '#14574b', marginRight: 2 }}>Fontes que consultei:</b>
+          {(deskGuide?.sources ?? c.keyQuestion?.sources ?? FONTES_PADRAO).map((f) => {
+            const on = (s?.consultas ?? []).some((x) => x.fonte === f);
+            return (
+              <label key={f} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 10px', borderRadius: 999, cursor: 'pointer', border: `1px solid ${on ? '#14574b' : '#d6e4df'}`, background: on ? '#e3f1ea' : '#fff', fontWeight: on ? 700 : 500 }}>
+                <input type="checkbox" disabled={somenteLeitura} data-consulta={f} checked={on} onChange={() => mudar({ consultas: alternarConsulta(s?.consultas ?? [], f) })} style={{ width: 13, height: 13, margin: 0, accentColor: '#14574b' }} /> {f}
+              </label>
+            );
+          })}
         </div>) : null;
-  const consultasUI = metodo.phases.desk.includes(c.id) ? (<div className="dsc-consultas" role="group" aria-label={`Fontes consultadas · ${c.code}`} style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 12px', fontSize: 12 }}>
-          <span>Consultei:</span>
-          {(c.keyQuestion?.sources ?? FONTES_PADRAO).map((f) => (
-            <label key={f}>
-              <input type="checkbox" disabled={somenteLeitura} data-consulta={f} checked={(s?.consultas ?? []).some((x) => x.fonte === f)} onChange={() => mudar({ consultas: alternarConsulta(s?.consultas ?? [], f) })} /> {f}
-            </label>
-          ))}
-        </div>) : null;
-  const apoio = perguntas.length > 0 ? (<>
+  // Com as perguntas obrigatórias de pesquisa, as de apoio viram dicas (antes eram 6 caixas de texto por critério).
+  const apoioComoDica = extras.length > 0;
+  const apoio = apoioComoDica && perguntas.length > 0 ? (
+    <div data-apoio-dica={c.id} style={{ fontSize: 13, color: '#3f544d' }}>
+      <div className="dsc-perg-h">Perguntas de apoio · {fase === 'interview' ? 'pergunte' : 'como pesquisar'}</div>
+      <ul style={{ margin: '2px 0 0 18px', padding: 0 }}>
+        {perguntas.map((x) => (
+          <li key={x.id}>{x.text ?? x.label}{resposta(x.id).trim()&&<small style={{display:'block'}}>Já registrado: {resposta(x.id)}</small>}</li>
+        ))}
+      </ul>
+    </div>
+  ) : perguntas.length > 0 ? (<>
               <div className="dsc-perg-h">
                 Perguntas de apoio <span>{respondidas}/{perguntas.length} respondidas</span>
               </div>
@@ -199,7 +238,7 @@ export function CartaoCriterio({
                     disabled={somenteLeitura}
                     maxLength={1000}
                     aria-label={`${c.code}.${i + 1} ${x.text ?? x.label ?? ''}`}
-                    placeholder="Resposta (o que a pesquisa ou a entrevista mostrou)"
+                    placeholder={fase === 'desk' ? 'O que a pesquisa mostrou (e a fonte)' : 'O que a startup respondeu'}
                     value={resposta(x.id)}
                     onChange={(ev) => responder(x.id, ev.target.value)}
                   />
@@ -210,19 +249,20 @@ export function CartaoCriterio({
     <div className={`n2qc dsc-c ${respostaCompleta(metodo, s) ? 'ok' : ''}`} data-crit={c.id}>
       {/* dsc-top/dsc-info: na N1 viram duas colunas (o que é | perguntas); fora dela, display: contents. */}
       <div className="dsc-top">
-      <div className="dsc-info">
+      {/* N1: a coluna da esquerda (pergunta, fontes, formulário) acompanha a rolagem das respostas à direita. */}
+      <div className="dsc-info" style={fase === 'desk' ? { position: 'sticky', top: 150, alignSelf: 'start' } : undefined}>
       <div className="n2qh">
         <span className="n2qn">{c.code}</span>
         <p title={c.guidance}>
           {c.name}
           <small className="dsc-pts">
-            {fm1(criterionPoints(metodo, c))} pts · {c.required ? 'obrigatório' : 'em branco fica fora da conta'}
+            {fm1(criterionPoints(metodo, c))} pts · {fase==='desk'&&c.id!=='vertical'?'sem informação: encaminhe à N2':c.required ? 'obrigatório' : 'em branco fica fora da conta'}
           </small>
-          <span className="dsc-q">{c.question}</span>
-          {c.guidance && <span className="dsc-guia">{c.guidance}</span>}
+          <span className="dsc-q">{deskGuide?.question ?? c.question}</span>
+          {fase==='desk'?<span className="dsc-guia">Use fontes públicas ou material já recebido. Não peça respostas nem marque reunião nesta etapa.</span>:c.guidance && <span className="dsc-guia">{c.guidance}</span>}
         </p>
         <span className="n2ql" style={v != null ? cor(CORES_ESCALA[v] ?? '#14574b') : undefined}>
-          {v != null ? `${v} · ${ROTULOS_ESCALA[v] ?? ''}` : 'em branco'}
+          {v != null ? `${v} · ${ROTULOS_ESCALA[v] ?? ''}` : s?.deskResearch ? 'Confirmar na N2' : 'sem informação'}
         </span>
       </div>
       {topoMesa && (
@@ -236,7 +276,7 @@ export function CartaoCriterio({
       )}
       {!topoMesa && chave}
       {!topoMesa && consultasUI}
-      <div className="dsc-anc">
+      <div className="dsc-anc" style={c.keyQuestion || fase === 'desk' ? { display: 'none' } : undefined}>
         {Object.entries(c.anchors).map(([k, t]) => (
           <span key={k}>
             <b>{k}</b> {t}
@@ -261,24 +301,25 @@ export function CartaoCriterio({
         <div className="dsc-perg" aria-label={`Perguntas · ${c.code}`}>
           {!topoMesa && apoio}
           {extras.length > 0 && (
-            <div className="dsc-apf" data-aprofundamento={c.id}>
-              <div className="dsc-perg-h">Perguntas obrigatórias de {fase === 'desk' ? 'pesquisa' : 'entrevista'} <span>{extras.filter((_, i) => respostasExtras[i]?.trim()).length}/{extras.length} respondidas</span></div>
+            <details className="dsc-apf" data-aprofundamento={c.id} open={fase!=='desk'}>
+              <summary className="dsc-perg-h">{fase==='desk'?'Roteiro de pesquisa e anotações (opcional)':'Perguntas obrigatórias de entrevista'} <span>{extras.filter((_, i) => respostasExtras[i]?.trim()).length}/{extras.length} registradas</span></summary>
               {extras.map((q, indice) => (
                 <label key={q} className="dsc-perg-i">
-                  <span>{c.code} · {indice + 1}. {q} *</span>
-                  <textarea rows={3} required maxLength={1000} disabled={somenteLeitura || !mudarExtras}
+                  <span>{c.code} · {indice + 1}. {q}{fase!=='desk'?' *':''}</span>
+                  <textarea rows={3} required={fase!=='desk'} maxLength={1000} disabled={somenteLeitura || !mudarExtras}
                     aria-label={`${c.code} · ${fase === 'desk' ? 'N1' : 'N2'} · ${indice + 1}. ${q}`}
                     placeholder={fase === 'desk' ? 'Registre a conclusão e a fonte. Se não encontrou informação, descreva a pesquisa e a limitação.' : 'Registre a resposta e a evidência. Se não foi possível confirmar, explique a limitação.'}
                     value={respostasExtras[indice] ?? ''}
                     onChange={(ev) => mudarExtras?.(extras.map((_, i) => i === indice ? ev.target.value : respostasExtras[i] ?? ''))} />
                 </label>
               ))}
-              <p>Estas respostas são salvas no registro da etapa. Todas precisam estar preenchidas para concluir.</p>
-            </div>
+              <p>{fase==='desk'?'Anote somente o que encontrou. Ausência de publicação vira ponto para a N2; estas anotações não bloqueiam a pesquisa.':'Estas respostas são salvas no registro da entrevista e precisam estar preenchidas para concluir.'}</p>
+            </details>
           )}
         </div>
       )}
       </div>
+      {fase==='desk'&&<PesquisaDesk criterion={c} score={s} change={mudar} readOnly={somenteLeitura}/>}
       {sugestaoB1 !== undefined && (
         <div className="dsc-sug">
           {sugestaoB1 ? (
@@ -298,12 +339,12 @@ export function CartaoCriterio({
         </div>
       )}
       {s?.suggested && <SugestaoNota s={s} somenteLeitura={somenteLeitura} confirmar={() => mudar({ filledBy: 'analyst' })} />}
-      <div className="n2sg dsc-sg">
+      <div className="n2sg dsc-sg" style={c.keyQuestion ? { display: 'none' } : undefined}>
         {niveis.map((x) => (
-          <button key={x} type="button" disabled={somenteLeitura} className={v === x ? 'on' : ''} style={cor(CORES_ESCALA[x] ?? '#14574b')} title={c.anchors[String(x)] ? `${x} · ${c.anchors[String(x)]}` : metodo.scale.find((e) => e.value === x)?.label} aria-description={c.anchors[String(x)] ?? undefined} onClick={() => mudar({ value: x, filledBy: s?.suggested ? 'analyst' : s?.filledBy ?? 'analyst' })}>
+            <button key={x} type="button" disabled={somenteLeitura} className={v === x ? 'on' : ''} style={cor(CORES_ESCALA[x] ?? '#14574b')} title={c.anchors[String(x)] ? `${x} · ${c.anchors[String(x)]}` : metodo.scale.find((e) => e.value === x)?.label} aria-description={c.anchors[String(x)] ?? undefined} onClick={() => mudar({ value: x, deskResearch: undefined, filledBy: s?.suggested ? 'analyst' : s?.filledBy ?? 'analyst' })}>
             <b>{x}</b>
             <small>{ROTULOS_ESCALA[x] ?? ''}</small>
-            {v === x && c.anchors[String(x)] && <small className="dsc-anc-on" style={{ display: 'block', fontWeight: 400, whiteSpace: 'normal' }}>{c.anchors[String(x)]}</small>}
+            {(v === x || fase === 'desk') && c.anchors[String(x)] && <small className="dsc-anc-on" style={{ display: 'block', fontWeight: 400, whiteSpace: 'normal', fontSize: 11.5, lineHeight: 1.25, marginTop: 2 }}>{c.anchors[String(x)]}</small>}
           </button>
         ))}
         <button type="button" disabled={somenteLeitura} className={v == null ? 'on' : ''} style={cor('#7a8f88')} title="Em branco: não entra no numerador nem no denominador" onClick={() => mudar({ value: null })}>
@@ -311,8 +352,9 @@ export function CartaoCriterio({
           <small>Em branco</small>
         </button>
       </div>
-      <div className="dsc-row">
-        <div className="dsc-seg" role="group" aria-label={`Quem preencheu · ${c.code}`}>
+      <div className="dsc-row" style={fase === 'desk' ? { gridTemplateColumns: 'minmax(0, 2fr) minmax(200px, 1fr)' } : undefined}>
+        {/* N1 é pesquisa de mesa, sem reunião: quem marca é sempre o analista (sugestão do formulário se confirma no aviso). */}
+        <div className="dsc-seg" role="group" aria-label={`Quem preencheu · ${c.code}`} style={fase === 'desk' ? { display: 'none' } : undefined}>
           <span>Preenchido por</span>
           {fillers.map(([id, nome]) => (
             <button key={id} type="button" disabled={somenteLeitura || v == null} className={s?.filledBy === id ? 'on' : ''} onClick={() => mudar({ filledBy: id })}>
@@ -324,7 +366,7 @@ export function CartaoCriterio({
           aria-label={`Evidência · ${c.name}`}
           disabled={somenteLeitura}
           className={exigeEvid && !s?.evidence.trim() ? 'bad' : ''}
-          placeholder={exigeEvid ? `Evidência obrigatória (nota acima de ${metodo.evidenceAboveScore}): link ou anotação` : 'Evidência (link ou anotação) · opcional até a nota 3'}
+          placeholder={fase==='desk'?'Fonte ou material já recebido que sustenta a nota (se houver)':exigeEvid ? `Evidência obrigatória (nota acima de ${metodo.evidenceAboveScore}): link ou anotação` : 'Evidência (link ou anotação) · opcional até a nota 3'}
           value={s?.evidence ?? ''}
           onChange={(ev) => mudar({ evidence: ev.target.value })}
         />
@@ -344,7 +386,42 @@ export function CartaoCriterio({
           ))}
         </select>
       </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 8 }}>
       <input aria-label={`Observação · ${c.name}`} disabled={somenteLeitura} placeholder="Observação do analista (opcional)" value={s?.justification ?? ''} onChange={(ev) => mudar({ justification: ev.target.value })} />
+      {/* Proposta revisada: incerteza por critério e "não se aplica" justificado (não sobe a nota). */}
+      <input
+        aria-label={`Incerteza · ${c.code}`}
+        data-incerteza={c.id}
+        disabled={somenteLeitura}
+        maxLength={300}
+        placeholder="Incerteza: o que falta saber e como verificar (opcional)"
+        value={s?.incerteza ?? ''}
+        onChange={(ev) => mudar({ incerteza: ev.target.value })}
+      />
+      </div>
+      {!c.required && (
+        <div data-nao-aplica={c.id} style={{ fontSize: 13 }}>
+          <label>
+            <input
+              type="checkbox"
+              disabled={somenteLeitura}
+              checked={!!s?.naoAplica}
+              onChange={(ev) => mudar(ev.target.checked ? { naoAplica: { justificativa: '' }, value: null, filledBy: null } : { naoAplica: undefined })}
+            />{' '}
+            Não se aplica a esta empresa
+          </label>
+          {s?.naoAplica && (
+            <textarea
+              rows={2}
+              aria-label={`Por que não se aplica · ${c.code}`}
+              disabled={somenteLeitura}
+              placeholder="Justifique (pelo menos 20 caracteres). O critério fica fora da conta e não sobe a nota."
+              value={s.naoAplica.justificativa}
+              onChange={(ev) => mudar({ naoAplica: { justificativa: ev.target.value } })}
+            />
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -415,7 +492,8 @@ export function ListaCriterios({
           c={c}
           s={notas.find((x) => x.id === c.id)}
           metodo={metodo}
-          mudar={(p) => mudarNota(c.id, p)}
+          // Dar nota desfaz o "não se aplica" (as duas coisas juntas o servidor recusa).
+          mudar={(p) => mudarNota(c.id, p.value != null ? { ...p, naoAplica: undefined } : p)}
           sugestaoB1={c.id === 'vertical' ? sug : undefined}
           somenteLeitura={somenteLeitura}
           formulario={formulario}
@@ -432,6 +510,6 @@ export function ListaCriterios({
 export function notasIniciais(metodo: MetodoDisec, gravadas: readonly NotaCriterio[] = []): NotaCriterio[] {
   return metodo.criteria.map((c) => {
     const s = gravadas.find((x) => x.id === c.id);
-    return { id: c.id, value: s?.value ?? null, filledBy: s?.filledBy ?? null, justification: s?.justification ?? '', evidence: s?.evidence ?? '', ...(s?.answers ? { answers: s.answers } : {}), ...(s?.suggested ? { suggested: s.suggested } : {}), ...(s?.forca ? { forca: s.forca } : {}), ...(s?.consultas?.length ? { consultas: s.consultas } : {}) };
+    return { id: c.id, value: s?.value ?? null, filledBy: s?.filledBy ?? null, justification: s?.justification ?? '', evidence: s?.evidence ?? '', ...(s?.answers ? { answers: s.answers } : {}), ...(s?.suggested ? { suggested: s.suggested } : {}), ...(s?.forca ? { forca: s.forca } : {}), ...(s?.consultas?.length ? { consultas: s.consultas } : {}), ...(s?.incerteza ? { incerteza: s.incerteza } : {}), ...(s?.naoAplica ? { naoAplica: s.naoAplica } : {}), ...(s?.deskResearch ? { deskResearch: s.deskResearch } : {}) };
   });
 }

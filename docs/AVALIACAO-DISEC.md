@@ -1,15 +1,21 @@
 # Avaliação DISEC — metodologia Meta 4
 
+**Melhorias 2026.12.3:** a [proposta com evidências e condições de avanço](METODOLOGIA-DISEC-2026-12-3.md) foi implementada para calibração na Governança. Inclui regulação/PI separadas, sustentabilidade da entrega, requisitos por finalidade e TRL complementar. Não é ativada sem calibração real registrada; avaliações anteriores mantêm sua versão.
+
 A avaliação usa somente a metodologia **DISEC — metodologia Meta 4** (`model: "meta4"`). Configurações anteriores (escala de 0 a 5, média simples/ponderada por pilar, pesos travados em 40/40/20) não são mais aceitas pelo motor (`shared/disec-method.mjs`), pelo editor nem pelo banco (migração `098_disec_meta4_weights`). Versões antigas continuam gravadas e imutáveis, mas não servem de base para avaliações novas. Não há IA nesta implementação.
 
 ## Processo
+
+**Organização da N1/N2 (13/12/2026):** a Central abre a N1 em questionário próprio de pesquisa, sem reunião: maturidade com TRL adaptado e sinais públicos, alinhamento público e prontidão observada. Cada pergunta separa a resposta das orientações de pesquisa. Quando disponível, a opção **Não encontrei** registra a ausência de informação; o TRL pode ficar não identificado. As informações técnicas não localizadas geram pontos para a entrevista. A N1 não preenche o DISEC nem publica trilha. O enquadramento em verticais, o SUS e os 13 critérios DISEC são avaliados na N2, junto à demonstração, execução, recursos e compromissos. A nota própria da N1 e a nota DISEC da N2 compõem o indicador geral em 40%/60%, sem alterar o cálculo da nota DISEC descrito abaixo.
+
+**Compatibilidade com a N1 anterior:** avaliações de mesa já existentes continuam legíveis e a API anterior permanece disponível. Nela, o aprofundamento é opcional; **Não localizado na pesquisa**, **Confirmar na N2** e **Levar critérios sem informação para a N2** encaminham lacunas com motivo, sem nota. B1 e enquadramento continuam exigidos nesse fluxo. A cobertura insuficiente só permite concluir a pesquisa quando suas lacunas estão documentadas; não gera trilha nem dispensa os requisitos finais.
 
 Filtros de entrada → Dados → N1 (triagem de mesa) → Agenda → N2 (entrevista) → Revisão → Validação → Confirmação → Publicação → trilha.
 
 - **Filtros de entrada** (Dash Empresas, antes de **Liberar para a triagem**): saúde, CNPJ, decisor e integridade. Cada um é *passa*, *não passa* ou *descrição pendente*; os dois últimos exigem motivo e bloqueiam a liberação. Os filtros ficam no retrato do protocolo de triagem.
 - **Dados**: conferência do cadastro, incluindo porte, natureza jurídica, município/UF e a confirmação LGPD.
-- **N1 — triagem de mesa**: o analista registra a vertical (primária, secundárias até 6, tipo de encaixe e justificativa) e dá nota aos critérios de mesa: B1, B3, B5 obrigatórios e A1–A5 no que for possível. O resultado é **preliminar** (Alinhamento e, se houver, Maturidade) e nunca aparece como nota final. Sem triagem de mesa completa, a Agenda não libera (`DESK_TRIAGE_REQUIRED` / `DESK_TRIAGE_INCOMPLETE`).
-- **N2 — entrevista**: B2, B4, C1–C3 e confirmação ou correção da N1, marcando quem preencheu (analista ou startup). A conclusão exige os critérios obrigatórios e os três pilares.
+- **N1 — pesquisa de mesa**: questionário versionado em `shared/n1-questionario.mjs`, com nota própria e pauta para a N2. Pode salvar rascunho; a conclusão exige responder às perguntas, usando as opções de informação não localizada quando necessário, e ter a triagem aprovada.
+- **N2 — entrevista**: avaliação DISEC completa (A1–C3), incluindo verticais e SUS, marcando quem preencheu (analista ou startup). A conclusão exige os critérios obrigatórios, os três pilares e as verificações aplicáveis da versão do método.
 - O lead (Diagnóstico Empresarial) **não recebe trilha** antes da N1.
 
 ## Cálculo

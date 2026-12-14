@@ -242,13 +242,20 @@ export async function confirmarSenhaAnalistas(l: LinhaFila, senha: string): Prom
   if (ok) await definirAnalistas(l, pendente.ids);
 }
 
+export function sufixoProtocolos(r: RegistroFluxo): string {
+  const ps = r.generatedProtocols ?? [];
+  if (!ps.length) return '';
+  if (ps.length === 1) return ` · protocolo ${ps[0].protocol}`;
+  return ` · protocolos ${ps.map((p) => p.protocol).join(' e ')}`;
+}
+
 export async function salvarDados(l: LinhaFila, campos: Campos, recebidos: ChaveCampo[], conferidos: ChaveCampo[], concluir: boolean): Promise<boolean> {
   if (concluir && exigirAnalista(l)) return false;
   const r = await executar(() => servidor.enviarAcao(l.fluxo, 'dados', { campos, recebidos, conferidos, concluir }));
   if (!r) return false;
   aplicar(r);
   fecharModal();
-  avisar(concluir ? `${nomeDe(l)}: dados concluídos · segue para a N1` : `${nomeDe(l)}: rascunho salvo`);
+  avisar(concluir ? `${nomeDe(l)}: dados concluídos · segue para a N1${sufixoProtocolos(r)}` : `${nomeDe(l)}: rascunho salvo`);
   return true;
 }
 
@@ -277,8 +284,33 @@ export async function salvarN1(l: LinhaFila, payload: PayloadDisec, concluir: bo
   if (concluir) {
     fecharModal();
     atualizarSistema();
-    avisar(`${nomeDe(l)}: triagem de mesa concluída · nota preliminar registrada · segue para a ${etapa(3).nome}`);
+    avisar(`${nomeDe(l)}: triagem de mesa concluída · nota preliminar registrada · segue para a ${etapa(3).nome}${sufixoProtocolos(r)}`);
   } else avisar(`${nomeDe(l)}: triagem de mesa salva`);
+  return true;
+}
+
+/** N1 por questionário: salva o rascunho ou conclui (aprova a triagem antes de concluir). */
+export async function salvarN1Questionario(l: LinhaFila, respostas: Record<string, string | string[]>, concluir: boolean): Promise<boolean> {
+  if (concluir && exigirAnalista(l)) return false;
+  const c = l.fluxo.data.dados?.campos ?? {};
+  const r = await executar(async () => {
+    if (concluir)
+      await servidor.aprovarTriagem(l.id, {
+        cnpj: c.cnpj ?? '',
+        situacao: c.situacao ?? '',
+        razao: c.razao ?? '',
+        cnae: c.segmento ?? '',
+        justificativa: (c.just ?? '').length >= 10 ? (c.just ?? '') : 'Dados conferidos na Central de Análises; pesquisa de mesa (N1) concluída.',
+      });
+    return servidor.enviarAcao(l.fluxo, 'n1q', { respostas, concluir });
+  });
+  if (!r) return false;
+  aplicar(r);
+  if (concluir) {
+    fecharModal();
+    atualizarSistema();
+    avisar(`${nomeDe(l)}: N1 concluída · nota ${r.data.n1?.nota ?? '—'} · segue para a ${etapa(3).nome}`);
+  } else avisar(`${nomeDe(l)}: N1 salva`);
   return true;
 }
 
@@ -309,7 +341,7 @@ export async function iniciarN2(l: LinhaFila): Promise<void> {
   });
   if (!r) return;
   aplicar(r);
-  avisar(`${nomeDe(l)}: N2 (DISEC) iniciada · preencha a avaliação`);
+  avisar(`${nomeDe(l)}: N2 (DISEC) iniciada · preencha a avaliação${sufixoProtocolos(r)}`);
   abrirModal({ tipo: 'n2', id: l.id });
 }
 
@@ -358,7 +390,7 @@ export async function concluirN2(l: LinhaFila, n2: N2Registro, av: servidor.Aval
   }
   aplicar(r);
   atualizarSistema();
-  avisar(`${nomeDe(l)}: N2 concluída · nota ${r.data.n2?.nota == null ? '—' : String(Math.round(r.data.n2.nota * 10) / 10).replace('.', ',')} · enviada para Revisão`);
+  avisar(`${nomeDe(l)}: N2 concluída · nota ${r.data.n2?.nota == null ? '—' : String(Math.round(r.data.n2.nota * 10) / 10).replace('.', ',')} · enviada para Revisão${sufixoProtocolos(r)}`);
   abrirModal({ tipo: 'registro', id: l.id });
   return true;
 }
@@ -382,7 +414,7 @@ export async function salvarRevisao(l: LinhaFila, rv: RevisaoRegistro, concluir:
   if (concluir) {
     fecharModal();
     // 5.5 · Revisão seletiva: sem segundo olhar obrigatório nem pedido, segue direto para a Confirmação.
-    avisar(r.stage === 7 ? `${nomeDe(l)}: revisão concluída · sem segundo olhar obrigatório · segue para a Confirmação` : `${nomeDe(l)}: revisão concluída · segue para Validação (outro analista)`);
+    avisar(r.stage === 7 ? `${nomeDe(l)}: revisão concluída · sem segundo olhar obrigatório · segue para a Confirmação${sufixoProtocolos(r)}` : `${nomeDe(l)}: revisão concluída · segue para Validação (outro analista)${sufixoProtocolos(r)}`);
   }
   return true;
 }
@@ -396,7 +428,7 @@ export async function salvarValidacao(l: LinhaFila, vl: ValidacaoRegistro, concl
   if (concluir) {
     atualizarSistema();
     fecharModal();
-    avisar(`${nomeDe(l)}: validação concluída · segue para Confirmação (admin ou superadmin)`);
+    avisar(`${nomeDe(l)}: validação concluída · segue para Confirmação (admin ou superadmin)${sufixoProtocolos(r)}`);
   }
   return true;
 }
@@ -410,7 +442,7 @@ export async function confirmarPublicacao(l: LinhaFila, senha: string): Promise<
   aplicar(r);
   atualizarSistema();
   fecharModal();
-  avisar(`${nomeDe(l)}: nota confirmada e publicada`);
+  avisar(`${nomeDe(l)}: nota confirmada e publicada${sufixoProtocolos(r)}`);
   return true;
 }
 
@@ -419,7 +451,7 @@ export async function naoPublicar(l: LinhaFila, motivo: string): Promise<boolean
   if (!r) return false;
   aplicar(r);
   fecharModal();
-  avisar(`${nomeDe(l)}: publicação não aprovada · volta para a Validação`);
+  avisar(`${nomeDe(l)}: publicação não aprovada · volta para a Validação${sufixoProtocolos(r)}`);
   return true;
 }
 

@@ -11,6 +11,7 @@
  *   reunião entra só como anexo, nunca como nota.
  */
 import { forcaDaNota } from "./disec-evidence-strength.mjs";
+import { DESK_RESEARCH_GUIDE } from './disec-desk-research.mjs';
 
 export const ROTEIRO_VERSAO = "2026.12.2";
 export const ESTADOS_PONTO = Object.freeze(["confirmado", "ajustado"]);
@@ -28,7 +29,7 @@ const PILAR = { maturity: "Maturidade", alignment: "Alinhamento" };
 /**
  * Lista "Confirmar na reunião" a partir da N1 concluída.
  * @param {{ payload: object, method: object, alertas?: Array<{code:string,criterion:string,level:string,message:string}>, notas?: Record<string, number|null> }} e
- * @returns {Array<{ id: string, tipo: 'branco'|'declarada'|'coerencia'|'revisao', criterio: string|null, texto: string }>}
+ * @returns {Array<{ id: string, tipo: 'branco'|'declarada'|'incerteza'|'coerencia'|'revisao', criterio: string|null, texto: string }>}
  */
 export function pontosAConfirmar({ payload, method, alertas = [], notas = {} }) {
   const out = [];
@@ -39,15 +40,25 @@ export function pontosAConfirmar({ payload, method, alertas = [], notas = {} }) 
   for (const c of method?.criteria || []) {
     if (!desk.has(c.id)) continue;
     const s = scores.find((x) => x?.id === c.id);
-    if (s?.value === null || s?.value === undefined) add({ id: `branco:${c.code}`, tipo: "branco", criterio: c.code, texto: `${c.code} (${c.name}) ficou em branco na N1: pergunte na reunião.` });
+    if (s?.value === null || s?.value === undefined) {
+      const note = s?.deskResearch?.note || 'Sem informação suficiente na N1.';
+      const question = DESK_RESEARCH_GUIDE[c.id]?.meetingQuestion || 'Confirme a informação na reunião.';
+      add({ id: `branco:${c.code}`, tipo: "branco", criterio: c.code, texto: `${c.code} (${c.name}) — ${note}${note.includes(question) ? '' : ` ${question}`}` });
+    }
     else if (forcaDaNota(s, payload) === "declarada") add({ id: `declarada:${c.code}`, tipo: "declarada", criterio: c.code, texto: `${c.code} (${c.name}) com nota ${s.value} apoiada só no que a startup declarou: peça documento ou mostre a fonte.` });
+  }
+  // Proposta revisada: incerteza descrita na N1 vira ponto a confirmar ("o que falta saber e como verificar").
+  for (const c of method?.criteria || []) {
+    const s = scores.find((x) => x?.id === c.id);
+    if (desk.has(c.id) && typeof s?.incerteza === "string" && s.incerteza.trim())
+      add({ id: `incerteza:${c.code}`, tipo: "incerteza", criterio: c.code, texto: `${c.code}: ${s.incerteza.trim()}` });
   }
   for (const a of alertas) add({ id: `coerencia:${a.code}:${a.criterion}`, tipo: "coerencia", criterio: a.criterion ?? null, texto: `${a.code}: ${a.message}` });
   if (Array.isArray(method?.reviewBand)) {
     const [min, max] = method.reviewBand;
     for (const p of ["maturity", "alignment"]) {
       const v = notas?.[p];
-      if (typeof v === "number" && v >= min && v <= max) add({ id: `revisao:${p}`, tipo: "revisao", criterio: null, texto: `${PILAR[p]} preliminar ${v} na zona de revisão (${min} a ${max}): confirme os critérios do pilar.` });
+      if (typeof v === "number" && v >= min && v <= max) add({ id: `revisao:${p}`, tipo: "revisao", criterio: null, texto: `${PILAR[p]} preliminar ${String(Math.round(v * 10) / 10).replace(".", ",")} na zona de revisão (${min} a ${max}): confirme os critérios do pilar.` });
     }
   }
   return out;

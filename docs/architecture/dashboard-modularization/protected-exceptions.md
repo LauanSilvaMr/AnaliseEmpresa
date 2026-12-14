@@ -1,5 +1,32 @@
 # Exceções autorizadas ao manifesto protegido
 
+## 2026-12-13 · Organização e publicação da branch completa
+
+Autorização: usuário solicitou organizar as alterações, criar commits, fazer push da branch com mais de 400 commits e recarregar o servidor local.
+
+- `CentralAnalises.tsx`: abre a N1 pelo questionário próprio e reduz o trabalho das dicas durante o movimento do ponteiro.
+- `api.ts`, `types.ts`, `lib.ts`, `store.ts`, `components/Comum.tsx`, `components/ModalRegistro.tsx` e `panels/analises/styles/central.css`: integram os protocolos por fase, sua linha do tempo e as ações do questionário N1.
+- `components/ModalN2.tsx` e `components/ModalRevisao.tsx`: integram as condições de avanço e o parecer; `features/methodology/dashboard-app.js` e `panels/analises/analises-app.js`: artefatos regenerados das fontes aprovadas.
+- O manifesto é atualizado apenas para arquivos presentes nas alterações desta entrega. Divergências preexistentes em arquivos sem alteração nesta entrega não são incorporadas.
+
+## 2026-12-13 · N1 como pesquisa e perguntas da startup na N2
+
+Autorização: usuário pediu reorganizar as perguntas porque não dispõe das respostas da startup ou de reunião na N1.
+
+- `shared/disec-method.mjs`: aceita lacunas documentadas por critério para concluir somente a pesquisa N1. Mantém B1, enquadramento e verificações finais N2; não atribui nota às lacunas nem publica trilha com encaminhamentos pendentes.
+- `frontend/src/panels/analises/analises-app.js`: regenerado com guia de fontes públicas, anotações opcionais, registro de informação não localizada e pauta da N2. Os componentes da N1 alterados estão fora do manifesto.
+- Os demais hashes e as alterações anteriores do workspace são preservados.
+
+## 2026-12-13 · Metodologia com evidências e condições de avanço
+
+Autorização: usuário solicitou “aplique” após a revisão da metodologia e as melhorias propostas.
+
+- `frontend/src/admin/methodology-model.js`: diferenças de cobertura, revisão, validade, política, calibração, âncoras e pergunta-chave.
+- `frontend/src/features/methodology/main.tsx`: monta a proposta calibrável na Governança real e ativa somente pela API autenticada. `dashboard-app.js` é regenerado pelo build.
+- `frontend/src/features/analyses/components/ModalN2.tsx`: preserva e edita finalidade, verificações e TRL nas duas fases; `ModalRevisao.tsx`: mostra os requisitos reais no parecer curto. As mudanças anteriores desses arquivos são preservadas.
+- Novos componentes `MethodologyProposal.tsx` e `VerificacaoDecisao.tsx` concentram a coleta e a proposta, fora do manifesto original.
+- A nova versão não é ativada sem calibração real registrada. Avaliações anteriores mantêm sua régua.
+
 O `protected-baseline.json` congela 140 arquivos. Cada linha abaixo registra uma alteração autorizada
 explicitamente pelo responsável, com o hash atualizado no manifesto.
 
@@ -319,3 +346,7 @@ os arquivos cujo hash foi atualizado no manifesto (conteúdo do commit do item).
 
 - `ModalN2.tsx`: com roteiro no método, as Perguntas viram modo reunião (letras maiores, cronômetro discreto por parte, lista "pontos a confirmar" fixa no topo).
 - `CriteriosDisec.tsx` e `ModalN1.tsx` (fora do manifesto): na N1 da 2026.12.2, pergunta-chave no topo do critério, apoio logo abaixo e fonte consultada ao lado; ajustes de layout dos quadros "Onde pesquisar" e "Marque a N2".
+
+### Dados · base mais concreta (autorizado em 13/12/2026)
+
+- `ModalDados.tsx`: data dos dados pelo dia local (antes vinha do UTC e virava "data no futuro", travando a conclusão); origem de cada valor (Receita, Formulário, Cadastro, Analista); conferência compacta ao lado do rótulo; motivo de cada campo inválido e atalhos "Corrija"/"Falta" no rodapé; justificativa por motivo da lista com complemento. O hash agora também cobre edições anteriores de outra sessão (`1d86b56`), se houver.

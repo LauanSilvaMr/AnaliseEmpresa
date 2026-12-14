@@ -12,6 +12,8 @@ import { DIFERENCA_MAXIMA_SEM_JUSTIFICATIVA } from '../../../../../shared/disec-
 import { composicao, criteriosDe, diaCurto, fm1, iniciais, nomeAnalista, notaFinal, notaPilar } from '../lib';
 import { fecharModal, salvarRevisao, salvarValidacao, useCentral } from '../store';
 import { segundoOlharObrigatorio } from '../../../../../shared/fluxo-enxuto.mjs';
+import { montarParecer } from '../../../../../shared/parecer-curto.mjs';
+import { calculateAssessment } from '../../../../../shared/disec-method.mjs';
 import type { Blocos, LinhaFila, RevisaoRegistro, ValidacaoRegistro } from '../types';
 import { AnRow, Chips, Grp, LinhaDoTempo, Modal, cor } from './Comum';
 import { Painel, useDisecLeitura } from './Painel';
@@ -628,6 +630,7 @@ export function ModalRevisao({ l, validacao }: { l: LinhaFila; validacao: boolea
           <b>{TI[vs]}</b>
           <em>{EM[vs]}</em>
         </div>
+        {ultimo && <ParecerCurto l={l} />}
         {BK[vs]()}
         {vs < NB && (
           <div className={`rvck ${b.st ?? ''}`}>
@@ -699,5 +702,68 @@ function SegundoOlhar({ l, pedir, mudar }: { l: LinhaFila; pedir: boolean; mudar
     <label className="dsum info" data-segundo-olhar="opcional">
       <input type="checkbox" checked={pedir} onChange={(e) => mudar(e.target.checked)} /> Pedir segundo olhar (validação por outro analista)
     </label>
+  );
+}
+
+/** Proposta revisada: parecer curto de uma página, montado a partir do que já foi registrado. */
+function ParecerCurto({ l }: { l: LinhaFila }): ReactElement | null {
+  const { metodo, payload } = useDisecLeitura(l.id);
+  if (!metodo || !payload) return null;
+  let result: unknown = null;
+  try {
+    result = calculateAssessment(payload, metodo);
+  } catch {
+    result = null;
+  }
+  const p = montarParecer({ payload, result, method: metodo });
+  const PIL: Record<string, string> = { maturity: 'Maturidade', alignment: 'Alinhamento', readiness: 'Prontidão' };
+  return (
+    <Grp titulo="Parecer curto" sub="uma página · montado a partir da avaliação">
+      <div data-parecer style={{ display: 'grid', gap: 6, fontSize: 14 }}>
+        <div>
+          <b>Finalidade:</b> {p.finalidade} · <b>Trilha:</b> {p.trilha ?? 'em avaliação'}
+          {l.fluxo.data.n1?.questionario && (
+            <span data-nota-geral>
+              {' · '}
+              <b>Maturidade geral:</b> {l.fluxo.data.n2?.notaGeral != null ? fm1(l.fluxo.data.n2.notaGeral) : '—'} (N1 {fm1(l.fluxo.data.n1.nota ?? null)} × 40% + N2 {p.final != null ? fm1(p.final) : '—'} × 60%)
+            </span>
+          )}
+          {p.final != null && <> · <b>Nota:</b> {fm1(p.final)}</>}
+        </div>
+        {p.notas && (
+          <div>
+            {Object.entries(p.notas).map(([k, v]) => `${PIL[k] ?? k} ${v == null ? '—' : fm1(v)}`).join(' · ')}
+            {p.cobertura.incompletos.length > 0 && <> · cobertura insuficiente: {p.cobertura.incompletos.map((x) => PIL[x] ?? x).join(', ')}</>}
+            {p.cobertura.zonaRevisao.length > 0 && <> · zona de revisão: {p.cobertura.zonaRevisao.map((x) => PIL[x] ?? x).join(', ')}</>}
+          </div>
+        )}
+        <div>
+          <b>Requisitos críticos:</b>{p.requisitos.length ? <ul>{p.requisitos.map(r=><li key={r.id}>{r.label}: {r.status==='met'?'atendido':`pendente — ${r.nextAction}`}{r.verifiedBy&&` · ${r.verifiedBy} · ${r.verifiedOn}`}</li>)}</ul> : ' sem exigências adicionais para esta finalidade e versão.'}
+        </div>
+        <div>
+          <b>Incertezas que podem mudar a decisão:</b>{' '}
+          {p.incertezas.length ? p.incertezas.map((i) => `${i.criterio}: ${i.texto}`).join(' · ') : 'nenhuma registrada'}
+        </div>
+        {p.naoAplica.length > 0 && (
+          <div>
+            <b>Não se aplica:</b> {p.naoAplica.map((x) => `${x.criterio} (${x.justificativa})`).join(' · ')}
+          </div>
+        )}
+        <div>
+          <b>Plano:</b>
+          {p.plano.length ? (
+            <ol style={{ margin: '4px 0 0 18px' }}>
+              {p.plano.map((a, i) => (
+                <li key={i}>
+                  {a.acao} → {a.entrega} · evidência: {a.evidencia} · {a.responsavel} · até {a.prazo.split('-').reverse().join('/')}
+                </li>
+              ))}
+            </ol>
+          ) : (
+            ' nenhuma ação registrada na N2'
+          )}
+        </div>
+      </div>
+    </Grp>
   );
 }

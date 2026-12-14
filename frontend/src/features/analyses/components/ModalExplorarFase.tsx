@@ -5,7 +5,7 @@
  * N1, Agenda, N2 · DISEC, Revisão, Validação, Confirmação e Publicação) com simulação local ao vivo
  * — sem criar startups fictícias e sem gravar nada no servidor.
  */
-import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import {
   CAMPOS,
   COLETA,
@@ -201,6 +201,7 @@ export function ModalExplorarFase({ etapaInicial, todas, agora, configPrazos, ao
   const [faseN1, setFaseN1] = useState<1 | 2 | 3 | 4>(2);
   const [notasN1, setNotasN1] = useState<NotaCriterio[]>(() => notasIniciais(METODO_PADRAO_EXPLORACAO));
   const [enqN1, setEnqN1] = useState<Enquadramento>(ENQ_INICIAL);
+  const [perguntasN1, setPerguntasN1] = useState<Record<string, string[]>>({});
 
   // Estado local de simulação — Fase 3 (Agenda)
   const [diaSimulado, setDiaSimulado] = useState<string>(() => isoDia(agora));
@@ -216,6 +217,7 @@ export function ModalExplorarFase({ etapaInicial, todas, agora, configPrazos, ao
   const [coletaN2, setColetaN2] = useState<Coleta>({});
   const [notasN2, setNotasN2] = useState<NotaCriterio[]>(() => notasIniciais(METODO_PADRAO_EXPLORACAO));
   const [enqN2, setEnqN2] = useState<Enquadramento>(ENQ_INICIAL);
+  const [perguntasN2, setPerguntasN2] = useState<Record<string, string[]>>({});
   const [prioN2, setPrioN2] = useState<'' | 'A' | 'B' | 'C'>('');
   const [fortesN2, setFortesN2] = useState('');
   const [limitesN2, setLimitesN2] = useState('');
@@ -229,9 +231,11 @@ export function ModalExplorarFase({ etapaInicial, todas, agora, configPrazos, ao
     setConferidosSim([]);
     setNotasN1(notasIniciais(metodo));
     setEnqN1(ENQ_INICIAL);
+    setPerguntasN1({});
     setColetaN2({});
     setNotasN2(notasIniciais(metodo));
     setEnqN2(ENQ_INICIAL);
+    setPerguntasN2({});
     setPrioN2('');
     setDecisorN2(false);
     setConvidadosN2('');
@@ -257,15 +261,20 @@ export function ModalExplorarFase({ etapaInicial, todas, agora, configPrazos, ao
     setNotasN2((ns) => ns.map((x) => (x.id === id ? { ...x, ...p } : x)));
   };
 
+  const notasN1Prev = useDeferredValue(notasN1);
+  const enqN1Prev = useDeferredValue(enqN1);
+  const notasN2Prev = useDeferredValue(notasN2);
+  const enqN2Prev = useDeferredValue(enqN2);
+
   const previaN1: { res?: ResultadoPreliminar; erro?: string } = useMemo(() => {
     const payload: PayloadDisec = {
-      scores: notasN1,
+      scores: notasN1Prev,
       phase: 'desk',
       priority: '',
-      primaryVertical: enqN1.primaryVertical,
-      secondaryVerticals: enqN1.secondaryVerticals,
-      verticalFit: enqN1.verticalFit,
-      verticalReason: enqN1.verticalReason,
+      primaryVertical: enqN1Prev.primaryVertical,
+      secondaryVerticals: enqN1Prev.secondaryVerticals,
+      verticalFit: enqN1Prev.verticalFit,
+      verticalReason: enqN1Prev.verticalReason,
       interviewDate: '',
       participants: '',
       strengths: '',
@@ -276,17 +285,17 @@ export function ModalExplorarFase({ etapaInicial, todas, agora, configPrazos, ao
     } catch (e) {
       return { erro: e instanceof Error ? e.message : 'Revise os campos.' };
     }
-  }, [notasN1, enqN1, metodo]);
+  }, [notasN1Prev, enqN1Prev, metodo]);
 
   const resultadoN2: { res?: ResultadoDisec; erro?: string } = useMemo(() => {
     const payload: PayloadDisec = {
-      scores: notasN2,
+      scores: notasN2Prev,
       phase: 'interview',
       priority: prioN2,
-      primaryVertical: enqN2.primaryVertical,
-      secondaryVerticals: enqN2.secondaryVerticals,
-      verticalFit: enqN2.verticalFit,
-      verticalReason: enqN2.verticalReason,
+      primaryVertical: enqN2Prev.primaryVertical,
+      secondaryVerticals: enqN2Prev.secondaryVerticals,
+      verticalFit: enqN2Prev.verticalFit,
+      verticalReason: enqN2Prev.verticalReason,
       interviewDate: isoDia(agora),
       participants: convidadosN2,
       strengths: fortesN2,
@@ -297,7 +306,7 @@ export function ModalExplorarFase({ etapaInicial, todas, agora, configPrazos, ao
     } catch (e) {
       return { erro: e instanceof Error ? e.message : 'Revise os campos da entrevista.' };
     }
-  }, [notasN2, enqN2, prioN2, agora, convidadosN2, fortesN2, limitesN2, metodo]);
+  }, [notasN2Prev, enqN2Prev, prioN2, agora, convidadosN2, fortesN2, limitesN2, metodo]);
 
   const liberaSimulada = useMemo(() => {
     const [h, m] = horaSimulada.split(':').map(Number);
@@ -476,7 +485,7 @@ export function ModalExplorarFase({ etapaInicial, todas, agora, configPrazos, ao
                 <Dica titulo="Alinhamento mede o quanto a empresa conversa com o Distrito.">
                   B3 (impacto no SUS) e B5 (território) são obrigatórios na N1. Responda as perguntas de apoio, expanda o aprofundamento opcional se desejar e marque a nota de 1 a 5.
                 </Dica>
-                <ListaCriterios metodo={metodo} criterios={alinhamentoN1} notas={notasN1} mudarNota={mudarNotaN1} enquadramento={enqN1} fase="desk" />
+                <ListaCriterios metodo={metodo} criterios={alinhamentoN1} notas={notasN1} mudarNota={mudarNotaN1} enquadramento={enqN1} fase="desk" perguntas={perguntasN1} mudarPerguntas={(id, rs) => setPerguntasN1((p) => ({ ...p, [id]: rs }))} />
               </div>
             </div>
             <div className="grp">
@@ -487,7 +496,7 @@ export function ModalExplorarFase({ etapaInicial, todas, agora, configPrazos, ao
                 </div>
               </div>
               <div className="gb">
-                <ListaCriterios metodo={metodo} criterios={maturidadeN1} notas={notasN1} mudarNota={mudarNotaN1} enquadramento={enqN1} fase="desk" />
+                <ListaCriterios metodo={metodo} criterios={maturidadeN1} notas={notasN1} mudarNota={mudarNotaN1} enquadramento={enqN1} fase="desk" perguntas={perguntasN1} mudarPerguntas={(id, rs) => setPerguntasN1((p) => ({ ...p, [id]: rs }))} />
               </div>
             </div>
           </>
@@ -504,7 +513,7 @@ export function ModalExplorarFase({ etapaInicial, todas, agora, configPrazos, ao
                 </div>
               </div>
               <div className="gb">
-                <ListaCriterios metodo={metodo} criterios={verticalN1} notas={notasN1} mudarNota={mudarNotaN1} enquadramento={enqN1} fase="desk" />
+                <ListaCriterios metodo={metodo} criterios={verticalN1} notas={notasN1} mudarNota={mudarNotaN1} enquadramento={enqN1} fase="desk" perguntas={perguntasN1} mudarPerguntas={(id, rs) => setPerguntasN1((p) => ({ ...p, [id]: rs }))} />
               </div>
             </div>
           </>
@@ -695,7 +704,7 @@ export function ModalExplorarFase({ etapaInicial, todas, agora, configPrazos, ao
                 </ul>
               </div>
             )}
-            <ListaCriterios metodo={metodo} criterios={csPilar} notas={notasN2} mudarNota={mudarNotaN2} enquadramento={enqN2} fase="interview" />
+            <ListaCriterios metodo={metodo} criterios={csPilar} notas={notasN2} mudarNota={mudarNotaN2} enquadramento={enqN2} fase="interview" perguntas={perguntasN2} mudarPerguntas={(id, rs) => setPerguntasN2((p) => ({ ...p, [id]: rs }))} />
           </div>
         )}
 

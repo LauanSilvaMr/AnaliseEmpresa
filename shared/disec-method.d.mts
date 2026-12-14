@@ -1,4 +1,6 @@
 // Tipos de shared/disec-method.mjs (metodologia DISEC — Meta 4) para a Central de Análises.
+import type { Calibration, DecisionDetails, DecisionRequirement, TrlDetails } from './disec-decision-policy.mjs';
+import type { DeskResearch } from './disec-desk-research.mjs';
 export type Pilar = 'maturity' | 'alignment' | 'readiness';
 export type Fase = 'desk' | 'interview';
 export type Origem = 'analyst' | 'startup';
@@ -25,6 +27,9 @@ export interface RegraB1 {
   label: string;
 }
 export interface MetodoDisec {
+  release?: string;
+  decisionPolicy?: { version: string };
+  calibration?: Calibration;
   model: 'meta4';
   name: string;
   criteria: CriterioDisec[];
@@ -48,6 +53,7 @@ export interface MetodoDisec {
   meetingScript?: Array<{ id: string; titulo: string; minutos: number; conteudo?: string; criterios: string[]; pontos?: boolean }>;
 }
 export interface NotaCriterio {
+  deskResearch?: DeskResearch;
   id: string;
   value: number | null;
   filledBy: Origem | null;
@@ -58,6 +64,10 @@ export interface NotaCriterio {
   forca?: 'declarada' | 'documento' | 'fonte_oficial' | null;
   /** Fontes consultadas na N1 (3.3), com a data da consulta. */
   consultas?: Array<{ fonte: string; em: string }>;
+  /** O que falta saber e como verificar (até 300 caracteres). */
+  incerteza?: string;
+  /** "Não se aplica" com justificativa (só critério não obrigatório, sem nota). */
+  naoAplica?: { justificativa: string };
   /** Sugestão automática (regra versionada); mantida como histórico depois da confirmação. */
   suggested?: SugestaoNota;
 }
@@ -69,6 +79,8 @@ export interface SugestaoNota {
   at: string;
 }
 export interface PayloadDisec {
+  decision?: DecisionDetails;
+  trl?: TrlDetails;
   scores: NotaCriterio[];
   phase?: Fase;
   priority?: '' | 'A' | 'B' | 'C';
@@ -81,6 +93,9 @@ export interface PayloadDisec {
   strengths: string;
   limitations: string;
   evidenceValidations?: unknown[];
+  /** Proposta revisada: finalidade declarada e plano do parecer curto (opcionais). */
+  finalidade?: '' | 'desenvolvimento' | 'piloto' | 'parceria';
+  plano?: Array<{ acao: string; entrega: string; evidencia: string; responsavel: string; prazo: string }>;
 }
 export interface Preliminar {
   preliminary: true;
@@ -95,6 +110,8 @@ export interface ResultadoPreliminar extends Preliminar {
   b1Suggestion: { score: number; label: string } | null;
 }
 export interface ResultadoDisec {
+  decisionRequirements?: DecisionRequirement[];
+  calibrationStatus?: string;
   complete: boolean;
   pending: string[];
   missingContext: string[];
