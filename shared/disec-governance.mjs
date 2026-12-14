@@ -19,6 +19,8 @@ export function stageSnapshot(stage,{data={},evaluation=null}={}) {
  // Derived completion bookkeeping is not the content acknowledged by the actor.
  // A opinião da startup sobre a reunião é registrada depois e não altera o conteúdo assinado.
  delete clean.opiniao;
+ // A marca da versão do fluxo é bookkeeping (pode ser gravada na conclusão da N1).
+ delete clean.workflow;
  if(stage===2) delete clean.n1;
  if(stage===4 && clean.n2) for(const k of ['nota','notaGeral','rota','avaliacao','pilares','prontidaoAlta']) delete clean.n2[k];
  if(stage===5 && clean.revisao) for(const k of ['analistas','concluidaEm','segundoOlhar']) delete clean.revisao[k];

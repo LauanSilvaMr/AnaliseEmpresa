@@ -85,7 +85,8 @@ export async function handleDisecGovernance({path,req,res,actor,reply,bodyOf,req
  await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',['analysis-flow:'+analysisId]);
  await allowed(c,"SELECT identity.can_analysis('evaluation.read',$1) AND (identity.can('superadmin.manage') OR identity.can('evaluation.reopen',(SELECT startup_id FROM adtis.analysis WHERE id=$1))) AS ok",[analysisId]);
  const completed=(await c.query('SELECT completed_at FROM adtis.disec_evaluation WHERE analysis_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1',[analysisId])).rows[0];
- insist(!completed?.completed_at,409,'EVALUATION_COMPLETED','A avaliação concluída requer uma análise sucessora; o termo é preservado.');
+ // Depois da N2 a avaliação fica congelada: só as fases que não a alteram (Revisão em diante) podem ser reabertas.
+ insist(!completed?.completed_at||body.stage>=5,409,'EVALUATION_COMPLETED','A avaliação concluída requer uma análise sucessora; o termo é preservado.');
  saved=(await c.query('UPDATE adtis.disec_phase_term SET revoked_at=now(),revoked_by=identity.actor(),revoke_reason=$3 WHERE analysis_id=$1 AND stage=$2 AND revoked_at IS NULL RETURNING *',[analysisId,body.stage,reason])).rows[0];insist(saved,409,'NO_ACTIVE_TERM','Não há termo vigente para reabrir.');action='DISEC_TERM_REOPENED';
  }else{
  shape(body,['stage','revision','acknowledged']);insist(body.acknowledged===true,422,'ACKNOWLEDGMENT_REQUIRED','Confirme a assinatura interna.');

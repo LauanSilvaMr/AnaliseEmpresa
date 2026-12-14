@@ -306,6 +306,8 @@ export function applyFlowAction(current, ctx, body) {
           pontos: pesquisa.pontos.map((x) => ({ id: x.id, tipo: x.tipo, criterio: x.criterio, texto: x.texto })),
           em: agora.toISOString(),
         };
+        // Fluxo que entrou antes da ativação da versão completa passa a segui-la (termos nas próximas etapas).
+        f.data.workflow = WORKFLOW_VERSION;
         avancar(3);
         break;
       }
@@ -568,7 +570,8 @@ export function applyFlowAction(current, ctx, body) {
       const obrigatorio = quatroOlhos || (Array.isArray(f.data.n1?.pontos) ? olhar.obrigatorio : (ctx.evaluation.result?.reviewBandPillars || []).length > 0);
       if (obrigatorio) {
         const validadores = f.data.validacao?.concluidaEm ? f.data.validacao.analistas || [] : [];
-        insist(validadores.some((id) => id !== ctx.evaluation.evaluator), 409, "SECOND_REVIEW_REQUIRED", `${olhar.motivos.join("; ") || "Nota na zona de revisão do corte"}: a trilha só é publicada depois de um segundo analista validar.`);
+        const motivo = quatroOlhos ? "Quatro olhos (versão completa)" : olhar.motivos.join("; ") || "Nota na zona de revisão do corte";
+        insist(validadores.some((id) => id !== ctx.evaluation.evaluator), 409, "SECOND_REVIEW_REQUIRED", `${motivo}: a trilha só é publicada depois de um segundo analista validar.`);
       }
       f.data.confirmacao = { ok: true, por: [...f.analysts], em: agora.toISOString(), autor: ctx.actorId };
       avancar(8);

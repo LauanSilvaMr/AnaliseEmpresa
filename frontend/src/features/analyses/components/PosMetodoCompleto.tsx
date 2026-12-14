@@ -52,10 +52,13 @@ export function abrirFichaParaImpressao(l: LinhaFila, metodo: MetodoDisec | null
 <h2>Provas de alinhamento enviadas</h2>${lista(d.provas, 'Nenhuma prova enviada.')}
 <h2>Perguntas-chave da vertical</h2>${lista(d.perguntas.map((q) => `${q.code} ${q.nome}: ${q.pergunta}`), 'Sem perguntas cadastradas.')}
 <p style="margin-top:10px;font-size:11px;color:#5b706a">Módulos de perguntas extras por vertical aguardam validação da equipe e não constam desta ficha.</p>
-<script>window.onload=function(){window.print()}</script></body></html>`;
-  const w = window.open('', '_blank', 'noopener,width=900,height=1100');
+</body></html>`;
+  // Sem 'noopener': com ele window.open devolve null e a ficha não poderia ser escrita. O vínculo é cortado logo depois.
+  const w = window.open('', '_blank', 'width=900,height=1100');
   if (!w) { avisar('O navegador bloqueou a janela da ficha. Libere pop-ups para imprimir.'); return; }
+  w.opener = null;
   w.document.open(); w.document.write(html); w.document.close();
+  w.focus(); w.print();
 }
 
 export function FichaReuniao({ l, metodo }: { l: LinhaFila; metodo: MetodoDisec | null }): ReactElement | null {
