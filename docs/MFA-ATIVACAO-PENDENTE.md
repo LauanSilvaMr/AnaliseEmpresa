@@ -1,5 +1,9 @@
 # Ativação MFA da conta original — pendente
 
+> **Situação em 16/12/2026:** por decisão do responsável, a migração `115_login_sem_mfa` desligou a
+> exigência de autenticador para todas as contas. O login, a reautenticação e as ações sensíveis pedem só a senha.
+> Os autenticadores já cadastrados ficam guardados, sem uso. O texto abaixo vale apenas se a exigência for religada.
+
 A ativação operacional permanece pendente por decisão do responsável. Não executar
 uma migração que obrigue MFA na conta `lsnADMIN` antes do cadastro humano e da
 confirmação de acesso. Nenhuma migração 105 foi criada para isso.

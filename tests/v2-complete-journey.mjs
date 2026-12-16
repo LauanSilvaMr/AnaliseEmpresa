@@ -1055,11 +1055,9 @@ try {
           expected: 201,
         })
       ).json;
-      // Admission grants a critical enterprise capability. The prior password-only
-      // session must be replaced by a real login and MFA enrollment.
-      await req('/session',{cookie:prospect.cookie,expected:401});
+      // Migração 115: a admissão não exige autenticador; o novo login usa só a senha.
       const promotedLogin=await req('/auth/login',{method:'POST',body:{username:prospect.login,password},expected:200});
-      assert.equal(promotedLogin.json.mfaRequired,true);
+      assert.equal(promotedLogin.json.mfaRequired,false);
       await finishSyntheticMfa(ctx,promotedLogin,prospect.login);
       prospect.cookie=promotedLogin.response.headers.get('set-cookie').split(';')[0];
       await req("/identity/context", {

@@ -7,6 +7,8 @@ import { hashPassword } from "../server/password.mjs";
 import { roleActions } from "../shared/permissions.mjs";
 import { finishBrowserMfa, captureLogin } from "./mfa-fixtures.mjs";
 const ctx = await testRuntime(process.argv[2], {}, { realtime: true });
+const { religarMfa } = await import("./mfa-enforce-fixture.mjs");
+await religarMfa(ctx.root);
 let browser;
 const password = "Synthetic-people-browser-12345";
 try {

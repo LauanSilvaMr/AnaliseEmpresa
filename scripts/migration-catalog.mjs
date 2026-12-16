@@ -113,5 +113,6 @@ export const migrationNames = [
   "112_prazos_fluxo_enxuto",
   "113_startup_phase_protocols",
   "114_disec_governance",
+  "115_login_sem_mfa",
 ];
 export const latestMigration = migrationNames.length;

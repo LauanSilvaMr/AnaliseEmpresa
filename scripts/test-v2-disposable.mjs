@@ -151,7 +151,7 @@ try {
     : process.argv.includes("--mfa-policy-only")
     ? [["tests/v2-bootstrap.mjs", id], ["tests/v2-mfa-policy.mjs", id]]
     : process.argv.includes("--mfa-only")
-    ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-mfa-policy.mjs", id], ["tests/v2-mfa.mjs", id], ["tests/v2-mfa-browser.mjs", id]]
+    ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-login-sem-mfa.mjs", id], ["tests/v2-mfa-policy.mjs", id], ["tests/v2-mfa.mjs", id], ["tests/v2-mfa-browser.mjs", id]]
     : process.argv.includes("--delivery-policy-only")
     ? [["scripts/build.mjs"], ["tests/v2-bootstrap.mjs", id], ["tests/v2-delivery-diagnostics.mjs", id]]
     : process.argv.includes("--registration-safety-only")

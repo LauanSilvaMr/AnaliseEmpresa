@@ -7,6 +7,8 @@ import { createAuth } from '../server/auth.mjs';
 import { transaction } from '../server/repository.mjs';
 process.env.ADTIS_MFA_KEY=randomBytes(32).toString('hex');
 const ctx=await testRuntime(process.argv[2]);
+import { religarMfa } from './mfa-enforce-fixture.mjs';
+await religarMfa(ctx.root);
 const password='Synthetic-MFA-password-12345',uid='u_'+randomUUID(),login='mfa.'+randomBytes(8).toString('hex')+'@adtis.org.br';
 async function raw(path,{body,cookie='',expected=200,key=randomUUID()}={}){
  const response=await fetch(ctx.origin+'/api'+path,{method:body===undefined?'GET':'POST',headers:{origin:ctx.origin,cookie,...(body?{'Content-Type':'application/json','Idempotency-Key':key}:{})},...(body?{body:JSON.stringify(body)}:{})});

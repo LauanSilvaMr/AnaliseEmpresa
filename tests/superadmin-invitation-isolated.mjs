@@ -3,23 +3,8 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { testRuntime } from "./v2-test-runtime.mjs";
 import { persistentDeliveryWorker } from "../server/delivery-worker.mjs";
-import { totp } from "../server/mfa-crypto.mjs";
 const ctx = await testRuntime(process.argv[2]);
 let worker;
-function hexSecret(value) {
-  let bits = 0,
-    n = 0;
-  const bytes = [];
-  for (const ch of value) {
-    n = (n << 5) | "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(ch);
-    bits += 5;
-    if (bits >= 8) {
-      bytes.push((n >>> (bits - 8)) & 255);
-      bits -= 8;
-    }
-  }
-  return Buffer.from(bytes).toString("hex");
-}
 try {
   const admin = await ctx.session("lsnADMIN"),
     email = "invite." + randomUUID().replaceAll("-", "") + "@adtis.org.br",
@@ -118,21 +103,8 @@ try {
     body: { username: email, password },
     expected: 200,
   });
-  assert.equal(login.json.mfaRequired, true);
+  assert.equal(login.json.mfaRequired, false, "115: login só com senha");
   const cookie = login.response.headers.get("set-cookie").split(";")[0];
-  await ctx.request("/identity/accounts", { cookie, expected: 401 });
-  const setup = await ctx.request("/auth/mfa/setup", {
-    cookie,
-    method: "POST",
-    body: {},
-    expected: 200,
-  });
-  await ctx.request("/auth/mfa/verify", {
-    cookie,
-    method: "POST",
-    body: { code: totp(hexSecret(setup.json.secret)) },
-    expected: 200,
-  });
   await ctx.request("/identity/context", {
     cookie,
     method: "POST",

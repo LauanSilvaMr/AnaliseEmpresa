@@ -117,11 +117,9 @@ try {
   await request(journeyPath+'/decision',{cookie:rootSession.cookie,method:'POST',body:{revision:6,outcome:'ADMIT',reason:'Admissão institucional aprovada no teste'},expected:200});
   const converted=await request('/captacao/submissions/'+draft.id+'/convert',{cookie:rootSession.cookie,method:'POST',body:{revision:4,startup:{name:'Nova empresa sintética',city:'Fortaleza, CE',sector:'Saúde digital',documentType:'CPF',document:'52998224725'},grantManager:true,reason:'Cadastro inicial aprovado pela equipe'},expected:201});
   assert.ok(converted.json.startupId);
-  // Granting GESTOR_STARTUP includes critical enterprise.collaborator.manage,
-  // invalidating the prior factor-1 session until MFA enrollment and login.
-  await request('/session',{cookie,expected:401});
+  // Migração 115: conceder um perfil crítico não exige autenticador no novo login.
   const promotedLogin=await request('/auth/login',{method:'POST',body:{username:email,password},expected:200});
-  assert.equal(promotedLogin.json.mfaRequired,true);
+  assert.equal(promotedLogin.json.mfaRequired,false);
   await finishSyntheticMfa(ctx,promotedLogin,email);
   const managerCookie=promotedLogin.response.headers.get('set-cookie').split(';')[0];
   const identity=await request('/session',{cookie:managerCookie,expected:200});
