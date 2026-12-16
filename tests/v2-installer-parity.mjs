@@ -12,7 +12,7 @@ import {
 import { hashPassword } from "../server/password.mjs";
 import { artifactPath } from "./artifacts.mjs";
 const id = process.argv[2],
-  target = disposableTarget(id),
+  target = disposableTarget(id, Number(process.argv[3] ?? 18)),
   proof = target.inspect(),
   results = [];
 const docker = (args, input) => {
@@ -90,6 +90,9 @@ try {
   const rolesBefore = sql(
     "SELECT json_agg(x ORDER BY rolname) FROM(SELECT rolname,rolpassword FROM pg_authid WHERE rolname IN ('app_api','app_auth')) x",
   );
+  install(59);
+  assert.equal(sql("SELECT count(*) FROM adtis.schema_migration"), "59");
+  assert.equal(sql(protectedSQL), before);
   install(); // Main installer defaults to the latest catalogue.
   assert.equal(
     sql("SELECT count(*) FROM adtis.schema_migration"),
@@ -116,7 +119,14 @@ try {
   const authCount = sql(
     "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('adtis','identity','workflow','captacao') AND has_function_privilege('app_auth',p.oid,'EXECUTE')",
   );
-  assert.equal(authCount, "7");
+  assert.equal(authCount, "13");
+  assert.equal(sql("SELECT has_function_privilege('app_api','workflow.enterprise_evaluation_stage(uuid)','EXECUTE')"), "t");
+  assert.equal(sql("SELECT has_function_privilege('app_auth','workflow.enterprise_evaluation_stage(uuid)','EXECUTE')"), "f");
+  assert.equal(sql("SELECT has_function_privilege('app_worker','workflow.enterprise_evaluation_stage(uuid)','EXECUTE')"), "f");
+  assert.equal(sql("SELECT has_table_privilege('app_api','workflow.institution_settings','SELECT')"), "f");
+  assert.equal(sql("SELECT has_function_privilege('app_api','workflow.save_institution_settings(integer,text,text,uuid)','EXECUTE')"), "t");
+  assert.equal(sql("SELECT has_function_privilege('app_worker','workflow.save_institution_settings(integer,text,text,uuid)','EXECUTE')"), "f");
+
   const credentials = {
     appPassword: randomBytes(32).toString("hex"),
     authPassword: randomBytes(32).toString("hex"),

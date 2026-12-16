@@ -1,0 +1,22 @@
+{
+  "startup": {
+    "image": "sha256:b551823097c40dc42810359f043ac80e3152707c90d368b68b822e1756080d64",
+    "dockerHealth": "healthy",
+    "network": "none (namespace compartilhado apenas com o PostgreSQL descartável)",
+    "health": "ok",
+    "tlsVerified": true,
+    "database": "PostgreSQL 18.7",
+    "realLoginAndSecureSession": true,
+    "userId": 1000,
+    "privateStorageMode": "0700",
+    "scanner": "ClamAV 1.4.6"
+  },
+  "storage": {
+    "scanner": "ClamAV da imagem de homologação",
+    "syntheticSignatureRejected": true,
+    "cleanFileAccepted": true,
+    "persistedAcrossContainers": true,
+    "publicPorts": [],
+    "volume": "local descartável"
+  }
+}

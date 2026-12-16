@@ -1,0 +1,4 @@
+/* The supplied panel styles live inside its shadow root and cannot alter the shell. */
+.adtis-methodology-view{flex:1 1 0;min-width:0;width:100%;max-width:100%;height:100dvh;overflow:auto;background:#eef2f6}
+.adtis-methodology-view[hidden]{display:none!important}
+#adtis-methodology-root{display:block;min-width:0;width:100%;height:100%}

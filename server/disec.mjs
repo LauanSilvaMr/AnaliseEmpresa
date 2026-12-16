@@ -7,6 +7,20 @@
  */
 
 import { randomUUID } from "node:crypto";
+import { publicEvaluationEvidence, pendingAssessmentMessage, validateEvidenceValidations } from "../shared/disec-provenance.mjs";
+import { evidenceCoverage } from "../shared/disec-evidence-coverage.mjs";
+import { simulatePublishedPortfolio, PortfolioImpactError } from "./disec-portfolio-api.mjs";
+import { publishedCompanyRanking } from "../shared/ranking.mjs";
+import { filterRanking } from "../shared/ranking-filters.mjs";
+import { bloqueioSugestoes, sugestaoValida } from "../shared/disec-suggestion.mjs";
+import { alertasCoerencia, mensagemBloqueio } from "../shared/disec-coherence.mjs";
+import { consultasValidas } from "../shared/kit-pesquisa.mjs";
+import { roteiroValido } from "../shared/n2-roteiro.mjs";
+import { documentosValidos } from "../shared/fluxo-enxuto.mjs";
+import { camposCriterioValidos, finalidadeValida, planoValido } from "../shared/parecer-curto.mjs";
+import { explicarResultado } from "../shared/disec-explanation.mjs";
+import { calibrationError, validateDecisionDetails } from "../shared/disec-decision-policy.mjs";
+import {completeEvaluationContext} from './disec-completo-context.mjs';
 
 import {
   defaultMethod,
@@ -14,6 +28,7 @@ import {
   calculateAssessment,
   calculatePillars,
   approachOrder,
+  isMeta4,
 } from "../shared/disec-method.mjs";
 
 import { insist, DomainError } from "./domain.mjs";
@@ -49,11 +64,15 @@ const empty = (m) => ({
   scores: m.criteria.map((c) => ({
     id: c.id,
     value: null,
+    filledBy: null,
     justification: "",
     evidence: "",
   })),
+  phase: "desk",
+  priority: "",
   primaryVertical: "",
   secondaryVerticals: [],
+  verticalFit: "",
   verticalReason: "",
   interviewDate: "",
   participants: "",
@@ -71,13 +90,15 @@ async function history(c, id) {
     await c.query(
       `SELECT
          e.*,
+         (identity.context()='INTERNAL' AND identity.can('captacao.read') AND identity.can_analysis('evaluation.read',e.analysis_id)) AS source_access,
          u.name AS evaluator_name,
          m.config AS method,
          ap.approved_at,
          ap.approved_by,
          ap.justification AS approval_justification,
          ap.approval_mode,
-         au.name AS approver_name
+         au.name AS approver_name,
+         (SELECT max(rel.published_at) FROM workflow.result_release rel WHERE rel.evaluation_id=e.id) AS published_at
        FROM disec_evaluation e
        JOIN disec_method m
          ON m.version = e.method_version
@@ -93,13 +114,62 @@ async function history(c, id) {
     )
   ).rows;
 
+  const { rows: [source] } = await c.query(
+    "SELECT captacao.disec_child_evidence($1) AS items",
+    [id],
+  );
+  const canReadCapture = (await c.query("SELECT identity.context()='INTERNAL' AND identity.can('captacao.read') AND identity.can_analysis('evaluation.read',$1) AS allowed",[id])).rows[0].allowed;
+  const captureSubmissions = canReadCapture ? (await c.query(`SELECT s.id,s.revision,s.state,s.triage_state,p.stage,p.responsible_id,
+    EXISTS(SELECT 1 FROM captacao.interview i WHERE i.submission_id=s.id AND i.completed_at IS NOT NULL) AS interview_completed
+    FROM captacao.child_submission cs JOIN captacao.submission s ON s.id=cs.submission_id
+    JOIN captacao.process p ON p.submission_id=s.id WHERE s.startup_id=$1 ORDER BY s.created_at,s.id`,[a.startup_id])).rows : [];
   return {
-    items: rows,
+    captureSubmissions,
+    items: rows.map(row => ({...publicEvaluationEvidence(row), evidenceCoverage: evidenceCoverage(row.payload, row.method)})),
+    childEvidence: source.items,
     analysisId: id,
     canCreate:
       !a.archived_at &&
-      a.state === "EM_AUDITORIA",
+      a.state === "EM_AUDITORIA" &&
+      captureSubmissions.every(s=>s.interview_completed),
     methods: await methods(c),
+  };
+}
+
+/**
+ * Explicação de uma avaliação (a indicada em ?evaluation= ou a mais recente da análise). Só lê o que a
+ * avaliação gravou e não devolve dados de usuários. A vertical sugerida na captação só entra para quem
+ * pode ler a captação (mesma regra do diagnóstico de origem).
+ */
+async function explanation(c, id, evaluationId) {
+  const a = await getAnalysis(c, id);
+  insist(!evaluationId || /^[0-9a-f-]{36}$/i.test(evaluationId), 422, "INVALID_EVALUATION", "Avaliação inválida.");
+  const row = (
+    await c.query(
+      `SELECT e.id, e.payload, e.result, e.completed_at, e.method_version, m.config AS method
+         FROM disec_evaluation e JOIN disec_method m ON m.version = e.method_version
+        WHERE e.analysis_id = $1 AND ($2::uuid IS NULL OR e.id = $2::uuid)
+        ORDER BY e.created_at DESC, e.id DESC LIMIT 1`,
+      [id, evaluationId || null],
+    )
+  ).rows[0];
+  insist(row, 404, "EVALUATION_NOT_FOUND", "Nenhuma avaliação DISEC nesta análise.");
+  const vertical = (
+    await c.query(
+      `SELECT CASE WHEN identity.context()='INTERNAL' AND identity.can('captacao.read')
+                   THEN profile->'childOrigin'->'pontuacao'->'vertical' END AS vertical,
+              profile->'childOrigin'->>'capturadoEm' AS captured_at
+         FROM startup_legal_identity WHERE startup_id = $1`,
+      [a.startup_id],
+    )
+  ).rows[0];
+  const v = vertical?.vertical;
+  return {
+    analysisId: id,
+    evaluationId: row.id,
+    ...explicarResultado(row, {
+      verticalCaptacao: v?.codigo ? { codigo: v.codigo, regra: v.regra, versao: v.versao, data: vertical.captured_at } : null,
+    }),
   };
 }
 
@@ -126,6 +196,11 @@ export async function handleDisec({
     /^\/api\/disec\/analyses\/([0-9a-f-]{36})$/i,
   );
 
+  // "Por que este resultado?" (LGPD art. 20): explicação das sugestões automáticas de uma avaliação.
+  const explanationMatch = path.match(
+    /^\/api\/disec\/analyses\/([0-9a-f-]{36})\/explicacao$/i,
+  );
+
   // Nova rota: aprovação administrativa DISEC.
   const approvalMatch = path.match(
     /^\/api\/disec\/evaluations\/([0-9a-f-]{36})\/approve$/i,
@@ -135,8 +210,10 @@ export async function handleDisec({
   const known =
     path === "/api/disec/methods" ||
     path === "/api/disec/simulate" ||
+    path === "/api/disec/simulate-portfolio" ||
     path === "/api/disec/approach" ||
     match ||
+    explanationMatch ||
     approvalMatch;
 
   insist(
@@ -163,6 +240,10 @@ export async function handleDisec({
       // Retorna histórico da análise solicitada.
       if (match) {
         return history(c, match[1]);
+      }
+
+      if (explanationMatch) {
+        return explanation(c, explanationMatch[1], new URL(req.url, "http://local").searchParams.get("evaluation"));
       }
 
       // Ordem de abordagem DISEC.
@@ -199,7 +280,8 @@ export async function handleDisec({
         // Mantém versões diferentes separadas.
         const groups = [];
 
-        for (const m of await methods(c)) {
+        // Só a metodologia Meta 4 entra na ordem de abordagem.
+        for (const m of (await methods(c)).filter((x) => isMeta4(x.config))) {
           groups.push({
             version: m.version,
             config: m.config,
@@ -242,6 +324,16 @@ export async function handleDisec({
 
   const body = await bodyOf(req);
 
+  if (path === "/api/disec/simulate-portfolio") {
+    try {
+      const result = await simulatePublishedPortfolio(actor, body, {transaction, validateMethod, project: publishedCompanyRanking, filter: filterRanking,requestId});
+      return reply(res, 200, result);
+    } catch (error) {
+      if (error instanceof PortfolioImpactError) throw new DomainError(error.status, error.code, error.message);
+      throw error;
+    }
+  }
+
   // Simulação da metodologia.
   // Não grava avaliações no banco.
   if (path === "/api/disec/simulate") {
@@ -253,6 +345,7 @@ export async function handleDisec({
     );
 
     shape(body, ["config", "notes"]);
+    if(actor.v2)await transaction(actor,c=>c.query("SELECT identity.require_permission($1,$2)",["methodology.simulate",null]));
 
     return reply(
       res,
@@ -296,7 +389,12 @@ export async function handleDisec({
         const config = checked(() =>
           validateMethod(body.config),
         );
-        if(actor.v2)insist(config.weights.maturity===40 && config.weights.alignment===40 && config.weights.readiness===20,422,'DISEC_WEIGHTS_REQUIRED','Os pesos institucionais devem permanecer em 40%, 40% e 20%.');
+        const calibrationPending = calibrationError(config);
+        insist(!calibrationPending, 422, 'METHOD_CALIBRATION_REQUIRED', calibrationPending);
+        // 3.5 · Roteiro da N2 configurável no método (partes, minutos e critérios sem repetição).
+        insist(roteiroValido(config.meetingScript, config), 422, "INVALID_METHOD", "Roteiro da reunião inválido: partes com título, minutos e critérios do método, sem repetição.");
+        // 5.1 · Lista curta de documentos opcionais da coleta em paralelo.
+        insist(documentosValidos(config.documentList, config), 422, "INVALID_METHOD", "Lista de documentos inválida: até 8 itens com título, motivo e critérios do método.");
 
         const reason = text(
           body.reason,
@@ -443,6 +541,8 @@ export async function handleDisec({
           "Não é possível aprovar a avaliação de uma startup inativa.",
         );
 
+        insist(evaluation.evaluator !== actor.id,403,"SELF_APPROVAL_FORBIDDEN","A revisão exige uma pessoa diferente de quem realizou a avaliação.");
+
         // A avaliação precisa estar concluída.
         insist(
           evaluation.completed_at &&
@@ -587,10 +687,10 @@ export async function handleDisec({
         const current = (await methods(c))[0];
 
         insist(
-          current,
+          current && isMeta4(current.config),
           409,
           "METHOD_REQUIRED",
-          "O administrador precisa ativar a metodologia inicial.",
+          "O administrador precisa ativar a metodologia DISEC Meta 4.",
         );
 
         insist(
@@ -619,6 +719,11 @@ export async function handleDisec({
           "DRAFT_EXISTS",
           "Já existe uma avaliação em andamento.",
         );
+
+        const bridged = await c.query(`SELECT cs.submission_id FROM captacao.child_submission cs
+          JOIN captacao.submission s ON s.id=cs.submission_id WHERE s.startup_id=$1
+          AND NOT EXISTS(SELECT 1 FROM captacao.interview i WHERE i.submission_id=s.id AND i.completed_at IS NOT NULL)`,[a.startup_id]);
+        insist(bridged.rowCount === 0,422,"CHILD_INTERVIEW_REQUIRED","Conclua a entrevista DISEC da submissão importada do Sistema Filho antes de iniciar a avaliação.");
 
         const id = randomUUID();
 
@@ -727,18 +832,33 @@ export async function handleDisec({
           "Avaliação alterada. Recarregue para continuar.",
         );
 
-        const p = body.payload;
+        let p = body.payload;
 
         shape(p, [
           "scores",
+          "phase",
+          "priority",
           "primaryVertical",
           "secondaryVerticals",
+          "verticalFit",
           "verticalReason",
           "interviewDate",
           "participants",
           "strengths",
           "limitations",
+          "evidenceValidations",
+          // Proposta revisada (1ª entrega): finalidade declarada e plano do parecer curto, ambos opcionais.
+          "finalidade",
+          "plano",
+          "decision",
+          "trl",
+          "pesquisa",
+          "reuniao",
         ]);
+        const decisionError = validateDecisionDetails(p, row.config);
+        insist(!decisionError, 422, 'INVALID_DECISION_DETAILS', decisionError);
+        insist(finalidadeValida(p.finalidade), 422, "INVALID_FIELD", "Finalidade inválida: desenvolvimento, piloto ou parceria.");
+        insist(planoValido(p.plano), 422, "INVALID_FIELD", "Plano inválido: até 5 ações com entrega, evidência de conclusão, responsável (função) e prazo.");
 
         insist(
           typeof p.strengths === "string" &&
@@ -761,15 +881,49 @@ export async function handleDisec({
           shape(s, [
             "id",
             "value",
+            "filledBy",
             "justification",
             "evidence",
+            ...(s && Object.hasOwn(s,'answers')?['answers']:[]),
+            ...(s && Object.hasOwn(s,'suggested')?['suggested']:[]),
+            ...(s && Object.hasOwn(s,'forca')?['forca']:[]),
+            ...(s && Object.hasOwn(s,'consultas')?['consultas']:[]),
+            ...(s && Object.hasOwn(s,'incerteza')?['incerteza']:[]),
+            ...(s && Object.hasOwn(s,'naoAplica')?['naoAplica']:[]),
+            ...(s && Object.hasOwn(s,'deskResearch')?['deskResearch']:[]),
           ]);
+          // Incerteza por critério e "não se aplica" justificado (só em critério não obrigatório, sem nota).
+          const erroCampos = camposCriterioValidos(s, row.config);
+          insist(!erroCampos, 422, "INVALID_SCORES", erroCampos);
+          // 3.3 · Fontes consultadas na pesquisa de mesa: fonte e data da consulta.
+          insist(consultasValidas(s?.consultas),422,"INVALID_CONSULTAS","Fontes consultadas inválidas: informe a fonte e a data (AAAA-MM-DD).");
+          // Sugestão automática: guarda regra, versão, fonte e data (LGPD art. 20).
+          insist(!Object.hasOwn(s,'suggested') || sugestaoValida(s.suggested,row.config),422,"INVALID_SUGGESTION","Sugestão de nota inválida: informe nota, regra, versão, fonte e data.");
         }
+        p=await completeEvaluationContext(c,a,p,row.config,{concluding:body.action==='complete',evaluation:row});
+        // Nota sugerida exige confirmação do analista; divergência > 1 ponto exige justificativa.
+        const sugestaoPendente = body.action === "complete" ? bloqueioSugestoes(p.scores,row.config) : null;
+        insist(!sugestaoPendente,422,sugestaoPendente?.code,sugestaoPendente?.message);
+        if (body.action === "complete") {
+          // Alertas de coerência: a UF da sede vem dos Dados da Central (fluxo da análise), quando existir.
+          const uf = (await c.query("SELECT data->'dados'->'campos'->>'uf' AS uf FROM adtis.analysis_flow WHERE analysis_id=$1",[row.analysis_id])).rows[0]?.uf;
+          const bloqueio = mensagemBloqueio(alertasCoerencia(p,row.config,{ uf }));
+          insist(!bloqueio,422,"COHERENCE_BLOCK",bloqueio);
+        }
+
+        if(body.payload.evidenceValidations?.length) {
+          const allowed=(await c.query("SELECT identity.context()='INTERNAL' AND identity.can('captacao.read') AND identity.can_analysis('evaluation.read',$1) AS allowed",[row.analysis_id])).rows[0].allowed;
+          insist(allowed,403,"CAPTURE_EVIDENCE_FORBIDDEN","A validação de fontes exige permissão de leitura da captação.");
+        }
+        const evidenceValidations = checked(() => validateEvidenceValidations(p.evidenceValidations, row.evidence_context, row.config));
 
         // Calcula a avaliação no servidor.
         const result = checked(() =>
           calculateAssessment(p, row.config),
         );
+
+        const contestedRequired = evidenceValidations.filter(v=>v.state==='CONTESTED' && row.config.criteria.some(criterion=>criterion.id===v.criterionId && criterion.required));
+        insist(body.action !== "complete" || contestedRequired.length === 0,422,"CONTESTED_EVIDENCE",`Resolva a evidência contestada antes de concluir: ${contestedRequired.map(v=>v.criterionId + " / " + v.sourceRef).join(", ")}.`);
 
         // Exige todos os requisitos para concluir.
         insist(
@@ -777,7 +931,7 @@ export async function handleDisec({
             result.complete,
           422,
           "PENDING_CRITERIA",
-          "Complete critérios, justificativas, evidências, verticais e entrevista antes de concluir.",
+          pendingAssessmentMessage(p,row.config),
         );
 
         // Rascunhos não possuem resultado definitivo.
@@ -805,6 +959,7 @@ export async function handleDisec({
             row.id,
             {
               ...p,
+              evidenceValidations,
               scores: row.config.criteria.map(
                 (c) =>
                   p.scores.find(
@@ -812,6 +967,7 @@ export async function handleDisec({
                   ) ?? {
                     id: c.id,
                     value: null,
+                    filledBy: null,
                     justification: "",
                     evidence: "",
                   },

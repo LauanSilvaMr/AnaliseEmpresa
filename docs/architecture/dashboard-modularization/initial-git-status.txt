@@ -1,0 +1,52 @@
+ M frontend/index.html
+ M frontend/pages/analises.html
+ M frontend/src/access/session-ui.js
+ M frontend/src/integrations/live.js
+ D frontend/src/panels/analises/analysis-panorama.js
+ D frontend/src/panels/analises/scripts/central-analises.js
+ D frontend/src/panels/analises/styles/connected.css
+ M frontend/src/panels/analises/styles/css-00.css
+ M frontend/src/panels/analises/styles/css-01.css
+ M frontend/src/panels/analises/styles/css-02.css
+ M frontend/src/panels/analises/styles/css-03.css
+ M frontend/src/shell/overview-controller.js
+ M frontend/src/shell/scripts/cadastro-startup.js
+ M frontend/src/shell/scripts/navegacao.js
+ M package.json
+ M scripts/build.mjs
+ M scripts/migration-catalog.mjs
+ M server/repository.mjs
+ M tests/adtis-live-adapter.test.mjs
+ M tests/analysis-panorama.test.mjs
+ M tests/overview-layout-parity.test.mjs
+ M tests/phase28-9-dashboard.test.mjs
+ M tests/v2-approved-ui-browser.mjs
+ M tests/v3-visual-equivalence.test.mjs
+ M web-analytics/src/components/AdminGovernanceHub.tsx
+?? db/089_analysis_stage_history.sql
+?? docs/architecture/
+?? frontend/src/features/analyses/CentralAnalises.tsx
+?? frontend/src/features/analyses/PanoramaAnalitico.tsx
+?? frontend/src/features/analyses/components/
+?? frontend/src/features/analyses/config.ts
+?? frontend/src/features/analyses/host.ts
+?? frontend/src/features/analyses/main.tsx
+?? frontend/src/features/analyses/panorama.ts
+?? frontend/src/features/analyses/regras.ts
+?? frontend/src/features/analyses/store.ts
+?? frontend/src/features/analyses/types.ts
+?? frontend/src/features/methodology/
+?? frontend/src/features/overview/OverviewPage.tsx
+?? frontend/src/features/overview/components/
+?? frontend/src/features/overview/host.ts
+?? frontend/src/features/overview/main.tsx
+?? frontend/src/features/overview/model.ts
+?? frontend/src/features/overview/motor.ts
+?? frontend/src/features/overview/sample.ts
+?? frontend/src/features/overview/types.ts
+?? frontend/src/panels/analises/analises-app.js
+?? frontend/src/panels/analises/styles/css-04.css
+?? frontend/src/shell/overview-app.js
+?? scripts/build-overview.mjs
+?? tests/central-analises.test.mjs
+?? tests/methodology-reference.test.mjs

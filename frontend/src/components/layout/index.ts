@@ -1,0 +1,4 @@
+/**
+ * Shared layout primitives reserved for progressive V3 migration (Phase 2+).
+ */
+export {};

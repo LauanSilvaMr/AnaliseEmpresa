@@ -624,12 +624,6 @@ Abaixo estão os módulos de código, seus efeitos e os pontos de manutenção. 
 - **Efeito:** Executa verificações; testes de integração e navegador podem criar bancos e recursos temporários.
 - **Pode ajustar:** Acrescentar cenários de comportamento e falha. Não relaxar expectativas para esconder regressão; usar ambiente de teste isolado.
 
-**[tests/preview.test.mjs](../tests/preview.test.mjs)**
-
-- **Faz:** Verificações de regressão: prévia admin: remove/restaura exemplos localmente sem recalcular notas e bloqueia demais escritas.
-- **Efeito:** Executa verificações; testes de integração e navegador podem criar bancos e recursos temporários.
-- **Pode ajustar:** Acrescentar cenários de comportamento e falha. Não relaxar expectativas para esconder regressão; usar ambiente de teste isolado.
-
 **[tests/sectors.test.mjs](../tests/sectors.test.mjs)**
 
 - **Faz:** Verificações de regressão: catálogo amplo, sem duplicação e em ordem alfabética pt-BR.
@@ -657,12 +651,6 @@ Abaixo estão os módulos de código, seus efeitos e os pontos de manutenção. 
 **[tests/workbench.test.mjs](../tests/workbench.test.mjs)**
 
 - **Faz:** Verificações de regressão: busca e filtros da análise preservam códigos e distinguem nota zero de evidência ausente.
-- **Efeito:** Executa verificações; testes de integração e navegador podem criar bancos e recursos temporários.
-- **Pode ajustar:** Acrescentar cenários de comportamento e falha. Não relaxar expectativas para esconder regressão; usar ambiente de teste isolado.
-
-**[tests/workspace.test.mjs](../tests/workspace.test.mjs)**
-
-- **Faz:** Verificações de regressão: filtros combinam dimensão, pontuação, data e favoritos sem mutar índices.
 - **Efeito:** Executa verificações; testes de integração e navegador podem criar bancos e recursos temporários.
 - **Pode ajustar:** Acrescentar cenários de comportamento e falha. Não relaxar expectativas para esconder regressão; usar ambiente de teste isolado.
 

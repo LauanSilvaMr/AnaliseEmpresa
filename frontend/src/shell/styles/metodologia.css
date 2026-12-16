@@ -1,0 +1,49 @@
+.adtis-method[hidden] { display: none; }
+.adtis-method {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  max-width: 1280px;
+  margin-inline: auto;
+  padding: clamp(1rem, 3vw, 2rem);
+  color: #0d2925;
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+}
+.adtis-method h1, .adtis-method h2, .adtis-method h3 { margin: 0 0 .65rem; }
+.adtis-method p { margin: .5rem 0; line-height: 1.6; }
+.adtis-method-cover, .adtis-method-card, .adtis-method-grid article {
+  padding: 1.25rem;
+  border-radius: 1rem;
+  border: 1px solid #e1eae6;
+  background: #fff;
+}
+.adtis-method-cover { background: #0e3a34; color: #fff; }
+.adtis-method-grid, .adtis-method-links { display: grid; gap: .75rem; }
+.adtis-method-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+.adtis-method-grid article > strong { color: #14574b; font-size: 1.5rem; }
+.adtis-method-links { display: flex; flex-wrap: wrap; margin-top: 1rem; }
+.adtis-method button {
+  font: inherit;
+  font-weight: 700;
+  border: 1px solid #14574b;
+  border-radius: .6rem;
+  padding: .6rem .85rem;
+  background: #0e3a34;
+  color: #fff;
+  cursor: pointer;
+}
+.adtis-method-cover button { background: #fff; color: #0e3a34; }
+.adtis-method label { display: grid; gap: .35rem; }
+.adtis-method input {
+  width: 100%;
+  font: inherit;
+  border: 1px solid #849e95;
+  border-radius: .5rem;
+  padding: .6rem;
+}
+.adtis-method form button { margin: .75rem .65rem .35rem 0; }
+.adtis-method output, .adtis-method dt { font-weight: 700; }
+.adtis-method li, .adtis-method dd { margin-bottom: .65rem; line-height: 1.55; }
+.adtis-method dd { margin-inline-start: 0; }

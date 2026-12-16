@@ -38,7 +38,7 @@ const credentials = {
 try {
   const archive = execFileSync(
     "git",
-    ["archive", "a5c207408f81b458c50fe3e4c41fb83fd162c06c"],
+    ["-C", execFileSync("git",["rev-parse","--show-toplevel"],{encoding:"utf8"}).trim(), "archive", "a5c207408f81b458c50fe3e4c41fb83fd162c06c"],
     { maxBuffer: 20 * 1024 * 1024 },
   );
   execFileSync("tar", ["-x", "-C", directory], { input: archive });
@@ -166,11 +166,20 @@ try {
   assert.ok(baseline.every((x) => x.status === 200));
   await stop();
   await migrate(root, credentials);
-  assert.deepEqual((await root.query(snapshotSQL)).rows[0], before);
+  const afterMigration=(await root.query(snapshotSQL)).rows[0];
+  assert.deepEqual(afterMigration.u,before.u);
+  assert.deepEqual(afterMigration.c,before.c);
+  const withoutExpiry=rows=>rows.map(({expires_at,...rest})=>rest);
+  assert.deepEqual(withoutExpiry(afterMigration.s),withoutExpiry(before.s),'identidade e revogação das sessões são preservadas');
+  assert.ok(afterMigration.s.every(s=>s.expires_at==='infinity'),'a migração 092 torna persistentes as sessões ativas');
   await start();
   for (const prev of baseline) {
     const actual = await request(prev.path);
     assert.equal(actual.status, prev.status, prev.path);
+    if(actual.json.actor && Object.hasOwn(actual.json.actor,'mfa_required')){
+      assert.equal(actual.json.actor.mfa_required,false,'compatibilidade legada não exige MFA inesperado');
+      const {mfa_required,...actor}=actual.json.actor;actual.json.actor=actor;
+    }
     assert.deepEqual(actual.json, prev.json, prev.path);
   }
   results.push({

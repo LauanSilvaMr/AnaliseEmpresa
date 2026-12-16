@@ -1,0 +1,78 @@
+.adtis-lab {
+  box-sizing: border-box;
+}
+.adtis-lab form {
+  display: grid;
+  gap: 1rem;
+}
+.adtis-lab .lab-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: .85rem;
+}
+.adtis-lab .lab-wide {
+  grid-column: 1 / -1;
+}
+.adtis-lab input, .adtis-lab select, .adtis-lab textarea {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  border: 1px solid #849e95;
+  border-radius: .5rem;
+  padding: .65rem;
+  font: inherit;
+  color: #0d2925;
+  background: #fff;
+}
+.adtis-lab textarea {
+  min-height: 5rem;
+  resize: vertical;
+}
+.adtis-lab fieldset {
+  min-width: 0;
+  border: 1px solid #e1eae6;
+  border-radius: .7rem;
+  margin: .9rem 0 0;
+  padding: .8rem;
+}
+.adtis-lab legend {
+  padding-inline: .25rem;
+  font-weight: 700;
+}
+.adtis-lab [data-evidence-checks] {
+  display: grid;
+  gap: .55rem;
+}
+.adtis-lab [data-evidence-checks] label {
+  display: flex;
+  gap: .65rem;
+  align-items: start;
+}
+.adtis-lab input[type="checkbox"] {
+  width: 1.15rem;
+  height: 1.15rem;
+  accent-color: #14574b;
+  flex: none;
+}
+.adtis-lab .lab-result {
+  border-left: 4px solid #14574b;
+}
+.adtis-lab .lab-result strong {
+  font-size: 1.1rem;
+}
+.adtis-lab button[type="reset"] {
+  color: #14574b;
+  background: #fff;
+}
+.adtis-lab [data-experiment-feedback]:empty {
+  display: none;
+}
+ .adtis-workspace.adtis-is-collapsed .adtis-sidebar .adtis-nav-item.adtis-nav-lab::after {
+  content: "Lab";
+}
+@media (max-width: 760px) {
+  .adtis-sidebar .adtis-nav-item.adtis-nav-lab::after {
+    content: "Lab";
+  }
+}
+.adtis-lab [hidden] { display: none; }

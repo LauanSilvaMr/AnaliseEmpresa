@@ -1,0 +1,2953 @@
+
+> adtis-v4@4.0.0 test
+> node --test tests/analysis-panorama.test.mjs tests/central-analises.test.mjs tests/disec-provenance.test.mjs tests/auth.test.mjs tests/account-slots.test.mjs tests/database-status.test.mjs tests/v2-domain.test.mjs tests/resend-email.test.mjs tests/email-p0-recovery.test.mjs tests/smtp-acceptance.test.mjs tests/company-relationships.test.mjs tests/adtis-live-adapter.test.mjs tests/access-ui.test.mjs tests/access-experience.test.mjs tests/portal-ui.test.mjs tests/admin-ui.test.mjs tests/cep-registry.test.mjs tests/xlsx-report.test.mjs tests/startup-onboarding.test.mjs tests/company-search.test.mjs tests/local-db-guard.test.mjs tests/people-projection.test.mjs tests/disec.test.mjs tests/request-limits.test.mjs tests/hosting.test.mjs tests/legal-identity.test.mjs tests/triage.test.mjs tests/triage-evidence.test.mjs tests/phase28-9-core.test.mjs tests/phase28-9-dashboard.test.mjs tests/phase28-9-portfolio.test.mjs tests/methodology-editor.test.mjs tests/methodology-reference.test.mjs tests/innovation-experiment.test.mjs tests/innovation-cycle.test.mjs tests/email-preflight.test.mjs tests/email-preflight-ui.test.mjs tests/email-tls-preflight.test.mjs tests/disec-evidence-coverage.test.mjs tests/methodology-impact-review.test.mjs tests/docker-runtime.test.mjs tests/audit-local-state.test.mjs tests/operational-monitor.test.mjs tests/analysis-queue.test.mjs tests/criteria.test.mjs tests/dashboard-navigation.test.mjs tests/evaluation-metrics.test.mjs tests/input-preflight.test.mjs tests/overview-projection.test.mjs tests/overview-layout-parity.test.mjs tests/portfolio-360.test.mjs tests/portfolio-access.test.mjs tests/portfolio-tabs.test.mjs tests/ranking-panorama.test.mjs tests/sectors.test.mjs tests/workbench.test.mjs tests/local-db-profile.test.mjs tests/delivery-diagnostics.test.mjs tests/institutional-identity.test.mjs tests/delivery-policy.test.mjs tests/login-identity.test.mjs tests/mfa-crypto.test.mjs tests/communications.test.mjs tests/identity-continuity-secrets.test.mjs tests/mailbox-ui.test.mjs tests/admin-navigation.test.mjs tests/v4-panel-and-analytics.test.mjs tests/analytics-postgres-realtime.test.mjs tests/analytics-ws-telemetry.test.mjs tests/analytics-rollups-redis.test.mjs tests/child-alerts-and-navigation.test.mjs tests/domain-realtime-sync.test.mjs tests/enterprise-ops-and-roadmap.test.mjs tests/email-and-identity-center.test.mjs tests/hourly-scheduler-and-commands.test.mjs tests/evaluation-innovation-lab.test.mjs tests/client-portals.test.mjs tests/go-bridge-and-portal-pin.test.mjs tests/reload-runtime.test.mjs tests/email-operational-safety.test.mjs tests/reload-ownership.test.mjs tests/worker-health.test.mjs tests/child-capabilities.test.mjs tests/analytics-persistence-required.test.mjs tests/admin-deep-link.test.mjs
+
+TAP version 13
+# Subtest: navigation separates evaluation access from documents and administrative tools
+ok 1 - navigation separates evaluation access from documents and administrative tools
+  ---
+  duration_ms: 7.126376
+  type: 'test'
+  ...
+# Subtest: management does not bypass explicit reading capabilities when bootstrapping modules
+ok 2 - management does not bypass explicit reading capabilities when bootstrapping modules
+  ---
+  duration_ms: 0.646668
+  type: 'test'
+  ...
+# Subtest: each limited permission has a real landing page without a default administrator page
+ok 3 - each limited permission has a real landing page without a default administrator page
+  ---
+  duration_ms: 7.118348
+  type: 'test'
+  ...
+# Subtest: no-context and enterprise identities cannot open internal pages by a role label
+ok 4 - no-context and enterprise identities cannot open internal pages by a role label
+  ---
+  duration_ms: 0.419544
+  type: 'test'
+  ...
+# Subtest: role labels reflect the active assignment and company
+ok 5 - role labels reflect the active assignment and company
+  ---
+  duration_ms: 0.828245
+  type: 'test'
+  ...
+# Subtest: login guidance does not assert an account exists or reveal its private status
+ok 6 - login guidance does not assert an account exists or reveal its private status
+  ---
+  duration_ms: 0.633799
+  type: 'test'
+  ...
+# Subtest: future external authentication remains disabled
+ok 7 - future external authentication remains disabled
+  ---
+  duration_ms: 0.427718
+  type: 'test'
+  ...
+# Subtest: the selected enterprise or unselected context routes to the portal
+ok 8 - the selected enterprise or unselected context routes to the portal
+  ---
+  duration_ms: 0.374769
+  type: 'test'
+  ...
+# Subtest: watching authorization distinguishes removal of effective scopes from unrelated revisions
+ok 9 - watching authorization distinguishes removal of effective scopes from unrelated revisions
+  ---
+  duration_ms: 11.220403
+  type: 'test'
+  ...
+# Subtest: an internal analyst label includes effective startup-scoped assignments
+ok 10 - an internal analyst label includes effective startup-scoped assignments
+  ---
+  duration_ms: 0.994621
+  type: 'test'
+  ...
+# Subtest: painéis React não usam superadmin.manage como substituto de leitura empresarial ou de contas
+ok 11 - painéis React não usam superadmin.manage como substituto de leitura empresarial ou de contas
+  ---
+  duration_ms: 0.766817
+  type: 'test'
+  ...
+# Subtest: tracking link accepts only its complete lowercase capability fragment
+ok 12 - tracking link accepts only its complete lowercase capability fragment
+  ---
+  duration_ms: 1.792471
+  type: 'test'
+  ...
+# Subtest: access link permits only known purposes and complete lowercase tokens
+ok 13 - access link permits only known purposes and complete lowercase tokens
+  ---
+  duration_ms: 6.639343
+  type: 'test'
+  ...
+# Subtest: email verification precedes phrase and password
+ok 14 - email verification precedes phrase and password
+  ---
+  duration_ms: 2.420242
+  type: 'test'
+  ...
+# Subtest: approval is not represented as active access
+ok 15 - approval is not represented as active access
+  ---
+  duration_ms: 0.48358
+  type: 'test'
+  ...
+# Subtest: selected HttpOnly cookie is exact, legacy-compatible and never falls back
+ok 16 - selected HttpOnly cookie is exact, legacy-compatible and never falls back
+  ---
+  duration_ms: 3.168008
+  type: 'test'
+  ...
+# Subtest: two browser accounts retain distinct sessions; logout affects only the selected slot
+ok 17 - two browser accounts retain distinct sessions; logout affects only the selected slot
+  ---
+  duration_ms: 509.971641
+  type: 'test'
+  ...
+# Subtest: legacy and canonical administration report links are equivalent
+ok 18 - legacy and canonical administration report links are equivalent
+  ---
+  duration_ms: 3.487847
+  type: 'test'
+  ...
+# Subtest: unknown areas and ambiguous or invalid company filters are not interpreted as authorization
+ok 19 - unknown areas and ambiguous or invalid company filters are not interpreted as authorization
+  ---
+  duration_ms: 0.896895
+  type: 'test'
+  ...
+# Subtest: exact company filter persists through form submissions and exports
+ok 20 - exact company filter persists through form submissions and exports
+  ---
+  duration_ms: 0.707206
+  type: 'test'
+  ...
+# Subtest: destinos administrativos mantêm o shell e somente parâmetros conhecidos
+ok 21 - destinos administrativos mantêm o shell e somente parâmetros conhecidos
+  ---
+  duration_ms: 5.174555
+  type: 'test'
+  ...
+# Subtest: o submenu respeita contexto e capacidades do backend
+ok 22 - o submenu respeita contexto e capacidades do backend
+  ---
+  duration_ms: 5.319369
+  type: 'test'
+  ...
+# Subtest: auditoria, metodologia e ambiente não concedem módulos administrativos alheios
+ok 23 - auditoria, metodologia e ambiente não concedem módulos administrativos alheios
+  ---
+  duration_ms: 1.810754
+  type: 'test'
+  ...
+# Subtest: admin capability requires internal global scope
+ok 24 - admin capability requires internal global scope
+  ---
+  duration_ms: 2.6279
+  type: 'test'
+  ...
+# Subtest: method draft preserves fixed institutional weights and valid per-pillar totals
+ok 25 - method draft preserves fixed institutional weights and valid per-pillar totals
+  ---
+  duration_ms: 4.670059
+  type: 'test'
+  ...
+# Subtest: reports search honors accents, multiple terms and nullable city
+ok 26 - reports search honors accents, multiple terms and nullable city
+  ---
+  duration_ms: 2.971309
+  type: 'test'
+  ...
+# Subtest: individual report links accept only a single valid company UUID
+ok 27 - individual report links accept only a single valid company UUID
+  ---
+  duration_ms: 0.917805
+  type: 'test'
+  ...
+# Subtest: historical report retains all snapshots and compares only published same-version company results
+ok 28 - historical report retains all snapshots and compares only published same-version company results
+  ---
+  duration_ms: 2.208284
+  type: 'test'
+  ...
+# Subtest: historical dates use chronological ordering for PostgreSQL Date instances
+ok 29 - historical dates use chronological ordering for PostgreSQL Date instances
+  ---
+  duration_ms: 0.720695
+  type: 'test'
+  ...
+# Subtest: report validates date ranges and UUIDs, aggregates null and zero separately
+ok 30 - report validates date ranges and UUIDs, aggregates null and zero separately
+  ---
+  duration_ms: 1.200752
+  type: 'test'
+  ...
+# Subtest: monitor de integrações conta consultas e preserva dados privados e erros originais
+ok 31 - monitor de integrações conta consultas e preserva dados privados e erros originais
+  ---
+  duration_ms: 8.541941
+  type: 'test'
+  ...
+# Subtest: diagnóstico de integrações exige permissão global de ambiente
+ok 32 - diagnóstico de integrações exige permissão global de ambiente
+  ---
+  duration_ms: 3.2004
+  type: 'test'
+  ...
+# Subtest: alterar uma integração exige a permissão de Super Administrador
+ok 33 - alterar uma integração exige a permissão de Super Administrador
+  ---
+  duration_ms: 2.314425
+  type: 'test'
+  ...
+# Subtest: cada dashboard consulta apenas as APIs de que necessita
+ok 34 - cada dashboard consulta apenas as APIs de que necessita
+  ---
+  duration_ms: 23.013468
+  type: 'test'
+  ...
+# Subtest: respostas opcionais 403 e 404 mantêm visibilidade por perfil
+ok 35 - respostas opcionais 403 e 404 mantêm visibilidade por perfil
+  ---
+  duration_ms: 7.768106
+  type: 'test'
+  ...
+# Subtest: erros 401 e 500 nunca viram dados vazios silenciosamente
+ok 36 - erros 401 e 500 nunca viram dados vazios silenciosamente
+  ---
+  duration_ms: 10.701415
+  type: 'test'
+  ...
+# Subtest: ranking recupera uma vertical explícita, sem fixar V6 em toda empresa
+ok 37 - ranking recupera uma vertical explícita, sem fixar V6 em toda empresa
+  ---
+  duration_ms: 2.669994
+  type: 'test'
+  ...
+# Subtest: setor não reconhecido não vira classificação vertical fictícia
+ok 38 - setor não reconhecido não vira classificação vertical fictícia
+  ---
+  duration_ms: 2.156027
+  type: 'test'
+  ...
+# Subtest: acompanhamento usa a mesma vertical real do registro empresarial
+ok 39 - acompanhamento usa a mesma vertical real do registro empresarial
+  ---
+  duration_ms: 4.14909
+  type: 'test'
+  ...
+# Subtest: empresa sem vertical possui estado a classificar suportado pelo Acompanhamento
+ok 40 - empresa sem vertical possui estado a classificar suportado pelo Acompanhamento
+  ---
+  duration_ms: 2.356613
+  type: 'test'
+  ...
+# Subtest: eventos de bloqueio são registrados somente uma vez por página
+ok 41 - eventos de bloqueio são registrados somente uma vez por página
+  ---
+  duration_ms: 2.78049
+  type: 'test'
+  ...
+# Subtest: o estado vazio não cria camadas sobrepostas
+ok 42 - o estado vazio não cria camadas sobrepostas
+  ---
+  duration_ms: 2.627521
+  type: 'test'
+  ...
+# Subtest: exportação no modo real usa CSV autorizado do servidor, não dados fictícios
+ok 43 - exportação no modo real usa CSV autorizado do servidor, não dados fictícios
+  ---
+  duration_ms: 71.606264
+  type: 'test'
+  ...
+# Subtest: botão Atualizar do ranking recarrega a API real, sem confirmar dados fictícios
+ok 44 - botão Atualizar do ranking recarrega a API real, sem confirmar dados fictícios
+  ---
+  duration_ms: 20.4856
+  type: 'test'
+  ...
+# Subtest: Gestão de Pessoas não rotula registros reais como fictícios
+ok 45 - Gestão de Pessoas não rotula registros reais como fictícios
+  ---
+  duration_ms: 7.45592
+  type: 'test'
+  ...
+# Subtest: Gestão de Pessoas impede convite simulado no modo autenticado
+ok 46 - Gestão de Pessoas impede convite simulado no modo autenticado
+  ---
+  duration_ms: 4.503297
+  type: 'test'
+  ...
+# Subtest: solicitações resolvidas permanecem no histórico sem voltar à fila pendente
+ok 47 - solicitações resolvidas permanecem no histórico sem voltar à fila pendente
+  ---
+  duration_ms: 6.56584
+  type: 'test'
+  ...
+# Subtest: listagem de contas segue nextCursor sem perder registros
+ok 48 - listagem de contas segue nextCursor sem perder registros
+  ---
+  duration_ms: 4.278644
+  type: 'test'
+  ...
+# Subtest: convite real usa somente permissões explícitas e exige aprovação administrativa
+ok 49 - convite real usa somente permissões explícitas e exige aprovação administrativa
+  ---
+  duration_ms: 2.30556
+  type: 'test'
+  ...
+# Subtest: convites e concessões rejeitam ações inventadas, acesso elevado e escopos incompatíveis
+ok 50 - convites e concessões rejeitam ações inventadas, acesso elevado e escopos incompatíveis
+  ---
+  duration_ms: 1.62291
+  type: 'test'
+  ...
+# Subtest: concessão empresarial exige empresa vinculada e ação do contexto correto
+ok 51 - concessão empresarial exige empresa vinculada e ação do contexto correto
+  ---
+  duration_ms: 1.290254
+  type: 'test'
+  ...
+# Subtest: equipes utilizam operações de criação, atualização e vínculo sem exclusão física
+ok 52 - equipes utilizam operações de criação, atualização e vínculo sem exclusão física
+  ---
+  duration_ms: 1.384038
+  type: 'test'
+  ...
+# Subtest: Central de Análises usa o identificador real da análise e o estado corrente, não o cadastro
+ok 53 - Central de Análises usa o identificador real da análise e o estado corrente, não o cadastro
+  ---
+  duration_ms: 1.397442
+  type: 'test'
+  ...
+# Subtest: DISEC não converte nota pendente em zero e mantém o zero explicitamente informado
+ok 54 - DISEC não converte nota pendente em zero e mantém o zero explicitamente informado
+  ---
+  duration_ms: 1.63747
+  type: 'test'
+  ...
+# Subtest: DISEC rejeita notas que não existem na escala versionada
+ok 55 - DISEC rejeita notas que não existem na escala versionada
+  ---
+  duration_ms: 2.424399
+  type: 'test'
+  ...
+# Subtest: operações DISEC respeitam autoria, conclusão, aprovação e publicação
+not ok 56 - operações DISEC respeitam autoria, conclusão, aprovação e publicação
+  ---
+  duration_ms: 12.090081
+  type: 'test'
+  location: '/home/lsnredhat/AnaliseEmpresa/tests/adtis-live-adapter.test.mjs:325:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    The expression evaluated to a falsy value:
+    
+      assert.ok(ops.includes('approve'))
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file:///home/lsnredhat/AnaliseEmpresa/tests/adtis-live-adapter.test.mjs:334:9)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: Acompanhamento 360 projeta planos, tarefas, metas, documentos, reuniões e histórico do PostgreSQL
+ok 57 - Acompanhamento 360 projeta planos, tarefas, metas, documentos, reuniões e histórico do PostgreSQL
+  ---
+  duration_ms: 4.462122
+  type: 'test'
+  ...
+# Subtest: transições reais preservam revisões e não permitem editar tarefas concluídas ou aprovar documentos sem revisão
+ok 58 - transições reais preservam revisões e não permitem editar tarefas concluídas ou aprovar documentos sem revisão
+  ---
+  duration_ms: 2.115625
+  type: 'test'
+  ...
+# Subtest: comparador histórico inclui somente resultados oficialmente publicados
+ok 59 - comparador histórico inclui somente resultados oficialmente publicados
+  ---
+  duration_ms: 2.184369
+  type: 'test'
+  ...
+# Subtest: real people records never persist on pagehide
+ok 60 - real people records never persist on pagehide
+  ---
+  duration_ms: 1.872336
+  type: 'test'
+  ...
+# Subtest: old cache containing real records is discarded before rendering
+ok 61 - old cache containing real records is discarded before rendering
+  ---
+  duration_ms: 2.364459
+  type: 'test'
+  ...
+# Subtest: static preview still retains its own demo snapshot
+ok 62 - static preview still retains its own demo snapshot
+  ---
+  duration_ms: 1.449675
+  type: 'test'
+  ...
+# Subtest: identity state operations preserve server revision, reject pending accounts and protect original admin
+ok 63 - identity state operations preserve server revision, reject pending accounts and protect original admin
+  ---
+  duration_ms: 2.906624
+  type: 'test'
+  ...
+# Subtest: validity change preserves team and never extends narrower grants
+ok 64 - validity change preserves team and never extends narrower grants
+  ---
+  duration_ms: 3.472328
+  type: 'test'
+  ...
+# Subtest: registration review accepts explicit decisions only
+ok 65 - registration review accepts explicit decisions only
+  ---
+  duration_ms: 2.363433
+  type: 'test'
+  ...
+# Subtest: invitation operations reject revoked, consumed and expired mutations other than reissue or revoke
+ok 66 - invitation operations reject revoked, consumed and expired mutations other than reissue or revoke
+  ---
+  duration_ms: 2.822502
+  type: 'test'
+  ...
+# Subtest: phrase-protected invitations require a fresh matching phrase for reissue
+ok 67 - phrase-protected invitations require a fresh matching phrase for reissue
+  ---
+  duration_ms: 3.464199
+  type: 'test'
+  ...
+# Subtest: global search is accent-insensitive, multi-term and limited to authorized input
+ok 68 - global search is accent-insensitive, multi-term and limited to authorized input
+  ---
+  duration_ms: 5.14206
+  type: 'test'
+  ...
+# Subtest: responsible grouping is stable for two companies assigned to the same analyst
+ok 69 - responsible grouping is stable for two companies assigned to the same analyst
+  ---
+  duration_ms: 1.805329
+  type: 'test'
+  ...
+# Subtest: reavaliação exige escopo, avaliação concluída e evita solicitação duplicada
+ok 70 - reavaliação exige escopo, avaliação concluída e evita solicitação duplicada
+  ---
+  duration_ms: 3.16802
+  type: 'test'
+  ...
+# Subtest: somente aprovador decide solicitação e encerra substituição já aprovada
+ok 71 - somente aprovador decide solicitação e encerra substituição já aprovada
+  ---
+  duration_ms: 2.448351
+  type: 'test'
+  ...
+# Subtest: analysis comments and flags are scoped, owner-gated and not available for replaced records
+ok 72 - analysis comments and flags are scoped, owner-gated and not available for replaced records
+  ---
+  duration_ms: 2.127897
+  type: 'test'
+  ...
+# Subtest: wizard stage labels map to the canonical server catalog
+ok 73 - wizard stage labels map to the canonical server catalog
+  ---
+  duration_ms: 2.335724
+  type: 'test'
+  ...
+# Subtest: a apresentação de contas exige sinal explícito de acesso ativo e respeita aprovação pendente
+ok 74 - a apresentação de contas exige sinal explícito de acesso ativo e respeita aprovação pendente
+  ---
+  duration_ms: 3.537979
+  type: 'test'
+  ...
+# Subtest: DISEC só converte opções canônicas da escala e mantém espaços como pendência
+ok 75 - DISEC só converte opções canônicas da escala e mantém espaços como pendência
+  ---
+  duration_ms: 2.2089
+  type: 'test'
+  ...
+# Subtest: histórico DISEC mostra pendências, precisão versionada e publicação sem arredondar cortes
+ok 76 - histórico DISEC mostra pendências, precisão versionada e publicação sem arredondar cortes
+  ---
+  duration_ms: 34.898554
+  type: 'test'
+  ...
+# Subtest: visão geral consolida uma publicação real por empresa, separada das reavaliações e da versão histórica
+not ok 77 - visão geral consolida uma publicação real por empresa, separada das reavaliações e da versão histórica
+  ---
+  duration_ms: 16.559223
+  type: 'test'
+  location: '/home/lsnredhat/AnaliseEmpresa/tests/adtis-live-adapter.test.mjs:493:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    60 !== null
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: ~
+  actual: 60
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///home/lsnredhat/AnaliseEmpresa/tests/adtis-live-adapter.test.mjs:507:9)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: central de trabalho deriva pendências autorizadas, prioriza prazo e preserva escopo de navegação
+ok 78 - central de trabalho deriva pendências autorizadas, prioriza prazo e preserva escopo de navegação
+  ---
+  duration_ms: 2.89245
+  type: 'test'
+  ...
+# Subtest: agenda e documentos mantêm escopo, datas, estados e revisões reais
+ok 79 - agenda e documentos mantêm escopo, datas, estados e revisões reais
+  ---
+  duration_ms: 12.90166
+  type: 'test'
+  ...
+# Subtest: captação diferencia registros autorizados, campanhas futuras e respostas enviadas sem inventar índices
+ok 80 - captação diferencia registros autorizados, campanhas futuras e respostas enviadas sem inventar índices
+  ---
+  duration_ms: 3.77322
+  type: 'test'
+  ...
+# Subtest: inteligência empresarial respeita publicações, escopo, pendências e dados ausentes
+ok 81 - inteligência empresarial respeita publicações, escopo, pendências e dados ausentes
+  ---
+  duration_ms: 5.120696
+  type: 'test'
+  ...
+# Subtest: cadastro real encaminha declarações e bloqueia opções que não persistem
+ok 82 - cadastro real encaminha declarações e bloqueia opções que não persistem
+  ---
+  duration_ms: 5.85341
+  type: 'test'
+  ...
+# Subtest: modo real sinaliza ações demonstrativas indisponíveis e distingue histórico indisponível
+ok 83 - modo real sinaliza ações demonstrativas indisponíveis e distingue histórico indisponível
+  ---
+  duration_ms: 2.996354
+  type: 'test'
+  ...
+# Subtest: radar reutiliza métricas reais e diferencia dados indisponíveis de zero
+ok 84 - radar reutiliza métricas reais e diferencia dados indisponíveis de zero
+  ---
+  duration_ms: 4.984175
+  type: 'test'
+  ...
+# Subtest: operações de análise exigem contexto interno ativo e escopo válido
+ok 85 - operações de análise exigem contexto interno ativo e escopo válido
+  ---
+  duration_ms: 10.660853
+  type: 'test'
+  ...
+# Subtest: captação oferece somente transições simples autorizadas da jornada real
+ok 86 - captação oferece somente transições simples autorizadas da jornada real
+  ---
+  duration_ms: 3.923517
+  type: 'test'
+  ...
+# Subtest: entrevistas e admissão respeitam etapa, escopo, revisão e levantamento obrigatório
+ok 87 - entrevistas e admissão respeitam etapa, escopo, revisão e levantamento obrigatório
+  ---
+  duration_ms: 4.376392
+  type: 'test'
+  ...
+# Subtest: central de trabalho projeta tarefas individuais e valida atribuição inicial
+ok 88 - central de trabalho projeta tarefas individuais e valida atribuição inicial
+  ---
+  duration_ms: 3.99849
+  type: 'test'
+  ...
+# Subtest: registros internos exigem visibilidade explícita e plano autorizado
+ok 89 - registros internos exigem visibilidade explícita e plano autorizado
+  ---
+  duration_ms: 9.345338
+  type: 'test'
+  ...
+# Subtest: agenda mensal e operações validam datas, escopo, plano, mentor e revisão
+ok 90 - agenda mensal e operações validam datas, escopo, plano, mentor e revisão
+  ---
+  duration_ms: 9.738136
+  type: 'test'
+  ...
+# Subtest: central documental solicita e revisa somente no escopo autorizado
+ok 91 - central documental solicita e revisa somente no escopo autorizado
+  ---
+  duration_ms: 4.955134
+  type: 'test'
+  ...
+# Subtest: histórico documental ordena envios reais, ignora IDs inválidos e duplicados
+ok 92 - histórico documental ordena envios reais, ignora IDs inválidos e duplicados
+  ---
+  duration_ms: 1.842488
+  type: 'test'
+  ...
+# Subtest: validade documental é opcional e aceita somente datas reais
+ok 93 - validade documental é opcional e aceita somente datas reais
+  ---
+  duration_ms: 2.513357
+  type: 'test'
+  ...
+# Subtest: renovação documental exige escopo, versão aprovada e ausência de sucessora
+ok 94 - renovação documental exige escopo, versão aprovada e ausência de sucessora
+  ---
+  duration_ms: 2.267583
+  type: 'test'
+  ...
+# Subtest: orientações DISEC não tratam publicação antiga, ausência de pendências ou TRL como prova de prontidão
+ok 95 - orientações DISEC não tratam publicação antiga, ausência de pendências ou TRL como prova de prontidão
+  ---
+  duration_ms: 2.159311
+  type: 'test'
+  ...
+# Subtest: real registration cards preserve UUIDs and distinguish email verification from review
+ok 96 - real registration cards preserve UUIDs and distinguish email verification from review
+  ---
+  duration_ms: 66.638589
+  type: 'test'
+  ...
+# Subtest: shell synchronization rejects foreign messages and refreshes real panels without transferring records
+ok 97 - shell synchronization rejects foreign messages and refreshes real panels without transferring records
+  ---
+  duration_ms: 9.172691
+  type: 'test'
+  ...
+# Subtest: company navigation resolves only authorized records and handles old CAD identifiers and malformed hashes
+ok 98 - company navigation resolves only authorized records and handles old CAD identifiers and malformed hashes
+  ---
+  duration_ms: 2.213218
+  type: 'test'
+  ...
+# Subtest: portfolio refresh preserves selected authorized company and tab instead of returning to the general list
+ok 99 - portfolio refresh preserves selected authorized company and tab instead of returning to the general list
+  ---
+  duration_ms: 2.130501
+  type: 'test'
+  ...
+# Subtest: portfolio bootstrap handles malformed deep links without aborting the initial screen
+ok 100 - portfolio bootstrap handles malformed deep links without aborting the initial screen
+  ---
+  duration_ms: 6.374651
+  type: 'test'
+  ...
+# Subtest: committed business writes notify same-origin shell without transmitting records; rejected operations do not
+ok 101 - committed business writes notify same-origin shell without transmitting records; rejected operations do not
+  ---
+  duration_ms: 2.976149
+  type: 'test'
+  ...
+# Subtest: shell coalesces only same-origin messages from known live panels and revalidates other panels
+ok 102 - shell coalesces only same-origin messages from known live panels and revalidates other panels
+  ---
+  duration_ms: 3.343325
+  type: 'test'
+  ...
+# Subtest: agenda projects real task and goal deadlines without considering completed or cancelled records overdue
+ok 103 - agenda projects real task and goal deadlines without considering completed or cancelled records overdue
+  ---
+  duration_ms: 2.375049
+  type: 'test'
+  ...
+# Subtest: work queue deduplicates by source company, type and identifier
+ok 104 - work queue deduplicates by source company, type and identifier
+  ---
+  duration_ms: 2.017603
+  type: 'test'
+  ...
+# Subtest: perfil empresarial usa somente campos autorizados e não expõe CPF no campo CNPJ
+ok 105 - perfil empresarial usa somente campos autorizados e não expõe CPF no campo CNPJ
+  ---
+  duration_ms: 2.016592
+  type: 'test'
+  ...
+# Subtest: cadastro sem CNPJ usa CPF do responsável e descarta token de consulta cadastral
+ok 106 - cadastro sem CNPJ usa CPF do responsável e descarta token de consulta cadastral
+  ---
+  duration_ms: 2.225433
+  type: 'test'
+  ...
+# Subtest: Visão Geral deriva situação da carteira, média geral e faixas das notas publicadas
+ok 107 - Visão Geral deriva situação da carteira, média geral e faixas das notas publicadas
+  ---
+  duration_ms: 3.206171
+  type: 'test'
+  ...
+# Subtest: Visão Geral e Central usam a mesma etapa operacional e os mesmos publicados
+ok 108 - Visão Geral e Central usam a mesma etapa operacional e os mesmos publicados
+  ---
+  duration_ms: 3.424373
+  type: 'test'
+  ...
+# Subtest: tempo por etapa vem do histórico real e alimenta a Central e o funil da Visão Geral
+ok 109 - tempo por etapa vem do histórico real e alimenta a Central e o funil da Visão Geral
+  ---
+  duration_ms: 8.077941
+  type: 'test'
+  ...
+# Subtest: exportação binária usa a sessão selecionada e preserva erro JSON
+ok 110 - exportação binária usa a sessão selecionada e preserva erro JSON
+  ---
+  duration_ms: 5.289223
+  type: 'test'
+  ...
+# Subtest: Visão Geral usa todas as publicações do período e datas reais de cadastro
+ok 111 - Visão Geral usa todas as publicações do período e datas reais de cadastro
+  ---
+  duration_ms: 4.090715
+  type: 'test'
+  ...
+# Subtest: Central oferece complemento documental apenas para a empresa autorizada
+ok 112 - Central oferece complemento documental apenas para a empresa autorizada
+  ---
+  duration_ms: 2.657039
+  type: 'test'
+  ...
+# Subtest: detalhes distinguem aceite, entrega confirmada e rejeição do servidor
+ok 113 - detalhes distinguem aceite, entrega confirmada e rejeição do servidor
+  ---
+  duration_ms: 4.474399
+  type: 'test'
+  ...
+# Subtest: e-mail verificado informa a etapa de segurança pendente no cartão
+ok 114 - e-mail verificado informa a etapa de segurança pendente no cartão
+  ---
+  duration_ms: 2.315977
+  type: 'test'
+  ...
+# Subtest: resposta de detalhes não abre modal após sair da aba de solicitações
+ok 115 - resposta de detalhes não abre modal após sair da aba de solicitações
+  ---
+  duration_ms: 4.050322
+  type: 'test'
+  ...
+# Subtest: detalhes de outra solicitação prevalecem sobre resposta anterior atrasada
+ok 116 - detalhes de outra solicitação prevalecem sobre resposta anterior atrasada
+  ---
+  duration_ms: 2.4829
+  type: 'test'
+  ...
+# Subtest: recriar o cartão na mesma aba mantém a consulta autorizada em andamento
+ok 117 - recriar o cartão na mesma aba mantém a consulta autorizada em andamento
+  ---
+  duration_ms: 2.239869
+  type: 'test'
+  ...
+# Subtest: voltar à mesma aba não revalida uma consulta cancelada por navegação
+ok 118 - voltar à mesma aba não revalida uma consulta cancelada por navegação
+  ---
+  duration_ms: 2.283693
+  type: 'test'
+  ...
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# Subtest: base autorizada vazia tem contagens zero, sem taxa nem média inventadas
+ok 119 - base autorizada vazia tem contagens zero, sem taxa nem média inventadas
+  ---
+  duration_ms: 105.47145
+  type: 'test'
+  ...
+# Subtest: publicação válida com nota zero conta e entra na média; etapas seguem a projeção
+ok 120 - publicação válida com nota zero conta e entra na média; etapas seguem a projeção
+  ---
+  duration_ms: 26.479259
+  type: 'test'
+  ...
+# Subtest: datas inválidas não viram entradas e a semana fecha em America/Fortaleza
+ok 121 - datas inválidas não viram entradas e a semana fecha em America/Fortaleza
+  ---
+  duration_ms: 1.164064
+  type: 'test'
+  ...
+# Subtest: setores além do quarto viram "Outros" e a escala do eixo é redonda
+ok 122 - setores além do quarto viram "Outros" e a escala do eixo é redonda
+  ---
+  duration_ms: 3.432932
+  type: 'test'
+  ...
+# Subtest: não existe cenário de exemplo: espera o sistema, usa dados reais ou a própria fila da prévia
+ok 123 - não existe cenário de exemplo: espera o sistema, usa dados reais ou a própria fila da prévia
+  ---
+  duration_ms: 22.779453
+  type: 'test'
+  ...
+# Subtest: a Central carrega o panorama React gerado e o contrato com live.js
+ok 124 - a Central carrega o panorama React gerado e o contrato com live.js
+  ---
+  duration_ms: 4.992431
+  type: 'test'
+  ...
+# Subtest: fila conserva todas empresas autorizadas, inclusive sem avaliação
+ok 125 - fila conserva todas empresas autorizadas, inclusive sem avaliação
+  ---
+  duration_ms: 20.5153
+  type: 'test'
+  ...
+# Subtest: pesquisa sem acentos e filtro de fase selecionam empresas reais
+ok 126 - pesquisa sem acentos e filtro de fase selecionam empresas reais
+  ---
+  duration_ms: 1.920898
+  type: 'test'
+  ...
+# Subtest: não inventa aprovação ou notas; preserva pontuação oficial fornecida
+ok 127 - não inventa aprovação ou notas; preserva pontuação oficial fornecida
+  ---
+  duration_ms: 0.511456
+  type: 'test'
+  ...
+# Subtest: filtro somente sem analista não assume que o campo vazia é preenchido
+ok 128 - filtro somente sem analista não assume que o campo vazia é preenchido
+  ---
+  duration_ms: 0.357724
+  type: 'test'
+  ...
+# Subtest: email settings cannot report a successful save when PostgreSQL schema is missing
+ok 129 - email settings cannot report a successful save when PostgreSQL schema is missing
+  ---
+  duration_ms: 4.966512
+  type: 'test'
+  ...
+# Subtest: child alert cannot fall back to volatile memory when configured persistence fails
+ok 130 - child alert cannot fall back to volatile memory when configured persistence fails
+  ---
+  duration_ms: 1.125218
+  type: 'test'
+  ...
+# Subtest: child alert synchronization propagates configured persistence failure 42P01
+ok 131 - child alert synchronization propagates configured persistence failure 42P01
+  ---
+  duration_ms: 0.84354
+  type: 'test'
+  ...
+# Subtest: child alert synchronization propagates configured persistence failure 08006
+ok 132 - child alert synchronization propagates configured persistence failure 08006
+  ---
+  duration_ms: 0.347364
+  type: 'test'
+  ...
+# Subtest: child alert synchronization propagates an insert failure after source read
+ok 133 - child alert synchronization propagates an insert failure after source read
+  ---
+  duration_ms: 0.759079
+  type: 'test'
+  ...
+# Subtest: client portal snapshot propagates configured schema failure
+ok 134 - client portal snapshot propagates configured schema failure
+  ---
+  duration_ms: 0.698369
+  type: 'test'
+  ...
+# Subtest: configured empty portal catalog must not expose default or stale memory records
+ok 135 - configured empty portal catalog must not expose default or stale memory records
+  ---
+  duration_ms: 1.377716
+  type: 'test'
+  ...
+# Subtest: configured empty template catalog must not expose volatile templates
+ok 136 - configured empty template catalog must not expose volatile templates
+  ---
+  duration_ms: 0.444931
+  type: 'test'
+  ...
+# Subtest: configured empty schedule must not expose or execute volatile jobs
+ok 137 - configured empty schedule must not expose or execute volatile jobs
+  ---
+  duration_ms: 1.03676
+  type: 'test'
+  ...
+# Subtest: AnalyticsStore & recordAdtisAction: captura login, DISEC, movimentação, cadastro e erro 500 sem PII
+ok 138 - AnalyticsStore & recordAdtisAction: captura login, DISEC, movimentação, cadastro e erro 500 sem PII
+  ---
+  duration_ms: 27.092004
+  type: 'test'
+  ...
+# Subtest: Live PostgreSQL 16: persistência durável, NOTIFY cross-instance para SSE e sobrevivência após reinício
+ok 139 - Live PostgreSQL 16: persistência durável, NOTIFY cross-instance para SSE e sobrevivência após reinício # SKIP Requer ANALYTICS_LIVE_PG=1 com PostgreSQL migrado.
+  ---
+  duration_ms: 0.635594
+  type: 'test'
+  ...
+# Subtest: RedisStreamsAdapter: reporta configured=false sem URL e envia PING/XADD RESP2 em TCP real
+ok 140 - RedisStreamsAdapter: reporta configured=false sem URL e envia PING/XADD RESP2 em TCP real
+  ---
+  duration_ms: 62.960536
+  type: 'test'
+  ...
+# Subtest: Shell principal (navegacao.js) registra page_view, session_heartbeat e js_exception sem PII
+ok 141 - Shell principal (navegacao.js) registra page_view, session_heartbeat e js_exception sem PII
+  ---
+  duration_ms: 9.809829
+  type: 'test'
+  ...
+# Subtest: Live PostgreSQL 16: analytics.refresh_metrics_1m() e GET /api/analytics/rollups?refresh=1
+ok 142 - Live PostgreSQL 16: analytics.refresh_metrics_1m() e GET /api/analytics/rollups?refresh=1 # SKIP Requer ANALYTICS_LIVE_PG=1 com PostgreSQL migrado (002_web_analytics_rollups).
+  ---
+  duration_ms: 0.875947
+  type: 'test'
+  ...
+# Subtest: WebSocket RFC 6455: ping/pong, operational_note broadcast para 2 clientes e ack_incident
+ok 143 - WebSocket RFC 6455: ping/pong, operational_note broadcast para 2 clientes e ack_incident
+  ---
+  duration_ms: 63.390257
+  type: 'test'
+  ...
+# Subtest: TelemetryTracer (W3C traceparent + spans) e buildSnapshot refletindo estado real do PostgreSQL/Redis
+ok 144 - TelemetryTracer (W3C traceparent + spans) e buildSnapshot refletindo estado real do PostgreSQL/Redis
+  ---
+  duration_ms: 21.684595
+  type: 'test'
+  ...
+# Subtest: reports a clean checkout but cannot claim freshness from a cached or absent remote
+ok 145 - reports a clean checkout but cannot claim freshness from a cached or absent remote
+  ---
+  duration_ms: 229.031585
+  type: 'test'
+  ...
+# Subtest: counts staged, unstaged, untracked and stash without exposing file contents or names
+ok 146 - counts staged, unstaged, untracked and stash without exposing file contents or names
+  ---
+  duration_ms: 198.568679
+  type: 'test'
+  ...
+# Subtest: reports local divergence and detached HEAD without mutating refs
+ok 147 - reports local divergence and detached HEAD without mutating refs
+  ---
+  duration_ms: 335.161449
+  type: 'test'
+  ...
+# Subtest: password hashing validates format and rejects incorrect credentials
+ok 148 - password hashing validates format and rejects incorrect credentials
+  ---
+  duration_ms: 348.145079
+  type: 'test'
+  ...
+# Subtest: persistent sessions: hash only, restart, expiration, revocation and authorization
+ok 149 - persistent sessions: hash only, restart, expiration, revocation and authorization
+  ---
+  duration_ms: 579.257018
+  type: 'test'
+  ...
+# Subtest: Railway forces real auth and secure host cookie even with DEMO_MODE
+ok 150 - Railway forces real auth and secure host cookie even with DEMO_MODE
+  ---
+  duration_ms: 2.412507
+  type: 'test'
+  ...
+# Subtest: HTTP Railway: demo denied, private routes require session, login origin enforced
+ok 151 - HTTP Railway: demo denied, private routes require session, login origin enforced
+  ---
+  duration_ms: 1227.356218
+  type: 'test'
+  ...
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# React expects the `children` prop of <title> tags to be a string, number, bigint, or object with a novel `toString` method but found an Array with length 7 instead. Browsers treat all child Nodes of <title> tags as Text content and React expects to be able to convert `children` of <title> tags to a single string value which is why Arrays of length greater than 1 are not supported. When using JSX it can be common to combine text nodes and value nodes. For example: <title>hello {nameOfUser}</title>. While not immediately apparent, `children` in this case is an Array with length 2. If your `children` prop is using this form try rewriting it using a template string: <title>{`hello ${nameOfUser}`}</title>.
+# Subtest: a página começa sem nenhum dado fictício e espera o sistema
+ok 152 - a página começa sem nenhum dado fictício e espera o sistema
+  ---
+  duration_ms: 36.20049
+  type: 'test'
+  ...
+# Subtest: prévia sem servidor: fila vazia, Superadmin local e cadastro pela Nova startup
+ok 153 - prévia sem servidor: fila vazia, Superadmin local e cadastro pela Nova startup
+  ---
+  duration_ms: 109.047538
+  type: 'test'
+  ...
+# Subtest: cadastros antigos guardados não trazem analistas nem notas inventadas
+ok 154 - cadastros antigos guardados não trazem analistas nem notas inventadas
+  ---
+  duration_ms: 0.90738
+  type: 'test'
+  ...
+# Subtest: sessão real: live.js substitui a fila, define a sessão e as ações abrem a análise oficial
+ok 155 - sessão real: live.js substitui a fila, define a sessão e as ações abrem a análise oficial
+  ---
+  duration_ms: 14.494525
+  type: 'test'
+  ...
+# Subtest: regras do fluxo: situação, ação, bloqueios e filtros
+ok 156 - regras do fluxo: situação, ação, bloqueios e filtros
+  ---
+  duration_ms: 2.177816
+  type: 'test'
+  ...
+# Subtest: contador da etapa: tempo real desde a entrada, prazo por etapa e atraso
+ok 157 - contador da etapa: tempo real desde a entrada, prazo por etapa e atraso
+  ---
+  duration_ms: 46.52596
+  type: 'test'
+  ...
+# Subtest: prévia: preencher, avançar e publicar seguem as regras e não pulam etapas
+ok 158 - prévia: preencher, avançar e publicar seguem as regras e não pulam etapas
+  ---
+  duration_ms: 1.62898
+  type: 'test'
+  ...
+# Subtest: a página da Central monta só o React e o script antigo saiu
+ok 159 - a página da Central monta só o React e o script antigo saiu
+  ---
+  duration_ms: 0.763828
+  type: 'test'
+  ...
+# Subtest: CEP validates exact format, fixed provider and sanitizes result
+ok 160 - CEP validates exact format, fixed provider and sanitizes result
+  ---
+  duration_ms: 100.001826
+  type: 'test'
+  ...
+# Subtest: CEP misses, malformed responses and network errors never return invented data
+ok 161 - CEP misses, malformed responses and network errors never return invented data
+  ---
+  duration_ms: 5.674642
+  type: 'test'
+  ...
+# Subtest: CEP cache does not bypass actor quota and route requires registry permission
+ok 162 - CEP cache does not bypass actor quota and route requires registry permission
+  ---
+  duration_ms: 5.386364
+  type: 'test'
+  ...
+# Subtest: Contrato centralizado de navegação (shared/navigationContract.ts) preserva 8 rotas únicas e abas horizontais
+ok 163 - Contrato centralizado de navegação (shared/navigationContract.ts) preserva 8 rotas únicas e abas horizontais
+  ---
+  duration_ms: 22.411824
+  type: 'test'
+  ...
+# Subtest: Alertas do Sistema Filho: criação deduplicada, leitura, mudança de status e auditoria
+ok 164 - Alertas do Sistema Filho: criação deduplicada, leitura, mudança de status e auditoria
+  ---
+  duration_ms: 24.55238
+  type: 'test'
+  ...
+# Subtest: Live PostgreSQL 16: persistência em analytics.child_alerts, deduplicação e bloqueio de DELETE
+ok 165 - Live PostgreSQL 16: persistência em analytics.child_alerts, deduplicação e bloqueio de DELETE # SKIP Requer ANALYTICS_LIVE_PG=1 com PostgreSQL migrado (003_child_alerts).
+  ---
+  duration_ms: 0.902876
+  type: 'test'
+  ...
+# Subtest: Sistema Filho interativo (/diagnostico) existe, usa ponte segura e rota pública validada
+ok 166 - Sistema Filho interativo (/diagnostico) existe, usa ponte segura e rota pública validada
+  ---
+  duration_ms: 9.952731
+  type: 'test'
+  ...
+# Subtest: CRUD completo de perguntas do Sistema Filho (criar, listar, editar, arquivar, restaurar)
+ok 167 - CRUD completo de perguntas do Sistema Filho (criar, listar, editar, arquivar, restaurar)
+  ---
+  duration_ms: 20.24412
+  type: 'test'
+  ...
+# Subtest: general analyst opens child diagnostics without access to global administration
+ok 168 - general analyst opens child diagnostics without access to global administration
+  ---
+  duration_ms: 9.872146
+  type: 'test'
+  ...
+# Subtest: Contratos de autorização cobrem painel público de cliente, /api/portal/client-panel e gestão Superadmin
+ok 169 - Contratos de autorização cobrem painel público de cliente, /api/portal/client-panel e gestão Superadmin
+  ---
+  duration_ms: 4.241125
+  type: 'test'
+  ...
+# Subtest: ClientPortalService cria painéis customizados, protege modelo padrao-adtis e oculta módulos desabilitados
+ok 170 - ClientPortalService cria painéis customizados, protege modelo padrao-adtis e oculta módulos desabilitados
+  ---
+  duration_ms: 12.195789
+  type: 'test'
+  ...
+# Subtest: Live PostgreSQL 16: analytics.client_portals cria, atualiza e remove painel customizado com RLS
+ok 171 - Live PostgreSQL 16: analytics.client_portals cria, atualiza e remove painel customizado com RLS # SKIP
+  ---
+  duration_ms: 0.25195
+  type: 'test'
+  ...
+# Subtest: communication envelope binds purpose, dedupe and key and accepts only closed secrets
+ok 172 - communication envelope binds purpose, dedupe and key and accepts only closed secrets
+  ---
+  duration_ms: 9.135317
+  type: 'test'
+  ...
+# Subtest: central worker renders and settles one claimed event with its exact lease
+ok 173 - central worker renders and settles one claimed event with its exact lease
+  ---
+  duration_ms: 1.481401
+  type: 'test'
+  ...
+# Subtest: worker releases the same lease with safe retry diagnostics and never raw provider text
+ok 174 - worker releases the same lease with safe retry diagnostics and never raw provider text
+  ---
+  duration_ms: 12.432209
+  type: 'test'
+  ...
+# Subtest: Resend and Brevo transmit the catalog template and its encrypted challenge code
+ok 175 - Resend and Brevo transmit the catalog template and its encrypted challenge code
+  ---
+  duration_ms: 5.238385
+  type: 'test'
+  ...
+# Subtest: versioned transactional catalog produces accessible HTML and text without arbitrary HTML or URLs
+ok 176 - versioned transactional catalog produces accessible HTML and text without arbitrary HTML or URLs
+  ---
+  duration_ms: 0.891947
+  type: 'test'
+  ...
+# Subtest: the 17 approved company profile sections remain ordered, with relationship areas permission-gated
+ok 177 - the 17 approved company profile sections remain ordered, with relationship areas permission-gated
+  ---
+  duration_ms: 3.322265
+  type: 'test'
+  ...
+# Subtest: company messaging routes require a matching company and an explicitly scoped read/write capability
+ok 178 - company messaging routes require a matching company and an explicitly scoped read/write capability
+  ---
+  duration_ms: 6.472821
+  type: 'test'
+  ...
+# Subtest: opportunities and engagement cannot inherit enterprise message writing privileges
+ok 179 - opportunities and engagement cannot inherit enterprise message writing privileges
+  ---
+  duration_ms: 1.40222
+  type: 'test'
+  ...
+# Subtest: non-v2 sessions cannot reach the company relationship handler
+ok 180 - non-v2 sessions cannot reach the company relationship handler
+  ---
+  duration_ms: 96.35123
+  type: 'test'
+  ...
+# Subtest: opportunity filters and creation reject ambiguous dates and out-of-range pages
+ok 181 - opportunity filters and creation reject ambiguous dates and out-of-range pages
+  ---
+  duration_ms: 7.213339
+  type: 'test'
+  ...
+# Subtest: strategic intelligence and opportunity editing remain scoped and internal
+ok 182 - strategic intelligence and opportunity editing remain scoped and internal
+  ---
+  duration_ms: 0.667715
+  type: 'test'
+  ...
+# Subtest: opportunity cursors cannot mix with a legacy offset
+ok 183 - opportunity cursors cannot mix with a legacy offset
+  ---
+  duration_ms: 5.804265
+  type: 'test'
+  ...
+# Subtest: directory and insights contracts distinguish shared and company-specific operations
+ok 184 - directory and insights contracts distinguish shared and company-specific operations
+  ---
+  duration_ms: 0.684449
+  type: 'test'
+  ...
+# Subtest: strategic CSV quotes fields and neutralizes spreadsheet formulas without changing numeric data
+ok 185 - strategic CSV quotes fields and neutralizes spreadsheet formulas without changing numeric data
+  ---
+  duration_ms: 2.100746
+  type: 'test'
+  ...
+# Subtest: opportunity reference routes enforce company scoped access
+ok 186 - opportunity reference routes enforce company scoped access
+  ---
+  duration_ms: 1.289859
+  type: 'test'
+  ...
+# Subtest: notification pagination validates cursors and keeps the database scope
+ok 187 - notification pagination validates cursors and keeps the database scope
+  ---
+  duration_ms: 42.489793
+  type: 'test'
+  ...
+# Subtest: internal search validates literal terms and pagination and refuses enterprise contexts
+ok 188 - internal search validates literal terms and pagination and refuses enterprise contexts
+  ---
+  duration_ms: 6.298109
+  type: 'test'
+  ...
+# Subtest: public search fixed endpoint, minimal projection, source link and quota
+ok 189 - public search fixed endpoint, minimal projection, source link and quota
+  ---
+  duration_ms: 80.719914
+  type: 'test'
+  ...
+# Subtest: search rejects malformed inputs, invalid registry records and unavailable providers
+ok 190 - search rejects malformed inputs, invalid registry records and unavailable providers
+  ---
+  duration_ms: 4.220249
+  type: 'test'
+  ...
+# Subtest: catálogo variável valida adição, remoção, duplicação e dimensões
+ok 191 - catálogo variável valida adição, remoção, duplicação e dimensões
+  ---
+  duration_ms: 5.912208
+  type: 'test'
+  ...
+# Subtest: os cinco dashboards aprovados são as primeiras opções e não apagam módulos existentes
+ok 192 - os cinco dashboards aprovados são as primeiras opções e não apagam módulos existentes
+  ---
+  duration_ms: 3.62323
+  type: 'test'
+  ...
+# Subtest: rotas sem permissão não aparecem e contexto empresarial não mostra dashboards internos
+ok 193 - rotas sem permissão não aparecem e contexto empresarial não mostra dashboards internos
+  ---
+  duration_ms: 0.565159
+  type: 'test'
+  ...
+# Subtest: prévia legada continua com navegação existente e sem gestão privilegiada automática
+ok 194 - prévia legada continua com navegação existente e sem gestão privilegiada automática
+  ---
+  duration_ms: 0.423399
+  type: 'test'
+  ...
+# Subtest: falhas do diagnóstico não expõem credenciais e impedem inicialização
+ok 195 - falhas do diagnóstico não expõem credenciais e impedem inicialização
+  ---
+  duration_ms: 3.950291
+  type: 'test'
+  ...
+# Subtest: HTTP 401 maps to AUTHENTICATION
+ok 196 - HTTP 401 maps to AUTHENTICATION
+  ---
+  duration_ms: 2.893013
+  type: 'test'
+  ...
+# Subtest: HTTP 403 maps to FORBIDDEN
+ok 197 - HTTP 403 maps to FORBIDDEN
+  ---
+  duration_ms: 0.509456
+  type: 'test'
+  ...
+# Subtest: HTTP 400 maps to INVALID_REQUEST
+ok 198 - HTTP 400 maps to INVALID_REQUEST
+  ---
+  duration_ms: 0.463471
+  type: 'test'
+  ...
+# Subtest: HTTP 422 maps to INVALID_REQUEST
+ok 199 - HTTP 422 maps to INVALID_REQUEST
+  ---
+  duration_ms: 0.343084
+  type: 'test'
+  ...
+# Subtest: HTTP 429 maps to RATE_LIMIT
+ok 200 - HTTP 429 maps to RATE_LIMIT
+  ---
+  duration_ms: 0.566426
+  type: 'test'
+  ...
+# Subtest: HTTP 503 maps to PROVIDER_UNAVAILABLE
+ok 201 - HTTP 503 maps to PROVIDER_UNAVAILABLE
+  ---
+  duration_ms: 0.272259
+  type: 'test'
+  ...
+# Subtest: HTTP 409 maps to PROVIDER_REJECTED
+ok 202 - HTTP 409 maps to PROVIDER_REJECTED
+  ---
+  duration_ms: 0.436361
+  type: 'test'
+  ...
+# Subtest: HTTP undefined maps to PROVIDER_REJECTED
+ok 203 - HTTP undefined maps to PROVIDER_REJECTED
+  ---
+  duration_ms: 0.274328
+  type: 'test'
+  ...
+# Subtest: HTTP 403 maps to PROVIDER_REJECTED
+ok 204 - HTTP 403 maps to PROVIDER_REJECTED
+  ---
+  duration_ms: 0.791529
+  type: 'test'
+  ...
+# Subtest: local recipient policy failure reports the configuration block without exposing the recipient
+ok 205 - local recipient policy failure reports the configuration block without exposing the recipient
+  ---
+  duration_ms: 1.334971
+  type: 'test'
+  ...
+# Subtest: safe diagnostics do not echo arbitrary error details
+ok 206 - safe diagnostics do not echo arbitrary error details
+  ---
+  duration_ms: 0.483604
+  type: 'test'
+  ...
+# Subtest: local decoding and settlement failures are distinct from transport
+ok 207 - local decoding and settlement failures are distinct from transport
+  ---
+  duration_ms: 0.269211
+  type: 'test'
+  ...
+# Subtest: network and malformed provider responses are distinguished
+ok 208 - network and malformed provider responses are distinguished
+  ---
+  duration_ms: 0.255807
+  type: 'test'
+  ...
+# Subtest: Resend HTTP 403 survives the real worker boundary without exposing provider content
+ok 209 - Resend HTTP 403 survives the real worker boundary without exposing provider content
+  ---
+  duration_ms: 11.766016
+  type: 'test'
+  ...
+# Subtest: Brevo HTTP 403 survives the real worker boundary without exposing provider content
+ok 210 - Brevo HTTP 403 survives the real worker boundary without exposing provider content
+  ---
+  duration_ms: 1.795636
+  type: 'test'
+  ...
+# Subtest: failed settlement never pretends the message was accepted by the database
+ok 211 - failed settlement never pretends the message was accepted by the database
+  ---
+  duration_ms: 6.10155
+  type: 'test'
+  ...
+# Subtest: persistent diagnostics distinguish HTTP categories and permanent failures
+ok 212 - persistent diagnostics distinguish HTTP categories and permanent failures
+  ---
+  duration_ms: 2.77311
+  type: 'test'
+  ...
+# Subtest: network causes are reduced to fixed DNS, TLS, connection and timeout categories
+ok 213 - network causes are reduced to fixed DNS, TLS, connection and timeout categories
+  ---
+  duration_ms: 1.34395
+  type: 'test'
+  ...
+# Subtest: Retry-After is bounded, sanitized and propagated to settlement metadata
+ok 214 - Retry-After is bounded, sanitized and propagated to settlement metadata
+  ---
+  duration_ms: 0.698373
+  type: 'test'
+  ...
+# Subtest: release receives safe metadata and release errors cannot mask delivery failure
+ok 215 - release receives safe metadata and release errors cannot mask delivery failure
+  ---
+  duration_ms: 5.214903
+  type: 'test'
+  ...
+# Subtest: production worker requires the institutional sender, without changing local test configuration
+ok 216 - production worker requires the institutional sender, without changing local test configuration
+  ---
+  duration_ms: 1.42322
+  type: 'test'
+  ...
+# Subtest: zero confirmado conta como preenchido; opcional ausente não vira zero oficial
+ok 217 - zero confirmado conta como preenchido; opcional ausente não vira zero oficial
+  ---
+  duration_ms: 5.365538
+  type: 'test'
+  ...
+# Subtest: faltas são explicáveis sem retornar textos nem inferir validação documental
+ok 218 - faltas são explicáveis sem retornar textos nem inferir validação documental
+  ---
+  duration_ms: 1.163821
+  type: 'test'
+  ...
+# Subtest: entrevista e vertical são requisitos separados de cobertura dos critérios
+ok 219 - entrevista e vertical são requisitos separados de cobertura dos critérios
+  ---
+  duration_ms: 0.883831
+  type: 'test'
+  ...
+# Subtest: snapshot inválido ou ausente não produz um indicador artificial
+ok 220 - snapshot inválido ou ausente não produz um indicador artificial
+  ---
+  duration_ms: 3.495762
+  type: 'test'
+  ...
+# Subtest: critério opcional preenchido e todos os requisitos completos
+ok 221 - critério opcional preenchido e todos os requisitos completos
+  ---
+  duration_ms: 0.619063
+  type: 'test'
+  ...
+# Subtest: um pilar sem critério utilizável impede sinalizar suficiência, mesmo sendo opcional
+ok 222 - um pilar sem critério utilizável impede sinalizar suficiência, mesmo sendo opcional
+  ---
+  duration_ms: 0.610699
+  type: 'test'
+  ...
+# Subtest: immutable context exposes revision-qualified source references without guessing legacy provenance
+ok 223 - immutable context exposes revision-qualified source references without guessing legacy provenance
+  ---
+  duration_ms: 6.72408
+  type: 'test'
+  ...
+# Subtest: analyst validation accepts zero-index child references and retains explicit decisions
+ok 224 - analyst validation accepts zero-index child references and retains explicit decisions
+  ---
+  duration_ms: 1.080799
+  type: 'test'
+  ...
+# Subtest: forged refs, unknown criteria, repeated decisions and unsupported states fail
+ok 225 - forged refs, unknown criteria, repeated decisions and unsupported states fail
+  ---
+  duration_ms: 1.495961
+  type: 'test'
+  ...
+# Subtest: confirmed attachments must have passed the recorded malware validation
+ok 226 - confirmed attachments must have passed the recorded malware validation
+  ---
+  duration_ms: 0.590995
+  type: 'test'
+  ...
+# Subtest: contested required evidence remains pending instead of becoming official zero
+ok 227 - contested required evidence remains pending instead of becoming official zero
+  ---
+  duration_ms: 6.010788
+  type: 'test'
+  ...
+# Subtest: descriptive coverage names contested evidence as a gap
+ok 228 - descriptive coverage names contested evidence as a gap
+  ---
+  duration_ms: 1.855665
+  type: 'test'
+  ...
+# Subtest: restricted evaluator cannot receive frozen original capture answers
+ok 229 - restricted evaluator cannot receive frozen original capture answers
+  ---
+  duration_ms: 0.692107
+  type: 'test'
+  ...
+# Subtest: pending completion message names exact criterion fields and context
+ok 230 - pending completion message names exact criterion fields and context
+  ---
+  duration_ms: 0.918675
+  type: 'test'
+  ...
+# Subtest: cinco exemplos, cortes completos e prontidão independente da trilha
+ok 231 - cinco exemplos, cortes completos e prontidão independente da trilha
+  ---
+  duration_ms: 33.802009
+  type: 'test'
+  ...
+# Subtest: pendência não vira zero; zero confirmado e mudanças da escala respeitam evidências
+ok 232 - pendência não vira zero; zero confirmado e mudanças da escala respeitam evidências
+  ---
+  duration_ms: 15.645181
+  type: 'test'
+  ...
+# Subtest: admin regula pesos e médias; versões e entradas não são mutadas
+ok 233 - admin regula pesos e médias; versões e entradas não são mutadas
+  ---
+  duration_ms: 2.702356
+  type: 'test'
+  ...
+# Subtest: opcional ausente é excluído explicitamente e entrevista e verticais são exigidas
+ok 234 - opcional ausente é excluído explicitamente e entrevista e verticais são exigidas
+  ---
+  duration_ms: 3.467732
+  type: 'test'
+  ...
+# Subtest: abordagem aplica três desempates dentro da trilha e aceita nova configuração
+ok 235 - abordagem aplica três desempates dentro da trilha e aceita nova configuração
+  ---
+  duration_ms: 1.874022
+  type: 'test'
+  ...
+# Subtest: exibição elimina ruído binário sem arredondar notas reais abaixo do corte
+ok 236 - exibição elimina ruído binário sem arredondar notas reais abaixo do corte
+  ---
+  duration_ms: 0.848477
+  type: 'test'
+  ...
+# Subtest: imagem operacional instala o Python antes de executar como usuário sem privilégios
+ok 237 - imagem operacional instala o Python antes de executar como usuário sem privilégios
+  ---
+  duration_ms: 1.995014
+  type: 'test'
+  ...
+# Subtest: build testa o executor real DISEC como usuário node e sem rede
+ok 238 - build testa o executor real DISEC como usuário node e sem rede
+  ---
+  duration_ms: 8.646306
+  type: 'test'
+  ...
+# Subtest: DomainRealtimeStream: mapeia domínios, deduplica eventId e não envia dados empresariais
+ok 239 - DomainRealtimeStream: mapeia domínios, deduplica eventId e não envia dados empresariais
+  ---
+  duration_ms: 10.61263
+  type: 'test'
+  ...
+# Subtest: Shell (sincronizar-paineis.js) conecta em /api/events/stream para domain_invalidation
+ok 240 - Shell (sincronizar-paineis.js) conecta em /api/events/stream para domain_invalidation
+  ---
+  duration_ms: 10.089698
+  type: 'test'
+  ...
+# Subtest: Alteração confirmada de entrevista invalida os painéis da jornada
+ok 241 - Alteração confirmada de entrevista invalida os painéis da jornada
+  ---
+  duration_ms: 2.121069
+  type: 'test'
+  ...
+# Subtest: PostgreSQL: evento da jornada em instância B entrega domain_invalidation via NOTIFY à instância A
+ok 242 - PostgreSQL: evento da jornada em instância B entrega domain_invalidation via NOTIFY à instância A # SKIP Requer --domain-realtime-only no runner isolado ou ANALYTICS_LIVE_PG=1 com PostgreSQL migrado.
+  ---
+  duration_ms: 0.614718
+  type: 'test'
+  ...
+# Subtest: Contratos de autorização cobrem Minha Conta (self) e Central de E-mail (superadmin.manage)
+ok 243 - Contratos de autorização cobrem Minha Conta (self) e Central de E-mail (superadmin.manage)
+  ---
+  duration_ms: 7.475494
+  type: 'test'
+  ...
+# Subtest: Central de E-mail lista 7 templates padrão, atualiza configurações/templates e escapa HTML anti-XSS
+ok 244 - Central de E-mail lista 7 templates padrão, atualiza configurações/templates e escapa HTML anti-XSS
+  ---
+  duration_ms: 24.524301
+  type: 'test'
+  ...
+# Subtest: Autoatendimento de conta lista sessões, revoga outras e valida troca de senha forte
+ok 245 - Autoatendimento de conta lista sessões, revoga outras e valida troca de senha forte
+  ---
+  duration_ms: 455.914488
+  type: 'test'
+  ...
+# Subtest: Live PostgreSQL 16: analytics.email_* persiste com RLS, bloqueia DELETE e executa adtis.auth_own_sessions
+ok 246 - Live PostgreSQL 16: analytics.email_* persiste com RLS, bloqueia DELETE e executa adtis.auth_own_sessions # SKIP
+  ---
+  duration_ms: 0.450154
+  type: 'test'
+  ...
+# Subtest: explicit local delivery mode allows registration recipients while hosted mode still rejects localhost
+ok 247 - explicit local delivery mode allows registration recipients while hosted mode still rejects localhost
+  ---
+  duration_ms: 6.820583
+  type: 'test'
+  ...
+# Subtest: hosted delivery refuses loopback and non-institutional origins
+ok 248 - hosted delivery refuses loopback and non-institutional origins
+  ---
+  duration_ms: 1.11656
+  type: 'test'
+  ...
+# Subtest: failed administrative security logs cannot regenerate access messages
+ok 249 - failed administrative security logs cannot regenerate access messages
+  ---
+  duration_ms: 1.939843
+  type: 'test'
+  ...
+# Subtest: provider rejection cannot be reported as accepted by administrative retry
+ok 250 - provider rejection cannot be reported as accepted by administrative retry
+  ---
+  duration_ms: 0.62304
+  type: 'test'
+  ...
+# Subtest: administrative test rendering never contains a valid-looking security code
+ok 251 - administrative test rendering never contains a valid-looking security code
+  ---
+  duration_ms: 1.46957
+  type: 'test'
+  ...
+# Subtest: P0 Identidade e Domínio: marca oficial ADTIS e domínio adtis.app.br em produção
+ok 252 - P0 Identidade e Domínio: marca oficial ADTIS e domínio adtis.app.br em produção
+  ---
+  duration_ms: 13.844623
+  type: 'test'
+  ...
+# Subtest: P0 Origem HTTP não-local rejeitada e scripts operacionais de worker/reload configurados
+ok 253 - P0 Origem HTTP não-local rejeitada e scripts operacionais de worker/reload configurados
+  ---
+  duration_ms: 2.539874
+  type: 'test'
+  ...
+# Subtest: P0 Template Resend configurável e fallback controlado para HTML institucional ADTIS
+ok 254 - P0 Template Resend configurável e fallback controlado para HTML institucional ADTIS
+  ---
+  duration_ms: 6.083007
+  type: 'test'
+  ...
+# Subtest: P0 Categorização exata de falhas Resend: 400, 401, 403, 422, 429, 500, Timeout, TLS, DNS e PG indisponível
+ok 255 - P0 Categorização exata de falhas Resend: 400, 401, 403, 422, 429, 500, Timeout, TLS, DNS e PG indisponível
+  ---
+  duration_ms: 2.330953
+  type: 'test'
+  ...
+# Subtest: P0 Worker preserva código/dedupe em retentativa, respeita lease e registra aceite incerto sem duplicar
+ok 256 - P0 Worker preserva código/dedupe em retentativa, respeita lease e registra aceite incerto sem duplicar
+  ---
+  duration_ms: 15.757584
+  type: 'test'
+  ...
+# Subtest: P0 Webhooks Resend: aceita tags em array e objeto, todos os 7 eventos e rejeita assinatura/duplicidade inválida
+ok 257 - P0 Webhooks Resend: aceita tags em array e objeto, todos os 7 eventos e rejeita assinatura/duplicidade inválida
+  ---
+  duration_ms: 5.893258
+  type: 'test'
+  ...
+# Subtest: P0 Fluxos transacionais (Cadastro, Reenvio OTP, Admin, Analista, Empresa, Recuperação) e EmailCenterService honesto
+ok 258 - P0 Fluxos transacionais (Cadastro, Reenvio OTP, Admin, Analista, Empresa, Recuperação) e EmailCenterService honesto
+  ---
+  duration_ms: 8.949626
+  type: 'test'
+  ...
+# Subtest: HTTP diagnostic returns sanitised settings without requiring worker secrets
+ok 259 - HTTP diagnostic returns sanitised settings without requiring worker secrets
+  ---
+  duration_ms: 6.143762
+  type: 'test'
+  ...
+# Subtest: a separately configured HTTP webhook is detected even with implicit SMTP
+ok 260 - a separately configured HTTP webhook is detected even with implicit SMTP
+  ---
+  duration_ms: 3.786755
+  type: 'test'
+  ...
+# Subtest: panel uses diagnostic states and limits field names to superadmin
+ok 261 - panel uses diagnostic states and limits field names to superadmin
+  ---
+  duration_ms: 1.747788
+  type: 'test'
+  ...
+# Subtest: missing diagnostic is compatible with older API deployments
+ok 262 - missing diagnostic is compatible with older API deployments
+  ---
+  duration_ms: 2.121326
+  type: 'test'
+  ...
+# Subtest: local origin requires authorized recipients before reporting email configured
+ok 263 - local origin requires authorized recipients before reporting email configured
+  ---
+  duration_ms: 10.109112
+  type: 'test'
+  ...
+# Subtest: absence is distinct from incomplete and invalid configuration
+ok 264 - absence is distinct from incomplete and invalid configuration
+  ---
+  duration_ms: 1.25806
+  type: 'test'
+  ...
+# Subtest: explicit local delivery mode does not require a recipient allowlist
+ok 265 - explicit local delivery mode does not require a recipient allowlist
+  ---
+  duration_ms: 0.590493
+  type: 'test'
+  ...
+# Subtest: valid syntax does not imply connectivity or delivery
+ok 266 - valid syntax does not imply connectivity or delivery
+  ---
+  duration_ms: 0.472164
+  type: 'test'
+  ...
+# Subtest: no environment values, including invalid provider names, are exposed
+ok 267 - no environment values, including invalid provider names, are exposed
+  ---
+  duration_ms: 1.416733
+  type: 'test'
+  ...
+# Subtest: reports specific invalid fields and separates missing worker settings
+ok 268 - reports specific invalid fields and separates missing worker settings
+  ---
+  duration_ms: 2.053627
+  type: 'test'
+  ...
+# Subtest: supports Brevo, SMTP with STARTTLS and existing implicit Resend selection
+ok 269 - supports Brevo, SMTP with STARTTLS and existing implicit Resend selection
+  ---
+  duration_ms: 1.659377
+  type: 'test'
+  ...
+# Subtest: webhook configuration is separate and validates the signing secret format
+ok 270 - webhook configuration is separate and validates the signing secret format
+  ---
+  duration_ms: 0.72796
+  type: 'test'
+  ...
+# Subtest: database probe checks contracts without claiming or settling mail
+ok 271 - database probe checks contracts without claiming or settling mail
+  ---
+  duration_ms: 1.882158
+  type: 'test'
+  ...
+# Subtest: recusa conteúdo sem certificado, sem revelar o valor
+ok 272 - recusa conteúdo sem certificado, sem revelar o valor
+  ---
+  duration_ms: 8.976861
+  type: 'test'
+  ...
+# Subtest: recusa bundle com certificado posterior malformado ou incompleto
+ok 273 - recusa bundle com certificado posterior malformado ou incompleto
+  ---
+  duration_ms: 1.38416
+  type: 'test'
+  ...
+# Subtest: aceita bundle de certificados e quebras escapadas sem afirmar conexão TLS
+ok 274 - aceita bundle de certificados e quebras escapadas sem afirmar conexão TLS
+  ---
+  duration_ms: 14.899431
+  type: 'test'
+  ...
+# Subtest: inspeciona caminho explícito e CA local implícita, respeitando precedência
+ok 275 - inspeciona caminho explícito e CA local implícita, respeitando precedência
+  ---
+  duration_ms: 2.351103
+  type: 'test'
+  ...
+# Subtest: valida certificado SMTP apenas quando transporte selecionado é SMTP
+ok 276 - valida certificado SMTP apenas quando transporte selecionado é SMTP
+  ---
+  duration_ms: 0.732035
+  type: 'test'
+  ...
+# Subtest: Contratos de autorização cobrem SLA, busca global, importação em lote e instituição pública
+ok 277 - Contratos de autorização cobrem SLA, busca global, importação em lote e instituição pública
+  ---
+  duration_ms: 7.052296
+  type: 'test'
+  ...
+# Subtest: Versionamento e condicionais no CRUD de perguntas do Sistema Filho
+ok 278 - Versionamento e condicionais no CRUD de perguntas do Sistema Filho
+  ---
+  duration_ms: 22.122618
+  type: 'test'
+  ...
+# Subtest: Maker-Checker impede auto-aprovação (403) e permite aprovação por segundo administrador
+ok 279 - Maker-Checker impede auto-aprovação (403) e permite aprovação por segundo administrador
+  ---
+  duration_ms: 10.103142
+  type: 'test'
+  ...
+# Subtest: Webhooks HMAC: cria, altera status e valida URLs
+ok 280 - Webhooks HMAC: cria, altera status e valida URLs
+  ---
+  duration_ms: 10.249442
+  type: 'test'
+  ...
+# Subtest: Live PostgreSQL 16: rate limit distribuído, versionamento e Maker-Checker com bloqueio de DELETE
+ok 281 - Live PostgreSQL 16: rate limit distribuído, versionamento e Maker-Checker com bloqueio de DELETE # SKIP
+  ---
+  duration_ms: 0.284463
+  type: 'test'
+  ...
+# Subtest: Contratos de autorização cobrem workbench DISEC, simulador e conversão 1-clique
+ok 282 - Contratos de autorização cobrem workbench DISEC, simulador e conversão 1-clique
+  ---
+  duration_ms: 6.767314
+  type: 'test'
+  ...
+# Subtest: scoreChildLead pontua leads, infere vertical DISEC V1..V6 e projeta trilha
+ok 283 - scoreChildLead pontua leads, infere vertical DISEC V1..V6 e projeta trilha
+  ---
+  duration_ms: 1.889509
+  type: 'test'
+  ...
+# Subtest: Simulador DISEC calcula pesos 40/40/20, gap para próxima trilha, parecer técnico e plano 30/60/90
+ok 284 - Simulador DISEC calcula pesos 40/40/20, gap para próxima trilha, parecer técnico e plano 30/60/90
+  ---
+  duration_ms: 11.38064
+  type: 'test'
+  ...
+# OK · gráficos derivados das avaliações: vazios, zero, notas, dimensões e critérios completos
+# Subtest: tests/evaluation-metrics.test.mjs
+ok 42 - tests/evaluation-metrics.test.mjs
+  ---
+  duration_ms: 146.20744
+  type: 'test'
+  ...
+# Subtest: ClientPortalService protege modo PIN sem vazar hash e valida via verifyPin
+ok 286 - ClientPortalService protege modo PIN sem vazar hash e valida via verifyPin
+  ---
+  duration_ms: 6.407589
+  type: 'test'
+  ...
+# Subtest: ClientPortalService.fetchLiveStartupSnapshot consulta analytics.public_client_portal_snapshot
+ok 287 - ClientPortalService.fetchLiveStartupSnapshot consulta analytics.public_client_portal_snapshot
+  ---
+  duration_ms: 1.909717
+  type: 'test'
+  ...
+# Subtest: HourlySchedulerService executa jobs IDLE no bootstrap e suporta runAllEnabled
+ok 288 - HourlySchedulerService executa jobs IDLE no bootstrap e suporta runAllEnabled
+  ---
+  duration_ms: 4.03228
+  type: 'test'
+  ...
+# Subtest: EmailCenterService registra eventos automaticos e reprocessa logs FAILED
+ok 289 - EmailCenterService registra eventos automaticos e reprocessa logs FAILED
+  ---
+  duration_ms: 2.299675
+  type: 'test'
+  ...
+# Subtest: goEngineClient assina v2 com query normalizada, body digest e rejeita segredo fraco/default
+ok 290 - goEngineClient assina v2 com query normalizada, body digest e rejeita segredo fraco/default
+  ---
+  duration_ms: 72.406704
+  type: 'test'
+  ...
+# Subtest: hospedagem: interface, navegação, arquivos e API compartilham um servidor
+ok 291 - hospedagem: interface, navegação, arquivos e API compartilham um servidor
+  ---
+  duration_ms: 180.011878
+  type: 'test'
+  ...
+# Subtest: inicialização integrada identifica o catálogo de agendamento ausente
+ok 292 - inicialização integrada identifica o catálogo de agendamento ausente
+  ---
+  duration_ms: 167.782604
+  type: 'test'
+  ...
+# Subtest: Contratos de autorização cobrem rotinas agendadas sob superadmin.manage
+ok 293 - Contratos de autorização cobrem rotinas agendadas sob superadmin.manage
+  ---
+  duration_ms: 5.247688
+  type: 'test'
+  ...
+# Subtest: HourlySchedulerService lista 5 rotinas, altera frequência, executa manualmente e grava runs
+ok 294 - HourlySchedulerService lista 5 rotinas, altera frequência, executa manualmente e grava runs
+  ---
+  duration_ms: 15.094707
+  type: 'test'
+  ...
+# Subtest: Shell navegacao.js preserva 8 módulos e expõe Super Paleta Cmd+K e atalhos g+1..8 / ?
+ok 295 - Shell navegacao.js preserva 8 módulos e expõe Super Paleta Cmd+K e atalhos g+1..8 / ?
+  ---
+  duration_ms: 1.455817
+  type: 'test'
+  ...
+# Subtest: Live PostgreSQL 16: analytics.scheduled_jobs executa hourly_rollup_refresh e bloqueia DELETE em analytics.job_runs
+ok 296 - Live PostgreSQL 16: analytics.scheduled_jobs executa hourly_rollup_refresh e bloqueia DELETE em analytics.job_runs # SKIP
+  ---
+  duration_ms: 0.297049
+  type: 'test'
+  ...
+# Subtest: continuity OTP cannot be reused for another purpose, challenge, recipient or protocol
+ok 297 - continuity OTP cannot be reused for another purpose, challenge, recipient or protocol
+  ---
+  duration_ms: 7.58479
+  type: 'test'
+  ...
+# Subtest: continuity domain validation rejects local-only addresses and suffix or Unicode aliases
+ok 298 - continuity domain validation rejects local-only addresses and suffix or Unicode aliases
+  ---
+  duration_ms: 0.982311
+  type: 'test'
+  ...
+# Subtest: subject throttle keys preserve purpose and protocol separation without storing raw identity
+ok 299 - subject throttle keys preserve purpose and protocol separation without storing raw identity
+  ---
+  duration_ms: 1.481289
+  type: 'test'
+  ...
+# Subtest: tokens use SHA256 and invalid tokens never become database authority
+ok 300 - tokens use SHA256 and invalid tokens never become database authority
+  ---
+  duration_ms: 1.266518
+  type: 'test'
+  ...
+# Subtest: liga lacuna e versão do DISEC a uma atividade interna que exige evidência
+ok 301 - liga lacuna e versão do DISEC a uma atividade interna que exige evidência
+  ---
+  duration_ms: 4.08649
+  type: 'test'
+  ...
+# Subtest: rejeita vínculo incompleto, data impossível e descrição maior que o contrato
+ok 302 - rejeita vínculo incompleto, data impossível e descrição maior que o contrato
+  ---
+  duration_ms: 2.731217
+  type: 'test'
+  ...
+# Subtest: preserva zero e distingue medição ausente de inválida
+ok 303 - preserva zero e distingue medição ausente de inválida
+  ---
+  duration_ms: 2.360666
+  type: 'test'
+  ...
+# Subtest: sugere definir ou executar sem tratar ausência de resultado como falha
+ok 304 - sugere definir ou executar sem tratar ausência de resultado como falha
+  ---
+  duration_ms: 0.767755
+  type: 'test'
+  ...
+# Subtest: exige referência e checklist completo das três etapas antes de decidir
+ok 305 - exige referência e checklist completo das três etapas antes de decidir
+  ---
+  duration_ms: 0.75432
+  type: 'test'
+  ...
+# Subtest: compara os dois sentidos e aceita igualdade com a meta
+ok 306 - compara os dois sentidos e aceita igualdade com a meta
+  ---
+  duration_ms: 0.43234
+  type: 'test'
+  ...
+# Subtest: exporta a medição, o procedimento e a situação da evidência
+ok 307 - exporta a medição, o procedimento e a situação da evidência
+  ---
+  duration_ms: 4.917179
+  type: 'test'
+  ...
+# Subtest: máscaras formatam CPF, CNPJ, CNAE e telefone sem mudar o valor canônico
+ok 308 - máscaras formatam CPF, CNPJ, CNAE e telefone sem mudar o valor canônico
+  ---
+  duration_ms: 7.209746
+  type: 'test'
+  ...
+# Subtest: CPF/CNPJ inválidos interrompem a operação antes de consultar qualquer serviço
+ok 309 - CPF/CNPJ inválidos interrompem a operação antes de consultar qualquer serviço
+  ---
+  duration_ms: 1.783332
+  type: 'test'
+  ...
+# Subtest: arquivo tem assinatura conferida e SHA-256 calculado; conteúdo não é enviado
+ok 310 - arquivo tem assinatura conferida e SHA-256 calculado; conteúdo não é enviado
+  ---
+  duration_ms: 12.547171
+  type: 'test'
+  ...
+# Subtest: normalizes ASCII institutional identities and local names
+ok 311 - normalizes ASCII institutional identities and local names
+  ---
+  duration_ms: 2.226176
+  type: 'test'
+  ...
+# Subtest: rejects other domains, suffix tricks, Unicode, whitespace and invalid local parts
+ok 312 - rejects other domains, suffix tricks, Unicode, whitespace and invalid local parts
+  ---
+  duration_ms: 0.788989
+  type: 'test'
+  ...
+# Subtest: protects service identities and first segments independently from case
+ok 313 - protects service identities and first segments independently from case
+  ---
+  duration_ms: 0.481991
+  type: 'test'
+  ...
+# Subtest: login expands institutional local names while retaining explicit legacy identities
+ok 314 - login expands institutional local names while retaining explicit legacy identities
+  ---
+  duration_ms: 0.384289
+  type: 'test'
+  ...
+# Subtest: public registration accepts complete external email without relaxing institutional aliases
+ok 315 - public registration accepts complete external email without relaxing institutional aliases
+  ---
+  duration_ms: 2.745067
+  type: 'test'
+  ...
+# Subtest: valida e normaliza CPF, CNPJ numérico e CNPJ alfanumérico
+ok 316 - valida e normaliza CPF, CNPJ numérico e CNPJ alfanumérico
+  ---
+  duration_ms: 2.410077
+  type: 'test'
+  ...
+# Subtest: rejeita repetidos, dígitos incorretos, formatos misturados e entrada maliciosa
+ok 317 - rejeita repetidos, dígitos incorretos, formatos misturados e entrada maliciosa
+  ---
+  duration_ms: 3.725306
+  type: 'test'
+  ...
+# Subtest: resumo nunca devolve o CPF completo nem considera situação cadastral verificada
+ok 318 - resumo nunca devolve o CPF completo nem considera situação cadastral verificada
+  ---
+  duration_ms: 0.666394
+  type: 'test'
+  ...
+# Subtest: local provisioning refuses container from another checkout before writing credentials
+ok 319 - local provisioning refuses container from another checkout before writing credentials
+  ---
+  duration_ms: 245.860394
+  type: 'test'
+  ...
+# Subtest: local provisioning refuses an existing container with missing credentials
+ok 320 - local provisioning refuses an existing container with missing credentials
+  ---
+  duration_ms: 271.288737
+  type: 'test'
+  ...
+# Subtest: local provisioning refuses an orphaned data volume before writing credentials
+ok 321 - local provisioning refuses an orphaned data volume before writing credentials
+  ---
+  duration_ms: 190.295075
+  type: 'test'
+  ...
+# Subtest: explicit email profile has independent database, volume, container, port and CA path
+ok 322 - explicit email profile has independent database, volume, container, port and CA path
+  ---
+  duration_ms: 3.456296
+  type: 'test'
+  ...
+# Subtest: default target remains unchanged and unknown arguments are rejected
+ok 323 - default target remains unchanged and unknown arguments are rejected
+  ---
+  duration_ms: 0.970811
+  type: 'test'
+  ...
+# Subtest: new profile never accepts a legacy env file or allows default use of email configuration
+ok 324 - new profile never accepts a legacy env file or allows default use of email configuration
+  ---
+  duration_ms: 0.878816
+  type: 'test'
+  ...
+# Subtest: new profile refuses inherited connection overrides, missing secrets and CA overrides
+ok 325 - new profile refuses inherited connection overrides, missing secrets and CA overrides
+  ---
+  duration_ms: 3.98969
+  type: 'test'
+  ...
+# Subtest: refuses the previous conflicting port even with otherwise valid credentials
+ok 326 - refuses the previous conflicting port even with otherwise valid credentials
+  ---
+  duration_ms: 0.570159
+  type: 'test'
+  ...
+# Subtest: institutional login accepts local and complete pasted addresses
+ok 327 - institutional login accepts local and complete pasted addresses
+  ---
+  duration_ms: 2.240438
+  type: 'test'
+  ...
+# Subtest: protected original and explicit legacy identities retain their credential names
+ok 328 - protected original and explicit legacy identities retain their credential names
+  ---
+  duration_ms: 0.394624
+  type: 'test'
+  ...
+# Subtest: mailbox links accept only the private capability and the exact local page
+ok 329 - mailbox links accept only the private capability and the exact local page
+  ---
+  duration_ms: 3.316504
+  type: 'test'
+  ...
+# Subtest: external contact requires separate consent and remains outside institutional identity
+ok 330 - external contact requires separate consent and remains outside institutional identity
+  ---
+  duration_ms: 2.348637
+  type: 'test'
+  ...
+# Subtest: operational completion never represents verified mailbox provisioning
+ok 331 - operational completion never represents verified mailbox provisioning
+  ---
+  duration_ms: 0.533518
+  type: 'test'
+  ...
+# Subtest: manual proposal validates against the official model without mutating the reference
+ok 332 - manual proposal validates against the official model without mutating the reference
+  ---
+  duration_ms: 9.434431
+  type: 'test'
+  ...
+# Subtest: changing the cutoff affects the route while preserving the weighted score for the same pillars
+ok 333 - changing the cutoff affects the route while preserving the weighted score for the same pillars
+  ---
+  duration_ms: 1.447708
+  type: 'test'
+  ...
+# Subtest: cutoff boundaries and institutional weighting are enforced on edit
+ok 334 - cutoff boundaries and institutional weighting are enforced on edit
+  ---
+  duration_ms: 1.948535
+  type: 'test'
+  ...
+# Subtest: the diff tracks additions and removals even when the criterion weight is unchanged
+ok 335 - the diff tracks additions and removals even when the criterion weight is unchanged
+  ---
+  duration_ms: 1.36003
+  type: 'test'
+  ...
+# Subtest: versioned manual questions are validated and changes are reviewed
+ok 336 - versioned manual questions are validated and changes are reviewed
+  ---
+  duration_ms: 3.080856
+  type: 'test'
+  ...
+# Subtest: cutoff-only changes allow comparison using consolidated pillar scores
+ok 337 - cutoff-only changes allow comparison using consolidated pillar scores
+  ---
+  duration_ms: 3.770557
+  type: 'test'
+  ...
+# Subtest: criterion changes require recalculation or semantic review rather than false equivalence
+ok 338 - criterion changes require recalculation or semantic review rather than false equivalence
+  ---
+  duration_ms: 0.550907
+  type: 'test'
+  ...
+# Subtest: semantic edits without arithmetic changes do not imply historical evidence is still equivalent
+ok 339 - semantic edits without arithmetic changes do not imply historical evidence is still equivalent
+  ---
+  duration_ms: 3.814403
+  type: 'test'
+  ...
+# Subtest: order, rounding, and routing changes are explicitly differentiated
+ok 340 - order, rounding, and routing changes are explicitly differentiated
+  ---
+  duration_ms: 0.993603
+  type: 'test'
+  ...
+# Subtest: criterion addition, removal, moving and reordering are visible
+ok 341 - criterion addition, removal, moving and reordering are visible
+  ---
+  duration_ms: 1.207725
+  type: 'test'
+  ...
+# Subtest: does not mutate methods or classify unchanged and naming-only proposals as recalculation
+ok 342 - does not mutate methods or classify unchanged and naming-only proposals as recalculation
+  ---
+  duration_ms: 0.719444
+  type: 'test'
+  ...
+# Subtest: o painel React preserva estrutura e controles do HTML de referência
+ok 343 - o painel React preserva estrutura e controles do HTML de referência
+  ---
+  duration_ms: 111.268242
+  type: 'test'
+  ...
+# Subtest: a publicação preserva histórico e arquivamento, e mantém o cálculo compatível
+ok 344 - a publicação preserva histórico e arquivamento, e mantém o cálculo compatível
+  ---
+  duration_ms: 19.253818
+  type: 'test'
+  ...
+# Subtest: RFC6238 SHA1 vectors use a 64-bit moving counter beyond 2038
+ok 345 - RFC6238 SHA1 vectors use a 64-bit moving counter beyond 2038
+  ---
+  duration_ms: 3.636427
+  type: 'test'
+  ...
+# Subtest: TOTP verification tolerates one time step and forbids counter replay
+ok 346 - TOTP verification tolerates one time step and forbids counter replay
+  ---
+  duration_ms: 2.406927
+  type: 'test'
+  ...
+# Subtest: MFA encryption binds the secret to its identity and uses a separate key
+ok 347 - MFA encryption binds the secret to its identity and uses a separate key
+  ---
+  duration_ms: 3.268247
+  type: 'test'
+  ...
+# Subtest: recovery codes have independent high entropy verifiers bound to identity
+ok 348 - recovery codes have independent high entropy verifiers bound to identity
+  ---
+  duration_ms: 2.003599
+  type: 'test'
+  ...
+# Subtest: aggregates latency, status and active accounts within a bounded process window
+ok 349 - aggregates latency, status and active accounts within a bounded process window
+  ---
+  duration_ms: 6.552031
+  type: 'test'
+  ...
+# Subtest: a Visão Geral React é montada no shell e carregada pelo bundle gerado
+ok 350 - a Visão Geral React é montada no shell e carregada pelo bundle gerado
+  ---
+  duration_ms: 5.225851
+  type: 'test'
+  ...
+# Subtest: os KPIs preservam a altura da demonstração sem simular métricas na sessão real
+ok 351 - os KPIs preservam a altura da demonstração sem simular métricas na sessão real
+  ---
+  duration_ms: 0.868752
+  type: 'test'
+  ...
+# Subtest: a sessão real mantém o espaço gráfico e mostra um estado neutro
+ok 352 - a sessão real mantém o espaço gráfico e mostra um estado neutro
+  ---
+  duration_ms: 0.340561
+  type: 'test'
+  ...
+# Subtest: visão geral usa dados reais e não inventa médias ou histórico
+ok 353 - visão geral usa dados reais e não inventa médias ou histórico
+  ---
+  duration_ms: 4.117464
+  type: 'test'
+  ...
+# Subtest: prioridades derivam de contagens, não de nomes fictícios
+ok 354 - prioridades derivam de contagens, não de nomes fictícios
+  ---
+  duration_ms: 0.693542
+  type: 'test'
+  ...
+# Subtest: distribuição usa exclusivamente trilhas explicitamente fornecidas
+ok 355 - distribuição usa exclusivamente trilhas explicitamente fornecidas
+  ---
+  duration_ms: 0.883093
+  type: 'test'
+  ...
+# Subtest: gestão de pessoas distingue solicitações, contas ativadas e convites
+ok 356 - gestão de pessoas distingue solicitações, contas ativadas e convites
+  ---
+  duration_ms: 3.169176
+  type: 'test'
+  ...
+# Subtest: convite expirado não conta como aguardando aceitação
+ok 357 - convite expirado não conta como aguardando aceitação
+  ---
+  duration_ms: 0.397572
+  type: 'test'
+  ...
+# Subtest: integrated start selects real v2 even with stale local demo configuration
+ok 358 - integrated start selects real v2 even with stale local demo configuration
+  ---
+  duration_ms: 2.930939
+  type: 'test'
+  ...
+# Subtest: official rank excludes drafts and approved but unpublished results, retaining legitimate zero
+ok 359 - official rank excludes drafts and approved but unpublished results, retaining legitimate zero
+  ---
+  duration_ms: 3.15373
+  type: 'test'
+  ...
+# Subtest: latest publication wins across versions, with ranks scoped by methodology
+ok 360 - latest publication wins across versions, with ranks scoped by methodology
+  ---
+  duration_ms: 17.56097
+  type: 'test'
+  ...
+# Subtest: publication ties are deterministic, independent of input order
+ok 361 - publication ties are deterministic, independent of input order
+  ---
+  duration_ms: 1.21052
+  type: 'test'
+  ...
+# Subtest: ranking compares consecutive publications only within the current methodology
+ok 362 - ranking compares consecutive publications only within the current methodology
+  ---
+  duration_ms: 0.647201
+  type: 'test'
+  ...
+# Subtest: position history uses the latest release of each visible company at each publication date
+ok 363 - position history uses the latest release of each visible company at each publication date
+  ---
+  duration_ms: 5.743547
+  type: 'test'
+  ...
+# Subtest: publication positions preserve PostgreSQL timestamps within a millisecond
+ok 364 - publication positions preserve PostgreSQL timestamps within a millisecond
+  ---
+  duration_ms: 3.123965
+  type: 'test'
+  ...
+# Subtest: current evaluation retains PostgreSQL microsecond creation order
+ok 365 - current evaluation retains PostgreSQL microsecond creation order
+  ---
+  duration_ms: 0.54182
+  type: 'test'
+  ...
+# Subtest: overview live approval sends to the real analysis panel instead of simulating success
+ok 366 - overview live approval sends to the real analysis panel instead of simulating success
+  ---
+  duration_ms: 168.451248
+  type: 'test'
+  ...
+# Subtest: overview does not invent missing notes, time variation or graph lines
+ok 367 - overview does not invent missing notes, time variation or graph lines
+  ---
+  duration_ms: 31.573232
+  type: 'test'
+  ...
+# Subtest: real funnel shows counts and keeps unknown stage time unavailable
+ok 368 - real funnel shows counts and keeps unknown stage time unavailable
+  ---
+  duration_ms: 2.104201
+  type: 'test'
+  ...
+# Subtest: comparison uses the same calendar month in the preceding window
+ok 369 - comparison uses the same calendar month in the preceding window
+  ---
+  duration_ms: 1.359226
+  type: 'test'
+  ...
+# Subtest: empty ranking shows zero real companies and finite percentages
+ok 370 - empty ranking shows zero real companies and finite percentages
+  ---
+  duration_ms: 2.270148
+  type: 'test'
+  ...
+# Subtest: movimentação dos últimos seis meses distingue anos e inclui janeiro
+ok 371 - movimentação dos últimos seis meses distingue anos e inclui janeiro
+  ---
+  duration_ms: 36.154091
+  type: 'test'
+  ...
+# Subtest: última publicação preserva ordem intradiária e classificação oficial
+ok 372 - última publicação preserva ordem intradiária e classificação oficial
+  ---
+  duration_ms: 3.033287
+  type: 'test'
+  ...
+# Subtest: analistas do acompanhamento vêm da carteira real, não do protótipo
+ok 373 - analistas do acompanhamento vêm da carteira real, não do protótipo
+  ---
+  duration_ms: 1.096037
+  type: 'test'
+  ...
+# Subtest: diagnóstico publicado usa a classificação e justificativa do snapshot
+ok 374 - diagnóstico publicado usa a classificação e justificativa do snapshot
+  ---
+  duration_ms: 1.170105
+  type: 'test'
+  ...
+# Subtest: evolução por critério compara apenas publicações da mesma versão e preserva nota zero
+ok 375 - evolução por critério compara apenas publicações da mesma versão e preserva nota zero
+  ---
+  duration_ms: 1.544625
+  type: 'test'
+  ...
+# Subtest: enterprise permissions are scoped to active company
+ok 376 - enterprise permissions are scoped to active company
+  ---
+  duration_ms: 2.690565
+  type: 'test'
+  ...
+# Subtest: profile sends only changed readable writable catalog fields
+ok 377 - profile sends only changed readable writable catalog fields
+  ---
+  duration_ms: 1.774332
+  type: 'test'
+  ...
+# Subtest: company notification projection excludes other-company items
+ok 378 - company notification projection excludes other-company items
+  ---
+  duration_ms: 0.699074
+  type: 'test'
+  ...
+# Subtest: frontend profile catalog stays synchronized with backend validation
+ok 379 - frontend profile catalog stays synchronized with backend validation
+  ---
+  duration_ms: 0.69222
+  type: 'test'
+  ...
+# Subtest: document submission requires uploaded evidence and supports correction
+ok 380 - document submission requires uploaded evidence and supports correction
+  ---
+  duration_ms: 0.66587
+  type: 'test'
+  ...
+# Subtest: assigned task actions follow evidence and plan state
+ok 381 - assigned task actions follow evidence and plan state
+  ---
+  duration_ms: 0.489124
+  type: 'test'
+  ...
+# Subtest: profile field delegation cannot expand manager permissions or expiration
+ok 382 - profile field delegation cannot expand manager permissions or expiration
+  ---
+  duration_ms: 2.047088
+  type: 'test'
+  ...
+# Subtest: message refresh serializes reads, pauses hidden tabs and stops on authorization loss or navigation
+ok 383 - message refresh serializes reads, pauses hidden tabs and stops on authorization loss or navigation
+  ---
+  duration_ms: 5.472944
+  type: 'test'
+  ...
+# Subtest: mensagem não confirmada reutiliza chave até mudança de texto ou confirmação
+ok 384 - mensagem não confirmada reutiliza chave até mudança de texto ou confirmação
+  ---
+  duration_ms: 1.046908
+  type: 'test'
+  ...
+# Subtest: portal notification destinations are authorized for the selected company and downloads carry its selected account
+ok 385 - portal notification destinations are authorized for the selected company and downloads carry its selected account
+  ---
+  duration_ms: 2.001414
+  type: 'test'
+  ...
+# Subtest: portal overview uses only current authorized published classification and actionable records
+ok 386 - portal overview uses only current authorized published classification and actionable records
+  ---
+  duration_ms: 1.274756
+  type: 'test'
+  ...
+# Subtest: Portal mostra a etapa autorizada e mantém o último resultado durante reavaliação
+ok 387 - Portal mostra a etapa autorizada e mantém o último resultado durante reavaliação
+  ---
+  duration_ms: 0.59659
+  type: 'test'
+  ...
+# Subtest: a carteira usa apenas empresas reais fornecidas pela API e não inventa notas
+ok 388 - a carteira usa apenas empresas reais fornecidas pela API e não inventa notas
+  ---
+  duration_ms: 23.415889
+  type: 'test'
+  ...
+# Subtest: filtragem é insensível a acentos e pesquisa nome e setor
+ok 389 - filtragem é insensível a acentos e pesquisa nome e setor
+  ---
+  duration_ms: 1.170052
+  type: 'test'
+  ...
+# Subtest: não duplica registros nem seleciona IDs que não estejam na carteira
+ok 390 - não duplica registros nem seleciona IDs que não estejam na carteira
+  ---
+  duration_ms: 0.842755
+  type: 'test'
+  ...
+# Subtest: não atribui trilha, índice ou publicação quando a API não informa
+ok 391 - não atribui trilha, índice ou publicação quando a API não informa
+  ---
+  duration_ms: 7.548051
+  type: 'test'
+  ...
+# Subtest: versão desconhecida não vira método v0 por conversão numérica
+ok 392 - versão desconhecida não vira método v0 por conversão numérica
+  ---
+  duration_ms: 0.684887
+  type: 'test'
+  ...
+# Subtest: perfil 360 apresenta apenas pontuação e trilha que foram aprovadas pela API
+ok 393 - perfil 360 apresenta apenas pontuação e trilha que foram aprovadas pela API
+  ---
+  duration_ms: 0.608869
+  type: 'test'
+  ...
+# Subtest: carteira 360 exige startup.read no contexto interno
+ok 394 - carteira 360 exige startup.read no contexto interno
+  ---
+  duration_ms: 1.598852
+  type: 'test'
+  ...
+# Subtest: o perfil mantém as 17 áreas da referência ADTIS 2.0
+ok 395 - o perfil mantém as 17 áreas da referência ADTIS 2.0
+  ---
+  duration_ms: 3.025764
+  type: 'test'
+  ...
+# Subtest: dados operacionais só ficam acessíveis com a permissão do servidor
+ok 396 - dados operacionais só ficam acessíveis com a permissão do servidor
+  ---
+  duration_ms: 0.589237
+  type: 'test'
+  ...
+# Subtest: o ranking não classifica empresa sem resultado publicado
+ok 397 - o ranking não classifica empresa sem resultado publicado
+  ---
+  duration_ms: 6.622629
+  type: 'test'
+  ...
+# Subtest: completude é declaradamente básica, baseada nos 4 campos informados
+ok 398 - completude é declaradamente básica, baseada nos 4 campos informados
+  ---
+  duration_ms: 0.486326
+  type: 'test'
+  ...
+# Subtest: uma avaliação atual não publicada não apaga a referência oficial anterior
+ok 399 - uma avaliação atual não publicada não apaga a referência oficial anterior
+  ---
+  duration_ms: 0.739032
+  type: 'test'
+  ...
+# Subtest: reload stops only its registered process and preserves an external Node process
+ok 400 - reload stops only its registered process and preserves an external Node process
+  ---
+  duration_ms: 38.822732
+  type: 'test'
+  ...
+# Subtest: reused PID, changed instance, legacy PID file and foreign workspace fail closed
+ok 401 - reused PID, changed instance, legacy PID file and foreign workspace fail closed
+  ---
+  duration_ms: 10.415706
+  type: 'test'
+  ...
+# Subtest: PID de outro workspace não é aceito
+ok 402 - PID de outro workspace não é aceito
+  ---
+  duration_ms: 43.679714
+  type: 'test'
+  ...
+# Subtest: porta ocupada é rejeitada sem encerrar o dono
+ok 403 - porta ocupada é rejeitada sem encerrar o dono
+  ---
+  duration_ms: 20.610998
+  type: 'test'
+  ...
+# Subtest: readiness não espera timeout quando o processo já encerrou
+ok 404 - readiness não espera timeout quando o processo já encerrou
+  ---
+  duration_ms: 0.760118
+  type: 'test'
+  ...
+# Subtest: readiness rejeita resposta HTTP 200 em modo memória obrigatório
+ok 405 - readiness rejeita resposta HTTP 200 em modo memória obrigatório
+  ---
+  duration_ms: 30.712366
+  type: 'test'
+  ...
+# Subtest: readiness aceita somente condição esperada
+ok 406 - readiness aceita somente condição esperada
+  ---
+  duration_ms: 102.07026
+  type: 'test'
+  ...
+# Subtest: heartbeat velho, futuro ou inválido não é ativo
+ok 407 - heartbeat velho, futuro ou inválido não é ativo
+  ---
+  duration_ms: 1.36372
+  type: 'test'
+  ...
+# Subtest: defaults do banco são os mesmos do Node e CA de outra instalação não é usada
+ok 408 - defaults do banco são os mesmos do Node e CA de outra instalação não é usada
+  ---
+  duration_ms: 0.564302
+  type: 'test'
+  ...
+# Subtest: saturação do limitador não reinicia bloqueios de clientes existentes
+ok 409 - saturação do limitador não reinicia bloqueios de clientes existentes
+  ---
+  duration_ms: 2.066446
+  type: 'test'
+  ...
+# Subtest: rejeita limites inválidos
+ok 410 - rejeita limites inválidos
+  ---
+  duration_ms: 1.021972
+  type: 'test'
+  ...
+# Subtest: transport calls the real Resend API contract with provider deduplication
+ok 411 - transport calls the real Resend API contract with provider deduplication
+  ---
+  duration_ms: 6.993311
+  type: 'test'
+  ...
+# Subtest: rejects missing credentials, unverified address shape and malicious input
+ok 412 - rejects missing credentials, unverified address shape and malicious input
+  ---
+  duration_ms: 1.936438
+  type: 'test'
+  ...
+# Subtest: provider errors do not claim success or disclose error responses
+ok 413 - provider errors do not claim success or disclose error responses
+  ---
+  duration_ms: 1.911762
+  type: 'test'
+  ...
+# Subtest: real delivery worker refuses missing API key and unsupported providers
+ok 414 - real delivery worker refuses missing API key and unsupported providers
+  ---
+  duration_ms: 1.64445
+  type: 'test'
+  ...
+# Subtest: Brevo sends branded verification mail with stable provider idempotency key
+ok 415 - Brevo sends branded verification mail with stable provider idempotency key
+  ---
+  duration_ms: 2.042049
+  type: 'test'
+  ...
+# Subtest: Brevo does not leak secrets or mark malformed or rejected requests accepted
+ok 416 - Brevo does not leak secrets or mark malformed or rejected requests accepted
+  ---
+  duration_ms: 2.509609
+  type: 'test'
+  ...
+# Subtest: Brevo is an explicitly selectable real delivery provider
+ok 417 - Brevo is an explicitly selectable real delivery provider
+  ---
+  duration_ms: 0.829526
+  type: 'test'
+  ...
+# Subtest: a delivery worker with an invalid encryption key fails before claiming messages
+ok 418 - a delivery worker with an invalid encryption key fails before claiming messages
+  ---
+  duration_ms: 0.306519
+  type: 'test'
+  ...
+# Subtest: SMTP uses the authorized address in the envelope and ADTIS in the message
+ok 419 - SMTP uses the authorized address in the envelope and ADTIS in the message
+  ---
+  duration_ms: 24.330619
+  type: 'test'
+  ...
+# Subtest: the Resend webhook accepts a signed receipt without a browser session or origin
+ok 420 - the Resend webhook accepts a signed receipt without a browser session or origin
+  ---
+  duration_ms: 39.734115
+  type: 'test'
+  ...
+# Subtest: catálogo amplo, sem duplicação e em ordem alfabética pt-BR
+ok 421 - catálogo amplo, sem duplicação e em ordem alfabética pt-BR
+  ---
+  duration_ms: 3.210232
+  type: 'test'
+  ...
+# Subtest: busca ignora acentos e caixa, aceita termos comuns e mantém a ordem
+ok 422 - busca ignora acentos e caixa, aceita termos comuns e mantém a ordem
+  ---
+  duration_ms: 8.867421
+  type: 'test'
+  ...
+# Subtest: normaliza setores e inclui setores personalizados nos filtros
+ok 423 - normaliza setores e inclui setores personalizados nos filtros
+  ---
+  duration_ms: 3.3391
+  type: 'test'
+  ...
+# Subtest: SMTP aceito após DATA não vira falha quando QUIT é rejeitado
+ok 424 - SMTP aceito após DATA não vira falha quando QUIT é rejeitado
+  ---
+  duration_ms: 29.105687
+  type: 'test'
+  ...
+# Subtest: SMTP aceito após DATA permanece aceito quando conexão fecha antes de QUIT
+ok 425 - SMTP aceito após DATA permanece aceito quando conexão fecha antes de QUIT
+  ---
+  duration_ms: 10.873452
+  type: 'test'
+  ...
+# Subtest: SMTP rejeitado após DATA continua sendo falha de envio
+ok 426 - SMTP rejeitado após DATA continua sendo falha de envio
+  ---
+  duration_ms: 5.875404
+  type: 'test'
+  ...
+# Subtest: SMTP aceito e encerrado normalmente
+ok 427 - SMTP aceito e encerrado normalmente
+  ---
+  duration_ms: 3.527217
+  type: 'test'
+  ...
+# Subtest: SMTP carries both accessible HTML and text for a central challenge
+ok 428 - SMTP carries both accessible HTML and text for a central challenge
+  ---
+  duration_ms: 4.633813
+  type: 'test'
+  ...
+# Subtest: valida contatos e URLs e distingue impedimentos de pendências
+ok 429 - valida contatos e URLs e distingue impedimentos de pendências
+  ---
+  duration_ms: 30.164224
+  type: 'test'
+  ...
+# Subtest: consulta sanitiza resposta, vincula token ao documento e autor e trata indisponibilidade
+ok 430 - consulta sanitiza resposta, vincula token ao documento e autor e trata indisponibilidade
+  ---
+  duration_ms: 4.621469
+  type: 'test'
+  ...
+# Subtest: recusa do provedor é identificada sem repetir consulta ou aceitar o corpo como cadastro
+ok 431 - recusa do provedor é identificada sem repetir consulta ou aceitar o corpo como cadastro
+  ---
+  duration_ms: 0.373453
+  type: 'test'
+  ...
+# Subtest: situação numérica e CNAE com zero inicial são interpretados sem inventar regularidade
+ok 432 - situação numérica e CNAE com zero inicial são interpretados sem inventar regularidade
+  ---
+  duration_ms: 2.320561
+  type: 'test'
+  ...
+# Subtest: descrição omitida exige opção explícita e anexos opcionais não criam pendências
+ok 433 - descrição omitida exige opção explícita e anexos opcionais não criam pendências
+  ---
+  duration_ms: 1.356547
+  type: 'test'
+  ...
+# Subtest: address and CEP survive onboarding with validation
+ok 434 - address and CEP survive onboarding with validation
+  ---
+  duration_ms: 0.432897
+  type: 'test'
+  ...
+# Subtest: CNPJ oversized response is cancelled before parsing and sanitized
+ok 435 - CNPJ oversized response is cancelled before parsing and sanitized
+  ---
+  duration_ms: 39.642274
+  type: 'test'
+  ...
+# Subtest: preserva declarações do cadastro sem converter ano em data e sem apagar campos omitidos
+ok 436 - preserva declarações do cadastro sem converter ano em data e sem apagar campos omitidos
+  ---
+  duration_ms: 2.118205
+  type: 'test'
+  ...
+# Subtest: referências validam campos, datas e endereços sem buscar URLs
+ok 437 - referências validam campos, datas e endereços sem buscar URLs
+  ---
+  duration_ms: 3.367165
+  type: 'test'
+  ...
+# Subtest: documentos vencidos e arquivados não satisfazem a lista de conferências
+ok 438 - documentos vencidos e arquivados não satisfazem a lista de conferências
+  ---
+  duration_ms: 36.1797
+  type: 'test'
+  ...
+# Subtest: triagem calcula completude sem aprovar e detecta divergências e impedimentos
+ok 439 - triagem calcula completude sem aprovar e detecta divergências e impedimentos
+  ---
+  duration_ms: 35.269247
+  type: 'test'
+  ...
+# Subtest: consultas vencidas, futuras ou ausentes não passam por verificadas
+ok 440 - consultas vencidas, futuras ou ausentes não passam por verificadas
+  ---
+  duration_ms: 1.969848
+  type: 'test'
+  ...
+# Subtest: conditional required answer is checked on final; hidden data is discarded; cycles and foreign options rejected
+ok 441 - conditional required answer is checked on final; hidden data is discarded; cycles and foreign options rejected
+  ---
+  duration_ms: 4.950058
+  type: 'test'
+  ...
+# Subtest: multiple choice conditions use inclusion and reject mismatched operators
+ok 442 - multiple choice conditions use inclusion and reject mismatched operators
+  ---
+  duration_ms: 0.579852
+  type: 'test'
+  ...
+# Subtest: catalog enumerates every capability once and delegation rejects elevation, context mixing, expiry and depth
+ok 443 - catalog enumerates every capability once and delegation rejects elevation, context mixing, expiry and depth
+  ---
+  duration_ms: 0.505204
+  type: 'test'
+  ...
+# Subtest: ranking separates preliminaries, incomplete and official per method while keeping prior official during revision
+ok 444 - ranking separates preliminaries, incomplete and official per method while keeping prior official during revision
+  ---
+  duration_ms: 12.958343
+  type: 'test'
+  ...
+# Subtest: ranking orders PostgreSQL Date values chronologically across weekdays and months
+ok 445 - ranking orders PostgreSQL Date values chronologically across weekdays and months
+  ---
+  duration_ms: 0.563553
+  type: 'test'
+  ...
+# Subtest: metrics have explicit denominators; no denominator is null, not fabricated zero rate
+ok 446 - metrics have explicit denominators; no denominator is null, not fabricated zero rate
+  ---
+  duration_ms: 0.508188
+  type: 'test'
+  ...
+# Subtest: delivery encryption binds purpose/digest, captures retry in memory without logging or storing plaintext
+ok 447 - delivery encryption binds purpose/digest, captures retry in memory without logging or storing plaintext
+  ---
+  duration_ms: 6.322403
+  type: 'test'
+  ...
+# Subtest: private storage refuses missing inspection, traversal and mismatched signature; rejected bytes are removed
+ok 448 - private storage refuses missing inspection, traversal and mismatched signature; rejected bytes are removed
+  ---
+  duration_ms: 37.577686
+  type: 'test'
+  ...
+# Subtest: ranking uses the DISEC classification for route filters, keeping the recommendation separate
+ok 449 - ranking uses the DISEC classification for route filters, keeping the recommendation separate
+  ---
+  duration_ms: 0.903309
+  type: 'test'
+  ...
+# Subtest: enterprise profile accepts a bounded patch and keeps legacy contact formats
+ok 450 - enterprise profile accepts a bounded patch and keeps legacy contact formats
+  ---
+  duration_ms: 6.762878
+  type: 'test'
+  ...
+# Subtest: enterprise profile rejects forged identity fields, invalid contacts and impossible dates
+ok 451 - enterprise profile rejects forged identity fields, invalid contacts and impossible dates
+  ---
+  duration_ms: 0.724902
+  type: 'test'
+  ...
+# Subtest: document renewal route requires scoped document.request
+ok 452 - document renewal route requires scoped document.request
+  ---
+  duration_ms: 5.108814
+  type: 'test'
+  ...
+# Subtest: frontend/index.html contém exclusivamente as 8 rotas aprovadas na sidebar única
+not ok 453 - frontend/index.html contém exclusivamente as 8 rotas aprovadas na sidebar única
+  ---
+  duration_ms: 14.806635
+  type: 'test'
+  location: '/home/lsnredhat/AnaliseEmpresa/tests/v4-panel-and-analytics.test.mjs:43:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    
+      [
+        'visao',
+        'analises',
+        'pessoas',
+        'ranking',
+        'acompanhamento',
+    +   'metodologia',
+        'diagnostico',
+        'analytics',
+        'administracao'
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 'visao'
+    1: 'analises'
+    2: 'pessoas'
+    3: 'ranking'
+    4: 'acompanhamento'
+    5: 'diagnostico'
+    6: 'analytics'
+    7: 'administracao'
+  actual:
+    0: 'visao'
+    1: 'analises'
+    2: 'pessoas'
+    3: 'ranking'
+    4: 'acompanhamento'
+    5: 'metodologia'
+    6: 'diagnostico'
+    7: 'analytics'
+    8: 'administracao'
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///home/lsnredhat/AnaliseEmpresa/tests/v4-panel-and-analytics.test.mjs:49:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Subtest: navegacao.js mapeia exclusivamente as 8 visões da sidebar única
+not ok 454 - navegacao.js mapeia exclusivamente as 8 visões da sidebar única
+  ---
+  duration_ms: 4.134016
+  type: 'test'
+  location: '/home/lsnredhat/AnaliseEmpresa/tests/v4-panel-and-analytics.test.mjs:70:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    roteamento legado inesperado: metodologia
+    
+    true !== false
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: false
+  actual: true
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///home/lsnredhat/AnaliseEmpresa/tests/v4-panel-and-analytics.test.mjs:73:12)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: session-ui.js restringe Web Analytics ao contexto INTERNAL com superadmin.manage
+ok 455 - session-ui.js restringe Web Analytics ao contexto INTERNAL com superadmin.manage
+  ---
+  duration_ms: 0.988376
+  type: 'test'
+  ...
+# Subtest: authorization.mjs exige superadmin.manage em /api/analytics/* protegidas e mantém ingestão pública
+ok 456 - authorization.mjs exige superadmin.manage em /api/analytics/* protegidas e mantém ingestão pública
+  ---
+  duration_ms: 3.759869
+  type: 'test'
+  ...
+# Subtest: analyticsHandler ingere eventos, gera protótipo, salva visões, valida operações e exporta CSV
+ok 457 - analyticsHandler ingere eventos, gera protótipo, salva visões, valida operações e exporta CSV
+  ---
+  duration_ms: 60.119699
+  type: 'test'
+  ...
+# Subtest: busca e filtros da análise preservam códigos e distinguem nota zero de evidência ausente
+ok 458 - busca e filtros da análise preservam códigos e distinguem nota zero de evidência ausente
+  ---
+  duration_ms: 4.281826
+  type: 'test'
+  ...
+# Subtest: fila de triagem combina pesquisa sem acentos e filtros sem mudar a coleção original
+ok 459 - fila de triagem combina pesquisa sem acentos e filtros sem mudar a coleção original
+  ---
+  duration_ms: 1.306158
+  type: 'test'
+  ...
+# Subtest: worker readiness requires fresh database heartbeat and a live process
+ok 460 - worker readiness requires fresh database heartbeat and a live process
+  ---
+  duration_ms: 2.915563
+  type: 'test'
+  ...
+# Subtest: XLSX is a valid stored ZIP with expected parts and safe inline strings
+ok 461 - XLSX is a valid stored ZIP with expected parts and safe inline strings
+  ---
+  duration_ms: 3.803667
+  type: 'test'
+  ...
+1..461
+# tests 461
+# suites 0
+# pass 449
+# fail 4
+# cancelled 0
+# skipped 8
+# todo 0
+# duration_ms 2633.217396

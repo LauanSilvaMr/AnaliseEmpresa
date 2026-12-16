@@ -1,0 +1,280 @@
+{
+  "date": "2026-12-02",
+  "branch": "main",
+  "initialHead": "9a850213af40e13a7f9903ffc458c75cd449b418",
+  "baseLocalCommitsPreserved": [
+    "379e0b8",
+    "7fc03cd",
+    "a8c68ba",
+    "5b71132",
+    "85e4aed"
+  ],
+  "codeFingerprint": {
+    "trackedFilesVerified": 709,
+    "divergencesDuringFinalSuite": 0
+  },
+  "finalSuite": {
+    "totalCommands": 24,
+    "passedCommands": 24,
+    "failedCommands": 0,
+    "disposableContainersTotal": 14,
+    "disposableContainersDisposed": 14,
+    "commands": [
+      {
+        "index": 1,
+        "command": "npm run web-analytics:typecheck",
+        "exitCode": 0,
+        "seconds": 11.93,
+        "finishedAt": "2026-12-02T22:37:57.627207+00:00"
+      },
+      {
+        "index": 2,
+        "command": "npm run build",
+        "exitCode": 0,
+        "seconds": 9.88,
+        "finishedAt": "2026-12-02T22:38:07.507570+00:00"
+      },
+      {
+        "index": 3,
+        "command": "npm test",
+        "exitCode": 0,
+        "seconds": 3.14,
+        "finishedAt": "2026-12-02T22:38:10.646656+00:00",
+        "notes": "413 tests: 405 pass, 0 fail, 8 skipped (opt-in ANALYTICS_LIVE_PG=1 integration tests)"
+      },
+      {
+        "index": 4,
+        "command": "npm run go:test",
+        "exitCode": 0,
+        "seconds": 3.05,
+        "finishedAt": "2026-12-02T22:38:13.696949+00:00",
+        "notes": "go test -race: unit/ingest/tests PASS; 4 DB tests skipped in unit call and executed in #23 (--go-durability-only)"
+      },
+      {
+        "index": 5,
+        "command": "npm run go:build",
+        "exitCode": 0,
+        "seconds": 0.96,
+        "finishedAt": "2026-12-02T22:38:14.661245+00:00"
+      },
+      {
+        "index": 6,
+        "command": "npm run test:email",
+        "exitCode": 0,
+        "seconds": 0.61,
+        "finishedAt": "2026-12-02T22:38:15.272060+00:00",
+        "notes": "47 pass, 0 fail, 0 skipped"
+      },
+      {
+        "index": 7,
+        "command": "npm run test:disec:python",
+        "exitCode": 0,
+        "seconds": 0.85,
+        "finishedAt": "2026-12-02T22:38:16.119579+00:00",
+        "notes": "8 tests PASS"
+      },
+      {
+        "index": 8,
+        "command": "npm run test:disec:portfolio",
+        "exitCode": 0,
+        "seconds": 1.08,
+        "finishedAt": "2026-12-02T22:38:17.202743+00:00",
+        "notes": "19 pass, 0 fail, 0 skipped"
+      },
+      {
+        "index": 9,
+        "command": "npm run test:child:python",
+        "exitCode": 0,
+        "seconds": 0.93,
+        "finishedAt": "2026-12-02T22:38:18.129449+00:00",
+        "notes": "11 tests PASS"
+      },
+      {
+        "index": 10,
+        "command": "npm run test:child:isolated",
+        "exitCode": 0,
+        "seconds": 49.67,
+        "finishedAt": "2026-12-02T22:39:07.801480+00:00",
+        "disposableContainer": {
+          "run": "run-2026-12-02T22-38-18.353Z-c941a977",
+          "disposed": true
+        }
+      },
+      {
+        "index": 11,
+        "command": "npm run test:child:browser",
+        "exitCode": 0,
+        "seconds": 42.92,
+        "finishedAt": "2026-12-02T22:39:50.720527+00:00",
+        "disposableContainer": {
+          "run": "run-2026-12-02T22-39-08.039Z-4714b481",
+          "disposed": true
+        }
+      },
+      {
+        "index": 12,
+        "command": "node scripts/test-v2-disposable.mjs --child-access-browser",
+        "exitCode": 0,
+        "seconds": 29.86,
+        "finishedAt": "2026-12-02T22:40:20.586171+00:00",
+        "disposableContainer": {
+          "run": "run-2026-12-02T22-39-50.855Z-dc9c64c0",
+          "disposed": true
+        }
+      },
+      {
+        "index": 13,
+        "command": "npm run test:email:isolated",
+        "exitCode": 0,
+        "seconds": 25.28,
+        "finishedAt": "2026-12-02T22:40:45.863083+00:00",
+        "disposableContainer": {
+          "run": "run-2026-12-02T22-40-20.840Z-0a5e4995",
+          "disposed": true
+        }
+      },
+      {
+        "index": 14,
+        "command": "node scripts/test-v2-disposable.mjs --company-only",
+        "exitCode": 0,
+        "seconds": 28.89,
+        "finishedAt": "2026-12-02T22:41:14.752418+00:00",
+        "disposableContainer": {
+          "run": "run-2026-12-02T22-40-45.938Z-dc953779",
+          "disposed": true
+        }
+      },
+      {
+        "index": 15,
+        "command": "npm run test:registration:isolated",
+        "exitCode": 0,
+        "seconds": 157.3,
+        "finishedAt": "2026-12-02T22:43:52.049892+00:00",
+        "disposableContainer": {
+          "run": "run-2026-12-02T22-41-14.971Z-7147959d",
+          "disposed": true
+        }
+      },
+      {
+        "index": 16,
+        "command": "npm run test:identity:isolated",
+        "exitCode": 0,
+        "seconds": 29.4,
+        "finishedAt": "2026-12-02T22:44:21.450892+00:00",
+        "disposableContainer": {
+          "run": "run-2026-12-02T22-43-52.380Z-14b5123a",
+          "disposed": true
+        }
+      },
+      {
+        "index": 17,
+        "command": "npm run test:access:isolated",
+        "exitCode": 0,
+        "seconds": 76.4,
+        "finishedAt": "2026-12-02T22:45:37.847104+00:00",
+        "disposableContainer": {
+          "run": "run-2026-12-02T22-44-21.683Z-8d8bf7f0",
+          "disposed": true
+        }
+      },
+      {
+        "index": 18,
+        "command": "npm run test:v3:360",
+        "exitCode": 0,
+        "seconds": 18.7,
+        "finishedAt": "2026-12-02T22:45:56.546726+00:00",
+        "notes": "6 pass, 0 fail, 0 skipped"
+      },
+      {
+        "index": 19,
+        "command": "npm run test:journey:isolated",
+        "exitCode": 0,
+        "seconds": 136.92,
+        "finishedAt": "2026-12-02T22:48:13.467254+00:00",
+        "disposableContainer": {
+          "run": "run-2026-12-02T22-45-56.807Z-b8866648",
+          "disposed": true
+        }
+      },
+      {
+        "index": 20,
+        "command": "npm run test:ui:isolated",
+        "exitCode": 0,
+        "seconds": 223.74,
+        "finishedAt": "2026-12-02T22:51:57.205586+00:00",
+        "disposableContainer": {
+          "run": "run-2026-12-02T22-48-13.722Z-d1c15626",
+          "disposed": true
+        }
+      },
+      {
+        "index": 21,
+        "command": "npm run test:v4:invitations:isolated",
+        "exitCode": 0,
+        "seconds": 56.48,
+        "finishedAt": "2026-12-02T22:52:53.686382+00:00",
+        "disposableContainer": {
+          "run": "run-2026-12-02T22-51-57.581Z-d2331d49",
+          "disposed": true
+        }
+      },
+      {
+        "index": 22,
+        "command": "node scripts/test-v2-disposable.mjs --native-admin-browser",
+        "exitCode": 0,
+        "seconds": 50.89,
+        "finishedAt": "2026-12-02T22:53:44.573902+00:00",
+        "disposableContainer": {
+          "run": "run-2026-12-02T22-52-53.778Z-a1c0d0e9",
+          "disposed": true
+        }
+      },
+      {
+        "index": 23,
+        "command": "node scripts/test-v2-disposable.mjs --go-durability-only",
+        "exitCode": 0,
+        "seconds": 16.61,
+        "finishedAt": "2026-12-02T22:54:01.181427+00:00",
+        "disposableContainer": {
+          "run": "run-2026-12-02T22-53-44.652Z-11af075b",
+          "disposed": true
+        },
+        "notes": "All 4 Go PostgreSQL durability tests PASS including real PostgreSQL server restart and process restart recovery"
+      },
+      {
+        "index": 24,
+        "command": "node scripts/test-v2-disposable.mjs --readiness-only",
+        "exitCode": 0,
+        "seconds": 15.16,
+        "finishedAt": "2026-12-02T22:54:16.337899+00:00",
+        "disposableContainer": {
+          "run": "run-2026-12-02T22-54-01.260Z-eef3827f",
+          "disposed": true
+        }
+      }
+    ]
+  },
+  "durableBenchmarkFile": "docs/homologacao-v4-benchmark-duravel-2026-12-02.json",
+  "authorizedSingleResendSend": {
+    "recipient": "delivered@resend.dev",
+    "from": "ADTIS <token@adtis.app.br>",
+    "apiHttp": 202,
+    "providerHttp": 200,
+    "providerMessageId": "01a2372d-d797-7e9b-917e-c3ed2be30e9e",
+    "correlationId": "b2b419e47037edd0e61f3a67acdf9f06",
+    "databaseState": "ACCEPTED",
+    "providerSimulatedStatus": "delivered",
+    "humanMailboxProof": false,
+    "externalWebhooksCount": 0
+  },
+  "limitationsAndExternalBlockers": [
+    "8 Node integration tests requiring ANALYTICS_LIVE_PG=1 were skipped in npm test and are not counted as passed.",
+    "Durable benchmark compares a Node reference harness against the production Go binary in a short controlled loopback run over Docker-exec tunnel; does not prove production capacity.",
+    "Production worker and production queue state were not inspected.",
+    "Single authorized Resend delivery used delivered@resend.dev (simulated provider delivery); no human inbox proof.",
+    "Public domain https://adtis.app.br failed DNS resolution (curl exit 6 / HTTP 000) in this environment; external link validation remains pending.",
+    "Zero external Resend webhooks registered; external webhook creation not authorized.",
+    "Vite build reports ECharts bundle size warning (>700 kB) and static design detector reports 6 preexisting low-contrast warnings in frontend/pages/acesso.html; full performance and WCAG homologation not claimed.",
+    "Git push to origin/main blocked locally by missing Git/gh credentials (user explicitly requested local commits only without authentication)."
+  ]
+}

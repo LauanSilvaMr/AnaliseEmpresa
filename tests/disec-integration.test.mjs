@@ -156,18 +156,21 @@ await test("DISEC HTTP/PostgreSQL: permissões, simulação, versões, pendênci
       ...row.payload,
       scores: row.payload.scores.map((s) => ({
         ...s,
-        value: 3,
+        value: 4,
+        filledBy: "analyst",
         justification: "Condição estruturada conforme análise.",
         evidence: "Documento de teste, página 1.",
       })),
       primaryVertical: "V4",
+      verticalFit: "direct",
       secondaryVerticals: ["V5"],
       verticalReason: "Solução de saúde para Atenção Primária.",
       interviewDate: "2026-11-05",
       participants: "Administrador e decisor",
     };
     const pending = structuredClone(payload);
-    pending.scores[0].value = null;
+    // Critério obrigatório em branco (B1..C3) impede concluir; opcional (A1..A5) ficaria fora da conta.
+    pending.scores[defaultMethod.criteria.findIndex((c) => c.required)].value = null;
     assert.equal(
       (
         await req(path, "POST", {
@@ -207,7 +210,8 @@ await test("DISEC HTTP/PostgreSQL: permissões, simulação, versões, pendênci
     assert.equal(response.status, 200);
     row = response.data.items[0];
     assert.equal(row.result.status, "Converter");
-    assert.equal(row.result.final, 60);
+    // Meta 4: nota 4 em 1..5 → (4−1)/4 = 75 em todos os pilares.
+    assert.equal(row.result.final, 75);
 
     // Aprovação administrativa DISEC.
     const approvalPath =

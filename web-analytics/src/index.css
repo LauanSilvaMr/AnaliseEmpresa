@@ -1,0 +1,26 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-adtis-primary: #14574B;
+  --color-adtis-dark: #0E3A34;
+  --color-adtis-medium: #2F9B83;
+  --color-adtis-mint: #8FDCC6;
+  --color-adtis-bg: #F1F5F3;
+  --color-adtis-text: #0D2925;
+  --color-adtis-border: #E1EAE6;
+}
+
+@layer base {
+  html {
+    font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+    background-color: #F1F5F3;
+    color: #0D2925;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}

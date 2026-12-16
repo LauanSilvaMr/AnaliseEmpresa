@@ -44,7 +44,7 @@ const DATA=[
 ];
 
 const PERMISSION_ICON_PATHS={
- read:'<path d="M2 12s3.6-6 10-6 10 6-3.6 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="3"/>',
+ read:'<path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.6"/>',
  write:'<path d="M12 20h9"/><path d="m16.5 3.5 4 4L9 19l-5 1 1-5L16.5 3.5Z"/>',
  critical:'<circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/>',
  danger:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="M12 8v5"/><path d="M12 16.5h.01"/>'
@@ -60,26 +60,26 @@ const DESCS={analista:'Analista: consulta cadastros, trabalha nas análises atri
 let selected=new Set(PRESETS.analista),collapsed=new Set(DATA.map(g=>g.key).filter(k=>k!=='plataforma'&&k!=='disec')),custom=false;
 const $=id=>document.getElementById(id);
 function clean(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function render(){const query=$('search').value.trim().toLocaleLowerCase('pt-BR'),only=$('onlySelected').checked;let count=0;
- $('modules').innerHTML=DATA.map(g=>{const arr=g.rights.map(r=>byId.get(r[0])).filter(r=>(!query||[r.name,r.desc,g.name,r.id].join(' ').toLocaleLowerCase('pt-BR').includes(query))&&(!only||selected.has(r.id)));if(!arr.length)return '';count+=arr.length;const c=collapsed.has(g.key),sel=g.rights.filter(r=>selected.has(r[0])).length;return `<section class="group ${c?'is-collapsed':'is-open'}" data-module="${g.key}"><div class="group-header" role="button" tabindex="0" aria-expanded="${!c}" aria-label="${c?'Expandir':'Recolher'} ${g.name}" title="Clique em qualquer lugar desta faixa para ${c?'expandir':'recolher'}"><div class="gtext"><strong>${g.name}</strong><small>${g.desc}</small></div><span class="gcount">${sel}/${g.rights.length}</span><div class="group-actions"><button class="linkbtn" data-read="${g.key}" title="Concede apenas leitura, não edição">+ Leituras</button><button class="toggle" data-toggle="${g.key}" aria-label="${c?'Expandir':'Recolher'} ${g.name}" aria-expanded="${!c}">${c?'Expandir':'Recolher'}</button></div></div>${c?'':`<div class="group-items">${arr.map(r=>`<label class="permission-row ${selected.has(r.id)?'selected':''}" data-level="${r.type}"><input type="checkbox" data-right="${r.id}" ${selected.has(r.id)?'checked':''}/><div class="permission-copy"><strong>${r.name}</strong><p>${r.desc}</p></div><span class="risk ${r.type}" title="Nível de permissão: ${r.type==='read'?'Consultar':r.type==='write'?'Editar':r.type==='danger'?'Acesso sensível':'Aprovar / gerir'}">${permissionIcon(r.type)}${r.type==='read'?'Consultar':r.type==='write'?'Editar':r.type==='danger'?'Acesso sensível':'Aprovar / gerir'}</span></label>`).join('')}</div>`}</section>`}).join('')||'<div class="empty">Nenhuma permissão encontrada. Tente outro termo ou desative o filtro.</div>';
+function render(){if(!$('modules')||!$('search')||!$('onlySelected'))return;const query=$('search').value.trim().toLocaleLowerCase('pt-BR'),only=$('onlySelected').checked;let count=0;
+ $('modules').innerHTML=DATA.map(g=>{const arr=g.rights.map(r=>byId.get(r[0])).filter(r=>(!query||[r.name,r.desc,g.name,r.id].join(' ').toLocaleLowerCase('pt-BR').includes(query))&&(!only||selected.has(r.id)));if(!arr.length)return '';count+=arr.length;const c=collapsed.has(g.key),sel=g.rights.filter(r=>selected.has(r[0])).length;return `<section class="group ${c?'is-collapsed':'is-open'}" data-module="${g.key}"><div class="group-header" title="Clique em qualquer lugar desta faixa para ${c?'expandir':'recolher'}"><div class="gtext"><strong>${g.name}</strong><small>${g.desc}</small></div><span class="gcount">${sel}/${g.rights.length}</span><div class="group-actions"><button class="linkbtn" data-read="${g.key}" title="Concede apenas leitura, não edição">+ Leituras</button><button class="toggle" data-toggle="${g.key}" aria-label="${c?'Expandir':'Recolher'} ${g.name}" aria-expanded="${!c}">${c?'Expandir':'Recolher'}</button></div></div>${c?'':`<div class="group-items">${arr.map(r=>`<label class="permission-row ${selected.has(r.id)?'selected':''}" data-level="${r.type}"><input type="checkbox" data-right="${r.id}" ${selected.has(r.id)?'checked':''}/><div class="permission-copy"><strong>${r.name}</strong><p>${r.desc}</p></div><span class="risk ${r.type}" title="Nível de permissão: ${r.type==='read'?'Consultar':r.type==='write'?'Editar':r.type==='danger'?'Acesso sensível':'Aprovar / gerir'}">${permissionIcon(r.type)}${r.type==='read'?'Consultar':r.type==='write'?'Editar':r.type==='danger'?'Acesso sensível':'Aprovar / gerir'}</span></label>`).join('')}</div>`}</section>`}).join('')||'<div class="empty">Nenhuma permissão encontrada. Tente outro termo ou desative o filtro.</div>';
  const arr=ALL.filter(x=>selected.has(x.id)),types={read:0,write:0,critical:0,danger:0};arr.forEach(r=>types[r.type]++);$('total').textContent=arr.length;$('readCount').textContent=types.read;$('writeCount').textContent=types.write;$('criticalCount').textContent=types.critical+types.danger;$('selectedList').innerHTML=arr.length?arr.slice(0,8).map(r=>`<span class="chip chip-${r.type}" title="${clean(r.desc)}">${permissionIcon(r.type)}${clean(r.name)}</span>`).join('')+(arr.length>8?`<span class="chip">+ ${arr.length-8} outras</span>`:''):'<span class="empty-mini">Nenhuma permissão escolhida.</span>';$('riskWarn').style.display=types.danger+types.critical?'block':'none';const name=$('role').selectedOptions[0].textContent;$('selectedRole').textContent=custom?'Personalizado':name;window.syncVisualAccess?.();
  document.querySelectorAll('.preset').forEach(b=>b.classList.toggle('active',!custom&&b.dataset.preset===$('role').value));
 }
-function setPreset(id){selected=new Set(PRESETS[id]||[]);custom=id==='nenhum';$('role').value=id==='nenhum'?'personalizado':id;document.querySelectorAll('.preset').forEach(b=>b.classList.toggle('active',b.dataset.preset===id));$('presetDesc').textContent=DESCS[id]||DESCS.nenhum;render();const resumo=$('pageCreate').querySelector('.sidebar > .summary');if(resumo)resumo.scrollTop=0;toast('Perfil '+(id==='nenhum'?'limpo':'aplicado')+'. Revise as permissões antes de continuar.');}
-function toast(t){$('toast').textContent=t;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),3000)}
+function setPreset(id){if(!$('role'))return;selected=new Set(PRESETS[id]||[]);custom=id==='nenhum';$('role').value=id==='nenhum'?'personalizado':id;document.querySelectorAll('.preset').forEach(b=>b.classList.toggle('active',b.dataset.preset===id));if($('presetDesc'))$('presetDesc').textContent=DESCS[id]||DESCS.nenhum;render();const resumo=$('pageCreate')?.querySelector('.sidebar > .summary');if(resumo)resumo.scrollTop=0;toast('Perfil '+(id==='nenhum'?'limpo':'aplicado')+'. Revise as permissões antes de continuar.');}
+function toast(t){if(!$('toast'))return;$('toast').textContent=t;$('toast').classList.add('show');setTimeout(()=>$('toast')?.classList.remove('show'),3000)}
 document.querySelectorAll('.preset').forEach(b=>b.addEventListener('click',()=>setPreset(b.dataset.preset)));
-$('role').addEventListener('change',e=>{if(PRESETS[e.target.value])setPreset(e.target.value);else{custom=true;render();}});
-$('modules').addEventListener('change',e=>{if(e.target.dataset.right){const id=e.target.dataset.right;if(e.target.checked){selected.add(id)}else{selected.delete(id)}custom=true;$('presetDesc').textContent='Seleção personalizada: confirme se cada permissão é necessária para esta pessoa.';render()}});
+$('role')?.addEventListener('change',e=>{if(PRESETS[e.target.value])setPreset(e.target.value);else{custom=true;render();}});
+$('modules')?.addEventListener('change',e=>{if(e.target.dataset.right){const id=e.target.dataset.right;if(e.target.checked){selected.add(id)}else{selected.delete(id)}custom=true;if($('presetDesc'))$('presetDesc').textContent='Seleção personalizada: confirme se cada permissão é necessária para esta pessoa.';render()}});
 // Toda a faixa superior expande/recolhe. A ação "+ Leituras" é independente.
 function toggleGroup(key){
   if(!DATA.some(g=>g.key===key))return;
   collapsed.has(key)?collapsed.delete(key):collapsed.add(key);
   render();
-  const newHeader=[...$('modules').querySelectorAll('.group')]
-    .find(group=>group.dataset.module===key)?.querySelector('.group-header');
+  const newHeader=[...($('modules')?.querySelectorAll('.group')||[])]
+    .find(group=>group.dataset.module===key)?.querySelector('[data-toggle]');
   newHeader?.focus({preventScroll:true});
 }
-$('modules').addEventListener('click',e=>{
+$('modules')?.addEventListener('click',e=>{
   const rd=e.target.closest('[data-read]');
   if(rd){
     const g=DATA.find(g=>g.key===rd.dataset.read);
@@ -89,26 +89,19 @@ $('modules').addEventListener('click',e=>{
     return;
   }
   const header=e.target.closest('.group-header');
-  if(!header || !$('modules').contains(header))return;
+  if(!header || !$('modules')?.contains(header))return;
   const key=header.closest('.group')?.dataset.module;
   if(key)toggleGroup(key);
 });
-$('modules').addEventListener('keydown',e=>{
-  if(e.target.matches('.group-header')&&(e.key==='Enter'||e.key===' ')){
-    e.preventDefault();
-    const key=e.target.closest('.group')?.dataset.module;
-    if(key)toggleGroup(key);
-  }
-});
-$('search').addEventListener('input',()=>{
+$('search')?.addEventListener('input',()=>{
   // Novas pesquisas revelam os grupos filtrados, mas ainda permitem recolhê-los manualmente.
   if($('search').value.trim())collapsed.clear();
   render();
-});$('onlySelected').addEventListener('change',render);
-$('openAll').addEventListener('click',()=>{if(collapsed.size){collapsed.clear();$('openAll').textContent='Recolher tudo'}else{collapsed=new Set(DATA.map(g=>g.key));$('openAll').textContent='Expandir tudo'}render()});
-$('goPermission')?.addEventListener('click',()=>$('permissoes').scrollIntoView({behavior:'smooth'}));
-$('viewExample')?.addEventListener('click',()=>{setPreset('analista');$('permissoes').scrollIntoView({behavior:'smooth'})});
-function data(){return {prototipo:true,nome:$('nome').value,email:$('email').value,perfil:$('role').value,organizacao:$('org').value,verificacaoAdicional:$('extra').checked,equipe:$('team').value,responsavel:$('supervisor').value,inicio:$('startAccess').value,fim:$('endAccess').value,validadeConvite:$('inviteLife').value,motivo:$('grantReason').value,escopo:document.querySelector('[name=scope]:checked').value,politicas:{mfa:$('policyMfa').checked,revisao:$('policyApproval').checked,inatividade:$('policyIdle').checked,alertas:$('policyAlert').checked},permissoes:[...selected],nota:'Dados fictícios; nenhum acesso foi concedido.'}}
-$('simulate').addEventListener('click',()=>{const d=data();const crit=ALL.filter(x=>selected.has(x.id)&&['critical','danger'].includes(x.type)).map(x=>x.name);alert(`PRÉVIA DO CONVITE — SEM ENVIO REAL\n\nPessoa: ${d.nome}\nE-mail: ${d.email}\nPerfil: ${d.perfil}\nOrganização: ${d.organizacao}\nPermissões: ${d.permissoes.length}\nAções sensíveis: ${crit.length?(crit.slice(0,8).join(', ')):'nenhuma'}\nVerificação adicional: ${d.verificacaoAdicional?'Sim':'Não'}\n\nEste protótipo NÃO cria contas, NÃO envia e-mail e NÃO altera dados.`)});
-$('export').addEventListener('click',()=>{const blob=new Blob([JSON.stringify(data(),null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='adtis-permissoes-demonstracao.json';a.click();URL.revokeObjectURL(url);toast('Seleção fictícia exportada em JSON.');});
+});$('onlySelected')?.addEventListener('change',render);
+$('openAll')?.addEventListener('click',()=>{if(collapsed.size){collapsed.clear();$('openAll').textContent='Recolher tudo'}else{collapsed=new Set(DATA.map(g=>g.key));$('openAll').textContent='Expandir tudo'}render()});
+$('goPermission')?.addEventListener('click',()=>$('permissoes')?.scrollIntoView({behavior:'smooth'}));
+$('viewExample')?.addEventListener('click',()=>{setPreset('analista');$('permissoes')?.scrollIntoView({behavior:'smooth'})});
+function data(){return {prototipo:true,nome:$('nome')?.value||'',email:$('email')?.value||'',perfil:$('role')?.value||'',organizacao:$('org')?.value||'',verificacaoAdicional:!!$('extra')?.checked,equipe:$('team')?.value||'',responsavel:$('supervisor')?.value||'',inicio:$('startAccess')?.value||'',fim:$('endAccess')?.value||'',validadeConvite:$('inviteLife')?.value||'',motivo:$('grantReason')?.value||'',escopo:document.querySelector('[name=scope]:checked')?.value||'',politicas:{mfa:!!$('policyMfa')?.checked,revisao:!!$('policyApproval')?.checked,inatividade:!!$('policyIdle')?.checked,alertas:!!$('policyAlert')?.checked},permissoes:[...selected],nota:'Dados fictícios; nenhum acesso foi concedido.'}}
+$('simulate')?.addEventListener('click',()=>{const d=data();const crit=ALL.filter(x=>selected.has(x.id)&&['critical','danger'].includes(x.type)).map(x=>x.name);alert(`PRÉVIA DO CONVITE — SEM ENVIO REAL\n\nPessoa: ${d.nome}\nE-mail: ${d.email}\nPerfil: ${d.perfil}\nOrganização: ${d.organizacao}\nPermissões: ${d.permissoes.length}\nAções sensíveis: ${crit.length?(crit.slice(0,8).join(', ')):'nenhuma'}\nVerificação adicional: ${d.verificacaoAdicional?'Sim':'Não'}\n\nEste protótipo NÃO cria contas, NÃO envia e-mail e NÃO altera dados.`)});
+$('export')?.addEventListener('click',()=>{const blob=new Blob([JSON.stringify(data(),null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='adtis-permissoes-demonstracao.json';a.click();URL.revokeObjectURL(url);toast('Seleção fictícia exportada em JSON.');});
 render();

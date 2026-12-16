@@ -1,0 +1,161 @@
+{
+  "form_versao": "2026.11.2",
+  "perguntas": [
+    {
+      "indice": 0,
+      "dimensao": "Estratégia e gestão",
+      "texto": "A organização tem por escrito sua missão ou seus objetivos?",
+      "etapa": 2,
+      "tipo": "sn"
+    },
+    {
+      "indice": 1,
+      "dimensao": "Estratégia e gestão",
+      "texto": "Marque o que a organização faz para acompanhar resultados:",
+      "etapa": 2,
+      "tipo": "ck"
+    },
+    {
+      "indice": 2,
+      "dimensao": "Estratégia e gestão",
+      "texto": "A organização já testou alguma ideia nova antes de adotá-la?",
+      "etapa": 2,
+      "tipo": "sn"
+    },
+    {
+      "indice": 3,
+      "dimensao": "Solução e tecnologia",
+      "texto": "O que a organização oferece já foi usado por pessoas de fora da equipe?",
+      "etapa": 2,
+      "tipo": "sn"
+    },
+    {
+      "indice": 4,
+      "dimensao": "Solução e tecnologia",
+      "texto": "Marque o que existe sobre o que a organização oferece:",
+      "etapa": 2,
+      "tipo": "ck"
+    },
+    {
+      "indice": 5,
+      "dimensao": "Solução e tecnologia",
+      "texto": "Mais de uma pessoa da equipe sabe realizar as tarefas principais?",
+      "etapa": 3,
+      "tipo": "sn"
+    },
+    {
+      "indice": 6,
+      "dimensao": "Processos e operação",
+      "texto": "Os processos principais estão escritos em passos?",
+      "etapa": 3,
+      "tipo": "sn"
+    },
+    {
+      "indice": 7,
+      "dimensao": "Processos e operação",
+      "texto": "Marque os controles que existem hoje:",
+      "etapa": 3,
+      "tipo": "ck"
+    },
+    {
+      "indice": 8,
+      "dimensao": "Processos e operação",
+      "texto": "Os arquivos e dados importantes têm cópia de segurança?",
+      "etapa": 3,
+      "tipo": "sn"
+    },
+    {
+      "indice": 9,
+      "dimensao": "Solução e tecnologia",
+      "texto": "A organização usa ferramentas digitais (planilha, sistema ou aplicativo) para organizar o trabalho do dia a dia?",
+      "etapa": 3,
+      "tipo": "sn"
+    },
+    {
+      "indice": 10,
+      "dimensao": "Público e relacionamento",
+      "texto": "A organização sabe quantas pessoas atende ou alcança por mês?",
+      "etapa": 3,
+      "tipo": "sn"
+    },
+    {
+      "indice": 11,
+      "dimensao": "Público e relacionamento",
+      "texto": "A organização sabe quem são as pessoas que atende?",
+      "etapa": 4,
+      "tipo": "sn"
+    },
+    {
+      "indice": 12,
+      "dimensao": "Público e relacionamento",
+      "texto": "Marque como a organização divulga o trabalho:",
+      "etapa": 4,
+      "tipo": "ck"
+    },
+    {
+      "indice": 13,
+      "dimensao": "Finanças e captação de recursos",
+      "texto": "As entradas e saídas de dinheiro são registradas todo mês?",
+      "etapa": 4,
+      "tipo": "sn"
+    },
+    {
+      "indice": 14,
+      "dimensao": "Finanças e captação de recursos",
+      "texto": "Marque o que existe sobre o orçamento:",
+      "etapa": 4,
+      "tipo": "ck"
+    },
+    {
+      "indice": 15,
+      "dimensao": "Finanças e captação de recursos",
+      "texto": "A organização tem dinheiro guardado para pelo menos 3 meses de despesas?",
+      "etapa": 4,
+      "tipo": "sn"
+    },
+    {
+      "indice": 16,
+      "dimensao": "Vertical DISEC",
+      "etapa": 4,
+      "tipo": "vt",
+      "pontua": false,
+      "flag": "ADTIS_CHILD_FORM_VERSION=2026.11.2",
+      "texto": "Em qual área da saúde a solução da organização atua principalmente?",
+      "nota": "Informação declarada pela organização: não entra na pontuação do formulário e não define o B1. O analista confirma a vertical na triagem de mesa (N1).",
+      "opcoes": [
+        [
+          "V1",
+          "IFA — Insumos Farmacêuticos Ativos"
+        ],
+        [
+          "V2",
+          "Reativos de Diagnóstico"
+        ],
+        [
+          "V3",
+          "Insumos Médico-Hospitalares"
+        ],
+        [
+          "V4",
+          "Soluções Digitais"
+        ],
+        [
+          "V5",
+          "Inovação Social"
+        ],
+        [
+          "V6",
+          "Ciência de Fronteira"
+        ],
+        [
+          "ADJ",
+          "Saúde adjacente (gestão de clínica, capacitação, esporte)"
+        ],
+        [
+          "OUT",
+          "Fora das verticais"
+        ]
+      ]
+    }
+  ]
+}

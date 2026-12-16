@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import {
   pool,
   transaction,
@@ -8,20 +7,10 @@ import {
   text,
   version,
 } from "./repository.mjs";
-import { accessSecret } from "./delivery-secrets.mjs";
+import { startInstitutionalRegistration } from "./access-api.mjs";
 import { validateAnswers } from "../shared/questionnaire.mjs";
-import { roleActions } from "../shared/permissions.mjs";
 import { insist, DomainError } from "./domain.mjs";
 import { createStartup } from "./startup-service.mjs";
-const secret = () => {
-  insist(
-    /^[a-f0-9]{64}$/.test(process.env.ADTIS_DELIVERY_KEY || ""),
-    503,
-    "DELIVERY_UNAVAILABLE",
-    "Entrega transacional não configurada.",
-  );
-  return accessSecret("INVITE", process.env.ADTIS_DELIVERY_KEY);
-};
 export async function handlePublicCapture({
   path,
   req,
@@ -49,13 +38,9 @@ export async function handlePublicCapture({
   }
   if (path === "/api/captacao/register" && req.method === "POST") {
     const b = await bodyOf(req);
-    shape(b, ["slug", "email"]);
-    const s = secret();
-    await pool.query(
-      "SELECT captacao.register_prospect($1,$2,$3,$4,$5,false,$6)",
-      [b.slug, b.email, s.digest, s.ciphertext, "env-v1", requestId],
-    );
-    reply(res, 202, { queued: true });
+    shape(b, ["slug", "email", "name", "phone", "organization", "purpose"]);
+    insist(typeof b.slug==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(b.slug),422,'INVALID_PUBLICATION','Selecione uma chamada pública válida.');
+    reply(res,202,await startInstitutionalRegistration(b,requestId,b.slug));
     return true;
   }
   return false;
@@ -71,34 +56,6 @@ export async function handleCapture({
 }) {
   if (!actor.v2) return false;
   let m;
-  if (
-    (m = path.match(
-      /^\/api\/captacao\/publications\/([a-f0-9-]{36})\/invite$/,
-    )) &&
-    req.method === "POST"
-  ) {
-    const b = await bodyOf(req);
-    shape(b, ["email"]);
-    const s = secret();
-    await transaction(
-      actor,
-      async (c) => {
-        const p = (
-          await c.query("SELECT slug FROM captacao.publication WHERE id=$1", [
-            m[1],
-          ])
-        ).rows[0];
-        insist(p, 404, "NOT_FOUND", "Publicação não encontrada.");
-        await c.query(
-          "SELECT captacao.register_prospect($1,$2,$3,$4,$5,true,$6)",
-          [p.slug, b.email, s.digest, s.ciphertext, "env-v1", requestId],
-        );
-      },
-      { authorizationWrite: true },
-    );
-    reply(res, 202, { queued: true });
-    return true;
-  }
   if (path === "/api/captacao/my-submissions" && req.method === "GET") {
     const data = await transaction(actor, async (c) => ({
       items: (
@@ -247,30 +204,13 @@ export async function handleCapture({
           "SELECT identity.require_permission('captacao.triage',$1)",
           [sid],
         );
-        if (b.grantManager === true) {
-          await c.query("SELECT identity.change_membership($1,$2,true,$3)", [
-            s.author_id,
-            sid,
-            requestId,
-          ]);
-          const parent = (
-            await c.query("SELECT identity.snapshot() s")
-          ).rows[0].s.assignments.find(
-            (g) =>
-              g.role === "SUPERADMIN" ||
-              (g.context === "INTERNAL" && g.actions.includes("role.grant")),
-          );
-          await c.query(
-            "SELECT identity.grant_role($1,'GESTOR_STARTUP',$2,'ENTERPRISE',$3,$4,'infinity',$5)",
-            [
-              s.author_id,
-              roleActions.GESTOR_STARTUP,
-              sid,
-              parent?.id,
-              requestId,
-            ],
-          );
-        }
+        // Não há mais acesso de empresa ao Portal: o único perfil concedível é o Superadmin.
+        insist(
+          b.grantManager !== true,
+          422,
+          "INVALID_ROLE",
+          "O acesso de gestor da empresa não existe mais; somente o perfil Superadmin pode ser concedido.",
+        );
         await c.query("SELECT captacao.finish_admission($1,$2,$3,$4)", [
           s.id,
           sid,

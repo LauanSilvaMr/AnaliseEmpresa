@@ -1,0 +1,132 @@
+{
+  "tool": "axe-core 4.14.1",
+  "evaluatedCases": 10,
+  "automatedOccurrencesBefore": 87,
+  "automatedOccurrencesAfter": 0,
+  "manual": [
+    {
+      "case": "Cadastro abre pelo teclado e posiciona foco no primeiro campo",
+      "pass": true
+    },
+    {
+      "case": "Cadastro devolve foco ao botão acionador com Escape",
+      "pass": true
+    },
+    {
+      "case": "Ranking devolve foco ao acionador após Escape",
+      "pass": true
+    },
+    {
+      "case": "Portal cabe a 320 px",
+      "pass": true
+    }
+  ],
+  "checksPerCase": [
+    {
+      "name": "Visão Geral",
+      "passedRules": 29,
+      "manualReview": [
+        {
+          "rule": "aria-prohibited-attr",
+          "nodes": 1
+        },
+        {
+          "rule": "color-contrast",
+          "nodes": 9
+        }
+      ]
+    },
+    {
+      "name": "Cadastro manual",
+      "passedRules": 20,
+      "manualReview": [
+        {
+          "rule": "aria-prohibited-attr",
+          "nodes": 1
+        }
+      ]
+    },
+    {
+      "name": "Central de Análises",
+      "passedRules": 27,
+      "manualReview": [
+        {
+          "rule": "color-contrast",
+          "nodes": 56
+        }
+      ]
+    },
+    {
+      "name": "Ranking Geral",
+      "passedRules": 33,
+      "manualReview": [
+        {
+          "rule": "aria-prohibited-attr",
+          "nodes": 1
+        },
+        {
+          "rule": "color-contrast",
+          "nodes": 48
+        },
+        {
+          "rule": "label-content-name-mismatch",
+          "nodes": 2
+        }
+      ]
+    },
+    {
+      "name": "Detalhes no Ranking",
+      "passedRules": 14,
+      "manualReview": [
+        {
+          "rule": "color-contrast",
+          "nodes": 11
+        }
+      ]
+    },
+    {
+      "name": "Gestão de Pessoas",
+      "passedRules": 28,
+      "manualReview": [
+        {
+          "rule": "aria-prohibited-attr",
+          "nodes": 1
+        },
+        {
+          "rule": "color-contrast",
+          "nodes": 69
+        }
+      ]
+    },
+    {
+      "name": "Acompanhamento Empresarial 360",
+      "passedRules": 28,
+      "manualReview": [
+        {
+          "rule": "aria-prohibited-attr",
+          "nodes": 2
+        },
+        {
+          "rule": "color-contrast",
+          "nodes": 21
+        }
+      ]
+    },
+    {
+      "name": "Administração Avançada",
+      "passedRules": 19,
+      "manualReview": []
+    },
+    {
+      "name": "Portal Empresarial em 390 px",
+      "passedRules": 17,
+      "manualReview": []
+    },
+    {
+      "name": "Solicitação de acesso em 320 px",
+      "passedRules": 23,
+      "manualReview": []
+    }
+  ],
+  "scope": "Telas e estados examinados em Chromium. Evidência parcial de acessibilidade."
+}

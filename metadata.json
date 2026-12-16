@@ -1,0 +1,6 @@
+{
+  "name": "ADTIS V4 — Central Global de Web Analytics",
+  "description": "Central Global de Web Analytics institucional em tempo real para ADTIS Principal, Sistema Filho e Portal Empresa, restrita ao Super Administrador.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

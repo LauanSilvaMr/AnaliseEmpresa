@@ -40,82 +40,19 @@
   <button class="btn primary" id="saGateRetry" type="button">Verificar novamente</button>
   <small>Somente o servidor pode confirmar identidade, MFA e privilégios. Alterar o HTML não concede acesso ao sistema real.</small>
 </section>
-<header class="topbar gp-banner" role="banner"><div class="gp-text"><h1>Gestão de pessoas</h1><p>Convites, permissões e vínculos da ADTIS em um único fluxo de acompanhamento.</p></div><div class="gp-actions"><span class="gp-chip">Superadmin · nível 1</span><button type="button" class="gp-btn ghost" id="gpManage"><i aria-hidden="true"></i>Gerenciar acessos</button><button type="button" class="gp-btn solid" id="gpNew">Novo convite</button></div></header>
+<header class="topbar gp-banner" role="banner"><div class="gp-text"><h1>Gestão de pessoas</h1><p>Pessoas, permissões e vínculos da ADTIS em um único fluxo de acompanhamento.</p></div><div class="gp-actions"><span class="gp-chip">Superadmin · nível 1</span><button type="button" class="gp-btn ghost" id="gpManage"><i aria-hidden="true"></i>Gerenciar acessos</button></div></header>
 <main id="inicio" class="shell">
-  <div class="tabs" role="tablist" aria-label="Seções da gestão de pessoas"><button class="tab active" id="tabNew" role="tab" aria-selected="true">Novo convite</button><button class="tab" role="tab" id="tabPeople">Pessoas e convites <span class="count">3</span></button><button class="tab" role="tab" id="tabGrants">Editar permissões <span class="count">Superadmin</span></button><button class="tab" role="tab" id="tabRequests">Solicitações <span class="count" id="reqCount">2</span></button><button class="tab" role="tab" id="tabTeams">Equipes e vínculos <span class="count" id="teamCount">3</span></button><button class="tab" role="tab" id="tabAudit">Histórico e auditoria</button></div>
- <div class="panel n-hero-panel" id="heroCreate"><div><div class="eyebrow">CONVITE DE ACESSO</div><h2>Novo convite</h2><p>Defina quem recebe o acesso, o vínculo e as permissões.</p></div><div class="n-actions"><button class="btn" type="button" data-go="tabPeople">Pessoas e convites</button><button class="btn" type="button" data-go="tabGrants">Editar permissões</button></div></div>
-<div class="layout" id="pageCreate">
-  <div class="maincol">
-   <section class="panel" id="identidade">
-    <div class="panelhead"><div><h2>1. Quem vai receber o acesso?</h2><p>Informe os dados principais da pessoa e o vínculo que terá com a plataforma.</p></div><span class="tag" style="margin-left:auto">Etapa 1 de 3</span></div>
-    <div class="section"><div class="formgrid">
-     <div class="field"><label for="nome">Nome completo <em>*</em></label><input class="control" id="nome" value="Mariana Costa" placeholder="Nome e sobrenome" /></div>
-     <div class="field"><label for="email">E-mail de convite <em>*</em></label><input class="control" id="email" inputmode="email" value="mariana.exemplo@empresa.test" placeholder="nome@empresa.com"/><span class="hint">O convite de demonstração não envia mensagens.</span></div>
-     <div class="field"><label for="role">Função principal <em>*</em></label><select class="control" id="role"><option value="analista">Analista</option><option value="admin">Administrador subordinado</option><option value="gestor">Gestor empresarial</option><option value="colaborador">Colaborador empresarial</option><option value="personalizado">Personalizado</option></select><span class="hint">A função sugere permissões iniciais, que podem ser ajustadas.</span></div>
-     <div class="field"><label for="org">Organização vinculada</label><select class="control" id="org"><option>ADTIS — Organização de demonstração</option><option>Empresa de exemplo</option></select><span class="hint">O vínculo também limita quais dados podem ser acessados.</span></div>
-    </div><div class="mini-line"><div><strong>Exigir verificação adicional na ativação</strong><br/><span>Recomendado para acessos com poderes de revisão e administração.</span></div><label class="switch" aria-label="Exigir verificação adicional"><input id="extra" type="checkbox" checked><span class="slider"></span></label></div></div>
-   </section>
+  <div class="tabs" role="tablist" aria-label="Seções da gestão de pessoas"><button class="tab active" role="tab" id="tabPeople" aria-selected="true">Pessoas <span class="count">3</span></button><button class="tab" role="tab" id="tabGrants">Editar permissões <span class="count">Superadmin</span></button><button class="tab" role="tab" id="tabTeams">Equipes e vínculos <span class="count" id="teamCount">3</span></button><button class="tab" role="tab" id="tabAudit">Histórico e auditoria</button></div>
 
-   <section class="panel" id="accessPolicies">
-     <div class="panelhead"><div><h2>2. Vínculos, validade e segurança</h2><p>Defina até quando a pessoa terá acesso e quais verificações serão exigidas.</p></div><span class="tag" style="margin-left:auto">Configuração adicional</span></div>
-     <div class="section">
-       <div class="formgrid">
-         <div class="field"><label for="team">Equipe de trabalho</label><select class="control" id="team"><option>Equipe de Análises</option><option>Governança DISEC</option><option>Relacionamento Empresarial</option><option>Sem equipe definida</option></select><span class="hint">Facilita identificar a área responsável pelo usuário.</span></div>
-         <div class="field"><label for="supervisor">Responsável pela conta</label><select class="control" id="supervisor"><option>Superadmin sintético</option><option>Coordenação de Análises</option><option>Gestor de Relacionamento</option></select><span class="hint">Responsável por acompanhar o acesso e futuras revisões.</span></div>
-         <div class="field"><label for="startAccess">Início do acesso</label><input class="control" type="date" id="startAccess"/><span class="hint">Em branco: começa após a ativação autorizada.</span></div>
-         <div class="field"><label for="endAccess">Expiração do acesso</label><input class="control" type="date" id="endAccess"/><span class="hint">Em branco: sem expiração programada (conforme política).</span></div>
-         <div class="field"><label for="inviteLife">Prazo de validade do convite</label><select class="control" id="inviteLife"><option value="24h">24 horas</option><option value="72h" selected>3 dias</option><option value="7d">7 dias</option><option value="14d">14 dias</option></select></div>
-         <div class="field"><label for="grantReason">Motivo da concessão</label><input class="control" id="grantReason" placeholder="Ex.: Avaliação de startups da chamada atual"/><span class="hint">Obrigatório no protótipo para concessão de poderes sensíveis.</span></div>
-       </div>
-       <div class="n-section"><h3>Escopo das empresas</h3><p>Mesmo com permissão para visualizar ou editar, a pessoa só deve operar os registros permitidos pelo vínculo empresarial.</p>
-         <div class="n-choices"><label class="n-choice"><input type="radio" name="scope" value="assigned" checked> Somente empresas atribuídas</label><label class="n-choice"><input type="radio" name="scope" value="org"> Organizações vinculadas</label><label class="n-choice"><input type="radio" name="scope" value="global"> Visão global administrativa</label></div>
-         <div class="n-callout">ⓘ O escopo global é apenas uma opção ilustrativa. Na ADTIS real, ele depende da função e das autorizações verificadas no backend.</div>
-       </div>
-       <div class="n-section" id="secretConfig">
-         <div class="sv-card">
-           <div class="sv-heading"><div><h3>Código secreto de ativação</h3><p>Segunda conferência para o primeiro acesso. O código só é solicitado quando a opção <strong>“Exigir verificação adicional na ativação”</strong> estiver ativada no convite.</p></div></div>
-           <div class="sv-two">
-             <div class="field"><label for="secretPhrase">Código secreto <em>* se exigido</em></label><input class="control" type="password" id="secretPhrase" autocomplete="new-password" placeholder="Gere um código de pelo menos 16 caracteres" spellcheck="false"/><span class="hint">Entregar por canal separado do convite. Nunca enviar junto com o link.</span></div>
-             <div class="field"><label for="secretConfirm">Confirmar código</label><input class="control" type="password" id="secretConfirm" autocomplete="new-password" placeholder="Repita exatamente o código" spellcheck="false"/><span class="hint">Apenas o Superadmin autorizado configura esta etapa.</span></div>
-           </div>
-           <div class="sv-tools"><button class="btn primary" id="generateSecret" type="button">✧ Gerar código forte</button><button class="btn" id="showSecret" type="button" aria-pressed="false">◉ Mostrar código</button><button class="btn" id="copySecret" type="button">⧉ Copiar código</button><span class="tag" id="secretMode">Ativação reforçada ligada</span></div>
-           <p class="sv-status" id="secretStatus" aria-live="polite">Aguardando configuração do código secreto.</p>
-           <div class="sv-tip">ⓘ <strong>Código secreto ≠ MFA.</strong> O código secreto confirma a ativação inicial; o MFA exige outro código temporário nos logins protegidos. A pessoa ainda precisa possuir conta, vínculo e permissões autorizadas.</div>
-         </div>
-       </div>
-       <div class="n-section"><h3>Camadas de proteção</h3><p>Configure exigências adicionais para acessar ou executar ações sensíveis.</p>
-         <div class="n-options">
-           <div class="n-option"><strong>Autenticação multifator (MFA)</strong><small>Solicita um código de autenticador além do login.</small><label class="n-check"><input id="policyMfa" type="checkbox" checked> Exigir MFA após ativação</label></div>
-           <div class="n-option"><strong>Revisão de concessões críticas</strong><small>Ações que envolvem administração ou publicação requerem verificação reforçada.</small><label class="n-check"><input id="policyApproval" type="checkbox" checked> Exigir revisão adicional</label></div>
-           <div class="n-option"><strong>Bloqueio por inatividade</strong><small>Recomendar revisão da conta quando ficar sem uso.</small><label class="n-check"><input id="policyIdle" type="checkbox"> Sinalizar após 30 dias</label></div>
-           <div class="n-option"><strong>Notificação de alterações</strong><small>Indicar na auditoria quando permissões ou vínculos mudarem.</small><label class="n-check"><input id="policyAlert" type="checkbox" checked> Registrar alertas administrativos</label></div>
-         </div>
-       </div>
-     </div>
-   </section>
-
-   <section class="panel" id="permissoes">
-    <div class="permission-intro"><div class="titleline"><div><div class="eyebrow" style="margin-bottom:4px">PERMISSÕES EXPLICADAS</div><h2>3. O que essa pessoa pode fazer?</h2><p>Em vez de dezenas de caixas sem contexto, as permissões estão separadas por área. Cada opção explica o efeito do acesso; o ícone na própria permissão indica o tipo de ação.</p></div><span class="tag">Etapa 3 de 3</span></div></div>
-    <div class="presets"><small>Comece por um perfil:</small><button class="preset active" data-preset="analista">Analista</button><button class="preset" data-preset="admin">Administrador</button><button class="preset" data-preset="gestor">Gestor empresarial</button><button class="preset" data-preset="colaborador">Colaborador</button><button class="preset" data-preset="nenhum">Limpar seleção</button></div>
-    <div class="preset-desc" id="presetDesc">Analista: visualiza cadastros, trabalha nas análises atribuídas e registra evidências. Não publica resultados nem gerencia usuários por padrão.</div>
-    <div class="toolbar"><label class="searchbox"><span>⌕</span><input type="search" id="search" placeholder="Buscar uma permissão: publicar, documentos, questionário..." aria-label="Buscar permissões"/></label><div class="toolbaropts"><label><input id="onlySelected" type="checkbox"/> Somente selecionadas</label><button class="linkbtn" id="openAll">Expandir tudo</button></div></div>
-    <div class="permission-feedback" id="permissionFeedback" aria-live="polite"><span>Escolha uma ação. A indicação ao lado de cada permissão mostra seu nível de acesso. As selecionadas aparecem no resumo.</span></div><div class="modules" id="modules"></div>
-   </section>
-  </div>
-  <aside class="sidebar">
-    <section class="panel summary" tabindex="0" aria-label="Resumo do acesso e permissões selecionadas"><h3>Resumo do acesso</h3><p class="subtitle">Confira as permissões propostas. Contas pendentes terão zero acesso até a aprovação e a liberação.</p><div class="selected-score"><div><span>Permissões selecionadas</span><br/><strong id="total">0</strong></div><div style="font-size:27px;opacity:.85">✓</div></div><div class="level-title">Composição do acesso concedido</div><div class="level-meter" role="img" aria-label="Proporção dos tipos de permissão concedida"><span id="meterRead"></span><span id="meterWrite"></span><span id="meterCritical"></span><span id="meterDanger"></span></div><p class="level-explainer" id="levelExplainer">Selecione as permissões para ver o impacto deste acesso.</p><div class="statrows"><div><span>👁 &nbsp;Consulta</span><strong id="readCount">0</strong></div><div><span>✎ &nbsp;Alteração</span><strong id="writeCount">0</strong></div><div><span>⚑ &nbsp;Aprovação / gestão</span><strong id="criticalCount">0</strong></div><div><span>Perfil escolhido</span><strong id="selectedRole">Analista</strong></div></div><div style="font-size:11px;font-weight:800;margin-bottom:9px">Algumas ações concedidas</div><div class="selected-list" id="selectedList"></div><div class="warn" id="riskWarn"><strong>⚠ Acesso sensível</strong><br/>Permissões de aprovação, publicação ou gestão de pessoas exigem conferência do Superadmin.</div><div class="actions-side"><button class="btn primary" id="simulate">Revisar convite →</button><button class="btn" id="makeInvite">Criar convite de demonstração</button><button class="btn" id="export">Exportar seleção (JSON)</button></div><p class="smallnote">Demonstração local: nenhum usuário real será criado. A ativação e as permissões exigem aprovação e liberação administrativas.</p></section>
-  </aside>
- </div>
-
-<section class="n-page" id="pagePeople" hidden>
- <div class="panel n-hero-panel"><div><div class="eyebrow">GESTÃO DO CICLO DE VIDA</div><h2>Pessoas e convites</h2><p>Acompanhe quem foi convidado, quem já ativou a conta e quais acessos precisam de atenção.</p></div><div class="n-actions"><button class="btn" id="downloadPeople">Exportar lista</button><button class="btn" type="button" data-open-tab="tabGrants">Editar permissões</button><button class="btn primary" data-open-tab="tabNew">Novo convite</button></div></div>
+<section class="n-page" id="pagePeople">
+ <div class="panel n-hero-panel"><div><div class="eyebrow">GESTÃO DO CICLO DE VIDA</div><h2>Pessoas</h2><p>Acompanhe as contas cadastradas, permissões, equipes e validade de acesso.</p></div><div class="n-actions"><button class="btn" id="downloadPeople">Exportar lista</button><button class="btn" type="button" data-open-tab="tabGrants">Editar permissões</button></div></div>
  <div class="n-stats" id="peopleStats"></div>
  <div class="panel n-panel people-directory">
-  <div class="n-directory-heading"><div><div class="section-overline">DIRETÓRIO DE CONTAS</div><h3>Contas e convites registrados</h3><p class="n-sub">Consulte pessoas, vínculos e situação de cada conta. Os dados desta versão são fictícios.</p></div><span class="n-record-count" id="peopleResults" aria-live="polite">3 registros</span></div>
+  <div class="n-directory-heading"><div><div class="section-overline">DIRETÓRIO DE CONTAS</div><h3>Contas registradas</h3><p class="n-sub">Consulte pessoas, vínculos e situação de cada conta.</p></div><span class="n-record-count" id="peopleResults" aria-live="polite">3 registros</span></div>
   <div class="n-tools"><label class="searchbox"><span>⌕</span><input id="peopleSearch" placeholder="Buscar nome, e-mail, perfil, equipe..."/></label><select class="control" id="peopleFilter"><option value="all">Todos os estados</option><option value="Ativo">Ativos</option><option value="Pendente">Convite pendente</option><option value="Suspenso">Suspensos</option><option value="Revogado">Revogados</option></select></div>
-  <div class="n-table-wrap"><table class="n-table"><thead><tr><th>Pessoa</th><th>Perfil e equipe</th><th>Vínculo</th><th>Situação</th><th>Validade</th><th>Ações</th></tr></thead><tbody id="peopleTable"></tbody></table></div>
+  <div class="n-table-wrap"><table class="n-table"><thead><tr><th>Pessoa</th><th>Perfil e vínculo</th><th>Situação da conta</th><th>Ações</th></tr></thead><tbody id="peopleTable"></tbody></table></div>
  </div>
- <div class="n-callout"><strong>Segurança de acesso:</strong> usuários suspensos devem ter as sessões revogadas pelo backend. Nesta versão, a suspensão é apenas simulada.</div>
+ <div class="n-callout"><strong>Segurança de acesso:</strong> usuários suspensos devem ter as sessões revogadas pelo backend.</div>
 </section>
 
 <section class="n-page" id="pageGrants" hidden>
@@ -160,11 +97,6 @@
   </div>
 </section>
 
-<section class="n-page" id="pageRequests" hidden>
- <div class="panel n-hero-panel"><div><div class="eyebrow">GOVERNANÇA E APROVAÇÃO</div><h2>Solicitações de acesso</h2><p>Analise alterações pedidas por equipes sem conceder privilégios automaticamente.</p></div><div class="n-actions"><button class="btn" id="showResolved">Ver resolvidas</button><button class="btn primary" id="requestNew">Simular solicitação</button></div></div>
- <div class="n-stats" id="requestStats"></div><div class="n-requests" id="requestsList"></div>
- <div class="n-callout"><strong>Ambiente de demonstração:</strong> aprovar uma solicitação não altera permissões reais nem grava dados no servidor.</div>
-</section>
 <section class="n-page" id="pageTeams" hidden>
  <div class="panel n-hero-panel"><div><div class="eyebrow">ORGANIZAÇÃO DAS EQUIPES</div><h2>Equipes e vínculos</h2><p>Organize os grupos de trabalho, edite responsáveis ou exclua equipes com confirmação. A exclusão não remove pessoas nem permissões.</p></div><div class="n-actions"><button class="btn primary" id="teamNew">Criar equipe</button></div></div>
  <div class="n-cards" id="teamsList"></div>
@@ -175,7 +107,6 @@
     <div class="adtis-ti-kpi"><span class="adtis-ti-kpi-icon" aria-hidden="true">♟</span><div class="adtis-ti-kpi-body"><small>Equipes cadastradas</small><strong id="adtis-ti-teams">3</strong></div></div>
     <div class="adtis-ti-kpi"><span class="adtis-ti-kpi-icon" aria-hidden="true">♧</span><div class="adtis-ti-kpi-body"><small>Pessoas vinculadas</small><strong id="adtis-ti-people">3</strong></div></div>
     <div class="adtis-ti-kpi"><span class="adtis-ti-kpi-icon" aria-hidden="true">✓</span><div class="adtis-ti-kpi-body"><small>Contas liberadas</small><strong id="adtis-ti-active">2</strong></div></div>
-    <div class="adtis-ti-kpi"><span class="adtis-ti-kpi-icon" aria-hidden="true">◷</span><div class="adtis-ti-kpi-body"><small>Solicitações pendentes</small><strong id="adtis-ti-requests">2</strong></div></div>
   </div>
   <div class="adtis-ti-grid">
     <section class="adtis-ti-panel"><h4>Responsabilidade de equipe</h4><p>Responsáveis pelos grupos operacionais cadastrados.</p><div class="adtis-ti-list" id="adtis-ti-leaders"><div class="adtis-ti-list-row"><span>Coordenação de Análises</span><strong>1 vínculo</strong></div></div></section>
@@ -187,24 +118,17 @@
 </div>
 </section>
 <section class="n-page" id="pageAudit" hidden>
- <div class="panel n-hero-panel"><div><div class="eyebrow">RASTREABILIDADE</div><h2>Histórico e auditoria</h2><p>Visualize convites, decisões, suspensões e alterações simuladas durante a navegação.</p></div><div class="n-actions"><button class="btn" id="downloadAudit">Exportar histórico</button></div></div>
- <div class="panel n-panel audit-panel"><div class="n-directory-heading"><div><div class="section-overline">LOG DE AÇÕES</div><h3>Registro de atividades</h3><p class="n-sub">Histórico de ações e responsáveis registrados nesta sessão de demonstração.</p></div><span class="n-record-count" id="auditResults" aria-live="polite">0 eventos</span></div><div class="n-tools"><select class="control" id="auditFilter"><option value="all">Todos os eventos</option><option value="convite">Convites</option><option value="conta">Contas</option><option value="solicitacao">Solicitações</option><option value="equipe">Equipes</option></select><label class="searchbox"><span>⌕</span><input id="auditSearch" placeholder="Buscar evento ou responsável"/></label></div><div class="n-audit" id="auditList"></div></div>
+ <div class="panel n-hero-panel"><div><div class="eyebrow">RASTREABILIDADE</div><h2>Histórico e auditoria</h2><p>Visualize decisões, suspensões e alterações registradas durante a navegação.</p></div><div class="n-actions"><button class="btn" id="downloadAudit">Exportar histórico</button></div></div>
+ <div class="panel n-panel audit-panel"><div class="n-directory-heading"><div><div class="section-overline">LOG DE AÇÕES</div><h3>Registro de atividades</h3><p class="n-sub">Histórico de ações e responsáveis registrados nesta sessão de demonstração.</p></div><span class="n-record-count" id="auditResults" aria-live="polite">0 eventos</span></div><div class="n-tools"><select class="control" id="auditFilter"><option value="all">Todos os eventos</option><option value="conta">Contas</option><option value="equipe">Equipes</option></select><label class="searchbox"><span>⌕</span><input id="auditSearch" placeholder="Buscar evento ou responsável"/></label></div><div class="n-audit" id="auditList"></div></div>
 </section>
-<dialog class="n-dialog" id="editModal"><div class="n-dialog-head"><h2 id="editTitle">Detalhes</h2><button class="btn" id="closeDialog" aria-label="Fechar janela">✕</button></div><div class="n-dialog-body" id="editBody"></div><div class="n-dialog-foot"><button class="btn" id="dialogCancel">Fechar</button><button class="btn primary" id="dialogConfirm">Confirmar simulação</button></div></dialog>
+<dialog class="n-dialog" id="editModal" aria-labelledby="editTitle"><div class="n-dialog-head"><h2 id="editTitle">Detalhes</h2><button class="btn" id="closeDialog" aria-label="Fechar janela">✕</button></div><div class="n-dialog-body" id="editBody"></div><div class="n-dialog-foot"><button class="btn" id="dialogCancel">Fechar</button><button class="btn primary" id="dialogConfirm">Confirmar simulação</button></div></dialog>
 
 </main>
 <footer class="footer"><span>ADTIS 2.0 · Protótipo visual de gestão de acessos</span><span>Sem conexão com API ou banco de dados · Dados fictícios</span></footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script id="adtis-resumo-acesso-adapta-altura-v2" src="/src/panels/gestao-pessoas/scripts/script-01.js"></script>
 <script src="/src/panels/gestao-pessoas/scripts/script-02.js"></script>
 
 <script src="/src/panels/gestao-pessoas/scripts/script-03.js"></script>
-
-
-<script src="/src/panels/gestao-pessoas/scripts/script-04.js"></script>
-
-<script src="/src/panels/gestao-pessoas/scripts/script-05.js"></script>
-
 
 <script src="/src/panels/gestao-pessoas/scripts/script-06.js"></script>
 
@@ -212,51 +136,22 @@
 
 <script src="/src/panels/gestao-pessoas/scripts/script-08.js"></script>
 <script src="/src/panels/gestao-pessoas/scripts/script-09.js"></script>
-<script src="/src/panels/gestao-pessoas/scripts/script-10.js"></script>
-<script src="/src/panels/gestao-pessoas/scripts/script-11.js"></script>
-<script src="/src/panels/gestao-pessoas/scripts/script-12.js"></script>
-<script src="/src/panels/gestao-pessoas/scripts/script-13.js"></script>
 <script src="/src/panels/gestao-pessoas/scripts/script-14.js"></script>
 
 <link rel="stylesheet" href="/src/panels/gestao-pessoas/styles/css-18.css">
-<script src="/src/panels/gestao-pessoas/scripts/script-15.js"></script>
-
-
 <link rel="stylesheet" href="/src/panels/gestao-pessoas/styles/css-19.css">
-
-
 <link rel="stylesheet" href="/src/panels/gestao-pessoas/styles/css-20.css">
-
 <link rel="stylesheet" href="/src/panels/gestao-pessoas/styles/css-21.css">
-
-
 <link rel="stylesheet" href="/src/panels/gestao-pessoas/styles/css-22.css">
-
-
 <link rel="stylesheet" href="/src/panels/gestao-pessoas/styles/css-23.css">
-<script src="/src/panels/gestao-pessoas/scripts/script-16.js"></script>
-
-
 <link rel="stylesheet" href="/src/panels/gestao-pessoas/styles/css-24.css">
-<script src="/src/panels/gestao-pessoas/scripts/script-17.js"></script>
-
-
 <link rel="stylesheet" href="/src/panels/gestao-pessoas/styles/css-25.css">
-<script src="/src/panels/gestao-pessoas/scripts/script-18.js"></script>
-
-
 <link rel="stylesheet" href="/src/panels/gestao-pessoas/styles/css-26.css">
-<script src="/src/panels/gestao-pessoas/scripts/script-19.js"></script>
-
 <link rel="stylesheet" href="/src/panels/gestao-pessoas/styles/css-27.css">
 <script src="/src/panels/gestao-pessoas/scripts/script-20.js"></script>
 
 <link rel="stylesheet" href="/src/panels/gestao-pessoas/styles/css-28.css">
-
 <link rel="stylesheet" href="/src/panels/gestao-pessoas/styles/css-29.css">
-<script src="/src/panels/gestao-pessoas/scripts/script-21.js"></script>
-
-<script src="/src/panels/gestao-pessoas/scripts/script-22.js"></script>
 <link rel="stylesheet" href="/src/panels/gestao-pessoas/styles/css-30.css">
 <script src="/src/panels/gestao-pessoas/scripts/script-23.js"></script>
 <script id="adtis-pessoas-panoramico-script" src="/src/panels/gestao-pessoas/scripts/script-24.js"></script>

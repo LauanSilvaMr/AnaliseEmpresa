@@ -1,3 +1,4 @@
+import {sharedPublicationFixture} from './shared-publication-fixture.mjs';
 import {artifactPath} from './artifacts.mjs';
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID, createHash } from "node:crypto";
@@ -9,6 +10,7 @@ target.inspect();
 process.env.NODE_ENV = "test";
 process.env.AUTH_MODE = "admin";
 process.env.ADTIS_V2_ENABLED = "true";
+
 process.env.DB_HOST = "never-connect.invalid";
 process.env.DB_NAME = "never_connect";
 process.env.DB_APP_PASSWORD = randomBytes(32).toString("hex");
@@ -91,6 +93,12 @@ try {
     "INSERT INTO adtis.admin_session(token_hash,user_id,expires_at) VALUES($1,'lsnADMIN',now()+interval '15 minutes')",
     [digest],
   );
+  // This direct session is an authenticated authorization fixture, matching
+  // testRuntime's MFA-aware session helper rather than bypassing the v2 policy.
+  await root.query(
+    "INSERT INTO identity.session_security(token_hash,active_context,recent_auth_at,password_verified_at,factor_level,mfa_verified_at) VALUES($1,'INTERNAL',now(),now(),CASE WHEN identity.mfa_needed('lsnADMIN') THEN 2 ELSE 1 END,CASE WHEN identity.mfa_needed('lsnADMIN') THEN now() END)",
+    [digest],
+  );
   cookie = "adtis_session=" + token;
   await check("SESSION_HTTP", async () => {
     const { r, json } = await req("/session");
@@ -100,7 +108,7 @@ try {
     assert.ok(!JSON.stringify(json).includes(digest));
   });
   await check("V2_ORIGIN_BEFORE_MUTATION", async () => {
-    const r = await fetch(origin + "/api/captacao/questionnaires", {
+    const r = await fetch(origin + "/api/workflow/startups/" + randomUUID() + "/plans", {
       method: "POST",
       headers: {
         origin: "https://foreign.invalid",
@@ -129,55 +137,16 @@ try {
       },
     ],
   };
-  let questionnaire, versionId, publication;
-  await check("BUILDER_HTTP_AND_IDEMPOTENCY", async () => {
-    const key = randomUUID();
-    const first = await req(
-      "/captacao/questionnaires",
-      "POST",
-      { definition: form },
-      key,
-    );
-    assert.equal(first.r.status, 201, JSON.stringify(first.json));
-    questionnaire = first.json.id;
-    versionId = first.json.versionId;
-    const replay = await req(
-      "/captacao/questionnaires",
-      "POST",
-      { definition: form },
-      key,
-    );
-    assert.equal(replay.r.status, 201, JSON.stringify(replay.json));
-    assert.deepEqual(replay.json, first.json);
-    assert.equal(replay.r.headers.get("Idempotency-Replayed"), "true");
-  });
-  await check("REVIEW_PUBLISH_IMMUTABLE_HTTP", async () => {
-    const review = await req(
-      "/captacao/versions/" + versionId + "/review",
-      "POST",
-      { revision: 1 },
-    );
-    assert.equal(review.r.status, 200, JSON.stringify(review.json));
-    const publish = await req(
-      "/captacao/versions/" + versionId + "/publish",
-      "POST",
-      { revision: 2 },
-    );
-    assert.equal(publish.r.status, 201, JSON.stringify(publish.json));
-    publication = publish.json.id;
-    const edit = await req(
-      "/captacao/versions/" + versionId + "/save",
-      "POST",
-      { revision: 3, definition: { ...form, title: "must fail" } },
-    );
-    assert.equal(edit.r.status, 409, JSON.stringify(edit.json));
-    const duplicate = await req(
-      "/captacao/versions/" + versionId + "/duplicate",
-      "POST",
-      {},
-    );
-    assert.equal(duplicate.r.status, 201, JSON.stringify(duplicate.json));
-    assert.equal(duplicate.json.number, 2);
+  const {id:publication,versionId}=await sharedPublicationFixture({target,root},form,{audience:'AUTHENTICATED'});
+  await check("RETIRED_BUILDER_AND_CAMPAIGN_HTTP_ARE_ABSENT", async () => {
+    for(const [path,method,body] of [
+      ['/captacao/questionnaires','GET'],['/captacao/questionnaires','POST',{definition:form}],
+      ['/captacao/library','GET'],['/captacao/library','POST',{question:{}}],
+      ...['save','review','publish','duplicate'].map(action=>['/captacao/versions/'+versionId+'/'+action,'POST',{}]),
+      ['/v2/campaigns','GET'],['/v2/campaigns','POST',{}],
+    ]){
+      const {r}=await req(path,method,body);assert.equal(r.status,404,path);
+    }
   });
   await check("INVITATION_AND_REAL_UNIFIED_LOGIN", async () => {
     const sa = (
@@ -187,7 +156,7 @@ try {
     ).rows[0].id;
     const secret = accessSecret("INVITE", process.env.ADTIS_DELIVERY_KEY),
       code = emailVerificationCode(),
-      login = "synthetic-" + randomUUID() + "@example.invalid";
+      login = "synthetic." + randomUUID().replaceAll("-", "") + "@adtis.org.br";
     const company = (
       await root.query(
         "SELECT id FROM adtis.startup WHERE archived_at IS NULL LIMIT 1",
@@ -244,6 +213,7 @@ try {
     const accept = await req("/identity/accept", "POST", {
       token: secret.token,
       password,
+      passwordConfirmation: password,
       name: "Synthetic Manager",
     });
     assert.equal(accept.r.status, 201, JSON.stringify(accept.json));
@@ -454,56 +424,80 @@ try {
       if (r.url().includes("/api/") && r.status() >= 400)
         console.log("BROWSER_API_ERROR", new URL(r.url()).pathname, r.status());
     });
-    await check("BROWSER_UNIFIED_SUPERADMIN_AND_BUILDER", async () => {
+    await check("BROWSER_RETIRED_CAPTURE_AND_ACCOUNT_MANAGER_ABSENT", async () => {
       await page.goto(origin);
-      await page
-        .getByRole("button", { name: "Campanhas e questionários", exact: true })
-        .click({ timeout: 10000 })
-        .catch(async (e) => {
+      await page.waitForFunction(()=>window.ADTIS_BRIDGE_STATUS==='ready');
+      assert.equal(await page.getByRole('link',{name:'Captação e Questionários',exact:true}).count(),0);
+      assert.equal(await page.getByRole('button',{name:'Contas neste navegador',exact:true}).count(),0);
+      assert.equal(await page.locator('#adtis-capture-center,#adtis-account-manager').count(),0);
+      assert.deepEqual(errors,[]);
+      for (const [width, height] of [
+        [320, 568],
+        [390, 844],
+        [768, 1024],
+        [1366, 768],
+        [1440, 900],
+        [1920, 1080],
+        [2560, 1440],
+        [3440, 1440],
+      ]) {
+        await page.setViewportSize({ width, height });
+        // Sidebar width animates over 0.25s; wait for transitions and layout to settle.
+        await page
+          .waitForFunction(
+            (expectedWidth) =>
+              window.innerWidth === expectedWidth &&
+              document.documentElement.scrollWidth <= window.innerWidth,
+            width,
+            { timeout: 3000 },
+          )
+          .catch(() => {});
+        const layout = await page.evaluate(() => ({
+          viewport: innerWidth,
+          height: innerHeight,
+          width: document.documentElement.scrollWidth,
+          overflow: [...document.querySelectorAll("body *")]
+            .map((el) => ({
+              id: el.id,
+              tag: el.tagName,
+              class: el.className?.toString().slice(0, 100),
+              left: el.getBoundingClientRect().left,
+              right: el.getBoundingClientRect().right,
+            }))
+            .filter((el) => el.right > innerWidth + 1 && el.right > el.left)
+            .slice(0, 15),
+        }));
+        if (layout.width > layout.viewport) {
+          console.log("BROWSER_VIEWPORT_OVERFLOW", JSON.stringify(layout));
+        }
+        if (width === 390) {
           await page.screenshot({
-            path: artifactPath('ADTIS-2.0-NAVEGADOR-PENDENTE.png'),
+            path: artifactPath("ADTIS-2.0-NAVEGACAO-MOBILE.png"),
             fullPage: true,
           });
-          console.log(
-            "BROWSER_STATE",
-            (await page.locator("body").innerText()).slice(0, 900),
-            errors,
-          );
-          throw e;
-        });
-      await page
-        .getByRole("heading", { name: "Construtor de questionários" })
-        .waitFor();
-      await page
-        .getByRole("button", { name: "Adicionar pergunta", exact: true })
-        .click();
-      assert.equal(
-        await page.getByText("Pergunta 1", { exact: true }).count(),
-        1,
-      );
-      assert.deepEqual(errors, []);
-      assert.ok(
-        (
-          await page
-            .getByRole("heading", { name: "Construtor de questionários" })
-            .locator("..")
-            .locator("..")
-            .boundingBox()
-        ).width > 900,
-      );
-      await page.setViewportSize({ width: 390, height: 844 });
-      assert.ok(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= window.innerWidth,
-        ),
-      );
+        }
+        assert.ok(
+          layout.width <= layout.viewport,
+          `Horizontal overflow at ${width}x${height}: scrollWidth=${layout.width} > innerWidth=${layout.viewport}`,
+        );
+      }
       await page.setViewportSize({ width: 1440, height: 1000 });
+      await page.waitForFunction(
+        () =>
+          window.innerWidth === 1440 &&
+          document.documentElement.scrollWidth <= window.innerWidth,
+        null,
+        { timeout: 3000 },
+      );
       await page.screenshot({
-        path: artifactPath('ADTIS-2.0-CONSTRUTOR.png'),
+        path: artifactPath('ADTIS-2.0-NAVEGACAO-SEM-LEGADO.png'),
         fullPage: true,
       });
     });
-    await page.waitForLoadState("networkidle");
+    // The browser check above awaited the authenticated shell and responsive layout.
+    // SSE/telemetry may keep the connection active indefinitely. Close the context
+    // and let the existing server cleanup drain pending HTTP handlers.
+    assert.deepEqual(errors, []);
     await context.close();
   }
 } finally {

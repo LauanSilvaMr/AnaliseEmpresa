@@ -1,0 +1,349 @@
+{
+  "base": "549214c06b899aeb5e2052a6955024cd8135c8da",
+  "workflow": {
+    "url": "https://github.com/LauanSilvaMr/AnaliseEmpresa/actions/runs/45592465447/attempts/2",
+    "attempt": 2,
+    "conclusion": "failure",
+    "reportedJobs": 6,
+    "jobsWithoutRunner": 6,
+    "jobsWithoutSteps": 6,
+    "jobLogHttpStatus": 404,
+    "jobLogError": "BlobNotFound"
+  },
+  "productionImagePostgres16": {
+    "image": "sha256:b551823097c40dc42810359f043ac80e3152707c90d368b68b822e1756080d64",
+    "dockerHealth": "healthy",
+    "network": "none (namespace compartilhado apenas com o PostgreSQL descartável)",
+    "health": "ok",
+    "tlsVerified": true,
+    "database": "PostgreSQL 16.15",
+    "realLoginAndSecureSession": true,
+    "userId": 1000,
+    "privateStorageMode": "0700",
+    "scanner": "ClamAV 1.4.6"
+  },
+  "node": "22.23.5",
+  "installerParity": [
+    {
+      "command": "node scripts/test-v2-disposable.mjs --installer-only --postgres16",
+      "proof": {
+        "id": "0c27e6fc108556ada8f0951231f7f5043374dc6db8b72fddb2e6e96e97ee08ac",
+        "network": "none",
+        "mounts": [],
+        "ports": {},
+        "database": "adtis_v2_test",
+        "postgresMajor": 16,
+        "tmpfs": true
+      },
+      "commands": [
+        {
+          "entry": "tests/v2-installer-parity.mjs",
+          "result": "PASS"
+        }
+      ],
+      "disposed": true,
+      "results": [
+        {
+          "id": "PSQL_FRESH_013_UPGRADE_REAPPLY_PRESERVATION",
+          "result": "PASS",
+          "migrations": 60
+        },
+        {
+          "id": "UNSAFE_EXISTING_ROLE_ABORTS_WITHOUT_REPAIRING_OR_ROTATING_SECRETS",
+          "result": "PASS"
+        },
+        {
+          "id": "NODE_PSQL_OBJECT_POLICY_FUNCTION_AND_GRANT_PARITY",
+          "result": "PASS",
+          "objects": 1828
+        },
+        {
+          "id": "INSTALLER_NEGATIVE_PRIVILEGES",
+          "result": "PASS"
+        }
+      ]
+    },
+    {
+      "command": "node scripts/test-v2-disposable.mjs --installer-only",
+      "proof": {
+        "id": "b964c3f53684d56aabb243dd13c77fac2724dde43e422244b13638d950566c73",
+        "network": "none",
+        "mounts": [],
+        "ports": {},
+        "database": "adtis_v2_test",
+        "postgresMajor": 18,
+        "tmpfs": true
+      },
+      "commands": [
+        {
+          "entry": "tests/v2-installer-parity.mjs",
+          "result": "PASS"
+        }
+      ],
+      "disposed": true,
+      "results": [
+        {
+          "id": "PSQL_FRESH_013_UPGRADE_REAPPLY_PRESERVATION",
+          "result": "PASS",
+          "migrations": 60
+        },
+        {
+          "id": "UNSAFE_EXISTING_ROLE_ABORTS_WITHOUT_REPAIRING_OR_ROTATING_SECRETS",
+          "result": "PASS"
+        },
+        {
+          "id": "NODE_PSQL_OBJECT_POLICY_FUNCTION_AND_GRANT_PARITY",
+          "result": "PASS",
+          "objects": 2351
+        },
+        {
+          "id": "INSTALLER_NEGATIVE_PRIVILEGES",
+          "result": "PASS"
+        }
+      ]
+    }
+  ],
+  "frontendBuild": {
+    "verifiedPages": 8,
+    "verifiedScripts": 49,
+    "previewRoutes": [
+      "/",
+      "/pages/analises.html",
+      "/pages/ranking-geral.html",
+      "/pages/gestao-pessoas.html",
+      "/pages/acompanhamento-360.html",
+      "/src/shell/overview-controller.js"
+    ]
+  },
+  "benchmark": {
+    "command": "node scripts/test-v2-disposable.mjs --intelligence-benchmark",
+    "scenarios": [
+      {
+        "companies": 100,
+        "required": true,
+        "status": "PASS"
+      },
+      {
+        "companies": 1000,
+        "required": true,
+        "status": "PASS"
+      },
+      {
+        "companies": 10000,
+        "required": true,
+        "status": "PASS"
+      },
+      {
+        "companies": 25000,
+        "required": false,
+        "status": "LIMITATION"
+      },
+      {
+        "companies": 50000,
+        "required": false,
+        "status": "FAILED"
+      }
+    ],
+    "optionalLimitations": {
+      "25000": "Erros 57014 e 53100 em amostras da carteira",
+      "50000": "Espaço esgotado no pg_wal do PostgreSQL descartável"
+    }
+  },
+  "homologacao": {
+    "command": "npm run test:homologacao",
+    "exitCode": 0,
+    "unitPassed": 199,
+    "unitFailed": 0,
+    "postgresMajor": 18,
+    "runs": [
+      {
+        "proof": {
+          "id": "e2e32dc80741e35d2ac0a1c559c512a051bbf1ebb06d76da8fdfdf61af4aa37f",
+          "network": "none",
+          "mounts": [],
+          "ports": {},
+          "database": "adtis_v2_test",
+          "tmpfs": true
+        },
+        "commands": [
+          {
+            "entry": "scripts/build.mjs",
+            "result": "PASS"
+          },
+          {
+            "entry": "tests/v2-bootstrap.mjs",
+            "result": "PASS"
+          },
+          {
+            "entry": "tests/v2-email-registration.mjs",
+            "result": "PASS"
+          }
+        ],
+        "disposed": true
+      },
+      {
+        "proof": {
+          "id": "472198f6f5310d697ba0de8d2e4fae0b24238971d92a02419ec228b026db066a",
+          "network": "none",
+          "mounts": [],
+          "ports": {},
+          "database": "adtis_v2_test",
+          "tmpfs": true
+        },
+        "commands": [
+          {
+            "entry": "scripts/build.mjs",
+            "result": "PASS"
+          },
+          {
+            "entry": "tests/v2-bootstrap.mjs",
+            "result": "PASS"
+          },
+          {
+            "entry": "tests/v2-registration-sessions.mjs",
+            "result": "PASS"
+          }
+        ],
+        "disposed": true
+      },
+      {
+        "proof": {
+          "id": "841abc3977988e6ae4e803ea79e10fbf77ccb9a3cd949a08b9379feec85f8ce9",
+          "network": "none",
+          "mounts": [],
+          "ports": {},
+          "database": "adtis_v2_test",
+          "postgresMajor": 18,
+          "tmpfs": true
+        },
+        "commands": [
+          {
+            "entry": "scripts/build.mjs",
+            "result": "PASS"
+          },
+          {
+            "entry": "tests/v2-bootstrap.mjs",
+            "result": "PASS"
+          },
+          {
+            "entry": "tests/v2-access-experience.mjs",
+            "result": "PASS"
+          }
+        ],
+        "disposed": true
+      },
+      {
+        "proof": {
+          "id": "ee0aae8c64e7aebca43ec601332805bfac81237808f837f7f34d8dedbf4bf2d2",
+          "network": "none",
+          "mounts": [],
+          "ports": {},
+          "database": "adtis_v2_test",
+          "postgresMajor": 18,
+          "tmpfs": true
+        },
+        "commands": [
+          {
+            "entry": "scripts/build.mjs",
+            "result": "PASS"
+          },
+          {
+            "entry": "tests/v2-bootstrap.mjs",
+            "result": "PASS"
+          },
+          {
+            "entry": "tests/v2-company-relationships.mjs",
+            "result": "PASS"
+          }
+        ],
+        "disposed": true
+      },
+      {
+        "proof": {
+          "id": "b59d890b7fa8dc6b083b74c01fa89090a466c87f416daf73f02dafc878071600",
+          "network": "none",
+          "mounts": [],
+          "ports": {},
+          "database": "adtis_v2_test",
+          "postgresMajor": 18,
+          "tmpfs": true
+        },
+        "commands": [
+          {
+            "entry": "scripts/build.mjs",
+            "result": "PASS"
+          },
+          {
+            "entry": "tests/v2-bootstrap.mjs",
+            "result": "PASS"
+          },
+          {
+            "entry": "tests/v2-approved-ui-integration.mjs",
+            "result": "PASS"
+          },
+          {
+            "entry": "tests/v2-approved-ui-browser.mjs",
+            "result": "PASS"
+          },
+          {
+            "entry": "tests/v2-backup-recovery.mjs",
+            "result": "PASS"
+          },
+          {
+            "entry": "tests/v2-core-browser.mjs",
+            "result": "PASS"
+          }
+        ],
+        "disposed": true
+      },
+      {
+        "proof": {
+          "id": "e3cb6b5f433da75cea7363259fd93d4cf582f78718870c1066bbf59035d03e93",
+          "network": "none",
+          "mounts": [],
+          "ports": {},
+          "database": "adtis_v2_test",
+          "postgresMajor": 18,
+          "tmpfs": true
+        },
+        "commands": [
+          {
+            "entry": "scripts/build.mjs",
+            "result": "PASS"
+          },
+          {
+            "entry": "tests/v2-bootstrap.mjs",
+            "result": "PASS"
+          },
+          {
+            "entry": "tests/v2-complete-journey.mjs",
+            "result": "PASS"
+          }
+        ],
+        "disposed": true
+      }
+    ],
+    "browser": "Chromium 155.0.8059.79"
+  },
+  "screenReader": {
+    "reader": "Orca 43.1",
+    "browser": "Chromium 156.0.8078.108",
+    "platform": "Linux com X11 e AT-SPI",
+    "application": "Imagem de produção com HTTPS local, PostgreSQL 18 descartável e autenticação real",
+    "speechEvidence": "Registro textual da saída do Orca com Speech Dispatcher e módulo dummy",
+    "announcementsInOrder": [
+      "Nome completo entry required.",
+      "E-mail entry required.",
+      "Nova startup push button.",
+      "Adicionar startup dialog Cadastro guiado da empresa, do contato e do encaminhamento inicial.",
+      "Qual é o nome da startup? * entry Ex.: Aurora Tecnologia required.",
+      "Nova startup push button."
+    ],
+    "keyboard": {
+      "registerFieldsReachableWithTab": true,
+      "companyDialogOpensWithEnter": true,
+      "focusMovesToFirstField": true,
+      "escapeRestoresFocusToOpener": true
+    }
+  }
+}

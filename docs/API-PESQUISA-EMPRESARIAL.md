@@ -1,0 +1,5 @@
+# Pesquisa cadastral opcional — Consulta Data Stone
+
+A pesquisa por nome no cadastro utiliza `POST /api/registry/search` (sessão interna e permissão registry.lookup). O servidor consulta exclusivamente `https://www.datastone.com.br/consulta/api/v1/busca?q=` com o termo explicitamente informado. A API pública é gratuita sem chave, declara até 60 requisições por minuto por IP, até dez resultados por busca e não oferece SLA. O ADTIS limita a 5 por ator e 30 por processo por minuto e quatro requisições simultâneas; limites de múltiplas instâncias devem ser coordenados antes de produção.
+
+Fonte e condições: https://www.datastone.com.br/consulta/api-publica. A interface exibe link fixo para a fonte, não importa contatos, quadro societário ou links fornecidos pela resposta. O CNPJ selecionado não comprova regularidade; a consulta detalhada e a revisão humana continuam separadas. Nenhuma empresa é criada automaticamente, nenhuma Captação é iniciada. Testes usam respostas sintéticas; não garantem disponibilidade externa real.

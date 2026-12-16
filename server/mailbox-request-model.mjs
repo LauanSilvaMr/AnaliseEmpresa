@@ -1,0 +1,19 @@
+import {createHash} from 'node:crypto';
+import {insist} from './domain.mjs';
+import {normalizeInstitutionalIdentity} from '../shared/institutional-identity.mjs';
+export const mailboxNoticeVersion='2026-11-27';
+export function mailboxShape(value,keys){insist(value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).every(k=>keys.includes(k)),422,'INVALID_BODY','Conteúdo inválido ou campos não permitidos.');}
+export function mailboxTokenDigest(token){insist(typeof token==='string'&&/^[a-f0-9]{64}$/.test(token),422,'INVALID_TOKEN','Link inválido ou expirado.');return createHash('sha256').update(token).digest('hex');}
+export function mailboxText(value,min,max){insist(typeof value==='string'&&value.trim().length>=min&&value.trim().length<=max&&!/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(value),422,'INVALID_MAILBOX_REQUEST','Confira os campos e os consentimentos do pedido.');return value.trim();}
+export function validateMailboxRequest(body){
+ const keys=['name','organization','purpose','requestedIdentity','externalContact','requestConsent','contactConsent','noticeVersion'];mailboxShape(body,keys);
+ insist(keys.every(k=>Object.hasOwn(body,k))&&body.requestConsent===true&&typeof body.contactConsent==='boolean'&&body.noticeVersion===mailboxNoticeVersion,422,'INVALID_MAILBOX_REQUEST','Confira os campos e os consentimentos do pedido.');
+ const requestedIdentity=body.requestedIdentity===null?null:normalizeInstitutionalIdentity(body.requestedIdentity);
+ insist(body.requestedIdentity===null||requestedIdentity,422,'INVALID_MAILBOX_REQUEST','A sugestão deve ser uma identidade institucional permitida.');
+ let externalContact=null;
+ if(body.externalContact!==null){insist(typeof body.externalContact==='string'&&/^[\x21-\x7e]+$/.test(body.externalContact),422,'INVALID_MAILBOX_REQUEST','Confira o contato externo.');externalContact=body.externalContact.trim().toLowerCase();insist(externalContact.length<=254&&/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z]{2,63}$/.test(externalContact)&&externalContact.split('@')[1]!=='adtis.org.br',422,'INVALID_MAILBOX_REQUEST','Informe um contato externo válido.');}
+ insist(body.contactConsent===Boolean(externalContact),422,'INVALID_MAILBOX_REQUEST','O contato externo exige seu consentimento específico.');
+ return {name:mailboxText(body.name,2,100),organization:mailboxText(body.organization,2,150),purpose:mailboxText(body.purpose,12,500),requestedIdentity,externalContact,requestConsent:true,contactConsent:Boolean(externalContact),noticeVersion:mailboxNoticeVersion};
+}
+export function mailboxRequestHash(fields){return createHash('sha256').update(JSON.stringify(validateMailboxRequest(fields))).digest('hex');}
+export function publicMailboxState(state){return ({RECEIVED:{label:'Recebimento registrado',help:'O pedido aguarda análise operacional.'},UNDER_REVIEW:{label:'Em análise operacional',help:'A equipe responsável está analisando o pedido.'},COMPLEMENT_REQUIRED:{label:'Informações adicionais solicitadas',help:'Responda ao complemento para continuar o atendimento.'},FORWARDED:{label:'Encaminhado; aguardando confirmação externa',help:'Responsável atribuído no sistema; nenhuma comunicação externa foi enviada.'},CLOSED_WITH_EXTERNAL_RECORD:{label:'Atendimento encerrado com registro externo',help:'Uma informação de execução foi registrada administrativamente. Isso não comprova que a caixa funciona. Se você recebeu acesso à caixa institucional, inicie o cadastro e confirme o código enviado para ela.'},CLOSED_NOT_PROCEEDED:{label:'Atendimento encerrado sem prosseguimento',help:'Consulte a mensagem pública registrada pela equipe.'},WITHDRAWN:{label:'Pedido retirado pelo solicitante',help:'Este pedido não aceita novas alterações.'}})[state]??{label:'Situação indisponível',help:'Atualize o acompanhamento.'};}

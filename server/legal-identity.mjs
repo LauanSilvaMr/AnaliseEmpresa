@@ -26,7 +26,8 @@ export function validateLegalIdentity(type, input) {
 }
 
 export function legalIdentitySummary(row) {
-  if (!row)
+  // Sem registro ou sem documento (empresa do formulário, db/094): o CNPJ ainda precisa ser informado.
+  if (!row || !row.document_type)
     return {
       registered: false,
       formatStatus: "PENDENTE_CADASTRO",

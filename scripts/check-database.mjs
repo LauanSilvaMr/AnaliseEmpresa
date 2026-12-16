@@ -9,7 +9,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { pool } from "../server/repository.mjs";
 import { databaseStatus } from "../server/database-status.mjs";
 try {
-  const report = await databaseStatus(pool);
+  const report = await databaseStatus(pool, { integrated: true });
   mkdirSync(".local", { recursive: true });
   writeFileSync(
     ".local/database-verification.json",

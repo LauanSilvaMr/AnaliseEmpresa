@@ -17,3 +17,6 @@ html,body,#app.app,#app .workspace{width:100%;max-width:none;min-width:0}
 @media (max-width:600px){
   #main.main{padding:11px 10px 30px!important}
 }
+
+#generalView [data-display]{color:#48645b}
+#generalView [data-display].active{color:#14574b}

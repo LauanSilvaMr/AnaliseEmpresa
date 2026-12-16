@@ -1,3 +1,38 @@
+# Homologação local — branch de conclusão funcional
+
+Branch: `feat/adtis-v2-functional-completion-superpowers`. Não usar seed ou bootstrap em banco existente.
+
+## Instalações anteriores e erro TLS/28P01
+
+O ambiente local usa o nome de contêiner `adtis-postgres`, volume `adtis_pgdata` e porta de loopback 55432. O comando `npm run db:up` recusa reutilização automática se o contêiner pertence a outra pasta, se faltam as credenciais/certificados originais ou se o volume existe sem seu contêiner. Não remove nem altera esses recursos.
+
+Inspecione sem exibir segredos:
+
+```bash
+docker ps -a
+docker inspect adtis-postgres --format '{{range .Mounts}}{{println .Source "->" .Destination}}{{end}}'
+docker exec adtis-postgres psql -U adtis_bootstrap -d adtis -c 'SELECT version FROM adtis.schema_migration ORDER BY version DESC LIMIT 5;'
+```
+
+Se o banco anterior já estiver inicializado, reutilize somente a configuração original autorizada, incluindo o CA TLS correto, e execute `npm run db:check` antes de iniciar a aplicação. Não gere novas senhas para esse banco. Não copie arquivos de credenciais para o Git; não exponha seu conteúdo em logs ou chats. A utilização de um banco operacional existente não é isolamento de homologação.
+
+Para uma instalação realmente nova, sem esses recursos Docker preexistentes, use `npm ci`, `npm run db:up` e o bootstrap abaixo. Para testes automatizados isolados, utilize `npm test` e `npm run test:ui:isolated` (PostgreSQL descartável; não usa o banco local).
+
+## Atualizar e executar a interface
+
+```bash
+git switch feat/adtis-v2-functional-completion-superpowers
+git pull --ff-only
+npm ci
+npm run db:check
+npm run build
+AUTH_MODE=admin ADTIS_V2_ENABLED=true DEMO_MODE=false APP_ORIGIN=http://127.0.0.1:3000 HOST=127.0.0.1 npm start
+```
+
+A consulta BrasilAPI é automática ao completar um CNPJ numérico válido; revise os campos antes de salvar. O cadastro manual permanece disponível. A consulta por CEP continua assistida. A disponibilidade externa não é demonstrada por fixtures sintéticas.
+
+---
+
 ## Correção do primeiro banco local (erro LSN_BASELINE_PRECONDITION)
 
 Se o `npm run db:up` acabou de criar um PostgreSQL 16 local vazio e `npm run db:migrate` falhou em `LSN_BASELINE_PRECONDITION: active original lsnADMIN required`, **não execute seed e não edite a migração 014**. O motivo é a pré-condição de segurança: o superadministrador original precisa ser criado entre as migrações 013 e 014.

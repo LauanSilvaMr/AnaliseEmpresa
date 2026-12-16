@@ -1,10 +1,7 @@
 -- Execute com psql, conectado ao banco postgres como administrador do servidor.
 -- Exemplo: psql -X -U postgres -d postgres -f db/instalar-postgres.sql
 \set ON_ERROR_STOP on
-\if :{?adtis_install_through}
-\else
-\set adtis_install_through 39
-\endif
+\ir self-hosted/alvo-migracoes.sql
 \echo 'ADTIS — criação do banco PostgreSQL 16+'
 \ir self-hosted/00-criar-banco.sql
 \connect adtis
