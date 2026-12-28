@@ -7,7 +7,7 @@ import { artifactPath } from './artifacts.mjs';
 import { testRuntime } from './v2-test-runtime.mjs';
 import { ativarMeta4 } from '../scripts/ativar-metodologia-meta4.mjs';
 import { ativarMetodoCompleto } from '../scripts/ativar-metodo-completo.mjs';
-import { SITUACOES } from '../shared/analysis-flow.mjs';
+import { COLETA, SITUACOES } from '../shared/analysis-flow.mjs';
 
 const pass = (m) => console.log('PASS', m);
 const ctx = await testRuntime(process.argv[2], {}, { realtime: true });
@@ -32,7 +32,7 @@ try {
     doc: 'Protocolo sintético', data_abertura: '10/03/2020', situacao: SITUACOES[0], just: 'Dados conferidos na Receita.', setor: 'Saúde', segmento: 'Diagnóstico laboratorial e kits (IVD)', cep: '60000-000',
     endereco: 'Rua Sintética, 100', porte: 'Microempresa (ME)', natureza: 'Sociedade empresária limitada', municipio: 'Fortaleza', uf: 'CE', lgpd: 'sim' };
   await acao({ action: 'dados', campos, recebidos: ['cnpj'], conferidos: ['cnpj'], concluir: false });
-  await req(`/analysis-flow/${aid}/terms`, { stage: 1, revision: f.revision, acknowledged: true }, 201);
+  await req(`/analysis-flow/${aid}/terms`, { stage: 1, revision: f.revision, snapshotHash: (await req(`/analysis-flow/${aid}/terms`)).preview.snapshotHash, acknowledged: true }, 201);
   await acao({ action: 'dados', campos, recebidos: ['cnpj'], conferidos: ['cnpj'], concluir: true });
   assert.equal(f.stage, 2);
 
@@ -62,7 +62,7 @@ try {
   pass('N1_COMPLETA_ABRE_SO_MATURIDADE_COM_INDICIOS_E_RISCOS');
 
   const marcar = async (art, nota, forca) => {
-    await art.getByRole('radio', { name: new RegExp(`^${nota} ·`) }).click().catch(async () => art.getByRole('button', { name: new RegExp(`${nota} ·`) }).first().click());
+    await art.getByRole('button', { name: new RegExp(`^${nota} ·`) }).click();
     await art.getByRole('button', { name: /^\+ Fonte consultada/ }).click();
     const codigo = (await art.locator('[role="radiogroup"]').first().getAttribute('aria-label')).replace(/^Nota /, '');
     await art.getByLabel(new RegExp(`^Fonte ${codigo} 1$`)).fill('Fonte pública');
@@ -140,15 +140,28 @@ try {
   f = await req('/analysis-flow/' + aid, { revision: f.revision, action: 'agenda', data: dia.toISOString().slice(0, 10), hora: '10:00' });
   await ctx.root.query("UPDATE adtis.analysis_flow SET data=jsonb_set(data,'{reuniao}','{\"data\":\"2026-01-05\",\"hora\":\"10:00\"}') WHERE analysis_id=$1", [aid]);
   f = (await req('/analysis-flow')).items.find((x) => x.analysisId === aid);
-  await req(`/analysis-flow/${aid}/terms`, { stage: 3, revision: f.revision, acknowledged: true }, 201);
+  await req(`/analysis-flow/${aid}/terms`, { stage: 3, revision: f.revision, snapshotHash: (await req(`/analysis-flow/${aid}/terms`)).preview.snapshotHash, acknowledged: true }, 201);
   f = await req('/analysis-flow/' + aid, { revision: f.revision, action: 'iniciar-n2' });
   assert.equal(f.stage, 4);
+  // Retoma uma entrevista no passo Perguntas com notas sintéticas, sem respostas do roteiro legado.
+  const coleta=Object.fromEntries(COLETA.map(([k])=>[k,{st:'ok',tags:[],obs:''}]));
+  const pontos=Object.fromEntries(f.data.n1.pontos.map(p=>[p.id,'confirmado']));
+  await acao({action:'n2',concluir:false,n2:{passo:2,convidados:['lsnADMIN'],time:'DISEC',inicio:'09:00',termino:'10:00',coleta,pontos,notas:{lsnADMIN:8},justificativa:'Reunião sintética para teste de continuidade.',enquadramento:'V2',vertical:''}});
+  const av=(await req('/disec/analyses/'+aid)).items[0];
+  const scores=av.payload.scores.map(s=>av.method.phases.desk.includes(s.id)?s:{id:s.id,value:3,filledBy:'analyst',justification:'Declarado em reunião.',evidence:'',forca:'declarada'});
+  const payload={scores,phase:'interview',primaryVertical:'V2',secondaryVerticals:[],verticalFit:'direct',verticalReason:'Diagnóstico in vitro para a atenção primária.',participants:'Time sintético',interviewDate:'2026-01-05',strengths:'',limitations:'',reuniao:{minutes:'Ata sintética da reunião única.',endedAt:new Date().toISOString(),alignmentReason:'Alinhamento confirmado em reunião.'}};
+  await req('/disec/analyses/'+aid,{action:'save',id:av.id,revision:av.revision,payload});
   await page.goto(ctx.origin + '/#central-analise?empresa=' + empresa.id, { waitUntil: 'domcontentloaded' });
   await page.reload({ waitUntil: 'domcontentloaded' });
   const n2 = central.getByRole('dialog', { name: /^N2 · / });
   try { await n2.waitFor({ timeout: 8000 }); } catch { await central.getByRole('button', { name: /N2/ }).first().click({ timeout: 30000 }); }
   await n2.waitFor({ timeout: 20000 });
-  for (let i = 0; i < 40 && (await n2.locator('[data-decisor]').count()) > 0; i += 1) await page.waitForTimeout(250); // o método carrega depois da janela
+  await n2.locator('[data-pontos-confirmar]').waitFor({timeout:20000});
+  assert.equal(await n2.locator('[data-aprofundamento]').count(),0);
+  await n2.locator('[data-forca="traction"]').waitFor();
+  await n2.getByRole('button',{name:'Continuar →'}).click({timeout:10000});
+  await n2.locator('[data-reuniao-completa]').waitFor();
+  assert.match(await n2.locator('[data-reuniao-completa]').innerText(),/Confiança/);
   assert.equal(await n2.locator('[data-decisor]').count(), 0, 'sem pergunta de decisor no início (vai na ata)');
   assert.equal(await n2.getByText(/N2b/).count(), 0, 'sem N2b na versão completa');
   await n2.locator('[data-reuniao-completa]').scrollIntoViewIfNeeded().catch(() => {});
@@ -157,6 +170,19 @@ try {
   if (!ini) console.log('N2_TELA', (await n2.innerText()).slice(0, 500));
   assert.ok(ini || (await n2.getByText(/Convidados|Início/).count()), 'a N2 abre');
   pass('N2_COMPLETA_SEM_DECISOR_NO_INICIO_E_SEM_N2B');
+  await n2.locator('[data-termos-etapa] input[type="checkbox"]').check();
+  await n2.getByRole('button',{name:'Assinar termo da etapa'}).click();
+  await n2.getByText(/Assinado por/).waitFor({timeout:15000});
+  await n2.getByRole('button',{name:/Concluir N2/}).click();
+  const confirmacao=central.getByRole('dialog',{name:'Concluir a N2'});
+  await confirmacao.getByRole('checkbox').check();
+  await confirmacao.getByRole('button',{name:'Confirmar e enviar para Revisão'}).click();
+  for(let i=0;i<25 && f.stage!==5;i++){
+    await page.waitForTimeout(400);
+    f=(await req('/analysis-flow')).items.find(x=>x.analysisId===aid);
+  }
+  assert.equal(f.stage,5,'entrevista assinada chega à Revisão pela interface');
+  pass('N2_PERGUNTAS_ATE_REVISAO');
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();

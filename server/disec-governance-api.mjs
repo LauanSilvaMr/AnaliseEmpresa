@@ -33,7 +33,7 @@ export async function hasSignedStage(c,analysisId,stage) {
  return !!(await c.query('SELECT id FROM adtis.disec_phase_term WHERE analysis_id=$1 AND stage=$2 AND revoked_at IS NULL',[analysisId,stage])).rows[0];
 }
 export async function loadMeetingContext(c,{analysisId,startupId,acceptanceId,date}) {
- const catalogs=(await c.query('SELECT id,kind,name,area,description,active,revision FROM adtis.disec_catalog WHERE active ORDER BY kind,name LIMIT 1000')).rows;
+ const catalogs=(await c.query('SELECT id,kind,name,area,description,active,revision FROM adtis.disec_catalog WHERE active ORDER BY kind,name,id LIMIT 1000')).rows;
  const acceptanceValid=!!(UUID.test(acceptanceId||'')&&validScheduleDate(date)&&(await c.query('SELECT id FROM adtis.disec_schedule_acceptance WHERE id=$1 AND analysis_id=$2 AND startup_id=$3 AND scheduled_date=$4::date',[acceptanceId,analysisId,startupId,date])).rows[0]);
  return {catalogs,acceptanceValid};
 }
@@ -64,11 +64,21 @@ export async function handleDisecGovernance({path,req,res,actor,reply,bodyOf,req
  if(req.method==='GET') {
  insist(!terms?.[2],405,'METHOD_NOT_ALLOWED','Método não permitido.');
  const data=await transaction(actor,async c=>{
- if(catalog){await allowed(c,"SELECT identity.can('methodology.read') OR identity.can('methodology.manage') AS ok");return {items:(await c.query('SELECT * FROM adtis.disec_catalog ORDER BY kind,name,id LIMIT 1000')).rows};}
- if(terms){await allowed(c,"SELECT identity.can_analysis('evaluation.read',$1) AS ok",[terms[1]]);return {items:(await c.query('SELECT * FROM adtis.disec_phase_term WHERE analysis_id=$1 ORDER BY signed_at DESC LIMIT 100',[terms[1]])).rows};}
+ if(catalog){await allowed(c,"SELECT identity.can('methodology.read') OR identity.can('methodology.manage') AS ok");return {items:(await c.query('SELECT id,kind,name,area,description,active,revision::integer AS revision FROM adtis.disec_catalog ORDER BY active DESC,kind,name,id LIMIT 1000')).rows};}
+ if(terms){
+   const id=terms[1];
+   await allowed(c,"SELECT identity.can_analysis('evaluation.read',$1) AS ok",[id]);
+   await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',['analysis-flow:'+id]);
+   const flow=(await c.query('SELECT stage,revision FROM adtis.analysis_flow WHERE analysis_id=$1',[id])).rows[0];
+   insist(flow,404,'NOT_FOUND','Fluxo não encontrado.');
+   const snapshot=await loadGovernanceSnapshot(c,id,flow.stage);
+   const items=(await c.query('SELECT id,stage,signed_by,signed_at,snapshot_hash,revoked_at,revoke_reason FROM adtis.disec_phase_term WHERE analysis_id=$1 ORDER BY revoked_at IS NULL DESC,signed_at DESC LIMIT 100',[id])).rows;
+   return {items,preview:{snapshot,stage:flow.stage,revision:Number(flow.revision),snapshotHash:hash(snapshot)}};
+  }
  await allowed(c,"SELECT identity.can_startup('evaluation.read',$1) OR adtis.disec_company_actor($1) AS ok",[company[1]]);
- if(company[2]==='schedule-acceptances') return {items:(await c.query('SELECT id,analysis_id AS "analysisId",scheduled_date::text AS date,accepted_by AS "acceptedBy",accepted_at AS "acceptedAt" FROM adtis.disec_schedule_acceptance WHERE startup_id=$1 ORDER BY accepted_at DESC LIMIT 100',[company[1]])).rows};
- return {items:(await c.query('SELECT * FROM adtis.disec_followup WHERE startup_id=$1 ORDER BY created_at DESC LIMIT 200',[company[1]])).rows};
+ if(company[2]==='schedule-acceptances') return {analysisId:(await c.query('SELECT adtis.disec_company_meeting($1) AS id',[company[1]])).rows[0].id,items:(await c.query('SELECT id,analysis_id AS "analysisId",scheduled_date::text AS date,accepted_by AS "acceptedBy",accepted_at AS "acceptedAt" FROM adtis.disec_schedule_acceptance WHERE startup_id=$1 ORDER BY accepted_at DESC LIMIT 100',[company[1]])).rows};
+ const result=(await c.query('SELECT id,published_at FROM adtis.disec_published_result($1)',[company[1]])).rows[0];
+ return {result:result??null,items:result?(await c.query('SELECT * FROM adtis.disec_followup WHERE startup_id=$1 AND evaluation_id=$2 ORDER BY created_at DESC LIMIT 200',[company[1],result.id])).rows:[]};
  });reply(res,200,data);return true;
  }
  const body=await bodyOf(req);
@@ -81,17 +91,19 @@ export async function handleDisecGovernance({path,req,res,actor,reply,bodyOf,req
  } else if(terms){
  const analysisId=terms[1];target=analysisId;
  if(terms[2]==='reopen'){
- shape(body,['stage','reason']);insist(Number.isInteger(body.stage)&&body.stage>=1&&body.stage<=8,422,'INVALID_STAGE','Fase inválida.');const reason=text(body.reason,'Motivo',2000,20).trim();insist(reason.length>=20,422,'INVALID_REASON','Informe pelo menos 20 caracteres.');
+ shape(body,['stage','termId','reason']);insist(UUID.test(body.termId??''),422,'INVALID_TERM','Selecione o termo vigente.');insist(Number.isInteger(body.stage)&&body.stage>=1&&body.stage<=8,422,'INVALID_STAGE','Fase inválida.');const reason=text(body.reason,'Motivo',2000,20).trim();insist(reason.length>=20,422,'INVALID_REASON','Informe pelo menos 20 caracteres.');
  await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',['analysis-flow:'+analysisId]);
  await allowed(c,"SELECT identity.can_analysis('evaluation.read',$1) AND (identity.can('superadmin.manage') OR identity.can('evaluation.reopen',(SELECT startup_id FROM adtis.analysis WHERE id=$1))) AS ok",[analysisId]);
  const completed=(await c.query('SELECT completed_at FROM adtis.disec_evaluation WHERE analysis_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1',[analysisId])).rows[0];
  // Depois da N2 a avaliação fica congelada: só as fases que não a alteram (Revisão em diante) podem ser reabertas.
  insist(!completed?.completed_at||body.stage>=5,409,'EVALUATION_COMPLETED','A avaliação concluída requer uma análise sucessora; o termo é preservado.');
- saved=(await c.query('UPDATE adtis.disec_phase_term SET revoked_at=now(),revoked_by=identity.actor(),revoke_reason=$3 WHERE analysis_id=$1 AND stage=$2 AND revoked_at IS NULL RETURNING *',[analysisId,body.stage,reason])).rows[0];insist(saved,409,'NO_ACTIVE_TERM','Não há termo vigente para reabrir.');action='DISEC_TERM_REOPENED';
+ saved=(await c.query('UPDATE adtis.disec_phase_term SET revoked_at=now(),revoked_by=identity.actor(),revoke_reason=$3 WHERE analysis_id=$1 AND stage=$2 AND revoked_at IS NULL AND id=$4 RETURNING *',[analysisId,body.stage,reason,body.termId])).rows[0];insist(saved,409,'NO_ACTIVE_TERM','Não há termo vigente para reabrir.');action='DISEC_TERM_REOPENED';
  }else{
- shape(body,['stage','revision','acknowledged']);insist(body.acknowledged===true,422,'ACKNOWLEDGMENT_REQUIRED','Confirme a assinatura interna.');
+ shape(body,['stage','revision','snapshotHash','acknowledged']);insist(body.acknowledged===true,422,'ACKNOWLEDGMENT_REQUIRED','Confirme a assinatura interna.');
  insist(Number.isInteger(body.stage)&&body.stage>=1&&body.stage<=8,422,'INVALID_STAGE','Fase inválida.');await allowed(c,'SELECT adtis.disec_term_operator($1,$2) AS ok',[analysisId,body.stage]);
  const snapshot=await loadGovernanceSnapshot(c,analysisId,body.stage);const f=(await c.query('SELECT revision FROM adtis.analysis_flow WHERE analysis_id=$1',[analysisId])).rows[0];insist(Number(f.revision)===body.revision,409,'STALE_REVISION','Salve e atualize o rascunho antes de assinar.');
+ insist(body.snapshotHash===hash(snapshot),409,'STALE_SNAPSHOT','O conteúdo mudou. Atualize e confira novamente antes de assinar.');
+ insist(body.stage!==4 || snapshot.data.n2?.termino,422,'N2_END_REQUIRED','Salve o horário de término antes de assinar.');
  const existing=(await c.query('SELECT id FROM adtis.disec_phase_term WHERE analysis_id=$1 AND stage=$2 AND revoked_at IS NULL',[analysisId,body.stage])).rows[0];insist(!existing,409,'PHASE_ALREADY_SIGNED','Reabra a fase antes de assinar novamente.');
  saved=(await c.query('INSERT INTO adtis.disec_phase_term(analysis_id,stage,snapshot,snapshot_hash,signed_by) VALUES($1,$2,$3,$4,identity.actor()) RETURNING *',[analysisId,body.stage,snapshot,hash(snapshot)])).rows[0];action='DISEC_TERM_SIGNED';
  }
@@ -99,11 +111,13 @@ export async function handleDisecGovernance({path,req,res,actor,reply,bodyOf,req
  const sid=company[1];target=sid;
  if(company[2]==='schedule-acceptances'){
  shape(body,['analysisId','date']);insist(UUID.test(body.analysisId||'')&&validScheduleDate(body.date),422,'INVALID_SCHEDULE','Análise e data válidas são obrigatórias.');await allowed(c,'SELECT adtis.disec_company_actor($1) AS ok',[sid]);
+ await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',['analysis-flow:'+body.analysisId]);
+ insist((await c.query('SELECT adtis.disec_company_meeting($1) AS id',[sid])).rows[0].id===body.analysisId,409,'STALE_MEETING','Atualize a reunião antes de confirmar a data.');
  saved=(await c.query('INSERT INTO adtis.disec_schedule_acceptance(startup_id,analysis_id,scheduled_date,accepted_by) VALUES($1,$2,$3,identity.actor()) RETURNING id,analysis_id AS "analysisId",scheduled_date::text AS date,accepted_by AS "acceptedBy",accepted_at AS "acceptedAt"',[sid,body.analysisId,body.date])).rows[0];action='DISEC_SCHEDULE_ACCEPTED';
  }else{
- shape(body,['kind','summary','evidence','month']);await allowed(c,"SELECT adtis.disec_company_actor($1) OR identity.can_startup('evaluation.triage',$1) AS ok",[sid]);
+ shape(body,['kind','summary','evidence','month','evaluationId']);await allowed(c,"SELECT adtis.disec_company_actor($1) OR identity.can_startup('evaluation.triage',$1) AS ok",[sid]);
  const e=(await c.query(`SELECT * FROM adtis.disec_published_result($1)`,[sid])).rows[0];
- insist(e,409,'RESULT_REQUIRED','É necessário resultado publicado.');insist(!e.evaluator_self,403,'INDEPENDENT_REVIEW_REQUIRED','O acompanhamento deve ser registrado por outra pessoa que o avaliador.');
+ insist(e,409,'RESULT_REQUIRED','É necessário resultado publicado.');insist(e.id===body.evaluationId,409,'STALE_RESULT','O resultado mudou. Atualize o acompanhamento.');insist(!e.evaluator_self,403,'INDEPENDENT_REVIEW_REQUIRED','O acompanhamento deve ser registrado por outra pessoa que o avaliador.');
  const days=e.config?.workflowPolicy?.contestDays??e.config?.workflowPolicy?.appealDays??15;const p=valid(()=>validateFollowup(body,{releasedAt:e.published_at,appealDays:Number.isInteger(days)&&days>=1&&days<=365?days:15}));
  saved=(await c.query('INSERT INTO adtis.disec_followup(startup_id,evaluation_id,kind,summary,evidence,month,created_by) VALUES($1,$2,$3,$4,$5,$6,identity.actor()) RETURNING *',[sid,e.id,p.kind,p.summary,p.evidence,p.month])).rows[0];action='DISEC_FOLLOWUP_RECORDED';
  }

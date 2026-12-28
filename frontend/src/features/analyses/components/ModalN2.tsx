@@ -37,7 +37,8 @@ import { MAX_ACOES, planoValido, type AcaoPlano } from '../../../../../shared/pa
 import { progressoAprofundamento } from '../../../../../shared/disec-aprofundamento.mjs';
 import { VerificacaoDecisao } from './VerificacaoDecisao';
 import { isMetodoCompleto } from '../../../../../shared/disec-completo.mjs';
-import { ReuniaoCompleta } from './ReuniaoCompleta';
+import type { ResultadoPesquisaCompleta } from '../../../../../shared/disec-completo.mjs';
+import { ReuniaoCompleta, type CatalogItem } from './ReuniaoCompleta';
 import { TermosDaEtapa } from './TermosDaEtapa';
 
 interface Calculo {
@@ -77,6 +78,8 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
   const [formulario, setFormulario] = useState<RespostaFormulario[]>([]);
   // Proposta revisada: plano do parecer curto (até 5 ações verificáveis; responsável é função, não nome).
   const [plano, setPlano] = useState<AcaoPlano[]>([]);
+  const [previewVersion, setPreviewVersion] = useState(0);
+  const [catalogs, setCatalogs] = useState<CatalogItem[]>([]);
   const [reuniaoC, setReuniaoC] = useState<unknown>(undefined);
   const [decision, setDecision] = useState<PayloadDisec['decision']>();
   const [trl, setTrl] = useState<PayloadDisec['trl']>();
@@ -126,9 +129,12 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
     if (vs !== 2 || !metodo?.meetingScript) return;
     const partes = roteiroDaReuniao(metodo).partes;
     const id = partes[Math.min(qd, partes.length - 1)]?.id;
-    if (id) setInicioParte((x) => (x[id] ? x : { ...x, [id]: Date.now() }));
+    const start = Date.now();
+    const frame = window.requestAnimationFrame(() => {
+      if (id) setInicioParte(x => x[id] ? x : { ...x, [id]: start });
+    });
     const t = window.setInterval(() => setAgoraReuniao(Date.now()), 1000);
-    return () => window.clearInterval(t);
+    return () => { window.cancelAnimationFrame(frame); window.clearInterval(t); };
   }, [vs, qd, metodo]);
   const v1 = enq.primaryVertical;
   const v2 = enq.secondaryVerticals[0] ?? '';
@@ -153,10 +159,10 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
     setCalc(null);
   };
 
-  const payload = (): PayloadDisec => {
+  const payload = (preview = false): PayloadDisec => {
     const base = disec?.av.payload;
     return {
-      ...(completo ? ({ reuniao: reuniaoC ?? {} } as Partial<PayloadDisec>) : {}),
+      ...(completo ? ({ reuniao: { ...(reuniaoC ?? {}), catalogs: preview ? catalogs : undefined }, pesquisa: preview ? { snapshot: f.data.n1?.pesquisa } : undefined } as Partial<PayloadDisec>) : {}),
       scores: notas,
       phase: 'interview',
       priority: prio,
@@ -180,10 +186,11 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
   const gravar = async (passo: PassoN2): Promise<boolean> => {
     const r = await salvarN2(l, { ...n, passo }, true);
     if (!r) return false;
-    if (disec && notasMudaram.current && !disec.av.completed_at) {
+    if (disec && (notasMudaram.current || (completo && passo === 3)) && !disec.av.completed_at) {
       try {
         const av = await salvarDisec(l.id, disec.av, payload(), false);
         setDisec({ av, metodo: disec.metodo });
+        setPreviewVersion(v => v+1);
         notasMudaram.current = false;
       } catch (e) {
         avisar((e as Error).message);
@@ -200,7 +207,7 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
   const progressoPerguntas = progressoAprofundamento(n.perguntas, 'interview', metodo?.criteria.map(c => c.id));
   const okPerguntas =
     !!metodo &&
-    progressoPerguntas.completo &&
+    (completo || progressoPerguntas.completo) &&
     okEnq &&
     metodo.criteria.every((c) => {
       const s = notas.find((x) => x.id === c.id);
@@ -211,7 +218,7 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
   const passoOk = [okInicio, okColeta, okPerguntas, okInicio && okColeta && okPerguntas];
   const genOk = passoOk[3] && participantesCompletos(n);
   const jok = n.justificativa.trim().length >= 20;
-  const finOk = genOk && f.analysts.length > 0 && jok;
+  const finOk = (!completo || !!n.termino) && genOk && f.analysts.length > 0 && jok;
   const ultimo = vs === 3;
 
   const continuar = async () => {
@@ -231,7 +238,7 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
     if (!metodo) return;
     let r;
     try {
-      r = calculateAssessment(payload(), metodo);
+      r = calculateAssessment(payload(true), metodo);
     } catch (e) {
       avisar((e as Error).message);
       return;
@@ -266,7 +273,7 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
     if (!metodo) return;
     let r;
     try {
-      r = calculateAssessment(payload(), metodo);
+      r = calculateAssessment(payload(true), metodo);
     } catch {
       return;
     }
@@ -530,7 +537,7 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
     // 3.5/5.3 · Com roteiro no método, as abas são as partes da reunião, na ordem e com o tempo sugerido.
     const roteiro = metodo.meetingScript ? roteiroDaReuniao(metodo) : null;
     const abas = roteiro
-      ? roteiro.partes.map((p) => ({ rot: p.titulo, sub: `${p.minutos} min · ${p.conteudo ?? p.criterios.map((c) => c.code).join(', ')}`, cs: p.criterios, pontos: p.pontos, id: p.id }))
+      ? roteiro.partes.map((p) => ({ rot: p.titulo, sub: `${p.minutos} min · ${p.conteudo ?? p.criterios.map((c) => c.code).join(', ')}`, cs: completo && p.pontos ? mesa.filter(c => pontosN1.some(x => x.criterio === c.code)) : p.criterios, pontos: p.pontos, id: p.id }))
       : [
           { rot: 'Entrevista (N2)', sub: 'B2, B4 e Prontidão', cs: entrevista, pontos: false, id: 'entrevista' },
           { rot: 'Confirmar a N1', sub: 'vertical, B1, B3, B5 e Maturidade', cs: mesa, pontos: false, id: 'mesa' },
@@ -567,7 +574,7 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
             <Barra a={an} b={tot} />
           </div>
         </div>
-        <p className="n2hint" role="status">Perguntas obrigatórias da N2: <b>{progressoPerguntas.respondidas} de {progressoPerguntas.total}</b> respondidas. Salve o rascunho para continuar depois; responda todas para concluir.</p>
+        {!completo && <p className="n2hint" role="status">Perguntas obrigatórias da N2: <b>{progressoPerguntas.respondidas} de {progressoPerguntas.total}</b> respondidas. Salve o rascunho para continuar depois; responda todas para concluir.</p>}
         <div className="n2dt dsc-tabs">
           {abas.map((a, i) => {
             const k = completos(a.cs);
@@ -673,7 +680,7 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
             <ReuniaoCompleta
               payload={{ ...payload() } as PayloadDisec}
               method={metodo}
-              n1={f.data.n1?.pesquisa as unknown}
+              n1={f.data.n1?.pesquisa as ResultadoPesquisaCompleta | undefined} analysisId={l.id} onCatalogs={setCatalogs}
               startupId={String(l.e.realId ?? '')}
               onChange={(patch) => {
                 if ('reuniao' in patch) setReuniaoC((patch as { reuniao?: unknown }).reuniao);
@@ -681,7 +688,9 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
                 setCalc(null);
               }}
             />
-            <TermosDaEtapa analysisId={l.id} stage={4} />
+            <button type="button" className="btn" disabled={ocupado || !n.termino} onClick={async () => { if (await gravar(3)) avisar('Rascunho da reunião salvo. Confira o termo antes de assinar.'); }}>Salvar reunião para assinatura</button>
+            {!n.termino && <p>Registre o horário de término abaixo para salvar e assinar.</p>}
+            <TermosDaEtapa analysisId={l.id} stage={4} refresh={previewVersion} />
           </>
         )}
         {metodo&&<VerificacaoDecisao method={metodo} payload={payload()} onChange={p=>{

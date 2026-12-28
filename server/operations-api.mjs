@@ -260,6 +260,11 @@ export async function handleOperations({
   ) {
     await mutate(async (c, b) => {
       shape(b, []);
+      const governed = await c.query(`SELECT 1 FROM adtis.disec_evaluation e
+        JOIN adtis.disec_method m ON m.version=e.method_version
+        LEFT JOIN adtis.analysis_flow f ON f.analysis_id=e.analysis_id
+        WHERE e.id=$1 AND (m.config #>> '{workflowPolicy,version}'='2026.12.4' OR f.data->>'workflow'='2026.12.4')`,[m[1]]);
+      insist(!governed.rowCount,409,'FLOW_CONFIRMATION_REQUIRED','Publique pela Confirmação da Central de Análises.');
       return {
         status: 201,
         data: (

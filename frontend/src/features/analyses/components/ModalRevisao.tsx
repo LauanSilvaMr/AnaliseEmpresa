@@ -54,7 +54,7 @@ export function ModalRevisao({ l, validacao }: { l: LinhaFila; validacao: boolea
 
   // 5.5 · Revisão seletiva (fluxos da versão nova): o segundo olhar é obrigatório só para Converter, zona de
   // revisão e N2b dispensada; nos demais casos o analista pode pedir.
-  const seletiva = !V && Array.isArray(f.data.n1?.pontos);
+  const seletiva = !V && f.data.workflow !== '2026.12.4' && Array.isArray(f.data.n1?.pontos);
   const [pedirOlhar, setPedirOlhar] = useState(false);
   const gravar = async (passo: number, concluir: boolean) => {
     const dados: ValidacaoRegistro = { ...r, passo };
@@ -656,7 +656,7 @@ export function ModalRevisao({ l, validacao }: { l: LinhaFila; validacao: boolea
             />
           </div>
         )}
-        {l.fluxo.data.workflow === '2026.12.4' && <TermosDaEtapa analysisId={l.id} stage={validacao ? 6 : 5} />}
+        {l.fluxo.data.workflow === '2026.12.4' && <TermosDaEtapa analysisId={l.id} stage={validacao ? 6 : 5} refresh={f.revision} />}
       </div>
       <div className="mf">
         <span className="dsum">

@@ -42,6 +42,58 @@ import {
   text,
 } from "./repository.mjs";
 
+// O chamador valida a revisão e a autorização antes da escrita na mesma transação.
+export async function recordApproval(c,actor,evaluation,justification,requestId) {
+  insist(evaluation.evaluator!==actor.id,403,"SELF_APPROVAL_FORBIDDEN","A revisão exige outra pessoa.");
+  insist(evaluation.completed_at && evaluation.result?.complete,409,"NOT_COMPLETED","Conclua a avaliação antes de aprovar.");
+  // Registra a aprovação administrativa.
+  const approval = await c.query(
+    `INSERT INTO disec_approval (
+       evaluation_id,
+       approved_by,
+       justification
+     )
+     VALUES ($1, $2, $3)
+     ON CONFLICT (evaluation_id)
+     DO NOTHING
+     RETURNING
+       evaluation_id,
+       approved_by,
+       approved_at,
+       approval_mode`,
+    [
+      evaluation.id,
+      actor.id,
+      justification,
+    ],
+  );
+
+  // Evita aprovação duplicada.
+  insist(
+    approval.rowCount === 1,
+    409,
+    "ALREADY_APPROVED",
+    "Esta avaliação DISEC já foi aprovada.",
+  );
+
+  // Registra o evento na auditoria.
+  await event(
+    c,
+    actor,
+    "DISEC_ADMIN_APPROVED",
+    evaluation.id,
+    requestId,
+    null,
+    {
+      approvalMode: "ADMIN_SINGLE",
+      methodVersion:
+        evaluation.method_version,
+    },
+  );
+
+  return approval;
+}
+
 // Converte erros de validação da metodologia em erros da API.
 function checked(fn) {
   try {
@@ -586,50 +638,10 @@ export async function handleDisec({
           "Já existe uma avaliação DISEC mais recente para esta startup.",
         );
 
-        // Registra a aprovação administrativa.
-        const approval = await c.query(
-          `INSERT INTO disec_approval (
-             evaluation_id,
-             approved_by,
-             justification
-           )
-           VALUES ($1, $2, $3)
-           ON CONFLICT (evaluation_id)
-           DO NOTHING
-           RETURNING
-             evaluation_id,
-             approved_by,
-             approved_at,
-             approval_mode`,
-          [
-            evaluation.id,
-            actor.id,
-            justification,
-          ],
-        );
-
-        // Evita aprovação duplicada.
-        insist(
-          approval.rowCount === 1,
-          409,
-          "ALREADY_APPROVED",
-          "Esta avaliação DISEC já foi aprovada.",
-        );
-
-        // Registra o evento na auditoria.
-        await event(
-          c,
-          actor,
-          "DISEC_ADMIN_APPROVED",
-          evaluation.id,
-          requestId,
-          null,
-          {
-            approvalMode: "ADMIN_SINGLE",
-            methodVersion:
-              evaluation.method_version,
-          },
-        );
+        const governed=await c.query(`SELECT 1 FROM adtis.disec_method m LEFT JOIN adtis.analysis_flow f ON f.analysis_id=$2
+          WHERE m.version=$1 AND (m.config #>> '{workflowPolicy,version}'='2026.12.4' OR f.data->>'workflow'='2026.12.4')`,[evaluation.method_version,evaluation.analysis_id]);
+        insist(!governed.rowCount,409,'FLOW_CONFIRMATION_REQUIRED','Aprove pela Confirmação da Central de Análises.');
+        const approval = await recordApproval(c,actor,evaluation,justification,requestId);
 
         // Retorna os dados da aprovação.
         return {

@@ -89,7 +89,7 @@ export function calcularPesquisa(payload,method){
  for(const c of method.criteria.filter(c=>clueIds.includes(c.id))){const s=scoreFor(clueScores,c.id);if(s?.value!=null)pending.push(...scoreIssues(s,c));}
  const maturity=pillar(scores,method,'maturity'),alignment=pillar(clueScores,method,'alignment',clueIds);
  const risks=riskResult(input.riscos,input.adminReview);
- for(const signal of risks.signals){if(!/cadast|cnpj|san[cç]|ceis|cnep/i.test(signal.code??''))pontos.push({id:`coerencia:${signal.code}`,tipo:'coerencia',criterio:null,texto:text(signal.detail)||String(signal.code),reason:text(signal.detail)||String(signal.code)});}
+ for(const signal of risks.signals){if(signal.status!=='clear'&&!/cadast|cnpj|san[cç]|ceis|cnep/i.test(signal.code??''))pontos.push({id:`coerencia:${signal.code}`,tipo:'coerencia',criterio:null,texto:text(signal.detail)||String(signal.code),reason:text(signal.detail)||String(signal.code)});}
  if(risks.blocked)pending.push('Risco cadastral ou de sanção bloqueia a pesquisa até revisão administrativa válida.');
  const cs=method.criteria.filter(c=>c.pillar==='maturity'),total=cs.reduce((n,c)=>n+c.weight,0);
  const provenWeight=100*cs.reduce((n,c)=>{const s=scoreFor(scores,c.id);return n+(strong(s)&&!scoreIssues(s,c).length?c.weight:0);},0)/total;

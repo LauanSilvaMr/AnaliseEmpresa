@@ -1,5 +1,6 @@
 import {memo,useEffect,useRef,useState} from 'react';
 import {createRoot,type Root} from 'react-dom/client';
+import {Catalogos} from './GovernancaCompleta';
 import {ReferenceView} from './ReferenceView';
 import {referenceStyles,integrationStyles} from './reference-styles';
 import {startTechnicalPanel} from './reference-engine.js';
@@ -9,7 +10,7 @@ import {isMeta4} from '../../../../shared/disec-method.mjs';
 import type {Method,Session,TechnicalDraft,TechnicalHost} from './types';
 const View=memo(ReferenceView);
 const account=()=>sessionStorage.getItem('adtis-account-tab-v1')||'legacy';
-async function api(path:string,body?:unknown):Promise<any>{
+async function api<T=unknown>(path:string,body?:unknown):Promise<T>{
  const response=await fetch(path,{method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',headers:{'X-ADTIS-Account':account(),...(body===undefined?{}:{'Content-Type':'application/json','Idempotency-Key':crypto.randomUUID()})},...(body===undefined?{}:{body:JSON.stringify(body)})});
  const data=await response.json().catch(()=>null);
  if(!response.ok||!data)throw Object.assign(new Error(data?.message||data?.detail||'Operação indisponível.'),{code:data?.code,status:response.status});
@@ -23,7 +24,7 @@ function Panel(){
  useEffect(()=>{
   let active=true;
   const loadMethod=(onlyIfNewer=false)=>{
-   Promise.all([api('/api/session'),api('/api/disec/methods')]).then(([session,data])=>{
+   Promise.all([api<Session>('/api/session'),api<{items?:Array<{config:Method;version:number}>;initial?:Method}>('/api/disec/methods')]).then(([session,data])=>{
     if(!active)return;
     // Só a metodologia Meta 4 é base de edição; versão anterior (escala 0 a 5) cede lugar à configuração Meta 4.
     const current=data.items?.[0];const base=current&&isMeta4(current.config)?current.config:data.initial;
@@ -55,12 +56,12 @@ function Panel(){
     const input=root.querySelector<HTMLInputElement>('#pubpassword');const password=input?.value||'';
     if(!password)throw Error('Confirme sua senha para publicar a nova versão.');
     try{
-     try{await api('/api/auth/reauthenticate',{password});}catch(error:any){
-      if(error.code!=='MFA_REAUTH_REQUIRED')throw error;
+     try{await api('/api/auth/reauthenticate',{password});}catch(error){
+      if((error as {code?:string})?.code!=='MFA_REAUTH_REQUIRED')throw error;
       const {completeMfa}=await import('../../access/mfa-dialog.js');
-      await completeMfa((path:string,options:any={})=>api(path,options.body),{password});
+      await completeMfa((path:string,options:unknown)=>api(path,(options as {body?:unknown} | undefined)?.body),{password});
      }
-     const saved=await api('/api/disec/methods',{config,baseVersion:record.version,reason});
+     const saved=await api<{config?:Method;version:number}>('/api/disec/methods',{config,baseVersion:record.version,reason});
      record.base=saved.config||config;record.version=saved.version;currentVersionRef.current=saved.version;
      window.dispatchEvent(new CustomEvent('adtis:domain-invalidated',{detail:{domain:'methodology'}}));
      return saved.version;
@@ -70,7 +71,7 @@ function Panel(){
   };
   return startTechnicalPanel(root,host);
  },[record]);
- return <><style>{referenceStyles+integrationStyles}</style>{notice&&<p className="host-notice" role="status">{notice}</p>}{record?<div ref={element}><View/></div>:<button onClick={()=>location.reload()}>Atualizar</button>}</>;
+ return <><style>{referenceStyles+integrationStyles}</style>{notice&&<p className="host-notice" role="status">{notice}</p>}{record?<div ref={element}><View/>{record.session.activeContext?.type==='INTERNAL' && record.session.capabilities?.some(c=>c.action==='methodology.manage' && c.context==='INTERNAL' && c.scope?.type==='GLOBAL') && <details><summary>Gerenciar âncoras e personas</summary><Catalogos editable /></details>}</div>:<button onClick={()=>location.reload()}>Atualizar</button>}</>;
 }
 let mounted:{element:HTMLElement;root:Root}|null=null;
 function mount(){

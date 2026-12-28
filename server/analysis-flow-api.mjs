@@ -13,6 +13,7 @@
  * da análise pertencem à nota por critérios legada e não são usados por este fluxo.
  */
 import { transaction, mutation, shape, text, event } from "./repository.mjs";
+import { recordApproval } from "./disec.mjs";
 import { insist } from "./domain.mjs";
 import {
   CHAVES_CAMPOS,
@@ -35,8 +36,8 @@ import { calculateAssessment, calculatePreliminary, isMeta4 } from "../shared/di
 import { decidirN2b, dispensarGatilho, gatilhosN2b, n2bResolvida, pedirN2b } from "../shared/n2b-gatilhos.mjs";
 import { segundoOlharObrigatorio } from "../shared/fluxo-enxuto.mjs";
 import { WORKFLOW_VERSION, calcularPesquisa, isMetodoCompleto } from "../shared/disec-completo.mjs";
-import { stageSnapshot } from "../shared/disec-governance.mjs";
-import { assertSignedStage } from "./disec-governance-api.mjs";
+import { canonicalJSON, stageSnapshot } from "../shared/disec-governance.mjs";
+import { assertSignedStage, assertStageEditable } from "./disec-governance-api.mjs";
 import { N1_VERSAO, calcularN1, notaGeral, pendentesN1, pontosDaN1, validarRespostasN1 } from "../shared/n1-questionario.mjs";
 import { bloqueioSugestoes } from "../shared/disec-suggestion.mjs";
 import { alertasCoerencia, mensagemBloqueio } from "../shared/disec-coherence.mjs";
@@ -282,6 +283,19 @@ export function applyFlowAction(current, ctx, body) {
       }
       break;
     }
+    case "revisar-sancao": {
+      exigeEtapa(2);
+      shape(body, ["action","revision","motivo","riscos"]);
+      const ev = ctx.evaluation;
+      insist(isMetodoCompleto(ev?.method) && !ev.completed_at,409,"N1_REQUIRED","Salve a pesquisa antes da revisão.");
+      const riscos = ev.payload.pesquisa?.riscos;
+      insist(Array.isArray(riscos) && canonicalJSON(riscos) === canonicalJSON(body.riscos),409,"STALE_RESEARCH","Confira os riscos salvos antes da revisão.");
+      insist(calcularPesquisa(ev.payload,ev.method).riscos.adminReviewRequired,422,"NO_SANCTION","Sem sanção pendente.");
+      const reason = text(body.motivo,"Motivo da revisão",2000,20).trim();
+      insist(reason.length>=20,422,"INVALID_REASON","Informe o motivo em pelo menos 20 caracteres.");
+      f.data.revisaoSancao = { riscos, review: { role:"admin", reviewerId:ctx.actorId, at:agora.toISOString(), reason } };
+      break;
+    }
     case "n1": {
       shape(body, ["action", "revision", "concluir", "perguntas"]);
       exigeEtapa(2);
@@ -295,13 +309,17 @@ export function applyFlowAction(current, ctx, body) {
         insist(!["EM_TRIAGEM", "REPROVADA_TRIAGEM"].includes(ctx.analysis.state), 409, "TRIAGE_REQUIRED", "Aprove a triagem antes de concluir a N1.");
         const evc = ctx.evaluation;
         insist(evc && !evc.completed_at, 409, "DESK_TRIAGE_REQUIRED", "Registre a pesquisa da N1 antes de concluí-la.");
-        const pesquisa = calcularPesquisa(evc.payload, evc.method);
+        const inputs = structuredClone(evc.payload.pesquisa ?? {});
+        delete inputs.adminReview;
+        const revisao = f.data.revisaoSancao;
+        if (revisao && canonicalJSON(revisao.riscos) === canonicalJSON(inputs.riscos)) inputs.adminReview = revisao.review;
+        const pesquisa = calcularPesquisa({...evc.payload, pesquisa:inputs}, evc.method);
         insist(!pesquisa.riscos.blocked, 422, "RESEARCH_RISK_BLOCK", "Risco cadastral ou de sanção bloqueia a N1 até revisão do administrador.");
         insist(pesquisa.complete, 422, "N1_INCOMPLETE", `Pesquisa incompleta: ${pesquisa.pending.join(" ")}`);
         f.data.n1 = {
           avaliacao: evc.id,
           pesquisa,
-          inputs: structuredClone(evc.payload?.pesquisa ?? {}),
+          inputs,
           preliminar: { maturidade: pesquisa.preliminar.maturidade, alinhamento: pesquisa.preliminar.alinhamento, trilha: pesquisa.preliminar.trilha },
           pontos: pesquisa.pontos.map((x) => ({ id: x.id, tipo: x.tipo, criterio: x.criterio, texto: x.texto })),
           em: agora.toISOString(),
@@ -562,7 +580,11 @@ export function applyFlowAction(current, ctx, body) {
       exigeAnalista();
       insist(f.analysts.every(ehAdmin), 422, "ADMIN_REQUIRED", "A confirmação é feita somente por admin ou superadmin.");
       insist(body.ciente === true, 422, "AWARENESS_REQUIRED", "Confirme que revisou o painel antes de aprovar.");
-      insist(ctx.evaluation?.approved_at && ctx.evaluation.published, 409, "PUBLICATION_REQUIRED", "Aprove e publique a avaliação DISEC antes de concluir a confirmação.");
+      if (isMetodoCompleto(ctx.evaluation?.method) || f.data.workflow === WORKFLOW_VERSION) {
+        insist(ctx.evaluation?.completed_at && ctx.evaluation.id === f.data.n2?.avaliacao,409,"DISEC_REQUIRED","Confira a avaliação vigente antes da confirmação.");
+      } else {
+        insist(ctx.evaluation?.approved_at && ctx.evaluation.published, 409, "PUBLICATION_REQUIRED", "Aprove e publique a avaliação DISEC antes de concluir a confirmação.");
+      }
       // 2.3 e 5.5 · Segundo olhar obrigatório (zona de revisão; nos fluxos da versão nova também Converter e N2b
       // dispensada): a trilha só é publicada depois de um segundo analista validar.
       const olhar = segundoOlharObrigatorio({ result: ctx.evaluation.result, n2b: Array.isArray(f.data.n1?.pontos) ? f.data.n2b : null });
@@ -662,6 +684,7 @@ export async function handleAnalysisFlow({ path, req, res, actor, reply, bodyOf,
     // role.grant (authorizeRoute), isto é, o Superadmin.
     if (body.action !== "analistas") {
       const superadmin = (await c.query("SELECT identity.can('superadmin.manage') AS ok")).rows[0]?.ok === true;
+      if (body.action === "revisar-sancao") insist(superadmin,403,"FORBIDDEN","A revisão de sanções exige o Superadmin.");
       insist(superadmin || current.analysts.includes(actor.id), 403, "NOT_ASSIGNED_ANALYST",
         "Só os analistas atribuídos a esta startup e o Superadmin podem operar esta etapa.");
     }
@@ -670,9 +693,17 @@ export async function handleAnalysisFlow({ path, req, res, actor, reply, bodyOf,
     const next = applyFlowAction(current, { analysis: a, evaluation, people, actorId: actor.id, formulario }, body);
     // Metodologia completa: toda passagem de etapa exige o termo interno assinado com o retrato atual da fase
     // (alterações depois da assinatura exigem reabertura com motivo). Só vale para fluxos dessa versão.
-    if ((isMetodoCompleto(evaluation?.method) || current.data?.workflow === WORKFLOW_VERSION) && next.stage > current.stage && current.stage <= 7) {
+    if ((isMetodoCompleto(evaluation?.method) || current.data?.workflow === WORKFLOW_VERSION) && next.stage >= current.stage && current.stage <= 7) {
       const retrato = stageSnapshot(current.stage, { data: next.data, evaluation: evaluation ? { id: evaluation.id, method_version: evaluation.method_version, payload: evaluation.payload } : null });
-      await assertSignedStage(c, a.id, current.stage, retrato);
+      if (next.stage === current.stage) await assertStageEditable(c, a.id, current.stage, retrato);
+      else await assertSignedStage(c, a.id, current.stage, retrato);
+      // A liberação e o avanço compartilham a transação, inclusive em caso de falha de protocolo.
+      if (body.action === "confirmar" && !evaluation.published) {
+        if (!evaluation.approved_at) {
+          await recordApproval(c,actor,evaluation,"Confirmação na Central de Análises após revisão independente e assinatura do termo.",requestId);
+        }
+        await c.query("SELECT workflow.publish_result($1,$2)", [evaluation.id, requestId]);
+      }
     }
     // 5.6 · Fluxo criado agora: grava o prazo com que a análise entrou.
     if (!row && !next.data.prazos) {

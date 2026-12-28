@@ -192,13 +192,13 @@ test('Ranking Geral V4: pódio, tabela, paginação, caminho, filtros, panorama,
   assert.equal(csvLinhas[1], '"1";"Biovitta Pesquisa";"Saúde";"Fortaleza";"Ana Analista";"Converter";"84";"78";"87";"82";"No ranking";"0"');
   await page.locator('[data-trilha="Todas"]').click();
 
-  // Painel Detalhes: cabeçalho verde com ×, corpo vazio; foco entra no painel e volta ao botão; fecha com ×, ESC e clique fora.
+  // Painel Detalhes: cabeçalho verde com ×, trilha publicada; foco entra no painel e volta ao botão; fecha com ×, ESC e clique fora.
   await linhas.first().getByRole('button', { name: 'Detalhes' }).click();
   const dialog = page.getByRole('dialog', { name: 'Detalhes de Biovitta Pesquisa' });
   await dialog.waitFor();
   await page.waitForTimeout(300);
   assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('dr')), true, 'foco no painel');
-  assert.equal(await dialog.locator('.db').evaluate((x) => x.childElementCount), 0, 'corpo vazio, pronto para children');
+  assert.match(await dialog.locator('.db [aria-label="Trilha publicada"]').innerText(), /Nota DISEC: [0-9]/);
   await page.screenshot({ path: artifactPath('ranking-v4-detalhes.png') });
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'hidden' });

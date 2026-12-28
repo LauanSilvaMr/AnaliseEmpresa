@@ -147,6 +147,7 @@ export interface N1Registro {
 }
 
 export interface DadosFluxo {
+  revisaoSancao?: { riscos: unknown; review: import('../../../../shared/disec-completo.mjs').RevisaoAdministrativaPesquisa };
   /** Metodologia completa: até três provas de alinhamento pedidas na Agenda. */
   provas?: Array<{ tipo: 'piloto_ou_contrato_sus' | 'contato_fiocruz_ou_sesa' | 'estudo_de_impacto'; descricao: string; url: string }>;
   /** Metodologia completa: opinião da startup sobre a reunião, registrada pelo analista. */

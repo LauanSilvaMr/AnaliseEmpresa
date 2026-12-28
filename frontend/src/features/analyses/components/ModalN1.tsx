@@ -43,10 +43,8 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
   const [formulario, setFormulario] = useState<RespostaFormulario[]>([]);
   // Formulário 2026.12.1: bloco DISEC de perguntas fechadas (BLOCO 4).
   const [formDisec, setFormDisec] = useState<RespostaDisec[]>([]);
-  const [verticalSugerida, setVerticalSugerida] = useState('');
   // Cadastro CNPJ (só CNAEs e município IBGE interessam aqui): dica de vertical e sugestão de B5.
   const [registro, setRegistro] = useState<{ cnae?: string; cnaesSecundarios?: Array<{ codigo?: string; descricao?: string }>; municipioIbge?: string; queriedAt?: string } | null>(null);
-  const [analiseLida, setAnaliseLida] = useState(false);
   const [setorDeclarado, setSetorDeclarado] = useState('');
   // Primeira N1 (sem avaliação gravada): sugere as notas de Maturidade e a vertical a partir do formulário.
   const corpo = useRef<HTMLDivElement>(null);
@@ -67,21 +65,19 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
         .catch(() => undefined);
     }
     // Respostas do formulário de origem (quando a empresa veio do Diagnóstico e a sessão pode ler a captação).
-    lerAnalise(l.id)
-      .then((a) => {
+    const origemAnalise = lerAnalise(l.id).catch(() => null);
+    Promise.all([origemAnalise, lerDisec(l.id)])
+      .then(([a,h]) => {
         if (!vivo) return;
-        const origem = a.onboarding?.childOrigin as { respostas?: RespostaFormulario[]; disec?: RespostaDisec[]; pontuacao?: { vertical?: { codigo?: string } | null } } | null | undefined;
-        setFormulario(origem?.respostas ?? []);
-        setFormDisec(origem?.disec ?? []);
-        setVerticalSugerida(origem?.pontuacao?.vertical?.codigo ?? '');
-        setRegistro(a.onboarding?.registry ?? null);
-        setSetorDeclarado([a.onboarding?.childOrigin?.perfil?.setor, a.onboarding?.businessModel].filter(Boolean).join(' '));
-        setAnaliseLida(true);
-      })
-      .catch(() => undefined);
-    lerDisec(l.id)
-      .then((h) => {
-        if (!vivo) return;
+        const origem = a?.onboarding?.childOrigin as { respostas?: RespostaFormulario[]; disec?: RespostaDisec[]; pontuacao?: { vertical?: { codigo?: string } | null } } | null | undefined;
+        const formulario=origem?.respostas ?? [];
+        const formDisec=origem?.disec ?? [];
+        const verticalSugerida=origem?.pontuacao?.vertical?.codigo ?? '';
+        const registro=a?.onboarding?.registry ?? null;
+        setFormulario(formulario);
+        setFormDisec(formDisec);
+        setRegistro(registro);
+        setSetorDeclarado([a?.onboarding?.childOrigin?.perfil?.setor, a?.onboarding?.businessModel].filter(Boolean).join(' '));
         const atual = h.items.find((x) => !x.completed_at) ?? null;
         const m = (atual?.method ?? h.methods.find((x) => x.version === atual?.method_version)?.config ?? h.methods[0]?.config) as MetodoDisec | undefined;
         if (!m || !isMeta4(m)) {
@@ -96,6 +92,32 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
         setFinalidade(p?.finalidade ?? '');
         setDecision(p?.decision);
         setTrl(p?.trl);
+        if (atual || !a) return setSugestao('nenhuma');
+        const metodo=m;
+        // 2026.12.1: cada resposta fechada vira a sugestão do critério (teto de 3, autodeclarada); versões
+        // anteriores seguem com a sugestão pelas práticas do Diagnóstico.
+        const doBloco = formDisec.length ? sugestoesFormulario(formDisec, metodo, { fases: ['desk'] }) : null;
+        const sugeridas: Array<{ id: string; value: number; justification: string; suggested?: NonNullable<NotaCriterio['suggested']> }> = doBloco
+          ? doBloco.notas
+          : formulario.length
+            ? sugestaoN1(formulario, FORMULARIO_POR_CRITERIO).filter(s=>!metodo.decisionPolicy || !['regulatory','capital'].includes(s.id))
+            : [];
+        const enqForm = doBloco?.enquadramento && /^(V[1-6]|ADJ|OUT)$/.test(doBloco.enquadramento.primaryVertical) ? doBloco.enquadramento : null;
+        const vertical = enqForm ? '' : /^V[1-6]$/.test(verticalSugerida) ? verticalSugerida : '';
+        // B5 pelo município IBGE da sede (Fortaleza 4, outro do CE 3, fora do CE nada).
+        const b5 = sugestaoB5PorMunicipio(registro?.municipioIbge, registro?.queriedAt);
+        if (!sugeridas.length && !vertical && !b5 && !enqForm) return setSugestao('nenhuma');
+        setNotas((ns) => ns.map((s) => {
+          const g = sugeridas.find((x) => x.id === s.id);
+          // Sugestões automáticas: ficam como 'startup' + suggested até o analista confirmar ou trocar (LGPD art. 20).
+          // B5 pelo município (fonte oficial) tem precedência sobre o B5 declarado no formulário.
+          if (b5 && s.id === 'territory' && s.value === null) return { ...s, value: b5.value, filledBy: 'startup', justification: b5.justification, suggested: b5.suggested };
+          if (g && s.value === null) return { ...s, value: g.value, filledBy: 'startup', justification: g.justification, suggested: g.suggested ?? registroSugestao(g.value, SUGESTAO_FORMULARIO) };
+          return s;
+        }));
+        if (vertical) setEnq((e) => (e.primaryVertical ? e : { ...e, primaryVertical: vertical }));
+        if (enqForm) setEnq((e) => (e.primaryVertical ? e : { ...e, primaryVertical: enqForm.primaryVertical, verticalFit: (enqForm.verticalFit || e.verticalFit) as Enquadramento['verticalFit'] }));
+        setSugestao('aplicada');
       })
       .catch((e: Error) => vivo && setErro(e.message));
     return () => {
@@ -132,36 +154,6 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [metodo, notas, enq, finalidade, decision, trl]);
-
-  useEffect(() => {
-    if (sugestao !== 'aguardando' || !metodo) return;
-    if (base) return setSugestao('nenhuma');
-    if (!analiseLida) return;
-    // 2026.12.1: cada resposta fechada vira a sugestão do critério (teto de 3, autodeclarada); versões
-    // anteriores seguem com a sugestão pelas práticas do Diagnóstico.
-    const doBloco = formDisec.length ? sugestoesFormulario(formDisec, metodo, { fases: ['desk'] }) : null;
-    const sugeridas: Array<{ id: string; value: number; justification: string; suggested?: NonNullable<NotaCriterio['suggested']> }> = doBloco
-      ? doBloco.notas
-      : formulario.length
-        ? sugestaoN1(formulario, FORMULARIO_POR_CRITERIO).filter(s=>!metodo.decisionPolicy || !['regulatory','capital'].includes(s.id))
-        : [];
-    const enqForm = doBloco?.enquadramento && /^(V[1-6]|ADJ|OUT)$/.test(doBloco.enquadramento.primaryVertical) ? doBloco.enquadramento : null;
-    const vertical = enqForm ? '' : /^V[1-6]$/.test(verticalSugerida) ? verticalSugerida : '';
-    // B5 pelo município IBGE da sede (Fortaleza 4, outro do CE 3, fora do CE nada).
-    const b5 = sugestaoB5PorMunicipio(registro?.municipioIbge, registro?.queriedAt);
-    if (!sugeridas.length && !vertical && !b5 && !enqForm) return setSugestao('nenhuma');
-    setNotas((ns) => ns.map((s) => {
-      const g = sugeridas.find((x) => x.id === s.id);
-      // Sugestões automáticas: ficam como 'startup' + suggested até o analista confirmar ou trocar (LGPD art. 20).
-      // B5 pelo município (fonte oficial) tem precedência sobre o B5 declarado no formulário.
-      if (b5 && s.id === 'territory' && s.value === null) return { ...s, value: b5.value, filledBy: 'startup', justification: b5.justification, suggested: b5.suggested };
-      if (g && s.value === null) return { ...s, value: g.value, filledBy: 'startup', justification: g.justification, suggested: g.suggested ?? registroSugestao(g.value, SUGESTAO_FORMULARIO) };
-      return s;
-    }));
-    if (vertical) setEnq((e) => (e.primaryVertical ? e : { ...e, primaryVertical: vertical }));
-    if (enqForm) setEnq((e) => (e.primaryVertical ? e : { ...e, primaryVertical: enqForm.primaryVertical, verticalFit: (enqForm.verticalFit || e.verticalFit) as Enquadramento['verticalFit'] }));
-    setSugestao('aplicada');
-  }, [sugestao, metodo, base, formulario, formDisec, verticalSugerida, analiseLida, registro]);
 
   const cnae = verticaisPorCnae(registro, { setor: setorDeclarado });
   const mudarNota = (id: string, p: Partial<NotaCriterio>) => setNotas((ns) => ns.map((s) => (s.id === id ? { ...s, ...p } : s)));
@@ -214,10 +206,7 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
   const pre = previa?.r;
   const alinhamentoF2 = alinhamento.filter((c) => c.id !== 'vertical');
   const verticalF3 = mesa.filter((c) => c.id === 'vertical');
-  const pendentes = (lista: readonly { id: string; code: string }[]) => lista.filter((c) => pre?.pending.includes(c.id)).map((c) => c.code);
   const pautaN2 = metodo ? pontosAConfirmar({payload:payload(),method:metodo}).filter(p=>p.criterio!=='B1') : [];
-  const falta2 = pendentes([...alinhamentoF2, ...maturidade]);
-  const falta3 = [...pendentes(verticalF3), ...(pre?.missingContext ?? []).map((t) => (/encaixe/i.test(t) ? 'encaixe' : 'enquadramento'))];
   const itemIndice = (c: (typeof mesa)[number]) => {
     const n = notas.find((x) => x.id === c.id);
     return { id: c.id, code: c.code, nome: c.name, nota: n?.value ?? null, ok: !!metodo && respostaCompleta(metodo, n), pendente: !!pre?.pending.includes(c.id) };
@@ -481,7 +470,7 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
             <span className="dsum" data-pendencias-n1 title={faltas.join(' · ')} style={{ flex: '1 1 auto', minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', alignSelf: 'center' }}>
               Falta:{' '}
               {codigos.map((code, i) => (
-                <button key={code} type="button" onClick={() => { const c = metodo.criteria.find((x) => x.code === code); if (c) (code === 'B1' ? irSecao(3) : irCriterio(c.id)); }}
+                <button key={code} type="button" onClick={() => { const c = metodo.criteria.find((x) => x.code === code); if (c) { if (code === 'B1') irSecao(3); else irCriterio(c.id); } }}
                   style={{ border: 0, background: 'none', padding: 0, color: 'inherit', textDecoration: 'underline', cursor: 'pointer', font: 'inherit', fontWeight: 700 }}>
                   {(i ? ', ' : '') + code}
                 </button>

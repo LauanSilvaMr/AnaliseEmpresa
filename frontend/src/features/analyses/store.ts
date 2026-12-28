@@ -309,6 +309,11 @@ export async function registrarOpiniao(l: LinhaFila, opiniao: { claro: string; m
 }
 
 /** N1 completa: conclui sobre o rascunho já salvo e assinado (não regrava a avaliação). */
+export async function revisarSancao(l: LinhaFila, riscos: unknown, motivo: string): Promise<void> {
+  const r = await executar(() => servidor.enviarAcao(l.fluxo, 'revisar-sancao', { riscos, motivo }));
+  if (r) { aplicar(r); avisar('Revisão registrada. Confira e assine o termo da pesquisa.'); }
+}
+
 export async function concluirN1Completa(l: LinhaFila): Promise<boolean> {
   if (exigirAnalista(l)) return false;
   const r = await executar(() => servidor.enviarAcao(l.fluxo, 'n1', { concluir: true, perguntas: {} }));
@@ -468,7 +473,7 @@ export async function salvarValidacao(l: LinhaFila, vl: ValidacaoRegistro, concl
 
 export async function confirmarPublicacao(l: LinhaFila, senha: string): Promise<boolean> {
   const r = await executar(async () => {
-    await servidor.aprovarEPublicar(l.id, senha, 'Confirmação na Central de Análises: painel revisado, nota DISEC aprovada para publicação.');
+    await servidor.aprovarEPublicar(l.id, senha, 'Confirmação na Central de Análises: painel revisado, nota DISEC aprovada para publicação.', l.fluxo.data.workflow === '2026.12.4');
     return servidor.enviarAcao(l.fluxo, 'confirmar', { ciente: true });
   });
   if (!r) return false;

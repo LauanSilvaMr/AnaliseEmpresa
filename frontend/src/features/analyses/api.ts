@@ -91,6 +91,7 @@ export interface AnaliseOficial {
     state?: string;
     foundationDate?: string;
     registry?: {
+      municipioIbge?: string;
       status?: string; legalName?: string; cnae?: string; foundationDate?: string; postalCode?: string;
       streetType?: string; street?: string; streetNumber?: string; neighborhood?: string; city?: string; state?: string; queriedAt?: string;
       companySize?: string; legalNature?: string;
@@ -177,11 +178,12 @@ export async function salvarDisec(id: string, av: AvaliacaoDisec, payload: Paylo
 }
 
 /** Confirmação: reautentica, aprova (quando ainda não aprovada) e publica a avaliação concluída. */
-export async function aprovarEPublicar(id: string, senha: string, justificativa: string): Promise<void> {
+export async function aprovarEPublicar(id: string, senha: string, justificativa: string, publicarNaConfirmacao = false): Promise<void> {
   const h = await lerDisec(id);
   const av = h.items[0];
   if (!av?.completed_at) throw new ErroApi('Conclua a avaliação DISEC antes de aprovar.');
   if (!av.published_at) await pedir('/api/auth/reauthenticate', { password: senha });
+  if (publicarNaConfirmacao) return;
   if (!av.approved_at) await pedir(`/api/disec/evaluations/${encodeURIComponent(av.id)}/approve`, { revision: av.revision, justification: justificativa });
   if (!av.published_at) await pedir(`/api/disec/evaluations/${encodeURIComponent(av.id)}/publish`, {});
 }

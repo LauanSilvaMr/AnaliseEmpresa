@@ -116,7 +116,7 @@ export function CentralAnalises(): ReactElement {
     avisar('Prazos por etapa atualizados.');
   };
   // Remover e Lixeira dependem das permissões de retenção da sessão (recalculadas a cada sessão/fila nova).
-  const ret = useMemo(() => (s.previa ? null : permissoesRetencao()), [s.previa, s.usuario.id, s.empresas]);
+  const ret = s.previa ? null : permissoesRetencao();
   const podeRemover = !!ret && (ret.arquivar || ret.lixeira);
   const aoRemover = (l: LinhaFila) => setRemover({ startupId: l.e.realId!, nome: l.e.n, setor: l.e.s, revisao: l.e.archiveRevision ?? 0 });
 

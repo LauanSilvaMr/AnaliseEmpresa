@@ -12,7 +12,8 @@ import { verticalChoices, type CriterioDisec, type Encaixe, type MetodoDisec, ty
 import { linksDePesquisa } from '../../../../../shared/kit-pesquisa.mjs';
 import { situacaoDocumentos } from '../../../../../shared/fluxo-enxuto.mjs';
 import { lerDisec, lerPedidosDocumento } from '../api';
-import { concluirN1Completa, fecharModal, salvarN1, useCentral } from '../store';
+import { canonicalJSON } from '../../../../../shared/disec-governance.mjs';
+import { revisarSancao, concluirN1Completa, fecharModal, salvarN1, useCentral } from '../store';
 import type { LinhaFila } from '../types';
 import { AnRow, Modal } from './Comum';
 import { TermosDaEtapa } from './TermosDaEtapa';
@@ -164,7 +165,9 @@ function Indicio({ id, nota, mudar }: { id: (typeof INDICIOS)[number]; nota: Not
 }
 
 export function N1PesquisaCompleta({ l }: { l: LinhaFila }): ReactElement {
-  const { ocupado } = useCentral();
+  const { ocupado, usuario } = useCentral();
+  const [motivo, setMotivo] = useState('');
+  const revisao = l.fluxo.data.revisaoSancao;
   const corpo = useRef<HTMLDivElement>(null);
   const [method, setMethod] = useState<MetodoDisec | null>(null);
   const [payload, setPayload] = useState<PayloadDisec | null>(null);
@@ -207,7 +210,11 @@ export function N1PesquisaCompleta({ l }: { l: LinhaFila }): ReactElement {
     return () => { vivo = false; };
   }, [l.id, l.e.realId]);
 
-  const resultado = useMemo(() => (payload && method ? calcularPesquisa(payload as never, method) : null), [payload, method]);
+  const resultado = useMemo(() => {
+    if (!payload || !method) return null;
+    const adminReview = revisao && canonicalJSON(revisao.riscos) === canonicalJSON(pesquisa?.riscos) ? revisao.review : undefined;
+    return calcularPesquisa({ ...payload, pesquisa: { ...pesquisa, adminReview } } as never, method);
+  }, [payload, method, pesquisa, revisao]);
   const atualizar = (patch: Partial<PesquisaCompleta>) => editar((p) => (p && pesquisa ? ({ ...p, pesquisa: { ...pesquisa, ...patch } } as PayloadDisec) : p));
   const nota = (id: string, ind = false) => (ind ? pesquisa?.indicios.scores : (payload?.scores as unknown as NotaPesquisa[]))?.find((s) => s.id === id) ?? blank(id);
   const mudarNota = (id: string, patch: Partial<NotaPesquisa>, ind = false) => {
@@ -362,6 +369,12 @@ export function N1PesquisaCompleta({ l }: { l: LinhaFila }): ReactElement {
               )}
               <small style={{ color: '#5b706a' }}>O Alinhamento preliminar nunca entra na nota final. A trilha oficial sai depois da N2.</small>
             </section>
+            {resultado?.riscos.adminReviewRequired && <div className="dnote">
+              <p>Sanção pendente. Salve a pesquisa e solicite a revisão do Superadmin antes de assinar.</p>
+              {usuario.papel === 'sa' && <><label className="fld2">Justificativa para prosseguir apesar da sanção<textarea value={motivo} maxLength={2000} onChange={e=>setMotivo(e.target.value)} /></label>
+              <button type="button" className="btn" disabled={ocupado || sujo || motivo.trim().length<20} onClick={()=>void revisarSancao(l,pesquisa?.riscos,motivo.trim())}>Registrar revisão da sanção</button></>}
+            </div>}
+            {resultado?.riscos.adminReview && <p>Revisão de {resultado.riscos.adminReview.reviewerId} · {resultado.riscos.adminReview.reason}</p>}
             <TermosDaEtapa analysisId={l.id} stage={2} refresh={l.fluxo.revision} />
           </>
         )}

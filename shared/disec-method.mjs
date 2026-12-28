@@ -759,7 +759,7 @@ export function calculateAssessment(input, method) {
   );
   for (const i of incomplete) missingContext.push(i.text);
   missingContext.push(...decisionPending(input, m));
-  if(isMetodoCompleto(m))missingContext.push(...pendenciasReuniao(input,m,{n1:input.pesquisa?.snapshot, catalogs:input.reuniao?.catalogs??[],now:input.reuniao?.endedAt}));
+  if(isMetodoCompleto(m))missingContext.push(...pendenciasReuniao(input,m,{n1:input.pesquisa?.snapshot, catalogs:input.reuniao?.catalogs??[]}));
   const complete =
     requiredPending.length === 0 &&
     missingContext.length === 0 &&

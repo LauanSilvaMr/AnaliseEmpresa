@@ -15,3 +15,21 @@ test('declaração da startup não sustenta nota4 na nova versão, legado preser
  assert.throws(()=>calculateAssessment(p,m),/evidência|documento|declarad/i);
  assert.doesNotThrow(()=>calculateAssessment({...p,pesquisa:undefined},defaultMethod));
 });
+
+test('sinais sem ocorrência não viram pendências da reunião', () => {
+  const method = metodoCompleto(defaultMethod);
+  const data = input(method);
+  data.pesquisa.riscos = [{code: 'coerencia',status: 'clear'}, {code:'concentracao',status:'alert'}];
+  const { research } = calculatePreliminary(data,method);
+  assert.deepEqual(research.pontos.filter(p => p.tipo === 'coerencia').map(p => p.id), ['coerencia:concentracao']);
+});
+
+test('prévia da reunião cobra o atraso desde o encerramento real', () => {
+  const method = metodoCompleto(defaultMethod);
+  const data = {...input(method), phase:'interview', reuniao:{
+    endedAt: new Date(Date.now()-48*3600000).toISOString(), minutes:'Ata da reunião concluída.'
+  }};
+  assert.ok(calculateAssessment(data,method).missingContext.some(x=>x.includes('24 horas')));
+  data.reuniao.delayReason='Pendências documentais exigiram verificação.';
+  assert.ok(!calculateAssessment(data,method).missingContext.some(x=>x.includes('24 horas')));
+});

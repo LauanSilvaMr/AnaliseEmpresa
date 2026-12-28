@@ -255,11 +255,13 @@ export function ModalGuardadas({ aoFechar, avisar }: { aoFechar: () => void; avi
   const [itens, setItens] = useState<EmpresaGuardada[] | null>(null);
   const [erro, setErro] = useState('');
   const [versao, setVersao] = useState(0);
-  const carregar = useCallback(() => setVersao((v) => v + 1), []);
-  useEffect(() => {
-    let vivo = true;
+  const carregar = useCallback(() => {
     setItens(null);
     setErro('');
+    setVersao((v) => v + 1);
+  }, []);
+  useEffect(() => {
+    let vivo = true;
     listarGuardadas(aba)
       .then((r) => vivo && setItens(r))
       .catch((e: Error) => vivo && (setErro(e.message), setItens([])));
@@ -278,7 +280,7 @@ export function ModalGuardadas({ aoFechar, avisar }: { aoFechar: () => void; avi
       <div className="mb" data-guardadas>
         <div role="tablist" aria-label="Lista" style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
           {ABAS.map((a) => (
-            <button key={a.id} type="button" role="tab" aria-selected={aba === a.id} className={`btn ${aba === a.id ? 'dk' : ''}`} onClick={() => setAba(a.id)}>
+            <button key={a.id} type="button" role="tab" aria-selected={aba === a.id} className={`btn ${aba === a.id ? 'dk' : ''}`} onClick={() => { setAba(a.id); carregar(); }}>
               {a.nome}
             </button>
           ))}

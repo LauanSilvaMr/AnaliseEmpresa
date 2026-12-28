@@ -130,10 +130,27 @@ if(typeof document!=='undefined'){
  function button(text,fn,cls='secondary'){const b=node('button',text,cls);b.type='button';b.onclick=async()=>{if(busy)return;setBusy(true);b.disabled=true;notice('');try{await fn();}catch(e){notice(e.message,true);}finally{setBusy(false);b.disabled=false;}};return b;}
  function item(p,title,body,state){const a=node('article',undefined,'item'),r=node('div',undefined,'row');r.append(node('h3',title));if(state)r.append(node('span',label(state),'tag'));a.append(r);if(body)a.append(node('p',body));p.append(a);return a;}
  function evidence(p,files){for(const file of rows(files)){if(!/^[a-f0-9-]{36}$/i.test(file.id||''))continue;const a=node('a',file.name||'Baixar documento');a.href=accountDownload(file.id,accountSlot());a.rel='noopener';const line=node('p');line.append(a);p.append(line);}}
+ async function renderMeeting(parent){
+  const endpoint='/api/startups/'+encodeURIComponent(id())+'/disec-schedule-acceptances';
+  const {analysisId,items}=await api(endpoint);
+  if(!analysisId || !parent.isConnected)return;
+  const box=item(parent,'Aceite de data DISEC','Confirme a data combinada com a equipe na reunião.');
+  const date=node('input');
+  date.type='date';date.required=true;date.setAttribute('aria-label','Data combinada com a equipe');
+  const accepted=rows(items).filter(a=>a.analysisId===analysisId);
+  if(accepted.length)box.append(node('p','Datas confirmadas: '+accepted.map(a=>a.date.split('-').reverse().join('/')).join(', ')));
+  box.append(date,button('Confirmar data combinada',async()=>{
+   if(!date.reportValidity())return;
+   if(accepted.some(a=>a.date===date.value))return notice('Essa data já foi confirmada.');
+   await api(endpoint,{analysisId,date:date.value});
+   if(box.isConnected){box.replaceChildren(node('p','Data confirmada: '+date.value.split('-').reverse().join('/')));}
+  }));
+ }
  function renderOverview(){
   const p=panel('Acompanhamento da empresa'),g=node('div',undefined,'grid');
   const metrics=[['Resultados publicados',rows(portal.results).length,'enterprise.results.read'],['Documentos solicitados',portal.documentCount??rows(portal.documents).length,'enterprise.document.read'],['Planos de desenvolvimento',rows(portal.plans).length,'enterprise.workflow.read']];
   for(const [name,n,permission] of metrics){if(!can(permission))continue;const m=node('div',undefined,'metric');m.append(node('strong',n),node('small',name));g.append(m);}p.append(g);if(!g.children.length)empty(p,'Nenhum indicador disponível para suas permissões.');
+  if(can('enterprise.workflow.write'))void renderMeeting(p).catch(e=>{if(p.isConnected)empty(p,e.message);});
   const summary=portalOverviewSummary(session,portal);
   if(summary?.hasResultAccess){
    const journeySteps=[

@@ -4,7 +4,7 @@ O ADTIS reúne cadastro empresarial, triagem, avaliações DISEC, publicação, 
 
 ## Executar com banco já configurado
 
-Use Node.js 22.13+ ou 24 e Python 3 em Linux (módulo padrão `resource`, necessário ao simulador DISEC). A instalação atual deve estar no catálogo completo de migrações 001–085 (`085_registration_delivery_status.sql`); consulte o guia antes de atualizar um banco existente. Configure as credenciais dos papéis `app_api` e `app_auth`, o certificado do PostgreSQL e a origem do navegador. Para os documentos, configure um diretório privado e o ClamAV. A tabela de variáveis e os procedimentos de migração, restauração e hospedagem estão no [guia de operação](docs/HOSPEDAGEM-INTEGRADA.md).
+Use Node.js 22.13+ ou 24 e Python 3 em Linux (módulo padrão `resource`, necessário ao simulador DISEC). A instalação atual deve estar no catálogo completo de migrações 001–116 (`116_disec_company_meeting.sql`). Consulte o guia antes de atualizar um banco existente. Configure as credenciais dos papéis `app_api` e `app_auth`, o certificado do PostgreSQL e a origem do navegador. Para os documentos, configure um diretório privado e o ClamAV. A tabela de variáveis e os procedimentos de migração, restauração e hospedagem estão no [guia de operação](docs/HOSPEDAGEM-INTEGRADA.md).
 
 ```sh
 npm ci
@@ -17,7 +17,25 @@ Abra `http://localhost:3000` e entre com uma conta autorizada. `npm start` ativa
 
 Para criar uma **instalação local nova**, `npm run db:up` prepara o PostgreSQL local e gera a configuração. Use `npm run db:bootstrap:local` com a senha inicial por entrada padrão. O bootstrap verifica a identidade do contêiner, recusa bancos com dados e aplica os catálogos principal e do Web Analytics. Em instalações existentes, confira o banco de destino e siga a estratégia do guia de operação. Se faltar o catálogo do Web Analytics, aplique-o com `npm run db:migrate:analytics` antes de iniciar a aplicação.
 
-Com o catálogo completo aplicado (085 nesta revisão) e o provedor configurado — os recibos Resend foram introduzidos na 062 —, `npm run start:with-email` inicia a aplicação e o worker juntos em homologação local. Em **Administração Avançada → APIs e integrações**, consulte o status de entrega e gerencie BrasilAPI, ViaCEP e Data Stone. [Configuração de e-mail](docs/BACKEND-EMAIL.md)
+Com o catálogo completo aplicado (116 nesta revisão) e o provedor configurado — os recibos Resend foram introduzidos na 062 —, `npm run start:with-email` inicia a aplicação e o worker juntos em homologação local. Em **Administração Avançada → APIs e integrações**, consulte o status de entrega e gerencie BrasilAPI, ViaCEP e Data Stone. [Configuração de e-mail](docs/BACKEND-EMAIL.md)
+
+## Atualizar a metodologia DISEC 2026.12.4
+
+A migração 115 mantém o login por senha inclusive para administradores. A migração 116 permite que a empresa consulte o identificador da análise vigente na Agenda ou N2 e confirme a data combinada no portal. Atualize o banco antes de publicar o servidor e o frontend juntos. Recarregue as abas abertas após a atualização.
+
+- Em Metodologia, o administrador encontra **Gerenciar âncoras e personas**. O catálogo começa vazio.
+- Na N1, o Superadmin pode justificar a revisão de uma sanção após salvar a pesquisa. Uma alteração nos riscos exige nova conferência.
+- Salve e confira os dados de cada etapa antes da assinatura. Na N2, registre o término e use **Salvar reunião para assinatura**. Se os dados mudarem, reabra o termo com o motivo e confira a nova versão.
+- Na Confirmação, a Central registra a aprovação e a publicação na mesma transação. A aprovação exige uma pessoa diferente do avaliador.
+
+Clientes da API devem ler a prévia retornada por `GET /api/analysis-flow/{id}/terms` e enviar a mesma revisão e o mesmo `snapshotHash` ao assinar. Para reabrir, envie `termId`, `stage` e `reason`. Para acompanhamento, use o `evaluationId` do resultado publicado retornado pela consulta. A metodologia completa publica pela ação `confirmar` do fluxo.
+
+Para verificar o fluxo com dados sintéticos, use Docker com a imagem `postgres:18-bookworm` e o Chromium do Playwright.
+
+```sh
+node scripts/test-v2-disposable.mjs --metodologia-completa-only
+node scripts/test-v2-disposable.mjs --metodologia-completa-browser
+```
 
 ## Comandos do servidor e autoverificação
 
@@ -41,7 +59,7 @@ O modo rápido consulta os serviços, o banco, a configuração/contrato de e-ma
 
 O script não aplica migrações, não reinicia serviços e não executa seed. O build atualiza artefatos locais. As integrações usam os bancos descartáveis dos runners existentes. Nenhum modo comprova recebimento de e-mail externo ou saúde de produção. A configuração ativa é verificada sem corrigir automaticamente problemas encontrados.
 
-Os diagnósticos atuais usam os nove painéis em operação e o fluxo de oito etapas. `test:journey:isolated` verifica convite Superadmin, aprovação/MFA, análise e publicação com dados do Sistema Filho; `test:ui:isolated` verifica os painéis e formulários atuais. Os cenários da administração antiga permanecem disponíveis explicitamente em `test:legacy:journey` e `test:legacy:ui`; eles não homologam a navegação atual. `test:v3` verifica os componentes TSX e sua montagem no shell atual; a comparação com o protótipo antigo, que exige um artefato descontinuado, ficou em `test:legacy:v3-visual`. `test:registration:details:isolated` verifica a consulta de cadastro durante uma atualização concorrente da sessão. `test:database:catalog:isolated` comprova que uma migração pendente impede a aprovação do diagnóstico completo.
+Os diagnósticos atuais usam os nove painéis em operação e o fluxo de oito etapas. `test:journey:isolated` verifica convite Superadmin, aprovação, análise e publicação com dados do Sistema Filho; `test:ui:isolated` verifica os painéis e formulários atuais. Os cenários da administração antiga permanecem disponíveis explicitamente em `test:legacy:journey` e `test:legacy:ui`; eles não homologam a navegação atual. `test:v3` verifica os componentes TSX e sua montagem no shell atual; a comparação com o protótipo antigo, que exige um artefato descontinuado, ficou em `test:legacy:v3-visual`. `test:registration:details:isolated` verifica a consulta de cadastro durante uma atualização concorrente da sessão. `test:database:catalog:isolated` comprova que uma migração pendente impede a aprovação do diagnóstico completo.
 
 [Correções funcionais e resultados de verificação de 07/12/2026](docs/CORRECOES-FUNCIONAIS-2026-12-07.md).
 

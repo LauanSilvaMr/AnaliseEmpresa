@@ -271,6 +271,7 @@ export const FLOW_ACTIONS = {
   n1q: "evaluation.triage",
   agenda: "evaluation.triage",
   // Metodologia completa: opinião da startup sobre a reunião (duas perguntas rápidas, registrada pelo analista).
+  "revisar-sancao": "superadmin.manage",
   opiniao: "evaluation.triage",
   // Metodologia completa: até três provas de alinhamento enviadas pela startup, registradas na Agenda.
   provas: "evaluation.triage",

@@ -183,7 +183,9 @@ const ROT: Record<Acompanhamento['kind'], string> = { appeal: 'Contestação com
 
 export function MarcosEContestacao({ l, metodo }: { l: LinhaFila; metodo: MetodoDisec | null }): ReactElement | null {
   const startupId = l.e.realId;
-  const publicadaEm = (l.fluxo.stageLog as Record<string, string> | undefined)?.[7];
+  const evaluationId = l.fluxo.data.n2?.avaliacao;
+  const [result, setResult] = useState<{id:string;published_at:string} | null>(null);
+  const publicadaEm = result?.id === evaluationId ? result?.published_at : undefined;
   const politica = (metodo as unknown as { workflowPolicy?: { contestDays?: number } } | null)?.workflowPolicy;
   const meses = metodo?.validityMonths ?? 12;
   const prazo = politica?.contestDays ?? 15;
@@ -195,18 +197,27 @@ export function MarcosEContestacao({ l, metodo }: { l: LinhaFila; metodo: Metodo
   const [erro, setErro] = useState('');
   const [busy, setBusy] = useState(false);
   const caminho = `/api/startups/${encodeURIComponent(startupId ?? '')}/disec-followup`;
-  const carregar = async () => {
-    const api = window.adtisApiReal; if (!api || !startupId) return;
-    setItens((await api.request<{ items: Acompanhamento[] }>(caminho)).items ?? []);
-  };
-  useEffect(() => { if (l.fluxo.data.workflow === '2026.12.4' && publicadaEm) void carregar().catch((e: Error) => setErro(e.message)); }, [startupId, publicadaEm]);
-  if (l.fluxo.data.workflow !== '2026.12.4' || !publicadaEm || !startupId) return null;
+  const [versao, setVersao] = useState(0);
+  useEffect(() => {
+    const api=window.adtisApiReal;
+    if (!api || !startupId || !evaluationId || l.fluxo.data.workflow !== '2026.12.4') return;
+    let alive=true;
+    void api.request<{result:{id:string;published_at:string}|null; items:Acompanhamento[]}>(caminho).then(data => {
+      if (!alive) return;
+      setResult(data.result);
+      setItens(data.items);
+      setErro('');
+    }).catch((e: Error) => { if (alive) setErro(e.message); });
+    return () => { alive=false; };
+  }, [caminho, startupId, evaluationId, l.fluxo.data.workflow, versao]);
+  if (l.fluxo.data.workflow !== '2026.12.4' || !startupId) return null;
+  if (!publicadaEm) return erro ? <p role="alert">{erro}</p> : null;
   const registrar = async () => {
     const api = window.adtisApiReal; if (!api || busy) return;
     setBusy(true); setErro('');
     try {
-      await api.request(caminho, { method: 'POST', body: { kind, summary: resumo.trim(), evidence: evid.trim(), month: kind === 'milestone' ? mes : null } });
-      setResumo(''); setEvid(''); await carregar(); avisar('Acompanhamento registrado');
+      await api.request(caminho, { method: 'POST', body: { evaluationId, kind, summary: resumo.trim(), evidence: evid.trim(), month: kind === 'milestone' ? mes : null } });
+      setResumo(''); setEvid(''); setVersao(v=>v+1); avisar('Acompanhamento registrado');
     } catch (e) { setErro((e as Error).message); } finally { setBusy(false); }
   };
   return (

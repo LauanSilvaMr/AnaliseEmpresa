@@ -36,7 +36,7 @@ try {
   let f = (await req('/analysis-flow')).items.find((i) => i.analysisId === aid);
   assert.equal(f.data.workflow, '2026.12.4', 'o fluxo grava a versão na entrada');
   const acao = async (corpo, expected = 200) => { const j = await req('/analysis-flow/' + aid, { revision: f.revision, ...corpo }, expected); if (expected === 200) f = j; return j; };
-  const termo = async (stage) => req(`/analysis-flow/${aid}/terms`, { stage, revision: f.revision, acknowledged: true }, 201);
+  const termo = async (stage) => req(`/analysis-flow/${aid}/terms`, { stage, revision: f.revision, snapshotHash: (await req(`/analysis-flow/${aid}/terms`)).preview.snapshotHash, acknowledged: true }, 201);
   if (!f.analysts.includes('lsnADMIN')) await acao({ action: 'analistas', analysts: ['lsnADMIN'] });
   const campos = { cnpj: '11.222.333/0001-81', nome: 'Sintética Metodologia Completa', responsavel: 'Responsável sintético', data_dados: '01/12/2026', razao: 'Sintética Completa Ltda',
     contato: 'completa@example.invalid', doc: 'Protocolo sintético', data_abertura: '10/03/2020', situacao: SITUACOES[0], just: 'Dados conferidos na Receita.', setor: 'Saúde',
@@ -68,14 +68,26 @@ try {
   assert.match((await salvar(declaradaAlta, 422)).detail ?? '', /declaração|acima de 3|documento/i);
   const alinhamentoOficial = baseN1(); alinhamentoOficial.scores[5] = forte('vertical', 4);
   assert.equal((await salvar(alinhamentoOficial, 422)).code, 'N1_SCOPE');
+  const futura=baseN1();
+  futura.pesquisa.indicios.scores[0].consultas[0].em='2099-01-01';
+  assert.equal((await salvar(futura,422)).code,'FUTURE_EVIDENCE');
+  const bloqueada=baseN1();
+  bloqueada.pesquisa.riscos.push({code:'sancoes',status:'blocked',detail:'Ocorrência sintética'});
+  await salvar(bloqueada);
+  assert.equal((await acao({action:'n1',concluir:true},422)).code,'RESEARCH_RISK_BLOCK');
+  await acao({action:'revisar-sancao',riscos:bloqueada.pesquisa.riscos,motivo:'Decisão administrativa sintética justificada.'});
+  assert.equal(f.data.revisaoSancao.review.reviewerId,'lsnADMIN');
+  assert.equal((await acao({action:'n1',concluir:true},409)).code,'PHASE_TERM_REQUIRED');
+  const anterior=(await req(`/analysis-flow/${aid}/terms`)).preview;
   await salvar(baseN1());
+  assert.equal((await req(`/analysis-flow/${aid}/terms`,{stage:2,revision:f.revision,snapshotHash:anterior.snapshotHash,acknowledged:true},409)).code,'STALE_SNAPSHOT');
   const antesTermo = await acao({ action: 'n1', concluir: true }, 409);
   assert.equal(antesTermo.code, 'PHASE_TERM_REQUIRED');
-  await termo(2);
+  const assinado = await termo(2);
   // Depois de assinado, alterar o retrato exige reabertura com motivo.
   const alterado = baseN1(); alterado.scores[1] = fraca('traction', 2);
   assert.equal((await salvar(alterado, 409)).code, 'PHASE_SIGNED');
-  await req(`/analysis-flow/${aid}/terms/reopen`, { stage: 2, reason: 'Corrigir a nota de tração antes de concluir a N1 (teste).' }, 201);
+  await req(`/analysis-flow/${aid}/terms/reopen`, { stage: 2, termId: assinado.id, reason: 'Corrigir a nota de tração antes de concluir a N1 (teste).' }, 201);
   await salvar(alterado);
   f = (await req('/analysis-flow')).items.find((i) => i.analysisId === aid);
   await termo(2);
@@ -140,28 +152,39 @@ try {
   await bloqueia({ pendingDocuments: [{ criterionId: 'technology', description: 'Relatório de teste', dueDate: '2030-01-01', status: 'pending' }] }, /5 dias úteis|pendência/i);
   pass('N2_BLOQUEIA_NOTA_ALTA_SEM_PROVA');
 
-  // Aceite da data pela empresa (estand-in autenticado do teste) libera C2 alto; o cliente não atesta o aceite.
-  const aceite = (await ctx.root.query("INSERT INTO adtis.disec_schedule_acceptance(startup_id,analysis_id,scheduled_date,accepted_by) VALUES($1,$2,$3,'lsnADMIN') RETURNING id", [empresa.id, aid, hojeISO])).rows[0].id;
+  // Conta empresarial independente. O aceite percorre as mesmas rotas do portal.
+  const parent=(await ctx.root.query("SELECT id FROM identity.assignment WHERE user_id='lsnADMIN' AND parent_id IS NULL")).rows[0].id;
+  await ctx.root.query("INSERT INTO adtis.app_user(id,name,role,active) VALUES('gestor-data','Gestor sintético','USUARIO',true)");
+  await ctx.root.query("INSERT INTO identity.membership(user_id,startup_id,reference) VALUES('gestor-data',$1,$1)",[empresa.id]);
+  await ctx.root.query("INSERT INTO identity.assignment(user_id,role,actions,context,scope_type,startup_id,scope_reference,parent_id,issued_by) VALUES('gestor-data','GESTOR_STARTUP',ARRAY['enterprise.workflow.read','enterprise.workflow.write'],'ENTERPRISE','STARTUP',$1,$1,$2,'lsnADMIN')",[empresa.id,parent]);
+  const gestor=await ctx.session('gestor-data','ENTERPRISE',empresa.id);
+  const endpoint=`/startups/${empresa.id}/disec-schedule-acceptances`;
+  assert.equal((await ctx.request(endpoint,{cookie:gestor.cookie,expected:200})).json.analysisId,aid);
+  const aceite=(await ctx.request(endpoint,{cookie:gestor.cookie,method:'POST',body:{analysisId:aid,date:hojeISO},expected:201})).json.id;
+  assert.ok((await req(endpoint)).items.some(item=>item.id===aceite && item.acceptedBy==='gestor-data'));
   const c2ok = n2scores(); c2ok[11] = forte('availability', 4);
   const fim = n2payload({ schedule: { date: hojeISO, acceptanceId: aceite }, pendingDocuments: [{ criterionId: 'technology', description: 'Relatório de teste', dueDate: prazo(hojeISO, 5), status: 'received' }] }, c2ok);
   await salvar(fim);
-  await completa(fim, 200);
-  av = (await req(`/disec/analyses/${aid}`)).items[0];
-  assert.ok(av.completed_at, 'avaliação concluída com todas as provas');
-  assert.ok(typeof av.result.final === 'number');
-  assert.ok(['Converter', 'Desenvolver', 'Conectar', 'Nutrir'].includes(av.result.status));
-  pass('N2_UNICA_CONCLUI_COM_EVIDENCIA_CATALOGO_ACEITE_E_ATA');
-  console.log('NOTA', av.result.final, av.result.status);
-
-  // 5. Conclui a N2 (termo da etapa 4), faz a Revisão (termo da etapa 5) e confere os quatro olhos:
-  // na versão completa a validação por outra pessoa é sempre obrigatória (nunca dispensada).
   f = (await req('/analysis-flow')).items.find((i) => i.analysisId === aid);
   const coleta = Object.fromEntries(COLETA.map(([k]) => [k, { st: 'ok', tags: [], obs: '' }]));
   const pontos = Object.fromEntries(f.data.n1.pontos.map((p) => [p.id, 'confirmado']));
   const n2 = { passo: 3, convidados: ['lsnADMIN'], time: 'Time sintético', inicio: '09:00', termino: '10:00', coleta, notas: { lsnADMIN: 8 }, justificativa: 'Justificativa final sintética da única reunião.', enquadramento: 'V2', vertical: '', pontos };
   await acao({ action: 'n2', n2, concluir: false });
-  assert.equal((await acao({ action: 'n2', n2, concluir: true }, 409)).code, 'PHASE_TERM_REQUIRED');
+  assert.equal((await completa(fim,409)).code,'PHASE_TERM_REQUIRED');
   await termo(4);
+  await req('/disec/catalogs', {kind:'persona',name:'Outra referência',area:'Pesquisa',description:'Não participa da avaliação assinada.',active:true},201);
+  await completa(fim, 200);
+  av = (await req(`/disec/analyses/${aid}`)).items[0];
+  assert.ok(av.completed_at, 'avaliação concluída com todas as provas');
+  assert.ok(typeof av.result.final === 'number');
+  assert.ok(['Converter', 'Desenvolver', 'Conectar', 'Nutrir'].includes(av.result.status));
+  assert.equal((await req(`/disec/evaluations/${av.id}/publish`,{},409)).code,'FLOW_CONFIRMATION_REQUIRED');
+  pass('N2_UNICA_CONCLUI_COM_EVIDENCIA_CATALOGO_ACEITE_E_ATA');
+  console.log('NOTA', av.result.final, av.result.status);
+
+  // 5. Conclui a N2 (termo da etapa 4), faz a Revisão (termo da etapa 5) e confere os quatro olhos:
+  // na versão completa a validação por outra pessoa é sempre obrigatória (nunca dispensada).
+
   await acao({ action: 'n2', n2, concluir: true });
   assert.equal(f.stage, 5);
   assert.equal(f.data.n2.notaGeral, undefined, 'nota final única 40/40/20: não há média N1 e N2');
@@ -184,6 +207,31 @@ try {
   const saude = await req('/analytics/flow-health');
   assert.ok(saude.completa, 'Saúde do fluxo traz os indicadores da versão completa');
   pass('PROVAS_OPINIAO_E_INDICADORES_DA_VERSAO_COMPLETA');
+
+  // Isola a confirmação com outro administrador e validação sintética.
+  await ctx.root.query("INSERT INTO adtis.app_user(id,name,role,active) VALUES('admin-final','Administrador sintético','ADMIN',true)");
+  await ctx.root.query("INSERT INTO identity.assignment(user_id,role,actions,context,scope_type,parent_id,issued_by) VALUES('admin-final','ADMIN_DELEGADO',ARRAY['startup.read','evaluation.read','evaluation.approve','evaluation.publish'],'INTERNAL','GLOBAL',$1,'lsnADMIN')",[parent]);
+  const admin=await ctx.session('admin-final');
+  await ctx.root.query(`UPDATE adtis.analysis_flow SET stage=7, analysts=ARRAY['admin-final'], data=jsonb_set(data,'{validacao}',$2) WHERE analysis_id=$1`,[aid,{concluidaEm:agora,analistas:['admin-final']}]);
+  const confirmar=async expected=>(await ctx.request('/analysis-flow/'+aid,{cookie:admin.cookie,method:'POST',body:{revision:f.revision,action:'confirmar',ciente:true},expected})).json;
+  const liberacoes=async()=>(await ctx.root.query('SELECT count(*)::int AS n FROM workflow.result_release WHERE evaluation_id=$1',[av.id])).rows[0].n;
+  assert.equal((await confirmar(409)).code,'PHASE_TERM_REQUIRED');
+  assert.equal(await liberacoes(),0);
+  assert.equal((await ctx.root.query('SELECT count(*)::int AS n FROM adtis.disec_approval WHERE evaluation_id=$1',[av.id])).rows[0].n,0);
+  await termo(7);
+  assert.equal((await confirmar(200)).stage,8);
+  assert.equal(await liberacoes(),1);
+  const follow='/startups/'+empresa.id+'/disec-followup';
+  const result=(await req(follow)).result;
+  assert.equal(result.id,av.id);
+  assert.ok(result.published_at);
+  const appeal={evaluationId:av.id,kind:'appeal',summary:'Solicitação sintética de revisão da avaliação publicada.',evidence:'https://exemplo.invalid/fonte'};
+  const enviar=async(body,expected)=>ctx.request(follow,{cookie:gestor.cookie,method:'POST',body,expected});
+  await enviar({...appeal,evaluationId:aid},409);
+  await enviar(appeal,201);
+  assert.equal((await req(follow)).items[0].evaluation_id,av.id);
+  pass('PUBLICACAO_ATOMICA_E_ACOMPANHAMENTO');
+
 } finally {
   await ctx.close?.();
 }

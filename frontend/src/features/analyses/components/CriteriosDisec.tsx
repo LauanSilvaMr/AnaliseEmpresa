@@ -158,7 +158,7 @@ export function CartaoCriterio({
   // Perguntas do catálogo podem depender de conversa; N1 apresenta só o roteiro público compartilhado.
   const perguntas = fase === 'desk' ? [] : c.questions ?? [];
   const deskGuide = fase === 'desk' ? DESK_RESEARCH_GUIDE[c.id] : undefined;
-  const extras = fase ? perguntasAprofundamento(c.id, fase) : [];
+  const extras = fase && !(isMetodoCompleto(metodo) && fase === 'interview') ? perguntasAprofundamento(c.id, fase) : [];
   const resposta = (id: string) => s?.answers?.find((a) => a.id === id)?.text ?? '';
   const responder = (id: string, text: string) => {
     const outras = (s?.answers ?? []).filter((a) => a.id !== id);
@@ -205,7 +205,7 @@ export function CartaoCriterio({
       <small style={{ color: '#64748b' }}>Fontes: {(deskGuide?.sources??c.keyQuestion.sources).join(' · ')}</small>
     </div>
   ) : null;
-  const consultasUI = metodo.phases.desk.includes(c.id) ? (<div className="dsc-consultas" role="group" aria-label={`Fontes consultadas · ${c.code}`} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, fontSize: 13 }}>
+  const consultasUI = !completo && metodo.phases.desk.includes(c.id) ? (<div className="dsc-consultas" role="group" aria-label={`Fontes consultadas · ${c.code}`} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, fontSize: 13 }}>
           <b style={{ fontSize: 12.5, color: '#14574b', marginRight: 2 }}>Fontes que consultei:</b>
           {(deskGuide?.sources ?? c.keyQuestion?.sources ?? FONTES_PADRAO).map((f) => {
             const on = (s?.consultas ?? []).some((x) => x.fonte === f);
@@ -403,7 +403,7 @@ export function CartaoCriterio({
       />
       </div>
       {/* Metodologia completa: nota na reunião acima de 3 exige fonte, link público e data da consulta. */}
-      {completo && !metodo.phases.desk.includes(c.id) && (
+      {completo && fase === 'interview' && (
         <Consultas codigo={c.code} fontes={c.keyQuestion?.sources ?? []} consultas={(s?.consultas ?? []) as ConsultaPesquisa[]} mudar={(consultas) => mudar({ consultas })} />
       )}
       {!c.required && (

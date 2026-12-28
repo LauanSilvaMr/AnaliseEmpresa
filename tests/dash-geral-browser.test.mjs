@@ -259,7 +259,8 @@ test('Dash Geral: jornada única, liberação com senha, encaminhadas e todas as
   assert.match(await texto(), /Origem e documentos.*Meio de entrada.*Cadastro manual \(Cadastrar startup\).*Cadastrada por.*Superadmin Sintético/);
   assert.match(await texto(), /Documento legal.*CNPJ 11\.444\.777\/0001-61.*Ato de constituição.*Contrato social.*Validado/);
   assert.match(await texto(), /Checklist de conferências.*Consulta cadastral.*Cadastro informado.*Referências/);
-  assert.match(await texto(), /Resultado e protocolos.*ADTIS-TRI-2026-000003.*Liberada · Cadastrada → Em triagem.*CNPJ ativo e cadastro conferido/);
+  assert.match(await texto(), /Resultado e histórico.*Liberada · Cadastrada → Em triagem.*CNPJ ativo e cadastro conferido/);
+  assert.match(await texto(), /Protocolos por fase.*ADTIS-TRI-2026-000003/);
   assert.match(await texto(), /Fundação.*03\/01\/2020/, 'datas no formato brasileiro');
   assert.equal(await perfil.locator('.kqs .kq').count(), 5);
   assert.equal(await perfil.locator('.gqs .gq').count(), 3);
