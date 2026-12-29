@@ -328,6 +328,7 @@ test('360.11: paridade visual e responsividade entre referência 4173 e ADTIS V3
   for (const vp of viewports) {
     // 1) Legacy Reference (port 4173 equivalent static build)
     const legacyCtx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
+    await legacyCtx.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
     const legacyPage = await legacyCtx.newPage();
     const legacyErrors = attachDiagnostics(legacyPage, { allow404Session: true });
 
@@ -354,6 +355,7 @@ test('360.11: paridade visual e responsividade entre referência 4173 e ADTIS V3
 
     // 2) ADTIS V3 React + TSX Acompanhamento 360°
     const v3Ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
+    await v3Ctx.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
     const v3Page = await v3Ctx.newPage();
     const v3Errors = attachDiagnostics(v3Page);
     await installV3VisualApiMock(v3Page);

@@ -97,7 +97,7 @@ export function HomologationApp() {
           </div>
         </header>
 
-        <OverviewKpiGrid cards={cards} />
+        <div><OverviewKpiGrid cards={cards} /></div>
       </main>
     </div>
   );

@@ -1,3 +1,4 @@
+import { CentralCaptacao } from './Captacao';
 /** Painel do Diagnóstico Empresarial: layout do modelo ADTIS ligado aos dados reais do Sistema Filho. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { hasInternalCapability } from '../../../../../shared/hub-access.mjs';
@@ -21,6 +22,7 @@ const FILTROS_VAZIOS: Filtros = { setor: '', etapa: '', nivel: '', oportunidade:
 
 const DESCRICAO: Record<Aba, string> = {
   visao: 'Tráfego, funil, tempo por pergunta e oportunidades captadas pelo formulário público.',
+  captacao: 'Origem, conversão e encaminhamento das oportunidades de captação.',
   leads: 'Empresas que preencheram o formulário e tudo o que responderam em cada etapa.',
   empresas: 'Empresas encaminhadas: diagnósticos convertidos em empresa na Central de Análise.',
   vivo: 'Sessões com presença agora no formulário público.',
@@ -262,6 +264,7 @@ export function DiagnosticoPainel({ session }: { session: any }) {
   const abas: Array<{ id: Aba; rotulo: string; badge?: [string | number, string?] }> = [
     { id: 'visao', rotulo: 'Visão analítica & funil' },
     { id: 'leads', rotulo: 'Leads', badge: [diagnosticos.length] },
+    { id: 'captacao', rotulo: 'Inteligência de Captação' },
     { id: 'empresas', rotulo: 'Empresas no sistema', badge: [nEstado('CONVERTED')] },
     { id: 'vivo', rotulo: 'Ao vivo', badge: [online, 'live'] },
     { id: 'alertas', rotulo: 'Alertas', badge: novos ? [`${novos} ${novos === 1 ? 'nova' : 'novas'}`, 'warn'] : undefined },
@@ -307,6 +310,7 @@ export function DiagnosticoPainel({ session }: { session: any }) {
         <section className={`dg-view${carregando && !analitica ? ' loading' : ''}`} id="dg-view" role="tabpanel" aria-labelledby={`dg-tab-${aba}`} tabIndex={-1}>
           {aba === 'visao' && <VisaoAnalitica c={c} />}
           {aba === 'leads' && <Leads c={c} />}
+          {aba === 'captacao' && <CentralCaptacao c={c} />}
           {aba === 'empresas' && <Empresas c={c} />}
           {aba === 'vivo' && <AoVivo c={c} />}
           {aba === 'alertas' && <Alertas c={c} />}

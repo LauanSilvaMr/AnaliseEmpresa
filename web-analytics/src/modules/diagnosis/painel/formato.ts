@@ -1,7 +1,7 @@
 /** Tipos, rótulos e formatação do painel do Diagnóstico Empresarial (dados reais do Sistema Filho). */
 
 export type Periodo = '24h' | '7d' | '30d';
-export type Aba = 'visao' | 'leads' | 'empresas' | 'vivo' | 'alertas' | 'perguntas' | 'forms';
+export type Aba = 'captacao' | 'visao' | 'leads' | 'empresas' | 'vivo' | 'alertas' | 'perguntas' | 'forms';
 
 export interface Filtros {
   setor: string;

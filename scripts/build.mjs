@@ -54,6 +54,12 @@ execFileSync(process.execPath, ["tools/build.mjs"], { cwd: "frontend", stdio: "i
 
 await rm("dist", { recursive: true, force: true });
 await cp("frontend/dist", "dist", { recursive: true });
+// A página de homologação mantém o comparativo dos indicadores com a interface principal.
+await esbuild.build({entryPoints:["frontend/src/app/homologation-main.tsx"],bundle:true,format:"esm",jsx:"automatic",outfile:"dist/v3/assets/homologation.js",minify:true});
+const homologationHtml = (await readFile("frontend/v3-homologacao.html","utf8"))
+  .replace('/src/app/homologation-main.tsx','/v3/assets/homologation.js')
+  .replace('/src/styles/homologation.css','/v3/assets/homologation.css');
+await writeFile("dist/v3/v3-homologacao.html",homologationHtml);
 // Preserve the existing opt-in React portfolio flow and its regression contract.
 await esbuild.build({entryPoints:["frontend/src/app/portfolio-360-main.tsx"],bundle:true,format:"esm",splitting:true,jsx:"automatic",outdir:"dist/v3/assets",entryNames:"portfolio360",minify:true,define:{"process.env.NODE_ENV":'"production"'}});
 const portfolioHtml=(await readFile("frontend/v3-acompanhamento-360.html","utf8"))

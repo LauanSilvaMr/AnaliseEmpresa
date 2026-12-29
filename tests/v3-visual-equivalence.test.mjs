@@ -22,6 +22,7 @@ async function startStaticDistServer(distDir) {
   const server = createServer(async (req, res) => {
     try {
       const urlPath = new URL(req.url ?? '/', 'http://127.0.0.1').pathname;
+      if (urlPath === '/api/disec/methods') { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({items:[]})); return; }
       const requested = decodeURIComponent(urlPath === '/' ? '/index.html' : urlPath);
       const full = resolve(base, `.${requested}`);
       if (full !== base && !full.startsWith(base + sep)) {
@@ -175,6 +176,7 @@ test('componentes TSX preservam equivalência visual, responsividade e funcionam
 
   for (const vp of viewports) {
     const legacyCtx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
+    await legacyCtx.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
     const legacyPage = await legacyCtx.newPage();
     const legacyErrors = attachLocalDiagnostics(legacyPage, { allowLegacyXdcSvgParseLogs: true });
 
@@ -191,7 +193,7 @@ test('componentes TSX preservam equivalência visual, responsividade e funcionam
       await legacyPage.click('.adtis-navigation [data-adtis-view="analises"]');
       await legacyPage.waitForFunction(() => document.getElementById('visao-geral')?.hidden === true);
       await legacyPage.click('.adtis-navigation [data-adtis-view="ranking"]');
-      await legacyPage.waitForFunction(() => document.getElementById('ranking-geral')?.hidden === false);
+      await legacyPage.locator('#adtis-module-frame[src*="module=ranking"]').waitFor({state:'visible'});
       await legacyPage.click('.adtis-navigation [data-adtis-view="visao"]');
       await legacyPage.waitForFunction(() => document.getElementById('visao-geral')?.hidden === false);
     }
@@ -206,6 +208,7 @@ test('componentes TSX preservam equivalência visual, responsividade e funcionam
     await legacyCtx.close();
 
     const v3Ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
+    await v3Ctx.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
     const v3Page = await v3Ctx.newPage();
     const v3Errors = attachLocalDiagnostics(v3Page);
 

@@ -84,8 +84,9 @@ test('module authorization, lazy loading, scoped realtime, telemetry, and comple
     window.setInterval = (fn, delay, ...args) => { const id = setIntervalOriginal(fn, delay, ...args); window.__realtime.timers.set(id, delay); return id; };
     window.clearInterval = id => { window.__realtime.timers.delete(id); return clearIntervalOriginal(id); };
     window.EventSource = class {
-      constructor() { window.__realtime.sse++; this.closed = false; }
+      constructor(url) { window.__realtime.ssePath = new URL(url, location.href).pathname; window.__realtime.sse++; this.closed = false; }
       addEventListener() {}
+      removeEventListener() {}
       close() { if (!this.closed) { this.closed = true; window.__realtime.sse--; } }
     };
     window.WebSocket = class {
@@ -147,7 +148,7 @@ test('module authorization, lazy loading, scoped realtime, telemetry, and comple
   }
   await page.evaluate(() => window.postMessage({ type: 'adtis:set-dashboard', module: 'diagnostico' }, location.origin));
   await page.getByRole('tab', { name: 'Inteligência de Captação' }).waitFor();
-  assert.deepEqual(await page.evaluate(() => [window.__realtime.sse, window.__realtime.ws]), [0, 0]);
+  assert.deepEqual(await page.evaluate(() => [window.__realtime.sse, window.__realtime.ws, window.__realtime.ssePath]), [1, 0, "/api/events/stream"]);
   assert.equal(await page.evaluate(() => [...window.__realtime.timers.values()].some(delay => [20000, 25000, 4000, 3000].includes(delay))), false, 'Global ping/SDK/stale/prototype timers end on exit');
   assert.equal(await page.getByRole('tab', { name: 'Laboratório DISEC & Captação' }).count(), 0, 'DISEC lab is not part of the diagnosis module');
   assert.equal(calls.filter(call => call.path === '/api/analytics/evaluation/simulate').length, 0, 'diagnosis module never submits a simulation');
