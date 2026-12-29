@@ -11,7 +11,7 @@ import { calcularPesquisa, isMetodoCompleto } from '../../../../../shared/disec-
 import { verticalChoices, type CriterioDisec, type Encaixe, type MetodoDisec, type NotaCriterio, type PayloadDisec } from '../../../../../shared/disec-method.mjs';
 import { linksDePesquisa } from '../../../../../shared/kit-pesquisa.mjs';
 import { situacaoDocumentos } from '../../../../../shared/fluxo-enxuto.mjs';
-import { lerDisec, lerPedidosDocumento } from '../api';
+import { lerDisec, lerPedidosDocumento, type AvaliacaoDisec } from '../api';
 import { canonicalJSON } from '../../../../../shared/disec-governance.mjs';
 import { revisarSancao, concluirN1Completa, fecharModal, salvarN1, useCentral } from '../store';
 import type { LinhaFila } from '../types';
@@ -172,6 +172,7 @@ export function N1PesquisaCompleta({ l }: { l: LinhaFila }): ReactElement {
   const [method, setMethod] = useState<MetodoDisec | null>(null);
   const [payload, setPayload] = useState<PayloadDisec | null>(null);
   const [erro, setErro] = useState('');
+  const [base, setBase] = useState<AvaliacaoDisec | null>(null);
   const [sujo, setSujo] = useState(false);
   const editar: typeof setPayload = (f) => { setSujo(true); setPayload(f); };
   const [documentos, setDocumentos] = useState<{ recebidos: string[]; aReceber: string[] } | null>(null);
@@ -204,6 +205,7 @@ export function N1PesquisaCompleta({ l }: { l: LinhaFila }): ReactElement {
       const existente = pesquisaDoPayload(base);
       const novo: PesquisaCompleta = existente ?? { indicios: { scores: INDICIOS.map((id) => metodo.criteria.find((c) => c.id === id)!).map((c) => blank(c.id)), primaryVertical: '', verticalFit: '', verticalReason: '' }, riscos: [] };
       const scores = metodo.criteria.map((c) => (c.pillar === 'maturity' ? (base.scores.find((s) => s.id === c.id) ?? blank(c.id)) : blank(c.id)));
+      setBase(atual);
       setMethod(metodo);
       setPayload({ ...base, scores: scores as NotaCriterio[], phase: 'desk', pesquisa: novo } as PayloadDisec);
     }).catch((e: Error) => vivo && setErro(e.message));
@@ -232,7 +234,11 @@ export function N1PesquisaCompleta({ l }: { l: LinhaFila }): ReactElement {
   const salvar = (concluir: boolean) => {
     if (!payload) return;
     if (concluir) void concluirN1Completa(l);
-    else void salvarN1(l, payload, false).then((ok) => ok && setSujo(false));
+    else void salvarN1(l, payload, false, {}, base, setBase).then((ok) => ok && setSujo(false));
+  };
+  const fechar = () => {
+    if (ocupado) return;
+    if (!sujo || window.confirm('Descartar as alterações da pesquisa que ainda não foram salvas?')) fecharModal();
   };
   const irPara = (sel: string) => {
     const alvo = corpo.current?.querySelector<HTMLElement>(sel);
@@ -247,14 +253,14 @@ export function N1PesquisaCompleta({ l }: { l: LinhaFila }): ReactElement {
   const NIVEL: Record<string, string> = { alta: 'Alta', media: 'Média', baixa: 'Baixa' };
 
   return (
-    <Modal aoFechar={fecharModal} className="mc dm n2m n1m" rotulo={`N1 · ${l.e.n}`}>
+    <Modal aoFechar={fechar} className="mc dm n2m n1m" rotulo={`N1 · ${l.e.n}`}>
       <div className="mh">
         <small>N1 · PESQUISA DE MESA · SEM CONTATO COM A EMPRESA</small>
         <h3>Pesquisa de mesa · {l.e.n}</h3>
         <p>{l.e.s} · mede a Maturidade (A1 a A5). Alinhamento e Prontidão oficiais são medidos na reunião (N2).</p>
         <AnRow l={l} />
       </div>
-      <div className="mb" ref={corpo} style={{ fontSize: 15.5, lineHeight: 1.55 }}>
+      <div className="mb" inert={ocupado} ref={corpo} style={{ fontSize: 15.5, lineHeight: 1.55 }}>
         {erro && <p role="alert" className="dnote">{erro}</p>}
         {!method && !erro && <p role="status">Carregando a avaliação e a metodologia…</p>}
         {method && pesquisa && (
@@ -375,7 +381,7 @@ export function N1PesquisaCompleta({ l }: { l: LinhaFila }): ReactElement {
               <button type="button" className="btn" disabled={ocupado || sujo || motivo.trim().length<20} onClick={()=>void revisarSancao(l,pesquisa?.riscos,motivo.trim())}>Registrar revisão da sanção</button></>}
             </div>}
             {resultado?.riscos.adminReview && <p>Revisão de {resultado.riscos.adminReview.reviewerId} · {resultado.riscos.adminReview.reason}</p>}
-            <TermosDaEtapa analysisId={l.id} stage={2} refresh={l.fluxo.revision} />
+            <TermosDaEtapa key={base?.revision} bloquearAssinatura={ocupado || sujo || !base} analysisId={l.id} stage={2} refresh={l.fluxo.revision} />
           </>
         )}
       </div>
@@ -383,7 +389,7 @@ export function N1PesquisaCompleta({ l }: { l: LinhaFila }): ReactElement {
         <span className={`dsum${pendentes.length ? '' : ' info'}`} data-pendencias-n1 title={pendentes.join(' ')} style={{ flex: '1 1 auto', minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', alignSelf: 'center' }}>
           {pendentes.length ? `Falta: ${pendentes[0]}${pendentes.length > 1 ? ` (e mais ${pendentes.length - 1})` : ''}` : 'Pesquisa pronta: salve, assine o termo e conclua a N1.'}
         </span>
-        <button type="button" className="btn" onClick={fecharModal}>Cancelar</button>
+        <button type="button" className="btn" disabled={ocupado} onClick={fechar}>Cancelar</button>
         <button type="button" className="btn" disabled={ocupado || !payload} onClick={() => salvar(false)}>Salvar rascunho</button>
         <button type="button" className="btn dk" disabled={ocupado || !payload || sujo || pendentes.length > 0 || !!resultado?.riscos.blocked} title={sujo ? 'Salve o rascunho e assine o termo antes de concluir.' : undefined} onClick={() => salvar(true)}>Concluir N1 → Agenda</button>
       </div>

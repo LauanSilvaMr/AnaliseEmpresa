@@ -308,7 +308,7 @@ export async function salvarDados(l: LinhaFila, campos: Campos, recebidos: Chave
  * (quando ainda não aprovada), cria o rascunho da avaliação DISEC, grava os critérios de mesa (B1, B3, B5
  * e o que der de A1 a A5) e, ao concluir, passa para a Agenda com a nota preliminar registrada.
  */
-export async function salvarN1(l: LinhaFila, payload: PayloadDisec, concluir: boolean, perguntas: Record<string, string[]> = {}): Promise<boolean> {
+export async function salvarN1(l: LinhaFila, payload: PayloadDisec, concluir: boolean, perguntas: Record<string, string[]>, base: servidor.AvaliacaoDisec | null, atualizarBase: (av: servidor.AvaliacaoDisec) => void): Promise<boolean> {
   if (concluir && exigirAnalista(l)) return false;
   const c = l.fluxo.data.dados?.campos ?? {};
   const r = await executar(async () => {
@@ -319,8 +319,12 @@ export async function salvarN1(l: LinhaFila, payload: PayloadDisec, concluir: bo
       cnae: c.segmento ?? '',
       justificativa: (c.just ?? '').length >= 10 ? (c.just ?? '') : 'Dados conferidos na Central de Análises; triagem de mesa (N1) iniciada.',
     });
-    const { avaliacao } = await servidor.rascunhoDisec(l.id);
-    await servidor.salvarDisec(l.id, avaliacao, { ...payload, phase: 'desk' }, false);
+    const { avaliacao, metodo } = await servidor.rascunhoDisec(l.id, base);
+    if (!base) atualizarBase(avaliacao);
+    const gravada = await servidor.salvarDisec(l.id, avaliacao, { ...payload, phase: 'desk' }, false, l.fluxo.revision);
+    atualizarBase(gravada);
+    // Na versão completa todo o rascunho pertence à avaliação. Não há perguntas legadas no fluxo.
+    if (!concluir && metodo.workflowPolicy?.version === '2026.12.4') return l.fluxo;
     return servidor.enviarAcao(l.fluxo, 'n1', { concluir, perguntas });
   });
   if (!r) return false;

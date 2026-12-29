@@ -174,7 +174,7 @@ export function ModalN1({ l }: { l: LinhaFila }): ReactElement {
     ...(bloqueioSug ? [bloqueioSug.code === 'UNCONFIRMED_SUGGESTION' ? `confirmar ${bloqueioSug.criteria.join(', ')}` : `justificar ${bloqueioSug.criteria.join(', ')}`] : []),
     ...bloqueiosCoe.map((a) => `${a.code} (${a.criterion})`),
   ];
-  const salvar = (concluir: boolean) => void salvarN1(l, payload(), concluir, perguntas);
+  const salvar = (concluir: boolean) => void salvarN1(l, payload(), concluir, perguntas, base, setBase);
 
   // Com a N1 aberta, a barra lateral do sistema fica recolhida e indisponível (a janela ganha largura, a altura
   // é a mesma). Ao fechar, volta como estava. O painel roda num iframe da mesma origem.

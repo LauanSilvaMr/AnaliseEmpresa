@@ -16,7 +16,7 @@ const dir=await mkdtemp(resolve(work,'central-'));
 test.after(()=>rm(dir,{recursive:true,force:true}));
 const outfile=resolve(dir,'central.mjs');
 await build({
- stdin:{contents:"export * from './store';export * as lib from './lib';export * as config from './config';export {CentralAnalises} from './CentralAnalises';export {ModalExplorarFase} from './components/ModalExplorarFase';",resolveDir:resolve(import.meta.dirname,'../frontend/src/features/analyses'),loader:'ts'},
+ stdin:{contents:"export * from './store';export * as apiDisec from './api';export * as lib from './lib';export * as config from './config';export {CentralAnalises} from './CentralAnalises';export {ModalExplorarFase} from './components/ModalExplorarFase';",resolveDir:resolve(import.meta.dirname,'../frontend/src/features/analyses'),loader:'ts'},
  outfile,bundle:true,format:'esm',platform:'browser',jsx:'automatic',external:['react','react-dom','react/jsx-runtime'],logLevel:'silent'});
 
 // Janela mínima: o contrato só precisa de listeners e postMessage.
@@ -277,4 +277,24 @@ test('uma falha na DISEC preserva a revisão já salva da N2 para a próxima ten
    assert.equal(C.obterEstado().toast.texto,'DISEC indisponível');
  }
  assert.deepEqual(revisions,[3,4]);
+});
+
+test('DISEC isola ciclos da mesma empresa e rejeita rascunho desatualizado', async t => {
+  const clienteAnterior = window.adtisApiReal;
+  t.after(() => { window.adtisApiReal = clienteAnterior; });
+  const items = [{ id: 'antigo', analysis_id: 'A', completed_at: '2026-01-01', revision: 2 }];
+  let escritos = 0;
+  window.adtisApiReal = { async request(path, options) {
+    assert.equal(path, '/api/disec/analyses/B');
+    if (options) {
+      assert.equal(options.body.action, 'create');
+      escritos++;
+      items.push({ id: 'novo', analysis_id: 'B', method_version: 1, revision: 1 });
+    }
+    return { items, methods: [{ version: 1, config: {} }] };
+  }};
+  const { avaliacao } = await C.apiDisec.rascunhoDisec('B', null);
+  assert.equal(avaliacao.id, 'novo');
+  await assert.rejects(C.apiDisec.rascunhoDisec('B', { ...avaliacao, revision: 0 }), { code: 'STALE_REVISION' });
+  assert.equal(escritos, 1);
 });

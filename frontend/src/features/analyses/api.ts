@@ -137,6 +137,7 @@ export async function aprovarTriagem(id: string, d: { cnpj: string; situacao: st
 /* -------------------------------------------------------- Avaliação DISEC */
 
 export interface AvaliacaoDisec {
+  analysis_id: string;
   id: string;
   revision: number;
   evaluator: string;
@@ -155,16 +156,24 @@ export interface HistoricoDisec {
   canCreate: boolean;
 }
 const caminhoDisec = (id: string) => `/api/disec/analyses/${encodeURIComponent(id)}`;
-export const lerDisec = (id: string) => pedir<HistoricoDisec>(caminhoDisec(id));
+// A API fornece o histórico da empresa. Só o ciclo aberto pertence a este formulário.
+async function cicloDisec(id: string, body?: unknown): Promise<HistoricoDisec> {
+  const h = await pedir<HistoricoDisec>(caminhoDisec(id), body);
+  return { ...h, items: h.items.filter(av => av.analysis_id === id) };
+}
+export const lerDisec = (id: string) => cicloDisec(id);
 
 /** Avaliação em andamento da análise; cria o rascunho quando ainda não existe. */
-export async function rascunhoDisec(id: string): Promise<{ avaliacao: AvaliacaoDisec; metodo: MetodoDisec }> {
+export async function rascunhoDisec(id: string, esperado?: AvaliacaoDisec | null): Promise<{ avaliacao: AvaliacaoDisec; metodo: MetodoDisec }> {
   let h = await lerDisec(id);
   let atual = h.items[0];
+  if (esperado !== undefined && (atual?.id !== esperado?.id || atual?.revision !== esperado?.revision)) {
+    throw new ErroApi('A pesquisa mudou desde a abertura. Copie suas alterações e reabra a análise antes de salvar.', 'STALE_REVISION');
+  }
   if (!atual) {
     const m = h.methods[0];
     if (!m) throw new ErroApi('O administrador precisa ativar a metodologia DISEC.');
-    h = await pedir<HistoricoDisec>(caminhoDisec(id), { action: 'create', methodVersion: m.version });
+    h = await cicloDisec(id, { action: 'create', methodVersion: m.version });
     atual = h.items[0];
   }
   if (!atual) throw new ErroApi('Avaliação DISEC não encontrada.');
@@ -174,8 +183,8 @@ export async function rascunhoDisec(id: string): Promise<{ avaliacao: AvaliacaoD
   return { avaliacao: atual, metodo };
 }
 
-export async function salvarDisec(id: string, av: AvaliacaoDisec, payload: PayloadDisec, concluir: boolean): Promise<AvaliacaoDisec> {
-  const h = await pedir<HistoricoDisec>(caminhoDisec(id), { action: concluir ? 'complete' : 'save', id: av.id, revision: av.revision, payload });
+export async function salvarDisec(id: string, av: AvaliacaoDisec, payload: PayloadDisec, concluir: boolean, flowRevision?: number | null): Promise<AvaliacaoDisec> {
+  const h = await cicloDisec(id, { action: concluir ? 'complete' : 'save', id: av.id, revision: av.revision, payload, ...(flowRevision === undefined ? {} : { flowRevision }) });
   const novo = h.items.find((x) => x.id === av.id);
   if (!novo) throw new ErroApi('Avaliação DISEC não encontrada após salvar.');
   return novo;

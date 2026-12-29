@@ -670,6 +670,7 @@ export async function handleDisec({
         "id",
         "revision",
         "methodVersion",
+        "flowRevision",
         "payload",
       ]);
 
@@ -692,6 +693,15 @@ export async function handleDisec({
         "SELECT pg_advisory_xact_lock(hashtext($1))",
         ["disec:" + a.startup_id],
       );
+
+      // Serializa o rascunho da N1 com a troca de fase e a assinatura do termo.
+      if (body.flowRevision !== undefined) {
+        insist(body.action === "save" && body.payload?.phase === "desk", 422, "INVALID_PHASE", "Revisão de fluxo exclusiva da N1.");
+        await c.query("SELECT pg_advisory_xact_lock(hashtext($1))", ["analysis-flow:" + a.id]);
+        const flow = (await c.query("SELECT stage,revision FROM adtis.analysis_flow WHERE analysis_id=$1", [a.id])).rows[0];
+        insist(flow?.stage === 2 && Number(flow.revision) === body.flowRevision, 409, "STALE_REVISION",
+          "O fluxo mudou. Confira as alterações antes de salvar a pesquisa.");
+      }
 
       // ======================================================
       // CRIAÇÃO DE AVALIAÇÃO

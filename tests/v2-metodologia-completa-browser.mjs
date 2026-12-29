@@ -94,6 +94,15 @@ try {
   await page.screenshot({ path: artifactPath('completa-n1-preenchida.png') });
   assert.equal(await n1.getByRole('button', { name: 'Concluir N1 → Agenda' }).isEnabled(), false, 'só conclui depois de salvar o rascunho');
 
+  const fundamento = n1.getByLabel('Fundamento da vertical provável');
+  await fundamento.fill('Pesquisa pendente de gravação.');
+  assert.ok(await n1.locator('[data-termos-etapa] input[type="checkbox"]').isDisabled());
+  const dialogo = page.waitForEvent('dialog');
+  const escape = fundamento.press('Escape');
+  await (await dialogo).dismiss();
+  await escape;
+  assert.equal(await fundamento.inputValue(),'Pesquisa pendente de gravação.');
+  pass('N1_ESC_PRESERVA_PESQUISA_NAO_SALVA');
   // Salva, assina o termo da etapa 2 e conclui.
   await n1.getByRole('button', { name: 'Salvar rascunho' }).click();
   await central.locator('#toast').waitFor({ timeout: 15000 }).catch(() => {});

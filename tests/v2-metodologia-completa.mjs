@@ -73,7 +73,16 @@ try {
   assert.equal((await salvar(futura,422)).code,'FUTURE_EVIDENCE');
   const bloqueada=baseN1();
   bloqueada.pesquisa.riscos.push({code:'sancoes',status:'blocked',detail:'Ocorrência sintética'});
+  const versaoInicial = av.revision;
   await salvar(bloqueada);
+  const salvarDesatualizada = (revision,flowRevision) => req('/disec/analyses/'+aid,
+    {action:'save',id:av.id,revision,flowRevision,payload:baseN1()},409);
+  assert.equal((await salvarDesatualizada(versaoInicial,f.revision)).code,'STALE_REVISION');
+  assert.equal((await salvarDesatualizada(av.revision,f.revision+1)).code,'STALE_REVISION');
+  const preservada = (await req('/disec/analyses/'+aid)).items.find(item=>item.id===av.id);
+  assert.deepEqual(preservada.payload,av.payload);
+  assert.equal(preservada.revision,av.revision);
+  pass('N1_PRESERVA_DADOS_EM_CONFLITO_DE_REVISAO');
   assert.equal((await acao({action:'n1',concluir:true},422)).code,'RESEARCH_RISK_BLOCK');
   await acao({action:'revisar-sancao',riscos:bloqueada.pesquisa.riscos,motivo:'Decisão administrativa sintética justificada.'});
   assert.equal(f.data.revisaoSancao.review.reviewerId,'lsnADMIN');
