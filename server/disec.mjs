@@ -38,6 +38,7 @@ import {
   mutation,
   event,
   getAnalysis,
+  legacyDemo,
   shape,
   text,
 } from "./repository.mjs";
@@ -136,13 +137,14 @@ const empty = (m) => ({
 // As avaliações anteriores permanecem disponíveis no histórico.
 
 async function history(c, id) {
+  const legacy = await legacyDemo(c);
   const a = await getAnalysis(c, id);
 
   const rows = (
     await c.query(
       `SELECT
          e.*,
-         (identity.context()='INTERNAL' AND identity.can('captacao.read') AND identity.can_analysis('evaluation.read',e.analysis_id)) AS source_access,
+         ${legacy ? 'false' : "(identity.context()='INTERNAL' AND identity.can('captacao.read') AND identity.can_analysis('evaluation.read',e.analysis_id))"} AS source_access,
          u.name AS evaluator_name,
          m.config AS method,
          ap.approved_at,
@@ -150,7 +152,7 @@ async function history(c, id) {
          ap.justification AS approval_justification,
          ap.approval_mode,
          au.name AS approver_name,
-         (SELECT max(rel.published_at) FROM workflow.result_release rel WHERE rel.evaluation_id=e.id) AS published_at
+         ${legacy ? 'NULL' : '(SELECT max(rel.published_at) FROM workflow.result_release rel WHERE rel.evaluation_id=e.id)'} AS published_at
        FROM disec_evaluation e
        JOIN disec_method m
          ON m.version = e.method_version
@@ -166,11 +168,11 @@ async function history(c, id) {
     )
   ).rows;
 
-  const { rows: [source] } = await c.query(
+  const { rows: [source] } = legacy ? {rows:[{items:[]}]} : await c.query(
     "SELECT captacao.disec_child_evidence($1) AS items",
     [id],
   );
-  const canReadCapture = (await c.query("SELECT identity.context()='INTERNAL' AND identity.can('captacao.read') AND identity.can_analysis('evaluation.read',$1) AS allowed",[id])).rows[0].allowed;
+  const canReadCapture = !legacy && (await c.query("SELECT identity.context()='INTERNAL' AND identity.can('captacao.read') AND identity.can_analysis('evaluation.read',$1) AS allowed",[id])).rows[0].allowed;
   const captureSubmissions = canReadCapture ? (await c.query(`SELECT s.id,s.revision,s.state,s.triage_state,p.stage,p.responsible_id,
     EXISTS(SELECT 1 FROM captacao.interview i WHERE i.submission_id=s.id AND i.completed_at IS NOT NULL) AS interview_completed
     FROM captacao.child_submission cs JOIN captacao.submission s ON s.id=cs.submission_id
@@ -638,7 +640,7 @@ export async function handleDisec({
           "Já existe uma avaliação DISEC mais recente para esta startup.",
         );
 
-        const governed=await c.query(`SELECT 1 FROM adtis.disec_method m LEFT JOIN adtis.analysis_flow f ON f.analysis_id=$2
+        const governed=await legacyDemo(c) ? {rowCount:0} : await c.query(`SELECT 1 FROM adtis.disec_method m LEFT JOIN adtis.analysis_flow f ON f.analysis_id=$2
           WHERE m.version=$1 AND (m.config #>> '{workflowPolicy,version}'='2026.12.4' OR f.data->>'workflow'='2026.12.4')`,[evaluation.method_version,evaluation.analysis_id]);
         insist(!governed.rowCount,409,'FLOW_CONFIRMATION_REQUIRED','Aprove pela Confirmação da Central de Análises.');
         const approval = await recordApproval(c,actor,evaluation,justification,requestId);
@@ -732,7 +734,7 @@ export async function handleDisec({
           "Já existe uma avaliação em andamento.",
         );
 
-        const bridged = await c.query(`SELECT cs.submission_id FROM captacao.child_submission cs
+        const bridged = await legacyDemo(c) ? {rowCount:0} : await c.query(`SELECT cs.submission_id FROM captacao.child_submission cs
           JOIN captacao.submission s ON s.id=cs.submission_id WHERE s.startup_id=$1
           AND NOT EXISTS(SELECT 1 FROM captacao.interview i WHERE i.submission_id=s.id AND i.completed_at IS NOT NULL)`,[a.startup_id]);
         insist(bridged.rowCount === 0,422,"CHILD_INTERVIEW_REQUIRED","Conclua a entrevista DISEC da submissão importada do Sistema Filho antes de iniciar a avaliação.");
@@ -918,7 +920,7 @@ export async function handleDisec({
         insist(!sugestaoPendente,422,sugestaoPendente?.code,sugestaoPendente?.message);
         if (body.action === "complete") {
           // Alertas de coerência: a UF da sede vem dos Dados da Central (fluxo da análise), quando existir.
-          const uf = (await c.query("SELECT data->'dados'->'campos'->>'uf' AS uf FROM adtis.analysis_flow WHERE analysis_id=$1",[row.analysis_id])).rows[0]?.uf;
+          const uf = await legacyDemo(c) ? undefined : (await c.query("SELECT data->'dados'->'campos'->>'uf' AS uf FROM adtis.analysis_flow WHERE analysis_id=$1",[row.analysis_id])).rows[0]?.uf;
           const bloqueio = mensagemBloqueio(alertasCoerencia(p,row.config,{ uf }));
           insist(!bloqueio,422,"COHERENCE_BLOCK",bloqueio);
         }

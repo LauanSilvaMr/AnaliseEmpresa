@@ -23,8 +23,9 @@ await test("admin exclusivo: arquivamento, restauração, concorrência, auditor
   try {
     await root.query(`CREATE DATABASE "${dbName}"`);
     process.env.DB_NAME = dbName;
-    for (const file of ["scripts/migrate.mjs", "scripts/seed.mjs"])
-      execFileSync(process.execPath, [file], {
+    process.env.DEMO_MODE = "true";
+    for (const file of [["scripts/migrate.mjs", "--through-013"], ["scripts/seed.mjs"]])
+      execFileSync(process.execPath, file, {
         env: process.env,
         stdio: "pipe",
       });
@@ -104,7 +105,7 @@ await test("admin exclusivo: arquivamento, restauração, concorrência, auditor
     const diagnostic = await request("/environment/database");
     assert.equal(diagnostic.status, 200);
     assert.equal(diagnostic.data.status, "healthy");
-    assert.equal(diagnostic.data.tables.length, 12);
+    assert.equal(diagnostic.data.tables.length, 13);
     assert.ok(
       diagnostic.data.tables.every(
         (t) => t.enabled && t.forced && t.owner === "app_migrator",
@@ -185,7 +186,7 @@ await test("admin exclusivo: arquivamento, restauração, concorrência, auditor
     const { lookupCompany } = await import("../server/startup-onboarding.mjs");
     const consulted = await lookupCompany(
       "11222333000181",
-      "marina",
+      "lsnADMIN",
       async () => ({
         ok: true,
         text: async () =>
@@ -335,7 +336,7 @@ await test("admin exclusivo: arquivamento, restauração, concorrência, auditor
     try {
       await guardClient.query("BEGIN");
       await guardClient.query(
-        "SELECT set_config('adtis.actor_id','marina',true)",
+        "SELECT set_config('adtis.actor_id','lsnADMIN',true)",
       );
       await assert.rejects(
         () =>
@@ -677,7 +678,7 @@ await test("admin exclusivo: arquivamento, restauração, concorrência, auditor
     await assert.rejects(
       () =>
         asApp(
-          "marina",
+          "lsnADMIN",
           "INSERT INTO startup_legal_identity(startup_id,document_type,document_value) VALUES($1,'CNPJ','04252011000110')",
           [unauthorizedStartup],
         ),
@@ -686,35 +687,35 @@ await test("admin exclusivo: arquivamento, restauração, concorrência, auditor
     await assert.rejects(
       () =>
         db.query(
-          "INSERT INTO adtis.startup_legal_identity(startup_id,document_type,document_value,created_by) VALUES($1,'CPF','00000000000','marina')",
+          "INSERT INTO adtis.startup_legal_identity(startup_id,document_type,document_value,created_by) VALUES($1,'CPF','00000000000','lsnADMIN')",
           [created.data.id],
         ),
       (e) => e.code === "23514",
     );
     await assert.rejects(() =>
-      asApp("marina", "DELETE FROM startup_legal_identity"),
+      asApp("lsnADMIN", "DELETE FROM startup_legal_identity"),
     );
     await assert.rejects(
       () =>
         asApp(
-          "marina",
+          "lsnADMIN",
           "INSERT INTO startup(id,name,sector,city) VALUES('99999999-9999-4999-8999-999999999999','Sem identidade','Medtech','Fictícia'); SET CONSTRAINTS ALL IMMEDIATE;",
         ),
       (e) => e.code === "23514",
     );
     await assert.rejects(() =>
-      asApp("marina", "ALTER TABLE adtis.startup DISABLE ROW LEVEL SECURITY"),
+      asApp("lsnADMIN", "ALTER TABLE adtis.startup DISABLE ROW LEVEL SECURITY"),
     );
-    await assert.rejects(() => asApp("marina", "SET ROLE app_migrator"));
+    await assert.rejects(() => asApp("lsnADMIN", "SET ROLE app_migrator"));
     await assert.rejects(() =>
-      asApp("marina", "UPDATE analysis SET revision=revision+1 WHERE id=$1", [
+      asApp("lsnADMIN", "UPDATE analysis SET revision=revision+1 WHERE id=$1", [
         aid,
       ]),
     );
     await assert.rejects(() =>
-      asApp("marina", "DELETE FROM startup WHERE id=$1", [id]),
+      asApp("lsnADMIN", "DELETE FROM startup WHERE id=$1", [id]),
     );
-    await assert.rejects(() => asApp("marina", "DELETE FROM audit_event"));
+    await assert.rejects(() => asApp("lsnADMIN", "DELETE FROM audit_event"));
     await db.query("UPDATE adtis.app_user SET active=true WHERE id='rafael'");
     assert.equal(
       (await asApp("rafael", "SELECT * FROM startup WHERE id=$1", [id]))
@@ -912,7 +913,7 @@ await test("admin exclusivo: arquivamento, restauração, concorrência, auditor
     await assert.rejects(
       () =>
         asApp(
-          "marina",
+          "lsnADMIN",
           "UPDATE startup SET archived_at=NULL,deleted_at=NULL WHERE id=$1",
           [retainedId],
         ),
@@ -1095,7 +1096,7 @@ await test("admin exclusivo: arquivamento, restauração, concorrência, auditor
       200,
     );
     assert.equal((await request("/metrics")).data.published, initial - 1);
-    await db.query("UPDATE adtis.app_user SET active=false WHERE id='marina'");
+    await db.query("UPDATE adtis.app_user SET active=false WHERE id='lsnADMIN'");
     assert.equal((await request("/startups")).status, 401);
   } finally {
     if (server) await new Promise((r) => server.close(r));

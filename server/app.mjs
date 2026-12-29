@@ -37,7 +37,7 @@ import { createRequestLimiter } from "./request-limits.mjs";
 import { searchCompaniesPublic } from "./company-search.mjs";
 import { createChildReceiver } from "./child-api.mjs";
 import { handlePublicCapture } from "./capture-api.mjs";
-import { recordDeniedRequest } from "./repository.mjs";
+import { legacyDemo, recordDeniedRequest } from "./repository.mjs";
 import { handleAccess } from "./access-api.mjs";
 import { handleV2, sessionSnapshot } from "./v2.mjs";
 import { authorizeRoute, routeContract } from "./authorization.mjs";
@@ -97,7 +97,7 @@ import { validarMotivoSaida } from "../shared/motivos-saida.mjs";
 import { databaseStatus } from "./database-status.mjs";
 import { validateLegalIdentity } from "./legal-identity.mjs";
 
-import { disecEvaluationMetrics, publishedEvaluationMonths } from "./evaluation-metrics.mjs";
+import { evaluationMetrics, disecEvaluationMetrics, publishedEvaluationMonths } from "./evaluation-metrics.mjs";
 
 import { frontendHandler } from "./frontend.mjs";
 import {
@@ -1692,7 +1692,7 @@ export function createApp({
                 "SELECT a.*,u.name actor_name,'OPERATIONAL'::text source FROM audit_event a LEFT JOIN app_user u ON u.id=a.actor_id ORDER BY a.id DESC LIMIT 100",
               )
             ).rows;
-            const security = (
+            const security = await legacyDemo(c) ? [] : (
               await c.query(
                 "SELECT identity.security_history(100,NULL,NULL) data",
               )
@@ -1731,7 +1731,8 @@ export function createApp({
                   Number.isFinite(s.disecPublished?.result?.final),
               );
 
-            const evaluation = await disecEvaluationMetrics(c, months);
+            const legacy = await legacyDemo(c);
+            const evaluation = legacy ? await evaluationMetrics(c, months) : await disecEvaluationMetrics(c, months);
             const publishedMonths = actor.v2 ? await publishedEvaluationMonths(c, months * 2) : null;
 
             const pendingApprovals = list.filter(s => s.pendingItems.some(item => item.type === "APPROVAL")).length;
@@ -1742,7 +1743,7 @@ export function createApp({
               pendingApprovals,
               startups: list.length,
               approved: list.filter(s=>s.disecApproved?.evaluationId).length,
-              published: pub.length,
+              published: legacy ? list.filter(s => s.state === "PUBLICADA").length : pub.length,
               inProgress: list.filter((s) =>
                 ["EM_TRIAGEM", "EM_AUDITORIA", "EM_REVISAO"].includes(s.state),
               ).length,
@@ -2306,6 +2307,7 @@ export function createApp({
                   );
                 }
               }
+              const legacy = await legacyDemo(c);
               await c.query(
                 `UPDATE startup
                  SET archived_at=CASE WHEN $2 THEN coalesce(archived_at,now()) ELSE NULL END,
@@ -2313,10 +2315,10 @@ export function createApp({
                      deleted_at=CASE WHEN $5 THEN now() ELSE NULL END,
                      deleted_by=CASE WHEN $5 THEN $3 ELSE NULL END,
                      archive_reason=$4,
-                     archive_revision=archive_revision+1,
+                     archive_revision=archive_revision+1${legacy ? "" : `,
                      exit_reason_code=CASE WHEN $2 THEN coalesce($6, exit_reason_code) ELSE NULL END,
                      exit_reason_note=CASE WHEN $2 THEN coalesce($7, exit_reason_note) ELSE NULL END,
-                     exit_reason_version=CASE WHEN $2 THEN coalesce($8, exit_reason_version) ELSE NULL END
+                     exit_reason_version=CASE WHEN $2 THEN coalesce($8, exit_reason_version) ELSE NULL END`}
                  WHERE id=$1`,
                 [
                   id,
@@ -2324,9 +2326,9 @@ export function createApp({
                   actor.id,
                   reason,
                   action === "delete",
-                  exitReason?.motivo ?? null,
+                  ...(legacy ? [] : [exitReason?.motivo ?? null,
                   exitReason?.texto ?? null,
-                  exitReason?.versao ?? null,
+                  exitReason?.versao ?? null]),
                 ],
               );
               await event(
@@ -2371,7 +2373,7 @@ export function createApp({
                 "Esta startup foi arquivada. Restaure antes de editar a análise.",
               );
               // Transições e notas só depois de a empresa ser liberada para a triagem no Dash Empresas.
-              if (match[2] === "transition" || match[2] === "scores")
+              if ((match[2] === "transition" || match[2] === "scores") && !(await legacyDemo(c)))
                 insist(
                   (await c.query("SELECT 1 FROM startup_stage_entry WHERE startup_id=$1 AND stage='TRIAGEM'", [a.startup_id])).rowCount > 0,
                   409,

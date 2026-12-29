@@ -11,7 +11,7 @@ import { authorizeRoute } from "./authorization.mjs";
 import { evaluateTriage } from "../shared/triage.mjs";
 import pg from "pg";
 import { randomUUID, createHash } from "node:crypto";
-import { connection } from "./config.mjs";
+import { connection, isHosted } from "./config.mjs";
 import { DomainError, insist, calculate, assertTransition } from "./domain.mjs";
 import { legalIdentitySummary } from "./legal-identity.mjs";
 export let pool = new pg.Pool(connection());
@@ -219,8 +219,32 @@ export const currentVaultSQL = `NOT EXISTS (
  * Empresas no estado pedido. Com central=true, só as liberadas para a triagem (protocolo TRIAGEM em
  * startup_stage_entry): toda empresa, do cadastro interno ou do formulário, começa só no Dash Empresas.
  */
+// O banco da demonstração 013 precede os módulos de captação, protocolos e publicação.
+export async function legacyDemo(c) {
+  if (isHosted() || process.env.DEMO_MODE !== "true") return false;
+  return (await c.query("SELECT count(*)=13 AND max(version)='013_admin_auth' AS legacy FROM adtis.schema_migration")).rows[0].legacy;
+}
+
 export async function startups(c, state = "ACTIVE", { central = false } = {}) {
-  const r = await c.query(
+  const legacy = await legacyDemo(c);
+  const r = await c.query(legacy ? `
+    SELECT s.*,startup_vault_date(s) AS vault_at,startup_storage_state(s) AS storage_state,
+      a.id AS analysis_id,a.state AS analysis_state,a.revision,a.assigned_to,u.name AS assigned_name,
+      a.result,a.updated_at AS analysis_updated_at,li.profile AS onboarding_private,
+      li.document_type AS identity_type,li.startup_id AS identity_startup_id,li.document_value AS identity_document,
+      li.created_at AS identity_created_at,creator.name AS identity_created_by_name,
+      (SELECT count(*)::int FROM red_flag WHERE analysis_id=a.id AND NOT resolved) AS analysis_flags,
+      d.id AS disec_approved_id,d.analysis_id AS disec_approved_analysis_id,d.result AS disec_approved_result,
+      d.method_version AS disec_approved_method_version,d.approved_at AS disec_approved_at,d.approved_by AS disec_approved_by
+    FROM startup s
+    LEFT JOIN LATERAL (SELECT * FROM analysis WHERE startup_id=s.id ORDER BY updated_at DESC,id DESC LIMIT 1) a ON true
+    LEFT JOIN app_user u ON u.id=a.assigned_to
+    LEFT JOIN startup_legal_identity li ON li.startup_id=s.id
+    LEFT JOIN app_user creator ON creator.id=li.created_by
+    LEFT JOIN LATERAL (SELECT e.*,ap.approved_at,ap.approved_by FROM disec_evaluation e
+      JOIN disec_approval ap ON ap.evaluation_id=e.id WHERE e.startup_id=s.id ORDER BY ap.approved_at DESC LIMIT 1) d ON true
+    WHERE startup_storage_state(s)=$1 AND ($1 NOT IN ('TRASH','VAULT') OR ${currentVaultSQL}) AND NOT $2::boolean
+    ORDER BY s.created_at,s.id` :
     `SELECT
       s.*,
       coalesce(
@@ -642,9 +666,9 @@ export async function startups(c, state = "ACTIVE", { central = false } = {}) {
     document: row.identity_type ? displayDocument(row.identity_type, row.identity_document) : null,
     // Origem e contatos vêm do registro de identidade, que existe mesmo sem documento (formulário, db/094).
     intakeOrigin: row.identity_startup_id ? (row.onboarding_private?.intakeOrigin || null) : null,
-    contactName: row.identity_startup_id ? (row.onboarding_private?.contactName || null) : null,
-    contactEmail: row.identity_startup_id ? (row.onboarding_private?.email || null) : null,
-    contactPhone: row.identity_startup_id ? (row.onboarding_private?.phone || null) : null,
+    contactName: !legacy && row.identity_startup_id ? (row.onboarding_private?.contactName || null) : null,
+    contactEmail: !legacy && row.identity_startup_id ? (row.onboarding_private?.email || null) : null,
+    contactPhone: !legacy && row.identity_startup_id ? (row.onboarding_private?.phone || null) : null,
     registeredAt: row.identity_created_at || null,
     registeredByName: row.identity_created_by_name || null,
     stageEntries: row.stage_entries || [],
