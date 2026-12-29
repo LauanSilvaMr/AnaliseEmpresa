@@ -168,7 +168,7 @@ try {
   const publishedRow=page.getByRole('row').filter({hasText:'Empresa Filho publicada'}).first();
   await publishedRow.waitFor();
   assert.equal(await publishedRow.getAttribute('data-etapa'),'8');
-  assert.equal(await publishedRow.locator('[data-acao]').count(),0,'publicação é final e não oferece ação de edição');
+  assert.deepEqual(await publishedRow.locator('[data-acao]').evaluateAll(nodes=>nodes.map(n=>n.dataset.acao)),['devolutiva'],'apenas devolutiva após a publicação');
   for(const width of [390,768,1366,1920]){
    await page.setViewportSize({width,height:900});
    assert.ok(await publishedRow.isVisible());

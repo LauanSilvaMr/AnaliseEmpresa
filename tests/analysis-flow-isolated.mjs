@@ -93,11 +93,11 @@ try {
  av=(await ctx.request(dpath,{cookie:sev.cookie,method:'POST',body:{action:'save',id:av.id,revision:av.revision,payload:{...desk,scores:desk.scores.map(s=>defaultMethod.criteria.find(c=>c.id===s.id).code==='B5'?{...s,value:null,filledBy:null}:s)}},expected:200})).json.items[0];
  assert.equal((await flow(sev,{action:'n1'},422)).code,'DESK_TRIAGE_INCOMPLETE');
  av=(await ctx.request(dpath,{cookie:sev.cookie,method:'POST',body:{action:'save',id:av.id,revision:av.revision,payload:desk},expected:200})).json.items[0];
- assert.equal((await flow(sev,{action:'n1'},422)).code,'N1_QUESTIONS_INCOMPLETE');
+ assert.equal((await flow(sev,{action:'n1',perguntas:{technology:['x'.repeat(1001)]}},422)).code,'INVALID_QUESTIONS');
  await flow(sev,{action:'n1',concluir:false,perguntas:{technology:['Pesquisa parcial salva.']}});
  assert.equal(f.stage,2);
  assert.deepEqual((await list(sev)).items.find(i=>i.analysisId===aid).data.perguntasN1,{technology:['Pesquisa parcial salva.']});
- await flow(sev,{action:'n1',perguntas:respostasRoteiro('desk')});
+ await flow(sev,{action:'n1'}); // Roteiro orientativo na triagem de mesa.
  assert.equal(f.stage,3);
  assert.equal(f.data.n1.avaliacao,av.id);
  assert.equal(f.data.n1.preliminar.maturidade,null,'sem A1–A5 a maturidade preliminar fica em branco');
@@ -121,6 +121,9 @@ try {
  n2.pontos=Object.fromEntries(f.data.n1.pontos.map(p=>[p.id,'confirmado']));n2.decisor=true;
  await flow(srd,{action:'n2',n2,concluir:false},403);
  await flow(sev,{action:'n2',n2,concluir:false});
+ assert.equal((await flow(sev,{action:'n2',n2,concluir:true},409)).code,'N2B_PENDING');
+ await flow(sev,{action:'n2a'});
+ if(f.data.n2b.necessaria) await flow(sev,{action:'n2b',realizada:{resumo:'Gatilhos conferidos na segunda reunião sintética.'}});
  assert.equal((await flow(sev,{action:'n2',n2,concluir:true},409)).code,'DISEC_REQUIRED');
  // A N2 completa a mesma avaliação da triagem de mesa (entrevista + confirmação da N1).
  const payload={...av.payload,phase:'interview',scores:av.payload.scores.map(s=>({...s,value:s.value??3,filledBy:s.filledBy??'startup',justification:'Critério sintético justificado.',evidence:'Evidência sintética registrada.'})),
@@ -139,7 +142,7 @@ try {
  // 5 Revisão: 7 blocos; revisores saem da lista.
  const blocos=n=>Object.fromEntries(Array.from({length:n},(_,i)=>[i,{st:'ok',obs:''}]));
  await flow(sev,{action:'revisao',passo:7,blocos:blocos(6),parecer:'',concluir:true},422);
- await flow(sev,{action:'revisao',passo:7,blocos:blocos(7),parecer:'Revisão sintética',concluir:true});
+ await flow(sev,{action:'revisao',passo:7,blocos:blocos(7),parecer:'Revisão sintética',segundoOlhar:true,concluir:true});
  assert.equal(f.stage,6);assert.deepEqual(f.analysts,[]);assert.deepEqual(f.data.revisao.analistas,[ev]);
  pass('Revisão em 7 blocos');
 

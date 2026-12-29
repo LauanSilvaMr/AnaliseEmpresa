@@ -183,6 +183,7 @@ export interface ProtocoloResumo {
 }
 
 export interface RegistroFluxo {
+  summary?: boolean;
   analysisId: string;
   startupId: string;
   stage: EtapaId;

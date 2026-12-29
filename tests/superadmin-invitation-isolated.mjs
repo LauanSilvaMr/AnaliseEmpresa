@@ -121,9 +121,13 @@ try {
     replay.response.status >= 400,
     "convite consumido não pode ser aceito novamente",
   );
+  await ctx.request("/identity/invitations", {
+    cookie: admin.cookie, method: "POST",
+    body: { login: "analyst." + randomUUID().replaceAll("-", "") + "@adtis.org.br", fullName: "Analista sintético", role: "ANALISTA" },
+    expected: 202,
+  });
   for (const role of [
     "ADMIN_DELEGADO",
-    "ANALISTA",
     "GESTOR_STARTUP",
     "COLABORADOR",
   ])

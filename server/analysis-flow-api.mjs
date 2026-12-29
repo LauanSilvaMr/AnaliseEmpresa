@@ -648,19 +648,38 @@ async function loadStartupProtocols(c, startupIds) {
 
 export async function handleAnalysisFlow({ path, req, res, actor, reply, bodyOf, requestId }) {
   if (!actor.v2) return false;
-  if (path === LIST && req.method === "GET") {
+  const detail = path.match(ITEM);
+  if (req.method === "GET" && (path === LIST || detail)) {
+    // A fila usa só os campos de ordenação, situação, prazos e atribuição.
+    const summary = !detail && new URL(req.url, "http://localhost").searchParams.get("view") === "summary";
+    const columns = summary ? `f.analysis_id,f.startup_id,f.stage,f.analysts,f.stage_log,f.revision,f.updated_at,
+      jsonb_strip_nulls(jsonb_build_object(
+        'workflow',data->'workflow','reuniao',data->'reuniao','prazos',data->'prazos',
+        'n1',CASE WHEN data ? 'n1' THEN jsonb_build_object('inputs',jsonb_build_object('indicios',
+          jsonb_build_object('primaryVertical',data#>'{n1,inputs,indicios,primaryVertical}'))) END,
+        'n2',CASE WHEN data ? 'n2' THEN jsonb_build_object('passo',data#>'{n2,passo}','rota',data#>'{n2,rota}') END,
+        'n2b',CASE WHEN data ? 'n2b' THEN jsonb_build_object('necessaria',data#>'{n2b,necessaria}') END,
+        'revisao',CASE WHEN data ? 'revisao' THEN jsonb_build_object('passo',data#>'{revisao,passo}','analistas',data#>'{revisao,analistas}') END,
+        'validacao',CASE WHEN data ? 'validacao' THEN jsonb_build_object('passo',data#>'{validacao,passo}') END
+      )) AS data` : 'f.*';
     reply(
       res,
       200,
       await transaction(actor, async (c) => {
         const rows = (await c.query(
-          `SELECT f.* FROM adtis.analysis_flow f
+          `SELECT ${columns} FROM adtis.analysis_flow f
            WHERE EXISTS(SELECT 1 FROM adtis.startup_stage_entry t WHERE t.startup_id=f.startup_id AND t.stage='TRIAGEM')
-           ORDER BY f.updated_at DESC`,
+           ${detail ? "AND f.analysis_id=$1" : ""}
+           ORDER BY f.updated_at DESC`, detail ? [detail[1]] : [],
         )).rows;
         const protoMap = await loadStartupProtocols(c, rows.map((r) => r.startup_id));
+        const items = rows.map(r => ({ ...flowItem(r), protocols: protoMap.get(r.startup_id) || {}, ...(summary ? { summary: true } : {}) }));
+        if (detail) {
+          insist(items.length, 404, "NOT_FOUND", "Fluxo indisponível.");
+          return items[0];
+        }
         return {
-          items: rows.map((r) => ({ ...flowItem(r), protocols: protoMap.get(r.startup_id) || {} })),
+          items,
           analysts: await analysts(c),
           actorId: actor.id,
         };
@@ -706,6 +725,15 @@ export async function handleAnalysisFlow({ path, req, res, actor, reply, bodyOf,
       }
     }
     // 5.6 · Fluxo criado agora: grava o prazo com que a análise entrou.
+    if (body.action === "nao-publicar" && (isMetodoCompleto(evaluation?.method) || current.data.workflow === WORKFLOW_VERSION)) {
+      // A recusa invalida o parecer anterior e a confirmação. A RLS exige direito de reabertura.
+      const reason = ("Publicação recusada: " + next.data.confirmacao.motivo).slice(0, 2000);
+      const reopened = await c.query(`UPDATE adtis.disec_phase_term SET revoked_at=now(),revoked_by=identity.actor(),revoke_reason=$2
+        WHERE analysis_id=$1 AND stage IN (6,7) AND revoked_at IS NULL RETURNING id,stage`, [a.id,reason]);
+      const active = await c.query("SELECT 1 FROM adtis.disec_phase_term WHERE analysis_id=$1 AND stage IN (6,7) AND revoked_at IS NULL", [a.id]);
+      insist(!active.rowCount,403,"REOPEN_REQUIRED","Peça ao Superadmin para devolver a publicação à Validação e reabrir os termos.");
+      for (const term of reopened.rows) await event(c, actor, "DISEC_TERM_REOPENED", a.id, requestId, null, { stage: term.stage, termId: term.id });
+    }
     if (!row && !next.data.prazos) {
       const cfg = (await c.query("SELECT versao, dias FROM adtis.stage_sla_config WHERE id=1")).rows[0];
       if (cfg) next.data.prazos = { versao: Number(cfg.versao), dias: cfg.dias };

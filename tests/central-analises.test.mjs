@@ -121,10 +121,10 @@ test('filtros, ordenação por prioridade, paginação e indicadores',()=>{
 test('sessão real: o fluxo vem do servidor; sem analista nada avança; confirmação só por admin',async()=>{
  const pedidos=[];
  const respostas={
-  '/api/analysis-flow':{items:[{analysisId:'a0',startupId:'s0',stage:4,analysts:['a1'],data:{},stageLog:{},revision:3,updatedAt:''},{analysisId:'a2',startupId:'s2',stage:7,analysts:['a1'],data:{},stageLog:{},revision:9,updatedAt:''}],
+  '/api/analysis-flow?view=summary':{items:[{analysisId:'a0',startupId:'s0',stage:4,analysts:['a1'],data:{},stageLog:{},revision:3,updatedAt:''},{analysisId:'a2',startupId:'s2',stage:7,analysts:['a1'],data:{},stageLog:{},revision:9,updatedAt:''}],
    analysts:[{id:'adm',name:'Admin',role:'ADMIN'},{id:'a1',name:'Ana',role:'ANALISTA'}],actorId:'a1'},
  };
- window.adtisApiReal={async request(path,o){pedidos.push([path,o?.body]);if(path in respostas)return respostas[path];if(path==='/api/analysis-flow/a0')return {...respostas['/api/analysis-flow'].items[0],analysts:o.body.analysts,revision:4};throw Object.assign(new Error('inesperado '+path),{code:'X'});},getSession:()=>({capabilities:[]}),refresh:async()=>{}};
+ window.adtisApiReal={async request(path,o){pedidos.push([path,o?.body]);if(path in respostas)return respostas[path];if(path==='/api/analysis-flow/a0')return {...respostas['/api/analysis-flow?view=summary'].items[0],analysts:o.body.analysts,revision:4};throw Object.assign(new Error('inesperado '+path),{code:'X'});},getSession:()=>({capabilities:[]}),refresh:async()=>{}};
  window.ADTIS_LIVE=true;
  window.Analises.atualizarEmpresasReais([real(0,'EM_AUDITORIA'),real(1,'EM_AUDITORIA'),real(2,'CONCLUIDA')],{'a1':['Ana']});
  window.Analises.definirSessao({id:'a1',nome:'Ana',papel:'sa'});
@@ -228,4 +228,53 @@ test('explorador interativo de fases (Superadmin): visibilidade restrita por per
   assert.match(mHtml,expectedByStage[et],`fase ${et} renderiza conteúdo real esperado`);
   assert.doesNotMatch(mHtml,/Carlos Lima|Ana Beatriz|Aquarela|Terra Viva|Lumen/,`fase ${et} sem dados fictícios`);
  }
+});
+
+test('a fila ignora respostas atrasadas e busca o formulário completo antes de abrir',async t=>{
+ window.ADTIS_LIVE=true;
+ t.after(()=>{C.fecharModal();window.ADTIS_LIVE=false;delete window.adtisApiReal;});
+ const pending=[];
+ const result=(revision,stage)=>({actorId:'a1',analysts:[],items:[reg(101,stage,{revision,summary:true})]});
+ window.adtisApiReal={request:()=>new Promise(resolve=>pending.push(resolve))};
+ const antiga=C.recarregarFluxos(), recente=C.recarregarFluxos();
+ pending[1](result(10,5)); await recente;
+ pending[0](result(9,4)); await antiga;
+ const atual=()=>C.obterEstado().registros.get('a101');
+ assert.equal(atual().stage,5);
+ window.adtisApiReal.request=async path=>{
+   assert.equal(path,'/api/analysis-flow/a101');
+   return reg(101,5,{revision:10,data:{revisao:{parecer:'parecer salvo'}}});
+ };
+ await C.abrirModal({tipo:'revisao',id:'a101'});
+ assert.equal(C.obterEstado().modal.tipo,'revisao');
+ assert.equal(atual().data.revisao.parecer,'parecer salvo');
+ window.adtisApiReal.request=async()=>result(10,5);
+ await C.recarregarFluxos();
+ assert.equal(atual().data.revisao.parecer,'parecer salvo');
+ window.adtisApiReal.request=async()=>result(11,6);
+ await C.recarregarFluxos();
+ assert.equal(atual().revision,10);
+ C.fecharModal();
+ assert.equal(atual().revision,11);
+});
+
+test('uma falha na DISEC preserva a revisão já salva da N2 para a próxima tentativa',async t=>{
+ window.ADTIS_LIVE=true;
+ t.after(()=>{window.ADTIS_LIVE=false;delete window.adtisApiReal;});
+ const revisions=[];
+ window.adtisApiReal={request:async(path,o)=>{
+   if(path==='/api/analysis-flow?view=summary')return {actorId:'a1',analysts:[],items:[reg(102,4,{revision:3})]};
+   if(path==='/api/analysis-flow/a102'){
+     revisions.push(o.body.revision);
+     return reg(102,4,{revision:o.body.revision+1});
+   }
+   throw new Error('DISEC indisponível');
+ }};
+ await C.recarregarFluxos();
+ for(let i=0;i<2;i++){
+   const fluxo=C.obterEstado().registros.get('a102');
+   assert.equal(await C.concluirN2({id:'a102',fluxo},{},{},{}),false);
+   assert.equal(C.obterEstado().toast.texto,'DISEC indisponível');
+ }
+ assert.deepEqual(revisions,[3,4]);
 });

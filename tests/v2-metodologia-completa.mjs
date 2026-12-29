@@ -208,11 +208,34 @@ try {
   assert.ok(saude.completa, 'Saúde do fluxo traz os indicadores da versão completa');
   pass('PROVAS_OPINIAO_E_INDICADORES_DA_VERSAO_COMPLETA');
 
-  // Isola a confirmação com outro administrador e validação sintética.
+  // Validação por outra pessoa, recusa e nova assinatura via API.
   await ctx.root.query("INSERT INTO adtis.app_user(id,name,role,active) VALUES('admin-final','Administrador sintético','ADMIN',true)");
-  await ctx.root.query("INSERT INTO identity.assignment(user_id,role,actions,context,scope_type,parent_id,issued_by) VALUES('admin-final','ADMIN_DELEGADO',ARRAY['startup.read','evaluation.read','evaluation.approve','evaluation.publish'],'INTERNAL','GLOBAL',$1,'lsnADMIN')",[parent]);
+  await ctx.root.query("INSERT INTO identity.assignment(user_id,role,actions,context,scope_type,parent_id,issued_by) VALUES('admin-final','ADMIN_DELEGADO',ARRAY['startup.read','evaluation.read','evaluation.approve','evaluation.publish','evaluation.review'],'INTERNAL','GLOBAL',$1,'lsnADMIN')",[parent]);
   const admin=await ctx.session('admin-final');
-  await ctx.root.query(`UPDATE adtis.analysis_flow SET stage=7, analysts=ARRAY['admin-final'], data=jsonb_set(data,'{validacao}',$2) WHERE analysis_id=$1`,[aid,{concluidaEm:agora,analistas:['admin-final']}]);
+  const validar = async () => {
+    await acao({action:'analistas', analysts:['admin-final']});
+    const dados = { action:'validacao', passo:9, blocos:Object.fromEntries(Array.from({length:9},(_,i)=>[i,{st:'ok',obs:''}])), parecer:'Validação independente da metodologia.', ciente:true };
+    const enviarValidacao = async concluir => (await ctx.request('/analysis-flow/'+aid,{cookie:admin.cookie,method:'POST',body:{...dados,revision:f.revision,concluir},expected:200})).json;
+    f = await enviarValidacao(false);
+    const path = '/analysis-flow/'+aid+'/terms';
+    const {preview} = (await ctx.request(path,{cookie:admin.cookie,expected:200})).json;
+    await ctx.request(path,{cookie:admin.cookie,method:'POST',body:{stage:6,revision:f.revision,snapshotHash:preview.snapshotHash,acknowledged:true},expected:201});
+    f = await enviarValidacao(true);
+    assert.equal(f.stage,7);
+    await acao({action:'analistas', analysts:['admin-final']});
+  };
+  await validar();
+  await termo(7);
+  await acao({action:'nao-publicar',motivo:'Conferir novamente o parecer da equipe.'});
+  const terms = (await req('/analysis-flow/'+aid+'/terms')).items.filter(t=>[6,7].includes(t.stage));
+  assert.equal(terms.length,2);
+  assert.ok(terms.every(t=>t.revoked_at && t.revoke_reason.includes('Conferir novamente')));
+  await validar();
+  const resumo = (await req('/analysis-flow?view=summary')).items.find(item=>item.analysisId===aid);
+  assert.equal(resumo.summary,true);
+  assert.equal(resumo.data.validacao.parecer,undefined);
+  assert.equal((await req('/analysis-flow/'+aid)).data.validacao.parecer, f.data.validacao.parecer);
+  pass('VALIDACAO_RECUSA_REABERTURA_E_RESUMO');
   const confirmar=async expected=>(await ctx.request('/analysis-flow/'+aid,{cookie:admin.cookie,method:'POST',body:{revision:f.revision,action:'confirmar',ciente:true},expected})).json;
   const liberacoes=async()=>(await ctx.root.query('SELECT count(*)::int AS n FROM workflow.result_release WHERE evaluation_id=$1',[av.id])).rows[0].n;
   assert.equal((await confirmar(409)).code,'PHASE_TERM_REQUIRED');

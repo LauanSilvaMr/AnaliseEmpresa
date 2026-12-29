@@ -72,7 +72,7 @@ export function ModalConfirmacao({ l }: { l: LinhaFila }): ReactElement {
               <input id="cfsenha" type="password" autoComplete="current-password" value={senha} onChange={(ev) => setSenha(ev.target.value)} />
             </div>
             <p className="n2hint" style={{ margin: '14px 0 6px' }}>
-              Se não for publicar, descreva o motivo. A startup volta para a Validação.
+              Se não for publicar, descreva o motivo. A startup volta para a Validação. {l.fluxo.data.workflow === '2026.12.4' && 'Os termos da Validação e da Confirmação serão reabertos com esse motivo.'}
             </p>
             <textarea rows={3} className="rvta" placeholder="Motivo para não publicar (mín. 10 caracteres)" value={motivo} onChange={(ev) => setMotivo(ev.target.value)} />
           </Grp>

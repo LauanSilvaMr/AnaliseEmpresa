@@ -96,6 +96,8 @@ export function routeContract(route, body = {}) {
     return {action:method==='POST'?'enterprise.workflow.write':'evaluation.read',alternatives:method==='POST'?[]:['enterprise.workflow.read'],startupId:m[1]};
   if((m=path.match(/^\/api\/startups\/([a-f0-9-]{36})\/disec-followup$/))&&['GET','POST'].includes(method))
     return {action:method==='POST'?'evaluation.triage':'evaluation.read',alternatives:method==='POST'?['enterprise.workflow.write']:['enterprise.workflow.read'],startupId:m[1]};
+  if(method==='GET'&&(m=path.match(/^\/api\/analysis-flow\/([a-f0-9-]{36})$/)))
+    return {action:'evaluation.read',analysisId:m[1]};
   if(method==='POST'&&(m=path.match(/^\/api\/analysis-flow\/([a-f0-9-]{36})$/)))
     return {action:Object.hasOwn(FLOW_ACTIONS,body?.action)?FLOW_ACTIONS[body.action]:'role.grant',analysisId:m[1]};
   // Protocolos do Dash Geral: entrar na triagem exige quem tria; acompanhamento, quem gere o acompanhamento.

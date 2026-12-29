@@ -96,8 +96,28 @@ export function avisar(texto: string): void {
 
 /* ------------------------------------------------- Janelas e popover */
 
-export const abrirModal = (m: ModalAberto) => definir({ modal: m, popover: null });
-export const fecharModal = () => definir({ modal: null });
+let cargaFila = 0;
+let resumoPendente: RegistroFluxo | undefined;
+export async function abrirModal(m: ModalAberto): Promise<void> {
+  if (estado.ocupado) return;
+  const atual = estado.registros.get(m.id);
+  if (atual?.summary) {
+    const detalhe = await executar(() => servidor.carregarDetalhe(m.id));
+    if (!detalhe) return;
+    const ultimo = estado.registros.get(m.id);
+    if (!ultimo || (ultimo.revision ?? 0) > (detalhe.revision ?? 0)) return avisar('A fila mudou. Abra a análise novamente.');
+    aplicar(detalhe);
+    if (atual.revision !== detalhe.revision) return avisar('A análise mudou. Confira a etapa e os responsáveis antes de abrir.');
+  }
+  definir({ modal: m, popover: null });
+}
+export function fecharModal(): void {
+  const pendente = resumoPendente;
+  resumoPendente = undefined;
+  const atual = pendente && estado.registros.get(pendente.analysisId);
+  if (pendente && atual && (pendente.revision ?? -1) > (atual.revision ?? -1)) aplicar(pendente);
+  definir({ modal: null });
+}
 export const fecharPopover = () => definir({ popover: null, senhaAnalistas: null });
 
 /** Superadmin e Analista operam a Central; o leitor só consulta. */
@@ -131,6 +151,7 @@ export function exigirAnalista(l: LinhaFila): boolean {
 
 function aplicar(r: RegistroFluxo): void {
   const m = new Map(estado.registros);
+  if ((m.get(r.analysisId)?.revision ?? -1) > (r.revision ?? -1)) return;
   m.set(r.analysisId, r);
   definir({ registros: m });
 }
@@ -152,10 +173,33 @@ async function executar<T>(trabalho: () => Promise<T>): Promise<T | null> {
 /** Recarrega os registros do fluxo e a lista de analistas. */
 export async function recarregarFluxos(): Promise<void> {
   if (!live() || !window.adtisApiReal) return;
+  const carga = ++cargaFila;
+  const anteriores = estado.registros;
   try {
     const r = await servidor.carregarFluxos();
-    definir({ registros: new Map(r.registros.map((x) => [x.analysisId, x])), pessoas: r.analistas, ator: r.ator });
+    if (carga !== cargaFila) return;
+    const registros = new Map(r.registros.map((x) => [x.analysisId, x]));
+    if (estado.ator && estado.ator !== r.ator) {
+      resumoPendente = undefined;
+    } else {
+      for (const [id, local] of estado.registros) {
+        const novo = registros.get(id);
+        if (!novo) {
+          if (anteriores.get(id) !== local) registros.set(id, local);
+          continue;
+        }
+        if ((local.revision ?? -1) >= (novo.revision ?? -1)) {
+          registros.set(id, local);
+        } else if (estado.modal?.id === id) {
+          // Manter a revisão original para o servidor detectar conflito ao salvar.
+          registros.set(id, local);
+          if (resumoPendente?.analysisId !== id || (novo.revision ?? -1) > (resumoPendente.revision ?? -1)) resumoPendente = novo;
+        }
+      }
+    }
+    definir({ registros, pessoas: r.analistas, ator: r.ator });
   } catch (e) {
+    if (carga !== cargaFila) return;
     avisar(e instanceof Error ? e.message : 'Não foi possível carregar o fluxo das análises.');
   }
 }
@@ -407,6 +451,7 @@ export async function concluirN2(l: LinhaFila, n2: N2Registro, av: servidor.Aval
   const corpo = corpoN2(n2);
   const r = await executar(async () => {
     let salvo = await servidor.enviarAcao(l.fluxo, 'n2', { n2: corpo, concluir: false });
+    aplicar(salvo);
     // Relê a avaliação: depois de assinar o termo, a tela pode estar com uma revisão antiga.
     let atual = (await servidor.rascunhoDisec(l.id)).avaliacao ?? av;
     // 5.4 · Fim da N2a: com a avaliação ainda em rascunho, o servidor calcula os gatilhos da N2b. Com
@@ -415,6 +460,7 @@ export async function concluirN2(l: LinhaFila, n2: N2Registro, av: servidor.Aval
     if (!reuniaoUnica && Array.isArray(salvo.data.n1?.pontos) && !n2bResolvida(salvo.data.n2b)) {
       if (!atual.completed_at) atual = await servidor.salvarDisec(l.id, atual, payload, false);
       salvo = await servidor.enviarAcao(salvo, 'n2a');
+      aplicar(salvo);
       if (!n2bResolvida(salvo.data.n2b)) return { pendente: salvo };
     }
     if (!atual.completed_at) await servidor.salvarDisec(l.id, atual, payload, true);

@@ -1,2 +1,2 @@
-// O contrato atual permite convidar somente Superadmin; perfis históricos seguem cobertos pelas suítes de escopo.
+// Superadmin e Analista são os perfis internos disponíveis.
 import './superadmin-invitation-isolated.mjs';

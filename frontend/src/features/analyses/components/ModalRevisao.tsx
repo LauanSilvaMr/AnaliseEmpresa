@@ -36,6 +36,10 @@ export function ModalRevisao({ l, validacao }: { l: LinhaFila; validacao: boolea
     ? { passo: 0, blocos: {}, parecer: '', ciente: false, ...(f.data.validacao ?? {}) }
     : { passo: 0, blocos: {}, parecer: '', ciente: false, ...(f.data.revisao ?? {}) };
   const [r, setR] = useState<ValidacaoRegistro>(inicial);
+  const [salvo, setSalvo] = useState(inicial);
+  const alterado = r !== salvo;
+  const [falhaAoFechar, setFalhaAoFechar] = useState(false);
+  const completo = f.data.workflow === '2026.12.4';
   const [vs, setVs] = useState(Math.min(inicial.passo, NB));
   const corpo = useRef<HTMLDivElement>(null);
   const leitura = useDisecLeitura(l.id);
@@ -57,9 +61,14 @@ export function ModalRevisao({ l, validacao }: { l: LinhaFila; validacao: boolea
   const seletiva = !V && f.data.workflow !== '2026.12.4' && Array.isArray(f.data.n1?.pontos);
   const [pedirOlhar, setPedirOlhar] = useState(false);
   const gravar = async (passo: number, concluir: boolean) => {
-    const dados: ValidacaoRegistro = { ...r, passo };
+    const dados: ValidacaoRegistro = passo === r.passo ? r : { ...r, passo };
     setR(dados);
-    return V ? salvarValidacao(l, dados, concluir) : salvarRevisao(l, dados as RevisaoRegistro, concluir, seletiva ? pedirOlhar : undefined);
+    const ok = await (V ? salvarValidacao(l, dados, concluir) : salvarRevisao(l, dados as RevisaoRegistro, concluir, seletiva ? pedirOlhar : undefined));
+    if (ok && !concluir) {
+      setSalvo(dados);
+      setFalhaAoFechar(false);
+    }
+    return ok;
   };
   const irPara = (i: number) => {
     setVs(i);
@@ -71,8 +80,9 @@ export function ModalRevisao({ l, validacao }: { l: LinhaFila; validacao: boolea
     if (await gravar(passo, false)) irPara(vs + 1);
   };
   const fechar = async () => {
-    await gravar(r.passo, false);
-    fecharModal();
+    if (ocupado) return;
+    if (!alterado || await gravar(r.passo, false)) fecharModal();
+    else setFalhaAoFechar(true);
   };
 
   /* ---------------------------------------------------------- blocos */
@@ -624,7 +634,7 @@ export function ModalRevisao({ l, validacao }: { l: LinhaFila; validacao: boolea
           })}
         </div>
       </div>
-      <div className="mb" ref={corpo}>
+      <div className="mb" ref={corpo} inert={ocupado}>
         <div className="rvh">
           <span className="rvno">
             Bloco {vs + 1} de {NB + 1}
@@ -656,7 +666,11 @@ export function ModalRevisao({ l, validacao }: { l: LinhaFila; validacao: boolea
             />
           </div>
         )}
-        {l.fluxo.data.workflow === '2026.12.4' && <TermosDaEtapa analysisId={l.id} stage={validacao ? 6 : 5} refresh={f.revision} />}
+        {completo && ultimo && <>
+          <button type="button" className="btn" disabled={ocupado || !alterado} onClick={() => void gravar(NB, false)}>Salvar para assinatura</button>
+          {alterado && <p role="status">Salve as alterações antes de conferir e assinar o termo.</p>}
+          <TermosDaEtapa key={f.revision} analysisId={l.id} stage={V ? 6 : 5} refresh={f.revision} bloquearAssinatura={ocupado || alterado || !pode} />
+        </>}
       </div>
       <div className="mf">
         <span className="dsum">
@@ -665,7 +679,10 @@ export function ModalRevisao({ l, validacao }: { l: LinhaFila; validacao: boolea
         </span>
         {seletiva && ultimo && <SegundoOlhar l={l} pedir={pedirOlhar} mudar={setPedirOlhar} />}
         <span style={{ flex: 1 }} />
-        <button type="button" className="btn" onClick={() => void fechar()}>
+        {falhaAoFechar && <button type="button" className="btn" disabled={ocupado} onClick={() => {
+          if (window.confirm('Descartar as alterações que não foram salvas?')) fecharModal();
+        }}>Descartar alterações</button>}
+        <button type="button" className="btn" disabled={ocupado} onClick={() => void fechar()}>
           Fechar
         </button>
         {vs > 0 && (
@@ -674,7 +691,7 @@ export function ModalRevisao({ l, validacao }: { l: LinhaFila; validacao: boolea
           </button>
         )}
         {ultimo ? (
-          <button type="button" className="btn dk" disabled={!pode || ocupado} onClick={() => void gravar(Math.max(r.passo, NB), true)}>
+          <button type="button" className="btn dk" disabled={!pode || ocupado || (completo && alterado)} onClick={() => void gravar(Math.max(r.passo, NB), true)}>
             {V ? 'Validar → Confirmação' : 'Concluir revisão → Validação'}
           </button>
         ) : (

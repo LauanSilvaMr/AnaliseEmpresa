@@ -42,8 +42,6 @@ import { ReuniaoCompleta, type CatalogItem } from './ReuniaoCompleta';
 import { TermosDaEtapa } from './TermosDaEtapa';
 
 interface Calculo {
-  estado: 'run' | 'done';
-  k: number;
   nota: number | null;
   rota: string;
   em: string;
@@ -74,7 +72,6 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
   const [entradasNota, setEntradasNota] = useState<Record<string, string>>({});
   const notasMudaram = useRef(false);
   const corpo = useRef<HTMLDivElement>(null);
-  const timer = useRef(0);
   const [formulario, setFormulario] = useState<RespostaFormulario[]>([]);
   // Proposta revisada: plano do parecer curto (até 5 ações verificáveis; responsável é função, não nome).
   const [plano, setPlano] = useState<AcaoPlano[]>([]);
@@ -118,7 +115,6 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
       .catch((e: Error) => vivo && setErro(e.message));
     return () => {
       vivo = false;
-      window.clearInterval(timer.current);
     };
     // Só na montagem: a janela é montada com key = id da análise.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -247,25 +243,14 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
       avisar(`Faltam dados na avaliação DISEC: ${[...r.requiredPending.map((id) => metodo.criteria.find((c) => c.id === id)?.code ?? id), ...r.missingContext].join(', ')}`);
       return;
     }
-    setCalc({ estado: 'run', k: 0, nota: null, rota: '', em: '' });
-    let k = 0;
-    window.clearInterval(timer.current);
-    timer.current = window.setInterval(() => {
-      k++;
-      if (k >= PASSOS_CALCULO.length) {
-        window.clearInterval(timer.current);
-        setCalc({ estado: 'done', k, nota: r.final, rota: r.status, em: horaAgora() });
-        avisar(`${l.e.n}: nota de maturidade final calculada · ${fm1(r.final)}`);
-        return;
-      }
-      setCalc((c) => (c ? { ...c, k } : c));
-    }, 420);
+    setCalc({ nota: r.final, rota: r.status, em: horaAgora() });
+    avisar(`${l.e.n}: nota de maturidade final calculada · ${fm1(r.final)}`);
   };
 
   const abrirConfirmacao = () => {
     if (exigirAnalista(l)) return;
     if (!finOk) return;
-    if (!calc || calc.estado !== 'done') calcularSilencioso();
+    if (!calc) calcularSilencioso();
     setCiente(false);
     setCfm(true);
   };
@@ -277,7 +262,7 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
     } catch {
       return;
     }
-    if (r.complete) setCalc({ estado: 'done', k: PASSOS_CALCULO.length, nota: r.final, rota: r.status, em: horaAgora() });
+    if (r.complete) setCalc({ nota: r.final, rota: r.status, em: horaAgora() });
   };
   const confirmar = async () => {
     if (!ciente || !disec) return;
@@ -639,8 +624,7 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
   };
 
   const telaDados = () => {
-    const run = calc?.estado === 'run';
-    const has = calc?.estado === 'done' && calc.nota != null;
+    const has = calc?.nota != null;
     const nota = has ? (calc?.nota ?? null) : null;
     const cp = composicao(metodo, notas);
     const trilha = trilhaDe(metodo, cp[0].valor, cp[1].valor);
@@ -954,20 +938,20 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
         <section className={`n2calc ${has ? (ok ? 'up' : 'lo') : ''}`}>
           <div className="n2ch3">
             <div className="n2at">
-              <b>{run ? 'Calculando…' : has ? `Nota calculada às ${calc?.em ?? ''}` : 'Cálculo da nota DISEC e da trilha'}</b>
-              <span>{run ? 'O sistema está aplicando a metodologia Meta 4.' : has ? 'Refaça o cálculo se alterar alguma nota.' : genOk ? 'Tudo pronto. Calcule agora ou conclua direto.' : 'Preencha as etapas, os critérios e as notas dos participantes.'}</span>
+              <b>{has ? `Nota calculada às ${calc?.em ?? ''}` : 'Cálculo da nota DISEC e da trilha'}</b>
+              <span>{has ? 'Refaça o cálculo se alterar alguma nota.' : genOk ? 'Tudo pronto. Calcule agora ou conclua direto.' : 'Preencha as etapas, os critérios e as notas dos participantes.'}</span>
             </div>
-            <button type="button" className={has ? 'n2rc' : 'btn dk n2cb'} disabled={run || !genOk || !metodo} onClick={calcular}>
-              {run ? 'Calculando…' : has ? '↻ Recalcular nota' : 'Calcular nota'}
+            <button type="button" className={has ? 'n2rc' : 'btn dk n2cb'} disabled={!genOk || !metodo} onClick={calcular}>
+              {has ? '↻ Recalcular nota' : 'Calcular nota'}
             </button>
           </div>
-          {(run || has) && (
-            <details className="n2lg" open={run}>
+          {has && (
+            <details className="n2lg">
               <summary>Passos do cálculo</summary>
               <ol className="n2log">
-                {PASSOS_CALCULO.map((t, i) => (
-                  <li key={t} className={run && i === calc?.k ? 'cur' : 'ok'} hidden={run && i > (calc?.k ?? 0)}>
-                    <b>{run && i === calc?.k ? '…' : '✓'}</b>
+                {PASSOS_CALCULO.map((t) => (
+                  <li key={t} className="ok">
+                    <b>✓</b>
                     {t}
                   </li>
                 ))}
@@ -1024,7 +1008,7 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
             </div>
           ) : (
             <div className="n2ph">
-              <b>{run ? 'Calculando…' : 'Aguardando cálculo'}</b>
+              <b>{'Aguardando cálculo'}</b>
               <span>A nota final, os três pilares e a trilha aparecem aqui depois de calcular.</span>
             </div>
           )}
