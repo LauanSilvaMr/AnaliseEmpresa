@@ -684,6 +684,262 @@ SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='084_interview_
 \ir ../084_interview_booking_lifecycle.sql
 \endif
 \endif
+SELECT 85 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='085_registration_delivery_status') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../085_registration_delivery_status.sql
+\endif
+\endif
+SELECT 86 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='086_disec_evidence_provenance') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../086_disec_evidence_provenance.sql
+\endif
+\endif
+SELECT 87 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='087_analysis_assignment_concurrency') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../087_analysis_assignment_concurrency.sql
+\endif
+\endif
+SELECT 88 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='088_disec_independent_approval') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../088_disec_independent_approval.sql
+\endif
+\endif
+SELECT 89 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='089_analysis_stage_history') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../089_analysis_stage_history.sql
+\endif
+\endif
+SELECT 90 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='090_operational_access_profiles') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../090_operational_access_profiles.sql
+\endif
+\endif
+SELECT 91 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='091_startup_stage_protocol') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../091_startup_stage_protocol.sql
+\endif
+\endif
+SELECT 92 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='092_persistent_login_sessions') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../092_persistent_login_sessions.sql
+\endif
+\endif
+SELECT 93 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='093_superadmin_supervised_invitation') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../093_superadmin_supervised_invitation.sql
+\endif
+\endif
+SELECT 94 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='094_form_company_optional_document') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../094_form_company_optional_document.sql
+\endif
+\endif
+SELECT 95 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='095_analysis_flow') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../095_analysis_flow.sql
+\endif
+\endif
+SELECT 96 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='096_superadmin_invitation') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../096_superadmin_invitation.sql
+\endif
+\endif
+SELECT 97 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='097_readonly_viewer_access') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../097_readonly_viewer_access.sql
+\endif
+\endif
+SELECT 98 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='098_disec_meta4_weights') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../098_disec_meta4_weights.sql
+\endif
+\endif
+SELECT 99 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='099_login_sem_mfa') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../099_login_sem_mfa.sql
+\endif
+\endif
+SELECT 100 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='100_superadmin_mfa_only') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../100_superadmin_mfa_only.sql
+\endif
+\endif
+SELECT 101 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='101_superadmin_broadcast') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../101_superadmin_broadcast.sql
+\endif
+\endif
+SELECT 102 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='102_child_form_2026_11_2') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../102_child_form_2026_11_2.sql
+\endif
+\endif
+SELECT 103 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='103_grant_team_analista_role') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../103_grant_team_analista_role.sql
+\endif
+\endif
+SELECT 104 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='104_child_company_projection') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../104_child_company_projection.sql
+\endif
+\endif
+SELECT 105 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='105_melhorias_operacionais') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../105_melhorias_operacionais.sql
+\endif
+\endif
+SELECT 106 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='106_broadcast_templates') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../106_broadcast_templates.sql
+\endif
+\endif
+SELECT 107 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='107_mfa_disec_edit') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../107_mfa_disec_edit.sql
+\endif
+\endif
+SELECT 108 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='108_broadcast_template_studio') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../108_broadcast_template_studio.sql
+\endif
+\endif
+SELECT 109 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='109_disec_concordancia') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../109_disec_concordancia.sql
+\endif
+\endif
+SELECT 110 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='110_startup_milestone') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../110_startup_milestone.sql
+\endif
+\endif
+SELECT 111 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='111_child_form_2026_12_1') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../111_child_form_2026_12_1.sql
+\endif
+\endif
+SELECT 112 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='112_prazos_fluxo_enxuto') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../112_prazos_fluxo_enxuto.sql
+\endif
+\endif
+SELECT 113 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='113_startup_phase_protocols') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../113_startup_phase_protocols.sql
+\endif
+\endif
+SELECT 114 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='114_disec_governance') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../114_disec_governance.sql
+\endif
+\endif
+SELECT 115 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='115_login_sem_mfa') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../115_login_sem_mfa.sql
+\endif
+\endif
+SELECT 116 <= :adtis_install_through AS apply_target \gset
+\if :apply_target
+SELECT EXISTS(SELECT 1 FROM adtis.schema_migration WHERE version='116_disec_company_meeting') AS migration_applied \gset
+\if :migration_applied
+\else
+\ir ../116_disec_company_meeting.sql
+\endif
+\endif
 RESET ROLE;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA adtis TO app_api;

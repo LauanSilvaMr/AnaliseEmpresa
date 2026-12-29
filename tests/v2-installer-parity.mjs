@@ -93,18 +93,21 @@ try {
   install(59);
   assert.equal(sql("SELECT count(*) FROM adtis.schema_migration"), "59");
   assert.equal(sql(protectedSQL), before);
+  // A migração 092 torna permanentes apenas as sessões ativas.
+  const expected = JSON.parse(before);
+  for (const session of expected.sessions) session.expires_at = 'infinity';
   install(); // Main installer defaults to the latest catalogue.
   assert.equal(
     sql("SELECT count(*) FROM adtis.schema_migration"),
     String(latestMigration),
   );
-  assert.equal(sql(protectedSQL), before);
+  assert.deepEqual(JSON.parse(sql(protectedSQL)), expected);
   install(latestMigration);
   // Direct self-hosted entrypoints must default to the latest catalogue too.
   for (const script of ["10-aplicar-schema.sql", "20-verificar.sql"])
     docker(["exec", id, "psql", "-X", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "adtis", "-f", "/package/db/self-hosted/" + script]);
   assert.equal(sql("SELECT count(*) FROM adtis.schema_migration"), String(latestMigration));
-  assert.equal(sql(protectedSQL), before);
+  assert.deepEqual(JSON.parse(sql(protectedSQL)), expected);
   assert.equal(
     sql(
       "SELECT json_agg(x ORDER BY rolname) FROM(SELECT rolname,rolpassword FROM pg_authid WHERE rolname IN ('app_api','app_auth')) x",
