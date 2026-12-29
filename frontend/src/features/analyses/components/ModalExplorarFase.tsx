@@ -25,16 +25,13 @@ import { MODELOS } from '../../../../../shared/devolutiva.mjs';
 import { metodoComAncorasCompletas } from '../../../../../shared/disec-anchors.mjs';
 import {
   calculateAssessment,
-  calculatePreliminary,
   defaultMethod,
   isMeta4,
-  phaseCriteria,
   type MetodoDisec,
   type NotaCriterio,
   type PayloadDisec,
   type Pilar,
   type ResultadoDisec,
-  type ResultadoPreliminar,
 } from '../../../../../shared/disec-method.mjs';
 import { metodoVersao2026122 } from '../../../../../shared/disec-metodo-2026-12-2.mjs';
 import { CONFIRMAR_NA_REUNIAO } from '../../../../../shared/disec-perguntas-2026-12-2.mjs';
@@ -59,8 +56,8 @@ import { etapa, feriado, fm1, isoDia, pad, trilhaDe } from '../lib';
 import type { EtapaId, LinhaFila, OrigemId } from '../types';
 import { Modal, cor } from './Comum';
 import { EnquadramentoVertical, ListaCriterios, notasIniciais, type Enquadramento } from './CriteriosDisec';
-import { ComoAvaliamos, Dica, FasesN1, GuiaTriagem, IndiceCriterios, MapaCriterios } from './GuiaN1';
-import { ResultadoN1 } from './ResultadoN1';
+import { Triagem, pesquisaVazia } from '../../triagem/Triagem';
+import { pontos, type Pesquisa, type Registro } from '../../../../../shared/triagem-pontos.mjs';
 
 interface Props {
   etapaInicial: EtapaId;
@@ -198,10 +195,19 @@ export function ModalExplorarFase({ etapaInicial, todas, agora, configPrazos, ao
   const [conferidosSim, setConferidosSim] = useState<ChaveCampo[]>([]);
 
   // Estado local de simulação — Fase 2 (N1)
-  const [faseN1, setFaseN1] = useState<1 | 2 | 3 | 4>(2);
-  const [notasN1, setNotasN1] = useState<NotaCriterio[]>(() => notasIniciais(METODO_PADRAO_EXPLORACAO));
-  const [enqN1, setEnqN1] = useState<Enquadramento>(ENQ_INICIAL);
-  const [perguntasN1, setPerguntasN1] = useState<Record<string, string[]>>({});
+  const [pesquisa, setPesquisa] = useState(pesquisaVazia);
+  const [registro, setRegistro] = useState<Registro<Pesquisa>>();
+  const [versaoSim, setVersaoSim] = useState(0);
+  const salvarN1 = (concluida: boolean) => {
+    const em = new Date().toISOString();
+    const alterados = Object.keys(pesquisa.ans).filter((id) => pesquisa.ans[id] !== registro?.ficha.ans[id]);
+    setRegistro({
+      ficha: pesquisa,
+      concluida,
+      resultado: concluida ? pontos(pesquisa) : undefined,
+      historico: [...(registro?.historico ?? []), { em, por: 'Simulação', alterados }],
+    });
+  };
 
   // Estado local de simulação — Fase 3 (Agenda)
   const [diaSimulado, setDiaSimulado] = useState<string>(() => isoDia(agora));
@@ -229,9 +235,9 @@ export function ModalExplorarFase({ etapaInicial, todas, agora, configPrazos, ao
   const limparSimulacao = () => {
     setCamposSim({});
     setConferidosSim([]);
-    setNotasN1(notasIniciais(metodo));
-    setEnqN1(ENQ_INICIAL);
-    setPerguntasN1({});
+    setPesquisa(pesquisaVazia());
+    setRegistro(undefined);
+    setVersaoSim((v) => v + 1);
     setColetaN2({});
     setNotasN2(notasIniciais(metodo));
     setEnqN2(ENQ_INICIAL);
@@ -249,43 +255,12 @@ export function ModalExplorarFase({ etapaInicial, todas, agora, configPrazos, ao
   const diasPrazo = grupoPrazo ? configPrazos.dias[grupoPrazo] : configPrazos.dias.DADOS;
   const reaisDaFase = useMemo(() => todas.filter((l) => l.etapa === etapaAtiva), [todas, etapaAtiva]);
 
-  const criteriosN1 = useMemo(() => phaseCriteria(metodo, 'desk'), [metodo]);
-  const alinhamentoN1 = useMemo(() => criteriosN1.filter((c) => c.pillar === 'alignment' && c.id !== 'vertical'), [criteriosN1]);
-  const maturidadeN1 = useMemo(() => criteriosN1.filter((c) => c.pillar === 'maturity'), [criteriosN1]);
-  const verticalN1 = useMemo(() => criteriosN1.filter((c) => c.id === 'vertical'), [criteriosN1]);
-
-  const mudarNotaN1 = (id: string, p: Partial<NotaCriterio>) => {
-    setNotasN1((ns) => ns.map((x) => (x.id === id ? { ...x, ...p } : x)));
-  };
   const mudarNotaN2 = (id: string, p: Partial<NotaCriterio>) => {
     setNotasN2((ns) => ns.map((x) => (x.id === id ? { ...x, ...p } : x)));
   };
 
-  const notasN1Prev = useDeferredValue(notasN1);
-  const enqN1Prev = useDeferredValue(enqN1);
   const notasN2Prev = useDeferredValue(notasN2);
   const enqN2Prev = useDeferredValue(enqN2);
-
-  const previaN1: { res?: ResultadoPreliminar; erro?: string } = useMemo(() => {
-    const payload: PayloadDisec = {
-      scores: notasN1Prev,
-      phase: 'desk',
-      priority: '',
-      primaryVertical: enqN1Prev.primaryVertical,
-      secondaryVerticals: enqN1Prev.secondaryVerticals,
-      verticalFit: enqN1Prev.verticalFit,
-      verticalReason: enqN1Prev.verticalReason,
-      interviewDate: '',
-      participants: '',
-      strengths: '',
-      limitations: '',
-    };
-    try {
-      return { res: calculatePreliminary(payload, metodo) };
-    } catch (e) {
-      return { erro: e instanceof Error ? e.message : 'Revise os campos.' };
-    }
-  }, [notasN1Prev, enqN1Prev, metodo]);
 
   const resultadoN2: { res?: ResultadoDisec; erro?: string } = useMemo(() => {
     const payload: PayloadDisec = {
@@ -313,11 +288,6 @@ export function ModalExplorarFase({ etapaInicial, todas, agora, configPrazos, ao
     const dt = new Date(2000, 0, 1, h - 1, m || 0);
     return `${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
   }, [horaSimulada]);
-
-  const irCriterioN1 = (id: string) => {
-    if (id === 'vertical') setFaseN1(3);
-    topoRef.current?.querySelector(`[data-crit="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
 
   const renderDados = () => {
     const orig = ORIGENS[origemDados];
@@ -432,96 +402,6 @@ export function ModalExplorarFase({ etapaInicial, todas, agora, configPrazos, ao
             </div>
           ))}
         </div>
-      </div>
-    );
-  };
-
-  const renderN1 = () => {
-    const itemIdx = (c: (typeof criteriosN1)[number]) => {
-      const s = notasN1.find((x) => x.id === c.id);
-      const ok = s?.value != null && (s.value <= metodo.evidenceAboveScore || s.evidence.trim().length > 0);
-      return { id: c.id, code: c.code, nome: c.name, nota: s?.value ?? null, ok, pendente: c.required && !ok };
-    };
-    const countF2 = notasN1.filter((n) => [...alinhamentoN1, ...maturidadeN1].some((c) => c.id === n.id) && n.value != null).length;
-    const fasesMeta = [
-      { n: 1 as const, titulo: 'Entenda', sub: 'como avaliamos e guia', status: 'Leitura', ok: true },
-      { n: 2 as const, titulo: 'Perguntas', sub: 'pesquisa B3, B5 e A1–A5', status: `${countF2}/${alinhamentoN1.length + maturidadeN1.length}`, ok: countF2 >= 2 },
-      { n: 3 as const, titulo: 'Verticais', sub: 'enquadramento e B1', status: enqN1.primaryVertical || 'Pendente', ok: Boolean(enqN1.primaryVertical) },
-      { n: 4 as const, titulo: 'Resultado', sub: 'nota e trilha preliminares', status: previaN1.res?.route ?? 'Prévia', ok: Boolean(previaN1.res?.complete) },
-    ];
-
-    return (
-      <div className="exp-sec">
-        <FasesN1 fases={fasesMeta} atual={faseN1} ir={(n) => setFaseN1(n)}>
-          {faseN1 === 2 && (
-            <IndiceCriterios
-              grupos={[
-                { titulo: 'Alinhamento', itens: alinhamentoN1.map(itemIdx) },
-                { titulo: 'Maturidade', itens: maturidadeN1.map(itemIdx) },
-              ]}
-              ir={irCriterioN1}
-            />
-          )}
-        </FasesN1>
-
-        {faseN1 === 1 && (
-          <>
-            <GuiaTriagem />
-            <ComoAvaliamos />
-            <MapaCriterios metodo={metodo} criterios={criteriosN1} faseDe={(c) => (c.id === 'vertical' ? 'F3 · Verticais' : 'F2 · Perguntas')} />
-          </>
-        )}
-
-        {faseN1 === 2 && (
-          <>
-            <div className="grp">
-              <div className="gh">
-                <div>
-                  <h4>Alinhamento ao DISEC · B3 e B5 na mesa</h4>
-                  <small>corte {CORTE} · B1 na F3 · B2 e B4 na entrevista</small>
-                </div>
-              </div>
-              <div className="gb">
-                <Dica titulo="Alinhamento mede o quanto a empresa conversa com o Distrito.">
-                  B3 (impacto no SUS) e B5 (território) são obrigatórios na N1. Responda as perguntas de apoio, expanda o aprofundamento opcional se desejar e marque a nota de 1 a 5.
-                </Dica>
-                <ListaCriterios metodo={metodo} criterios={alinhamentoN1} notas={notasN1} mudarNota={mudarNotaN1} enquadramento={enqN1} fase="desk" perguntas={perguntasN1} mudarPerguntas={(id, rs) => setPerguntasN1((p) => ({ ...p, [id]: rs }))} />
-              </div>
-            </div>
-            <div className="grp">
-              <div className="gh">
-                <div>
-                  <h4>Maturidade · o que a mesa permitir (A1–A5)</h4>
-                  <small>o que não souber fica em branco (não vale zero)</small>
-                </div>
-              </div>
-              <div className="gb">
-                <ListaCriterios metodo={metodo} criterios={maturidadeN1} notas={notasN1} mudarNota={mudarNotaN1} enquadramento={enqN1} fase="desk" perguntas={perguntasN1} mudarPerguntas={(id, rs) => setPerguntasN1((p) => ({ ...p, [id]: rs }))} />
-              </div>
-            </div>
-          </>
-        )}
-
-        {faseN1 === 3 && (
-          <>
-            <EnquadramentoVertical e={enqN1} mudar={(p) => setEnqN1((x) => ({ ...x, ...p }))} metodo={metodo} />
-            <div className="grp">
-              <div className="gh">
-                <div>
-                  <h4>B1 · Aderência às verticais</h4>
-                  <small>obrigatório na N1</small>
-                </div>
-              </div>
-              <div className="gb">
-                <ListaCriterios metodo={metodo} criterios={verticalN1} notas={notasN1} mudarNota={mudarNotaN1} enquadramento={enqN1} fase="desk" perguntas={perguntasN1} mudarPerguntas={(id, rs) => setPerguntasN1((p) => ({ ...p, [id]: rs }))} />
-              </div>
-            </div>
-          </>
-        )}
-
-        {faseN1 === 4 && (
-          <ResultadoN1 metodo={metodo} criterios={criteriosN1} notas={notasN1} enq={enqN1} pre={previaN1.res} erro={previaN1.erro} ir={(n) => setFaseN1(n)} />
-        )}
       </div>
     );
   };
@@ -841,8 +721,6 @@ export function ModalExplorarFase({ etapaInicial, todas, agora, configPrazos, ao
     switch (etapaAtiva) {
       case 1:
         return renderDados();
-      case 2:
-        return renderN1();
       case 3:
         return renderAgenda();
       case 4:
@@ -858,8 +736,86 @@ export function ModalExplorarFase({ etapaInicial, todas, agora, configPrazos, ao
     }
   };
 
+  const navegacao = (
+    <div className="exp-nav" role="navigation" aria-label="Navegação entre as 8 fases">
+      {ETAPAS.map((e) => {
+        const count = todas.filter((l) => l.etapa === e.id).length;
+        return (
+          <button
+            key={e.id}
+            type="button"
+            data-exp-nav={e.id}
+            aria-current={etapaAtiva === e.id ? 'step' : undefined}
+            className={`exp-nav-btn ${etapaAtiva === e.id ? 'on' : ''}`}
+            style={cor(e.cor)}
+            onClick={() => setEtapaAtiva(e.id)}
+          >
+            <span className="exp-nav-num">{e.id}</span>
+            <b>{e.nome}</b>
+            <em>{count}</em>
+          </button>
+        );
+      })}
+    </div>
+  );
+  const controles = (
+    <>
+      <button type="button" className="btn" data-exp-limpar onClick={limparSimulacao}>
+        Limpar simulação
+      </button>
+      <button type="button" className="btn" data-exp-prev disabled={etapaAtiva <= 1} onClick={() => setEtapaAtiva((e) => Math.max(1, e - 1) as EtapaId)}>
+        ← Fase anterior
+      </button>
+      <button type="button" className="btn dk" data-exp-next disabled={etapaAtiva >= 8} onClick={() => setEtapaAtiva((e) => Math.min(8, e + 1) as EtapaId)}>
+        Próxima fase →
+      </button>
+    </>
+  );
+  const empresas = (
+    <div className="exp-real-bar">
+      {reaisDaFase.length > 0 ? (
+        <>
+          <span>Startups reais nesta fase agora ({reaisDaFase.length}):</span>
+          {reaisDaFase.slice(0, 6).map((l) => (
+            <button
+              key={l.id}
+              type="button"
+              className="btn sm"
+              data-exp-abrir-real={l.id}
+              onClick={() => {
+                aoFechar();
+                aoAbrirReal?.(l);
+              }}
+            >
+              Abrir {l.e.n} →
+            </button>
+          ))}
+        </>
+      ) : (
+        <span>Nenhuma startup real nesta fase no momento. Exibindo a tela oficial idêntica à usada para as empresas (simulação local, sem salvar).</span>
+      )}
+    </div>
+  );
+
+  if (etapaAtiva === 2) {
+    return (
+      <Triagem key={versaoSim} simulacao={{
+        nome: String(camposSim.nome || 'Simulação'),
+        pesquisa, registro, alterar: setPesquisa, salvar: salvarN1, fechar: aoFechar,
+        navegacao: (
+          <div className="inspecao-n1">
+            <strong>Fase 2 de 8 · N1</strong> · MODO INSPEÇÃO SUPERADMIN · NADA É GRAVADO NO BANCO
+            {navegacao}
+          </div>
+        ),
+        controles,
+        empresas: <section>{empresas}</section>,
+      }} />
+    );
+  }
+
   return (
-    <Modal aoFechar={aoFechar} className={`mc dm n2m exp-m ${etapaAtiva === 2 ? 'n1m' : ''}`} rotulo={`Explorar fase ${info.nome}`}>
+    <Modal aoFechar={aoFechar} className="mc dm n2m exp-m" rotulo={`Explorar fase ${info.nome}`}>
       <div className="mh" style={cor(info.cor)}>
         <small>MODO INSPEÇÃO SUPERADMIN · VISÃO DAS EMPRESAS · NADA É GRAVADO NO BANCO</small>
         <h3>
@@ -867,26 +823,7 @@ export function ModalExplorarFase({ etapaInicial, todas, agora, configPrazos, ao
         </h3>
         <p>{info.descricao} · {resumo.objetivo}</p>
 
-        <div className="exp-nav" role="navigation" aria-label="Navegação entre as 8 fases">
-          {ETAPAS.map((e) => {
-            const count = todas.filter((l) => l.etapa === e.id).length;
-            return (
-              <button
-                key={e.id}
-                type="button"
-                data-exp-nav={e.id}
-                aria-current={etapaAtiva === e.id ? 'step' : undefined}
-                className={`exp-nav-btn ${etapaAtiva === e.id ? 'on' : ''}`}
-                style={cor(e.cor)}
-                onClick={() => setEtapaAtiva(e.id)}
-              >
-                <span className="exp-nav-num">{e.id}</span>
-                <b>{e.nome}</b>
-                <em>{count}</em>
-              </button>
-            );
-          })}
-        </div>
+        {navegacao}
       </div>
 
       <div className="mb" ref={topoRef}>
@@ -909,30 +846,7 @@ export function ModalExplorarFase({ etapaInicial, todas, agora, configPrazos, ao
           </div>
         </div>
 
-        <div className="exp-real-bar">
-          {reaisDaFase.length > 0 ? (
-            <>
-              <span>Startups reais nesta fase agora ({reaisDaFase.length}):</span>
-              {reaisDaFase.slice(0, 6).map((l) => (
-                <button
-                  key={l.id}
-                  type="button"
-                  className="btn sm"
-                  data-exp-abrir-real={l.id}
-                  onClick={() => {
-                    aoFechar();
-                    aoAbrirReal?.(l);
-                  }}
-                >
-                  Abrir {l.e.n} →
-                </button>
-              ))}
-            </>
-          ) : (
-            <span>Nenhuma startup real nesta fase no momento. Exibindo a tela oficial idêntica à usada para as empresas (simulação local, sem salvar).</span>
-          )}
-        </div>
-
+        {empresas}
         {renderConteudo()}
       </div>
 
@@ -940,15 +854,7 @@ export function ModalExplorarFase({ etapaInicial, todas, agora, configPrazos, ao
         <span className="dsum" style={{ flex: 1 }}>
           Simulação Superadmin · Fase {etapaAtiva} de {ETAPAS.length} ({info.nome})
         </span>
-        <button type="button" className="btn" data-exp-limpar onClick={limparSimulacao}>
-          Limpar simulação
-        </button>
-        <button type="button" className="btn" data-exp-prev disabled={etapaAtiva <= 1} onClick={() => setEtapaAtiva((e) => Math.max(1, e - 1) as EtapaId)}>
-          ← Fase anterior
-        </button>
-        <button type="button" className="btn dk" data-exp-next disabled={etapaAtiva >= 8} onClick={() => setEtapaAtiva((e) => Math.min(8, e + 1) as EtapaId)}>
-          Próxima fase →
-        </button>
+        {controles}
         <button type="button" className="btn" data-exp-fechar onClick={aoFechar}>
           Fechar
         </button>

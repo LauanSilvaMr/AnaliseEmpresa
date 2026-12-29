@@ -7,6 +7,7 @@ import {
   pontos,
   pronta,
   type Entrevista,
+  type Registro,
   type Pesquisa,
   type Resultado,
 } from '../../../../shared/triagem-pontos.mjs';
@@ -46,7 +47,10 @@ function Placar({ p, n2, d }: { p: Resultado; n2: boolean; d: Pesquisa }) {
         {[p.ganho, p.perda, p.aberto, p.excluido, p.entrevista, 35 - p.entrevista].map((x, i) => (
           <span
             key={i}
-            style={{ width: x + '%', background: ['#1b8a6b', '#a94753', '#eab64c', '#aabfb5', '#2b6cb0', '#dce8e3'][i] }}
+            style={{
+              width: x + '%',
+              background: ['#1b8a6b', '#a94753', '#eab64c', '#aabfb5', '#2b6cb0', '#dce8e3'][i],
+            }}
           />
         ))}
       </div>
@@ -112,11 +116,38 @@ function Placar({ p, n2, d }: { p: Resultado; n2: boolean; d: Pesquisa }) {
     </section>
   );
 }
-export function Triagem({ l, n2 = false, oficial }: { l: LinhaFila; n2?: boolean; oficial: ReactElement }) {
+export const pesquisaVazia = (): Pesquisa => ({
+  versao: config.versao,
+  ans: {},
+  evs: [],
+});
+
+interface SimulacaoN1 {
+  nome: string;
+  pesquisa: Pesquisa;
+  registro?: Registro<Pesquisa>;
+  alterar: (v: Pesquisa) => void;
+  salvar: (concluir: boolean) => void;
+  fechar: () => void;
+  navegacao: ReactElement;
+  controles: ReactElement;
+  empresas: ReactElement;
+}
+type Props =
+  | { l: LinhaFila; n2?: boolean; oficial: ReactElement; simulacao?: never }
+  | { simulacao: SimulacaoN1; n2?: false; l?: never; oficial?: never };
+
+export function Triagem({ l, n2 = false, oficial, simulacao }: Props) {
   const { pessoas, ator } = useCentral();
-  const [base, setBase] = useState(l.fluxo);
-  const dados = base.data.triagem;
-  const [d, setD] = useState<Pesquisa>(() => dados?.n1?.ficha ?? { versao: config.versao, ans: {}, evs: [] });
+  const [base, setBase] = useState(l?.fluxo);
+  const dados = base?.data.triagem;
+  const nome = l?.e.n ?? simulacao?.nome ?? 'Simulação';
+  const idAnalise = l?.id ?? 'simulacao';
+  const fechar = simulacao?.fechar ?? fecharModal;
+  const [pesquisaReal, setPesquisaReal] = useState<Pesquisa>(() => dados?.n1?.ficha ?? pesquisaVazia());
+  const d = simulacao?.pesquisa ?? pesquisaReal;
+  const setD = simulacao?.alterar ?? setPesquisaReal;
+  const registroN1 = simulacao ? simulacao.registro : dados?.n1;
   const [n, setN] = useState<Entrevista>(
     () =>
       dados?.n2?.ficha ?? {
@@ -137,7 +168,7 @@ export function Triagem({ l, n2 = false, oficial }: { l: LinhaFila; n2?: boolean
     [validar, setValidar] = useState(false),
     [chave, setChave] = useState(0);
   const main = useRef<HTMLElement>(null);
-  const reg = n2 ? dados?.n2 : dados?.n1;
+  const reg = n2 ? dados?.n2 : registroN1;
   const ficha = n2 ? n : d;
   const sujo = reg
     ? reg.ficha !== ficha
@@ -170,20 +201,21 @@ export function Triagem({ l, n2 = false, oficial }: { l: LinhaFila; n2?: boolean
     window.addEventListener('beforeunload', aviso);
     return () => window.removeEventListener('beforeunload', aviso);
   }, [sujo]);
-  if (validar) return oficial;
+  if (validar && oficial) return oficial;
   if (n2 && !dados?.n1?.concluida)
     return (
-      <Modal className="triagem" rotulo={titulo + ' · ' + l.e.n} aoFechar={() => sair() && fecharModal()}>
+      <Modal className="triagem" rotulo={titulo + ' · ' + nome} aoFechar={() => sair() && fechar()}>
         <header>
           <strong>Triagem N2 · Entrevista</strong>
-          <span>{l.e.n}</span>
-          <button onClick={() => sair() && fecharModal()}>Fechar</button>
+          <span>{nome}</span>
+          <button onClick={() => sair() && fechar()}>Fechar</button>
         </header>
         <main>
           <section>
             <h2>Importar a N1</h2>
             <p>
-              Esta análise é anterior à nova pesquisa. Escolha o arquivo concluído da empresa ou continue o registro original.
+              Esta análise é anterior à nova pesquisa. Escolha o arquivo concluído da empresa ou continue o registro
+              original.
             </p>
             <label>
               Escolher arquivo da N1
@@ -206,7 +238,12 @@ export function Triagem({ l, n2 = false, oficial }: { l: LinhaFila; n2?: boolean
       </Modal>
     );
   async function salvar(concluir: boolean) {
-    if (salvando) return;
+    if (simulacao) {
+      simulacao.salvar(concluir);
+      if (concluir) ir('Resultado');
+      return;
+    }
+    if (!base || salvando) return;
     setSalvando(true);
     setErro('');
     try {
@@ -225,11 +262,11 @@ export function Triagem({ l, n2 = false, oficial }: { l: LinhaFila; n2?: boolean
     if (!file || !sair()) return;
     try {
       if (file.size > 1024 * 1024) throw new Error('Arquivo maior que 1 MB.');
-      const pesquisa = importar(await file.text(), l.e.n, l.id, n2);
-      if (n2) {
+      const pesquisa = importar(await file.text(), nome, idAnalise, n2);
+      if (n2 && base && !simulacao) {
         if (
           !window.confirm(
-            'Vincular esta pesquisa concluída a ' + l.e.n + '? A ficha não poderá ser trocada durante a entrevista.',
+            'Vincular esta pesquisa concluída a ' + nome + '? A ficha não poderá ser trocada durante a entrevista.',
           )
         )
           return;
@@ -240,8 +277,7 @@ export function Triagem({ l, n2 = false, oficial }: { l: LinhaFila; n2?: boolean
         setErro('');
         return;
       }
-      if (reg && !sujo && !window.confirm('Substituir a pesquisa exibida pelo arquivo? A versão no servidor só muda ao salvar.'))
-        return;
+      if (reg && !sujo && !window.confirm('Substituir a pesquisa exibida pelo arquivo?')) return;
       setD(pesquisa);
       setErro('');
       buscar('');
@@ -254,16 +290,20 @@ export function Triagem({ l, n2 = false, oficial }: { l: LinhaFila; n2?: boolean
   function exportar() {
     const conteudo = {
       versao: config.versao,
-      analysisId: l.id,
-      empresa: l.e.n,
+      analysisId: idAnalise,
+      empresa: nome,
       concluida: feita,
       ficha,
       resultado: feita ? reg?.resultado : undefined,
     };
-    const url = URL.createObjectURL(new Blob([JSON.stringify(conteudo, null, 2)], { type: 'application/json' }));
+    const url = URL.createObjectURL(
+      new Blob([JSON.stringify(conteudo, null, 2)], {
+        type: 'application/json',
+      }),
+    );
     const a = document.createElement('a');
     a.href = url;
-    a.download = (n2 ? 'N2-' : 'N1-') + l.id + '.json';
+    a.download = (n2 ? 'N2-' : 'N1-') + idAnalise + '.json';
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
@@ -275,12 +315,13 @@ export function Triagem({ l, n2 = false, oficial }: { l: LinhaFila; n2?: boolean
   }
   const resultado = aba === 'Resultado' || aba === 'final';
   return (
-    <Modal rotulo={titulo + ' · ' + l.e.n} className="triagem" aoFechar={() => sair() && fecharModal()}>
+    <Modal rotulo={titulo + ' · ' + nome} className="triagem" aoFechar={() => sair() && fechar()}>
+      {simulacao?.navegacao}
       <header>
         <div>
           <strong>Triagem {titulo}</strong>
           <small>
-            {l.e.n} · {pessoas.find((p) => p.id === ator)?.nome ?? 'Analista'}
+            {nome} · {pessoas.find((p) => p.id === ator)?.nome ?? 'Analista'}
           </small>
         </div>
         {!n2 && (
@@ -305,7 +346,7 @@ export function Triagem({ l, n2 = false, oficial }: { l: LinhaFila; n2?: boolean
         </span>
         <button onClick={() => window.print()}>Imprimir / PDF</button>
         <button onClick={exportar}>Exportar</button>
-        <button onClick={() => sair() && fecharModal()}>Fechar</button>
+        <button onClick={() => sair() && fechar()}>Fechar</button>
       </header>
       <div className="miolo">
         <aside>
@@ -330,7 +371,7 @@ export function Triagem({ l, n2 = false, oficial }: { l: LinhaFila; n2?: boolean
                 <strong>{percentual}%</strong>
               </div>
             )}
-            <h2>{n2 ? l.e.n : total - faltam.length + ' de ' + total}</h2>
+            <h2>{n2 ? nome : total - faltam.length + ' de ' + total}</h2>
             <p>Cobertura da N1 · {fmt(pontos(atual).cobertura)}%</p>
             {!n2 && faltam[0] && (
               <button onClick={() => buscar(faltam[0].split('.')[0], faltam[0])}>Próxima pendente · {faltam[0]}</button>
@@ -346,7 +387,10 @@ export function Triagem({ l, n2 = false, oficial }: { l: LinhaFila; n2?: boolean
                   <div key={c}>
                     {(c === 'A1' || c === 'B1') && <h3>{c === 'A1' ? 'Maturidade' : 'Alinhamento parcial'}</h3>}
                     <button
-                      style={{ backgroundColor: CCOR[c] + '1b', borderLeft: '6px solid ' + CCOR[c] }}
+                      style={{
+                        backgroundColor: CCOR[c] + '1b',
+                        borderLeft: '6px solid ' + CCOR[c],
+                      }}
                       aria-pressed={c === crit}
                       onClick={() => buscar(c === crit ? '' : c)}
                     >
@@ -368,6 +412,7 @@ export function Triagem({ l, n2 = false, oficial }: { l: LinhaFila; n2?: boolean
               </p>
             ))}
           </section>
+          {simulacao?.empresas}
           {!n2 && (
             <section>
               <label>
@@ -382,12 +427,16 @@ export function Triagem({ l, n2 = false, oficial }: { l: LinhaFila; n2?: boolean
                   }}
                 />
               </label>
-              <small>Somente a empresa atual. Revise as indicações antes de salvar.</small>
+              <small>
+                {simulacao
+                  ? 'Para importar hipóteses, informe o nome da empresa na fase Dados.'
+                  : 'Somente a empresa atual. Revise as indicações antes de salvar.'}
+              </small>
             </section>
           )}
           <section>
-            {config.versao} · Pesos, escalas, enquadramentos e cortes provisórios, a homologar. A validação DISEC mantém os termos
-            e a publicação oficial.
+            {config.versao} · Pesos, escalas, enquadramentos e cortes provisórios, a homologar. A validação DISEC mantém os
+            termos e a publicação oficial.
           </section>
         </aside>
         <main ref={main}>
@@ -396,7 +445,7 @@ export function Triagem({ l, n2 = false, oficial }: { l: LinhaFila; n2?: boolean
             {n2 ? (
               <Roteiro d={d} n={n} on={setN} modulo={aba} ir={ir} feita={feita} />
             ) : aba === 'Pesquisa' ? (
-              <Questionario key={chave} d={d} on={setD} registro={dados?.n1} criterio={crit} filtrar={setCrit} />
+              <Questionario key={chave} d={d} on={setD} registro={registroN1} criterio={crit} filtrar={setCrit} />
             ) : aba === 'Evidências' ? (
               <Evidencias d={d} on={setD} />
             ) : null}
@@ -404,7 +453,7 @@ export function Triagem({ l, n2 = false, oficial }: { l: LinhaFila; n2?: boolean
               (feita && reg?.resultado ? (
                 <>
                   <Placar p={reg.resultado} d={atual} n2={n2} />
-                  {!n2 && <button onClick={exportar}>Baixar pesquisa para a N2</button>}
+                  {!simulacao && !n2 && <button onClick={exportar}>Baixar pesquisa para a N2</button>}
                 </>
               ) : (
                 <section>
@@ -418,7 +467,9 @@ export function Triagem({ l, n2 = false, oficial }: { l: LinhaFila; n2?: boolean
         {!erro && (
           <small>
             {feita
-              ? 'Continue na validação oficial para assinar e avançar.'
+              ? simulacao
+                ? 'Simulação concluída.'
+                : 'Continue na validação oficial para assinar e avançar.'
               : n2
                 ? 'Confirme a abertura, o aceite, os cinco níveis e o encaminhamento.'
                 : faltam.length
@@ -427,16 +478,20 @@ export function Triagem({ l, n2 = false, oficial }: { l: LinhaFila; n2?: boolean
           </small>
         )}
         {erro && <span role="alert">{erro}</span>}
-        <button
-          disabled={salvando || (!feita && (n2 || !!reg || sujo || l.e.analysisState !== 'EM_AUDITORIA'))}
-          onClick={() => {
-            if (sair()) setValidar(true);
-          }}
-        >
-          Validação DISEC e termo
-        </button>
+        {simulacao ? (
+          simulacao.controles
+        ) : (
+          <button
+            disabled={salvando || (!feita && (n2 || !!reg || sujo || l?.e.analysisState !== 'EM_AUDITORIA'))}
+            onClick={() => {
+              if (sair()) setValidar(true);
+            }}
+          >
+            Validação DISEC e termo
+          </button>
+        )}
         <button disabled={salvando || !sujo} onClick={() => void salvar(false)}>
-          Salvar rascunho
+          {simulacao ? 'Salvar na simulação' : 'Salvar rascunho'}
         </button>
         <button
           className="principal"
