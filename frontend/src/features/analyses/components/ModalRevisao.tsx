@@ -1,3 +1,4 @@
+import {Resumo} from '../../triagem/Resumo';
 /**
  * Revisão (7 blocos + Resumo) e Validação (Painel, 7 blocos com a marcação do revisor, Revisão feita e
  * Resumo). Cada bloco é "Conferido" ou "Precisa de ajuste" (ajuste exige comentário). A Validação é feita
@@ -635,6 +636,7 @@ export function ModalRevisao({ l, validacao }: { l: LinhaFila; validacao: boolea
         </div>
       </div>
       <div className="mb" ref={corpo} inert={ocupado}>
+          <Resumo triagem={l.fluxo.data.triagem}/>
         <div className="rvh">
           <span className="rvno">
             Bloco {vs + 1} de {NB + 1}

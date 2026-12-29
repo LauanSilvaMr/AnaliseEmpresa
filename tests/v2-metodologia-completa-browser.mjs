@@ -1,6 +1,8 @@
 // Metodologia completa (2026.12.4) na tela, em navegador real e PostgreSQL descartável (dados sintéticos):
 // a Central abre a N1 de pesquisa (e não o questionário), a analista preenche A1 a A5 com fonte, link e data,
 // os indícios do Alinhamento e os riscos; salva, assina o termo da etapa e conclui. Depois abre a N2 única.
+import {perguntas} from '../shared/triagem-catalogo.mjs';
+import {config} from '../shared/triagem-config.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { artifactPath } from './artifacts.mjs';
@@ -46,6 +48,20 @@ try {
   const central = page.frameLocator('#adtis-analises-frame');
   const n1 = central.getByRole('dialog', { name: /^N1 · / });
   try { await n1.waitFor({ timeout: 15000 }); } catch { await central.getByRole('button', { name: /Triagem de mesa|N1/ }).first().click({ timeout: 30000 }); }
+  assert.equal(await n1.locator("article[id^=pergunta-]").count(),32);
+  await n1.getByRole("button",{name:"Resultado",exact:true}).click();
+  await n1.getByText("Resultado bloqueado").waitFor();
+  await n1.getByRole("button",{name:"Pesquisa",exact:true}).click();
+  await n1.locator("#pergunta-A1\\.1 textarea").first().fill("Consulta pública em andamento");
+  await n1.getByRole("button",{name:"Salvar rascunho"}).click();
+  await n1.getByText("Rascunho salvo",{exact:true}).waitFor();
+  const ans=Object.fromEntries(perguntas.map(q=>[q.id,{st:'nao_encontrado'}]));
+  page.once('dialog',d=>d.accept());
+  await n1.locator('input[type=file]').setInputFiles({name:'teste.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({empresa:campos.nome,analysisId:aid,ficha:{versao:config.versao,ans,evs:[]}}))});
+  await n1.getByRole('button',{name:'Concluir N1',exact:true}).click({timeout:10000});
+  await n1.getByText(/Resultado preliminar/).waitFor({timeout:10000});
+  pass('TRIAGEM_N1_32_PERGUNTAS_RESULTADO_PRELIMINAR');
+  await n1.getByRole("button",{name:"Validação DISEC e termo"}).click();
   try { await n1.locator('[data-indice-n1]').waitFor({ timeout: 30000 }); } catch (e) {
     await page.screenshot({ path: artifactPath('completa-n1-falha.png') });
     console.log('DIALOGO', (await n1.textContent().catch(() => 'sem dialogo'))?.slice(0, 600), 'ERROS', JSON.stringify(errors));
@@ -165,6 +181,22 @@ try {
   const n2 = central.getByRole('dialog', { name: /^N2 · / });
   try { await n2.waitFor({ timeout: 8000 }); } catch { await central.getByRole('button', { name: /N2/ }).first().click({ timeout: 30000 }); }
   await n2.waitFor({ timeout: 20000 });
+  const roteiro=n2.locator('.triagem');
+  await roteiro.getByRole('button',{name:/Confirmar a N1/}).click();
+  assert.equal(await roteiro.locator('article').count(),32);
+  await roteiro.getByRole('button',{name:/Abertura e LGPD/}).click();
+  for(const el of await roteiro.locator('input[type=checkbox]').all())await el.check();
+  await roteiro.getByLabel('A empresa concordou').selectOption('sim');
+  for(const modulo of [/B2 · Âncora/,/B4 · Persona/,/Prontidão/]){
+   await roteiro.getByRole('button',{name:modulo}).click();
+   for(const el of await roteiro.getByRole('radio',{name:/Nível 3/}).all())await el.check();
+  }
+  await roteiro.getByRole('button',{name:/Fechamento/}).click();
+  await roteiro.getByLabel('Encaminhamento final').selectOption({index:1});
+  await roteiro.getByRole('button',{name:'Concluir N2',exact:true}).click({timeout:10000});
+  await roteiro.getByText(/Resultado final · 21 de 100/).waitFor({timeout:10000});
+  pass('TRIAGEM_N2_ACEITE_E_CINCO_ESCALAS');
+  await roteiro.getByRole('button',{name:'Validação DISEC e termo'}).click();
   await n2.locator('[data-pontos-confirmar]').waitFor({timeout:20000});
   assert.equal(await n2.locator('[data-aprofundamento]').count(),0);
   await n2.locator('[data-forca="traction"]').waitFor();

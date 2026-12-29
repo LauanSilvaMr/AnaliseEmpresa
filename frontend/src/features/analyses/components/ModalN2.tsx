@@ -1,3 +1,4 @@
+import {Resumo} from '../../triagem/Resumo';
 /**
  * Janela N2 · DISEC (entrevista): Inicialização, Coleta, Perguntas e Dados.
  * Perguntas = metodologia DISEC Meta 4: a entrevista avalia B2, B4 e a Prontidão (C1 a C3) e confirma ou
@@ -1067,6 +1068,7 @@ export function ModalN2({ l }: { l: LinhaFila }): ReactElement {
           </div>
         </div>
         <div className="mb" ref={corpo}>
+          <Resumo triagem={l.fluxo.data.triagem}/>
           {erro && vs !== 2 && <div className="dnote"><span className="tg" style={cor('#b42318')}>Avaliação DISEC</span><p>{erro}</p></div>}
           {telas[vs]()}
         </div>

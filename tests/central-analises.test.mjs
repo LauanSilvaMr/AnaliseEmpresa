@@ -185,7 +185,7 @@ test('prévia sem servidor: fila vazia, cadastro pela Nova startup e nada avanç
 test('a página da Central monta só o React com a folha nova; o layout antigo saiu',()=>{
  const page=readFileSync(new URL('../frontend/pages/analises.html',import.meta.url),'utf8');
  assert.match(page,/<div id="adtis-central-root"><\/div>/);
- assert.deepEqual([...page.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m=>m[1]),['/src/panels/analises/styles/central.css']);
+ assert.deepEqual([...page.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m=>m[1]),['/src/panels/analises/styles/central.css','/src/panels/analises/styles/triagem.css']);
  for(const antigo of ['regras.ts','fluxo.ts','PanoramaAnalitico.tsx','components/Dialogo.tsx','components/FunilEtapas.tsx','components/RitmoSemanal.tsx','components/Flutuantes.tsx','components/Partes.tsx'])
   assert.equal(existsSync(new URL('../frontend/src/features/analyses/'+antigo,import.meta.url)),false,antigo);
  assert.equal(existsSync(new URL('../frontend/src/panels/analises/styles/css-00.css',import.meta.url)),false);

@@ -1,3 +1,4 @@
+import { registrarTriagem } from "./triagem.mjs";
 /**
  * Fluxo da Central de Análises em 8 etapas (db/095_analysis_flow.sql).
  *
@@ -252,6 +253,8 @@ export function applyFlowAction(current, ctx, body) {
   const exigeEtapa = (...s) => insist(s.includes(f.stage), 409, "INVALID_STAGE", "A startup não está nesta etapa do fluxo.");
   const exigeAnalista = () => insist(f.analysts.length > 0, 422, "ANALYST_REQUIRED", "Atribua ao menos um analista para avançar de fase.");
   const avancar = (para) => {
+    if(f.stage===2&&f.data.triagem?.n1)insist(f.data.triagem.n1.concluida,422,"SCREENING_REQUIRED","Conclua a pesquisa de mesa.");
+    if(f.stage===4&&f.data.triagem?.n1)insist(f.data.triagem.n2?.concluida,422,"INTERVIEW_REQUIRED","Conclua a entrevista.");
     f.stageLog[f.stage] = agora.toISOString();
     f.stage = para;
   };
@@ -294,6 +297,23 @@ export function applyFlowAction(current, ctx, body) {
       const reason = text(body.motivo,"Motivo da revisão",2000,20).trim();
       insist(reason.length>=20,422,"INVALID_REASON","Informe o motivo em pelo menos 20 caracteres.");
       f.data.revisaoSancao = { riscos, review: { role:"admin", reviewerId:ctx.actorId, at:agora.toISOString(), reason } };
+      break;
+    }
+    case "vincular-pesquisa": {
+      shape(body, ["action","revision","ficha","concluir"]);
+      exigeEtapa(4);
+      exigeAnalista();
+      insist(!f.data.triagem && body.concluir===true,409,"SCREENING_CONFLICT","Só é possível vincular uma pesquisa concluída em uma entrevista sem ficha.");
+      registrarTriagem(f.data,body,ctx.actorId,agora);
+      f.data.triagem.n1.importada=true;
+      break;
+    }
+    case "pesquisa":
+    case "entrevista": {
+      shape(body, ["action", "revision", "concluir", "ficha"]);
+      exigeEtapa(body.action === "pesquisa" ? 2 : 4);
+      exigeAnalista();
+      registrarTriagem(f.data,body,ctx.actorId,agora);
       break;
     }
     case "n1": {

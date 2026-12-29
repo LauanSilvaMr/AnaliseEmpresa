@@ -1,3 +1,4 @@
+import { Triagem } from '../triagem/Triagem';
 /**
  * Central de Análises (layout ADTIS-V4-Central-de-Analises) em React + TypeScript.
  * Fluxo: Dados → N1 → Agenda → N2 · DISEC → Revisão → Validação → Confirmação → Publicação.
@@ -61,10 +62,10 @@ function JanelaAberta({ m, l, todas, agora }: { m: ModalAberto; l: LinhaFila; to
     case 'agendar':
       return <ModalAgendar key={l.id} l={l} todas={todas} agora={agora} />;
     case 'n1':
-      // N1 · pesquisa de mesa por questionário (TRL + metodologia + prontidão); o DISEC fica na N2.
-      return <N1Roteador key={l.id} l={l} />;
+      // A ficha da pesquisa e a entrevista mantêm os termos da metodologia vinculada à análise.
+      return <Triagem key={l.id} l={l} oficial={<N1Roteador l={l} />} />;
     case 'n2':
-      return <ModalN2 key={l.id} l={l} />;
+      return <Triagem key={l.id} n2 l={l} oficial={<ModalN2 l={l} />} />;
     case 'registro':
       return <ModalRegistro key={l.id} l={l} />;
     case 'revisao':

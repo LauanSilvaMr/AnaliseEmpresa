@@ -1,3 +1,4 @@
+import {Resumo} from '../../triagem/Resumo';
 /**
  * N1 · pesquisa de mesa (sem reunião). Questionário rápido e concreto em 3 pilares:
  *   Maturidade (TRL da NASA adaptada + sinais públicos), Alinhamento (nossa metodologia, só o que é público)
@@ -167,6 +168,7 @@ export function N1Questionario({ l }: { l: LinhaFila }): ReactElement {
         <AnRow l={l} />
       </div>
       <div className="mb" ref={corpo} style={{ fontSize: 15.5, lineHeight: 1.55 }}>
+          <Resumo triagem={l.fluxo.data.triagem}/>
         {/* Barra fixa: pilares com progresso e a nota da N1 ao vivo. */}
         <nav data-indice-n1 aria-label="Pilares da N1"
           style={{ position: 'sticky', top: -18, zIndex: 3, background: '#fff', border: `1px solid ${LINHA}`, borderRadius: 14, padding: '12px 16px', margin: '0 0 22px', display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', boxShadow: '0 -18px 0 #eef6f2, 0 6px 14px -10px rgba(0,0,0,.3)' }}>

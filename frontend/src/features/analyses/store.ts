@@ -706,3 +706,9 @@ export function reiniciarParaTeste(parcial: Partial<EstadoCentral> = {}): void {
   estado = { ...inicial(), ...parcial };
   ouvintes.forEach((f) => f());
 }
+
+export async function guardarTriagem(f: RegistroFluxo, action: 'vincular-pesquisa' | 'pesquisa'|'entrevista', ficha: unknown, concluir:boolean) {
+  const salvo=await servidor.enviarAcao(f,action,{ficha,concluir});
+  aplicar(salvo);
+  return salvo;
+}

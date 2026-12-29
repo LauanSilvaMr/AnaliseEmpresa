@@ -269,6 +269,9 @@ export const FLOW_ACTIONS = {
   n1: "evaluation.triage",
   // N1 · questionário de pesquisa de mesa (TRL + nossa metodologia + prontidão), sem reunião.
   n1q: "evaluation.triage",
+  pesquisa: "evaluation.triage",
+  entrevista: "evaluation.disec.edit",
+  "vincular-pesquisa": "evaluation.disec.edit",
   agenda: "evaluation.triage",
   // Metodologia completa: opinião da startup sobre a reunião (duas perguntas rápidas, registrada pelo analista).
   "revisar-sancao": "superadmin.manage",

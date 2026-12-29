@@ -1,3 +1,4 @@
+import {Resumo} from '../../triagem/Resumo';
 /**
  * N1 · pesquisa de mesa da metodologia completa (2026.12.4). Sem contato com a empresa.
  *   - Mede só a Maturidade (A1 a A5): pergunta-chave com as âncoras, fonte, link e data de cada consulta.
@@ -261,6 +262,7 @@ export function N1PesquisaCompleta({ l }: { l: LinhaFila }): ReactElement {
         <AnRow l={l} />
       </div>
       <div className="mb" inert={ocupado} ref={corpo} style={{ fontSize: 15.5, lineHeight: 1.55 }}>
+          <Resumo triagem={l.fluxo.data.triagem}/>
         {erro && <p role="alert" className="dnote">{erro}</p>}
         {!method && !erro && <p role="status">Carregando a avaliação e a metodologia…</p>}
         {method && pesquisa && (
