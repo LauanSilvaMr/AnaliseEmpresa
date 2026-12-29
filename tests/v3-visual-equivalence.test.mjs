@@ -198,6 +198,7 @@ test('componentes TSX preservam equivalência visual, responsividade e funcionam
       await legacyPage.waitForFunction(() => document.getElementById('visao-geral')?.hidden === false);
     }
 
+    await legacyPage.locator('#visao-geral section[aria-label="Indicadores"] > article.card').first().waitFor({ state: 'visible', timeout: 10000 });
     const legacyMetrics = await collectKpiMetrics(legacyPage);
     if (screenshotDir && (vp.name === '1366x768' || vp.name === '1440x900')) {
       const grid = legacyPage.locator('#visao-geral section[aria-label="Indicadores"]');
@@ -284,5 +285,33 @@ test('componentes TSX preservam equivalência visual, responsividade e funcionam
     }
 
     await v3Ctx.close();
+  }
+});
+
+test('entrada em Controle de Usuários mantém o menu compacto antes do JavaScript e sem CSS externo', async t => {
+  const server = await startStaticDistServer(resolve(import.meta.dirname, '../dist'));
+  t.after(() => server.close());
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  for (const offline of [true, false]) {
+    const page = await browser.newPage({ viewport: { width: 1920, height: 928 } });
+    await page.route('**/*', async route => {
+      const request = route.request();
+      if (request.resourceType() === 'script' || !request.url().startsWith(server.origin)) return route.abort();
+      if (request.resourceType() === 'stylesheet') {
+        if (offline) return route.abort();
+        await new Promise(resolve => setTimeout(resolve, 300));
+      }
+      return route.continue();
+    });
+    await page.goto(server.origin + '/#controle-usuarios');
+    const icons = await page.locator('.adtis-sidebar svg').evaluateAll(nodes =>
+      nodes.map(node => node.getBoundingClientRect().width));
+    assert.ok(icons.length >= 10 && icons.every(width => width <= 24), JSON.stringify(icons));
+    assert.equal(await page.locator('.adtis-brand img:visible').count(), 1);
+    assert.equal(icons[0], offline ? 20 : 0); // Com o menu expandido o CSS exibe só o texto.
+    assert.ok(await page.locator('[data-adtis-view="visao"] .adtis-nav-text').isVisible());
+    assert.equal(await page.locator('body link[rel="stylesheet"]').count(), 0);
+    await page.close();
   }
 });

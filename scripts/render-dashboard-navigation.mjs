@@ -24,6 +24,11 @@ function moduleLink(d){
  if(icon)return `<a class="adtis-nav-item ${icon.className}" data-adtis-view="${d.id}" href="${d.hash}"${icon.badge?' style="position:relative;overflow:visible"':''} title="${escape(icon.label)}" aria-label="${escape(icon.label)}">\n        ${icon.svg}\n        <span class="adtis-nav-text">${escape(d.title)}</span>${icon.badge?`<small class="adtis-nav-text adtis-nav-badge" style="position:absolute;top:-7px;right:8px;font-size:9px;line-height:1.3;font-weight:800;letter-spacing:.4px;text-transform:uppercase;background:#FDF1DC;color:#8A5A00;border:1px solid #F0D9A4;border-radius:999px;padding:1px 7px;white-space:nowrap">${escape(icon.badge)}</small>`:''}\n      </a>`;
  return `<a class="adtis-nav-item" data-adtis-view="${d.id}" data-dashboard-new="" data-compact="${escape(d.title.split(' ').filter(w=>w.length>2).slice(0,2).map(w=>w[0]).join(''))}" href="${d.hash}" title="${escape(d.title)}" aria-label="${escape(d.title)}"><span class="adtis-nav-text">${escape(d.title)}</span></a>`;
 }
-const groups=GROUPS.map(g=>`<section class="adtis-nav-category" data-nav-group="${g.id}" aria-labelledby="adtis-nav-heading-${g.id}"><h2 class="adtis-nav-heading" id="adtis-nav-heading-${g.id}">${escape(g.title)}</h2>\n`+DASHBOARDS.filter(d=>d.group===g.id).map(d=>d.protected?protectedLink(d):moduleLink(d)).join('\n')+'\n</section>').join('\n');
+// Atributos nativos limitam os ícones mesmo antes da aplicação do CSS.
+function navigationLink(d){
+ const link=d.protected?protectedLink(d):moduleLink(d);
+ return link.replace(/<svg\b(?![^>]*\swidth=)/g, '<svg width="20" height="20"');
+}
+const groups=GROUPS.map(g=>`<section class="adtis-nav-category" data-nav-group="${g.id}" aria-labelledby="adtis-nav-heading-${g.id}"><h2 class="adtis-nav-heading" id="adtis-nav-heading-${g.id}">${escape(g.title)}</h2>\n`+DASHBOARDS.filter(d=>d.group===g.id).map(navigationLink).join('\n')+'\n</section>').join('\n');
 if(DASHBOARDS.filter(d=>d.protected).some(d=>!protectedLinks.has(d.id)))throw Error('Protected navigation link missing');
 await writeFile(file,html.replace(/<nav class="adtis-navigation" id="adtis-menu"[\s\S]*?<\/nav>/,`<nav class="adtis-navigation" id="adtis-menu" aria-label="Páginas">\n${groups}\n</nav>`));
