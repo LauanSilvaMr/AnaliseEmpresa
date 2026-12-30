@@ -7,7 +7,7 @@ export const config: {
   pesosPerguntas: Record<string, number>;
   pesosOpcoes: Record<string, Record<string, number>>;
 };
-export const CRIT: Record<string, { n: string; obj: string; p: string }>,
+export const CRIT: Record<string, { n: string; obj: string; p: string; w: number }>,
   CCOR: Record<string, string>,
   STATUS: string[][],
   CONF: string[][],
@@ -20,3 +20,4 @@ export const CRIT: Record<string, { n: string; obj: string; p: string }>,
   N2ESP: Record<string, string[]>,
   N2FIXO: string[][];
 export const Q3: Record<string, string[]>;
+export const EV_TIPOS: string[];

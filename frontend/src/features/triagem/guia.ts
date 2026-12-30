@@ -380,7 +380,7 @@ export const GUIA = [
   [
     '4',
     'Diga a situação da pesquisa',
-    'Comprovado, Confirmado pelo analista, Não encontrado, A confirmar na N2, Divergente ou Não se aplica.',
+    'Comprovado, Declarado, Não encontrado, A confirmar na N2, Divergente ou Não se aplica.',
   ],
   ['5', 'Sem dados pessoais nem valores', 'Registre funções, não nomes. Registre o tipo de fonte, não o dinheiro.'],
   ['6', 'Pendência não é nota zero', 'O que não foi encontrado vai para a N2 e não derruba a nota.'],
@@ -450,4 +450,94 @@ export const SIMPLE: Record<string, string> = {
     'Veja se a empresa tem ligação com universidades, hospitais, empresas ou órgãos do Ceará. Conte só o que tem prova, como um projeto ou um acordo. Importa o resultado concreto, e não a quantidade de parceiros.',
   'B5.3':
     'Veja em que fase está a presença da empresa no Ceará: nenhuma, só planejada, começando ou já funcionando. Procure cronograma, instalação ou projeto local. Empresa de outro estado não perde pontos só por isso.',
+};
+
+export const WHY: Record<string, string> = {
+  A1: 'Sem saber em que fase a solução está, qualquer conversa sobre apoio ou parceria parte de promessa. Este bloco separa o que já existe do que ainda é plano.',
+  A2: 'Uso real é a prova mais forte de que a solução resolve algo. Um piloto, um contrato renovado ou uma comunidade atendida valem mais que uma boa apresentação.',
+  A3: 'Uma boa solução depende de quem a executa. Este bloco mostra se há competência para entregar hoje e para crescer sem depender de uma única pessoa.',
+  A4: 'Registro, qualidade e proteção da criação evitam riscos para a empresa, para quem usa e para o Distrito. Aqui você só registra o que encontrou, sem dar parecer.',
+  A5: 'Uma iniciativa que não se sustenta para de funcionar. Entender a fonte de recursos mostra se a solução chega ao próximo ciclo.',
+  B1: 'A vertical decide com qual parte do Distrito a solução conversa. Uma classificação honesta evita promessas de encaixe que não existem.',
+  B3: 'O SUS é o grande usuário potencial das soluções do Distrito. Este bloco mostra a necessidade atendida e a prova de benefício, mesmo sem contrato.',
+  B5: 'O Distrito existe para gerar valor no Ceará. Este bloco mostra a relação real da empresa com o estado, sem punir quem vem de fora.',
+};
+export const KW: Record<string, string[]> = {
+  'A1.1': ['nome da solução + demonstração', 'nome da empresa + relatório de piloto', 'nome da solução + artigo científico'],
+  'A1.2': ['nome da solução + laudo', 'nome da solução + validação clínica', 'nome da empresa + universidade teste'],
+  'A1.3': ['nome da empresa + produtos', 'nome da empresa + catálogo', 'nome da empresa + o que fazemos'],
+  'A1.4': ['nome da solução + ficha técnica', 'nome da solução + desempenho', 'nome da empresa + relatório de resultados'],
+  'A1.5': ['nome da solução + manual de implantação', 'nome da empresa + casos de uso', 'nome da solução + protocolo'],
+  'A2.1': ['nome da empresa + cliente', 'CNPJ no PNCP', 'nome da solução + implantação + prefeitura'],
+  'A2.2': ['nome da empresa + renovação contrato', 'nome da empresa + aditivo', 'nome da solução + relatório anual'],
+  'A2.3': ['nome da solução + municípios atendidos', 'nome da empresa + unidades', 'nome da solução + mapa de atuação'],
+  'A2.4': [
+    'nome da empresa + relatório 2023 e 2024',
+    'nome da solução + número de usuários',
+    'nome da empresa + crescimento',
+  ],
+  'A3.1': ['nome da empresa + equipe', 'nome da empresa + quem somos', 'perfil profissional + empresa (só funções)'],
+  'A3.2': ['nome da empresa + projetos anteriores', 'nome da empresa + portfólio', 'nome da empresa + implantações'],
+  'A3.3': [
+    'nome da empresa + parceria universidade',
+    'nome da empresa + termo de cooperação',
+    'nome da empresa + hospital parceiro',
+  ],
+  'A3.4': ['nome da empresa + equipe', 'nome da empresa + treinamento', 'nome da empresa + certificação ISO'],
+  'A4.1': ['nome da solução + ANVISA', 'nome da categoria + RDC', 'nome da solução + enquadramento regulatório'],
+  'A4.2': ['CNPJ + consulta ANVISA', 'nome da solução + registro', 'nome da empresa + autorização de funcionamento'],
+  'A4.3': ['nome da empresa + INPI', 'CNPJ + patente', 'nome da solução + registro de software'],
+  'A4.4': ['nome da empresa + ISO 13485', 'nome da empresa + certificação', 'nome da empresa + controle de qualidade'],
+  'A4.5': [
+    'nome da empresa + política de privacidade',
+    'nome da empresa + LGPD encarregado',
+    'nome da solução + termo de uso',
+  ],
+  'A5.1': ['nome da empresa + Finep', 'nome da empresa + Funcap', 'nome da empresa + edital aprovado'],
+  'A5.2': ['nome da empresa + modelo de negócio', 'nome da empresa + assinatura planos', 'nome da empresa + receita'],
+  'A5.3': ['nome da empresa + resultado edital', 'nome da empresa + extrato de contrato', 'nome da empresa + renovação'],
+  'B1.1': ['nome da solução + o que faz', 'nome da empresa + vertical', 'descrição da solução + função principal'],
+  'B1.2': ['nome da empresa + outros produtos', 'nome da empresa + linha de negócio', 'nome da solução + segunda aplicação'],
+  'B1.3': ['nome da solução + função central', 'nome da empresa + fabrica ou distribui', 'nome da empresa + desenvolve'],
+  'B1.4': ['problema de saúde + DATASUS', 'problema de saúde + Sesa Ceará', 'nome da empresa + o problema que resolve'],
+  'B3.1': ['nome da solução + SUS', 'nome da solução + atenção primária', 'nome da empresa + secretaria de saúde'],
+  'B3.2': ['nome da solução + UBS', 'nome da solução + hospital', 'nome da solução + regulação'],
+  'B3.3': ['nome da solução + piloto SUS', 'nome da solução + indicador', 'nome da solução + estudo de impacto'],
+  'B3.4': ['CNPJ no PNCP', 'nome da empresa + convênio', 'nome da empresa + termo de cooperação SUS'],
+  'B5.1': ['CNPJ + município', 'nome da empresa + Fortaleza', 'nome da empresa + filial Ceará'],
+  'B5.2': ['nome da empresa + UFC', 'nome da empresa + UECE', 'nome da empresa + hospital Ceará'],
+  'B5.3': ['nome da empresa + instalação Ceará', 'nome da empresa + piloto Ceará', 'nome da empresa + cronograma local'],
+};
+export const MOD: Record<string, string> = {
+  A1: 'Modelo: "Fonte [tipo], consultada em [data], mostra [o que foi visto]. Por isso marquei [alternativa]."',
+  A2: 'Modelo: "[Tipo de uso] confirmado em [fonte], em [período]. Marquei [alternativa] porque [motivo curto]."',
+  A3: 'Modelo: "Funções identificadas: [lista de funções]. Falta cobertura em [função]. Fonte: [página]."',
+  A4: 'Modelo: "Consulta em [base], em [data], retornou [resultado]. Se nada foi encontrado, use Não encontrado."',
+  A5: 'Modelo: "Tipo de fonte: [edital, venda, doação…]. Situação: [aprovado, contratado, em vigor]. Sem valores."',
+  B1: 'Modelo: "A função principal é [função]. Ela corresponde à vertical [V]. Relação com a vertical: [direta, complementar, adjacente]."',
+  B3: 'Modelo: "Necessidade atendida: [necessidade]. Ponto da rede: [ponto]. Evidência: [fonte], consultada em [data]."',
+  B5: 'Modelo: "Sede em [município/UF]. Operação local: [sinal encontrado]. Fonte: [página, documento]."',
+};
+export const TPL = {
+  just: [
+    'O registro oficial consultado confirma a informação.',
+    'O site institucional da empresa descreve esta característica.',
+    'Documento público (edital, registro ou publicação) sustenta a resposta.',
+    'A informação foi declarada pela empresa e ainda não tem prova; será confirmada na N2.',
+    'Não encontrei informação pública sobre este ponto na pesquisa de mesa.',
+    'As fontes consultadas trazem informações diferentes entre si.',
+    'Este critério não se aplica ao perfil desta empresa.',
+  ],
+  obs: [
+    'Falta consultar o registro oficial.',
+    'Voltar nesta pergunta depois de olhar o site da empresa.',
+    'Dúvida sobre a atualização da fonte.',
+    'Confirmar na N2 com a empresa.',
+    'Resposta baseada em fonte indireta.',
+  ],
+  n2txt: [
+    'Peça à empresa um documento que comprove esta informação.',
+    'Pergunte como e quando isso foi feito, sem pedir dados pessoais.',
+    'Confirme se a informação do site ainda está atual.',
+  ],
 };

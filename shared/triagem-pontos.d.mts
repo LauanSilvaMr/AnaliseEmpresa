@@ -2,6 +2,8 @@ export interface Resposta {
   st?: string;
   alt?: number[];
   just?: string;
+  obs?: string;
+  data?: string;
   links?: string;
   doc?: string;
   ev?: number[];
@@ -11,6 +13,7 @@ export interface Resposta {
   ad2?: number;
 }
 export interface Pesquisa {
+  fontes?: Record<string,string>[];
   versao: string;
   ans: Record<string, Resposta>;
   evs: string[];

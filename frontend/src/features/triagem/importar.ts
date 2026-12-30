@@ -47,7 +47,7 @@ export function importar(json: string, empresa: string, id: string, exigirConclu
     const alt: number[] = a.alt == null ? [] : Array.isArray(a.alt) ? a.alt : [a.alt];
     validar(alt.every((i) => Number.isInteger(i) && q.opcoes[i]) && (q.tipo === 'multi' || alt.length <= 1));
     const r: Resposta = { alt };
-    for (const k of ['st', 'just', 'links', 'doc', 'outro', 'conf', 'n2txt'] as const) {
+    for (const k of ['st', 'just', 'obs', 'data', 'links', 'doc', 'outro', 'conf', 'n2txt'] as const) {
       if (a[k] != null) {
         validar(typeof a[k] === 'string' && a[k].length <= 2500);
         r[k] = a[k];
@@ -57,7 +57,9 @@ export function importar(json: string, empresa: string, id: string, exigirConclu
     validar(!r.conf || CONF.some((x) => x[0] === r.conf));
     if (q.id === 'B1.2' && a.ad2 != null && a.ad2 !== '') {
       const ad =
-        typeof a.ad2 === 'number' ? a.ad2 : perguntas.find((x) => x.id === 'B1.3')!.opcoes.findIndex((o) => o.rotulo === a.ad2);
+        typeof a.ad2 === 'number'
+          ? a.ad2
+          : perguntas.find((x) => x.id === 'B1.3')!.opcoes.findIndex((o) => o.rotulo === a.ad2);
       validar(Number.isInteger(ad) && ad >= 0 && ad <= 4);
       r.ad2 = ad;
     }
@@ -72,5 +74,19 @@ export function importar(json: string, empresa: string, id: string, exigirConclu
     ans[q.id] = r;
   }
   validar(Object.keys(ans).length);
-  return { versao: config.versao, ans, evs };
+  const fontes = evs.map((_, i) => {
+    const dados = obj.fontes?.[i] ?? referencias[i];
+    if (!dados || typeof dados !== 'object') return {};
+    return Object.fromEntries(
+      Object.entries(dados).filter(
+        (entry): entry is [string, string] =>
+          ['tipo', 'titulo', 'inst', 'url', 'ref', 'pag', 'pub', 'consulta', 'conf', 'valid', 'res', 'doc'].includes(
+            entry[0],
+          ) &&
+          typeof entry[1] === 'string' &&
+          entry[1].length <= 2500,
+      ),
+    );
+  });
+  return { versao: config.versao, ans, evs, ...(fontes.some((f) => Object.keys(f).length) ? { fontes } : {}) };
 }

@@ -50,11 +50,17 @@ try {
   try { await n1.waitFor({ timeout: 15000 }); } catch { await central.getByRole('button', { name: /Triagem de mesa|N1/ }).first().click({ timeout: 30000 }); }
   assert.equal(await n1.locator("article[id^=pergunta-]").count(),32);
   await n1.getByRole("button",{name:"Resultado",exact:true}).click();
-  await n1.getByText("Resultado bloqueado").waitFor();
+  await n1.getByText(/O resultado aparece quando a N1/).waitFor();
   await n1.getByRole("button",{name:"Pesquisa",exact:true}).click();
+  await n1.locator('article').first().getByRole('button',{name:'Justificativa',exact:true}).click();
   await n1.locator("#pergunta-A1\\.1 textarea").first().fill("Consulta pública em andamento");
   await n1.getByRole("button",{name:"Salvar rascunho"}).click();
   await n1.getByText("Rascunho salvo",{exact:true}).waitFor();
+  const obs=n1.getByLabel('Observações A1.1',{exact:true});
+  await obs.fill('Rever fonte institucional');
+  await n1.getByText('Rascunho salvo',{exact:true}).waitFor({timeout:15000});
+  assert.equal(await obs.inputValue(),'Rever fonte institucional');
+  pass('N1_RASCUNHO_AUTOMATICO');
   const ans=Object.fromEntries(perguntas.map(q=>[q.id,{st:'nao_encontrado'}]));
   page.once('dialog',d=>d.accept());
   await n1.locator('input[type=file]').setInputFiles({name:'teste.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({empresa:campos.nome,analysisId:aid,ficha:{versao:config.versao,ans,evs:[]}}))});

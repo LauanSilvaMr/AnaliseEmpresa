@@ -98,6 +98,9 @@ test('servidor recusa dados pessoais, respostas inválidas, pontos forjados e et
   for (const ficha of [
     { ...pesquisa, resultado: { ganho: 65 } },
     { ...pesquisa, evs: ['nome@example.invalid'] },
+    { ...pesquisa, evs: ['Fonte'], fontes: [{ titulo: 'nome@example.invalid' }] },
+    { ...pesquisa, evs: ['Fonte'], fontes: [{ invalido: 'x' }] },
+    { ...pesquisa, ans: { 'A1.1': { obs: 'nome@example.invalid' } } },
     { ...pesquisa, ans: { 'A1.1': { alt: [-1] } } },
     {
       ...pesquisa,
@@ -130,4 +133,16 @@ test('N2 exige aceite, preserva a N1 e recalcula sem avançar ou assinar pelo an
   assert.equal(f.data.triagem.n2.resultado.quadrante, null);
   assert.throws(() => acao(4, data, 'vincular-pesquisa', pesquisa), { code: 'SCREENING_CONFLICT' });
   assert.equal(acao(4, {}, 'vincular-pesquisa', pesquisa).data.triagem.n1.importada, true);
+});
+
+test('pesquisa mantém observação, data e dados da evidência sem alterar a pontuação', () => {
+  const ficha = {
+    ...pesquisa,
+    evs: ['Relatório público'],
+    fontes: [{ titulo: 'Relatório público', tipo: 'Relatório', valid: 'Pendente' }],
+    ans: { ...pesquisa.ans, 'A1.1': { st: 'nao_encontrado', obs: 'Revisar', data: '2026-05-04', ev: [0] } },
+  };
+  const { data } = acao(2, {}, 'pesquisa', ficha);
+  assert.deepEqual(data.triagem.n1.ficha, ficha);
+  assert.deepEqual(data.triagem.n1.resultado, pontos(pesquisa));
 });

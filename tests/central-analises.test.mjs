@@ -185,7 +185,7 @@ test('prévia sem servidor: fila vazia, cadastro pela Nova startup e nada avanç
 test('a página da Central monta só o React com a folha nova; o layout antigo saiu',()=>{
  const page=readFileSync(new URL('../frontend/pages/analises.html',import.meta.url),'utf8');
  assert.match(page,/<div id="adtis-central-root"><\/div>/);
- assert.deepEqual([...page.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m=>m[1]),['/src/panels/analises/styles/central.css','/src/panels/analises/styles/triagem.css']);
+ assert.deepEqual([...page.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m=>m[1]),['/src/panels/analises/styles/central.css','/src/panels/analises/styles/triagem.css','/src/panels/analises/styles/n1.css']);
  for(const antigo of ['regras.ts','fluxo.ts','PanoramaAnalitico.tsx','components/Dialogo.tsx','components/FunilEtapas.tsx','components/RitmoSemanal.tsx','components/Flutuantes.tsx','components/Partes.tsx'])
   assert.equal(existsSync(new URL('../frontend/src/features/analyses/'+antigo,import.meta.url)),false,antigo);
  assert.equal(existsSync(new URL('../frontend/src/panels/analises/styles/css-00.css',import.meta.url)),false);
@@ -209,7 +209,7 @@ test('explorador interativo de fases (Superadmin): visibilidade restrita por per
  for(let et=1;et<=8;et++)assert.match(htmlSa,new RegExp(`data-entrar-fase="${et}"`));
  const expectedByStage={
   1:/MODO INSPEÇÃO SUPERADMIN[\s\S]*Fase 1 de 8 · Dados[\s\S]*Identificação[\s\S]*LGPD/,
-  2:/Fase 2 de 8 · N1[\s\S]*Triagem N1 · Pesquisa de mesa[\s\S]*Evidências[\s\S]*Resultado[\s\S]*pergunta-A1.1/,
+  2:/Triagem N1 · Pesquisa de mesa[\s\S]*Evidências[\s\S]*Resultado[\s\S]*pergunta-A1\.1[\s\S]*Fase 2 de 8 · N1/,
   3:/Fase 3 de 8 · Agenda[\s\S]*1 hora antes do início/,
   4:/Fase 4 de 8 · N2 · DISEC[\s\S]*Enquadramento nas verticais[\s\S]*data-crit="anchor"[\s\S]*Perguntas de apoio[\s\S]*data-aprofundamento="anchor"/,
   5:/Fase 5 de 8 · Revisão[\s\S]*Conferido/,
@@ -227,7 +227,7 @@ test('explorador interativo de fases (Superadmin): visibilidade restrita por per
   }));
   if(et===2){
    assert.equal((mHtml.match(/id="pergunta-/g)??[]).length,32);
-   assert.match(mHtml,/Salvar na simulação/);
+   assert.match(mHtml,/Simulação · sem gravação/);
    assert.doesNotMatch(mHtml,/data-crit="sus"|Validação DISEC e termo/);
   }
   assert.match(mHtml,expectedByStage[et],`fase ${et} renderiza conteúdo real esperado`);

@@ -22,7 +22,7 @@ function validarItens(itens, revisao) {
   );
   for (const [id, a] of Object.entries(itens)) {
     const q = perguntas.find((x) => x.id === id);
-    const livres = revisao ? ['pergunta', 'resposta'] : ['just', 'outro', 'links', 'doc', 'n2txt'];
+    const livres = revisao ? ['pergunta', 'resposta'] : ['just', 'obs', 'data', 'outro', 'links', 'doc', 'n2txt'];
     campos(a, [...livres, 'alt', 'ad2', ...(revisao ? ['estado'] : ['st', 'ev', 'conf'])]);
     for (const k of livres) if (k in a) texto(a[k]);
     if ('alt' in a)
@@ -63,10 +63,17 @@ export function registrarTriagem(dados, body, actor, agora) {
     if (concluir)
       valido(pronta(ficha) && !pendencias(base).length, 'Revise o aceite, as conferências, os cinco níveis e o encaminhamento.');
   } else {
-    campos(ficha, ['versao', 'ans', 'evs']);
+    campos(ficha, ['versao', 'ans', 'evs', 'fontes']);
     validarItens(ficha.ans, false);
     valido(Array.isArray(ficha.evs) && ficha.evs.length <= 40);
     ficha.evs.forEach(texto);
+    if (ficha.fontes !== undefined) {
+      valido(Array.isArray(ficha.fontes) && ficha.fontes.length === ficha.evs.length);
+      for (const fonte of ficha.fontes) {
+        campos(fonte, ['tipo', 'titulo', 'inst', 'url', 'ref', 'pag', 'pub', 'consulta', 'conf', 'valid', 'res', 'doc']);
+        Object.values(fonte).forEach(texto);
+      }
+    }
     base = ficha;
     if (concluir) valido(!pendencias(base).length, 'Trate todas as perguntas obrigatórias antes de concluir.');
   }
