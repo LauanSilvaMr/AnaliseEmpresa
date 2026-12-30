@@ -150,10 +150,6 @@ try {
     throw error;
   }
   console.log("ADTIS_TEST_BOOTSTRAP_OK: banco preservado, DISEC e " + analytics.total + " migrações Analytics verificadas.");
-  if (process.env.RAILWAY_SERVICE_ID === "2d5ed826-438a-4f78-9eb6-2188bfd1c991" && process.env.RAILWAY_ENVIRONMENT_ID === "a89881d5-a16f-45b9-9884-6bf9d0d5255c") {
-    const { routeImport } = await import("./route-import.mjs");
-    await routeImport(client);
-  }
 } finally {
   await client.end();
 }
