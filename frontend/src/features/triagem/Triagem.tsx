@@ -317,6 +317,14 @@ export function Triagem({ l, n2 = false, oficial, simulacao }: Props) {
     [chave, setChave] = useState(0);
   const salvando = manual || automatico;
   const main = useRef<HTMLElement>(null);
+  const [ampliada, ampliar] = useState(false);
+  useEffect(() => {
+    if (!ampliada || validar || n2) return;
+    const frame = window.frameElement;
+    if (frame?.id !== 'adtis-analises-frame') return;
+    frame.setAttribute('data-n1-ampliada', '');
+    return () => frame.removeAttribute('data-n1-ampliada');
+  }, [ampliada, validar, n2]);
   const [edicao, setEdicao] = useState<Pesquisa>();
   function editarPesquisa(v: Pesquisa) {
     setD(v);
@@ -512,14 +520,29 @@ export function Triagem({ l, n2 = false, oficial, simulacao }: Props) {
             : 'Aguardando N1';
     const perfil = pessoas.find((p) => p.id === ator)?.nome;
     return (
-      <Modal rotulo={titulo + ' · ' + nome} className="n1-html" aoFechar={() => sair() && fechar()}>
+      <Modal
+        rotulo={titulo + ' · ' + nome}
+        className={ampliada ? 'n1-html ampliada' : 'n1-html'}
+        aoFechar={() => sair() && fechar()}
+      >
         <div id="stage">
           <div id="box">
             <header id="hdr">
               <div className="hl">
                 <div>
                   <div className="ttl">Triagem N1 · Pesquisa de mesa</div>
-                  <div className="sub">Metodologia {config.versao} · experimental</div>
+                  <div className="sub">
+                    Metodologia {config.versao} · experimental{' '}
+                    {simulacao && (
+                      <details className="menu-fases">
+                        <summary aria-label="Explorar fases">Fases ▾</summary>
+                        <div>
+                          {simulacao.navegacao}
+                          {simulacao.controles}
+                        </div>
+                      </details>
+                    )}
+                  </div>
                 </div>
               </div>
               <nav className="tabs">
@@ -552,9 +575,19 @@ export function Triagem({ l, n2 = false, oficial, simulacao }: Props) {
                   Exportar
                 </button>
               </div>
-              <button className="sair-n1" aria-label="Fechar" title="Fechar (Esc)" onClick={() => sair() && fechar()}>
-                ×
-              </button>
+              <div className="acoes-janela">
+                <button className="hb tamanho-n1" aria-pressed={ampliada} onClick={() => ampliar((v) => !v)}>
+                  {ampliada ? 'Restaurar' : 'Tela cheia'}
+                </button>
+                <button
+                  className="hb sair-n1"
+                  title="Sair da N1 (Esc)"
+                  disabled={salvando}
+                  onClick={() => sair() && fechar()}
+                >
+                  Sair
+                </button>
+              </div>
             </header>
             <div id="body">
               <aside id="rail">
@@ -702,7 +735,11 @@ export function Triagem({ l, n2 = false, oficial, simulacao }: Props) {
                     ? nome
                     : 'Salvamento automático ativo'}
               </span>
-              <button className="fb" disabled={salvando || feita || (!sujo && !simulacao)} onClick={() => void salvar(false)}>
+              <button
+                className="fb"
+                disabled={salvando || feita || (!sujo && !simulacao)}
+                onClick={() => void salvar(false)}
+              >
                 Salvar rascunho
               </button>
               <button
@@ -731,15 +768,6 @@ export function Triagem({ l, n2 = false, oficial, simulacao }: Props) {
             </footer>
           </div>
         </div>
-        {simulacao && (
-          <details className="menu-fases">
-            <summary aria-label="Explorar fases">Fases ▾</summary>
-            <div>
-              {simulacao.navegacao}
-              {simulacao.controles}
-            </div>
-          </details>
-        )}
       </Modal>
     );
   }

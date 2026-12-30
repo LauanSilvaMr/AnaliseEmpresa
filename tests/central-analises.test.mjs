@@ -209,7 +209,7 @@ test('explorador interativo de fases (Superadmin): visibilidade restrita por per
  for(let et=1;et<=8;et++)assert.match(htmlSa,new RegExp(`data-entrar-fase="${et}"`));
  const expectedByStage={
   1:/MODO INSPEÇÃO SUPERADMIN[\s\S]*Fase 1 de 8 · Dados[\s\S]*Identificação[\s\S]*LGPD/,
-  2:/Triagem N1 · Pesquisa de mesa[\s\S]*Evidências[\s\S]*Resultado[\s\S]*pergunta-A1\.1[\s\S]*Fase 2 de 8 · N1/,
+  2:/Triagem N1 · Pesquisa de mesa[\s\S]*Evidências[\s\S]*Resultado[\s\S]*pergunta-A1\.1/,
   3:/Fase 3 de 8 · Agenda[\s\S]*1 hora antes do início/,
   4:/Fase 4 de 8 · N2 · DISEC[\s\S]*Enquadramento nas verticais[\s\S]*data-crit="anchor"[\s\S]*Perguntas de apoio[\s\S]*data-aprofundamento="anchor"/,
   5:/Fase 5 de 8 · Revisão[\s\S]*Conferido/,
@@ -228,6 +228,9 @@ test('explorador interativo de fases (Superadmin): visibilidade restrita por per
   if(et===2){
    assert.equal((mHtml.match(/id="pergunta-/g)??[]).length,32);
    assert.match(mHtml,/Simulação · sem gravação/);
+   assert.match(mHtml,/Fase 2 de 8 · N1/);
+   assert.match(mHtml,/>Tela cheia<\/button>/);
+   assert.match(mHtml,/>Sair<\/button>/);
    assert.doesNotMatch(mHtml,/data-crit="sus"|Validação DISEC e termo/);
   }
   assert.match(mHtml,expectedByStage[et],`fase ${et} renderiza conteúdo real esperado`);

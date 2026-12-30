@@ -54,6 +54,10 @@ try {
   await n1.getByRole("button",{name:"Pesquisa",exact:true}).click();
   await n1.locator('article').first().getByRole('button',{name:'Justificativa',exact:true}).click();
   await n1.locator("#pergunta-A1\\.1 textarea").first().fill("Consulta pública em andamento");
+  await n1.getByRole('button',{name:'Tela cheia',exact:true}).click();
+  await n1.getByRole('button',{name:'Restaurar',exact:true}).click();
+  assert.equal(await n1.locator('article').first().locator('textarea').first().inputValue(),'Consulta pública em andamento');
+  assert.ok(await n1.getByRole('button',{name:'Sair',exact:true}).isVisible());
   await n1.getByRole("button",{name:"Salvar rascunho"}).click();
   await n1.getByText("Rascunho salvo",{exact:true}).waitFor();
   const obs=n1.getByLabel('Observações A1.1',{exact:true});

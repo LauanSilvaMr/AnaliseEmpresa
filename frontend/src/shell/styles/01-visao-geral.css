@@ -1156,3 +1156,8 @@ button:hover{transform:translateY(-1px)}
   text-align:center;
 }
 @media(max-width:600px){.adtis-kpi-spark-empty{font-size:11px}}
+
+/* A N1 ampliada ocupa o painel inteiro sem mudar a preferência do menu. */
+#adtis-workspace:has(> #central-analise:not([hidden]) > #adtis-analises-frame[data-n1-ampliada]) > .adtis-sidebar {
+  display: none !important;
+}
