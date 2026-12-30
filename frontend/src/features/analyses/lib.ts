@@ -441,10 +441,11 @@ export function linhaDoTempo(f: RegistroFluxo): LinhaTempo[] {
     const em = f.stageLog[String(i)];
     const antes = f.stageLog[String(i - 1)];
     const levou = em && antes ? ` · levou ${formatarDuracao(Math.round((Date.parse(em) - Date.parse(antes)) / 60000))}` : '';
-    const feito = !!em || f.stage > i;
+    const pulada = !em && i < (f.data.entradaImportada ?? 1) && i < f.stage;
+    const feito = !!em || (f.stage > i && !pulada);
     const ativo = f.stage === i;
     const protocolo = f.protocols?.[FASE_POR_ETAPA[i]]?.protocol ?? null;
-    return { i, titulo, sub: sub + levou, feito, ativo, quando: em ? carimbo(em) : ativo ? 'em andamento' : feito ? 'sem registro' : '—', protocolo };
+    return { i, titulo, sub: pulada ? 'Sem conclusão registrada na importação' : sub + levou, feito, ativo, quando: em ? carimbo(em) : ativo ? 'em andamento' : feito ? 'sem registro' : '—', protocolo };
   });
 }
 

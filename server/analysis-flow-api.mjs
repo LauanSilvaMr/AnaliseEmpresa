@@ -674,7 +674,7 @@ export async function handleAnalysisFlow({ path, req, res, actor, reply, bodyOf,
     const summary = !detail && new URL(req.url, "http://localhost").searchParams.get("view") === "summary";
     const columns = summary ? `f.analysis_id,f.startup_id,f.stage,f.analysts,f.stage_log,f.revision,f.updated_at,
       jsonb_strip_nulls(jsonb_build_object(
-        'workflow',data->'workflow','reuniao',data->'reuniao','prazos',data->'prazos',
+        'entradaImportada',data->'entradaImportada','workflow',data->'workflow','reuniao',data->'reuniao','prazos',data->'prazos',
         'n1',CASE WHEN data ? 'n1' THEN jsonb_build_object('inputs',jsonb_build_object('indicios',
           jsonb_build_object('primaryVertical',data#>'{n1,inputs,indicios,primaryVertical}'))) END,
         'n2',CASE WHEN data ? 'n2' THEN jsonb_build_object('passo',data#>'{n2,passo}','rota',data#>'{n2,rota}') END,

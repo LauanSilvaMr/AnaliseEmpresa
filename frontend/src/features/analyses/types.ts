@@ -147,6 +147,7 @@ export interface N1Registro {
 }
 
 export interface DadosFluxo {
+  entradaImportada?: number;
   triagem?: import("../../../../shared/triagem-pontos.mjs").Triagem;
   revisaoSancao?: { riscos: unknown; review: import('../../../../shared/disec-completo.mjs').RevisaoAdministrativaPesquisa };
   /** Metodologia completa: até três provas de alinhamento pedidas na Agenda. */
