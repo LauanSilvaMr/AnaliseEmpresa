@@ -1,0 +1,11 @@
+import type { CriterioDisec, MetodoDisec } from './disec-method.mjs';
+export declare const PERGUNTAS_VERSAO: string;
+export declare const FONTE_REUNIAO: string;
+export declare const NAO_SEI: string;
+export declare const PERGUNTAS_CHAVE: Readonly<Record<string, { text: string; phase: 'desk' | 'interview'; sources: string[]; why: string }>>;
+export declare const PERGUNTAS_APOIO: Readonly<Record<string, ReadonlyArray<{ id: string; text: string; required: boolean }>>>;
+export declare const CONFIRMAR_NA_REUNIAO: Readonly<Record<string, string>>;
+export declare const VERBOS_PESQUISA: ReadonlyArray<string>;
+export declare const TERMOS_DE_ENTREVISTA: RegExp;
+export declare function palavras(t: string): number;
+export declare function opcoesPerguntaChave(criterio: CriterioDisec, method: MetodoDisec): Array<{ value: number | null; label: string }>;

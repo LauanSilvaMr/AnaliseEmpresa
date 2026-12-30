@@ -9,7 +9,7 @@
 import pg from "pg";
 import { randomUUID } from "node:crypto";
 import { connection } from "../server/config.mjs";
-import { initialStartups } from "../src/data.js";
+import { initialStartups } from "./seed-data.mjs";
 import { calculate } from "../server/domain.mjs";
 if(process.env.ADTIS_V2_ENABLED==='true')throw Error("O seed demonstrativo não se aplica ao modo v2. Use npm run local:isolated para fixtures descartáveis.");
 const c = new pg.Client(connection(true));
@@ -19,7 +19,7 @@ try {
   await c.query("BEGIN");
   await c.query("SET search_path=adtis,pg_catalog");
   await c.query(
-    "INSERT INTO app_user(id,name,role,active) VALUES ('marina','Marina Costa','ADMIN',true),('rafael','Rafael Almeida','ANALISTA',false),('beatriz','Beatriz Santos','ANALISTA',false),('lucas','Lucas Ferreira','USUARIO',false) ON CONFLICT DO NOTHING",
+    "INSERT INTO app_user(id,name,role,active) VALUES ('lsnADMIN','Administrador de demonstração','ADMIN',true),('rafael','Rafael Almeida','ANALISTA',false),('beatriz','Beatriz Santos','ANALISTA',false),('lucas','Lucas Ferreira','USUARIO',false) ON CONFLICT DO NOTHING",
   );
   for (const s of initialStartups) {
     const id = randomUUID();
@@ -29,9 +29,9 @@ try {
     );
     if (!ins.rowCount || s.state === "PUBLICADA") continue;
     const aid = randomUUID();
-    await c.query("SELECT set_config('adtis.actor_id','marina',true)");
+    await c.query("SELECT set_config('adtis.actor_id','lsnADMIN',true)");
     await c.query(
-      "INSERT INTO analysis(id,startup_id,assigned_to) VALUES($1,$2,'marina')",
+      "INSERT INTO analysis(id,startup_id,assigned_to) VALUES($1,$2,'lsnADMIN')",
       [aid, id],
     );
     if (s.state !== "EM_TRIAGEM") {

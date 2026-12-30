@@ -23,8 +23,9 @@ await test("DISEC HTTP/PostgreSQL: permissões, simulação, versões, pendênci
   try {
     await root.query(`CREATE DATABASE "${dbName}"`);
     process.env.DB_NAME = dbName;
-    for (const script of ["scripts/migrate.mjs", "scripts/seed.mjs"])
-      execFileSync(process.execPath, [script], {
+    process.env.DEMO_MODE = "true";
+    for (const script of [["scripts/migrate.mjs", "--through-013"], ["scripts/seed.mjs"]])
+      execFileSync(process.execPath, script, {
         env: process.env,
         stdio: "pipe",
       });
@@ -114,9 +115,16 @@ await test("DISEC HTTP/PostgreSQL: permissões, simulação, versões, pendênci
       ).data.status,
       "Converter",
     );
+    // Pessoa distinta do administrador que aprovará o resultado.
+    const company = randomUUID();
+    await db.query("INSERT INTO startup(id,name,sector,city) VALUES($1,'Empresa independente','Saúde','Fortaleza')",[company]);
+    await db.query("INSERT INTO analysis(id,startup_id,assigned_to,state) VALUES($1,$2,'rafael','EM_TRIAGEM')",[randomUUID(),company]);
+    await db.query("SELECT set_config('adtis.actor_id','rafael',false)");
+    await db.query(`UPDATE analysis SET state='EM_AUDITORIA',triage='{"approved":true}' WHERE startup_id=$1`,[company]);
+    await req("/demo/session", "POST", {profile:"ANALISTA"});
     const a = (
       await db.query(
-        "SELECT * FROM analysis WHERE state='EM_AUDITORIA' AND assigned_to='marina' LIMIT 1",
+        "SELECT * FROM analysis WHERE state='EM_AUDITORIA' AND assigned_to='rafael' LIMIT 1",
       )
     ).rows[0];
     assert.ok(a);
@@ -130,6 +138,7 @@ await test("DISEC HTTP/PostgreSQL: permissões, simulação, versões, pendênci
 
 
     // Uma avaliação em rascunho não pode ser aprovada.
+    await req("/demo/session", "POST", {profile:"ADMIN"});
     const pendingApproval = await req(
       `/disec/evaluations/${row.id}/approve`,
       "POST",
@@ -146,6 +155,7 @@ await test("DISEC HTTP/PostgreSQL: permissões, simulação, versões, pendênci
       JSON.stringify(pendingApproval.data),
     );
 
+    await req("/demo/session", "POST", {profile:"ANALISTA"});
     assert.equal(row.result.status, "Em avaliação");
     assert.ok(row.payload.scores.every((s) => s.value === null));
     assert.equal(
@@ -156,18 +166,21 @@ await test("DISEC HTTP/PostgreSQL: permissões, simulação, versões, pendênci
       ...row.payload,
       scores: row.payload.scores.map((s) => ({
         ...s,
-        value: 3,
+        value: 4,
+        filledBy: "analyst",
         justification: "Condição estruturada conforme análise.",
         evidence: "Documento de teste, página 1.",
       })),
       primaryVertical: "V4",
+      verticalFit: "direct",
       secondaryVerticals: ["V5"],
       verticalReason: "Solução de saúde para Atenção Primária.",
       interviewDate: "2026-11-05",
       participants: "Administrador e decisor",
     };
     const pending = structuredClone(payload);
-    pending.scores[0].value = null;
+    // Critério obrigatório em branco (B1..C3) impede concluir; opcional (A1..A5) ficaria fora da conta.
+    pending.scores[defaultMethod.criteria.findIndex((c) => c.required)].value = null;
     assert.equal(
       (
         await req(path, "POST", {
@@ -186,7 +199,8 @@ await test("DISEC HTTP/PostgreSQL: permissões, simulação, versões, pendênci
       payload: pending,
     });
     assert.equal(response.status, 200);
-    assert.equal(response.data.items[0].result.notes.maturity, null);
+    assert.equal(response.data.items[0].result.complete, false);
+    assert.equal(response.data.items[0].result.final, null);
     assert.equal(
       (
         await req(path, "POST", {
@@ -207,7 +221,8 @@ await test("DISEC HTTP/PostgreSQL: permissões, simulação, versões, pendênci
     assert.equal(response.status, 200);
     row = response.data.items[0];
     assert.equal(row.result.status, "Converter");
-    assert.equal(row.result.final, 60);
+    // Meta 4: nota 4 em 1..5 → (4−1)/4 = 75 em todos os pilares.
+    assert.equal(row.result.final, 75);
 
     // Aprovação administrativa DISEC.
     const approvalPath =
@@ -220,6 +235,7 @@ await test("DISEC HTTP/PostgreSQL: permissões, simulação, versões, pendênci
     };
 
     // Administrador aprova a avaliação concluída.
+    await req("/demo/session", "POST", {profile:"ADMIN"});
     const approval = await req(
       approvalPath,
       "POST",
@@ -234,7 +250,7 @@ await test("DISEC HTTP/PostgreSQL: permissões, simulação, versões, pendênci
 
     assert.equal(
       approval.data.approval.approved_by,
-      "marina",
+      "lsnADMIN",
     );
 
     // A aprovação deve aparecer no histórico.
@@ -248,7 +264,7 @@ await test("DISEC HTTP/PostgreSQL: permissões, simulação, versões, pendênci
     assert.ok(approvedItem.approved_at);
     assert.equal(
       approvedItem.approved_by,
-      "marina",
+      "lsnADMIN",
     );
 
 
@@ -288,7 +304,7 @@ await test("DISEC HTTP/PostgreSQL: permissões, simulação, versões, pendênci
 
     assert.equal(
       approvedStartup.disecApproved.approvedBy,
-      "marina",
+      "lsnADMIN",
     );
 
     // Uma segunda aprovação deve ser recusada.
@@ -303,6 +319,7 @@ await test("DISEC HTTP/PostgreSQL: permissões, simulação, versões, pendênci
       409,
     );
 
+    await req("/demo/session", "POST", {profile:"ANALISTA"});
     assert.equal(
       (
         await req(path, "POST", {
@@ -321,6 +338,7 @@ await test("DISEC HTTP/PostgreSQL: permissões, simulação, versões, pendênci
       ),
       (e) => e.code === "23514",
     );
+    await req("/demo/session", "POST", {profile:"ADMIN"});
     const changed = structuredClone(config);
     changed.weights = { maturity: 50, alignment: 40, readiness: 10 };
     changed.thresholds.maturity = 70;
@@ -338,6 +356,7 @@ await test("DISEC HTTP/PostgreSQL: permissões, simulação, versões, pendênci
     assert.equal(response.data.items[0].method_version, 1);
     assert.equal(response.data.items[0].method.thresholds.maturity, 60);
     assert.equal(response.data.items[0].result.status, "Converter");
+    await req("/demo/session", "POST", {profile:"ANALISTA"});
     response = await req(path, "POST", { action: "create", methodVersion: 2 });
     assert.equal(response.status, 200);
     assert.equal(response.data.items.length, 2);
@@ -383,6 +402,7 @@ await test("DISEC HTTP/PostgreSQL: permissões, simulação, versões, pendênci
       ).status,
       403,
     );
+    await req("/demo/session", "POST", {profile:"ADMIN"});
     assert.equal(
       (await req(path, "POST", { action: "create", methodVersion: 2 })).status,
       403,

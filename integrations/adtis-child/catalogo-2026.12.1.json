@@ -1,0 +1,957 @@
+{
+  "form_versao": "2026.12.1",
+  "perguntas": [
+    {
+      "indice": 0,
+      "dimensao": "Estratégia e gestão",
+      "texto": "A organização tem por escrito sua missão ou seus objetivos?",
+      "etapa": 2,
+      "tipo": "sn",
+      "bloco": "Gestão",
+      "nota": "Ajuda a montar o seu plano de ação. Não entra na nota DISEC."
+    },
+    {
+      "indice": 1,
+      "dimensao": "Estratégia e gestão",
+      "texto": "Marque o que a organização faz para acompanhar resultados:",
+      "etapa": 2,
+      "tipo": "ck",
+      "bloco": "Gestão",
+      "nota": "Ajuda a montar o seu plano de ação. Não entra na nota DISEC."
+    },
+    {
+      "indice": 2,
+      "dimensao": "Estratégia e gestão",
+      "texto": "A organização já testou alguma ideia nova antes de adotá-la?",
+      "etapa": 2,
+      "tipo": "sn",
+      "bloco": "Gestão",
+      "nota": "Ajuda a montar o seu plano de ação. Não entra na nota DISEC."
+    },
+    {
+      "indice": 3,
+      "dimensao": "Solução e tecnologia",
+      "texto": "O que a organização oferece já foi usado por pessoas de fora da equipe?",
+      "etapa": 2,
+      "tipo": "sn",
+      "bloco": "Gestão",
+      "nota": "Ajuda a montar o seu plano de ação. Não entra na nota DISEC."
+    },
+    {
+      "indice": 4,
+      "dimensao": "Solução e tecnologia",
+      "texto": "Marque o que existe sobre o que a organização oferece:",
+      "etapa": 2,
+      "tipo": "ck",
+      "bloco": "Gestão",
+      "nota": "Ajuda a montar o seu plano de ação. Não entra na nota DISEC."
+    },
+    {
+      "indice": 5,
+      "dimensao": "Solução e tecnologia",
+      "texto": "Mais de uma pessoa da equipe sabe realizar as tarefas principais?",
+      "etapa": 3,
+      "tipo": "sn",
+      "bloco": "Gestão",
+      "nota": "Ajuda a montar o seu plano de ação. Não entra na nota DISEC."
+    },
+    {
+      "indice": 6,
+      "dimensao": "Processos e operação",
+      "texto": "Os processos principais estão escritos em passos?",
+      "etapa": 3,
+      "tipo": "sn",
+      "bloco": "Gestão",
+      "nota": "Ajuda a montar o seu plano de ação. Não entra na nota DISEC."
+    },
+    {
+      "indice": 7,
+      "dimensao": "Processos e operação",
+      "texto": "Marque os controles que existem hoje:",
+      "etapa": 3,
+      "tipo": "ck",
+      "bloco": "Gestão",
+      "nota": "Ajuda a montar o seu plano de ação. Não entra na nota DISEC."
+    },
+    {
+      "indice": 8,
+      "dimensao": "Processos e operação",
+      "texto": "Os arquivos e dados importantes têm cópia de segurança?",
+      "etapa": 3,
+      "tipo": "sn",
+      "bloco": "Gestão",
+      "nota": "Ajuda a montar o seu plano de ação. Não entra na nota DISEC."
+    },
+    {
+      "indice": 9,
+      "dimensao": "Solução e tecnologia",
+      "texto": "A organização usa ferramentas digitais para organizar o trabalho do dia a dia?",
+      "etapa": 3,
+      "tipo": "sn",
+      "bloco": "Gestão",
+      "nota": "Ajuda a montar o seu plano de ação. Não entra na nota DISEC."
+    },
+    {
+      "indice": 10,
+      "dimensao": "Público e relacionamento",
+      "texto": "A organização sabe quantas pessoas atende ou alcança por mês?",
+      "etapa": 3,
+      "tipo": "sn",
+      "bloco": "Gestão",
+      "nota": "Ajuda a montar o seu plano de ação. Não entra na nota DISEC."
+    },
+    {
+      "indice": 11,
+      "dimensao": "Público e relacionamento",
+      "texto": "A organização sabe quem são as pessoas que atende?",
+      "etapa": 4,
+      "tipo": "sn",
+      "bloco": "Gestão",
+      "nota": "Ajuda a montar o seu plano de ação. Não entra na nota DISEC."
+    },
+    {
+      "indice": 12,
+      "dimensao": "Público e relacionamento",
+      "texto": "Marque como a organização divulga o trabalho:",
+      "etapa": 4,
+      "tipo": "ck",
+      "bloco": "Gestão",
+      "nota": "Ajuda a montar o seu plano de ação. Não entra na nota DISEC."
+    },
+    {
+      "indice": 13,
+      "dimensao": "Finanças e captação de recursos",
+      "texto": "As entradas e saídas de dinheiro são registradas todo mês?",
+      "etapa": 4,
+      "tipo": "sn",
+      "bloco": "Gestão",
+      "nota": "Ajuda a montar o seu plano de ação. Não entra na nota DISEC."
+    },
+    {
+      "indice": 14,
+      "dimensao": "Finanças e captação de recursos",
+      "texto": "Marque o que existe sobre o orçamento:",
+      "etapa": 4,
+      "tipo": "ck",
+      "bloco": "Gestão",
+      "nota": "Ajuda a montar o seu plano de ação. Não entra na nota DISEC."
+    },
+    {
+      "indice": 15,
+      "dimensao": "Finanças e captação de recursos",
+      "texto": "A organização tem dinheiro guardado para pelo menos 3 meses de despesas?",
+      "etapa": 4,
+      "tipo": "sn",
+      "bloco": "Gestão",
+      "nota": "Ajuda a montar o seu plano de ação. Não entra na nota DISEC."
+    }
+  ],
+  "disec": [
+    {
+      "id": "B1_vertical",
+      "bloco": "Sua solução",
+      "criterio": "B1",
+      "tipo": "escolha",
+      "texto": "Em que área da saúde sua solução atua?",
+      "opcoes": [
+        [
+          "V1",
+          "Insumos farmacêuticos ativos (princípios ativos de remédios)"
+        ],
+        [
+          "V2",
+          "Reagentes e kits de diagnóstico"
+        ],
+        [
+          "V3",
+          "Equipamentos, dispositivos e materiais médico-hospitalares"
+        ],
+        [
+          "V4",
+          "Soluções digitais para a saúde"
+        ],
+        [
+          "V5",
+          "Inovação social em saúde"
+        ],
+        [
+          "V6",
+          "Ciência de fronteira em saúde"
+        ],
+        [
+          "ADJ",
+          "Outra área ligada à saúde"
+        ],
+        [
+          "OUT",
+          "Fora da saúde"
+        ]
+      ]
+    },
+    {
+      "id": "B1_encaixe",
+      "bloco": "Sua solução",
+      "criterio": "B1",
+      "tipo": "escolha",
+      "texto": "Como ela se encaixa nessa área?",
+      "opcoes": [
+        [
+          "direct",
+          "É a função principal (direto)"
+        ],
+        [
+          "complementary",
+          "Apoia essa área (complementar)"
+        ],
+        [
+          "adjacent",
+          "É ligada à saúde, mas não é cuidado nem diagnóstico (adjacente)"
+        ]
+      ]
+    },
+    {
+      "id": "A1",
+      "bloco": "Sua solução",
+      "criterio": "A1",
+      "tipo": "ancora",
+      "texto": "Em que estágio está a sua solução?",
+      "opcoes": [
+        [
+          "1",
+          "Ainda é uma ideia"
+        ],
+        [
+          "2",
+          "Temos um protótipo testado só pela equipe"
+        ],
+        [
+          "3",
+          "Já testamos com usuários de fora"
+        ],
+        [
+          "4",
+          "Está funcionando em piloto real com usuários da saúde"
+        ],
+        [
+          "5",
+          "Está em operação contínua"
+        ],
+        [
+          "ns",
+          "Não sei"
+        ]
+      ]
+    },
+    {
+      "id": "B3",
+      "bloco": "Saúde e SUS",
+      "criterio": "B3",
+      "tipo": "ancora",
+      "texto": "Como sua solução ajuda o SUS?",
+      "opcoes": [
+        [
+          "1",
+          "Não tem relação com o SUS"
+        ],
+        [
+          "2",
+          "Pode ajudar, mas ainda não sabemos como"
+        ],
+        [
+          "3",
+          "Ajuda de forma indireta"
+        ],
+        [
+          "4",
+          "Ajuda diretamente, ainda sem números"
+        ],
+        [
+          "5",
+          "Ajuda diretamente e já medimos o resultado"
+        ],
+        [
+          "ns",
+          "Não sei"
+        ]
+      ]
+    },
+    {
+      "id": "B3_problema",
+      "bloco": "Saúde e SUS",
+      "criterio": "B3",
+      "tipo": "marcar",
+      "texto": "Qual problema do SUS ela resolve?",
+      "opcoes": [
+        [
+          "acesso",
+          "Acesso"
+        ],
+        [
+          "fila",
+          "Fila"
+        ],
+        [
+          "custo",
+          "Custo"
+        ],
+        [
+          "qualidade",
+          "Qualidade"
+        ],
+        [
+          "vigilancia",
+          "Vigilância"
+        ],
+        [
+          "outro",
+          "Outro"
+        ]
+      ]
+    },
+    {
+      "id": "B3_nivel",
+      "bloco": "Saúde e SUS",
+      "criterio": "B3",
+      "tipo": "escolha",
+      "texto": "Em que nível de atenção ela atua?",
+      "opcoes": [
+        [
+          "primaria",
+          "Atenção primária"
+        ],
+        [
+          "especializada",
+          "Atenção especializada"
+        ],
+        [
+          "hospitalar",
+          "Hospitalar"
+        ],
+        [
+          "gestao",
+          "Gestão ou vigilância"
+        ],
+        [
+          "nenhum",
+          "Não se aplica"
+        ]
+      ]
+    },
+    {
+      "id": "B4",
+      "bloco": "Quem usa e quem paga",
+      "criterio": "B4",
+      "tipo": "ancora",
+      "texto": "Vocês conhecem quem usa a solução?",
+      "opcoes": [
+        [
+          "1",
+          "Ainda não"
+        ],
+        [
+          "2",
+          "Temos uma ideia geral"
+        ],
+        [
+          "3",
+          "Conhecemos em parte"
+        ],
+        [
+          "4",
+          "Sabemos bem e já falamos com essas pessoas"
+        ],
+        [
+          "5",
+          "Atendemos esse público e sabemos exatamente o que ele precisa"
+        ],
+        [
+          "ns",
+          "Não sei"
+        ]
+      ]
+    },
+    {
+      "id": "B4_usa",
+      "bloco": "Quem usa e quem paga",
+      "criterio": "B4",
+      "tipo": "marcar",
+      "texto": "Quem usa?",
+      "opcoes": [
+        [
+          "paciente",
+          "Paciente"
+        ],
+        [
+          "profissional_de_saude",
+          "Profissional de saúde"
+        ],
+        [
+          "gestor",
+          "Gestor"
+        ],
+        [
+          "outro",
+          "Outro"
+        ]
+      ]
+    },
+    {
+      "id": "B4_paga",
+      "bloco": "Quem usa e quem paga",
+      "criterio": "B4",
+      "tipo": "marcar",
+      "texto": "Quem decide e paga?",
+      "opcoes": [
+        [
+          "gestor_publico",
+          "Gestor público"
+        ],
+        [
+          "hospital_ou_clinica",
+          "Hospital ou clínica"
+        ],
+        [
+          "plano_de_saude",
+          "Plano de saúde"
+        ],
+        [
+          "paciente",
+          "Paciente"
+        ],
+        [
+          "outro",
+          "Outro"
+        ]
+      ]
+    },
+    {
+      "id": "A2",
+      "bloco": "Mercado",
+      "criterio": "A2",
+      "tipo": "ancora",
+      "texto": "Vocês já têm clientes ou pilotos?",
+      "opcoes": [
+        [
+          "1",
+          "Ainda não"
+        ],
+        [
+          "2",
+          "Temos conversas ou cartas de interesse"
+        ],
+        [
+          "3",
+          "Temos pilotos ou primeiros clientes"
+        ],
+        [
+          "4",
+          "Temos clientes que pagam"
+        ],
+        [
+          "5",
+          "Temos clientes que pagam todo mês ou contrato com instituição"
+        ],
+        [
+          "ns",
+          "Não sei"
+        ]
+      ]
+    },
+    {
+      "id": "A2_receita",
+      "bloco": "Mercado",
+      "criterio": "A2",
+      "tipo": "faixa",
+      "texto": "Qual a faixa de receita anual?",
+      "opcoes": [
+        [
+          "sem",
+          "Ainda sem receita"
+        ],
+        [
+          "ate_81mil",
+          "Até R$ 81 mil"
+        ],
+        [
+          "ate_360mil",
+          "R$ 81 mil a R$ 360 mil"
+        ],
+        [
+          "ate_4_8mi",
+          "R$ 360 mil a R$ 4,8 milhões"
+        ],
+        [
+          "acima_4_8mi",
+          "Acima de R$ 4,8 milhões"
+        ],
+        [
+          "nao_informar",
+          "Prefiro não informar"
+        ]
+      ]
+    },
+    {
+      "id": "A4_anvisa",
+      "bloco": "Regulatório e PI",
+      "criterio": "A4",
+      "tipo": "escolha",
+      "texto": "Sua solução precisa de registro na ANVISA?",
+      "opcoes": [
+        [
+          "sim",
+          "Sim"
+        ],
+        [
+          "nao",
+          "Não"
+        ],
+        [
+          "ns",
+          "Não sei"
+        ]
+      ]
+    },
+    {
+      "id": "A4",
+      "bloco": "Regulatório e PI",
+      "criterio": "A4",
+      "tipo": "ancora",
+      "texto": "Em que situação está o registro?",
+      "pulaSe": {
+        "id": "A4_anvisa",
+        "valor": "nao"
+      },
+      "opcoes": [
+        [
+          "1",
+          "Ainda não começamos"
+        ],
+        [
+          "2",
+          "Já sabemos o que é exigido"
+        ],
+        [
+          "3",
+          "Já demos entrada (ANVISA ou INPI)"
+        ],
+        [
+          "4",
+          "Parte dos produtos já está registrada ou patenteada"
+        ],
+        [
+          "5",
+          "O produto principal está registrado ou patenteado"
+        ],
+        [
+          "ns",
+          "Não sei"
+        ]
+      ]
+    },
+    {
+      "id": "A4_pi",
+      "bloco": "Regulatório e PI",
+      "criterio": "A4",
+      "tipo": "marcar",
+      "texto": "Vocês têm patente, software registrado ou marca?",
+      "opcoes": [
+        [
+          "patente",
+          "Patente"
+        ],
+        [
+          "software_registrado",
+          "Software registrado"
+        ],
+        [
+          "marca",
+          "Marca"
+        ],
+        [
+          "nenhum",
+          "Nenhum"
+        ]
+      ]
+    },
+    {
+      "id": "A5",
+      "bloco": "Capital",
+      "criterio": "A5",
+      "tipo": "ancora",
+      "texto": "Que recursos a empresa já recebeu?",
+      "opcoes": [
+        [
+          "1",
+          "Só dos fundadores"
+        ],
+        [
+          "2",
+          "Recurso próprio ou prêmio pequeno"
+        ],
+        [
+          "3",
+          "Edital de fomento inicial (como o Centelha)"
+        ],
+        [
+          "4",
+          "Fomento maior ou investidor-anjo"
+        ],
+        [
+          "5",
+          "Rodada de investimento"
+        ],
+        [
+          "ns",
+          "Não sei"
+        ]
+      ]
+    },
+    {
+      "id": "A5_faixa",
+      "bloco": "Capital",
+      "criterio": "A5",
+      "tipo": "faixa",
+      "texto": "Qual a faixa de valor recebido?",
+      "opcoes": [
+        [
+          "ate_100mil",
+          "Até R$ 100 mil"
+        ],
+        [
+          "ate_500mil",
+          "R$ 100 mil a R$ 500 mil"
+        ],
+        [
+          "ate_2mi",
+          "R$ 500 mil a R$ 2 milhões"
+        ],
+        [
+          "acima_2mi",
+          "Acima de R$ 2 milhões"
+        ],
+        [
+          "nao_informar",
+          "Prefiro não informar"
+        ]
+      ]
+    },
+    {
+      "id": "A3",
+      "bloco": "Equipe",
+      "criterio": "A3",
+      "tipo": "ancora",
+      "texto": "Como é a equipe hoje?",
+      "opcoes": [
+        [
+          "1",
+          "Uma pessoa só"
+        ],
+        [
+          "2",
+          "Fundadores, mas falta alguém técnico ou de negócio"
+        ],
+        [
+          "3",
+          "Equipe parcial, e sabemos o que falta"
+        ],
+        [
+          "4",
+          "Funções principais cobertas, com pouca experiência em saúde"
+        ],
+        [
+          "5",
+          "Equipe completa, com experiência em saúde"
+        ],
+        [
+          "ns",
+          "Não sei"
+        ]
+      ]
+    },
+    {
+      "id": "A3_equipe",
+      "bloco": "Equipe",
+      "criterio": "A3",
+      "tipo": "marcar",
+      "texto": "Quem existe na equipe?",
+      "opcoes": [
+        [
+          "tecnica",
+          "Técnica"
+        ],
+        [
+          "saude",
+          "Saúde"
+        ],
+        [
+          "regulatorio",
+          "Regulatório"
+        ],
+        [
+          "comercial",
+          "Comercial"
+        ],
+        [
+          "gestao",
+          "Gestão"
+        ]
+      ]
+    },
+    {
+      "id": "B5",
+      "bloco": "Território e vínculos",
+      "criterio": "B5",
+      "tipo": "ancora",
+      "texto": "Onde vocês estão?",
+      "opcoes": [
+        [
+          "1",
+          "Fora do Ceará, sem ligação com o estado"
+        ],
+        [
+          "2",
+          "Fora do Ceará, com contato pontual aqui"
+        ],
+        [
+          "3",
+          "Na Grande Fortaleza ou no interior"
+        ],
+        [
+          "4",
+          "Sede ou operação no território do Distrito"
+        ],
+        [
+          "5",
+          "Sede e operação no território, com parceria com instituição local"
+        ],
+        [
+          "ns",
+          "Não sei"
+        ]
+      ]
+    },
+    {
+      "id": "B5_instituicoes",
+      "bloco": "Território e vínculos",
+      "criterio": "B2",
+      "tipo": "marcar",
+      "texto": "Com que instituições vocês já trabalham?",
+      "opcoes": [
+        [
+          "universidade",
+          "Universidade"
+        ],
+        [
+          "hospital",
+          "Hospital"
+        ],
+        [
+          "fiocruz_ceara",
+          "Fiocruz Ceará"
+        ],
+        [
+          "sesa",
+          "Sesa"
+        ],
+        [
+          "incubadora",
+          "Incubadora"
+        ],
+        [
+          "outra",
+          "Outra"
+        ]
+      ]
+    },
+    {
+      "id": "C1",
+      "bloco": "Interesse no Distrito",
+      "criterio": "C1",
+      "tipo": "ancora",
+      "texto": "Vocês querem entrar no Distrito?",
+      "opcoes": [
+        [
+          "1",
+          "Não por enquanto"
+        ],
+        [
+          "2",
+          "Talvez, ainda sem pedido definido"
+        ],
+        [
+          "3",
+          "Sim, de forma geral"
+        ],
+        [
+          "4",
+          "Sim, sabemos o que queremos"
+        ],
+        [
+          "5",
+          "Sim, sabemos o que queremos e quando"
+        ],
+        [
+          "ns",
+          "Não sei"
+        ]
+      ]
+    },
+    {
+      "id": "C1_busca",
+      "bloco": "Interesse no Distrito",
+      "criterio": "C1",
+      "tipo": "marcar",
+      "texto": "O que vocês buscam?",
+      "opcoes": [
+        [
+          "piloto",
+          "Piloto"
+        ],
+        [
+          "parceria",
+          "Parceria"
+        ],
+        [
+          "sede",
+          "Sede"
+        ],
+        [
+          "mercado",
+          "Mercado"
+        ],
+        [
+          "investimento",
+          "Investimento"
+        ],
+        [
+          "outro",
+          "Outro"
+        ]
+      ]
+    },
+    {
+      "id": "C2",
+      "bloco": "Interesse no Distrito",
+      "criterio": "C2",
+      "tipo": "ancora",
+      "texto": "Quando vocês podem participar das próximas etapas?",
+      "opcoes": [
+        [
+          "1",
+          "Não temos disponibilidade"
+        ],
+        [
+          "2",
+          "Só de vez em quando"
+        ],
+        [
+          "3",
+          "Com limitações"
+        ],
+        [
+          "4",
+          "Com regularidade"
+        ],
+        [
+          "5",
+          "Já podemos fechar datas"
+        ],
+        [
+          "ns",
+          "Não sei"
+        ]
+      ]
+    },
+    {
+      "id": "C2_inicio",
+      "bloco": "Interesse no Distrito",
+      "criterio": "C2",
+      "tipo": "faixa",
+      "texto": "Quando poderiam começar?",
+      "opcoes": [
+        [
+          "ate_1m",
+          "Em até 1 mês"
+        ],
+        [
+          "ate_3m",
+          "De 1 a 3 meses"
+        ],
+        [
+          "ate_6m",
+          "De 3 a 6 meses"
+        ],
+        [
+          "mais_6m",
+          "Depois de 6 meses"
+        ],
+        [
+          "ns",
+          "Ainda não sei"
+        ]
+      ]
+    },
+    {
+      "id": "C3",
+      "bloco": "Interesse no Distrito",
+      "criterio": "C3",
+      "tipo": "ancora",
+      "texto": "Quem decide pela empresa vai participar da reunião?",
+      "opcoes": [
+        [
+          "1",
+          "Ainda não sabemos quem decide"
+        ],
+        [
+          "2",
+          "Sabemos quem é, mas não deve participar"
+        ],
+        [
+          "3",
+          "Participa alguém que fala por essa pessoa"
+        ],
+        [
+          "4",
+          "Participa de parte da reunião"
+        ],
+        [
+          "5",
+          "Participa da reunião toda"
+        ],
+        [
+          "ns",
+          "Não sei"
+        ]
+      ]
+    },
+    {
+      "id": "C3_cargo",
+      "bloco": "Interesse no Distrito",
+      "criterio": "C3",
+      "tipo": "escolha",
+      "texto": "Qual o cargo de quem decide?",
+      "opcoes": [
+        [
+          "fundador",
+          "Sócio(a) fundador(a)"
+        ],
+        [
+          "executivo",
+          "Diretor(a) executivo(a)"
+        ],
+        [
+          "socio",
+          "Outro(a) sócio(a)"
+        ],
+        [
+          "conselho",
+          "Conselho ou investidor"
+        ],
+        [
+          "indefinido",
+          "Ainda não definido"
+        ]
+      ]
+    }
+  ]
+}

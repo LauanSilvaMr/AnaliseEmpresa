@@ -68,7 +68,7 @@
  table.addEventListener('click',onAction);
  approved?.addEventListener('click',onAction);
  const originalDetails=detailsUser;
- detailsUser=function(id){originalDetails(id);const u=getUser(id);if(!u)return;
+ detailsUser=function(id){originalDetails(id);if(window.ADTIS_LIVE)return;const u=getUser(id);if(!u)return;
    if(u.status==='Pendente'){
      const note=document.createElement('div');note.className='adtis-gate-info';note.innerHTML=`<strong>Conta pendente · sem acesso</strong><p>Aprovação: ${u.accountApproved?'concluída':'não realizada'}. Liberação: pendente. Permissões efetivas: 0.</p>`;
      document.getElementById('editBody')?.prepend(note);

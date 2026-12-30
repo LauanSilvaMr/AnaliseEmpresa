@@ -1,3 +1,4 @@
+import { routeContract as renewalRouteContract } from "../server/authorization.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
@@ -259,6 +260,7 @@ test("delivery encryption binds purpose/digest, captures retry in memory without
     captured.get(deliveryDedupe).url.endsWith("#acesso/invite/" + secret.token),
   );
   assert.equal(captured.get(deliveryDedupe).code, code);
+  assert.equal(captured.get(deliveryDedupe).subject, "Convite ADTIS");
   assert.equal(
     revealVerificationCode(
       { digest: secret.digest, verificationCiphertext },
@@ -354,3 +356,5 @@ test("enterprise profile rejects forged identity fields, invalid contacts and im
   ])
     assert.throws(() => validateProfilePatch(patch));
 });
+
+test("document renewal route requires scoped document.request",()=>{const id="11111111-1111-4111-8111-111111111111";assert.deepEqual(renewalRouteContract("POST /api/workflow/documents/"+id+"/renew"),{action:"document.request",resource:{kind:"documents",id}});assert.notEqual(renewalRouteContract("GET /api/workflow/documents/"+id+"/renew")?.action,"document.request");assert.notEqual(renewalRouteContract("POST /api/workflow/plans/"+id+"/renew")?.action,"document.request");});

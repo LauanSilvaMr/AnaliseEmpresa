@@ -1,0 +1,1551 @@
+# MISSÃO — PLANEJAMENTO, DESENVOLVIMENTO E HOMOLOGAÇÃO DA GESTÃO DA PLATAFORMA — ADTIS V4
+
+## 1. Contexto do projeto
+
+O ADTIS V4 representa uma reconstrução arquitetural, tecnológica e funcional da plataforma ADTIS.
+
+Não deverá ser tratado como uma simples atualização visual do ADTIS V3, mas como uma plataforma moderna, modular, integrada, segura, escalável e preparada para evolução contínua.
+
+O ecossistema será composto por três sistemas:
+
+- ADTIS V4 — Sistema Mãe.
+- Sistema Filho — Formulários e coleta de informações.
+- Portal Empresa — Ambiente exclusivo das empresas.
+
+Os três sistemas deverão funcionar de forma integrada, mantendo suas responsabilidades, permissões e limites arquiteturais.
+
+O primeiro módulo planejado é o Web Analytics Global, responsável pelo monitoramento dos três sistemas em tempo real.
+
+O segundo módulo será denominado **Gestão da Plataforma**.
+
+## 2. Objetivo principal
+
+Construir uma central administrativa capaz de controlar, configurar, administrar e governar o funcionamento de todo o ecossistema ADTIS V4.
+
+A Gestão da Plataforma deverá permitir que responsáveis autorizados modifiquem comportamentos operacionais previamente implementados sem precisar alterar diretamente o código-fonte ou executar comandos manuais no banco de dados.
+
+Não desenvolver apenas interfaces demonstrativas.
+
+Cada funcionalidade deverá possuir:
+
+- Backend funcional.
+- API devidamente implementada.
+- Persistência no banco de dados.
+- Validação de informações.
+- Controle de permissões.
+- Tratamento de erros.
+- Histórico de alterações.
+- Auditoria.
+- Integração com o Web Analytics.
+- Atualização em tempo real, quando aplicável.
+- Testes automatizados.
+- Documentação técnica e funcional.
+
+## 3. Regras obrigatórias do projeto
+
+1. O ADTIS V4 deverá possuir um repositório GitHub independente.
+2. Não modificar o ADTIS V3.
+3. Não utilizar dados fictícios como evidência de funcionamento real.
+4. Não criar funcionalidades meramente demonstrativas.
+5. Não implementar inteligência artificial nesta etapa.
+6. Não implementar correções automáticas de problemas.
+7. Permitir operações administrativas manuais, autorizadas e auditadas.
+8. Não permitir execução arbitrária de código pela interface.
+9. Não expor credenciais, tokens ou informações confidenciais.
+10. Não modificar metodologias ou regras críticas sem autorização.
+11. Não realizar deploy em produção sem autorização.
+12. Não excluir registros históricos de auditoria pela interface administrativa.
+13. Não iniciar módulos posteriores sem autorização.
+14. Não considerar funcionalidades concluídas sem evidências verificáveis.
+15. Priorizar funcionalidades, arquitetura e segurança, sem realizar alterações visuais desnecessárias.
+16. Enquanto o planejamento geral do ADTIS V4 não estiver aprovado, limitar-se à especificação e documentação, sem iniciar a implementação.
+
+## 4. Ferramentas de desenvolvimento
+
+Utilizar, quando disponíveis e autorizadas:
+
+- $superpowers — planejamento, arquitetura, investigação, TDD e verificação.
+- $github — versionamento, análise de código, commits e rastreabilidade.
+- $context7 — documentação técnica atualizada.
+- $supabase — gerenciamento do banco, quando adotado.
+- $neon — infraestrutura PostgreSQL, quando adotada.
+- $sentinelx — gerenciamento autorizado de infraestrutura.
+- $resend — comunicação transacional.
+- $railway — infraestrutura, quando adotada.
+- $web-app-qa---release-copilot — testes e homologação.
+
+Não presumir que todas essas ferramentas ou provedores estarão disponíveis.
+
+Validar as dependências antes de utilizá-las e registrar alternativas quando necessário.
+
+## 5. Linguagens e tecnologias
+
+### Frontend
+
+- TypeScript.
+- React.
+- TSX.
+- Next.js.
+- HTML5.
+- CSS3.
+
+Utilizar componentes reutilizáveis, tipagem rigorosa, gerenciamento consistente de estado e integração com APIs reais.
+
+### Backend
+
+- TypeScript.
+- Node.js.
+- NestJS.
+- APIs REST.
+- Validação de dados.
+- Arquitetura modular.
+- Injeção de dependências.
+- Serviços independentes por domínio.
+- Tratamento centralizado de erros.
+
+### Banco de dados
+
+- PostgreSQL.
+- SQL.
+- Prisma ORM.
+- Migrações versionadas.
+- Transações.
+- Índices.
+- Restrições de integridade.
+- Controle de concorrência.
+- Políticas de acesso e RLS, quando aplicáveis.
+
+### Comunicação em tempo real
+
+- Server-Sent Events — SSE.
+- WebSockets, somente quando houver necessidade de comunicação bidirecional persistente.
+- Redis.
+- Redis Streams.
+- BullMQ.
+- Arquitetura orientada a eventos.
+- Transactional Outbox.
+- Workers assíncronos.
+
+### Infraestrutura
+
+- Docker.
+- Docker Compose.
+- Linux.
+- Nginx ou outro proxy reverso adequado.
+- TLS.
+- Variáveis de ambiente.
+- Armazenamento seguro de segredos.
+- Ambientes isolados.
+
+### Observabilidade
+
+- OpenTelemetry.
+- Prometheus.
+- Grafana.
+- Loki.
+- Logs estruturados.
+- Métricas de desempenho.
+- Rastreamento distribuído.
+
+### Testes
+
+- Jest.
+- Vitest, quando aplicável.
+- Supertest.
+- Playwright.
+- k6.
+- Testes unitários.
+- Testes de integração.
+- Testes E2E.
+- Testes de segurança.
+- Testes de carga.
+
+As tecnologias constituem uma proposta arquitetural inicial. Validar compatibilidade, necessidade e custo operacional antes da adoção definitiva.
+
+Não introduzir linguagens ou serviços adicionais sem uma justificativa técnica concreta.
+
+## 6. Arquitetura central
+
+Desenvolver um núcleo denominado Platform Core.
+
+O Platform Core deverá ser responsável por:
+
+- Configurações globais.
+- Configurações individuais dos sistemas.
+- Controle de funcionalidades.
+- Regras de negócio.
+- Fluxos operacionais.
+- Eventos administrativos.
+- Versionamento.
+- Dependências.
+- Auditoria.
+- Sincronização.
+- Integrações.
+- Políticas operacionais.
+
+A Gestão da Plataforma deverá comunicar-se com o Platform Core por meio de APIs autenticadas.
+
+O Platform Core será a fonte oficial das configurações administrativas.
+
+O Sistema Mãe, o Sistema Filho e o Portal Empresa deverão consumir essas configurações por contratos de integração versionados.
+
+Não permitir acesso indiscriminado entre bancos de dados dos diferentes sistemas.
+
+Priorizar uma arquitetura modular inicialmente, evitando microserviços desnecessários.
+
+## 7. Perfis e permissões
+
+Preservar os quatro perfis definidos para o ADTIS V4:
+
+### Super Administrador
+
+Deverá existir apenas um Super Administrador ativo, com controle global das configurações administrativas autorizadas.
+
+Responsabilidades:
+
+- Administração dos três sistemas.
+- Configurações críticas.
+- Gestão de funcionalidades.
+- Administração de integrações.
+- Aprovação de alterações.
+- Gestão de infraestrutura autorizada.
+- Controle de ambientes.
+- Restauração de configurações.
+- Consulta aos registros de auditoria.
+
+O Super Administrador não poderá adulterar ou excluir seus próprios registros de auditoria pela aplicação.
+
+### Administrador
+
+Poderá receber permissões administrativas específicas, caso essa delegação seja aprovada.
+
+Não deverá possuir acesso irrestrito a configurações críticas por padrão.
+
+### Analista Geral
+
+Não deverá acessar configurações globais da plataforma por padrão.
+
+Deverá utilizar apenas funcionalidades operacionais correspondentes às suas permissões.
+
+### Usuário Empresa/Startup
+
+Não deverá acessar a Gestão da Plataforma.
+
+Seu acesso será limitado ao Portal Empresa e às informações autorizadas da própria organização.
+
+### Requisitos adicionais
+
+- RBAC.
+- Permissões granulares.
+- Menor privilégio.
+- Verificação obrigatória no backend.
+- Isolamento de informações empresariais.
+- Confirmação reforçada para operações críticas.
+- Revogação de acessos.
+- Reautenticação para ações sensíveis.
+
+A política definitiva de delegação administrativa e recuperação do Super Administrador deverá ser aprovada antes da implementação.
+
+# 8. SUBMÓDULOS OBRIGATÓRIOS
+
+## 8.1 — Configurações institucionais
+
+Desenvolver funcionalidades para administrar:
+
+- Nome institucional.
+- Identidade institucional.
+- Informações de contato.
+- Endereços.
+- Domínios e subdomínios.
+- Idiomas.
+- Fuso horário.
+- Formatos de datas.
+- Calendário institucional.
+- Dias úteis.
+- Feriados.
+- Horários de funcionamento.
+- Termos de uso.
+- Políticas de privacidade.
+- Políticas internas.
+- Versionamento de documentos institucionais.
+- Controle de aceite.
+- Histórico de alterações.
+
+Permitir publicação programada de configurações institucionais.
+
+Preservar a versão aceita individualmente por cada usuário.
+
+Alterações não deverão apagar versões anteriores.
+
+## 8.2 — Gerenciamento de funcionalidades
+
+Implementar um motor central de Feature Flags.
+
+Permitir:
+
+- Ativar funcionalidades.
+- Desativar funcionalidades.
+- Suspender temporariamente funcionalidades.
+- Configurar disponibilidade por sistema.
+- Configurar disponibilidade por ambiente.
+- Configurar disponibilidade por perfil.
+- Liberar funcionalidades para grupos autorizados.
+- Programar ativações e desativações.
+- Administrar funcionalidades experimentais.
+- Identificar funcionalidades dependentes.
+- Registrar alterações.
+- Restaurar configurações anteriores.
+- Definir comportamento padrão.
+- Consultar o estado efetivo de cada funcionalidade.
+
+Cada funcionalidade deverá possuir:
+
+- Identificador único.
+- Nome.
+- Descrição.
+- Responsável.
+- Sistema relacionado.
+- Estado.
+- Criticidade.
+- Dependências.
+- Versão.
+- Data de alteração.
+- Justificativa.
+- Política de segurança.
+- Estado de sincronização.
+
+A desativação deverá ser respeitada pelo backend, não apenas pela interface.
+
+Não permitir que Feature Flags contornem permissões de acesso.
+
+## 8.3 — Gerenciamento dos sistemas integrados
+
+Criar um registro central dos três sistemas.
+
+Permitir:
+
+- Cadastrar sistemas autorizados.
+- Identificar versões.
+- Verificar disponibilidade.
+- Consultar última comunicação.
+- Controlar configurações individuais.
+- Administrar credenciais de integração.
+- Suspender conexões.
+- Reativar conexões.
+- Configurar manutenção.
+- Configurar permissões de comunicação.
+- Consultar eventos transmitidos.
+- Consultar eventos recebidos.
+- Identificar falhas de sincronização.
+- Reprocessar eventos manualmente.
+- Consultar compatibilidade de versões.
+- Consultar histórico operacional.
+
+Cada sistema deverá possuir identificação própria e autenticação entre serviços.
+
+Diferenciar claramente:
+
+- Sistema disponível.
+- Sistema indisponível.
+- Sistema em manutenção.
+- Sistema degradado.
+- Sistema desconectado.
+- Sistema com sincronização pendente.
+- Sistema com versão incompatível.
+
+Não apresentar uma configuração como sincronizada antes da confirmação efetiva do sistema destinatário.
+
+## 8.4 — Motor de regras de negócio
+
+Desenvolver um motor declarativo de regras.
+
+Cada regra deverá possuir:
+
+- Nome.
+- Descrição.
+- Evento de origem.
+- Condições.
+- Ações permitidas.
+- Exceções.
+- Prioridade.
+- Estado.
+- Vigência.
+- Versão.
+- Autor.
+- Justificativa.
+- Dependências.
+- Histórico de execução.
+
+Permitir condições combinadas utilizando operadores lógicos AND e OR, comparações e verificações de estado.
+
+Exemplos:
+
+- Impedir publicação de avaliações incompletas.
+- Encaminhar formulários recebidos para triagem.
+- Notificar responsáveis sobre documentos próximos do vencimento.
+- Impedir criação de contas sem requisitos obrigatórios.
+- Registrar pendências quando prazos forem ultrapassados.
+- Impedir liberação de resultados sem autorização.
+
+O motor deverá possuir:
+
+- Validação de regras.
+- Detecção de conflitos.
+- Detecção de dependências circulares.
+- Simulação.
+- Versionamento.
+- Publicação.
+- Desativação.
+- Reversão.
+- Histórico de resultados.
+- Explicação das condições avaliadas.
+
+Não permitir JavaScript arbitrário, SQL arbitrário ou comandos de terminal.
+
+As regras operacionais não poderão substituir as regras oficiais das metodologias DISEC e TRL.
+
+## 8.5 — Gestão de fluxos de trabalho
+
+Implementar um motor de fluxos baseado em máquinas de estados.
+
+Permitir:
+
+- Criar fluxos.
+- Configurar etapas.
+- Definir estados iniciais e finais.
+- Configurar transições.
+- Definir responsáveis.
+- Configurar permissões.
+- Definir requisitos obrigatórios.
+- Configurar prazos.
+- Definir níveis de aprovação.
+- Configurar retornos.
+- Registrar pendências.
+- Configurar cancelamentos.
+- Configurar reaberturas.
+- Configurar escalonamentos.
+- Versionar fluxos.
+- Simular transições.
+- Consultar histórico.
+
+Exemplo de fluxo empresarial:
+
+Recebimento do formulário → Triagem → Análise → Validação → Aprovação → Liberação autorizada dos resultados → Acompanhamento empresarial.
+
+Cada transição deverá ser validada no backend.
+
+Alterações em fluxos não deverão modificar silenciosamente processos que já estejam em andamento.
+
+Definir políticas explícitas de migração de processos entre versões.
+
+## 8.6 — Gestão de integrações e APIs
+
+Desenvolver uma central de administração de integrações.
+
+Permitir:
+
+- Cadastrar integrações.
+- Configurar provedores.
+- Configurar endpoints.
+- Administrar referências a credenciais.
+- Testar conexões.
+- Habilitar integrações.
+- Desabilitar integrações.
+- Configurar limites de requisições.
+- Configurar timeouts.
+- Administrar webhooks.
+- Consultar erros.
+- Consultar eventos.
+- Consultar consumo.
+- Consultar latência.
+- Consultar custos disponíveis.
+- Revogar credenciais.
+- Rotacionar credenciais.
+- Reprocessar operações manualmente.
+
+Preparar adaptadores para serviços como:
+
+- Resend.
+- ViaCEP.
+- Serviços autorizados de consulta de CNPJ.
+- Provedores de armazenamento.
+- Provedores de autenticação.
+- Serviços de monitoramento.
+- Provedores de hospedagem.
+- Sistema Filho.
+- Portal Empresa.
+
+Cada integração deverá ser independente e substituível.
+
+Implementar proteção contra SSRF, validação de URLs, limites de tamanho, autenticação e assinatura de webhooks, proteção contra replay e idempotência.
+
+Nunca exibir segredos completos depois do armazenamento.
+
+## 8.7 — Segurança e privacidade
+
+Desenvolver uma central de políticas de segurança.
+
+Permitir configurar, dentro dos limites seguros:
+
+- Políticas de senha.
+- Autenticação multifator.
+- Duração de sessões.
+- Expiração de sessões.
+- Limites de tentativas.
+- Bloqueios temporários.
+- Revogação de sessões.
+- Controle de dispositivos.
+- Políticas de acesso.
+- Restrições administrativas.
+- Limites de requisições.
+- Políticas de retenção.
+- Consentimentos e demais registros aplicáveis.
+- Privacidade empresarial.
+- Anonimização.
+- Exportação autorizada de dados pessoais.
+- Solicitações relacionadas à LGPD.
+- Registro de eventos de segurança.
+
+Implementar:
+
+- HTTPS.
+- Criptografia de informações sensíveis.
+- Armazenamento seguro de senhas.
+- Proteção contra XSS.
+- Proteção contra CSRF.
+- Proteção contra SQL Injection.
+- Proteção contra IDOR.
+- Proteção contra ataques de força bruta.
+- Validação de entradas.
+- Controle de acesso no backend.
+- Privilégios mínimos.
+
+As configurações administrativas não poderão desativar proteções essenciais do sistema.
+
+## 8.8 — Gestão de comunicação
+
+Desenvolver o núcleo de configuração dos canais de comunicação.
+
+Permitir:
+
+- Configurar remetentes.
+- Configurar domínios de envio.
+- Configurar provedores.
+- Criar modelos de e-mails.
+- Editar modelos.
+- Versionar modelos.
+- Configurar variáveis dinâmicas autorizadas.
+- Visualizar modelos.
+- Enviar testes.
+- Configurar destinatários.
+- Configurar prioridades.
+- Configurar horários.
+- Configurar limites.
+- Consultar filas.
+- Consultar falhas.
+- Consultar entregas.
+- Reenviar mensagens autorizadas.
+- Administrar notificações internas.
+
+Preparar suporte a:
+
+- Verificação de e-mail.
+- Recuperação de conta.
+- Convites.
+- Aprovação cadastral.
+- Pendências.
+- Resultados autorizados.
+- Alertas operacionais.
+- Alertas de infraestrutura.
+- Comunicados institucionais.
+
+Impedir exposição de tokens de autenticação nos logs.
+
+Registrar versões, destinatários autorizados, eventos de entrega e falhas, sem armazenar conteúdo sensível desnecessário.
+
+## 8.9 — Gestão de dados
+
+Desenvolver recursos centralizados de administração de dados.
+
+Permitir:
+
+- Dicionário de dados.
+- Campos personalizados.
+- Campos obrigatórios.
+- Validação de formatos.
+- Importação.
+- Exportação.
+- Identificação de duplicidades.
+- Unificação controlada de registros.
+- Verificação de integridade.
+- Arquivamento.
+- Recuperação autorizada.
+- Políticas de retenção.
+- Classificação de informações.
+- Identificação da origem dos dados.
+- Histórico de modificações.
+- Controle de qualidade.
+- Análise de inconsistências.
+
+Toda importação deverá possuir:
+
+- Validação prévia.
+- Identificação de erros.
+- Simulação.
+- Relatório de impacto.
+- Confirmação.
+- Registro de execução.
+- Tratamento transacional ou processamento controlado em lotes.
+
+Não mesclar ou corrigir registros automaticamente.
+
+Não disponibilizar um editor SQL irrestrito na interface.
+
+## 8.10 — Gestão de infraestrutura
+
+Desenvolver uma central de controle operacional da infraestrutura.
+
+Preparar integração com:
+
+- Servidores.
+- Containers.
+- Bancos PostgreSQL.
+- Redis.
+- Workers.
+- Filas.
+- Armazenamento.
+- Serviços de autenticação.
+- Serviços de comunicação.
+- Proxies reversos.
+- Certificados TLS.
+- DNS.
+- Hospedagem.
+
+Permitir, conforme suporte dos provedores:
+
+- Consultar serviços.
+- Consultar configurações autorizadas.
+- Identificar versões.
+- Verificar disponibilidade.
+- Consultar dependências.
+- Reiniciar serviços autorizados.
+- Pausar workers.
+- Retomar workers.
+- Suspender processamento.
+- Verificar conexões.
+- Administrar limites disponíveis.
+
+Operações críticas deverão exigir autorização, confirmação, justificativa e auditoria.
+
+Não disponibilizar terminal irrestrito.
+
+Não executar comandos arbitrários.
+
+Não realizar correções automáticas.
+
+## 8.11 — Gestão de ambientes
+
+Separar os ambientes:
+
+- Desenvolvimento.
+- Homologação.
+- Produção.
+
+Cada ambiente deverá possuir:
+
+- Banco de dados isolado.
+- Credenciais próprias.
+- Variáveis de ambiente próprias.
+- Integrações específicas.
+- Configurações próprias.
+- Políticas de acesso.
+- Registro de versões.
+- Auditoria independente.
+
+Permitir comparação entre configurações dos ambientes.
+
+Identificar divergências e incompatibilidades.
+
+Permitir promoção controlada de configurações previamente aprovadas.
+
+Não copiar automaticamente informações pessoais de produção para desenvolvimento ou homologação.
+
+Não permitir que uma operação realizada em homologação modifique produção.
+
+## 8.12 — Gestão de versões e atualizações
+
+Desenvolver um registro central de versões.
+
+Cada versão deverá possuir:
+
+- Identificador.
+- Sistema relacionado.
+- Data.
+- Autor.
+- Commit associado, quando disponível.
+- Alterações realizadas.
+- Dependências.
+- Migrações.
+- Compatibilidade.
+- Estado.
+- Resultado dos testes.
+- Histórico de implantação.
+
+Permitir:
+
+- Consultar versões.
+- Comparar versões.
+- Registrar atualizações.
+- Aprovar versões.
+- Programar atualizações autorizadas.
+- Consultar histórico.
+- Identificar incompatibilidades.
+- Solicitar reversão controlada.
+
+A reversão de código, configurações e banco de dados deverá ser tratada separadamente.
+
+Não presumir que toda migração de banco possa ser revertida com segurança.
+
+## 8.13 — Continuidade operacional
+
+Desenvolver funcionalidades para:
+
+- Backups.
+- Gestão de políticas de backup.
+- Retenção de backups.
+- Verificação de integridade.
+- Testes de restauração.
+- Restauração autorizada.
+- Modo de manutenção.
+- Modo somente leitura.
+- Gestão de contingência.
+- Registro de incidentes.
+- Recuperação de desastres.
+- Procedimentos de emergência.
+
+Registrar:
+
+- Data do backup.
+- Origem.
+- Tamanho.
+- Integridade.
+- Estado.
+- Retenção.
+- Responsável.
+- Histórico de restauração.
+
+Definir objetivos de recuperação RPO e RTO de acordo com a criticidade dos sistemas.
+
+Não declarar um backup recuperável sem teste ou evidência adequada.
+
+## 8.14 — Custos operacionais
+
+Desenvolver uma central de administração dos custos da plataforma.
+
+Permitir:
+
+- Cadastrar serviços contratados.
+- Registrar fornecedores.
+- Registrar planos.
+- Registrar assinaturas.
+- Registrar despesas.
+- Consultar consumo.
+- Consultar limites.
+- Configurar orçamento.
+- Configurar alertas.
+- Consultar histórico financeiro.
+- Comparar custos entre períodos.
+- Identificar aumentos de consumo.
+- Registrar vencimentos.
+- Administrar renovações.
+
+Considerar:
+
+- Hospedagem.
+- Bancos de dados.
+- Armazenamento.
+- Domínios.
+- APIs.
+- Serviços de e-mail.
+- Infraestrutura.
+- Licenças.
+
+Diferenciar valores reais, estimados e indisponíveis.
+
+Não inventar custos ou informações de faturamento.
+
+Não contratar, cancelar ou alterar planos automaticamente.
+
+## 8.15 — Alterações e auditoria
+
+Desenvolver auditoria administrativa transversal.
+
+Cada operação deverá registrar:
+
+- Identificador.
+- Usuário responsável.
+- Perfil.
+- Data e horário.
+- Sistema.
+- Ambiente.
+- Recurso.
+- Operação.
+- Estado anterior.
+- Estado posterior.
+- Justificativa, quando exigida.
+- Resultado.
+- Identificador de correlação.
+- Impactos.
+- Eventos relacionados.
+- Reversões.
+
+Permitir:
+
+- Consultar histórico.
+- Pesquisar alterações.
+- Filtrar por sistema.
+- Filtrar por responsável.
+- Filtrar por período.
+- Filtrar por criticidade.
+- Comparar versões.
+- Exportar registros autorizados.
+- Investigar eventos.
+- Consultar linha do tempo.
+
+Utilizar registros append-only, permissões restritivas e armazenamento protegido.
+
+Preparar mecanismos adicionais de detecção de adulterações.
+
+Não apresentar a auditoria como absolutamente inviolável.
+
+Aplicar mascaramento de dados sensíveis.
+
+## 8.16 — Tarefas programadas
+
+Desenvolver uma central para administrar tarefas recorrentes e processamento assíncrono.
+
+Permitir:
+
+- Cadastrar tarefas autorizadas.
+- Configurar frequência.
+- Configurar horários.
+- Configurar fuso horário.
+- Ativar tarefas.
+- Desativar tarefas.
+- Pausar tarefas.
+- Retomar tarefas.
+- Cancelar execuções permitidas.
+- Reexecutar tarefas manualmente.
+- Consultar filas.
+- Consultar progresso.
+- Consultar resultados.
+- Consultar falhas.
+- Consultar próximas execuções.
+- Configurar limites de concorrência.
+
+Preparar tarefas para:
+
+- Sincronização de sistemas.
+- Notificações.
+- Geração de relatórios.
+- Verificação de vencimentos.
+- Verificação de integrações.
+- Backups autorizados.
+- Processamento de eventos.
+
+Implementar idempotência, controle de concorrência, dead-letter queue e prevenção de execuções duplicadas.
+
+Tentativas técnicas de entrega poderão ser configuradas, mas não deverão modificar regras ou corrigir dados automaticamente.
+
+## 8.17 — Simulação de configurações
+
+Desenvolver um mecanismo de simulação administrativa.
+
+Permitir avaliar previamente:
+
+- Alterações em regras.
+- Alterações em fluxos.
+- Desativação de funcionalidades.
+- Mudanças em requisitos.
+- Alterações em integrações.
+- Mudanças em políticas operacionais.
+- Alterações em configurações globais.
+
+A simulação deverá informar:
+
+- Sistemas afetados.
+- Funcionalidades afetadas.
+- Registros potencialmente afetados.
+- Processos em andamento.
+- Dependências.
+- Riscos.
+- Restrições.
+- Possíveis consequências.
+- Possibilidade de reversão.
+
+Não modificar dados reais durante uma simulação.
+
+Não enviar notificações reais.
+
+Não executar ações externas.
+
+Identificar a versão e o momento dos dados utilizados, informando limitações da estimativa.
+
+## 8.18 — Dependências e impactos
+
+Desenvolver um registro de dependências entre:
+
+- Sistemas.
+- Módulos.
+- Funcionalidades.
+- APIs.
+- Integrações.
+- Regras.
+- Fluxos.
+- Tarefas.
+- Serviços.
+- Configurações.
+
+Classificar dependências como:
+
+- Obrigatórias.
+- Opcionais.
+- Críticas.
+- Operacionais.
+- Externas.
+
+Antes de alterações importantes, verificar:
+
+- Serviços dependentes.
+- Compatibilidade.
+- Processos ativos.
+- Restrições de segurança.
+- Dependências circulares.
+- Possibilidade de indisponibilidade.
+- Impactos diretos e indiretos.
+
+Bloquear operações incompatíveis com requisitos críticos.
+
+Exigir confirmação adicional para operações permitidas de alto impacto.
+
+# 9. MOTOR CENTRAL DE CONFIGURAÇÕES
+
+Desenvolver um serviço central responsável pela leitura, validação, gravação, versionamento e distribuição das configurações.
+
+Cada configuração deverá possuir:
+
+- Chave única.
+- Nome.
+- Descrição.
+- Tipo.
+- Valor.
+- Valor padrão.
+- Escopo.
+- Ambiente.
+- Sistema.
+- Criticidade.
+- Restrições.
+- Versão.
+- Autor.
+- Data de atualização.
+- Justificativa.
+- Estado de publicação.
+- Estado de sincronização.
+
+Suportar configurações:
+
+- Booleanas.
+- Numéricas.
+- Textuais.
+- Enumeradas.
+- Temporais.
+- Estruturadas por esquemas validados.
+
+Definir regras explícitas de precedência entre configurações globais, individuais e de ambiente.
+
+Utilizar validação de esquemas e controle de concorrência otimista.
+
+Não permitir a alteração simultânea de uma configuração sem detectar conflitos de versão.
+
+# 10. CICLO DE VIDA DAS ALTERAÇÕES
+
+Implementar os estados:
+
+1. Rascunho.
+2. Em validação.
+3. Validado.
+4. Aguardando autorização.
+5. Autorizado.
+6. Publicado.
+7. Em sincronização.
+8. Sincronizado.
+9. Parcialmente sincronizado.
+10. Falha.
+11. Rejeitado.
+12. Cancelado.
+13. Revertido.
+
+Cada estado deverá possuir transições permitidas e responsabilidades definidas.
+
+Exemplo:
+
+O Super Administrador solicita a suspensão do recebimento de formulários.
+
+O backend verifica suas permissões.
+
+O motor de dependências verifica os impactos.
+
+A plataforma apresenta as consequências.
+
+O Super Administrador confirma e informa a justificativa.
+
+A alteração é registrada no PostgreSQL juntamente com sua auditoria e o evento de integração.
+
+O Sistema Filho recebe o evento.
+
+O Sistema Filho aplica a configuração.
+
+O Sistema Filho confirma a versão aplicada.
+
+O Web Analytics recebe o resultado.
+
+A interface apresenta a sincronização confirmada.
+
+Caso o sistema esteja indisponível, registrar a configuração como pendente de sincronização.
+
+Para configurações críticas de segurança, estabelecer comportamento seguro em caso de indisponibilidade ou divergência.
+
+# 11. ARQUITETURA EM TEMPO REAL
+
+Não utilizar consultas completas ao banco de dados a cada segundo.
+
+Implementar:
+
+- Eventos persistentes.
+- Redis Streams.
+- Transactional Outbox.
+- Processamento assíncrono.
+- Comunicação SSE.
+- Identificadores únicos de eventos.
+- Controle de versões.
+- Confirmação de recebimento.
+- Confirmação de aplicação.
+- Reconexão.
+- Reprocessamento autorizado.
+- Recuperação de eventos não recebidos.
+- Controle de duplicidade.
+- Identificação de informações desatualizadas.
+
+Eventos iniciais:
+
+- platform.setting.created
+- platform.setting.updated
+- platform.setting.published
+- platform.setting.reverted
+- platform.feature.enabled
+- platform.feature.disabled
+- platform.rule.created
+- platform.rule.published
+- platform.workflow.updated
+- platform.integration.updated
+- platform.integration.failed
+- platform.system.connected
+- platform.system.disconnected
+- platform.sync.requested
+- platform.sync.completed
+- platform.sync.failed
+- platform.job.started
+- platform.job.completed
+- platform.job.failed
+- platform.security.policy.updated
+- platform.maintenance.started
+- platform.maintenance.finished
+- platform.audit.created
+
+O PostgreSQL deverá permanecer como fonte oficial das informações persistentes.
+
+O Redis não deverá ser a única fonte de registros administrativos.
+
+# 12. BANCO DE DADOS
+
+Planejar inicialmente as seguintes entidades:
+
+### Configurações
+
+- platform_settings
+- platform_setting_versions
+- platform_setting_scopes
+- platform_setting_changes
+- platform_setting_approvals
+
+### Funcionalidades
+
+- feature_flags
+- feature_flag_versions
+- feature_flag_scopes
+- feature_dependencies
+
+### Sistemas
+
+- registered_systems
+- system_environments
+- system_connections
+- system_configuration_versions
+- system_sync_status
+- system_sync_attempts
+
+### Regras
+
+- business_rules
+- business_rule_versions
+- business_rule_conditions
+- business_rule_actions
+- business_rule_executions
+
+### Fluxos
+
+- workflow_definitions
+- workflow_versions
+- workflow_states
+- workflow_transitions
+- workflow_permissions
+- workflow_instances
+- workflow_history
+
+### Integrações
+
+- integrations
+- integration_providers
+- integration_configurations
+- integration_secret_references
+- integration_webhooks
+- integration_requests
+- integration_errors
+
+### Segurança
+
+- security_policies
+- security_policy_versions
+- privacy_policies
+- privacy_policy_versions
+- policy_acceptances
+- security_events
+
+### Comunicação
+
+- communication_channels
+- notification_templates
+- notification_template_versions
+- notification_rules
+- notification_deliveries
+
+### Dados
+
+- data_dictionary
+- custom_fields
+- data_validation_rules
+- data_imports
+- data_exports
+- data_quality_reports
+
+### Infraestrutura
+
+- infrastructure_services
+- infrastructure_dependencies
+- infrastructure_operations
+- infrastructure_operation_results
+
+### Versões
+
+- system_releases
+- release_dependencies
+- release_approvals
+- release_history
+
+### Continuidade
+
+- backup_policies
+- backup_records
+- restore_operations
+- maintenance_windows
+- incident_records
+
+### Custos
+
+- service_providers
+- service_subscriptions
+- operational_expenses
+- usage_records
+- operational_budgets
+
+### Tarefas
+
+- scheduled_jobs
+- scheduled_job_versions
+- scheduled_job_executions
+- scheduled_job_failures
+
+### Simulações
+
+- configuration_simulations
+- simulation_results
+- dependency_records
+- impact_assessments
+
+### Auditoria e eventos
+
+- platform_audit_logs
+- administrative_operations
+- outbox_events
+- event_deliveries
+- event_processing_records
+
+Essa lista representa um modelo conceitual inicial.
+
+Revisar normalização, responsabilidades, cardinalidades e possíveis redundâncias antes de criar as tabelas definitivas.
+
+Implementar chaves primárias, chaves estrangeiras, índices, restrições, políticas de acesso e migrações versionadas.
+
+# 13. APIs ADMINISTRATIVAS
+
+Desenvolver contratos REST versionados.
+
+Exemplos de grupos de endpoints:
+
+- /api/v1/platform/settings
+- /api/v1/platform/settings/versions
+- /api/v1/platform/features
+- /api/v1/platform/systems
+- /api/v1/platform/systems/sync
+- /api/v1/platform/rules
+- /api/v1/platform/workflows
+- /api/v1/platform/integrations
+- /api/v1/platform/security
+- /api/v1/platform/communication
+- /api/v1/platform/data
+- /api/v1/platform/infrastructure
+- /api/v1/platform/environments
+- /api/v1/platform/releases
+- /api/v1/platform/backups
+- /api/v1/platform/maintenance
+- /api/v1/platform/costs
+- /api/v1/platform/audit
+- /api/v1/platform/jobs
+- /api/v1/platform/simulations
+- /api/v1/platform/dependencies
+- /api/v1/platform/events/stream
+
+Cada endpoint deverá possuir:
+
+- Autenticação.
+- Autorização.
+- Validação.
+- Tipagem.
+- Documentação OpenAPI.
+- Tratamento de erros.
+- Identificador de correlação.
+- Auditoria, quando aplicável.
+- Testes.
+- Rate limiting.
+- Paginação e filtros, quando aplicáveis.
+
+Operações críticas deverão possuir endpoints específicos, evitando alterações genéricas irrestritas.
+
+# 14. INTEGRAÇÃO COM WEB ANALYTICS
+
+Toda a Gestão da Plataforma deverá estar integrada ao primeiro módulo do ADTIS V4.
+
+Monitorar:
+
+- Utilização das funcionalidades.
+- Operações administrativas.
+- Alterações realizadas.
+- Latência das APIs.
+- Desempenho do backend.
+- Erros.
+- Falhas de sincronização.
+- Filas.
+- Workers.
+- Eventos de segurança.
+- Integrações indisponíveis.
+- Operações malsucedidas.
+- Dependências.
+- Disponibilidade dos serviços.
+- Tempo de propagação das configurações.
+
+O Web Analytics deverá observar e apresentar o estado dos sistemas.
+
+A Gestão da Plataforma deverá controlar configurações e executar operações autorizadas.
+
+Os dois módulos deverão compartilhar serviços de auditoria e observabilidade, sem duplicação desnecessária de responsabilidades.
+
+Nenhum alerta deverá provocar automaticamente uma correção administrativa nesta fase.
+
+# 15. REQUISITOS DE DESEMPENHO
+
+Estabelecer metas mensuráveis para:
+
+- Latência p50, p95 e p99.
+- Tempo de leitura de configurações.
+- Tempo de publicação.
+- Tempo de sincronização.
+- Taxa de processamento de eventos.
+- Concorrência.
+- Consumo de memória.
+- Consumo de CPU.
+- Disponibilidade.
+- Taxa de erros.
+- Tempo de recuperação.
+
+Como metas iniciais sujeitas a benchmark:
+
+- Leituras administrativas comuns: p95 de até 300 ms.
+- Gravações administrativas comuns: p95 de até 500 ms, sem incluir operações externas assíncronas.
+- Propagação de configurações não críticas: p95 de até 2 segundos em condições normais.
+- Atualização da interface administrativa: próxima do tempo real.
+
+Realizar testes progressivos com diferentes volumes de registros, eventos e usuários simultâneos.
+
+Não prometer desempenho sem testes reproduzíveis.
+
+# 16. TRATAMENTO DE FALHAS
+
+Investigar e testar cenários como:
+
+- PostgreSQL indisponível.
+- Redis indisponível.
+- Sistema Filho indisponível.
+- Portal Empresa indisponível.
+- Falha de integração externa.
+- Credencial inválida.
+- Evento duplicado.
+- Evento fora de ordem.
+- Evento não recebido.
+- Configuração incompatível.
+- Alteração concorrente.
+- Worker interrompido.
+- Requisição expirada.
+- Falha durante publicação.
+- Falha durante reversão.
+- Falha durante restauração.
+
+Cada falha deverá possuir:
+
+- Estado identificável.
+- Mensagem compreensível.
+- Registro técnico.
+- Auditoria, quando aplicável.
+- Alerta no Web Analytics.
+- Procedimento de recuperação.
+- Possibilidade de intervenção autorizada.
+
+Não ocultar falhas nem apresentar operações parcialmente concluídas como bem-sucedidas.
+
+# 17. TESTES E HOMOLOGAÇÃO
+
+Executar:
+
+- Testes unitários.
+- Testes de integração.
+- Testes de contratos.
+- Testes E2E.
+- Testes de permissões.
+- Testes de isolamento empresarial.
+- Testes de concorrência.
+- Testes de sincronização.
+- Testes de eventos duplicados.
+- Testes de reconexão.
+- Testes de versionamento.
+- Testes de reversão.
+- Testes de auditoria.
+- Testes de segurança.
+- Testes de desempenho.
+- Testes de carga.
+- Testes de recuperação.
+- Testes de indisponibilidade.
+- Testes de integridade.
+- Testes de compatibilidade entre sistemas.
+
+Verificar especialmente:
+
+- Usuários não autorizados não conseguem alterar configurações.
+- Funcionalidades desativadas não podem ser utilizadas diretamente pela API.
+- Credenciais não aparecem em respostas ou logs.
+- Configurações permanecem após reinicializações.
+- Eventos são recuperáveis.
+- Alterações concorrentes não sobrescrevem informações silenciosamente.
+- Auditoria não pode ser alterada pela interface.
+- Simulações não modificam dados reais.
+- Resultados empresariais não são publicados sem autorização.
+- Falhas externas não são apresentadas como sucesso.
+
+# 18. FASES DE DESENVOLVIMENTO
+
+## Fase 2.01 — Planejamento arquitetural
+
+Definir arquitetura, responsabilidades, permissões, contratos, riscos, decisões técnicas e dependências.
+
+## Fase 2.02 — Platform Core
+
+Implementar núcleo administrativo, banco de dados, autorização e auditoria básica.
+
+## Fase 2.03 — Configurações institucionais
+
+Implementar configurações globais, escopos, validação e versionamento.
+
+## Fase 2.04 — Feature Flags
+
+Implementar controle real de funcionalidades.
+
+## Fase 2.05 — Sistemas integrados
+
+Implementar registro, autenticação e comunicação entre sistemas.
+
+## Fase 2.06 — Tempo real
+
+Implementar eventos persistentes, Redis Streams, SSE, sincronização e confirmações.
+
+## Fase 2.07 — Motor de regras
+
+Implementar condições, ações, versões e validações.
+
+## Fase 2.08 — Motor de fluxos
+
+Implementar máquinas de estados, transições e permissões.
+
+## Fase 2.09 — Integrações e APIs
+
+Implementar adaptadores, credenciais, webhooks e testes.
+
+## Fase 2.10 — Segurança e privacidade
+
+Implementar políticas, proteções e controles administrativos.
+
+## Fase 2.11 — Comunicação
+
+Implementar configurações dos canais, templates e filas.
+
+## Fase 2.12 — Gestão de dados
+
+Implementar importação, exportação, integridade e campos configuráveis.
+
+## Fase 2.13 — Infraestrutura
+
+Implementar operações autorizadas e integração com provedores disponíveis.
+
+## Fase 2.14 — Ambientes e versões
+
+Implementar isolamento, comparação e controle de releases.
+
+## Fase 2.15 — Continuidade operacional
+
+Implementar backups, manutenção e procedimentos de recuperação.
+
+## Fase 2.16 — Custos operacionais
+
+Implementar administração de despesas, serviços e consumo.
+
+## Fase 2.17 — Tarefas programadas
+
+Implementar agendamentos, workers e controles de execução.
+
+## Fase 2.18 — Simulações e impactos
+
+Implementar simulações, dependências e análise de consequências.
+
+## Fase 2.19 — Integração com Web Analytics
+
+Integrar integralmente os eventos, métricas, alertas e operações administrativas.
+
+## Fase 2.20 — Homologação definitiva
+
+Executar todos os testes, corrigir falhas, documentar resultados e apresentar evidências de funcionamento.
+
+Após autorização para implementação, concluir e verificar cada fase antes de prosseguir.
+
+# 19. CRITÉRIOS DE APROVAÇÃO DEFINITIVA
+
+O módulo Gestão da Plataforma somente poderá ser considerado aprovado quando:
+
+- Os 18 submódulos estiverem funcionalmente implementados dentro do escopo aprovado.
+- Todas as funcionalidades obrigatórias possuírem backend real.
+- As informações estiverem persistidas corretamente.
+- As permissões forem verificadas no backend.
+- A comunicação entre os três sistemas estiver homologada.
+- As configurações forem versionadas.
+- Alterações críticas forem auditadas.
+- Os estados de sincronização representarem informações reais.
+- As operações administrativas estiverem protegidas.
+- Os testes obrigatórios estiverem aprovados.
+- Não existirem vulnerabilidades críticas conhecidas sem tratamento.
+- As metas de desempenho aprovadas forem verificadas.
+- As dependências externas estiverem documentadas.
+- A integração com o Web Analytics estiver funcional.
+- A documentação técnica estiver atualizada.
+- Não existirem funcionalidades demonstrativas apresentadas como concluídas.
+
+Dependências externas não disponíveis deverão ser classificadas como bloqueadas ou pendentes.
+
+Não declarar homologação integral quando existirem funcionalidades obrigatórias sem evidências.
+
+# 20. DOCUMENTAÇÃO OBRIGATÓRIA
+
+Produzir:
+
+- Arquitetura geral.
+- Diagramas de comunicação.
+- Modelagem do banco de dados.
+- Dicionário de dados.
+- Documentação das APIs.
+- Catálogo de eventos.
+- Matriz de permissões.
+- Matriz de dependências.
+- Catálogo de configurações.
+- Catálogo de regras.
+- Catálogo de funcionalidades.
+- Documentação de segurança.
+- Procedimentos administrativos.
+- Procedimentos de manutenção.
+- Plano de recuperação.
+- Relatórios de testes.
+- Relatórios de desempenho.
+- Registro de decisões arquiteturais.
+- Registro de riscos.
+- Relatório de homologação.
+
+# 21. RESULTADO ESPERADO
+
+Entregar uma Gestão da Plataforma capaz de funcionar como núcleo administrativo e operacional do ADTIS V4.
+
+Todos os módulos posteriores deverão nascer integrados a esse núcleo, utilizando seus serviços de configuração, segurança, auditoria, permissões, eventos e controle operacional.
+
+Não duplicar serviços que já sejam responsabilidades da Gestão da Plataforma ou do Web Analytics.
+
+Preservar a separação entre administração da plataforma, administração de pessoas, metodologias de avaliação e processos empresariais.
+
+A plataforma deverá ser extensível, segura, rastreável, configurável e preparada para crescimento.
+
+# 22. INSTRUÇÃO FINAL
+
+Neste momento, estamos exclusivamente na etapa de planejamento geral do ADTIS V4.
+
+Antes de iniciar qualquer desenvolvimento:
+
+1. Revisar integralmente esta especificação.
+2. Identificar contradições.
+3. Identificar dependências.
+4. Identificar funcionalidades redundantes.
+5. Identificar riscos.
+6. Validar as tecnologias propostas.
+7. Consolidar a arquitetura.
+8. Elaborar a matriz de permissões.
+9. Elaborar o modelo de dados definitivo.
+10. Elaborar o plano de implementação.
+11. Registrar todas as decisões ainda pendentes.
+12. Apresentar o planejamento para aprovação.
+
+Não criar o repositório, implementar código, alterar o ADTIS V3 ou realizar deploy até receber autorização expressa.
+
+Não avançar para o próximo módulo.
+
+A missão não é simplesmente criar uma página administrativa. A missão é construir a fundação de controle, configuração e governança de todo o ecossistema ADTIS V4.

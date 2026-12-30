@@ -14,8 +14,9 @@ await test("expurgo administrativo: recadastro na lixeira, cópia única, congel
   try {
     await root.query(`CREATE DATABASE "${dbName}"`);
     process.env.DB_NAME = dbName;
-    for (const file of ["scripts/migrate.mjs", "scripts/seed.mjs"])
-      execFileSync(process.execPath, [file], {
+    process.env.DEMO_MODE = "true";
+    for (const file of [["scripts/migrate.mjs", "--through-013"], ["scripts/seed.mjs"]])
+      execFileSync(process.execPath, file, {
         env: process.env,
         stdio: "pipe",
       });
@@ -79,7 +80,7 @@ await test("expurgo administrativo: recadastro na lixeira, cópia única, congel
       ).status,
       409,
     );
-    await db.query("SELECT set_config('adtis.actor_id','marina',false)");
+    await db.query("SELECT set_config('adtis.actor_id','lsnADMIN',false)");
     await db.query(
       "UPDATE analysis SET state='EM_AUDITORIA',triage='{\"approved\":true}' WHERE id=$1",
       [old.analysisId],
@@ -95,7 +96,7 @@ await test("expurgo administrativo: recadastro na lixeira, cópia única, congel
       [flag, old.analysisId],
     );
     await db.query(
-      "INSERT INTO analysis_comment(id,analysis_id,actor_id,body) VALUES($1,$2,'marina','COMENTARIO_PRIVADO_EXPURGO')",
+      "INSERT INTO analysis_comment(id,analysis_id,actor_id,body) VALUES($1,$2,'lsnADMIN','COMENTARIO_PRIVADO_EXPURGO')",
       [comment, old.analysisId],
     );
     await req("/disec/methods", {
@@ -113,10 +114,12 @@ await test("expurgo administrativo: recadastro na lixeira, cópia única, congel
       scores: defaultMethod.criteria.map((c) => ({
         id: c.id,
         value: 3,
+        filledBy: "analyst",
         justification: "JUSTIFICATIVA_PRIVADA_EXPURGO",
         evidence: "DOCUMENTO_PRIVADO_EXPURGO",
       })),
       primaryVertical: "V4",
+      verticalFit: "direct",
       secondaryVerticals: [],
       verticalReason: "Solução digital de saúde.",
       interviewDate: "2026-11-06",
@@ -130,7 +133,7 @@ await test("expurgo administrativo: recadastro na lixeira, cópia única, congel
       revision: assessment.revision,
       payload,
     });
-    assert.equal(complete.status, 200);
+    assert.equal(complete.status, 200, JSON.stringify(complete.data));
     const secondEvaluation = await req(`/disec/analyses/${old.analysisId}`, {
       action: "create",
       methodVersion: 1,
@@ -142,7 +145,7 @@ await test("expurgo administrativo: recadastro na lixeira, cópia única, congel
       [randomUUID(), old.analysisId],
     );
     await db.query(
-      "INSERT INTO audit_event(actor_id,role,action,target,before_data,request_id) VALUES('marina','ADMIN','TEST',$1,'{\"private\":\"AUDIT_PRIVADO_EXPURGO\"}',$2)",
+      "INSERT INTO audit_event(actor_id,role,action,target,before_data,request_id) VALUES('lsnADMIN','ADMIN','TEST',$1,'{\"private\":\"AUDIT_PRIVADO_EXPURGO\"}',$2)",
       [old.analysisId, randomUUID()],
     );
     const trash = await req(`/startups/${old.id}/delete`, body(input.name, 0));
@@ -210,7 +213,7 @@ await test("expurgo administrativo: recadastro na lixeira, cópia única, congel
     const raw = await pool.connect();
     try {
       await raw.query("BEGIN");
-      await raw.query("SELECT set_config('adtis.actor_id','marina',true)");
+      await raw.query("SELECT set_config('adtis.actor_id','lsnADMIN',true)");
       await assert.rejects(
         () =>
           raw.query("SELECT purge_retained_copy($1,$2)", [

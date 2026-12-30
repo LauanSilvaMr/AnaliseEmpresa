@@ -22,8 +22,9 @@ await test("catálogos versionados: administração, avaliações variáveis, hi
   try {
     await root.query(`CREATE DATABASE "${dbName}"`);
     process.env.DB_NAME = dbName;
-    for (const file of ["scripts/migrate.mjs", "scripts/seed.mjs"])
-      execFileSync(process.execPath, [file], {
+    process.env.DEMO_MODE = "true";
+    for (const file of [["scripts/migrate.mjs", "--through-013"], ["scripts/seed.mjs"]])
+      execFileSync(process.execPath, file, {
         env: process.env,
         stdio: "pipe",
       });
@@ -35,6 +36,7 @@ await test("catálogos versionados: administração, avaliações variáveis, hi
     server = createApp();
     await new Promise((r) => server.listen(0, "127.0.0.1", r));
     const base = `http://127.0.0.1:${server.address().port}/api`;
+    process.env.APP_ORIGIN = new URL(base).origin;
     let cookie = "";
     async function request(path, method = "GET", body, key = randomUUID()) {
       const response = await fetch(base + path, {
@@ -171,7 +173,7 @@ await test("catálogos versionados: administração, avaliações variáveis, hi
     await runtime.connect();
     try {
       await runtime.query("BEGIN");
-      await runtime.query("SELECT set_config('adtis.actor_id','marina',true)");
+      await runtime.query("SELECT set_config('adtis.actor_id','lsnADMIN',true)");
       await assert.rejects(() =>
         runtime.query(
           "UPDATE criteria_catalog SET items='[]' WHERE version='demo-1.0'",
@@ -179,7 +181,7 @@ await test("catálogos versionados: administração, avaliações variáveis, hi
       );
       await runtime.query("ROLLBACK");
       await runtime.query("BEGIN");
-      await runtime.query("SELECT set_config('adtis.actor_id','marina',true)");
+      await runtime.query("SELECT set_config('adtis.actor_id','lsnADMIN',true)");
       await assert.rejects(() =>
         runtime.query(
           "INSERT INTO score(analysis_id,criterion,value,evidence) VALUES($1,999,1,'Documento')",
@@ -188,10 +190,10 @@ await test("catálogos versionados: administração, avaliações variáveis, hi
       );
       await runtime.query("ROLLBACK");
       await runtime.query("BEGIN");
-      await runtime.query("SELECT set_config('adtis.actor_id','marina',true)");
+      await runtime.query("SELECT set_config('adtis.actor_id','lsnADMIN',true)");
       await assert.rejects(() =>
         runtime.query(
-          "INSERT INTO criteria_catalog(version,revision,items,reason,created_by) VALUES('broken',99,'[]','Teste de estrutura inválida','marina')",
+          "INSERT INTO criteria_catalog(version,revision,items,reason,created_by) VALUES('broken',99,'[]','Teste de estrutura inválida','lsnADMIN')",
         ),
       );
       await runtime.query("ROLLBACK");
@@ -219,7 +221,7 @@ await test("catálogos versionados: administração, avaliações variáveis, hi
     );
     assert.deepEqual(racing.map((r) => r.status).sort(), [201, 409]);
     await db.query(
-      "UPDATE adtis.app_user SET role='ANALISTA' WHERE id='marina'",
+      "UPDATE adtis.app_user SET role='ANALISTA' WHERE id='lsnADMIN'",
     );
     assert.equal((await request("/criteria")).status, 403);
     assert.equal(

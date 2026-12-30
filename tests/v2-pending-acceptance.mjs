@@ -59,6 +59,15 @@ const check = async (id, fn) => {
       "FIELD_DELEGATION_PROFILE_READ_WRITE_REVOCATION_REPLAY_AND_SQL",
       "QUESTIONNAIRE_DELEGATED_FIELDS_PRIVATE_FILES_AND_FROZEN_ORIGINAL",
       "BROWSER_FULL_PROFILE_AND_GRANULAR_FIELD_WRITES_PERSIST",
+      "F06_21_BROWSER_403_503_MODULE_ISOLATION_401_REAL_LOGIN_NO_DEMO",
+      "F06_22_BROWSER_IDENTITY_CHANGE_CLEARS_PRIVATE_PROFILE_AND_FORMS",
+      "PORTAL_LATE_401_PRESERVES_REPLACEMENT_SESSION",
+      "PORTAL_LATE_401_AFTER_TAB_CHANGE_REQUIRES_LOGIN",
+      "PORTAL_REVALIDATION_APPLIES_AUTHORITY_ACROSS_TAB_CHANGES",
+      "PORTAL_OBSOLETE_SESSION_ERROR_PRESERVES_NEW_AUTHORITY",
+      "PORTAL_UNCHANGED_AUTHORITY_PRESERVES_UNSAVED_PROFILE",
+      "PORTAL_PAGEHIDE_CLEARS_PRIVATE_FORM_BEFORE_RESTORE",
+      "PORTAL_FIELD_REVOCATION_CLEARS_FORM_WITH_UNCHANGED_CAPABILITIES",
     ].includes(id)
   )
     return;
@@ -86,7 +95,7 @@ async function user(
   issuer = "lsnADMIN",
 ) {
   const uid = "u_" + randomUUID(),
-    login = "pending-" + randomUUID() + "@example.invalid",
+    login = "pending." + randomUUID().replaceAll("-", "") + "@adtis.org.br",
     enterprise = ["GESTOR_STARTUP", "COLABORADOR"].includes(role);
   await root.query(
     "INSERT INTO adtis.app_user(id,name,role,active) VALUES($1,$2,'USUARIO',true)",
@@ -293,40 +302,148 @@ try {
       assert.equal(saved.json.revision, 2);
     },
   );
-  await check("F06_04_HTTP_READ_ROUTE_CELLS_AND_ANALYSIS_SQL_TWO_COMPANIES", async () => {
-    const actors = [["SUPERADMIN", { id: "lsnADMIN", ...sa }], ["ADMIN_DELEGADO", admin], ["ANALISTA", analyst], ["GESTOR_STARTUP", manager], ["COLABORADOR", collab]];
-    const routes = [
-      { path: sid => "/enterprise/startups/" + sid + "/profile", allowed: ["SUPERADMIN", "ADMIN_DELEGADO", "ANALISTA", "GESTOR_STARTUP"], enterpriseContext: true },
-      { path: sid => "/workflow/startups/" + sid + "/plans", allowed: ["SUPERADMIN", "ADMIN_DELEGADO", "ANALISTA"] },
-      { path: sid => "/workflow/startups/" + sid + "/documents", allowed: ["SUPERADMIN", "ANALISTA"] },
-      { path: sid => "/workflow/startups/" + sid + "/revisions", allowed: ["SUPERADMIN", "ADMIN_DELEGADO", "ANALISTA"] },
-      { path: sid => "/workflow/startups/" + sid + "/timeline", allowed: ["SUPERADMIN", "ADMIN_DELEGADO", "ANALISTA"] },
-      { path: sid => "/analyses/" + (sid === A ? aid : bid), allowed: ["SUPERADMIN", "ADMIN_DELEGADO", "ANALISTA"] },
-      { path: sid => "/enterprise/startups/" + sid + "/delegations", allowed: ["GESTOR_STARTUP"] },
-    ];
-    const cells = [];
-    // The scoped administrator can use only criteria attached to visible analyses.
-    const unrelated = "unrelated-" + randomUUID();
-    await root.query("INSERT INTO adtis.criteria_catalog(version,revision,items,reason,created_by) SELECT $1,(SELECT max(revision)+1 FROM adtis.criteria_catalog),items,'Unrelated synthetic criteria version','lsnADMIN' FROM adtis.criteria_catalog WHERE version=$2", [unrelated, criteria]);
-    assert.equal((await ctx.sql(admin.id, admin.digest, c => c.query("SELECT version FROM adtis.criteria_catalog WHERE version=$1", [criteria]))).rowCount, 1);
-    assert.equal((await ctx.sql(admin.id, admin.digest, c => c.query("SELECT version FROM adtis.criteria_catalog WHERE version=$1", [unrelated]))).rowCount, 0);
-    await request("/criteria", { cookie: admin.cookie, expected: 403 });
-    for (const [role, actor] of actors) for (const sid of [A, B]) {
-      for (const route of routes) {
-        const inScope = role === "SUPERADMIN" || sid === A;
-        const expected = inScope && route.allowed.includes(role) ? 200 : route.enterpriseContext && sid === B && ["GESTOR_STARTUP", "COLABORADOR"].includes(role) ? 404 : 403;
-        const path = route.path(sid);
-        const response = await request(path, { cookie: actor.cookie, expected });
-        if (expected !== 200) assert.equal(JSON.stringify(response.json).includes("Synthetic A Updated"), false);
-        cells.push({ role, company: sid === A ? "A" : "B", method: "GET", path, expected, actual: response.response.status });
-      }
-      const expectedRows = (role === "SUPERADMIN" || sid === A && ["ADMIN_DELEGADO", "ANALISTA"].includes(role)) ? 1 : 0;
-      const rows = (await ctx.sql(actor.id, actor.digest, c => c.query("SELECT id,startup_id FROM adtis.analysis WHERE id=$1", [sid === A ? aid : bid]))).rows;
-      assert.equal(rows.length, expectedRows);
-      cells.push({ role, company: sid === A ? "A" : "B", operation: "SQL analysis SELECT", expectedRows, actualRows: rows.length });
-    }
-    await writeFile(artifactPath("F06-04-http-read-cells.json"), JSON.stringify({ coverage: "Seven concrete GET routes and direct analysis SELECT; not the exhaustive mutation/state matrix", cells }, null, 2));
-  });
+  await check(
+    "F06_04_HTTP_READ_ROUTE_CELLS_AND_ANALYSIS_SQL_TWO_COMPANIES",
+    async () => {
+      const actors = [
+        ["SUPERADMIN", { id: "lsnADMIN", ...sa }],
+        ["ADMIN_DELEGADO", admin],
+        ["ANALISTA", analyst],
+        ["GESTOR_STARTUP", manager],
+        ["COLABORADOR", collab],
+      ];
+      const routes = [
+        {
+          path: (sid) => "/enterprise/startups/" + sid + "/profile",
+          allowed: [
+            "SUPERADMIN",
+            "ADMIN_DELEGADO",
+            "ANALISTA",
+            "GESTOR_STARTUP",
+          ],
+          enterpriseContext: true,
+        },
+        {
+          path: (sid) => "/workflow/startups/" + sid + "/plans",
+          allowed: ["SUPERADMIN", "ADMIN_DELEGADO", "ANALISTA"],
+        },
+        {
+          path: (sid) => "/workflow/startups/" + sid + "/documents",
+          allowed: ["SUPERADMIN", "ANALISTA"],
+        },
+        {
+          path: (sid) => "/workflow/startups/" + sid + "/revisions",
+          allowed: ["SUPERADMIN", "ADMIN_DELEGADO", "ANALISTA"],
+        },
+        {
+          path: (sid) => "/workflow/startups/" + sid + "/timeline",
+          allowed: ["SUPERADMIN", "ADMIN_DELEGADO", "ANALISTA"],
+        },
+        {
+          path: (sid) => "/analyses/" + (sid === A ? aid : bid),
+          allowed: ["SUPERADMIN", "ADMIN_DELEGADO", "ANALISTA"],
+        },
+        {
+          path: (sid) => "/enterprise/startups/" + sid + "/delegations",
+          allowed: ["GESTOR_STARTUP"],
+        },
+      ];
+      const cells = [];
+      // The scoped administrator can use only criteria attached to visible analyses.
+      const unrelated = "unrelated-" + randomUUID();
+      await root.query(
+        "INSERT INTO adtis.criteria_catalog(version,revision,items,reason,created_by) SELECT $1,(SELECT max(revision)+1 FROM adtis.criteria_catalog),items,'Unrelated synthetic criteria version','lsnADMIN' FROM adtis.criteria_catalog WHERE version=$2",
+        [unrelated, criteria],
+      );
+      assert.equal(
+        (
+          await ctx.sql(admin.id, admin.digest, (c) =>
+            c.query(
+              "SELECT version FROM adtis.criteria_catalog WHERE version=$1",
+              [criteria],
+            ),
+          )
+        ).rowCount,
+        1,
+      );
+      assert.equal(
+        (
+          await ctx.sql(admin.id, admin.digest, (c) =>
+            c.query(
+              "SELECT version FROM adtis.criteria_catalog WHERE version=$1",
+              [unrelated],
+            ),
+          )
+        ).rowCount,
+        0,
+      );
+      await request("/criteria", { cookie: admin.cookie, expected: 403 });
+      for (const [role, actor] of actors)
+        for (const sid of [A, B]) {
+          for (const route of routes) {
+            const inScope = role === "SUPERADMIN" || sid === A;
+            const expected =
+              inScope && route.allowed.includes(role)
+                ? 200
+                : route.enterpriseContext &&
+                    sid === B &&
+                    ["GESTOR_STARTUP", "COLABORADOR"].includes(role)
+                  ? 404
+                  : 403;
+            const path = route.path(sid);
+            const response = await request(path, {
+              cookie: actor.cookie,
+              expected,
+            });
+            if (expected !== 200)
+              assert.equal(
+                JSON.stringify(response.json).includes("Synthetic A Updated"),
+                false,
+              );
+            cells.push({
+              role,
+              company: sid === A ? "A" : "B",
+              method: "GET",
+              path,
+              expected,
+              actual: response.response.status,
+            });
+          }
+          const expectedRows =
+            role === "SUPERADMIN" ||
+            (sid === A && ["ADMIN_DELEGADO", "ANALISTA"].includes(role))
+              ? 1
+              : 0;
+          const rows = (
+            await ctx.sql(actor.id, actor.digest, (c) =>
+              c.query("SELECT id,startup_id FROM adtis.analysis WHERE id=$1", [
+                sid === A ? aid : bid,
+              ]),
+            )
+          ).rows;
+          assert.equal(rows.length, expectedRows);
+          cells.push({
+            role,
+            company: sid === A ? "A" : "B",
+            operation: "SQL analysis SELECT",
+            expectedRows,
+            actualRows: rows.length,
+          });
+        }
+      await writeFile(
+        artifactPath("F06-04-http-read-cells.json"),
+        JSON.stringify(
+          {
+            coverage:
+              "Seven concrete GET routes and direct analysis SELECT; not the exhaustive mutation/state matrix",
+            cells,
+          },
+          null,
+          2,
+        ),
+      );
+    },
+  );
   await check(
     "FIELD_DELEGATION_PROFILE_READ_WRITE_REVOCATION_REPLAY_AND_SQL",
     async () => {
@@ -668,21 +785,58 @@ try {
       results.push({
         id: "CLAMAV_SCOPE",
         result: "LIMITED",
-        engine: "ClamAV 1.4.3",
+        engine: execFileSync(
+          resolve(engine, "usr/bin/clamscan"),
+          ["--version"],
+          {
+            encoding: "utf8",
+            env: {
+              ...process.env,
+              LD_LIBRARY_PATH: resolve(engine, "usr/lib/x86_64-linux-gnu"),
+            },
+          },
+        ).trim(),
         database:
           "controlled synthetic signature; official signature updates not exercised",
       });
     },
   );
-  await check("PLAN_COMPLETION_DENIED_WITH_WAITING_EVIDENCE_OR_REVIEW_TASKS", async () => {
-    for (const state of ["WAITING_EVIDENCE", "REVIEW"]) {
-      const pid = randomUUID(), tid = randomUUID();
-      await root.query("INSERT INTO workflow.plan(id,startup_id,startup_reference,title,reason,owner_id) VALUES($1,$2,$2,'Synthetic unfinished plan','Controlled incomplete evidence validation',$3)", [pid, A, analyst.id]);
-      await root.query("INSERT INTO workflow.task(id,plan_id,title,state,assigned_to) VALUES($1,$2,'Synthetic pending evidence',$3,$4)", [tid, pid, state, collab.id]);
-      await request("/workflow/plans/" + pid + "/transition", { method: "POST", cookie: sa.cookie, body: { state: "COMPLETED", revision: 1, reason: "Tentativa sintética com evidência ainda pendente" }, expected: 409 });
-      assert.deepEqual((await root.query("SELECT state,revision::int FROM workflow.plan WHERE id=$1", [pid])).rows[0], { state: "ACTIVE", revision: 1 });
-    }
-  });
+  await check(
+    "PLAN_COMPLETION_DENIED_WITH_WAITING_EVIDENCE_OR_REVIEW_TASKS",
+    async () => {
+      for (const state of ["WAITING_EVIDENCE", "REVIEW"]) {
+        const pid = randomUUID(),
+          tid = randomUUID();
+        await root.query(
+          "INSERT INTO workflow.plan(id,startup_id,startup_reference,title,reason,owner_id) VALUES($1,$2,$2,'Synthetic unfinished plan','Controlled incomplete evidence validation',$3)",
+          [pid, A, analyst.id],
+        );
+        await root.query(
+          "INSERT INTO workflow.task(id,plan_id,title,state,assigned_to) VALUES($1,$2,'Synthetic pending evidence',$3,$4)",
+          [tid, pid, state, collab.id],
+        );
+        await request("/workflow/plans/" + pid + "/transition", {
+          method: "POST",
+          cookie: sa.cookie,
+          body: {
+            state: "COMPLETED",
+            revision: 1,
+            reason: "Tentativa sintética com evidência ainda pendente",
+          },
+          expected: 409,
+        });
+        assert.deepEqual(
+          (
+            await root.query(
+              "SELECT state,revision::int FROM workflow.plan WHERE id=$1",
+              [pid],
+            )
+          ).rows[0],
+          { state: "ACTIVE", revision: 1 },
+        );
+      }
+    },
+  );
   await check("MENTOR_WEEKLY_WINDOWS_TIMEZONE_OVERLAP_AND_OWNER", async () => {
     const mentor = randomUUID();
     await root.query(
@@ -734,7 +888,7 @@ try {
     });
   });
   await check(
-    "F06_19_REAUTH_299_301_PASSWORD_FACTOR_AND_SESSION_PRESERVATION",
+    "F06_19_REAUTH_299_301_PASSWORD_VERIFIED_FACTOR_AND_SESSION_PRESERVATION",
     async () => {
       const s = await ctx.session("lsnADMIN");
       const recent = (seconds) =>
@@ -787,7 +941,7 @@ try {
             c.query("SELECT identity.recent() ok"),
           )
         ).rows[0].ok,
-        false,
+        true,
       );
       await root.query(
         "UPDATE identity.session_security SET factor_level=1 WHERE token_hash=$1",
@@ -800,20 +954,42 @@ try {
         )
       ).rows[0];
       assert.deepEqual(after, before);
+      const previousRequirement = (
+        await root.query(
+          "SELECT mfa_required FROM identity.auth_requirement WHERE user_id=$1",
+          [manager.id],
+        )
+      ).rows[0];
       await root.query(
-        "INSERT INTO identity.auth_requirement VALUES($1,true)",
+        "INSERT INTO identity.auth_requirement(user_id,mfa_required) VALUES($1,true) ON CONFLICT(user_id) DO UPDATE SET mfa_required=EXCLUDED.mfa_required",
         [manager.id],
       );
+      // The current fixture already has factor2 for its critical grant. Exercise
+      // narrowing against a separate password-only session and preserve it.
+      await request("/session", { cookie: manager.cookie, expected: 200 });
+      const passwordOnly = await ctx.session(manager.id);
+      await root.query(
+        "UPDATE identity.session_security SET factor_level=1,mfa_verified_at=NULL WHERE token_hash=$1",
+        [passwordOnly.digest],
+      );
+      await request("/session", { cookie: passwordOnly.cookie, expected: 401 });
       await request("/auth/reauthenticate", {
-        cookie: manager.cookie,
+        cookie: passwordOnly.cookie,
         method: "POST",
         body: { password },
-        expected: 403,
+        expected: 401,
       });
-      await root.query(
-        "DELETE FROM identity.auth_requirement WHERE user_id=$1",
-        [manager.id],
-      );
+      await request("/session", { cookie: manager.cookie, expected: 200 });
+      if (previousRequirement)
+        await root.query(
+          "UPDATE identity.auth_requirement SET mfa_required=$2 WHERE user_id=$1",
+          [manager.id, previousRequirement.mfa_required],
+        );
+      else
+        await root.query(
+          "DELETE FROM identity.auth_requirement WHERE user_id=$1",
+          [manager.id],
+        );
     },
   );
   await check(
@@ -941,6 +1117,11 @@ try {
           [analyst.id, roleActions.GESTOR_STARTUP, B, parent],
         )
       ).rows[0].id;
+      // This grant adds a critical action: the previous factor1 session must
+      // fail closed. A new factor2 fixture isolates the context/delegation test.
+      await request("/session", { cookie: analyst.cookie, expected: 401 });
+      analyst = { ...analyst, ...(await ctx.session(analyst.id)) };
+      await request("/session", { cookie: analyst.cookie, expected: 200 });
       await request("/identity/context", {
         cookie: analyst.cookie,
         method: "POST",
@@ -995,7 +1176,15 @@ try {
       u.id,
     ]);
     await request("/session", { cookie: u.cookie, expected: 401 });
-    assert.equal((await root.query("SELECT count(*)::int n FROM identity.security_event WHERE action='ACCOUNT_STATE_INCONSISTENT' AND target=$1",[u.id])).rows[0].n,1);
+    assert.equal(
+      (
+        await root.query(
+          "SELECT count(*)::int n FROM identity.security_event WHERE action='ACCOUNT_STATE_INCONSISTENT' AND target=$1",
+          [u.id],
+        )
+      ).rows[0].n,
+      1,
+    );
   });
   await check(
     "F06_20_TWENTY_REVOCATION_MUTATION_RACES_AND_PROTECTED_ROOT",
@@ -1083,11 +1272,39 @@ try {
           "SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('adtis','identity','workflow','captacao') AND has_function_privilege('app_auth',p.oid,'EXECUTE')",
         )
       ).rows;
-      assert.equal(allowed.length, 7);
-      const workerAllowed=(await root.query("SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('adtis','identity','workflow','captacao') AND has_function_privilege('app_worker',p.oid,'EXECUTE') ORDER BY p.proname")).rows.map(x=>x.proname);
-      assert.deepEqual(workerAllowed,['claim_delivery','finish_delivery','process_deadlines']);
+      assert.equal(allowed.length, 13, JSON.stringify(allowed.map((x) => x.proname).sort()));
+      const workerAllowed = (
+        await root.query(
+          "SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('adtis','identity','workflow','captacao') AND has_function_privilege('app_worker',p.oid,'EXECUTE') ORDER BY p.proname",
+        )
+      ).rows.map((x) => x.proname);
+      assert.deepEqual(workerAllowed, [
+        "claim_communication",
+        "claim_delivery",
+        "claim_delivery",
+        "fail_communication",
+        "fail_delivery",
+        "finish_delivery",
+        "process_deadlines",
+        "prune_idle_child_telemetry",
+        "record_delivery_worker",
+        "settle_communication",
+        "settle_delivery",
+      ]);
 
-      assert.ok(allowed.every((x) => x.proname.startsWith("auth_")));
+      const mfaFunctions = new Set([
+        "mfa_context",
+        "mfa_password_confirm",
+        "mfa_begin",
+        "mfa_failure",
+        "mfa_finish",
+        "mfa_recover",
+      ]);
+      assert.ok(
+        allowed.every(
+          (x) => x.proname.startsWith("auth_") || mfaFunctions.has(x.proname),
+        ),
+      );
       const policy = (
         await root.query(
           "SELECT schemaname,tablename FROM pg_policies WHERE schemaname IN ('adtis','identity','workflow','captacao') AND roles::text[] @> ARRAY['public']",
@@ -1204,7 +1421,7 @@ try {
         "UPDATE identity.delivery_secret SET next_attempt_at='infinity'",
       );
       const secret = accessSecret("INVITE", process.env.ADTIS_DELIVERY_KEY),
-        login = "smtp-" + randomUUID() + "@example.invalid";
+        login = "smtp." + randomUUID().replaceAll("-", "") + "@adtis.org.br";
       await ctx.sql("lsnADMIN", sa.digest, (c) =>
         c.query("SELECT identity.issue_access($1,$2,$3,$4,$5,$6,$7,$8)", [
           "INVITE",
@@ -1236,7 +1453,7 @@ try {
       ).rows[0];
       assert.equal(pending.attempts, 1);
       assert.equal(pending.lease_id, null);
-      assert.equal(pending.last_error_code, "DELIVERY_FAILED");
+      assert.equal(pending.last_error_code, "SMTP_REJECTED");
       assert.ok(pending.ciphertext && !pending.ciphertext.includes("http"));
       await root.query(
         "UPDATE identity.delivery_secret SET next_attempt_at=now() WHERE digest=$1",
@@ -1285,7 +1502,7 @@ try {
       );
       await root.query(
         "INSERT INTO identity.principal(user_id,login) VALUES($1,$2)",
-        [uid, uid + "@example.invalid"],
+        [uid, "forged." + randomUUID().replaceAll("-", "") + "@adtis.org.br"],
       );
       await root.query(
         "INSERT INTO adtis.admin_credential(user_id,password_hash) VALUES($1,$2)",
@@ -1316,7 +1533,8 @@ try {
           .filter((p) => p.context === "INTERNAL" && p.delegable)
           .map((p) => p.action),
       );
-      const login = "ancestor-" + randomUUID() + "@example.invalid";
+      const login =
+        "ancestor." + randomUUID().replaceAll("-", "") + "@adtis.org.br";
       await request("/identity/invitations", {
         cookie: issuer.cookie,
         method: "POST",
@@ -1327,14 +1545,35 @@ try {
           context: "INTERNAL",
           parentId: issuer.grant,
         },
+        // Só o Superadmin adiciona pessoas à equipe interna: o admin delegado é recusado antes de emitir.
+        expected: 403,
+      });
+      assert.equal(
+        (
+          await root.query("SELECT count(*)::int n FROM identity.access_token WHERE login=$1", [login])
+        ).rows[0].n,
+        0,
+      );
+      // O Superadmin adiciona com o admin delegado como supervisor; o convite depende da autoridade dele.
+      await request("/identity/invitations", {
+        cookie: sa.cookie,
+        method: "POST",
+        body: {
+          login,
+          role: "ANALISTA",
+          actions: ["startup.read"],
+          context: "INTERNAL",
+          supervisorGrantId: issuer.grant,
+        },
         expected: 202,
       });
       const item = (
         await root.query(
-          "SELECT t.purpose,t.digest,d.ciphertext FROM identity.access_token t JOIN identity.delivery_secret d ON d.digest=t.digest WHERE t.login=$1 ORDER BY t.created_at DESC LIMIT 1",
+          "SELECT t.purpose,t.digest,d.ciphertext,t.issued_by,t.parent_id FROM identity.access_token t JOIN identity.delivery_secret d ON d.digest=t.digest WHERE t.login=$1 ORDER BY t.created_at DESC LIMIT 1",
           [login],
         )
       ).rows[0];
+      assert.deepEqual([item.issued_by, item.parent_id], [issuer.id, issuer.grant]);
       const token = revealSecret(item, process.env.ADTIS_DELIVERY_KEY);
       await request("/identity/grants/" + issuer.grant + "/revoke", {
         cookie: sa.cookie,
@@ -1468,7 +1707,7 @@ try {
       });
       for (const actor of [manager, collab]) {
         const context = await browser.newContext({
-          viewport: { width: 1440, height: 1100 },
+          viewport: { width: actor === manager ? 1440 : 390, height: 1100 },
         });
         await context.addCookies([
           {
@@ -1479,21 +1718,21 @@ try {
         ]);
         const page = await context.newPage();
         await page.goto(ctx.origin);
+        await page.waitForFunction(
+          () => document.body.dataset.portalState === "ready",
+        );
         await page
-          .getByRole("heading", { name: "Cadastro empresarial", exact: true })
-          .waitFor();
-        await page
-          .getByRole("button", {
-            name: "Editar cadastro completo",
-            exact: true,
-          })
+          .getByRole("button", { name: "Perfil empresarial", exact: true })
           .click();
+        await page
+          .getByRole("heading", { name: "Dados empresariais", exact: true })
+          .waitFor();
         const label =
           actor === manager ? "Modelo de negócio" : "Tração e clientes";
         const value = "Preenchimento pelo navegador " + actor.role;
         try {
           await page
-            .getByRole("form", { name: "Cadastro empresarial autorizado" })
+            .locator("#content form")
             .getByLabel(label, { exact: true })
             .fill(value, { timeout: 5000 });
         } catch (e) {
@@ -1517,11 +1756,16 @@ try {
           throw e;
         }
         await page
-          .getByRole("button", { name: "Salvar cadastro", exact: true })
+          .getByRole("button", { name: "Salvar alterações", exact: true })
           .click();
+        await page.waitForFunction(
+          () =>
+            document.body.dataset.portalState === "ready" &&
+            !document.querySelector("#content button[type=submit]")?.disabled,
+        );
         await page
           .getByRole("status")
-          .filter({ hasText: "Cadastro atualizado" })
+          .filter({ hasText: "Perfil atualizado no servidor." })
           .waitFor();
         const stored = (
           await root.query(
@@ -1532,6 +1776,12 @@ try {
         assert.equal(
           stored[actor === manager ? "businessModel" : "traction"],
           value,
+        );
+        assert.equal(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth > innerWidth,
+          ),
+          false,
         );
         await page.screenshot({
           path: artifactPath("cadastro-" + actor.role + ".png"),
@@ -1558,40 +1808,59 @@ try {
         page.on("request", (r) => requests.push(new URL(r.url()).pathname));
         await page.route(
           "**/api/enterprise/startups/" + A + "/profile",
-          (route) =>
-            route.fulfill({
+          async (route) => {
+            if (status === 401) {
+              await root.query(
+                "UPDATE adtis.admin_session SET expires_at=now()-interval '1 second' WHERE token_hash=$1",
+                [manager.digest],
+              );
+              await route.continue();
+              return;
+            }
+            await route.fulfill({
               status,
               contentType: "application/json",
               body: JSON.stringify({
-                code:
-                  status === 401
-                    ? "SESSION_REQUIRED"
-                    : status === 403
-                      ? "FORBIDDEN"
-                      : "SYNTHETIC_FAILURE",
+                code: status === 403 ? "FORBIDDEN" : "SYNTHETIC_FAILURE",
                 detail: "Synthetic forced " + status,
               }),
-            }),
+            });
+          },
         );
         await page.goto(ctx.origin);
         await page
           .getByRole("heading", { name: "Synthetic A Updated", exact: true })
           .waitFor();
-        if (status === 401)
+        await page
+          .getByRole("button", { name: "Perfil empresarial", exact: true })
+          .click();
+        if (status === 401) {
           await page
-            .getByRole("dialog", { name: "Entre novamente", exact: true })
-            .waitFor();
-        else {
+            .locator("form#adtis-live-login")
+            .waitFor({ timeout: 5000 });
+          assert.equal(await page.locator("#content form").count(), 0);
+          Object.assign(
+            manager,
+            await ctx.session(manager.id, "ENTERPRISE", A),
+          );
+        } else {
           await page
-            .getByRole("alert")
+            .getByRole("status")
             .filter({ hasText: "Synthetic forced " + status })
-            .waitFor();
+            .waitFor({ timeout: 5000 });
           assert.equal(
-            await page
-              .getByRole("dialog", { name: "Entre novamente", exact: true })
-              .count(),
+            await page.locator("#content input,#content textarea").count(),
             0,
           );
+          await page
+            .getByRole("button", { name: "Visão geral", exact: true })
+            .click();
+          await page
+            .getByRole("heading", {
+              name: "Acompanhamento da empresa",
+              exact: true,
+            })
+            .waitFor();
         }
         assert.ok(!requests.includes("/api/demo/session"));
         await context.close();
@@ -1611,17 +1880,23 @@ try {
       ]);
       const page = await context.newPage();
       await page.goto(ctx.origin);
-      await page
-        .getByRole("heading", { name: "Cadastro empresarial", exact: true })
-        .waitFor();
-      await page
-        .getByRole("button", { name: "Editar cadastro completo", exact: true })
-        .waitFor();
-      assert.ok(
-        (await page.locator("body").textContent()).includes(
-          "synthetic@example.invalid",
-        ),
+      await page.waitForFunction(
+        () => document.body.dataset.portalState === "ready",
       );
+      await page
+        .getByRole("button", { name: "Perfil empresarial", exact: true })
+        .click();
+      await page
+        .getByRole("heading", { name: "Dados empresariais", exact: true })
+        .waitFor();
+      assert.equal(
+        await page.getByLabel("E-mail", { exact: true }).inputValue(),
+        "synthetic@example.invalid",
+      );
+      const privateDraft = "Rascunho privado anterior não salvo";
+      await page
+        .getByLabel("Modelo de negócio", { exact: true })
+        .fill(privateDraft);
       await page.evaluate(
         async ({ login, password, sid }) => {
           const post = async (path, body) => {
@@ -1645,32 +1920,62 @@ try {
             startupId: sid,
           });
           const session = await fetch("/api/session").then((r) => r.json());
-          await new Promise((resolve, reject) =>
+          await new Promise((resolve, reject) => {
+            const timer = setTimeout(
+              () =>
+                reject(
+                  Error("Portal não concluiu a revalidação da identidade"),
+                ),
+              5000,
+            );
             dispatchEvent(
               new CustomEvent("adtis:session-restored", {
-                detail: { session, resolve, reject },
+                detail: {
+                  session: {
+                    ...session,
+                    actor: { id: "untrusted-event-actor" },
+                    activeContext: { type: "INTERNAL" },
+                  },
+                  resolve: () => {
+                    clearTimeout(timer);
+                    resolve();
+                  },
+                  reject: (error) => {
+                    clearTimeout(timer);
+                    reject(error);
+                  },
+                },
               }),
-            ),
-          );
+            );
+          });
         },
         { login: collab.login, password, sid: A },
       );
       await page
-        .getByRole("heading", { name: "Cadastro empresarial", exact: true })
+        .getByRole("heading", { name: "Dados empresariais", exact: true })
         .waitFor();
-      await page
-        .getByRole("button", { name: "Editar cadastro completo", exact: true })
-        .waitFor();
-      assert.ok(
-        !(await page.locator("body").textContent()).includes(
-          "synthetic@example.invalid",
-        ),
+      assert.equal(await page.getByLabel("E-mail", { exact: true }).count(), 0);
+      assert.equal(
+        await page.getByLabel("Modelo de negócio", { exact: true }).count(),
+        0,
       );
       assert.equal(
         await page
-          .getByText("Colaboradores autorizados", { exact: true })
-          .count(),
-        0,
+          .locator("input,textarea")
+          .evaluateAll((nodes) =>
+            nodes.some(
+              (node) =>
+                node.value.includes("Rascunho privado anterior não salvo") ||
+                node.value === "synthetic@example.invalid",
+            ),
+          ),
+        false,
+      );
+      assert.equal(
+        await page
+          .getByRole("button", { name: "Colaboradores", exact: true })
+          .isVisible(),
+        false,
       );
       assert.equal(
         await page.evaluate(() =>
@@ -1682,6 +1987,559 @@ try {
       );
       await context.close();
       Object.assign(manager, await ctx.session(manager.id, "ENTERPRISE", A));
+    },
+  );
+  await check("PORTAL_LATE_401_PRESERVES_REPLACEMENT_SESSION", async () => {
+    for (const replacement of [collab, manager]) {
+      const context = await browser.newContext();
+      await context.addCookies([
+        {
+          name: "adtis_session",
+          value: manager.cookie.split("=")[1],
+          url: ctx.origin,
+        },
+      ]);
+      const page = await context.newPage();
+      await page.goto(ctx.origin);
+      await page.waitForFunction(
+        () => document.body.dataset.portalState === "ready",
+      );
+      let release,
+        started,
+        first = true;
+      const gate = new Promise((resolve) => {
+          release = resolve;
+        }),
+        intercepted = new Promise((resolve) => {
+          started = resolve;
+        });
+      await page.route(
+        "**/api/enterprise/startups/" + A + "/profile",
+        async (route) => {
+          if (!first) {
+            await route.continue();
+            return;
+          }
+          first = false;
+          started();
+          await gate;
+          const response = await route.fetch({
+            headers: {
+              ...route.request().headers(),
+              cookie: manager.cookie,
+              "x-adtis-account": "legacy",
+            },
+          });
+          await route.fulfill({ response });
+        },
+      );
+      await page
+        .getByRole("button", { name: "Perfil empresarial", exact: true })
+        .click();
+      await intercepted;
+      const next = await ctx.session(replacement.id, "ENTERPRISE", A);
+      await context.addCookies([
+        {
+          name: "adtis_session",
+          value: next.cookie.split("=")[1],
+          url: ctx.origin,
+        },
+      ]);
+      let allowSession, sessionStarted;
+      const sessionGate = new Promise((resolve) => {
+          allowSession = resolve;
+        }),
+        sessionPending = new Promise((resolve) => {
+          sessionStarted = resolve;
+        });
+      await page.route(
+        "**/api/session",
+        async (route) => {
+          sessionStarted();
+          await sessionGate;
+          await route.continue();
+        },
+        { times: 1 },
+      );
+      await page.evaluate(() => {
+        window.replacementReady = new Promise((resolve, reject) => {
+          dispatchEvent(
+            new CustomEvent("adtis:session-restored", {
+              detail: {
+                session: { actor: { id: "untrusted-event-actor" } },
+                resolve,
+                reject,
+              },
+            }),
+          );
+        });
+      });
+      await sessionPending;
+      assert.equal(
+        await page.locator("#content input,#content textarea").count(),
+        0,
+      );
+      await root.query(
+        "UPDATE adtis.admin_session SET expires_at=now()-interval '1 second' WHERE token_hash=$1",
+        [manager.digest],
+      );
+      const oldResponse = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname ===
+          "/api/enterprise/startups/" + A + "/profile",
+      );
+      release();
+      assert.equal((await oldResponse).status(), 401);
+      await page
+        .locator("body")
+        .evaluate(
+          () =>
+            new Promise((resolve) =>
+              requestAnimationFrame(() => requestAnimationFrame(resolve)),
+            ),
+        );
+      assert.equal(new URL(page.url()).pathname, "/pages/portal-empresa.html");
+      assert.equal(
+        await page.locator("body").getAttribute("data-portal-state"),
+        "loading",
+      );
+      allowSession();
+      await page.evaluate(() => window.replacementReady);
+      assert.equal(
+        await page.locator("body").getAttribute("data-portal-state"),
+        "ready",
+      );
+      await page
+        .getByRole("heading", { name: "Dados empresariais", exact: true })
+        .waitFor();
+      assert.equal(
+        await page.getByLabel("E-mail", { exact: true }).count(),
+        replacement === manager ? 1 : 0,
+      );
+      assert.equal(
+        await page.evaluate(async () => {
+          const response = await fetch("/api/session");
+          return (await response.json()).actor.id;
+        }),
+        replacement.id,
+      );
+      await context.close();
+      Object.assign(manager, await ctx.session(manager.id, "ENTERPRISE", A));
+    }
+  });
+  await check("PORTAL_LATE_401_AFTER_TAB_CHANGE_REQUIRES_LOGIN", async () => {
+    const context = await browser.newContext();
+    await context.addCookies([
+      {
+        name: "adtis_session",
+        value: manager.cookie.split("=")[1],
+        url: ctx.origin,
+      },
+    ]);
+    const page = await context.newPage();
+    await page.goto(ctx.origin);
+    await page.waitForFunction(
+      () => document.body.dataset.portalState === "ready",
+    );
+    let release, started;
+    const gate = new Promise((resolve) => {
+        release = resolve;
+      }),
+      intercepted = new Promise((resolve) => {
+        started = resolve;
+      });
+    await page.route(
+      "**/api/enterprise/startups/" + A + "/profile",
+      async (route) => {
+        started();
+        await gate;
+        await route.continue();
+      },
+    );
+    await page
+      .getByRole("button", { name: "Perfil empresarial", exact: true })
+      .click();
+    await intercepted;
+    await page
+      .getByRole("button", { name: "Visão geral", exact: true })
+      .click();
+    await page
+      .getByRole("heading", { name: "Acompanhamento da empresa", exact: true })
+      .waitFor();
+    await root.query(
+      "UPDATE adtis.admin_session SET expires_at=now()-interval '1 second' WHERE token_hash=$1",
+      [manager.digest],
+    );
+    release();
+    await page.locator("form#adtis-live-login").waitFor({ timeout: 5000 });
+    assert.equal(
+      await page.locator("#identity,#content input,#content textarea").count(),
+      0,
+    );
+    await context.close();
+    Object.assign(manager, await ctx.session(manager.id, "ENTERPRISE", A));
+  });
+  await check(
+    "PORTAL_UNCHANGED_AUTHORITY_PRESERVES_UNSAVED_PROFILE",
+    async () => {
+      const context = await browser.newContext();
+      await context.addCookies([
+        {
+          name: "adtis_session",
+          value: manager.cookie.split("=")[1],
+          url: ctx.origin,
+        },
+      ]);
+      const page = await context.newPage();
+      await page.goto(ctx.origin);
+      await page.waitForFunction(
+        () => document.body.dataset.portalState === "ready",
+      );
+      await page
+        .getByRole("button", { name: "Perfil empresarial", exact: true })
+        .click();
+      await page
+        .getByLabel("Modelo de negócio", { exact: true })
+        .fill("Edição privada ainda não salva");
+      await page.evaluate(
+        () =>
+          new Promise((resolve, reject) =>
+            dispatchEvent(
+              new CustomEvent("adtis:authorization-changed", {
+                detail: { resolve, reject },
+              }),
+            ),
+          ),
+      );
+      assert.equal(
+        await page
+          .getByLabel("Modelo de negócio", { exact: true })
+          .inputValue(),
+        "Edição privada ainda não salva",
+      );
+      const validated = page.waitForResponse(
+        (response) => new URL(response.url()).pathname === "/api/session",
+      );
+      await page.evaluate(() =>
+        document.dispatchEvent(new Event("visibilitychange")),
+      );
+      await validated;
+      await page
+        .locator("body")
+        .evaluate(
+          () =>
+            new Promise((resolve) =>
+              requestAnimationFrame(() => requestAnimationFrame(resolve)),
+            ),
+        );
+      assert.equal(
+        await page
+          .getByLabel("Modelo de negócio", { exact: true })
+          .inputValue(),
+        "Edição privada ainda não salva",
+      );
+      await context.close();
+    },
+  );
+  await check(
+    "PORTAL_REVALIDATION_APPLIES_AUTHORITY_ACROSS_TAB_CHANGES",
+    async () => {
+      const context = await browser.newContext();
+      await context.addCookies([
+        {
+          name: "adtis_session",
+          value: manager.cookie.split("=")[1],
+          url: ctx.origin,
+        },
+      ]);
+      const page = await context.newPage();
+      await page.goto(ctx.origin);
+      await page.waitForFunction(
+        () => document.body.dataset.portalState === "ready",
+      );
+      let release,
+        started,
+        first = true;
+      const gate = new Promise((resolve) => {
+          release = resolve;
+        }),
+        intercepted = new Promise((resolve) => {
+          started = resolve;
+        });
+      const next = await ctx.session(collab.id, "ENTERPRISE", A);
+      await page.route("**/api/session", async (route) => {
+        if (!first) {
+          await route.continue();
+          return;
+        }
+        first = false;
+        started();
+        await gate;
+        const response = await route.fetch({
+          headers: {
+            ...route.request().headers(),
+            cookie: next.cookie,
+            "x-adtis-account": "legacy",
+          },
+        });
+        await route.fulfill({ response });
+      });
+      await page.evaluate(() => {
+        window.pendingAuthority = new Promise((resolve, reject) =>
+          dispatchEvent(
+            new CustomEvent("adtis:authorization-changed", {
+              detail: { resolve, reject },
+            }),
+          ),
+        );
+      });
+      await intercepted;
+      await page
+        .getByRole("button", { name: "Perfil empresarial", exact: true })
+        .click();
+      await page.getByLabel("E-mail", { exact: true }).waitFor();
+      await context.addCookies([
+        {
+          name: "adtis_session",
+          value: next.cookie.split("=")[1],
+          url: ctx.origin,
+        },
+      ]);
+      release();
+      await page.evaluate(() => window.pendingAuthority);
+      assert.equal(
+        await page.locator("#identity").innerText(),
+        "Synthetic COLABORADOR",
+      );
+      assert.equal(await page.getByLabel("E-mail", { exact: true }).count(), 0);
+      assert.equal(
+        await page
+          .getByRole("button", { name: "Colaboradores", exact: true })
+          .isVisible(),
+        false,
+      );
+      await context.close();
+    },
+  );
+  await check(
+    "PORTAL_OBSOLETE_SESSION_ERROR_PRESERVES_NEW_AUTHORITY",
+    async () => {
+      const context = await browser.newContext();
+      await context.addCookies([
+        {
+          name: "adtis_session",
+          value: manager.cookie.split("=")[1],
+          url: ctx.origin,
+        },
+      ]);
+      const page = await context.newPage();
+      await page.goto(ctx.origin);
+      await page.waitForFunction(
+        () => document.body.dataset.portalState === "ready",
+      );
+      let release,
+        started,
+        first = true;
+      const gate = new Promise((resolve) => {
+          release = resolve;
+        }),
+        intercepted = new Promise((resolve) => {
+          started = resolve;
+        });
+      await page.route("**/api/session", async (route) => {
+        if (!first) {
+          await route.continue();
+          return;
+        }
+        first = false;
+        started();
+        await gate;
+        await route.fulfill({
+          status: 503,
+          contentType: "application/json",
+          body: JSON.stringify({
+            detail: "Erro obsoleto da identidade anterior",
+          }),
+        });
+      });
+      await page.evaluate(() => {
+        window.pendingAuthority = new Promise((resolve) =>
+          dispatchEvent(
+            new CustomEvent("adtis:authorization-changed", {
+              detail: { resolve, reject: resolve },
+            }),
+          ),
+        );
+      });
+      await intercepted;
+      const next = await ctx.session(collab.id, "ENTERPRISE", A);
+      await context.addCookies([
+        {
+          name: "adtis_session",
+          value: next.cookie.split("=")[1],
+          url: ctx.origin,
+        },
+      ]);
+      await page.evaluate(
+        () =>
+          new Promise((resolve, reject) =>
+            dispatchEvent(
+              new CustomEvent("adtis:session-restored", {
+                detail: { resolve, reject },
+              }),
+            ),
+          ),
+      );
+      release();
+      await page.evaluate(() => window.pendingAuthority);
+      assert.equal(
+        await page.locator("body").getAttribute("data-portal-state"),
+        "ready",
+      );
+      assert.equal(
+        await page.locator("#identity").innerText(),
+        "Synthetic COLABORADOR",
+      );
+      assert.doesNotMatch(
+        await page.getByRole("status").innerText(),
+        /Erro obsoleto/,
+      );
+      await context.close();
+    },
+  );
+  await check(
+    "PORTAL_FIELD_REVOCATION_CLEARS_FORM_WITH_UNCHANGED_CAPABILITIES",
+    async () => {
+      await request(base + "/delegations", {
+        cookie: manager.cookie,
+        method: "POST",
+        body: {
+          userId: collab.id,
+          resourceType: "PROFILE",
+          resourceId: A,
+          fields: ["technology"],
+          operations: ["read", "write"],
+          parentId: manager.grant,
+          expiresAt: new Date(Date.now() + 3600000).toISOString(),
+        },
+        expected: 201,
+      });
+      const before = (
+        await request("/session", { cookie: collab.cookie, expected: 200 })
+      ).json;
+      const context = await browser.newContext();
+      await context.addCookies([
+        {
+          name: "adtis_session",
+          value: collab.cookie.split("=")[1],
+          url: ctx.origin,
+        },
+      ]);
+      const page = await context.newPage();
+      await page.goto(ctx.origin);
+      await page.waitForFunction(
+        () => document.body.dataset.portalState === "ready",
+      );
+      await page
+        .getByRole("button", { name: "Perfil empresarial", exact: true })
+        .click();
+      await page
+        .locator("input[name=technology],textarea[name=technology]")
+        .fill("Rascunho de campo revogado");
+      const grants = (
+        await request(base + "/delegations", {
+          cookie: manager.cookie,
+          expected: 200,
+        })
+      ).json.items;
+      for (const grant of grants.filter(
+        (g) => g.field === "technology" && !g.revoked,
+      ))
+        await request("/enterprise/delegations/" + grant.id + "/revoke", {
+          cookie: manager.cookie,
+          method: "POST",
+          body: {},
+          expected: 200,
+        });
+      const after = (
+        await request("/session", { cookie: collab.cookie, expected: 200 })
+      ).json;
+      assert.deepEqual(after.capabilities, before.capabilities);
+      assert.notEqual(after.authorizationVersion, before.authorizationVersion);
+      await page.evaluate(
+        () =>
+          new Promise((resolve, reject) =>
+            dispatchEvent(
+              new CustomEvent("adtis:authorization-changed", {
+                detail: { resolve, reject },
+              }),
+            ),
+          ),
+      );
+      assert.equal(await page.locator("[name=technology]").count(), 0);
+      assert.equal(
+        await page
+          .locator("input,textarea")
+          .evaluateAll((nodes) =>
+            nodes.some((node) =>
+              node.value.includes("Rascunho de campo revogado"),
+            ),
+          ),
+        false,
+      );
+      assert.equal(
+        await page.getByLabel("Tração e clientes", { exact: true }).count(),
+        1,
+      );
+      await context.close();
+    },
+  );
+  await check(
+    "PORTAL_PAGEHIDE_CLEARS_PRIVATE_FORM_BEFORE_RESTORE",
+    async () => {
+      const context = await browser.newContext();
+      await context.addCookies([
+        {
+          name: "adtis_session",
+          value: manager.cookie.split("=")[1],
+          url: ctx.origin,
+        },
+      ]);
+      const page = await context.newPage();
+      await page.goto(ctx.origin);
+      await page.waitForFunction(
+        () => document.body.dataset.portalState === "ready",
+      );
+      await page
+        .getByRole("button", { name: "Perfil empresarial", exact: true })
+        .click();
+      await page.getByLabel("E-mail", { exact: true }).waitFor();
+      await page.evaluate(() =>
+        dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })),
+      );
+      assert.equal(
+        await page.locator("#content input,#content textarea").count(),
+        0,
+      );
+      const next = await ctx.session(collab.id, "ENTERPRISE", A);
+      await context.addCookies([
+        {
+          name: "adtis_session",
+          value: next.cookie.split("=")[1],
+          url: ctx.origin,
+        },
+      ]);
+      await page.evaluate(() =>
+        dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })),
+      );
+      await page.waitForFunction(
+        () => document.body.dataset.portalState === "ready",
+      );
+      await page
+        .getByRole("heading", { name: "Dados empresariais", exact: true })
+        .waitFor();
+      assert.equal(await page.getByLabel("E-mail", { exact: true }).count(), 0);
+      await context.close();
     },
   );
   await check(

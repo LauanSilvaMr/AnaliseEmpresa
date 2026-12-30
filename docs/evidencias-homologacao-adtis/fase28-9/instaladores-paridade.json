@@ -1,0 +1,30 @@
+{
+  "proof": {
+    "id": "fb5a91d13cd2a4ca501a469bf9ba3cd45a2219e85728be881a19e48adfa850f1",
+    "network": "none",
+    "mounts": [],
+    "ports": {},
+    "database": "adtis_v2_test",
+    "tmpfs": true
+  },
+  "results": [
+    {
+      "id": "PSQL_FRESH_013_UPGRADE_REAPPLY_PRESERVATION",
+      "result": "PASS",
+      "migrations": 59
+    },
+    {
+      "id": "UNSAFE_EXISTING_ROLE_ABORTS_WITHOUT_REPAIRING_OR_ROTATING_SECRETS",
+      "result": "PASS"
+    },
+    {
+      "id": "NODE_PSQL_OBJECT_POLICY_FUNCTION_AND_GRANT_PARITY",
+      "result": "PASS",
+      "objects": 2332
+    },
+    {
+      "id": "INSTALLER_NEGATIVE_PRIVILEGES",
+      "result": "PASS"
+    }
+  ]
+}

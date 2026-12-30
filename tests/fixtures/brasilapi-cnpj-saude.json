@@ -1,0 +1,25 @@
+{
+  "_nota": "Resposta fictícia no formato da BrasilAPI (CNPJ). Sócios, e-mail e telefone estão aqui só para provar que não são gravados.",
+  "cnpj": "11222333000181",
+  "razao_social": "Empresa fictícia de diagnóstico",
+  "nome_fantasia": "Diagnóstico Sintético",
+  "situacao_cadastral": 2,
+  "cnae_fiscal": 8640202,
+  "cnae_fiscal_descricao": "Laboratórios clínicos",
+  "cnaes_secundarios": [
+    { "codigo": 3250705, "descricao": "Fabricação de materiais para medicina e odontologia" },
+    { "codigo": 6201501, "descricao": "Desenvolvimento de programas de computador sob encomenda" },
+    { "codigo": 0, "descricao": "" },
+    { "codigo": "xyz", "descricao": "código inválido" }
+  ],
+  "municipio": "FORTALEZA",
+  "codigo_municipio": 1389,
+  "codigo_municipio_ibge": 2304400,
+  "uf": "CE",
+  "cep": "60000000",
+  "bairro": "Centro",
+  "logradouro": "Rua sintética",
+  "email": "nao-importar@example.invalid",
+  "ddd_telefone_1": "8500000000",
+  "qsa": [{ "nome_socio": "Pessoa fictícia", "cnpj_cpf_do_socio": "***000000**" }]
+}

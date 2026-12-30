@@ -1,0 +1,26 @@
+{
+  "_nota": "Resposta fictícia no formato da consulta pública do PNCP (contratos por fornecedor).",
+  "data": [
+    {
+      "numeroControlePNCP": "07954480000179-2-000001/2026",
+      "niFornecedor": "11222333000181",
+      "nomeRazaoSocialFornecedor": "EMPRESA FICTICIA DE DIAGNOSTICO",
+      "orgaoEntidade": { "cnpj": "07954480000179", "razaoSocial": "SECRETARIA DA SAUDE FICTICIA" },
+      "objetoContrato": "Aquisição de kits de diagnóstico para a rede pública",
+      "valorGlobal": 125000.5,
+      "dataAssinatura": "2026-05-20",
+      "dataPublicacaoPncp": "2026-05-22T10:00:00"
+    },
+    {
+      "numeroControlePNCP": "07954480000179-2-000002/2026",
+      "niFornecedor": "99888777000166",
+      "orgaoEntidade": { "cnpj": "07954480000179", "razaoSocial": "SECRETARIA DA SAUDE FICTICIA" },
+      "objetoContrato": "Contrato de outra empresa",
+      "valorGlobal": 1000,
+      "dataAssinatura": "2026-06-01",
+      "dataPublicacaoPncp": "2026-06-02T10:00:00"
+    }
+  ],
+  "totalRegistros": 2,
+  "totalPaginas": 1
+}

@@ -1,15 +1,23 @@
 import { createHash, randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { authPool } from "./auth.mjs";
 import { pool, transaction, shape } from "./repository.mjs";
 import { hashPassword, verifyPassword } from "./password.mjs";
 import {
   accessSecret,
+  protectAccessToken,
   emailVerificationCode,
   emailVerificationVerifier,
   sealVerificationCode,
   activationPhraseVerifier,
 } from "./delivery-secrets.mjs";
 import { insist } from "./domain.mjs";
+import { GRANTABLE_ROLES, roleActions } from "../shared/permissions.mjs";
+import { normalizeRegistrationEmail } from "../shared/institutional-identity.mjs";
+const permissionCatalog = JSON.parse(
+  readFileSync(new URL("../shared/permissions.json", import.meta.url), "utf8"),
+);
+const permissionCatalogMap = new Map(permissionCatalog.map((p) => [p.action, p]));
 const tokenDigest = (t) => {
   insist(
     typeof t === "string" && /^[a-f0-9]{64}$/.test(t),
@@ -60,6 +68,7 @@ export async function issueInvitation(actor, b, requestId) {
     "activationPhrase",
     "activationPhraseConfirmation",
     "activationPhraseExpiresAt",
+    "supervisorGrantId",
   ]);
   const normalizedLogin =
     typeof b.login === "string" ? b.login.trim().toLowerCase() : "";
@@ -73,6 +82,62 @@ export async function issueInvitation(actor, b, requestId) {
     typeof b.fullName === "string" && b.fullName.trim()
       ? b.fullName.trim()
       : normalizedLogin;
+
+  // Perfis da equipe interna: Superadmin e Analista (GRANTABLE_ROLES). Os demais só existem no histórico.
+  const role = typeof b.role === "string" && b.role.trim() ? b.role.trim() : "SUPERADMIN";
+  insist(
+    GRANTABLE_ROLES.includes(role),
+    422,
+    "INVALID_ROLE",
+    "Somente os perfis Superadmin e Analista podem ser concedidos.",
+  );
+  const expectedContext = "INTERNAL";
+  const context =
+    typeof b.context === "string" && b.context.trim()
+      ? b.context.trim()
+      : expectedContext;
+  insist(
+    context === expectedContext,
+    422,
+    "INVALID_CONTEXT",
+    "O contexto selecionado não corresponde ao perfil informado.",
+  );
+  // As capacidades do Superadmin convidado são as do Superadmin que convida (definidas na transação).
+  let actions = [];
+  const uuidPattern = /^[a-f0-9-]{36}$/i;
+  const startupId =
+    typeof b.startupId === "string" && b.startupId.trim()
+      ? b.startupId.trim().toLowerCase()
+      : null;
+  insist(
+    startupId === null,
+    422,
+    "INVALID_STARTUP_ID",
+    "O Superadmin tem escopo global; não informe empresa.",
+  );
+  const explicitParentId =
+    b.parentId !== undefined && b.parentId !== null && String(b.parentId).trim() !== ""
+      ? String(b.parentId).trim().toLowerCase()
+      : null;
+  if (explicitParentId !== null) {
+    insist(
+      uuidPattern.test(explicitParentId),
+      403,
+      "GRANT_EXCEEDS_AUTHORITY",
+      "Concessão parental informada é inválida ou excede sua autoridade.",
+    );
+  }
+  const supervisorGrantId =
+    typeof b.supervisorGrantId === "string" && b.supervisorGrantId.trim()
+      ? b.supervisorGrantId.trim().toLowerCase()
+      : null;
+  insist(
+    supervisorGrantId === null,
+    422,
+    "INVALID_SUPERVISOR",
+    "Não há supervisor: o sistema tem somente o perfil Superadmin.",
+  );
+
   const deliveryKey = key();
   const secret = accessSecret("INVITE", deliveryKey);
   const code = emailVerificationCode();
@@ -123,6 +188,70 @@ export async function issueInvitation(actor, b, requestId) {
   await transaction(
     actor,
     async (c) => {
+      if (startupId) {
+        const stRes = await c.query(
+          "SELECT id FROM adtis.startup WHERE id = $1 AND deleted_at IS NULL AND archived_at IS NULL",
+          [startupId],
+        );
+        insist(
+          stRes.rowCount === 1,
+          404,
+          "STARTUP_NOT_FOUND",
+          "Empresa associada não encontrada ou indisponível.",
+        );
+      }
+
+      const snapRes = await c.query("SELECT identity.snapshot() data");
+      const isSuperadmin =
+        Array.isArray(snapRes.rows[0]?.data?.capabilities) &&
+        snapRes.rows[0].data.capabilities.some((cap) => cap?.action === "superadmin.manage");
+      // Pessoas da equipe interna só são adicionadas pelo Superadmin (Gestão de Pessoas).
+      // O Portal Empresa continua emitindo convites de representante e colaborador no próprio escopo.
+      insist(
+        context !== "INTERNAL" || isSuperadmin,
+        403,
+        "SUPERADMIN_REQUIRED",
+        "Somente o Superadmin pode adicionar pessoas à equipe interna.",
+      );
+      const rawAssignments = Array.isArray(snapRes.rows[0]?.data?.assignments)
+        ? snapRes.rows[0].data.assignments
+        : [];
+      const nowTime = Date.now();
+      const expScore = (exp) => {
+        if (!exp || String(exp).toLowerCase() === "infinity") return Number.MAX_SAFE_INTEGER;
+        const t = Date.parse(exp);
+        return Number.isFinite(t) ? t : 0;
+      };
+      const grants = rawAssignments
+        .filter((g) => expScore(g.expiresAt) > nowTime)
+        .sort((a, b) => {
+          const sa = a.role === "SUPERADMIN" ? 1 : 0;
+          const sb = b.role === "SUPERADMIN" ? 1 : 0;
+          if (sa !== sb) return sb - sa;
+          const ga = !a.startupId ? 1 : 0;
+          const gb = !b.startupId ? 1 : 0;
+          if (ga !== gb) return gb - ga;
+          return expScore(b.expiresAt) - expScore(a.expiresAt);
+        });
+
+      // A concessão parental é sempre o Superadmin global de quem convida. O Superadmin convidado recebe as
+      // mesmas capacidades; o Analista recebe o conjunto fixo do perfil (dentro do que o pai possui).
+      const eligibleParents = grants.filter(
+        (g) => g.role === "SUPERADMIN" && g.context === "INTERNAL" && !g.startupId,
+      );
+      const resolvedParent = explicitParentId
+        ? eligibleParents.find((g) => String(g.id).toLowerCase() === explicitParentId)
+        : eligibleParents[0];
+      const parentActions = Array.isArray(resolvedParent?.actions) ? [...resolvedParent.actions] : [];
+      actions = role === "ANALISTA" ? roleActions.ANALISTA.filter((a) => parentActions.includes(a)) : parentActions;
+
+      insist(
+        resolvedParent?.id,
+        403,
+        "GRANT_EXCEEDS_AUTHORITY",
+        "Sua conta não possui concessão parental ativa autorizada para emitir este perfil e capacidades.",
+      );
+
       await c.query("SELECT identity.issue_access($1,$2,$3,$4,$5,$6,$7,$8)", [
         "INVITE",
         normalizedLogin,
@@ -131,20 +260,20 @@ export async function issueInvitation(actor, b, requestId) {
         "env-v1",
         {
           fullName,
-          role: b.role,
-          actions: b.actions,
-          context: b.context,
-          startupId: b.startupId || null,
+          role,
+          actions,
+          context,
+          startupId,
           teamId: b.teamId || null,
           startsAt: b.startsAt || null,
           expiresAt: b.expiresAt || null,
-          activationPolicy: b.activationPolicy || "SELF_SERVICE",
+          activationPolicy: "ADMIN_APPROVAL",
           additionalVerification: b.additionalVerification === true,
           administrativeNotes: b.administrativeNotes || "",
           verificationResends: resendCount,
           requiresActivationPhrase: phraseRequired,
         },
-        b.parentId,
+        resolvedParent.id,
         requestId,
       ]);
       if (invitationExpiry) {
@@ -177,6 +306,25 @@ export async function issueInvitation(actor, b, requestId) {
   );
   return { queued: true };
 }
+export async function startInstitutionalRegistration(b,requestId,publicationSlug=null){
+    const email = normalizeRegistrationEmail(b.email);
+    const name = typeof b.name === "string" ? b.name.trim() : "";
+    insist(email && name.length > 0 && name.length <= 100 &&
+      typeof b.phone === "string" && b.phone.trim().length >= 8 && b.phone.length <= 30 &&
+      typeof b.organization === "string" && b.organization.trim().length >= 2 && b.organization.length <= 150 &&
+      typeof b.purpose === "string" && b.purpose.trim().length >= 8 && b.purpose.length <= 500,
+      422, "INVALID_REGISTRATION", "Confira o e-mail completo e os dados da solicitação.");
+    const deliveryKey = key(), secret = accessSecret("INVITE", deliveryKey), code = emailVerificationCode();
+    const params=[
+      email, name, secret.digest, secret.ciphertext, "env-v1",
+      emailVerificationVerifier({code, digest: secret.digest, login: email}, deliveryKey),
+      sealVerificationCode(code, secret.digest, deliveryKey), randomBytes(32).toString("hex"), verificationTtl(),
+      {phone: b.phone.trim(), organization: b.organization.trim(), purpose: b.purpose.trim()}, requestId,
+    ];
+    if(publicationSlug)await pool.query("SELECT captacao.start_institutional_registration($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)",[publicationSlug,...params]);
+    else await pool.query("SELECT identity.start_inline_registration($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",params);
+    return {queued: true, continuationToken: secret.token, expiresInSeconds: verificationTtl()*60, resendAfterSeconds: 60};
+}
 // Public endpoints are present only in explicit v2 mode; tokens stay in fragments until POST.
 export async function handleAccess({
   path,
@@ -189,26 +337,64 @@ export async function handleAccess({
 }) {
   if (process.env.ADTIS_V2_ENABLED !== "true" || req.method !== "POST")
     return false;
-  if (path === "/api/identity/register") {
+  if (path === "/api/identity/registration/start") {
     const b = await bodyOf(req);
-    shape(b, ["email", "name"]);
-    const email = typeof b.email === "string" ? b.email.trim().toLowerCase() : "";
-    const name = typeof b.name === "string" ? b.name.trim() : "";
-    insist(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 100 && name.length > 0 && name.length <= 100,
-      422, "INVALID_REGISTRATION", "Informe seu nome e um e-mail válido.");
-    const deliveryKey = key();
-    const secret = accessSecret("INVITE", deliveryKey);
-    const code = emailVerificationCode();
-    const verifier = emailVerificationVerifier(
-      { code, digest: secret.digest, login: email }, deliveryKey);
-    const ciphertext = sealVerificationCode(code, secret.digest, deliveryKey);
-    const deliveryDedupe = randomBytes(32).toString("hex");
-    await pool.query("SELECT identity.request_verified_registration($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)", [
-      email, name, secret.digest, secret.ciphertext, "env-v1",
-      verifier, ciphertext, deliveryDedupe, verificationTtl(), requestId,
-    ]);
-    reply(res, 202, { queued: true });
+    shape(b, ["email", "name", "phone", "organization", "purpose"]);
+    reply(res,202,await startInstitutionalRegistration(b,requestId));
     return true;
+  }
+  if (path === "/api/identity/registration/status") {
+    const b = await bodyOf(req);
+    shape(b, ["token"]);
+    const data = (await pool.query("SELECT identity.own_registration_status($1) data", [tokenDigest(b.token)])).rows[0].data;
+    insist(data, 422, "INVALID_TOKEN", "Link inválido ou expirado.");
+    reply(res, 200, data);
+    return true;
+  }
+  if (path === "/api/identity/registration/complement" || path === "/api/identity/registration/complement/reply") {
+    const b=await bodyOf(req),answer=path.endsWith("/reply");
+    shape(b,answer?["token","complementId","revision","response"]:["token"]);
+    const digest=tokenDigest(b.token);
+    if(answer){
+      insist(typeof b.complementId==="string"&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(b.complementId)&&Number.isSafeInteger(b.revision)&&b.revision>0&&typeof b.response==="string"&&b.response.trim().length>=12&&b.response.trim().length<=2000,422,"INVALID_COMPLEMENT","Confira a resposta e atualize a solicitação.");
+      await pool.query("SELECT identity.reply_registration_complement($1,$2,$3,$4,$5)",[digest,b.complementId,b.revision,b.response.trim(),requestId]);
+      reply(res,200,{ok:true});
+    }else{
+      const data=(await pool.query("SELECT identity.registration_complement_view($1) data",[digest])).rows[0].data;
+      insist(data,422,"INVALID_TOKEN","Link inválido ou expirado.");reply(res,200,data);
+    }
+    return true;
+  }
+  if (path === "/api/identity/registration/delivery") {
+    const b = await bodyOf(req);
+    shape(b, ["token"]);
+    const data = (await pool.query("SELECT identity.registration_delivery_status($1) data", [tokenDigest(b.token)])).rows[0].data;
+    reply(res, 200, {...data, delivered: data.state === "DELIVERED"});
+    return true;
+  }
+  if (path === "/api/identity/registration/resend") {
+    const b = await bodyOf(req);
+    shape(b, ["token"]);
+    const digest = tokenDigest(b.token), deliveryKey = key();
+    const info = (await pool.query("SELECT identity.access_info($1) data", [digest])).rows[0].data;
+    const code = emailVerificationCode(), secret = protectAccessToken("INVITE", b.token, deliveryKey);
+    try {
+      await pool.query("SELECT identity.resend_registration($1,$2,$3,$4,$5,$6,$7)", [
+        digest, secret.ciphertext, emailVerificationVerifier({code, digest, login: info.login}, deliveryKey),
+        sealVerificationCode(code, digest, deliveryKey), randomBytes(32).toString("hex"), verificationTtl(), requestId,
+      ]);
+    } catch (error) {
+      insist(error.message !== "REGISTRATION_RESEND_WAIT", 429, "REGISTRATION_RESEND_WAIT", "Aguarde o envio atual e o intervalo de reenvio. São permitidos até três reenvios.");
+      throw error;
+    }
+    reply(res, 202, {queued: true, expiresInSeconds: verificationTtl()*60, resendAfterSeconds: 60});
+    return true;
+  }
+  if (path === "/api/identity/register") {
+    // Compatibility URL uses the same required profile and transactional start contract.
+    const originalReply = reply;
+    return handleAccess({path:"/api/identity/registration/start", req, res, bodyOf, requestId, authQuery,
+      reply: (response, status, data) => originalReply(response, status, status===202 ? {queued:true} : data)});
   }
   if (path === "/api/identity/recovery") {
     const b = await bodyOf(req);
@@ -241,8 +427,11 @@ export async function handleAccess({
       emailVerified: info.emailVerified === true,
       requiresActivationPhrase: info.requiresActivationPhrase === true,
       activationPhraseVerified: info.activationPhraseVerified === true,
-      existingCredential: info.existingCredential === true,
-      fullName: info.fullName || "",
+      existingCredential: info.selfRegistration && !info.emailVerified ? false : info.existingCredential === true,
+      fullName: info.selfRegistration && !info.emailVerified ? "" : info.fullName || "",
+      requiresConsent: info.selfRegistration === true,
+      requiresInstitutionalRegistration: info.requiresInstitutionalRegistration === true,
+      ...(info.requiresInstitutionalRegistration ? {publicationSlug:info.publicationSlug} : {}),
     });
     return true;
   }
@@ -271,11 +460,11 @@ export async function handleAccess({
     ).rows[0].data;
     insist(
       result.verified === true,
-      result.reason === "ATTEMPTS_EXHAUSTED" ? 429 : 422,
-      result.reason === "ATTEMPTS_EXHAUSTED" ? "VERIFICATION_ATTEMPTS_EXHAUSTED" : "INVALID_EMAIL_VERIFICATION",
-      result.reason === "ATTEMPTS_EXHAUSTED"
+      !result.publicRegistration && result.reason === "ATTEMPTS_EXHAUSTED" ? 429 : 422,
+      !result.publicRegistration && result.reason === "ATTEMPTS_EXHAUSTED" ? "VERIFICATION_ATTEMPTS_EXHAUSTED" : "INVALID_EMAIL_VERIFICATION",
+      !result.publicRegistration && result.reason === "ATTEMPTS_EXHAUSTED"
         ? "Limite de tentativas atingido. Solicite um novo convite."
-        : "E-mail ou código inválido ou expirado.",
+        : "E-mail ou código inválido, expirado ou limite atingido. Solicite um novo código se necessário.",
     );
     reply(res, 200, { verified: true });
     return true;
@@ -344,7 +533,7 @@ export async function handleAccess({
   }
   if (path === "/api/identity/accept") {
     const b = await bodyOf(req);
-    shape(b, ["token", "password", "passwordConfirmation", "name"]);
+    shape(b, ["token", "password", "passwordConfirmation", "name", "termsAccepted", "privacyAcknowledged"]);
     const digest = tokenDigest(b.token);
     const info = (
       await pool.query("SELECT identity.access_info($1) data", [digest])
@@ -362,6 +551,8 @@ export async function handleAccess({
       "ACTIVATION_PHRASE_REQUIRED",
       "Confirme a palavra-chave antes de ativar a conta.",
     );
+    if (info.selfRegistration) insist(b.termsAccepted === true && b.privacyAcknowledged === true,
+      422, "REGISTRATION_CONSENT_REQUIRED", "Leia e confirme os termos de uso e a política de privacidade.");
     let expected = null,
       newHash = null;
     if (info.purpose === "INVITE" && info.existingCredential) {
@@ -395,11 +586,13 @@ export async function handleAccess({
         );
       }
     }
-    const result = await pool.query(
-      "SELECT identity.accept_access($1,$2,$3,$4,$5) id",
-      [digest, newHash, expected, b.name || info.fullName || "Conta ADTIS", requestId],
-    );
-    reply(res, 201, { id: result.rows[0].id, login: info.login, loginRequired: true, activationStatus: info.purpose === "RECOVERY" ? "PASSWORD_UPDATED" : info.approvalRequired ? "PENDING_APPROVAL" : info.accessStartsAt && new Date(info.accessStartsAt) > new Date() ? "WAITING_START" : "ACTIVE", publicationSlug: info.publicationSlug });
+    const result = info.selfRegistration
+      ? await pool.query("SELECT identity.complete_registration($1,$2,$3,$4,$5,$6) data",
+        [digest, newHash, b.name || info.fullName || "Conta ADTIS", b.termsAccepted, b.privacyAcknowledged, requestId])
+      : await pool.query("SELECT identity.accept_access($1,$2,$3,$4,$5) id",
+        [digest, newHash, expected, b.name || info.fullName || "Conta ADTIS", requestId]);
+    const completed = info.selfRegistration ? result.rows[0].data : result.rows[0];
+    reply(res, 201, { id: completed.id, ...(completed.protocol ? {protocol: completed.protocol} : {}), login: info.login, loginRequired: true, activationStatus: info.purpose === "RECOVERY" ? "PASSWORD_UPDATED" : info.approvalRequired ? "PENDING_APPROVAL" : info.accessStartsAt && new Date(info.accessStartsAt) > new Date() ? "WAITING_START" : "ACTIVE", publicationSlug: info.publicationSlug });
     return true;
   }
   return false;

@@ -12,6 +12,7 @@
   const byName=name=>USERS.find(u=>u.name.toLocaleLowerCase('pt-BR')===String(name).toLocaleLowerCase('pt-BR'));
   function findLinked(r){return USERS.find(u=>u.id===r.userId)||byEmail(r.email)||byName(r.person)}
   function reconcile(){
+    if(window.ADTIS_LIVE)return; // The server alone creates and links real accounts.
     for(const r of REQUESTS){
       if(r.status!=='Aprovada')continue;
       let u=findLinked(r);

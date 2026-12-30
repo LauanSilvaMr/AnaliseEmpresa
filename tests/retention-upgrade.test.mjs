@@ -3,8 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import pg from "pg";
 import { randomUUID } from "node:crypto";
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
-import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { migrationNames } from "../scripts/migration-catalog.mjs";
 import { connection } from "../server/config.mjs";
 await test("upgrade da retenção preserva ativo e cópia atual; repetição não perde dados", async () => {
   const root = new pg.Client(connection(true));
@@ -13,27 +13,20 @@ await test("upgrade da retenção preserva ativo e cópia atual; repetição nã
   let db;
   try {
     await root.query(`CREATE DATABASE "${dbName}"`);
-    const env = { ...process.env, DB_NAME: dbName };
-    const source = readFileSync(
-      new URL("../scripts/migrate.mjs", import.meta.url),
-      "utf8",
-    );
-    const index = source.indexOf("version='011_retention_purge'");
-    assert.ok(index > 0);
-    const start = source.lastIndexOf("  if (", index),
-      end = source.indexOf('  await client.query("RESET ROLE");', index);
-    assert.ok(start > 0 && end > start);
-    mkdirSync("work", { recursive: true });
-    writeFileSync(
-      "work/migrate-before-purge.mjs",
-      source.slice(0, start) + source.slice(end),
-    );
-    execFileSync(process.execPath, ["work/migrate-before-purge.mjs"], {
-      env,
-      stdio: "pipe",
-    });
     db = new pg.Client({ ...connection(true), database: dbName });
     await db.connect();
+    await db.query("DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='app_migrator') THEN CREATE ROLE app_migrator NOLOGIN; END IF; END $$");
+    await db.query("CREATE SCHEMA adtis AUTHORIZATION app_migrator");
+    await db.query(`GRANT CREATE ON DATABASE ${db.escapeIdentifier(dbName)} TO app_migrator`);
+    const apply = async version => {
+      const name = migrationNames[version-1];
+      if (version > 1 && (await db.query("SELECT 1 FROM adtis.schema_migration WHERE version=$1", [name])).rowCount) return;
+      await db.query('SET ROLE app_migrator');
+      try {
+        await db.query(readFileSync(new URL('../db/'+name+'.sql',import.meta.url),'utf8'));
+      } finally { await db.query('RESET ROLE'); }
+    };
+    for(let version=1;version<=10;version++) await apply(version);
     await db.query("SET search_path=adtis,pg_catalog");
     await db.query(
       "INSERT INTO app_user(id,name,role) VALUES('marina','Admin teste','ADMIN')",
@@ -62,11 +55,7 @@ await test("upgrade da retenção preserva ativo e cópia atual; repetição nã
         .n,
       10,
     );
-    for (let n = 0; n < 2; n++)
-      execFileSync(process.execPath, ["scripts/migrate.mjs"], {
-        env,
-        stdio: "pipe",
-      });
+    for (let n = 0; n < 2; n++) await apply(11);
     assert.equal(
       (await db.query("SELECT count(*)::int n FROM schema_migration")).rows[0]
         .n,

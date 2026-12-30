@@ -1,0 +1,302 @@
+{
+  "unit": {
+    "passed": 195,
+    "failed": 0
+  },
+  "runs": [
+    {
+      "scenario": "email",
+      "run": "run-2026-11-25T02-15-17.855Z-617abc52",
+      "proof": {
+        "id": "a005bd306a22e00413fa371e452cc872f1c7934b0af5039487d860c5e612d133",
+        "network": "none",
+        "mounts": [],
+        "ports": {},
+        "database": "adtis_v2_test",
+        "tmpfs": true
+      },
+      "commands": [
+        {
+          "entry": "scripts/build.mjs",
+          "result": "PASS"
+        },
+        {
+          "entry": "tests/v2-bootstrap.mjs",
+          "result": "PASS"
+        },
+        {
+          "entry": "tests/v2-email-registration.mjs",
+          "result": "PASS"
+        }
+      ],
+      "disposed": true
+    },
+    {
+      "scenario": "cadastroESessao",
+      "run": "run-2026-11-25T02-16-20.752Z-149aa10f",
+      "proof": {
+        "id": "ecadc13eec855b1783fb38cdd7b6645b0c3346df6167efe870df61d5731afedf",
+        "network": "none",
+        "mounts": [],
+        "ports": {},
+        "database": "adtis_v2_test",
+        "tmpfs": true
+      },
+      "commands": [
+        {
+          "entry": "scripts/build.mjs",
+          "result": "PASS"
+        },
+        {
+          "entry": "tests/v2-bootstrap.mjs",
+          "result": "PASS"
+        },
+        {
+          "entry": "tests/v2-registration-sessions.mjs",
+          "result": "PASS"
+        }
+      ],
+      "disposed": true
+    },
+    {
+      "scenario": "acesso",
+      "run": "run-2026-11-25T02-20-09.647Z-f061a1eb",
+      "proof": {
+        "id": "d2e4674a9e980be147b77a9ccb42a25cc99f3bbb49013ea29c12b582645654ed",
+        "network": "none",
+        "mounts": [],
+        "ports": {},
+        "database": "adtis_v2_test",
+        "tmpfs": true
+      },
+      "commands": [
+        {
+          "entry": "scripts/build.mjs",
+          "result": "PASS"
+        },
+        {
+          "entry": "tests/v2-bootstrap.mjs",
+          "result": "PASS"
+        },
+        {
+          "entry": "tests/v2-access-experience.mjs",
+          "result": "PASS"
+        }
+      ],
+      "disposed": true
+    },
+    {
+      "scenario": "vinculosEmpresariais",
+      "run": "run-2026-11-25T02-21-42.283Z-7b8107a9",
+      "proof": {
+        "id": "bdbdbc4a793f0b4bf42ebc8d1c4a247059c2a64aab5e10099c593131d92839e5",
+        "network": "none",
+        "mounts": [],
+        "ports": {},
+        "database": "adtis_v2_test",
+        "tmpfs": true
+      },
+      "commands": [
+        {
+          "entry": "scripts/build.mjs",
+          "result": "PASS"
+        },
+        {
+          "entry": "tests/v2-bootstrap.mjs",
+          "result": "PASS"
+        },
+        {
+          "entry": "tests/v2-company-relationships.mjs",
+          "result": "PASS"
+        }
+      ],
+      "disposed": true
+    },
+    {
+      "scenario": "interfaceERestauracao",
+      "run": "run-2026-11-25T02-22-23.158Z-4280cbc6",
+      "proof": {
+        "id": "1e266d2b9476498120ea673a01885c004cd78bbeffb3e8d03b899ae54824a03a",
+        "network": "none",
+        "mounts": [],
+        "ports": {},
+        "database": "adtis_v2_test",
+        "tmpfs": true
+      },
+      "commands": [
+        {
+          "entry": "scripts/build.mjs",
+          "result": "PASS"
+        },
+        {
+          "entry": "tests/v2-bootstrap.mjs",
+          "result": "PASS"
+        },
+        {
+          "entry": "tests/v2-approved-ui-integration.mjs",
+          "result": "PASS"
+        },
+        {
+          "entry": "tests/v2-approved-ui-browser.mjs",
+          "result": "PASS"
+        },
+        {
+          "entry": "tests/v2-backup-recovery.mjs",
+          "result": "PASS"
+        },
+        {
+          "entry": "tests/v2-core-browser.mjs",
+          "result": "PASS"
+        }
+      ],
+      "disposed": true
+    },
+    {
+      "scenario": "jornada",
+      "run": "run-2026-11-25T02-29-02.202Z-f1214645",
+      "proof": {
+        "id": "4e0cff2cec7d5dbf8f08278b337901fc7ff353b5b1b57ba80dab7bf85ec2da3b",
+        "network": "none",
+        "mounts": [],
+        "ports": {},
+        "database": "adtis_v2_test",
+        "tmpfs": true
+      },
+      "commands": [
+        {
+          "entry": "scripts/build.mjs",
+          "result": "PASS"
+        },
+        {
+          "entry": "tests/v2-bootstrap.mjs",
+          "result": "PASS"
+        },
+        {
+          "entry": "tests/v2-complete-journey.mjs",
+          "result": "PASS"
+        }
+      ],
+      "disposed": true
+    },
+    {
+      "scenario": "cadastroManualResponsivo",
+      "run": "run-2026-11-25T02-25-46.089Z-92186320",
+      "proof": {
+        "id": "6b217b8d3c238ace1ca7adb9e6e5ace7f22c7758fef8c9fa58fbbc83ff100138",
+        "network": "none",
+        "mounts": [],
+        "ports": {},
+        "database": "adtis_v2_test",
+        "tmpfs": true
+      },
+      "commands": [
+        {
+          "entry": "scripts/build.mjs",
+          "result": "PASS"
+        },
+        {
+          "entry": "tests/v2-bootstrap.mjs",
+          "result": "PASS"
+        },
+        {
+          "entry": "tests/v2-core-browser.mjs",
+          "result": "PASS"
+        }
+      ],
+      "disposed": true
+    },
+    {
+      "scenario": "jornadaComCapturas",
+      "run": "run-2026-11-25T02-34-41.145Z-e121a092",
+      "proof": {
+        "id": "2701db5c78031188ba3906051fcd5f0af461dd7610c8ade6e5cb3d19c49453c8",
+        "network": "none",
+        "mounts": [],
+        "ports": {},
+        "database": "adtis_v2_test",
+        "tmpfs": true
+      },
+      "commands": [
+        {
+          "entry": "scripts/build.mjs",
+          "result": "PASS"
+        },
+        {
+          "entry": "tests/v2-bootstrap.mjs",
+          "result": "PASS"
+        },
+        {
+          "entry": "tests/v2-complete-journey.mjs",
+          "result": "PASS"
+        }
+      ],
+      "disposed": true
+    }
+  ],
+  "journey": {
+    "requests": 247,
+    "withExpectedStatus": 243,
+    "results": [
+      {
+        "id": "ACTIVATION_PHRASE_FLOW_SYNTHETIC",
+        "result": "PASS"
+      },
+      {
+        "id": "ACTIVATION_PHRASE_LOCKOUT",
+        "result": "PASS"
+      },
+      {
+        "id": "INVITATION_EXPIRATION_PHRASE_REPLACEMENT_REVOCATION_AND_SAFE_LIST",
+        "result": "PASS"
+      },
+      {
+        "id": "EMAIL_VERIFICATION_ONE_TIME_LIMITS_RESEND_AND_REVOCATION",
+        "result": "PASS"
+      },
+      {
+        "id": "ADMIN_INVITATION_DELEGATION_TEAMS_AND_SCOPE",
+        "result": "PASS"
+      },
+      {
+        "id": "ACCOUNT_PROVISIONING_ACTIVATION_EXPIRY_TEAM_AND_AUDIT",
+        "result": "PASS"
+      },
+      {
+        "id": "CAMPAIGN_PROSPECT_ASSIGNMENT_COMPLEMENT_INTERVIEW_DECISION_AND_ADMISSION",
+        "result": "PASS"
+      },
+      {
+        "id": "COLLABORATOR_INVITATION_TASK_PRIVATE_EVIDENCE_REVIEW_AND_REVOKED_SESSION",
+        "result": "PASS"
+      },
+      {
+        "id": "GOALS_MENTOR_SCHEDULING_CONFLICT_COMPLETION_AND_DASHBOARD",
+        "result": "PASS"
+      },
+      {
+        "id": "DISEC_EVALUATION_APPROVAL_PUBLICATION_AND_VERSIONED_REEVALUATION",
+        "result": "PASS"
+      },
+      {
+        "id": "SECURITY_CONCURRENT_MUTATIONS_SUSPENSION_RECOVERY_AND_DATABASE_GRANTS",
+        "result": "PASS"
+      },
+      {
+        "id": "BROWSER_ALL_FIVE_PROFILES_CONNECTED_PANELS_AND_RESPONSIVE_LAYOUT",
+        "result": "PASS"
+      },
+      {
+        "id": "PORTFOLIO_TRANSFER_PRESERVES_ASSESSMENTS_AND_REMOVES_OLD_ACCESS",
+        "result": "PASS"
+      },
+      {
+        "id": "MANUAL_REGISTRATION_TO_PUBLISHED_PORTAL_WITHOUT_CAPTURE",
+        "result": "PASS"
+      },
+      {
+        "id": "PUBLISHED_SNAPSHOTS_AND_COMPANY_PERSIST_AFTER_APPLICATION_RESTART",
+        "result": "PASS"
+      }
+    ]
+  }
+}

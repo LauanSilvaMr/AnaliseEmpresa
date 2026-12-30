@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
+  <title>ADTIS · Portal Executivo do Cliente</title>
+  <style>
+    :root {
+      --accent: #14574b;
+      --bg: #f1f5f3;
+      --card: #ffffff;
+      --ink: #0d2925;
+      --mute: #4a6560;
+      --line: #dbe6e0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "DM Sans", system-ui, -apple-system, sans-serif;
+      line-height: 1.5;
+    }
+    .wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 24px 16px 48px;
+    }
+    .hero {
+      background: linear-gradient(135deg, #0b1a1d 0%, var(--accent) 100%);
+      color: #ffffff;
+      border-radius: 16px;
+      padding: 28px 28px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+    }
+    .eyebrow {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #b7ebd9;
+      font-weight: 700;
+      margin: 0 0 6px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(22px, 3vw, 30px);
+      line-height: 1.2;
+    }
+    .hero p.welcome {
+      margin: 0;
+      max-width: 68ch;
+      color: #e4f2ee;
+      font-size: 14px;
+    }
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .btn.primary {
+      background: #ffffff;
+      color: var(--ink);
+      border-color: #ffffff;
+    }
+    .grid {
+      display: grid;
+      gap: 16px;
+      margin-top: 18px;
+    }
+    .cols-3 {
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    }
+    .cols-2 {
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 18px;
+    }
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: 15px;
+      color: var(--ink);
+    }
+    .kpi-value {
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--accent);
+      margin: 4px 0;
+    }
+    .kpi-target {
+      font-size: 12px;
+      color: var(--mute);
+    }
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .step-pill {
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: #e9f1ee;
+      color: var(--mute);
+    }
+    .step-pill.done {
+      background: #d7efe6;
+      color: #0e4c3f;
+    }
+    .step-pill.active {
+      background: var(--accent);
+      color: #ffffff;
+    }
+    .bar-track {
+      height: 10px;
+      background: #e9f1ee;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+    .bar-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 999px;
+    }
+    .list-item {
+      border-top: 1px solid #eef4f1;
+      padding: 9px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+    }
+    .list-item:first-child { border-top: 0; padding-top: 0; }
+    .badge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: #eef4f1;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+    .notice {
+      border-left: 4px solid var(--accent);
+      background: #ffffff;
+      border-top: 1px solid var(--line);
+      border-right: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 13px;
+    }
+    .notice.warning { border-left-color: #d97706; }
+    .muted { color: var(--mute); font-size: 12.5px; }
+    footer {
+      margin-top: 28px;
+      font-size: 12px;
+      color: var(--mute);
+      text-align: center;
+    }
+    @media print {
+      .hero-actions, footer a { display: none !important; }
+      body { background: #ffffff; }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="hero">
+      <div>
+        <p class="eyebrow" id="client-eyebrow">Portal Executivo do Cliente · ADTIS V4</p>
+        <h1 id="client-title">Carregando painel do cliente...</h1>
+        <p class="welcome" id="client-welcome"></p>
+      </div>
+      <div class="hero-actions" id="client-actions">
+        <a class="btn primary" href="/pages/portal-empresa.html">Entrar no Portal Empresa</a>
+        <a class="btn" href="/pages/acesso.html?mode=login">Login / Cadastro</a>
+      </div>
+    </header>
+
+    <div id="client-error" class="card" hidden style="margin-top:16px;color:#991b1b;"></div>
+    <div id="client-root"></div>
+
+    <footer>
+      ADTIS V4 · Dados exibidos conforme política LGPD e visibilidade definida pelo Superadmin.
+    </footer>
+  </main>
+  <script type="module" src="/src/portal/client-panel.js"></script>
+</body>
+</html>

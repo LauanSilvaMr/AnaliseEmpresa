@@ -46,7 +46,7 @@ const requiredMigrations = [
   "013_admin_auth",
 ];
 
-export async function databaseStatus(pool) {
+export async function databaseStatus(pool, { integrated = process.env.ADTIS_V2_ENABLED === "true" } = {}) {
   const started = Date.now();
   const checkedAt = new Date().toISOString();
 
@@ -399,7 +399,7 @@ export async function databaseStatus(pool) {
     // ======================================================
 
     // 11. Verifica todas as migrações obrigatórias.
-    const expectedMigrations = process.env.ADTIS_V2_ENABLED === "true"
+    const expectedMigrations = integrated
       ? migrationNames
       : requiredMigrations;
     const missingMigrations = expectedMigrations.filter(version => !migrations.includes(version));
@@ -410,7 +410,7 @@ export async function databaseStatus(pool) {
       missingMigrations.length === 0,
       missingMigrations.length === 0
         ? `${expectedMigrations.length} migrações verificadas`
-        : "Existem migrações pendentes",
+        : "Migrações pendentes: " + missingMigrations.join(", "),
     );
 
     // 12. Permissões mínimas da aprovação.

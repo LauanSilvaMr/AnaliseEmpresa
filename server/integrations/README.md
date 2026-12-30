@@ -1,5 +1,7 @@
 # Integrações do backend ADTIS
 
-A entrega de e-mails transacionais está integrada em `server/integrations/resend.mjs`, selecionada por `EMAIL_PROVIDER=resend` e executada pelo worker `npm run worker:delivery`. A alternativa SMTP TLS continua disponível. O provedor confirma a aceitação da mensagem, não sua chegada à caixa do destinatário.
+Em **Administração Avançada → APIs e integrações**, contas com a permissão global `environment.read` podem consultar a configuração e o diagnóstico. Apenas o Super Administrador pode pausar ou reativar BrasilAPI, ViaCEP e Data Stone. A alteração exige autenticação recente e é registrada na auditoria. Os três serviços começam habilitados na migração 061.
 
-A configuração e os testes estão documentados em [BACKEND-EMAIL.md](../../docs/BACKEND-EMAIL.md). Nunca adicionar chaves no Git ou no navegador. O módulo `future-apis.mjs` permanece reservado exclusivamente à possível integração de identidade externa, sem permissão para conceder funções.
+O diagnóstico em `GET /api/environment/integrations` informa os resultados desta instância HTTP, incluindo respostas do cache. Os limites exibidos correspondem às requisições locais. O estado do worker vem do PostgreSQL, e os totais de entrega abrangem entradas vigentes da fila. O diagnóstico é passivo e omite valores de configuração, destinatários, consultas e erros brutos.
+
+O worker usa o papel dedicado `app_worker` e o provedor configurado no serviço. O registro de aceite indica que Resend, Brevo ou SMTP aceitou a mensagem. A confirmação de recebimento é feita na caixa de homologação ou pelo acompanhamento do provedor. [Configuração do e-mail](../../docs/BACKEND-EMAIL.md)

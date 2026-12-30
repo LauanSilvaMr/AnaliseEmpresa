@@ -3,15 +3,22 @@ name: adtis-demo
 services:
   app:
     image: adtis-app:dev
+    build: .
+    ports:
+      - "127.0.0.1:${PORT:-3000}:3000"
     command: ["node", "server/start.mjs"]
     restart: unless-stopped
 
     depends_on:
       db:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      analytics-go:
+        condition: service_healthy
 
     environment:
-      NODE_ENV: development
+      NODE_ENV: ${NODE_ENV:-development}
       DEMO_MODE: "false"
       AUTH_MODE: admin
       ADTIS_V2_ENABLED: ${ADTIS_V2_ENABLED:-false}
@@ -21,8 +28,20 @@ services:
       DB_NAME: adtis
       DB_APP_PASSWORD: ${DB_APP_PASSWORD:?Senha da API obrigatória}
       DB_CA_PATH: /certs/server.crt
-      APP_ORIGIN: http://10.0.0.63:3000
+      ANALYTICS_GO_URL: http://analytics-go:3105
+      ANALYTICS_GO_SECRET: ${ANALYTICS_GO_SECRET:?Configure segredo HMAC forte para Node <-> Go}
+      ANALYTICS_GO_SERVICE_ID: adtis-node-core
+      APP_ORIGIN: ${APP_ORIGIN:?Configure APP_ORIGIN acessível aos destinatários}
       PORT: "3000"
+      EMAIL_PROVIDER: ${EMAIL_PROVIDER:-resend}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      RESEND_FROM: ${RESEND_FROM:-ADTIS <token@adtis.app.br>}
+      RESEND_ALLOWED_DOMAINS: ${RESEND_ALLOWED_DOMAINS:-adtis.app.br}
+      RESEND_REGISTRATION_TEMPLATE_ID: ${RESEND_REGISTRATION_TEMPLATE_ID:-adtis-validacao-cadastro}
+      RESEND_WEBHOOK_SECRET: ${RESEND_WEBHOOK_SECRET:-}
+      ADTIS_DELIVERY_KEY: ${ADTIS_DELIVERY_KEY:-}
+      APP_ORIGIN_ALLOWED_DOMAINS: ${APP_ORIGIN_ALLOWED_DOMAINS:-adtis.app.br}
+      ADTIS_EMBEDDED_EMAIL_WORKER: "0"
     volumes:
       - ./.local/docker-tls/server.crt:/certs/server.crt:ro
 
@@ -30,9 +49,78 @@ services:
     networks:
       - adtis_internal
 
+  delivery-worker:
+    image: adtis-app:dev
+    command: ["node", "scripts/delivery-worker.mjs"]
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      EMAIL_PROVIDER: ${EMAIL_PROVIDER:-resend}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      RESEND_FROM: ${RESEND_FROM:-ADTIS <token@adtis.app.br>}
+      RESEND_ALLOWED_DOMAINS: ${RESEND_ALLOWED_DOMAINS:-adtis.app.br}
+      RESEND_REGISTRATION_TEMPLATE_ID: ${RESEND_REGISTRATION_TEMPLATE_ID:-adtis-validacao-cadastro}
+      RESEND_REGISTRATION_USE_HTML: ${RESEND_REGISTRATION_USE_HTML:-0}
+      ADTIS_DELIVERY_KEY: ${ADTIS_DELIVERY_KEY:-}
+      APP_ORIGIN: ${APP_ORIGIN:?Configure APP_ORIGIN acessível aos destinatários}
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: adtis
+      DB_WORKER_PASSWORD: ${DB_WORKER_PASSWORD:?Configure senha do worker}
+      DB_CA_PATH: /certs/server.crt
+      APP_ORIGIN_ALLOWED_DOMAINS: ${APP_ORIGIN_ALLOWED_DOMAINS:-adtis.app.br}
+      ADTIS_WORKER_STATUS_FILE: /tmp/adtis-delivery-status.json
+    healthcheck:
+      test: ["CMD", "node", "scripts/worker-health.mjs"]
+      interval: 15s
+      timeout: 4s
+      start_period: 30s
+      retries: 3
+    volumes:
+      - ./.local/docker-tls/server.crt:/certs/server.crt:ro
+    networks:
+      - adtis_internal
+
+  analytics-go:
+    build:
+      context: ./services/analytics-go
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      ANALYTICS_GO_HOST: "0.0.0.0"
+      ANALYTICS_GO_PORT: "3105"
+      ANALYTICS_GO_SECRET: ${ANALYTICS_GO_SECRET:?Configure segredo HMAC forte para o motor Go}
+      ANALYTICS_GO_ALLOWED_SERVICES: adtis-node-core,adtis-bench
+      ANALYTICS_GO_REQUIRE_DB: "1"
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: adtis
+      DB_APP_USER: app_api
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?Senha da API obrigatória}
+      DB_CA_PATH: /certs/server.crt
+    volumes:
+      - ./.local/docker-tls/server.crt:/certs/server.crt:ro
+    healthcheck:
+      test: ["CMD", "/app/analytics-go", "--healthcheck"]
+      interval: 15s
+      timeout: 4s
+      retries: 5
+    networks:
+      - adtis_internal
+
   migrate:
     image: adtis-app:dev
-    command: ["node", "scripts/migrate.mjs"]
+    command: ["node", "scripts/migrate-all.mjs"]
     restart: "no"
 
     depends_on:
@@ -40,6 +128,7 @@ services:
         condition: service_healthy
 
     environment:
+      DB_WORKER_PASSWORD: ${DB_WORKER_PASSWORD:?Configure senha do worker}
       DB_HOST: db
       DB_PORT: "5432"
       DB_NAME: adtis

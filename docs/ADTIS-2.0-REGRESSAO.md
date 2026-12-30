@@ -58,10 +58,10 @@ Antes do primeiro teste PostgreSQL: fixar identificador do ambiente, banco, host
 
 | Grupo | Arquivos atuais |
 | --- | --- |
-| Identidade/sessão | `tests/auth.test.mjs`, `tests/session-client.test.mjs` |
+| Identidade/sessão | `tests/auth.test.mjs` |
 | Domínio/método | `domain.test.mjs`, `criteria.test.mjs`, `disec.test.mjs`, `evaluation-metrics.test.mjs` |
 | Cadastro/triagem | `legal-identity.test.mjs`, `input-preflight.test.mjs`, `startup-onboarding.test.mjs`, `sectors.test.mjs`, `triage.test.mjs`, `triage-evidence.test.mjs` |
-| Apresentação | `data.test.js`, `workspace.test.mjs`, `workbench.test.mjs`, `preview.test.mjs` |
+| Apresentação | `workbench.test.mjs` |
 | Banco/integridade | `integration.test.mjs`, `admin-archive.test.mjs`, `criteria-integration.test.mjs`, `disec-integration.test.mjs`, `retention-purge.test.mjs`, `retention-upgrade.test.mjs`, `database-status.test.mjs` |
 | Hosting/browser | `hosting.test.mjs`, `browser-flow.mjs`, `analysis-browser.mjs`, `retention-browser.mjs` |
 

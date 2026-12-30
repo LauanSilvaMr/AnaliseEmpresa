@@ -1,0 +1,352 @@
+[
+  {
+    "kind": "TRACKING_RENEWAL_CODE",
+    "category": "SECURITY",
+    "title": "Confirme a renovação do acompanhamento",
+    "description": "Use o código para emitir um novo link privado. O link anterior mantém sua validade original.",
+    "critical": true,
+    "secret": true,
+    "version": 1,
+    "path": "/"
+  },
+  {
+    "kind": "IDENTITY_CHANGE_CODE",
+    "category": "SECURITY",
+    "title": "Confirme sua identidade institucional",
+    "description": "Use o código para confirmar a nova caixa. A troca também exige a senha e os fatores de segurança atuais.",
+    "critical": true,
+    "secret": true,
+    "version": 1,
+    "path": "/"
+  },
+  {
+    "kind": "PASSWORD_CHANGED",
+    "category": "SECURITY",
+    "title": "Senha alterada",
+    "description": "A senha da sua conta foi alterada.",
+    "critical": true,
+    "secret": false,
+    "version": 1,
+    "path": "/"
+  },
+  {
+    "kind": "IDENTITY_CHANGED",
+    "category": "SECURITY",
+    "title": "Identidade alterada",
+    "description": "A identidade de acesso da sua conta foi alterada. Será necessário entrar novamente.",
+    "critical": true,
+    "secret": false,
+    "version": 1,
+    "path": "/"
+  },
+  {
+    "kind": "SESSION_SUSPICIOUS",
+    "category": "SECURITY",
+    "title": "Tentativas de acesso bloqueadas",
+    "description": "O limite de tentativas de acesso foi atingido.",
+    "critical": true,
+    "secret": false,
+    "version": 1,
+    "path": "/"
+  },
+  {
+    "kind": "SESSIONS_REVOKED",
+    "category": "SECURITY",
+    "title": "Sessões revogadas",
+    "description": "Sessões da sua conta foram revogadas.",
+    "critical": true,
+    "secret": false,
+    "version": 1,
+    "path": "/"
+  },
+  {
+    "kind": "ACCESS_REVOKED",
+    "category": "SECURITY",
+    "title": "Acesso interrompido",
+    "description": "O estado de acesso da sua conta foi alterado. Consulte o responsável institucional.",
+    "critical": true,
+    "secret": false,
+    "version": 1,
+    "path": "/"
+  },
+  {
+    "kind": "PERMISSIONS_CHANGED",
+    "category": "SECURITY",
+    "title": "Permissões alteradas",
+    "description": "As autorizações da sua conta foram alteradas.",
+    "critical": true,
+    "secret": false,
+    "version": 1,
+    "path": "/"
+  },
+  {
+    "kind": "MFA_CHANGED",
+    "category": "SECURITY",
+    "title": "Segurança MFA atualizada",
+    "description": "A configuração de autenticação em dois fatores da conta foi alterada.",
+    "critical": true,
+    "secret": false,
+    "version": 1,
+    "path": "/"
+  },
+  {
+    "kind": "REGISTRATION_RECEIVED",
+    "category": "REGISTRATION",
+    "title": "Cadastro recebido para análise",
+    "description": "Consulte a situação pelo acompanhamento seguro. Aprovação e permissões são decisões separadas.",
+    "critical": false,
+    "secret": false,
+    "version": 1,
+    "path": "/pages/acesso.html?mode=status"
+  },
+  {
+    "kind": "REGISTRATION_UNDER_REVIEW",
+    "category": "REGISTRATION",
+    "title": "Cadastro em análise",
+    "description": "Consulte a situação pelo acompanhamento seguro. Aprovação e permissões são decisões separadas.",
+    "critical": false,
+    "secret": false,
+    "version": 1,
+    "path": "/pages/acesso.html?mode=status"
+  },
+  {
+    "kind": "REGISTRATION_COMPLEMENT_REQUIRED",
+    "category": "REGISTRATION",
+    "title": "Complemento cadastral solicitado",
+    "description": "Consulte a situação pelo acompanhamento seguro. Aprovação e permissões são decisões separadas.",
+    "critical": false,
+    "secret": false,
+    "version": 1,
+    "path": "/pages/acesso.html?mode=status"
+  },
+  {
+    "kind": "REGISTRATION_APPROVED",
+    "category": "REGISTRATION",
+    "title": "Cadastro aprovado",
+    "description": "Consulte a situação pelo acompanhamento seguro. Aprovação e permissões são decisões separadas.",
+    "critical": false,
+    "secret": false,
+    "version": 1,
+    "path": "/pages/acesso.html?mode=status"
+  },
+  {
+    "kind": "REGISTRATION_REJECTED",
+    "category": "REGISTRATION",
+    "title": "Decisão de cadastro registrada",
+    "description": "Consulte a situação pelo acompanhamento seguro. Aprovação e permissões são decisões separadas.",
+    "critical": false,
+    "secret": false,
+    "version": 1,
+    "path": "/pages/acesso.html?mode=status"
+  },
+  {
+    "kind": "ACCESS_ACTIVATED",
+    "category": "SECURITY",
+    "title": "Conta ativada",
+    "description": "A ativação da sua conta foi registrada. Entre na plataforma para conferir seus acessos autorizados.",
+    "critical": true,
+    "secret": false,
+    "version": 1,
+    "path": "/"
+  },
+  {
+    "kind": "COMPANY_RECEIVED",
+    "category": "BUSINESS",
+    "title": "Cadastro empresarial recebido",
+    "description": "Há uma atualização na área empresarial. Consulte os detalhes na plataforma.",
+    "critical": false,
+    "secret": false,
+    "version": 1,
+    "path": "/pages/portal-empresa.html"
+  },
+  {
+    "kind": "COMPANY_PENDING",
+    "category": "BUSINESS",
+    "title": "Pendência empresarial registrada",
+    "description": "Há uma atualização na área empresarial. Consulte os detalhes na plataforma.",
+    "critical": false,
+    "secret": false,
+    "version": 1,
+    "path": "/pages/portal-empresa.html"
+  },
+  {
+    "kind": "DOCUMENT_REQUESTED",
+    "category": "BUSINESS",
+    "title": "Documento solicitado",
+    "description": "Há uma atualização na área empresarial. Consulte os detalhes na plataforma.",
+    "critical": false,
+    "secret": false,
+    "version": 1,
+    "path": "/pages/portal-empresa.html"
+  },
+  {
+    "kind": "DOCUMENT_APPROVED",
+    "category": "BUSINESS",
+    "title": "Documento aprovado",
+    "description": "Há uma atualização na área empresarial. Consulte os detalhes na plataforma.",
+    "critical": false,
+    "secret": false,
+    "version": 1,
+    "path": "/pages/portal-empresa.html"
+  },
+  {
+    "kind": "DOCUMENT_REJECTED",
+    "category": "BUSINESS",
+    "title": "Documento com revisão pendente",
+    "description": "Há uma atualização na área empresarial. Consulte os detalhes na plataforma.",
+    "critical": false,
+    "secret": false,
+    "version": 1,
+    "path": "/pages/portal-empresa.html"
+  },
+  {
+    "kind": "DOCUMENT_EXPIRING",
+    "category": "BUSINESS",
+    "title": "Documento próximo do vencimento",
+    "description": "Há uma atualização na área empresarial. Consulte os detalhes na plataforma.",
+    "critical": false,
+    "secret": false,
+    "version": 1,
+    "path": "/pages/portal-empresa.html"
+  },
+  {
+    "kind": "FOLLOWUP_UPDATED",
+    "category": "BUSINESS",
+    "title": "Acompanhamento atualizado",
+    "description": "Há uma atualização na área empresarial. Consulte os detalhes na plataforma.",
+    "critical": false,
+    "secret": false,
+    "version": 1,
+    "path": "/pages/portal-empresa.html"
+  },
+  {
+    "kind": "MEETING_SCHEDULED",
+    "category": "BUSINESS",
+    "title": "Reunião registrada",
+    "description": "Há uma atualização na área empresarial. Consulte os detalhes na plataforma.",
+    "critical": false,
+    "secret": false,
+    "version": 1,
+    "path": "/pages/portal-empresa.html"
+  },
+  {
+    "kind": "DEADLINE_UPDATED",
+    "category": "BUSINESS",
+    "title": "Prazo ou meta atualizado",
+    "description": "Há uma atualização na área empresarial. Consulte os detalhes na plataforma.",
+    "critical": false,
+    "secret": false,
+    "version": 1,
+    "path": "/pages/portal-empresa.html"
+  },
+  {
+    "kind": "DISEC_STARTED",
+    "category": "DISEC",
+    "title": "Avaliação DISEC iniciada",
+    "description": "Há uma atualização DISEC disponível dentro das suas permissões.",
+    "critical": false,
+    "secret": false,
+    "version": 1,
+    "path": "/"
+  },
+  {
+    "kind": "DISEC_COMPLETED",
+    "category": "DISEC",
+    "title": "Avaliação DISEC concluída",
+    "description": "Há uma atualização DISEC disponível dentro das suas permissões.",
+    "critical": false,
+    "secret": false,
+    "version": 1,
+    "path": "/"
+  },
+  {
+    "kind": "DISEC_REVIEW_REQUESTED",
+    "category": "DISEC",
+    "title": "Revisão DISEC solicitada",
+    "description": "Há uma atualização DISEC disponível dentro das suas permissões.",
+    "critical": false,
+    "secret": false,
+    "version": 1,
+    "path": "/"
+  },
+  {
+    "kind": "DISEC_APPROVED",
+    "category": "DISEC",
+    "title": "Avaliação DISEC aprovada",
+    "description": "Há uma atualização DISEC disponível dentro das suas permissões.",
+    "critical": false,
+    "secret": false,
+    "version": 1,
+    "path": "/"
+  },
+  {
+    "kind": "DISEC_PUBLISHED",
+    "category": "DISEC",
+    "title": "Resultado DISEC publicado",
+    "description": "Há uma atualização DISEC disponível dentro das suas permissões.",
+    "critical": false,
+    "secret": false,
+    "version": 1,
+    "path": "/"
+  },
+  {
+    "kind": "DISEC_REEVALUATION_REQUESTED",
+    "category": "DISEC",
+    "title": "Reavaliação DISEC solicitada",
+    "description": "Há uma atualização DISEC disponível dentro das suas permissões.",
+    "critical": false,
+    "secret": false,
+    "version": 1,
+    "path": "/"
+  },
+  {
+    "kind": "DISEC_METHOD_CHANGED",
+    "category": "DISEC",
+    "title": "Metodologia DISEC atualizada",
+    "description": "Há uma atualização DISEC disponível dentro das suas permissões.",
+    "critical": false,
+    "secret": false,
+    "version": 1,
+    "path": "/"
+  },
+  {
+    "kind": "OPPORTUNITY_RELEVANT",
+    "category": "OPPORTUNITIES",
+    "title": "Atualização de oportunidade",
+    "description": "Uma oportunidade relevante teve atualização. Consulte a plataforma.",
+    "critical": false,
+    "secret": false,
+    "version": 1,
+    "path": "/"
+  },
+  {
+    "kind": "MAILBOX_REQUEST",
+    "category": "ADMINISTRATION",
+    "title": "Pedido de caixa institucional atualizado",
+    "description": "Há uma solicitação operacional de caixa para acompanhamento autorizado.",
+    "critical": false,
+    "secret": false,
+    "version": 1,
+    "path": "/pages/administracao-avancada.html"
+  },
+  {
+    "kind": "ADMIN_BROADCAST",
+    "category": "ADMINISTRATION",
+    "title": "Comunicado institucional",
+    "description": "Comunicado enviado pela administração da rede ADTIS.",
+    "critical": false,
+    "secret": false,
+    "version": 1,
+    "path": "/"
+  },
+  {
+    "kind": "DEVOLUTIVA_RESULTADO",
+    "category": "DISEC",
+    "title": "Devolutiva de resultado DISEC",
+    "description": "O relatório de devolutiva da avaliação DISEC foi aprovado e está disponível na plataforma.",
+    "critical": false,
+    "secret": false,
+    "version": 1,
+    "path": "/pages/portal-empresa.html"
+  }
+]

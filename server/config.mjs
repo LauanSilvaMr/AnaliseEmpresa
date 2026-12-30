@@ -52,6 +52,8 @@ export function isHosted() {
   );
 }
 
+const databasePort = () => Number(process.env.DB_PORT || 55432);
+
 export function connection(admin = false) {
   const hosted = isHosted();
 
@@ -65,7 +67,7 @@ export function connection(admin = false) {
 
   return {
     host: process.env.DB_HOST || "localhost",
-    port: Number(process.env.DB_PORT || 55432),
+    port: databasePort(),
     database: process.env.DB_NAME || "adtis",
 
     user: admin ? process.env.DB_ADMIN_USER : "app_api",
@@ -77,6 +79,7 @@ export function connection(admin = false) {
     ssl: tlsConfig(),
 
     max: 8,
+    idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 5000,
     statement_timeout: 5000,
     idle_in_transaction_session_timeout: 10000,
@@ -107,12 +110,13 @@ export function workerConnection() {
     );
   return {
     host: process.env.DB_HOST,
-    port: Number(process.env.DB_PORT || 5432),
+    port: databasePort(),
     database: process.env.DB_NAME,
     user: "app_worker",
     password: process.env.DB_WORKER_PASSWORD,
     ssl: tlsConfig(),
     max: 2,
+    idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 5000,
     statement_timeout: 5000,
     idle_in_transaction_session_timeout: 10000,

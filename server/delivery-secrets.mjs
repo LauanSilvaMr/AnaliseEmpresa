@@ -1,3 +1,6 @@
+import { emailBrand } from "./integrations/email-message.mjs";
+import { validateMailOrigin } from './email-origin.mjs';
+import { deliveryFailure, deliveryDiagnostic } from "./delivery-diagnostics.mjs";
 import {
   createCipheriv,
   createDecipheriv,
@@ -12,8 +15,11 @@ const decode = (key) => {
   return Buffer.from(key, "hex");
 };
 export function accessSecret(purpose, key) {
-  const token = randomBytes(32).toString("hex"),
-    digest = createHash("sha256").update(token).digest("hex");
+  return protectAccessToken(purpose, randomBytes(32).toString("hex"), key);
+}
+export function protectAccessToken(purpose, token, key) {
+  if (!["INVITE", "RECOVERY"].includes(purpose) || !/^[a-f0-9]{64}$/.test(token)) throw Error("INVALID_ACCESS_TOKEN");
+  const digest = createHash("sha256").update(token).digest("hex");
   const iv = randomBytes(12),
     cipher = createCipheriv("aes-256-gcm", decode(key), iv);
   cipher.setAAD(Buffer.from(purpose + ":" + digest));
@@ -125,30 +131,38 @@ export function createDeliveryWorker({
   key,
   origin,
 }) {
-  const location = new URL(origin);
-  if (location.protocol !== "https:" && !(location.protocol === 'http:' && ['localhost','127.0.0.1','[::1]'].includes(location.hostname)))
-    throw Error("INVALID_MAIL_ORIGIN");
+  validateDeliverySettings(key, origin);
   return async function deliverOne() {
     const item = await claim();
     if (!item) return false;
+    let stage = 'decode';
     try {
       const token = revealSecret(item, key);
       const code = item.verificationCiphertext
         ? revealVerificationCode(item, key)
         : undefined;
-      await transport({
+      stage = 'transport';
+      const receipt = await transport({
         to: item.login,
         dedupe: item.deliveryDedupe || item.digest,
         subject:
-          item.purpose === "INVITE" ? "Convite ADTIS" : "Recuperação ADTIS",
+          (item.purpose === "INVITE" ? "Convite " : "Recuperação ") + emailBrand,
         url: origin + "/#acesso/" + item.purpose.toLowerCase() + "/" + token,
         code,
+        ...(item.selfRegistration === true && item.purpose === 'INVITE' ? {selfRegistration: true} : {}),
       });
-      await markDelivered(item.digest);
-      return true;
-    } catch {
-      await release(item.digest);
-      throw Error("DELIVERY_FAILED");
+      stage = "settle";
+      return (await markDelivered(item.digest, receipt?.providerMessageId)) !== false;
+    } catch (error) {
+      const failure=deliveryFailure(error, stage);
+      try { await release(item.digest, deliveryDiagnostic(failure)); }
+      catch { throw deliveryFailure(null, "release"); }
+      throw failure;
     }
   };
+}
+
+export function validateDeliverySettings(key, origin, environment = process.env) {
+  decode(key);
+  validateMailOrigin(origin, environment);
 }

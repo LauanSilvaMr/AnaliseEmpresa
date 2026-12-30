@@ -208,3 +208,31 @@ export async function disecEvaluationMetrics(client, months) {
     }),
   };
 }
+
+// Releases contain immutable public snapshots. The startup join and RLS on the
+// release keep the aggregation within the same authorized portfolio.
+export async function publishedEvaluationMonths(client, months) {
+  const { rows } = await client.query(
+    `WITH releases AS (
+       SELECT
+         to_char(r.published_at AT TIME ZONE 'America/Fortaleza', 'YYYY-MM') AS mes,
+         CASE WHEN jsonb_typeof(r.snapshot->'pillars'->'maturity') = 'number'
+              THEN (r.snapshot->'pillars'->>'maturity')::double precision END AS maturity
+       FROM workflow.result_release r
+       JOIN startup s ON s.id = r.startup_id
+       WHERE s.archived_at IS NULL AND s.deleted_at IS NULL
+         AND r.published_at >= (
+           date_trunc('month', now() AT TIME ZONE 'America/Fortaleza')
+           - make_interval(months => ($1::int-1))
+         ) AT TIME ZONE 'America/Fortaleza'
+     )
+     SELECT mes, count(*)::int AS total, avg(maturity) AS media,
+            percentile_disc(0.25) WITHIN GROUP (ORDER BY maturity) AS p25,
+            percentile_disc(0.75) WITHIN GROUP (ORDER BY maturity) AS p75
+     FROM releases
+     GROUP BY mes
+     ORDER BY mes`,
+    [months],
+  );
+  return rows;
+}

@@ -1,0 +1,11 @@
+import type { MetodoDisec, NotaCriterio, SugestaoNota } from './disec-method.mjs';
+export declare const SUGESTAO_FORMULARIO: Readonly<{ rule: string; version: string; source: string }>;
+export declare const PREFIXO_JUSTIFICATIVA_AUTOMATICA: string;
+export declare const PREFIXO_JUSTIFICATIVA_CADASTRO: string;
+export declare const DIFERENCA_MAXIMA_SEM_JUSTIFICATIVA: number;
+export declare function registroSugestao(value: number, origem: { rule: string; version: string; source: string }, at?: string): SugestaoNota;
+export declare function sugestaoValida(sug: unknown, method: MetodoDisec): boolean;
+export declare function sugestoesNaoConfirmadas(scores: readonly NotaCriterio[] | undefined, method: MetodoDisec): string[];
+export declare function temJustificativaPropria(s: NotaCriterio | undefined): boolean;
+export declare function divergenciasSemJustificativa(scores: readonly NotaCriterio[] | undefined, method: MetodoDisec): string[];
+export declare function bloqueioSugestoes(scores: readonly NotaCriterio[] | undefined, method: MetodoDisec): { code: string; criteria: string[]; message: string } | null;

@@ -49,7 +49,7 @@
           <div><span>Próxima ação recomendada</span><strong>${safe(nextStep)}</strong></div>
         </div>
         <div class="adtis-approved-actions">
-          ${user ? `<button class="btn" data-detail-user="${user.id}">Ver pessoa</button><button class="btn" data-grants-user="${user.id}">Abrir permissões</button>` : `<button class="btn" type="button" data-open-tab="tabNew">Novo convite</button>`}
+          ${user ? `<button class="btn" data-detail-user="${user.id}">Ver pessoa</button><button class="btn" data-grants-user="${user.id}">Abrir permissões</button>` : `<button class="btn" type="button" data-open-tab="tabNew">Adicionar pessoa</button>`}
         </div>`;
       items.appendChild(card);
     });
@@ -60,7 +60,7 @@
     peopleStats.innerHTML=[
       ['Pessoas cadastradas',USERS.length,'Total de registros disponíveis no diretório demonstrativo'],
       ['Contas ativas',counts.active,'Pessoas que já possuem acesso ativo no protótipo'],
-      ['Convites pendentes',counts.wait,'Contas que ainda dependem de ativação ou primeiro acesso'],
+      ['Ativações pendentes',counts.wait,'Contas que ainda dependem de ativação ou primeiro acesso'],
       ['Contas suspensas',counts.off,'Acessos interrompidos e que exigem atenção administrativa']
     ].map(x=>`<div class="n-stat"><span>${x[0]}</span><strong>${x[1]}</strong><small>${x[2]}</small></div>`).join('');
     const q=(search?.value||'').toLowerCase();

@@ -516,5 +516,12 @@
     "context": "INTERNAL",
     "critical": true,
     "delegable": true
+  },
+  {
+    "action": "analytics.access",
+    "scope": "GLOBAL",
+    "context": "INTERNAL",
+    "critical": false,
+    "delegable": true
   }
 ]

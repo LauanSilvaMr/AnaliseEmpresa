@@ -2,6 +2,7 @@
 export function startDeadlineWorker({
   query,
   intervalMs = 60000,
+  pruneTelemetry,
   onError = () => {},
 }) {
   if (
@@ -20,6 +21,12 @@ export function startDeadlineWorker({
       .catch(() => {
         try {
           onError("DEADLINE_PROCESSING_FAILED");
+        } catch {}
+      })
+      .then(() => pruneTelemetry?.())
+      .catch(() => {
+        try {
+          onError("CHILD_RETENTION_PROCESSING_FAILED");
         } catch {}
       })
       .finally(() => {

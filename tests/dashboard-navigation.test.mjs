@@ -1,44 +1,18 @@
-import test from "node:test";
-import assert from "node:assert/strict";
-import { buildDashboardNavigation } from "../shared/dashboard-navigation.mjs";
-
-const actions = new Set([
-  "reports.read","ranking.read","startup.read","evaluation.read",
-  "workflow.read","document.read","account.read","questionnaire.manage",
-  "retention.read","criteria.manage","audit.read","environment.read",
-  "captacao.read"
-]);
-const canAction = name => actions.has(name);
-const canOpenPage = (_,page) => !["supervision"].includes(page);
-
-test("os cinco dashboards aprovados são as primeiras opções e não apagam módulos existentes", () => {
-  const groups = buildDashboardNavigation({
-    canAction, canOpenPage, hasCapabilities: true, profile: "ADMIN", session:{}
-  });
-  assert.deepEqual(groups[0], ["DASHBOARDS", ["overview","analyses","people","acompanhamento","ranking"]]);
-  const visible = groups.flatMap(([,pages])=>pages);
-  for(const old of ["startups","triage","pending","documents","reports","campaigns","data","criteria","audit","settings"])
-    assert.ok(visible.includes(old), "módulo operacional perdido: " + old);
-  assert.equal(new Set(visible).size, visible.length);
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildDashboardNavigation } from '../shared/dashboard-navigation.mjs';
+import { DASHBOARDS, GROUPS } from '../frontend/src/shell/dashboard-registry.js';
+test('compatibility navigation derives the same 9 destinations and two categories',()=>{
+ const session={actor:{role:'ADMIN'}};
+ const groups=buildDashboardNavigation({canOpenPage:()=>true,session});
+ assert.deepEqual(groups.map(([label])=>label),GROUPS.map(g=>g.title));
+ assert.deepEqual(groups.flatMap(([,ids])=>ids),DASHBOARDS.map(d=>d.id));
 });
-
-test("rotas sem permissão não aparecem e contexto empresarial não mostra dashboards internos", () => {
-  const groups = buildDashboardNavigation({
-    canAction: () => false,
-    canOpenPage: () => false,
-    hasCapabilities: true, profile: "ANALISTA", session:{activeContext:{type:"ENTERPRISE"}}
-  });
-  assert.deepEqual(groups, []);
+test('enterprise context and denied protected pages produce no internal menu',()=>{
+ const session={activeContext:{type:'ENTERPRISE'},capabilities:[{action:'superadmin.manage',context:'INTERNAL',scope:{type:'GLOBAL'}}]};
+ assert.deepEqual(buildDashboardNavigation({canOpenPage:()=>false,session}),[]);
 });
-
-test("prévia legada continua com navegação existente e sem gestão privilegiada automática", () => {
-  const groups = buildDashboardNavigation({
-    canAction, canOpenPage, hasCapabilities: false, profile: "ANALISTA", session:{}
-  });
-  const visible = groups.flatMap(([,pages])=>pages);
-  assert.ok(visible.includes("overview"));
-  assert.ok(visible.includes("ranking"));
-  assert.ok(visible.includes("startups"));
-  assert.equal(visible.includes("people"), false);
-  assert.equal(visible.includes("campaigns"), false);
+test('audit grant no longer opens any module (Auditoria e Segurança foi removida)',()=>{
+ const session={activeContext:{type:'INTERNAL'},capabilities:[{action:'audit.read',context:'INTERNAL',scope:{type:'GLOBAL'}}]};
+ assert.deepEqual(buildDashboardNavigation({canOpenPage:()=>false,session}).flatMap(([,ids])=>ids),[]);
 });

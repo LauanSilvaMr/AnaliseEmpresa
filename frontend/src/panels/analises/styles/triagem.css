@@ -1,0 +1,440 @@
+.mdl:has(> .triagem) {
+  padding: 0;
+  display: block;
+}
+.triagem {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: #eef5f1;
+  color: #14282a;
+  font:
+    16px/1.5 'Plus Jakarta Sans',
+    system-ui,
+    sans-serif;
+  --verde: #14664f;
+  --linha: #bbd5c8;
+}
+.triagem header,
+.triagem footer,
+.triagem nav,
+.triagem .fontes {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.triagem header,
+.triagem footer {
+  padding: 15px 24px;
+  background: #0e3a34;
+  color: white;
+}
+.triagem header strong {
+  font-size: 21px;
+}
+.triagem small {
+  display: block;
+  font-size: 14px;
+  font-weight: 400;
+}
+.triagem header small {
+  color: #cce5d9;
+}
+.triagem header span {
+  margin-left: auto;
+  font-size: 14px;
+}
+.triagem button,
+.triagem .escolha {
+  font: inherit;
+  cursor: pointer;
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  background: #fff;
+  color: #124838;
+  padding: 10px 15px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.triagem header button {
+  background: transparent;
+  border-color: #699d8b;
+  color: #fff;
+}
+.triagem button:hover,
+.triagem .escolha:hover,
+.triagem button[aria-pressed='true'],
+.triagem .escolha:has(:checked) {
+  background: #e3f1eb;
+  color: #0e3a34;
+  border-color: #1b8a6b;
+  box-shadow: inset 0 0 0 1px #1b8a6b;
+}
+.triagem button:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+.triagem .miolo {
+  display: grid;
+  min-height: 0;
+  grid-template-columns: clamp(278px, 22vw, 365px) minmax(0, 1fr);
+  flex: 1;
+}
+.triagem aside,
+.triagem main {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 22px;
+  scrollbar-color: #88ad9d transparent;
+  overflow-wrap: anywhere;
+}
+.triagem aside {
+  background: #dcece4;
+  padding-right: 14px;
+}
+.triagem section,
+.triagem article,
+.triagem details {
+  border: 1px solid var(--linha);
+  background: white;
+  padding: 22px 26px;
+  border-radius: 16px;
+  margin: 0 0 18px;
+}
+.triagem aside section {
+  padding: 18px;
+  font-size: 15px;
+}
+.triagem aside button {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  margin-top: 7px;
+  text-align: left;
+  gap: 6px;
+}
+.triagem aside p {
+  font-size: 14px;
+  margin: 6px 0;
+}
+.triagem main {
+  padding: 24px clamp(16px, 3vw, 56px);
+}
+.triagem main > p {
+  margin: 0 0 18px;
+  color: #44655a;
+}
+.triagem article {
+  border-top: 6px solid;
+  padding: 28px clamp(15px, 3vw, 44px);
+}
+.triagem h2,
+.triagem h3 {
+  color: #0e3a34;
+  line-height: 1.25;
+  margin: 10px 0 18px;
+}
+.triagem summary {
+  font-weight: 700;
+  cursor: pointer;
+  color: var(--verde);
+}
+.triagem details {
+  margin: 12px 0;
+  background: #f3f9f6;
+  padding: 13px 18px;
+}
+.triagem .campos,
+.triagem .opcoes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+  gap: 14px;
+  margin: 16px 0;
+  align-items: start;
+}
+.triagem .opcoes {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  align-items: stretch;
+}
+.triagem .opcoes button {
+  text-align: left;
+  padding: 18px;
+  line-height: 1.45;
+}
+.triagem .opcoes small {
+  margin-top: 7px;
+  color: #415f54;
+}
+.triagem label {
+  display: block;
+  font-weight: 600;
+  margin: 10px 0;
+}
+.triagem input:not([type='checkbox'], [type='radio']),
+.triagem select,
+.triagem textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #9ebfae;
+  border-radius: 9px;
+  background: #fff;
+  font: inherit;
+  font-weight: 400;
+  color: #14282a;
+  padding: 11px;
+  margin-top: 6px;
+  resize: vertical;
+}
+.triagem input[type='checkbox'],
+.triagem input[type='radio'] {
+  accent-color: #14664f;
+  width: 18px;
+  height: 18px;
+  margin-right: 10px;
+}
+.triagem :focus-visible {
+  outline: 3px solid #2880bf;
+  outline-offset: 2px;
+}
+.triagem main nav {
+  margin-bottom: 20px;
+}
+.triagem a {
+  color: #14664f;
+  font-weight: 700;
+  text-decoration: underline;
+  padding: 5px;
+}
+.triagem footer {
+  background: white;
+  border-top: 1px solid var(--linha);
+  justify-content: flex-end;
+  color: #0e3a34;
+}
+.triagem footer button:first-of-type {
+  margin-right: auto;
+}
+.triagem footer .principal {
+  background: #1b8a6b;
+  color: white;
+}
+.triagem footer [role='alert'],
+.triagem .aviso {
+  background: #fff0ef;
+  color: #922f3a;
+  padding: 12px;
+  border-radius: 10px;
+}
+.triagem .aviso b {
+  display: inline-grid;
+  place-items: center;
+  border: 2px solid;
+  border-radius: 50%;
+  width: 26px;
+  height: 26px;
+}
+.triagem .segunda {
+  padding: 16px;
+  background: #eaf4ff;
+  color: #224f87;
+  border-radius: 12px;
+}
+.triagem .matriz strong {
+  font-size: 28px;
+  display: block;
+}
+.triagem progress {
+  accent-color: #1b8a6b;
+  max-width: 100%;
+  margin-right: 12px;
+}
+.triagem .barra {
+  display: flex;
+  overflow: hidden;
+  border-radius: 8px;
+  height: 26px;
+}
+.triagem table {
+  width: 100%;
+  text-align: left;
+  border-collapse: collapse;
+}
+.triagem td,
+.triagem th {
+  padding: 10px;
+  border-bottom: 1px solid var(--linha);
+}
+@media (max-width: 900px) {
+  .triagem header,
+  .triagem footer {
+    padding: 8px;
+    gap: 5px;
+    font-size: 13px;
+  }
+  .triagem header strong {
+    font-size: 16px;
+  }
+  .triagem button {
+    padding: 7px 9px;
+  }
+  .triagem .miolo {
+    display: block;
+    overflow: auto;
+  }
+  .triagem aside,
+  .triagem main {
+    overflow: visible;
+    padding: 10px;
+  }
+  .triagem aside {
+    display: flex;
+    overflow-x: auto;
+    gap: 10px;
+  }
+  .triagem aside section {
+    min-width: 240px;
+    max-height: 150px;
+    overflow: auto;
+    margin: 0;
+    padding: 10px;
+  }
+  .triagem section {
+    padding: 14px;
+    overflow-x: auto;
+  }
+  .triagem h2 {
+    font-size: 19px;
+  }
+}
+@media print {
+  .wrap:has(.triagem) > :not(.mdl),
+  .triagem footer,
+  .triagem aside,
+  .triagem nav,
+  .triagem header button {
+    display: none !important;
+  }
+  html,
+  body,
+  .mdl:has(.triagem),
+  .triagem,
+  .triagem main,
+  .triagem .miolo {
+    display: block !important;
+    position: static !important;
+    height: auto !important;
+    overflow: visible !important;
+    color: black;
+  }
+  .triagem header {
+    color: black;
+    background: white;
+  }
+  .triagem article {
+    break-before: page;
+  }
+}
+.triagem .progresso {
+  text-align: center;
+}
+.triagem .progresso > button {
+  background: #0e3a34;
+  color: white;
+  justify-content: center;
+}
+.triagem .anel {
+  width: 104px;
+  height: 104px;
+  position: relative;
+  margin: 12px auto;
+}
+.triagem .anel strong {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 24px;
+  color: #1b8a6b;
+}
+.triagem .fontes {
+  padding: 12px 18px;
+}
+.triagem .fontes a,
+.triagem .dicas {
+  border: 1px solid #c5dfd1;
+  background: #e3f1eb;
+  border-radius: 18px;
+  padding: 4px 12px;
+  color: #0e3a34;
+  text-decoration: none;
+  font-size: 14px;
+}
+.triagem .dicas {
+  align-self: end;
+  border-radius: 8px;
+  padding: 12px;
+}
+.triagem .regras {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 14px;
+}
+.triagem .regras > div,
+.triagem .grupo {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.triagem .regras > div > b,
+.triagem .grupo > b {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  color: white;
+  background: #0e3a34;
+}
+.triagem .grupo > b {
+  width: 54px;
+  height: 54px;
+  border-radius: 10px;
+  font-size: 24px;
+}
+.triagem .grupo h2 {
+  margin: 0;
+}
+.triagem .dica {
+  background: white;
+  border-radius: 10px;
+  padding: 14px;
+}
+.triagem .pilar {
+  font-size: 30px;
+  margin: 32px 0;
+}
+.triagem footer small {
+  margin-right: auto;
+}
+.triagem footer button:first-of-type {
+  margin-right: 0;
+}
+@media (max-width: 900px) {
+  .triagem .regras {
+    grid-template-columns: 1fr;
+  }
+  .triagem .anel {
+    display: none;
+  }
+  .triagem .grupo {
+    display: block;
+  }
+  .triagem .grupo > b {
+    margin-bottom: 14px;
+  }
+}

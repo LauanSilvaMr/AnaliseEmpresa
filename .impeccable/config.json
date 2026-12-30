@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "plus jakarta sans",
+        "createdAt": "2026-12-02T15:30:17.152Z",
+        "reason": "Agent: fonte já presente no HEAD inicial 9a850213af40e13a7f9903ffc458c75cd449b418; a missão exige preservar os layouts aprovados e não solicita redesign tipográfico."
+      }
+    ]
+  }
+}

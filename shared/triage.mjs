@@ -157,3 +157,34 @@ export function evaluateTriage(
     generatedAt: new Date(now).toISOString(),
   };
 }
+
+/**
+ * Filtros de entrada da metodologia DISEC — Meta 4 (antes de "Liberar para a triagem", no Dash Empresas).
+ * Cada filtro é decidido por uma pessoa: "pass" (passa), "fail" (não passa) ou "pending" (descrição
+ * pendente). Só "pass" libera; os outros dois exigem motivo e bloqueiam a liberação.
+ */
+export const TRIAGE_FILTERS = [
+  ["health", "Saúde", "A solução atua no Complexo Econômico-Industrial da Saúde (produto, serviço ou tecnologia em saúde)?"],
+  ["cnpj", "CNPJ", "A empresa tem CNPJ ativo e compatível com a atividade?"],
+  ["decisionMaker", "Decisor", "Há um decisor identificado e disponível para a entrevista?"],
+  ["integrity", "Integridade", "Não há impedimento de integridade (sanções, irregularidade grave, conflito de interesse)?"],
+];
+export const TRIAGE_FILTER_STATES = ["pass", "fail", "pending"];
+
+/** Valida e normaliza os filtros. Devolve { filters, passed, blocking }. Lança erro com mensagem em PT-BR. */
+export function checkTriageFilters(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw Error("Responda aos quatro filtros de entrada: saúde, CNPJ, decisor e integridade.");
+  const unknown = Object.keys(input).filter((k) => !TRIAGE_FILTERS.some(([id]) => id === k));
+  if (unknown.length) throw Error("Filtro desconhecido: " + unknown.join(", ") + ".");
+  const filters = {}, blocking = [];
+  for (const [id, label] of TRIAGE_FILTERS) {
+    const f = input[id];
+    if (!f || typeof f !== "object" || !TRIAGE_FILTER_STATES.includes(f.status)) throw Error(`Filtro ${label}: escolha passa, não passa ou descrição pendente.`);
+    const reason = typeof f.reason === "string" ? f.reason.trim() : "";
+    if (reason.length > 500) throw Error(`Filtro ${label}: motivo com até 500 caracteres.`);
+    if (f.status !== "pass" && reason.length < 5) throw Error(`Filtro ${label}: informe o motivo (mín. 5 caracteres).`);
+    filters[id] = { status: f.status, reason };
+    if (f.status !== "pass") blocking.push(`${label} (${f.status === "fail" ? "não passa" : "descrição pendente"}: ${reason})`);
+  }
+  return { filters, passed: blocking.length === 0, blocking };
+}

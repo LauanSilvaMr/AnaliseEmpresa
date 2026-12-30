@@ -23,7 +23,8 @@ await test("API + PostgreSQL 16: permissões, RLS, revisão, idempotência e tri
   try {
     await bootstrap.query(`CREATE DATABASE "${dbName}"`);
     process.env.DB_NAME = dbName;
-    execFileSync(process.execPath, ["scripts/migrate.mjs"], {
+    process.env.DEMO_MODE = "true";
+    execFileSync(process.execPath, ["scripts/migrate.mjs", "--through-013"], {
       stdio: "pipe",
       env: process.env,
     });
@@ -42,6 +43,7 @@ await test("API + PostgreSQL 16: permissões, RLS, revisão, idempotência e tri
     server = createApp({ allowTestProfiles: true });
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
     const base = `http://127.0.0.1:${server.address().port}`;
+    process.env.APP_ORIGIN = new URL(base).origin;
     const origin = process.env.APP_ORIGIN;
     let cookie = "";
     async function request(path, method = "GET", body, key = randomUUID()) {
@@ -312,9 +314,9 @@ await test("API + PostgreSQL 16: permissões, RLS, revisão, idempotência e tri
       ),
     );
     await assert.rejects(() =>
-      asActor("marina", "UPDATE audit_event SET action='tamper'"),
+      asActor("lsnADMIN", "UPDATE audit_event SET action='tamper'"),
     );
-    await assert.rejects(() => asActor("marina", "DELETE FROM audit_event"));
+    await assert.rejects(() => asActor("lsnADMIN", "DELETE FROM audit_event"));
     await login("ADMIN");
     const events = (await request("/audit-events")).data.items;
     assert.ok(events.some((e) => e.action === "REQUEST_DENIED"));

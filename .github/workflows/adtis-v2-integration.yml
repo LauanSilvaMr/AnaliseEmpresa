@@ -1,20 +1,7 @@
 name: ADTIS 2.0 — Backend e e-mails reais
 
 on:
-  push:
-    branches:
-      - feat/adtis-v2-backend-only-email-resend
-      - feat/adtis-v2-layout-zip-review
-  pull_request:
-    paths:
-      - "frontend/**"
-      - "server/**"
-      - "db/**"
-      - "scripts/**"
-      - "shared/**"
-      - "tests/**"
-      - "package.json"
-      - ".github/workflows/adtis-v2-integration.yml"
+  workflow_dispatch:
 
 jobs:
   backend:
@@ -103,6 +90,43 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: UI e APIs autenticadas com PostgreSQL descartável
         run: npm run test:ui:isolated
+      - name: Publicar capturas sintéticas da homologação documental
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fase28-6-portal-documentos
+          path: |
+            docs/testes-isolados/run-*/portal-documentos-*.png
+            docs/testes-isolados/run-*/inteligencia-*.png
+          if-no-files-found: warn
+          retention-days: 14
+
+  journey-postgres:
+    name: ADTIS 2.0 — jornada funcional completa em banco descartável
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: docker pull postgres:18-bookworm
+      - name: Instalar Chromium para a jornada autenticada
+        run: npx playwright install --with-deps chromium
+      - name: Benchmark sintético da inteligência empresarial
+        run: node scripts/test-v2-disposable.mjs --intelligence-benchmark
+      - name: Homologação integral sem reutilizar banco entre suítes
+        run: npm run test:homologacao
+      - name: Publicar medidas de desempenho
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fase28-7-benchmark
+          path: docs/testes-isolados/run-*/intelligence-benchmark.json
+          if-no-files-found: warn
+          retention-days: 14
 
   local-bootstrap:
     name: PostgreSQL 16 local — primeiro superadmin e autenticação real

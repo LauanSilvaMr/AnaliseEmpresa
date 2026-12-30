@@ -47,7 +47,7 @@ test("selected HttpOnly cookie is exact, legacy-compatible and never falls back"
     null,
   );
 });
-test("two browser accounts retain distinct sessions; logout affects only the selected slot", async () => {
+test("new login uses the default cookie; existing selected sessions retain exact logout isolation", async () => {
   const password = "Synthetic-password-for-slots",
     hash = await hashPassword(password),
     sessions = new Map();
@@ -75,38 +75,23 @@ test("two browser accounts retain distinct sessions; logout affects only the sel
     },
     { unified: true },
   );
-  const first = await auth.login({ username: "lsnADMIN", password }, req(a));
-  const jarA = sessionCookie(first.token, req(a)).split(";")[0];
-  const second = await auth.login(
-    { username: "u_other", password },
-    req(b, jarA),
-  );
-  const jar = jarA + "; " + sessionCookie(second.token, req(b)).split(";")[0];
+  // Model sessions issued before the local-account manager was retired.
+  const previousToken = "1".repeat(64);
+  sessions.set(createHash("sha256").update(previousToken).digest("hex"), "lsnADMIN");
+  const previousCookie = sessionCookie(previousToken, req(a)).split(";")[0];
+  const current = await auth.login({ username: "u_other", password }, req("legacy", previousCookie));
+  const currentCookie = sessionCookie(current.token, req("legacy")).split(";")[0];
+  assert.match(currentCookie, /^adtis_session=/);
+  const jar = previousCookie + "; " + currentCookie;
   assert.equal((await auth.identity(req(a, jar))).id, "lsnADMIN");
-  assert.equal((await auth.identity(req(b, jar))).id, "u_other");
-  assert.equal((await auth.accounts(req(b, jar))).items.length, 2);
-  assert.equal(
-    JSON.stringify(await auth.accounts(req(b, jar))).includes("password_hash"),
-    false,
-  );
-  await auth.logout(req(b, jar));
-  await assert.rejects(auth.identity(req(b, jar)), (e) => e.status === 401);
-  assert.equal((await auth.identity(req(a, jar))).id, "lsnADMIN");
-  assert.ok(
-    sessions.has(createHash("sha256").update(first.token).digest("hex")),
-  );
-  const fullJar = Array.from({ length: 8 }, (_, i) => {
-    const value = i.toString(16).padStart(64, "0");
-    sessions.set(createHash("sha256").update(value).digest("hex"), "lsnADMIN");
-    return "adtis_session_s" + i.toString(16).padStart(32, "0") + "=" + value;
-  }).join("; ");
+  assert.equal((await auth.identity(req("legacy", jar))).id, "u_other");
+  assert.equal(auth.accounts, undefined, "browser session enumeration is removed");
   const count = sessions.size;
-  await assert.rejects(
-    auth.login(
-      { username: "lsnADMIN", password },
-      req("f".repeat(32), fullJar),
-    ),
-    (e) => e.code === "ACCOUNT_LIMIT",
-  );
-  assert.equal(sessions.size, count);
+  await assert.rejects(auth.login({ username: "u_other", password }, req(b, jar)), e => e.code === "SINGLE_ACCOUNT_LOGIN");
+  assert.equal(sessions.size, count, "a selected slot cannot create another browser account");
+  await auth.logout(req("legacy", jar));
+  await assert.rejects(auth.identity(req("legacy", jar)), e => e.status === 401);
+  assert.equal((await auth.identity(req(a, jar))).id, "lsnADMIN");
+  await auth.logout(req(a, jar));
+  await assert.rejects(auth.identity(req(a, jar)), e => e.status === 401);
 });
