@@ -150,23 +150,6 @@ try {
     throw error;
   }
   console.log("ADTIS_TEST_BOOTSTRAP_OK: banco preservado, DISEC e " + analytics.total + " migrações Analytics verificadas.");
-  // Lote único. Não imprimir conteúdo, parâmetros SQL ou mensagens do provedor.
-  if (process.env.ADTIS_IMPORT_18 || process.env.RAILWAY_SERVICE_ID === "2d5ed826-438a-4f78-9eb6-2188bfd1c991" &&
-      process.env.RAILWAY_ENVIRONMENT_ID === "a89881d5-a16f-45b9-9884-6bf9d0d5255c") {
-    if (process.env.RAILWAY_SERVICE_ID !== "2d5ed826-438a-4f78-9eb6-2188bfd1c991" || process.env.RAILWAY_ENVIRONMENT_ID !== "a89881d5-a16f-45b9-9884-6bf9d0d5255c") throw Error("IMPORT_TARGET_MISMATCH");
-    const { gunzipSync } = await import("node:zlib");
-    const { createHash } = await import("node:crypto");
-    const { importStartups } = await import("./import-startups.mjs");
-    const input = gunzipSync(Buffer.from(process.env.ADTIS_IMPORT_18 || "", "base64"), { maxOutputLength: 65536 });
-    if (createHash("sha256").update(input).digest("hex") !== "10e197dbf903fb044228eafe1d0f0eac9a12c35d505e0ca46f9533ab9b16a092") throw Error("IMPORT_SOURCE_MISMATCH");
-    try {
-      const count = await importStartups(client,"83ff5bc9-fb13-4fb5-b338-c553794b78ec", JSON.parse(input), "lsnADMIN");
-      if (count !== 18) throw Error("IMPORT_COUNT");
-      console.log("STARTUP_IMPORT_VERIFIED",count);
-    } catch (e) {
-      throw Error(/^IMPORT_/.test(e.message) ? e.message : "IMPORT_FAILED_" + (e.code || "VALIDATION"));
-    }
-  }
 } finally {
   await client.end();
 }
