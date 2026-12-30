@@ -13,6 +13,7 @@ const HOME_BUTTON = 'adtis-home-add-btn';
 const frame = () => document.getElementById('adtis-analises-frame') as HTMLIFrameElement | null;
 
 function CadastroStartup() {
+  const [proposta, setProposta] = useState<{nome:string; solucao:string; obs?:string}>();
   const [open, setOpen] = useState(false);
   const [lookupAllowed, setLookupAllowed] = useState(false);
   const [notice, setNotice] = useState({ msg: '', on: false });
@@ -34,12 +35,23 @@ function CadastroStartup() {
         warn('Seu perfil não tem permissão para adicionar startups.');
         return;
       }
+      setProposta(undefined);
       setLookupAllowed(canLookup());
       setOpen(true);
     };
     const onMessage = (e: MessageEvent) => {
       const fr = frame();
-      const m = e.data as { tipo?: string; permitido?: boolean } | null;
+      const m = e.data as { tipo?: string; permitido?: boolean; nome?: string; solucao?: string; obs?: string } | null;
+      if (m?.tipo === 'adtis:completar-cadastro') {
+        if (e.origin !== location.origin || !fr || e.source !== fr.contentWindow || !isLive() || !canCreate()) return;
+        if (typeof m.nome !== 'string' || typeof m.solucao !== 'string' || !m.nome || m.nome.length > 80 || m.solucao.length > 160) return;
+        if (document.getElementById('adtis-add-dialog')?.hasAttribute('open')) return;
+        if (m.obs !== undefined && (typeof m.obs !== "string" || m.obs.length > 300)) return;
+        setProposta({nome:m.nome,solucao:m.solucao,obs:m.obs});
+        setLookupAllowed(canLookup());
+        setOpen(true);
+        return;
+      }
       if (!fr || e.source !== fr.contentWindow || !m || m.tipo !== 'adtis:permissao-cadastro') return;
       permitted.current = isLive() ? canCreate() : !!m.permitido;
       const home = document.getElementById(HOME_BUTTON);
@@ -61,12 +73,13 @@ function CadastroStartup() {
 
   const close = useCallback(() => {
     setOpen(false);
+    setProposta(undefined);
     document.getElementById(HOME_BUTTON)?.focus();
   }, []);
 
   return (
     <>
-      <AddStartupModal open={open} lookupAllowed={lookupAllowed} onClose={close} />
+      <AddStartupModal key={proposta?.nome ?? ""} proposta={proposta} open={open} lookupAllowed={lookupAllowed} onClose={close} />
       <div className={'asm-toast' + (notice.on ? ' on' : '')} role="status" aria-live="polite">{notice.msg}</div>
     </>
   );
