@@ -28,23 +28,14 @@ interface Data { form: FormState; auto: AutoMap }
 type Phase = 'form' | 'sending' | 'done';
 
 interface Props {
-  proposta?: { nome: string; solucao: string; obs?: string };
   open: boolean;
   /** Consulta de CNPJ e CEP permitida para a sessão atual. */
   lookupAllowed: boolean;
   onClose: () => void;
 }
 
-export function AddStartupModal({ proposta, open, lookupAllowed, onClose }: Props) {
-  const [data, setData] = useState<Data>(() => {
-    const inicial = emptyForm();
-    if (proposta) {
-      inicial.text.nome = proposta.nome;
-      inicial.text.faz = proposta.solucao;
-      inicial.text.obs = proposta.obs ?? "";
-    }
-    return { form: inicial, auto: {} };
-  });
+export function AddStartupModal({ open, lookupAllowed, onClose }: Props) {
+  const [data, setData] = useState<Data>(() => ({ form: emptyForm(), auto: {} }));
   const [step, setStep] = useState(0);
   const [shown, setShown] = useState<ReadonlySet<CheckField>>(new Set());
   const [logo, setLogo] = useState<string | null>(null);

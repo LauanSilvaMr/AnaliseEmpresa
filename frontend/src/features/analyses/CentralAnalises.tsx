@@ -7,7 +7,6 @@ import { Triagem } from '../triagem/Triagem';
  * Janelas e popover são controlados pelo estado (store.ts); eventos só pelos manipuladores do React.
  */
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactElement } from 'react';
-import { PreCadastros } from './components/PreCadastros';
 import { Agenda } from './components/Agenda';
 import { PopoverAnalistas } from './components/Comum';
 import { Fila } from './components/Fila';
@@ -218,9 +217,6 @@ export function CentralAnalises(): ReactElement {
         </div>
       </header>
 
-      {ehSuperadmin && !s.previa && s.ator === s.usuario.id && s.preCadastros.length > 0 && (
-        <PreCadastros itens={s.preCadastros} />
-      )}
       <Indicadores r={r} />
 
       <Fila

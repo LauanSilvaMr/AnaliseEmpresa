@@ -30,7 +30,6 @@ export interface Popover {
 }
 
 export interface EstadoCentral {
-  preCadastros: servidor.PreCadastro[];
   empresas: Empresa[];
   analistas: Analistas;
   usuario: Usuario;
@@ -55,7 +54,6 @@ export interface EstadoCentral {
 }
 
 const inicial = (): EstadoCentral => ({
-  preCadastros: [],
   empresas: [],
   analistas: {},
   usuario: SESSAO_PENDENTE,
@@ -199,7 +197,7 @@ export async function recarregarFluxos(): Promise<void> {
         }
       }
     }
-    definir({ registros, pessoas: r.analistas, ator: r.ator, preCadastros: r.preCadastros });
+    definir({ registros, pessoas: r.analistas, ator: r.ator });
   } catch (e) {
     if (carga !== cargaFila) return;
     avisar(e instanceof Error ? e.message : 'Não foi possível carregar o fluxo das análises.');
@@ -656,7 +654,6 @@ const api: AnalisesApi = {
   },
   definirSessao: (o) => {
     // live.js informa 'sa' (Superadmin), 'analista' (perfil Analista) ou outro papel para quem só consulta.
-    if (estado.usuario.id !== o.id || o.papel !== 'sa') definir({ preCadastros: [] });
     definir({ usuario: { id: o.id, nome: o.nome || o.id, papel: o.papel === 'sa' ? 'sa' : o.papel === 'analista' ? 'analista' : 'leitor' } });
     avisarPermissaoCadastro();
   },

@@ -54,18 +54,9 @@ export async function carregarDetalhe(id: string): Promise<RegistroFluxo> {
   return converter(await pedir<FluxoServidor>(`/api/analysis-flow/${encodeURIComponent(id)}`));
 }
 
-export interface PreCadastro {
-  nome: string;
-  solucao: string;
-  obs?: string;
-  fase: EtapaId;
-  encontrado: boolean;
-}
-
-export async function carregarFluxos(): Promise<{ preCadastros: PreCadastro[]; registros: RegistroFluxo[]; analistas: Analista[]; ator: string }> {
-  const r = await pedir<{ preCadastros?: PreCadastro[]; items: FluxoServidor[]; analysts: Array<{ id: string; name: string; role: string }>; actorId: string }>('/api/analysis-flow?view=summary');
+export async function carregarFluxos(): Promise<{ registros: RegistroFluxo[]; analistas: Analista[]; ator: string }> {
+  const r = await pedir<{ items: FluxoServidor[]; analysts: Array<{ id: string; name: string; role: string }>; actorId: string }>('/api/analysis-flow?view=summary');
   return {
-    preCadastros: r.preCadastros ?? [],
     registros: r.items.map(converter),
     analistas: r.analysts.map((p) => ({ id: p.id, nome: p.name, papel: p.role === 'ADMIN' ? 'ADMIN' : 'ANALISTA' })),
     ator: r.actorId,

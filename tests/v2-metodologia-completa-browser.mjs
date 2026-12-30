@@ -12,8 +12,6 @@ import { ativarMetodoCompleto } from '../scripts/ativar-metodo-completo.mjs';
 import { COLETA, SITUACOES } from '../shared/analysis-flow.mjs';
 
 const pass = (m) => console.log('PASS', m);
-const proposta = {nome:'Proposta sintética',solucao:'Apoio a equipes de saúde',fase:3};
-process.env.ADTIS_PRE_CADASTROS = JSON.stringify([proposta]);
 const ctx = await testRuntime(process.argv[2], {}, { realtime: true });
 let browser;
 try {
@@ -46,15 +44,6 @@ try {
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(ctx.origin + '/#central-analise', { waitUntil: 'domcontentloaded' });
-  const entrada = page.frameLocator('#adtis-analises-frame');
-  await entrada.locator('.pre-lista button').filter({hasText:proposta.nome}).click({timeout:20000});
-  await page.locator('#adtis-add-dialog[open]').waitFor({timeout:8000});
-  assert.equal(await page.locator('#adtis-new-nome').inputValue(),proposta.nome);
-  assert.equal(await page.locator('#adtis-new-faz').inputValue(),proposta.solucao);
-  await page.locator('#adtis-add-close').click();
-  pass('PRE_CADASTRO_ABRE_FORMULARIO_MANUAL');
-  await page.goto('about:blank');
   await page.goto(ctx.origin + '/#central-analise?empresa=' + empresa.id, { waitUntil: 'domcontentloaded' });
   const central = page.frameLocator('#adtis-analises-frame');
   const n1 = central.getByRole('dialog', { name: /^N1 · / });

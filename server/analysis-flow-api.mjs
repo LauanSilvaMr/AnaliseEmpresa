@@ -1,6 +1,3 @@
-import { URL } from 'node:url';
-import process from 'node:process';
-import { listarPreCadastros } from "./startup-intake.mjs";
 import { registrarTriagem } from "./triagem.mjs";
 /**
  * Fluxo da Central de Análises em 8 etapas (db/095_analysis_flow.sql).
@@ -134,7 +131,7 @@ function lerN2(n2, pessoas, pontos = []) {
     vertical: n2.vertical || "",
     ...(n2.pontos !== undefined ? { pontos: { ...n2.pontos } } : {}),
     ...(typeof n2.decisor === "boolean" ? { decisor: n2.decisor } : {}),
-    ...(n2.perguntas !== undefined ? { perguntas: globalThis.structuredClone(n2.perguntas) } : {}),
+    ...(n2.perguntas !== undefined ? { perguntas: structuredClone(n2.perguntas) } : {}),
   };
 }
 function lerBlocos(blocos, n) {
@@ -332,7 +329,7 @@ export function applyFlowAction(current, ctx, body) {
         insist(!["EM_TRIAGEM", "REPROVADA_TRIAGEM"].includes(ctx.analysis.state), 409, "TRIAGE_REQUIRED", "Aprove a triagem antes de concluir a N1.");
         const evc = ctx.evaluation;
         insist(evc && !evc.completed_at, 409, "DESK_TRIAGE_REQUIRED", "Registre a pesquisa da N1 antes de concluí-la.");
-        const inputs = globalThis.structuredClone(evc.payload.pesquisa ?? {});
+        const inputs = structuredClone(evc.payload.pesquisa ?? {});
         delete inputs.adminReview;
         const revisao = f.data.revisaoSancao;
         if (revisao && canonicalJSON(revisao.riscos) === canonicalJSON(inputs.riscos)) inputs.adminReview = revisao.review;
@@ -354,7 +351,7 @@ export function applyFlowAction(current, ctx, body) {
       }
       insist(body.concluir === undefined || typeof body.concluir === 'boolean', 422, 'INVALID_BODY', 'Informe se a N1 deve ser concluída.');
       insist(respostasAprofundamentoValidas(body.perguntas, 'desk'), 422, 'INVALID_QUESTIONS', 'Respostas da N1 inválidas: use os critérios do roteiro e até 1.000 caracteres por resposta.');
-      if (body.perguntas !== undefined) f.data.perguntasN1 = globalThis.structuredClone(body.perguntas);
+      if (body.perguntas !== undefined) f.data.perguntasN1 = structuredClone(body.perguntas);
       if (body.concluir === false) break;
       exigeAnalista();
       insist(!["EM_TRIAGEM", "REPROVADA_TRIAGEM"].includes(ctx.analysis.state), 409, "TRIAGE_REQUIRED", "Aprove a triagem (N1) antes de seguir para a Agenda.");
@@ -703,7 +700,6 @@ export async function handleAnalysisFlow({ path, req, res, actor, reply, bodyOf,
         }
         return {
           items,
-          ...(summary && process.env.ADTIS_PRE_CADASTROS ? { preCadastros: await listarPreCadastros(c) } : {}),
           analysts: await analysts(c),
           actorId: actor.id,
         };
