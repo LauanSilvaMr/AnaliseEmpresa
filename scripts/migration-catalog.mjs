@@ -115,5 +115,6 @@ export const migrationNames = [
   "114_disec_governance",
   "115_login_sem_mfa",
   "116_disec_company_meeting",
+  "117_startup_import",
 ];
 export const latestMigration = migrationNames.length;

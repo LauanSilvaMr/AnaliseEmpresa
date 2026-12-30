@@ -4,7 +4,7 @@ O ADTIS reúne cadastro empresarial, triagem, avaliações DISEC, publicação, 
 
 ## Executar com banco já configurado
 
-Use Node.js 22.13+ ou 24 e Python 3 em Linux (módulo padrão `resource`, necessário ao simulador DISEC). A instalação atual deve estar no catálogo completo de migrações 001–116 (`116_disec_company_meeting.sql`). Consulte o guia antes de atualizar um banco existente. Configure as credenciais dos papéis `app_api` e `app_auth`, o certificado do PostgreSQL e a origem do navegador. Para os documentos, configure um diretório privado e o ClamAV. A tabela de variáveis e os procedimentos de migração, restauração e hospedagem estão no [guia de operação](docs/HOSPEDAGEM-INTEGRADA.md).
+Use Node.js 22.13+ ou 24 e Python 3 em Linux (módulo padrão `resource`, necessário ao simulador DISEC). A instalação atual deve estar no catálogo completo de migrações 001–117 (`117_startup_import.sql`). Consulte o guia antes de atualizar um banco existente. Configure as credenciais dos papéis `app_api` e `app_auth`, o certificado do PostgreSQL e a origem do navegador. Para os documentos, configure um diretório privado e o ClamAV. A tabela de variáveis e os procedimentos de migração, restauração e hospedagem estão no [guia de operação](docs/HOSPEDAGEM-INTEGRADA.md).
 
 ```sh
 npm ci
@@ -17,7 +17,7 @@ Abra `http://localhost:3000` e entre com uma conta autorizada. `npm start` ativa
 
 Para criar uma **instalação local nova**, `npm run db:up` prepara o PostgreSQL local e gera a configuração. Use `npm run db:bootstrap:local` com a senha inicial por entrada padrão. O bootstrap verifica a identidade do contêiner, recusa bancos com dados e aplica os catálogos principal e do Web Analytics. Em instalações existentes, confira o banco de destino e siga a estratégia do guia de operação. Se faltar o catálogo do Web Analytics, aplique-o com `npm run db:migrate:analytics` antes de iniciar a aplicação.
 
-Com o catálogo completo aplicado (116 nesta revisão) e o provedor configurado — os recibos Resend foram introduzidos na 062 —, `npm run start:with-email` inicia a aplicação e o worker juntos em homologação local. Em **Administração Avançada → APIs e integrações**, consulte o status de entrega e gerencie BrasilAPI, ViaCEP e Data Stone. [Configuração de e-mail](docs/BACKEND-EMAIL.md)
+Com o catálogo completo aplicado (117 nesta revisão) e o provedor configurado — os recibos Resend foram introduzidos na 062 —, `npm run start:with-email` inicia a aplicação e o worker juntos em homologação local. Em **Administração Avançada → APIs e integrações**, consulte o status de entrega e gerencie BrasilAPI, ViaCEP e Data Stone. [Configuração de e-mail](docs/BACKEND-EMAIL.md)
 
 ## Atualizar a metodologia DISEC 2026.12.4
 
